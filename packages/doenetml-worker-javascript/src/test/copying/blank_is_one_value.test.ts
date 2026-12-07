@@ -307,6 +307,37 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
         expect((await sv("ca")).value).eq("A");
     });
 
+    it("a literal number where logic is wanted is a blank in its place (VAL-5, REF-5, D47, D88)", async () => {
+        const core = await createTestCore({
+            doenetML: `
+    <boolean name="b1">not 1</boolean>
+    <boolean name="b2">not 0</boolean>
+    <boolean name="b3">1 or true</boolean>
+    <boolean name="b4">1 and true</boolean>
+    <boolean name="b5">2</boolean>
+    <text name="t1" hide="not 1">t1</text>
+    <text name="t2" hide="1">t2</text>
+    <answer name="a"><award><when>not 1</when></award></answer>
+    `,
+        });
+        // `not ＿`, `＿ or true` are true; `＿ and true`, `＿` are not
+        expect(await valuesOf(core, ["b1", "b2", "b3", "b4", "b5"])).eqls({
+            b1: true,
+            b2: true,
+            b3: true,
+            b4: false,
+            b5: false,
+        });
+        const sv = await stateValuesOf(core);
+        expect((await sv("t1")).hidden).eq(true);
+        expect((await sv("t2")).hidden).eq(false);
+        await submitAnswer({
+            componentIdx: await core.resolvePathToNodeIdx("a"),
+            core: core.core,
+        });
+        expect((await (await stateValuesOf(core))("a")).creditAchieved).eq(1);
+    });
+
     it("a number counting booleans decides its logic two-valued (VAL-5, D88)", async () => {
         const core = await createTestCore({
             doenetML: `
@@ -473,12 +504,28 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     <text name="t">x $nothing y</text>
     <text name="v" valueOnBlank="none">x $nothing y</text>
     <isBlank name="i">$t</isBlank>
+    <boolean name="ne">$t != hello</boolean>
+    <boolean name="eq">$t = hello</boolean>
+    <boolean name="self">$t = $t</boolean>
+    <boolean name="selfNe">$t != $t</boolean>
+    <boolean name="matched" matchBlanks>$t = $t</boolean>
     `,
         });
         expect(await valuesOf(core, ["i", "t", "v"])).eqls({
             i: false,
             t: "x ＿ y",
             v: "x ＿ y",
+        });
+        // compared by its value, in which the blank equals nothing, as a
+        // math holding a blank part is
+        expect(
+            await valuesOf(core, ["ne", "eq", "self", "selfNe", "matched"]),
+        ).eqls({
+            ne: true,
+            eq: false,
+            self: false,
+            selfNe: true,
+            matched: true,
         });
     });
 

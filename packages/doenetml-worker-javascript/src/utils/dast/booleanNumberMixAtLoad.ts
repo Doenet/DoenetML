@@ -39,10 +39,13 @@
  * 1)`). In logic written as a tag or in an attribute, each child the mix
  * is made of becomes a blank, and logic over the blank is two-valued (D88):
  * `$b = 1` is `false` and `not ($b = 1)` `true`, so `hide="not ($b = 1)"`
- * hides. In an `extend` or a `copy`, or for a literal, the whole content
- * becomes one blank instead. A tag written where a mix is (`<math><boolean name="q">true</boolean> +
- * 1</math>`) keeps its own value for references elsewhere: a new blank
- * takes its place, and the tag is kept in a `<setup>` (`blankPlace`).
+ * hides. A literal (`not 1`) stays as written, and logic reads a number in
+ * its place as a blank (`evaluateLogic`), so `not 1` is `true`. In an
+ * `extend` or a `copy`, or for an expression of literals alone (`-1`), the
+ * whole content becomes one blank instead. A tag written where a mix is
+ * (`<math><boolean name="q">true</boolean> + 1</math>`) keeps its own value
+ * for references elsewhere: a new blank takes its place, and the tag is
+ * kept in a `<setup>` (`blankPlace`).
  *
  * A type change between them (`<math extend="$b"/>`, `<boolean
  * extend="$n"/>`) is a REF-5 error, decided by `typeChangeRule`
@@ -1548,13 +1551,20 @@ export function checkBooleanNumberMixAtLoad({
             // each child the mix is made of is made a blank, so that what else
             // is written stays (an award's responses) and the logic around it
             // is the same in either (`hide="not ($b = 1)"` hides, as
-            // `<boolean>not ($b = 1)</boolean>` is `true`). Otherwise (in an
-            // `extend` or a `copy`, and for a literal, `1`), the whole content
-            // is made one blank; a tag written in it is kept in a `<setup>`,
-            // for a reference elsewhere to read.
+            // `<boolean>not ($b = 1)</boolean>` is `true`). A literal (`1`)
+            // is left as written: logic reads a number in its place as a
+            // blank (`evaluateLogic`), so `not 1` is `true`, as `not ($b =
+            // 1)` is. In an `extend` or a `copy`, and for an expression of
+            // literals alone (`-1`), the whole content is made one blank; a
+            // tag written in it is kept in a `<setup>`, for a reference
+            // elsewhere to read.
             if (
                 component.componentType !== "_copy" &&
-                found.every((item) => item.children.length > 0)
+                found.every(
+                    (item) =>
+                        item.children.length > 0 ||
+                        item.reason === "literalAsBoolean",
+                )
             ) {
                 for (const item of found) {
                     for (const child of item.children) {

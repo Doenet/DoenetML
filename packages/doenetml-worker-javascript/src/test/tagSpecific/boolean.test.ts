@@ -98,20 +98,21 @@ describe("Boolean tag tests @group1", async () => {
 
         // A number or a math where true or false is wanted is a type mix (D47
         // decision 4, #2582): a blank in its place, with a warning at load,
-        // so the boolean is false, never blank (D88). A `<boolean>` written
-        // in one is false, and compares as false. `true` and `false`, or a
-        // comparison, are the way to write them. So is a text (D68).
+        // so the boolean is false, never blank (D88), and `not` of one is
+        // true (`not 1`, `not 0`). A `<boolean>` written in one is false, and
+        // compares as false. `true` and `false`, or a comparison, are the way
+        // to write them. So is a text (D68).
         const mixes: Record<string, boolean> = {
             t3: false, // 1
             t4: false, // 10
-            t17: false, // not 0
+            t17: true, // not 0: not ＿
             t20: false, // <math>1</math>
             t21: false, // x-x+1
             t22: false, // <math>x-x+1</math>
             t26: false, // <boolean>1</boolean> = true
             t27: true, // <boolean>0</boolean> = false: false = false
             f5: false, // 0
-            f19: false, // not 1
+            f19: true, // not 1: not ＿
             f21: false, // <math>2 > 1</math>
             f24: true, // <boolean>1</boolean> != true: false != true
             f25: false, // <boolean>0</boolean> != false

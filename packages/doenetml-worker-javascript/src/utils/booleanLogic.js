@@ -8,7 +8,7 @@ import {
     isNumericConstant,
 } from "./math";
 import { createInputStringFromChildren } from "./parseMath";
-import { MISSING_TEXT, holdsBlank, textIsBlank } from "./missing";
+import { MISSING_TEXT, textIsBlank } from "./missing";
 
 const appliedFunctionSymbolsWithBooleanOperators = [
     ...appliedFunctionSymbolsDefault,
@@ -238,8 +238,10 @@ export const COMPARISON_OPERATORS = new Set([
  * Whether the operand `tree` of a comparison holds a blank (D88, VAL-5): a
  * child that is missing (a reference that names nothing, which
  * `returnChildrenByCodeStateVariableDefinitions` makes a blank math), a math
- * or text holding `＿` (an input left blank, a response not yet given, a
- * math that doesn't parse), an empty text, or `＿` written. A comparison with
+ * or text that is `＿` (an input left blank, a response not yet given, a
+ * math that doesn't parse), an empty text, or `＿` written. A math or text
+ * holding a blank part (`x + ＿`, `x ＿ y`) is not blank (D88 item 1): it is
+ * compared by its value, in which the blank equals nothing. A comparison with
  * such an operand is `false` (`evaluateLogic`): a blank equals nothing, and
  * a condition holding a blank doesn't hold, so `＿ = 1` and `＿ != 1` are
  * both `false`, while `not (＿ = 1)` is `true`.
@@ -262,10 +264,12 @@ function operandHoldsBlank(tree, dependencyValues) {
         }
         const textChild = dependencyValues.textChildrenByCode?.[tree];
         if (textChild) {
+            // a text holding a blank part (`x ＿ y`) is compared by its
+            // value, in which the blank equals nothing (the text branch of
+            // `evaluateLogic`), as a math holding one is
             return (
                 Boolean(textChild.stateValues.valueMissing) ||
-                textIsBlank(textChild.stateValues.value) ||
-                holdsBlank(textChild.stateValues.value)
+                textIsBlank(textChild.stateValues.value)
             );
         }
         if (
@@ -416,7 +420,11 @@ export function evaluateLogic({
                 }
             }
         } else if (typeof logicTree === "number") {
-            return logicTree === 0 ? 0 : 1;
+            // A number where logic is wanted (`<boolean>not 1</boolean>`,
+            // `hide="1"`) is a type mix, a blank in its place (D47 decision
+            // 4, `doenet-w0203` at load, `booleanNumberMixAtLoad.ts`), which
+            // is not true (D88): `not 1` is `true`, `1 or true` `true`.
+            return 0;
         }
 
         return valueOnInvalid;
@@ -797,6 +805,20 @@ export function evaluateLogic({
             operands = operands.map((x) => replaceTextAndFindUnordered(x));
         } catch (e) {
             return valueOnInvalid;
+        }
+
+        if (!dependencyValues.matchBlanks) {
+            // A blank part of a text (`x ＿ y`) equals nothing (VAL-5, D88),
+            // not even a blank in another text: each operand's blanks are
+            // made its own, so the rest of the text is still compared
+            // (`matchPartial`) and `x ＿ y != hello` is true.
+            const ownBlanks = (x, ind) =>
+                Array.isArray(x)
+                    ? x.map((y) => ownBlanks(y, ind))
+                    : typeof x === "string"
+                      ? x.replaceAll(MISSING_TEXT, `${MISSING_TEXT}${ind}`)
+                      : x;
+            operands = operands.map(ownBlanks);
         }
 
         let unorderedCompare = dependencyValues.unorderedCompare;
