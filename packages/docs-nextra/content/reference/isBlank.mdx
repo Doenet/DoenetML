@@ -20,7 +20,9 @@ blank, so `<isBlank>{:dn}` of it is `false`. A boolean is never blank.
 An empty text, such as an empty `<textInput/>{:dn}` or `<text/>{:dn}`, counts as
 blank here, as a form field left empty does: `<isBlank>$ti</isBlank>{:dn}` is
 `true` while the text input `ti` is empty. In a comparison, though, an empty
-text is the empty string, which equals itself, not a blank. Inside a
+text is the empty string, which equals itself, not a blank. An
+[`<answer>{:dn}`](answer1) whose responses are all blank, empty texts included,
+has nothing entered and earns no credit unless `matchBlanks` is set. Inside a
 `<boolean>{:dn}`, `isblank()` asks the same question:
 `<boolean>isblank($x)</boolean>{:dn}`.
 

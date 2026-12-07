@@ -787,25 +787,6 @@ export default class ValueRef extends BaseComponent {
         if (stateVariable === "responseMadeBy") {
             return [[stateVariable, responseMadeByDefinition()]];
         }
-        // A reference to a boolean's own value (`<when>$b</when>`) reads a
-        // blank when its referent does (`readsBlank` of a `<boolean>`), so
-        // that an award with credit doesn't credit it (D88 item 9).
-        if (
-            stateVariable === "readsBlank" &&
-            this.componentInfoObjects.isInheritedComponentType({
-                inheritedComponentType: this.presentedComponentType,
-                baseComponentType: "boolean",
-            })
-        ) {
-            const definition = referentOrFallback({
-                stateVariable,
-                fallback: () => false,
-            });
-            if (this.fixedReferent) {
-                definition.stateVariablesDeterminingDependencies = undefined;
-            }
-            return [[stateVariable, definition]];
-        }
         // `fixed` and `fixLocation` are the referent's alongside where the
         // reference sits, as for any reference (`utils/contextAttribute.js`).
         if (CONTEXT_ATTRIBUTES.includes(stateVariable)) {

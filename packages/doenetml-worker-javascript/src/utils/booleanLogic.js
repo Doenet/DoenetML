@@ -8,12 +8,7 @@ import {
     isNumericConstant,
 } from "./math";
 import { createInputStringFromChildren } from "./parseMath";
-import {
-    MISSING_TEXT,
-    holdsBlank,
-    textIsBlank,
-    textIsMissing,
-} from "./missing";
+import { MISSING_TEXT, textIsBlank, textIsMissing } from "./missing";
 
 const appliedFunctionSymbolsWithBooleanOperators = [
     ...appliedFunctionSymbolsDefault,
@@ -221,77 +216,6 @@ export function returnChildrenByCodeStateVariableDefinitions() {
     return stateVariableDefinitions;
 }
 
-/**
- * The `readsBlank` state variable of a `<boolean>` (and so of a `<when>`):
- * whether its condition reads a value holding a blank, so that an award with
- * credit doesn't credit it (`Award`, D88 items 2 and 9), unless blanks are
- * matched. It is true when a math, number or text child it reads by code is,
- * or holds, a blank (`valueHoldsBlank`), or when a boolean child reads one
- * (`<when><boolean>$mi != 1</boolean></when>`, `<when>$b</when>`,
- * `<when><isBlank>$mi</isBlank></when>`). Only an award asks for it, so it
- * is computed only for a `<when>` and the booleans it reads.
- */
-export function returnReadsBlankStateVariableDefinition() {
-    return {
-        returnDependencies: () => ({
-            matchBlanks: {
-                dependencyType: "stateVariable",
-                variableName: "matchBlanks",
-            },
-            textChildrenByCode: {
-                dependencyType: "stateVariable",
-                variableName: "textChildrenByCode",
-            },
-            mathChildrenByCode: {
-                dependencyType: "stateVariable",
-                variableName: "mathChildrenByCode",
-            },
-            numberChildrenByCode: {
-                dependencyType: "stateVariable",
-                variableName: "numberChildrenByCode",
-            },
-            // a boolean child without `readsBlank` (`<booleanInput>`, the
-            // boolean operator tags) reads no blank this can see
-            booleanChildren: {
-                dependencyType: "child",
-                childGroups: ["comparableTypes"],
-                variableNames: ["readsBlank"],
-                variablesOptional: true,
-            },
-        }),
-        definition({ dependencyValues }) {
-            if (dependencyValues.matchBlanks) {
-                return { setValue: { readsBlank: false } };
-            }
-            const readsBlank =
-                [
-                    dependencyValues.mathChildrenByCode,
-                    dependencyValues.numberChildrenByCode,
-                    dependencyValues.textChildrenByCode,
-                ].some((byCode) =>
-                    Object.values(byCode ?? {}).some(valueHoldsBlank),
-                ) ||
-                dependencyValues.booleanChildren.some((child) =>
-                    Boolean(child.stateValues.readsBlank),
-                );
-            return { setValue: { readsBlank } };
-        },
-    };
-}
-
-/**
- * Whether a math, number or text `child` is, or holds, a blank (D88): a
- * reference that names nothing, a math or text that is or holds `＿` (an
- * input left empty, a response not yet given), or a number computed from a
- * blank. An empty text is the empty string, not a blank (D88 item 10).
- */
-export function valueHoldsBlank(child) {
-    return (
-        Boolean(child.stateValues.valueMissing) ||
-        holdsBlank(child.stateValues.value)
-    );
-}
-
 /** The operators that compare two values, a chain (`lts`, `gts`) included. */
 export const COMPARISON_OPERATORS = new Set([
     "=",
@@ -311,6 +235,13 @@ export const COMPARISON_OPERATORS = new Set([
 ]);
 
 /**
+ * The negated relations, each the negation of its relation (D88 item 9):
+ * `≠` is `not =`, `notin` `not (in)`, `notsubset` `not (subset)`,
+ * `notsuperset` `not (superset)`.
+ */
+const NEGATED_RELATIONS = new Set(["ne", "notin", "notsubset", "notsuperset"]);
+
+/**
  * Whether the operand `tree` of a comparison holds a blank (D88, VAL-5): a
  * child that is missing (a reference that names nothing, which
  * `returnChildrenByCodeStateVariableDefinitions` makes a blank math), a math
@@ -320,8 +251,9 @@ export const COMPARISON_OPERATORS = new Set([
  * holding a blank part (`x + ＿`, `x ＿ y`) is not blank (D88 item 1): it is
  * compared by its value, in which the blank equals nothing. A blank equals
  * nothing, and a comparison with it is otherwise `false` (`evaluateLogic`),
- * so `＿ = 1` and `＿ < 1` are `false`, while `≠` is `not =` (D88 item 9):
- * `＿ != 1` is `true`, as `not (＿ = 1)` is.
+ * so `＿ = 1`, `＿ < 1` and `＿ in A` are `false`, while a negated relation
+ * is the negation of its relation (D88 item 9): `＿ != 1` is `true`, as
+ * `not (＿ = 1)` is, and so is `＿ notin A`.
  */
 function operandHoldsBlank(tree, dependencyValues) {
     if (typeof tree === "string") {
@@ -591,17 +523,18 @@ export function evaluateLogic({
     }
 
     // A blank equals nothing (VAL-5), so a comparison with a blank operand is
-    // false (D88: logic over a blank is two-valued), and `≠`, which is
-    // `not =`, is true (D88 item 9), unless blanks are matched
+    // false (D88: logic over a blank is two-valued), and a negated relation
+    // (`≠`, `notin`, `notsubset`, `notsuperset`), the negation of its
+    // relation, is true (D88 item 9), unless blanks are matched
     // (`matchBlanks`), when a blank equals a blank and is compared by value.
-    // An answer, not `≠`, keeps a blank response from earning credit
-    // (`When`).
+    // The answer, not the condition, keeps an answer with nothing entered
+    // from earning credit (`Award`, D88 item 2).
     if (
         COMPARISON_OPERATORS.has(operator) &&
         !dependencyValues.matchBlanks &&
         operands.some((operand) => operandHoldsBlank(operand, dependencyValues))
     ) {
-        return operator === "ne" ? 1 : 0;
+        return NEGATED_RELATIONS.has(operator) ? 1 : 0;
     }
 
     let replaceMath = function (tree) {

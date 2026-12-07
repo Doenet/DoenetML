@@ -162,7 +162,9 @@ The `draggable` attribute determines whether the `<text>{:dn}` can be dragged ar
 While the input is empty, the first `<text>{:dn}` is the text of
 `valueOnBlank` instead. An empty text is the empty string, shown as nothing and
 equal to itself in a comparison, but `valueOnBlank` (like
-[`<isBlank>{:dn}`](isBlank)) treats it as blank. It replaces only a text that
+[`<isBlank>{:dn}`](isBlank)) treats it as blank, and so does an
+[`<answer>{:dn}`](answer1): one whose text input is empty has nothing entered and
+earns no credit unless `matchBlanks` is set. It replaces only a text that
 is blank as a whole: the second `<text>{:dn}` holds words around the empty
 input, so it is kept as it is.
 
