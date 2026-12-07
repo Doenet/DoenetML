@@ -108,6 +108,26 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         });
     }
 
+    // A native ArrowUp/ArrowDown (cy.press) on a closed <select> steps its
+    // value and fires change on Windows, ChromeOS and Linux. Chrome on macOS
+    // opens the select's popup menu instead and changes nothing until an
+    // option is chosen there, and headless Chrome cannot operate that popup.
+    // So on macOS step to the neighboring option with cy.select, which fires
+    // the same input and change events a choice in the popup fires.
+    function pressArrowInSelect(key) {
+        if (Cypress.platform !== "darwin") {
+            cy.press(key);
+            return;
+        }
+        cy.focused().then(($select) => {
+            const step = key === Cypress.Keyboard.Keys.UP ? -1 : 1;
+            const index = $select[0].selectedIndex + step;
+            if (index >= 0 && index < $select[0].options.length) {
+                cy.wrap($select).select(index);
+            }
+        });
+    }
+
     beforeEach(() => {
         cy.clearIndexedDB();
         cy.visit("/");
@@ -322,12 +342,12 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         // A native ArrowDown (cy.press, not a synthetic event) on a closed
         // select fires change on Windows, ChromeOS and Linux; the item must
         // stay where it is.
-        cy.press(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
         leftPremise(1)
             .find('[data-test="matching-select"]')
             .should("have.value", "1")
             .and("have.focus");
-        cy.press(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
         leftPremise(1)
             .find('[data-test="matching-select"]')
             .should("have.value", "2");
