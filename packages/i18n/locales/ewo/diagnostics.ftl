@@ -42,13 +42,9 @@ line-equation-invalid-format = Nfasô a si mvɛ̃ te asu equation ya liɲi a var
 
 ray-overprescribed-through = Rayɔŋ a tɛlɛban a through, endpoint, a direction. A lɛp through a tɛlɛban.
 
-ray-dimension-mismatch = numDimensions a si lɔŋgi te dama rayɔŋ.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vɛktɛr a tɛlɛban a head, tail, a displacement. A lɛp head a tɛlɛban.
-
-vector-dimension-mismatch = numDimensions a si lɔŋgi te dama vɛktɛr.
 
 ## Attracting and constraining
 

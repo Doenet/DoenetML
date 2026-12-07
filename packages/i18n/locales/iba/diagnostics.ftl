@@ -64,13 +64,9 @@ line-equation-invalid-format = Format persamaan garis dalam pemubah { $variable1
 
 ray-overprescribed-through = Sinar disebut ngena through, endpoint enggau direction.  through ti disebut enda dititihka.
 
-ray-dimension-mismatch = numDimensions enda sebaka dalam sinar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor disebut ngena head, tail enggau displacement.  head ti disebut enda dititihka.
-
-vector-dimension-mismatch = numDimensions enda sebaka dalam vektor.
 
 ## Attracting and constraining
 

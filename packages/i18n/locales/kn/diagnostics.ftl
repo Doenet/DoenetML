@@ -41,13 +41,9 @@ line-equation-invalid-format = { $variable1 } ಮತ್ತು { $variable2 } ಚ
 
 ray-overprescribed-through = ಕಿರಣವನ್ನು through, endpoint ಮತ್ತು direction ಎಲ್ಲವೂ ನಿರ್ದೇಶಿಸುತ್ತಿವೆ. ಸೂಚಿಸಿದ through ಕಡೆಗಣಿಸಲಾಗಿದೆ.
 
-ray-dimension-mismatch = ಕಿರಣದಲ್ಲಿ numDimensions ಹೊಂದಿಕೆಯಾಗಿಲ್ಲ.
-
 ## `<vector>`
 
 vector-overprescribed-head = ಸದಿಶವನ್ನು head, tail ಮತ್ತು displacement ಎಲ್ಲವೂ ನಿರ್ದೇಶಿಸುತ್ತಿವೆ. ಸೂಚಿಸಿದ head ಕಡೆಗಣಿಸಲಾಗಿದೆ.
-
-vector-dimension-mismatch = ಸದಿಶದಲ್ಲಿ numDimensions ಹೊಂದಿಕೆಯಾಗಿಲ್ಲ.
 
 ## Attracting and constraining
 

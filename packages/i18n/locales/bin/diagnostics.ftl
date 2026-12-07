@@ -56,13 +56,9 @@ line-equation-invalid-format = Odẹ nọ i maan ne ẹkuẹsan ti ẹfẹ vbe e
 
 ray-overprescribed-through = A ye ọfa ye through, endpoint kevbe direction hia. A i ru through nọ ru ẹre.
 
-ray-dimension-mismatch = numDimensions i danmwẹhọ vbe ọfa.
-
 ## `<vector>`
 
 vector-overprescribed-head = A ye fẹkto ye head, tail kevbe displacement hia. A i ru head nọ ru ẹre.
-
-vector-dimension-mismatch = numDimensions i danmwẹhọ vbe fẹkto.
 
 ## Attracting and constraining
 

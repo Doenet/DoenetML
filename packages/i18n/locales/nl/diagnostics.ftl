@@ -41,13 +41,9 @@ line-equation-invalid-format = Ongeldig formaat voor de vergelijking van een lij
 
 ray-overprescribed-through = De halfrechte wordt bepaald door through, endpoint en direction. De opgegeven through wordt genegeerd.
 
-ray-dimension-mismatch = numDimensions komt niet overeen in de halfrechte.
-
 ## `<vector>`
 
 vector-overprescribed-head = De vector wordt bepaald door head, tail en displacement. De opgegeven head wordt genegeerd.
-
-vector-dimension-mismatch = numDimensions komt niet overeen in de vector.
 
 ## Attracting and constraining
 

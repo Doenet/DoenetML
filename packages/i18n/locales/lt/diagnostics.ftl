@@ -49,13 +49,9 @@ line-equation-invalid-format = Netinkamas tiesės lygties formatas kintamiesiems
 
 ray-overprescribed-through = Spindulys nurodytas per through, endpoint ir direction. Nurodyto through nepaisoma.
 
-ray-dimension-mismatch = numDimensions neatitikimas spindulyje.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektorius nurodytas per head, tail ir displacement. Nurodyto head nepaisoma.
-
-vector-dimension-mismatch = numDimensions neatitikimas vektoriuje.
 
 ## Attracting and constraining
 

@@ -79,13 +79,9 @@ line-equation-invalid-format = Format lo persamaan garis to variabel { $variable
 
 ray-overprescribed-through = Sinar ma woluwo pe'enta lonto through, endpoint wawu direction. through u ma woluwo boito diila pohutuwolo.
 
-ray-dimension-mismatch = numDimensions lo sinar diila motu'ude.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor ma woluwo pe'enta lonto head, tail wawu displacement. head u ma woluwo boito diila pohutuwolo.
-
-vector-dimension-mismatch = numDimensions lo vektor diila motu'ude.
 
 ## Attracting and constraining
 

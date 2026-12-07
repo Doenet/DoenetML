@@ -44,13 +44,9 @@ line-equation-invalid-format = Tairũ ha'ãnga naiporãiva { $variable1 } ha { $
 
 ray-overprescribed-through = Tairũ apy'ỹ oñemoĩ through, endpoint ha direction ndive.  through oñemoĩva ojehejarei.
 
-ray-dimension-mismatch = numDimensions ndojojái tairũ apy'ỹme.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bektor oñemoĩ head, tail ha displacement ndive.  head oñemoĩva ojehejarei.
-
-vector-dimension-mismatch = numDimensions ndojojái bektórpe.
 
 ## Attracting and constraining
 

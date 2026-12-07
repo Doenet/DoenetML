@@ -80,13 +80,9 @@ line-equation-invalid-format = चर { $variable1 } आउ { $variable2 } म�
 
 ray-overprescribed-through = किरण एके संग through, endpoint आउ direction से तय हइ। देल गेल through छोड़ल जा रहल हइ।
 
-ray-dimension-mismatch = किरण में numDimensions मेल ना खाय हइ।
-
 ## `<vector>`
 
 vector-overprescribed-head = सदिश एके संग head, tail आउ displacement से तय हइ। देल गेल head छोड़ल जा रहल हइ।
-
-vector-dimension-mismatch = सदिश में numDimensions मेल ना खाय हइ।
 
 ## Attracting and constraining
 

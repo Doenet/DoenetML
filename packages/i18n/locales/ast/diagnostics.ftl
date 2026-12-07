@@ -42,13 +42,9 @@ line-equation-invalid-format = Formatu inválidu pa la ecuación d'una recta nes
 
 ray-overprescribed-through = La semirrecta ta determinada por through, endpoint y direction. Inórase'l through conseñáu.
 
-ray-dimension-mismatch = numDimensions nun concasa en ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = El vector ta determináu por head, tail y displacement. Inórase'l head conseñáu.
-
-vector-dimension-mismatch = numDimensions nun concasa en vector.
 
 ## Attracting and constraining
 

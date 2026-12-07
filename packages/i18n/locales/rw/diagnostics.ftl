@@ -38,13 +38,9 @@ line-equation-invalid-format = Imiterere itemewe y'ingereka y'umurongo mu mpindu
 
 ray-overprescribed-through = Umurasire wasobanuwe na through, endpoint na direction icyarimwe. through yatanzwe irirengagizwa.
 
-ray-dimension-mismatch = numDimensions ntihuye mu murasire.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vegiteri yasobanuwe na head, tail na displacement icyarimwe. head yatanzwe irirengagizwa.
-
-vector-dimension-mismatch = numDimensions ntihuye muri vegiteri.
 
 ## Attracting and constraining
 

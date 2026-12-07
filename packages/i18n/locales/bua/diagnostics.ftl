@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } ба { $variable2 } хубилда
 
 ray-overprescribed-through = Сасараг through, endpoint ба direction соогуур үгтэбэ. Үгтэһэн through тоологдоногүй.
 
-ray-dimension-mismatch = сасараг дээрэ numDimensions таарангүй.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail ба displacement соогуур үгтэбэ. Үгтэһэн head тоологдоногүй.
-
-vector-dimension-mismatch = вектор дээрэ numDimensions таарангүй.
 
 ## Attracting and constraining
 

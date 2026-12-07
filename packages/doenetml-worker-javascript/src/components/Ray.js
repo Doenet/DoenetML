@@ -15,6 +15,7 @@ import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { evaluateToNumber, markUnspecifiedComponents } from "../utils/math";
 import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
+import { copyOfMismatch } from "../utils/coordinateContent";
 
 export default class Ray extends GraphicalComponent {
     constructor(args) {
@@ -622,10 +623,76 @@ export default class Ray extends GraphicalComponent {
                     dependencyType: "stateVariable",
                     variableName: "valueMissing",
                 },
+                // an attribute that isn't coordinates (an array,
+                // `endpoint="[3,4]"`) already reports `doenet-i0053`,
+                // which explains the count it gives: one cause, one
+                // diagnostic (DIAG-4, #2778)
+                endpointAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "endpoint",
+                    variableNames: ["coordsAreNotCoordinates"],
+                },
+                throughAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "through",
+                    variableNames: ["coordsAreNotCoordinates"],
+                },
+                directionAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "direction",
+                    variableNames: ["coordsAreNotCoordinates"],
+                },
+                // a copy, linked or not, of a ray whose pieces disagree: the
+                // source reports it (DIAG-4, `copyOfMismatch`)
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                    variableNames: ["numDimensions"],
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                    variableNames: ["numDimensions"],
+                },
             }),
             definition: function ({ dependencyValues }) {
                 // console.log(`numDimensions definition`)
                 // console.log(dependencyValues)
+
+                // `doenet-w0006`: two of what gives the ray its value have
+                // different numbers of coordinates. It names each as
+                // written (DIAG-3), as a vector's `doenet-w0008` does, and
+                // isn't given when what disagrees is explained by its own
+                // diagnostic, or by the source of a copy (DIAG-4)
+                const reported =
+                    !copyOfMismatch(dependencyValues) &&
+                    ["endpointAttr", "throughAttr", "directionAttr"].every(
+                        (name) =>
+                            !dependencyValues[name]?.stateValues
+                                .coordsAreNotCoordinates,
+                    );
+                const counts = {
+                    endpoint: dependencyValues.numDimEndpoint,
+                    through: dependencyValues.numDimThrough,
+                    direction: dependencyValues.numDimDirection,
+                };
+                const mismatch = (first, second) => {
+                    if (!reported) {
+                        return [];
+                    }
+                    return [
+                        codedDiagnostic({
+                            type: levelFromSource(
+                                dependencyValues.decidedByDoenetML,
+                            ),
+                            code: "doenet-w0006",
+                            args: {
+                                first,
+                                firstCount: counts[first],
+                                second,
+                                secondCount: counts[second],
+                            },
+                        }),
+                    ];
+                };
 
                 if (dependencyValues.valueMissing) {
                     return {
@@ -642,15 +709,12 @@ export default class Ray extends GraphicalComponent {
                             dependencyValues.numDimDirection !==
                             dependencyValues.numDimEndpoint
                         ) {
-                            let warning = codedDiagnostic({
-                                type: levelFromSource(
-                                    dependencyValues.decidedByDoenetML,
-                                ),
-                                code: "doenet-w0006",
-                            });
                             return {
                                 setValue: { numDimensions: NaN },
-                                conditionDiagnostics: [warning],
+                                conditionDiagnostics: mismatch(
+                                    "direction",
+                                    "endpoint",
+                                ),
                             };
                         }
                     } else if (dependencyValues.basedOnThrough) {
@@ -658,15 +722,12 @@ export default class Ray extends GraphicalComponent {
                             dependencyValues.numDimDirection !==
                             dependencyValues.numDimThrough
                         ) {
-                            let warning = codedDiagnostic({
-                                type: levelFromSource(
-                                    dependencyValues.decidedByDoenetML,
-                                ),
-                                code: "doenet-w0006",
-                            });
                             return {
                                 setValue: { numDimensions: NaN },
-                                conditionDiagnostics: [warning],
+                                conditionDiagnostics: mismatch(
+                                    "direction",
+                                    "through",
+                                ),
                             };
                         }
                     }
@@ -677,15 +738,12 @@ export default class Ray extends GraphicalComponent {
                             dependencyValues.numDimEndpoint !==
                             dependencyValues.numDimThrough
                         ) {
-                            let warning = codedDiagnostic({
-                                type: levelFromSource(
-                                    dependencyValues.decidedByDoenetML,
-                                ),
-                                code: "doenet-w0006",
-                            });
                             return {
                                 setValue: { numDimensions: NaN },
-                                conditionDiagnostics: [warning],
+                                conditionDiagnostics: mismatch(
+                                    "endpoint",
+                                    "through",
+                                ),
                             };
                         }
                     }

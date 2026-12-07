@@ -74,13 +74,9 @@ line-equation-invalid-format = { $variable1 } hem { $variable2 } diișkennerinn�
 
 ray-overprescribed-through = Ișın aynı vakıtta through, endpoint hem direction ile belli edilmiș. Belli edilän through hesaba alınmêêr.
 
-ray-dimension-mismatch = Ișında numDimensions uyușmêêr.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor aynı vakıtta head, tail hem displacement ile belli edilmiș. Belli edilän head hesaba alınmêêr.
-
-vector-dimension-mismatch = Vektorda numDimensions uyușmêêr.
 
 ## Attracting and constraining
 

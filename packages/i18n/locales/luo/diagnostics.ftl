@@ -38,13 +38,9 @@ line-equation-invalid-format = Chal ma ok kare mar ikweno mar laini e gik maloko
 
 ray-overprescribed-through = Ray oket gi through, endpoint kod direction.  Through moket ok kwan.
 
-ray-dimension-mismatch = numDimensions ok owinjre e ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekta oket gi head, tail kod displacement.  Head moket ok kwan.
-
-vector-dimension-mismatch = numDimensions ok owinjre e vekta.
 
 ## Attracting and constraining
 

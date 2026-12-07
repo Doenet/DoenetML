@@ -66,13 +66,9 @@ line-equation-invalid-format = Kuõskteʹmes hämm linjj tässõʹsse variaabeli
 
 ray-overprescribed-through = Peällinjj lij meäʹrtõllum through, endpoint da direction pääiʹǩ. Uʹvddum through ij vääldâst lokku.
 
-ray-dimension-mismatch = numDimensions ij šeât ray:est.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor lij meäʹrtõllum head, tail da displacement pääiʹǩ. Uʹvddum head ij vääldâst lokku.
-
-vector-dimension-mismatch = numDimensions ij šeât vector:est.
 
 ## Attracting and constraining
 

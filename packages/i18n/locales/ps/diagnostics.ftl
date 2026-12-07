@@ -47,13 +47,9 @@ line-equation-invalid-format = د { $variable1 } او { $variable2 } متغیر�
 
 ray-overprescribed-through = وړانګه د through، endpoint او direction له لارې ټاکل شوې۔ ټاکل شوی through نظر نه کیږي۔
 
-ray-dimension-mismatch = په وړانګه کې د numDimensions ناسمښت۔
-
 ## `<vector>`
 
 vector-overprescribed-head = ویکتور د head، tail او displacement له لارې ټاکل شوی۔ ټاکل شوی head نظر نه کیږي۔
-
-vector-dimension-mismatch = په ویکتور کې د numDimensions ناسمښت۔
 
 ## Attracting and constraining
 

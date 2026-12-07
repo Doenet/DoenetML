@@ -38,13 +38,9 @@ line-equation-invalid-format = Layin ikweshɔn balli din bi tuhi binshɛŋa din 
 
 ray-overprescribed-through = Bɛ zaŋ through, endpoint ni direction n-mali reyi maa.  Ti chɛrila through maa.
 
-ray-dimension-mismatch = numDimensions bi tuhi reyi ni.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bɛ zaŋ head, tail ni displacement n-mali vɛktɔ maa.  Ti chɛrila head maa.
-
-vector-dimension-mismatch = numDimensions bi tuhi vɛktɔ ni.
 
 ## Attracting and constraining
 

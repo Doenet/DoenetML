@@ -53,13 +53,9 @@ line-equation-invalid-format = Ուղղի հավասարման անվավեր ձ
 
 ray-overprescribed-through = Ճառագայթը տրված է through, endpoint և direction միջոցով։ Նշված through-ն անտեսվում է։
 
-ray-dimension-mismatch = numDimensions-ը չի համապատասխանում ճառագայթում։
-
 ## `<vector>`
 
 vector-overprescribed-head = Վեկտորը տրված է head, tail և displacement միջոցով։ Նշված head-ը անտեսվում է։
-
-vector-dimension-mismatch = numDimensions-ը չի համապատասխանում վեկտորում։
 
 ## Attracting and constraining
 

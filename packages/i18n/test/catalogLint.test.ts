@@ -1337,9 +1337,13 @@ describe("catalogs of one lexifier that are not each other's copy", () => {
         // `summary-statistics-caption` was dropped from every catalog but
         // `en`: its translations all named the data column that
         // `<summaryStatistics>` no longer has, and the two rendered it
-        // differently, so it counted toward both numbers.
-        expect(all.shared).toBe(388);
-        expect(all.differ).toBeGreaterThanOrEqual(341);
+        // differently, so it counted toward both numbers. Two lower again
+        // since the `ray-dimension-mismatch` and `vector-dimension-mismatch`
+        // translations were dropped from every catalog but `en` (#2778):
+        // they ignored the arguments that say what disagrees, and the two
+        // rendered them differently.
+        expect(all.shared).toBe(386);
+        expect(all.differ).toBeGreaterThanOrEqual(339);
     });
 
     /**
@@ -1348,14 +1352,17 @@ describe("catalogs of one lexifier that are not each other's copy", () => {
      * writes «on», which alone separates most of the file.
      */
     it.each([
-        ["gcf", "gcr", 206],
+        ["gcf", "gcr", 204],
         ["gcf", "acf", 180],
         ["acf", "gcr", 205],
     ] as [string, string, number][])(
         "keeps %s and %s apart across their diagnostics",
         (a, b, floor) => {
             const { shared, differ } = differing(a, b, ["diagnostics"]);
-            expect(shared).toBe(220);
+            // two lower since the `ray-dimension-mismatch` and
+            // `vector-dimension-mismatch` translations were dropped (#2778),
+            // as is the `gcf`/`gcr` floor: the two rendered them differently
+            expect(shared).toBe(218);
             expect(differ).toBeGreaterThanOrEqual(floor);
         },
     );

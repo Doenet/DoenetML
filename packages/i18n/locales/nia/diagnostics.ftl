@@ -81,13 +81,9 @@ line-equation-invalid-format = Format persamaan garis ba variabel { $variable1 }
 
 ray-overprescribed-through = Sinar nibe'e faoma through, endpoint awö direction. through nibe'e andrö lö tefaigi.
 
-ray-dimension-mismatch = numDimensions sinar lö faudu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor nibe'e faoma head, tail awö displacement. head nibe'e andrö lö tefaigi.
-
-vector-dimension-mismatch = numDimensions vektor lö faudu.
 
 ## Attracting and constraining
 

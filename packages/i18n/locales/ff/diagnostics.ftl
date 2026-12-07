@@ -38,13 +38,9 @@ line-equation-invalid-format = Mbaydi ekwaasiyoŋ diidol moƴƴaani e waylotooɗ
 
 ray-overprescribed-through = Leyol kaɓɓaama e through, endpoint e direction.  Through kaɓɓaango ina yaltinee.
 
-ray-dimension-mismatch = numDimensions fotaani e leyol.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektoor kaɓɓaama e head, tail e displacement.  Head kaɓɓaango ina yaltinee.
-
-vector-dimension-mismatch = numDimensions fotaani e wektoor.
 
 ## Attracting and constraining
 

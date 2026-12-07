@@ -43,13 +43,9 @@ line-equation-invalid-format = Nhyehyɛeɛ no nteɛ mma nsensanee kyekyeremu wɔ
 
 ray-overprescribed-through = Wɔde through, endpoint ne direction nyinaa akyerɛ nsensanee-kwan no. Wɔmfa through a wɔkaeɛ no nyɛ hwee.
 
-ray-dimension-mismatch = numDimensions nhyia wɔ nsensanee-kwan no mu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wɔde head, tail ne displacement nyinaa akyerɛ vɛkta no. Wɔmfa head a wɔkaeɛ no nyɛ hwee.
-
-vector-dimension-mismatch = numDimensions nhyia wɔ vɛkta no mu.
 
 ## Attracting and constraining
 

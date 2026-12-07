@@ -74,13 +74,9 @@ line-equation-invalid-format = Sala' in format sin ekwasyon sin linya ha manga v
 
 ray-overprescribed-through = In sinag siyabbut dayn ha through, endpoint iban direction.  In through siyabbut di' iyaagad.
 
-ray-dimension-mismatch = Di' magsibu' in numDimensions ha sinag.
-
 ## `<vector>`
 
 vector-overprescribed-head = In vector siyabbut dayn ha head, tail iban displacement.  In head siyabbut di' iyaagad.
-
-vector-dimension-mismatch = Di' magsibu' in numDimensions ha vector.
 
 ## Attracting and constraining
 

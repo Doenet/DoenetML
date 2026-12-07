@@ -38,13 +38,9 @@ line-equation-invalid-format = Sõor ekwasiõ manesem sẽn pa zems bũmb sẽn 
 
 ray-overprescribed-through = Rayõ wã ningame ne through, endpoint la direction.  D basda through ning-kãnga.
 
-ray-dimension-mismatch = numDimensions ka zems rayõ wã pʋgẽ ye.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vɛktɛɛr ningame ne head, tail la displacement.  D basda head ning-kãnga.
-
-vector-dimension-mismatch = numDimensions ka zems vɛktɛɛr pʋgẽ ye.
 
 ## Attracting and constraining
 

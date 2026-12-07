@@ -43,13 +43,9 @@ line-equation-invalid-format = Format persamaan garis ane tusing sah ring variab
 
 ray-overprescribed-through = Sinare katentuang baan through, endpoint lan direction.  through ane katentuang kalempasin.
 
-ray-dimension-mismatch = numDimensions tusing cocok di sinar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektore katentuang baan head, tail lan displacement.  head ane katentuang kalempasin.
-
-vector-dimension-mismatch = numDimensions tusing cocok di vektor.
 
 ## Attracting and constraining
 

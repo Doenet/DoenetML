@@ -86,13 +86,9 @@ line-equation-invalid-format = Maʼ maʼalob u formatoil u ekuasiónil le línea
 
 ray-overprescribed-through = Le rayooʼ tsʼaʼabaltiʼ yéetel through, endpoint yéetel direction.  Maʼ táan u chʼaʼabal le through tsʼaʼabtiʼoʼ.
 
-ray-dimension-mismatch = Maʼ tu núupul numDimensions ichil le rayooʼ.
-
 ## `<vector>`
 
 vector-overprescribed-head = Le bektoroʼ tsʼaʼabaltiʼ yéetel head, tail yéetel displacement.  Maʼ táan u chʼaʼabal le head tsʼaʼabtiʼoʼ.
-
-vector-dimension-mismatch = Maʼ tu núupul numDimensions ichil le bektoroʼ.
 
 ## Attracting and constraining
 

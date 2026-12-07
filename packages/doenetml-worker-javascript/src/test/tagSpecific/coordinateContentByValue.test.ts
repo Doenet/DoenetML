@@ -59,7 +59,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     }
 
     const overriddenByX = (componentType: string) =>
-        `Every coordinate of this \`<${componentType}>\` is given by \`x\`, so its content isn't used. Remove the content or \`x\`.`;
+        `Every coordinate the content of this \`<${componentType}>\` would give is given by \`x\`, so its content isn't used. Remove the content or \`x\`.`;
 
     for (const componentType of ["point", "vector"]) {
         it(`<${componentType} x="3">$ml[$i]</${componentType}>: coordinate by coordinate, with an info while the content is overridden entirely (D49 decision 3)`, async () => {
@@ -120,7 +120,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     `);
             expect(await text("p")).eq("[(1, 2)]");
             expect(diagnostics("doenet-w0202")).eqls([
-                `warning: Every coordinate of this \`<${componentType}>\` is given by \`x\`, \`y\`, so its content isn't used. Remove the content or \`x\`, \`y\`.`,
+                `warning: Every coordinate the content of this \`<${componentType}>\` would give is given by \`x\` and \`y\`, so its content isn't used. Remove the content or \`x\` and \`y\`.`,
             ]);
             // with a coordinate the attributes don't give, it is used
             const second = await load(`
@@ -166,7 +166,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
 
         it(`<${componentType} x="3" z="7"> overrides content of one coordinate entirely: its \`y\` is 0, not from the content`, async () => {
             const overriddenByXZ = (level: string) =>
-                `${level}: Every coordinate of this \`<${componentType}>\` is given by \`x\`, \`z\`, so its content isn't used. Remove the content or \`x\`, \`z\`.`;
+                `${level}: Every coordinate the content of this \`<${componentType}>\` would give is given by \`x\` and \`z\`, so its content isn't used. Remove the content or \`x\` and \`z\`.`;
             const { text, diagnostics, type } = await load(`
     <mathList name="ml">5, (4,5)</mathList>
     <mathInput name="i" prefill="1"><shortDescription>i</shortDescription></mathInput>
@@ -278,7 +278,6 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     it("a vector of one dimension moves along its one axis", async () => {
         const { sv, drag } = await load(`
     <graph decorative>
-      <vector name="v1" x="3"/>
       <vector name="v2" displacement="3"/>
       <vector name="v3">(7)</vector>
       <vector name="v4">7</vector>
@@ -292,7 +291,8 @@ describe("A point's or vector's content, as its value is @group4", async () => {
                 head: values.head.map((x: any) => x.tree),
             };
         }
-        for (const name of ["v1", "v2", "v3", "v4"]) {
+        // (`<vector x="3"/>` is two-dimensional, as a point, #2778)
+        for (const name of ["v2", "v3", "v4"]) {
             // by its head: a drag in a graph gives two coordinates
             await drag(name, { headcoords: [4, 6] });
             expect(await endpoints(name), name).eqls({
@@ -331,8 +331,9 @@ describe("A point's or vector's content, as its value is @group4", async () => {
       <vector x="3" head="(5,6,7)"/>
     </graph>
     `);
+        // `x` alone gives two coordinates, as for a point (#2778), so
+        // `<vector x="3" head="(5,6)"/>` agrees
         expect(diagnostics("doenet-w0008")).eqls([
-            "warning: `x` gives this `<vector>` 1 coordinate, and its `head` has 2, so the vector has no value. Write `y` too, so that both have 2.",
             "warning: The content of this `<vector>` gives it 1 coordinate, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
             "warning: `displacement` gives this `<vector>` 3 coordinates, and its `tail` has 2, so the vector has no value. Give them the same number of coordinates.",
             "warning: `tail` gives this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
@@ -341,7 +342,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
             // `y` gives two coordinates, the first 0: only `z` is missing
             "warning: `y` gives this `<vector>` 2 coordinates, and its `head` has 3, so the vector has no value. Write `z` too, so that both have 3.",
             "warning: `x` and `z` give this `<vector>` 3 coordinates, and its `head` has 2, so the vector has no value. Give them the same number of coordinates.",
-            "warning: `x` gives this `<vector>` 1 coordinate, and its `head` has 3, so the vector has no value. Write `y` and `z` too, so that both have 3.",
+            "warning: `x` gives this `<vector>` 2 coordinates, and its `head` has 3, so the vector has no value. Write `z` too, so that both have 3.",
         ]);
     });
 

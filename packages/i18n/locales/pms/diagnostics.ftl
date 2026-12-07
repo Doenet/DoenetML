@@ -58,13 +58,9 @@ line-equation-invalid-format = Formà nen bon për l'equassion ëd la linia ant 
 
 ray-overprescribed-through = La semirëtta a l'é definìa da through, endpoint e direction.  Ël through dàit a ven ignorà.
 
-ray-dimension-mismatch = numDimensions a corispond nen ant la semirëtta.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ël vetor a l'é definì da head, tail e displacement.  Ël head dàit a ven ignorà.
-
-vector-dimension-mismatch = numDimensions a corispond nen ant ël vetor.
 
 ## Attracting and constraining
 

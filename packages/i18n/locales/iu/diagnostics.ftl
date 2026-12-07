@@ -404,10 +404,6 @@ line-points-depend-on-variables = ᐊᖅᑯᑎᖏᑦ variable-ᓄᑦ ᑐᙵᕗ�
 
 line-equation-invalid-format = variable-ᐃᑦ { $variable1 } ᐊᒻᒪ { $variable2 } ᑕᒻᒪᖅᓯᒪᔪᑦ.
 
-ray-dimension-mismatch = numDimensions ᓈᒻᒪᙱᑦᑐᖅ.
-
-vector-dimension-mismatch = numDimensions ᓈᒻᒪᙱᑦᑐᖅ.
-
 choice-input-indices-count-mismatch = choiceInput-ᒧᑦ index-ᖏᑦ ᐊᑐᖅᑕᐅᙱᑦᑐᑦ, ᐊᒥᓲᓂᖏᑦ ᓈᒻᒪᙱᒻᒪᑕ.
 
 pretzel-indices-count-mismatch = problem-ᒧᑦ index-ᖏᑦ ᐊᑐᖅᑕᐅᙱᑦᑐᑦ, ᐊᒥᓲᓂᖏᑦ ᓈᒻᒪᙱᒻᒪᑕ.

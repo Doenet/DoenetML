@@ -33,13 +33,9 @@ line-equation-invalid-format = በተለዋዋጮች { $variable1 } እና { $va
 
 ray-overprescribed-through = ጨረሩ በthrough፣ endpoint እና direction በአንድ ጊዜ ተወስኗል። የተገለጸው through ችላ ተብሏል።
 
-ray-dimension-mismatch = በጨረሩ ውስጥ numDimensions አይመሳሰሉም።
-
 ## `<vector>`
 
 vector-overprescribed-head = ቬክተሩ በhead፣ tail እና displacement በአንድ ጊዜ ተወስኗል። የተገለጸው head ችላ ተብሏል።
-
-vector-dimension-mismatch = በቬክተሩ ውስጥ numDimensions አይመሳሰሉም።
 
 ## Attracting and constraining
 

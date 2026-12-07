@@ -85,13 +85,9 @@ line-equation-invalid-format = Di foomati u di ekwasi u di lin a dendu dee vaali
 
 ray-overprescribed-through = Di sitaali buta ku through, endpoint ku direction.  U á ta tëli di through di buta.
 
-ray-dimension-mismatch = Di numDimensions á ta fiti a dendu di sitaali.
-
 ## `<vector>`
 
 vector-overprescribed-head = Di vekitoo buta ku head, tail ku displacement.  U á ta tëli di head di buta.
-
-vector-dimension-mismatch = Di numDimensions á ta fiti a dendu di vekitoo.
 
 ## Attracting and constraining
 

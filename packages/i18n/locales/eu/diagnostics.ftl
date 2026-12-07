@@ -47,13 +47,9 @@ line-equation-invalid-format = Formatu baliogabea { $variable1 } eta { $variable
 
 ray-overprescribed-through = Zuzenerdia through, endpoint eta direction bidez zehaztuta dago.  Zehaztutako through ez da kontuan hartzen.
 
-ray-dimension-mismatch = numDimensions ez dator bat zuzenerdian.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bektorea head, tail eta displacement bidez zehaztuta dago.  Zehaztutako head ez da kontuan hartzen.
-
-vector-dimension-mismatch = numDimensions ez dator bat bektorean.
 
 ## Attracting and constraining
 

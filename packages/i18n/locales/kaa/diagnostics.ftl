@@ -56,13 +56,9 @@ line-equation-invalid-format = { $variable1 } hám { $variable2 } ózgeriwshiler
 
 ray-overprescribed-through = Nur through, endpoint hám direction arqalı berilgen. Kórsetilgen through itibarǵa alınbaydı.
 
-ray-dimension-mismatch = nurda numDimensions sáykes kelmeydi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor head, tail hám displacement arqalı berilgen. Kórsetilgen head itibarǵa alınbaydı.
-
-vector-dimension-mismatch = vektorda numDimensions sáykes kelmeydi.
 
 ## Attracting and constraining
 

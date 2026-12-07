@@ -40,13 +40,9 @@ line-equation-invalid-format = Format persamaan garéh nyang hana sah bak variab
 
 ray-overprescribed-through = Sinar geupeuteuntee lé through, endpoint ngon direction.  Hana geuhiro through nyang geupeuteuntee.
 
-ray-dimension-mismatch = numDimensions hana meucoco bak sinar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor geupeuteuntee lé head, tail ngon displacement.  Hana geuhiro head nyang geupeuteuntee.
-
-vector-dimension-mismatch = numDimensions hana meucoco bak vektor.
 
 ## Attracting and constraining
 

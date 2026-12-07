@@ -47,13 +47,9 @@ line-equation-invalid-format = { $variable1 } ukhamaraki { $variable2 } mayjt'ir
 
 ray-overprescribed-through = Wach'ixa through, endpoint ukhamaraki direction ukanakampiwa uchata.  Uchata through janiwa katuqatakiti.
 
-ray-dimension-mismatch = Wach'ina numDimensions janiwa kipkakiti.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bektorexa head, tail ukhamaraki displacement ukanakampiwa uchata.  Uchata head janiwa katuqatakiti.
-
-vector-dimension-mismatch = Bektorena numDimensions janiwa kipkakiti.
 
 ## Attracting and constraining
 

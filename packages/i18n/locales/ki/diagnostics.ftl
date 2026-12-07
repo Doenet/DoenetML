@@ -38,13 +38,9 @@ line-equation-invalid-format = Mũthiĩre ũtarĩ mwega wa iganu rĩa mũhari ha
 
 ray-overprescribed-through = Reyi nĩyathuurwo na through, endpoint na direction.  Nĩgũgũtiganĩrio through ĩrĩa yathuurwo.
 
-ray-dimension-mismatch = numDimensions ndĩraiganana harĩ reyi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekita nĩyathuurwo na head, tail na displacement.  Nĩgũgũtiganĩrio head ĩrĩa yathuurwo.
-
-vector-dimension-mismatch = numDimensions ndĩraiganana harĩ vekita.
 
 ## Attracting and constraining
 

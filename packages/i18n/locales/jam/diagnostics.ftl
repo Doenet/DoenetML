@@ -86,13 +86,9 @@ line-equation-invalid-format = Di faamat fi di ikwieshan a di lain no valid iina
 
 ray-overprescribed-through = Di rie spesifai wid through, endpoint an direction bot.  Wi a ignaar di through we gi.
 
-ray-dimension-mismatch = Di numDimensions no machop iina di rie.
-
 ## `<vector>`
 
 vector-overprescribed-head = Di vekta spesifai wid head, tail an displacement aal chrii.  Wi a ignaar di head we gi.
-
-vector-dimension-mismatch = Di numDimensions no machop iina di vekta.
 
 ## Attracting and constraining
 

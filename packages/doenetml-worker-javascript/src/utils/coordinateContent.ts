@@ -17,6 +17,7 @@
 import me from "math-expressions";
 import { codedDiagnostic } from "./diagnostics";
 import { numCoordinatesOf } from "./math";
+import { suggestionArgs } from "./dast/nameCase";
 import { breakEmbeddedStringByCommas } from "../components/commonsugar/breakstrings";
 
 /** The attributes that give a point's coordinates one by one. */
@@ -185,9 +186,9 @@ export function contentAttributes({
  * the content gives now, `written`, whether `x`, `y` and `z` are written,
  * and `level`, `info` when the content can change and `warning` when the
  * DoenetML decides it:
- * - an array (`[5, 6]`), which isn't coordinates (D82: `[ ]` make an array,
- *   `( )` a tuple and `⟨ ⟩` a vector): its coordinate is blank, with
- *   `doenet-i0053` (`isArrayOfCoordinates` reads it);
+ * - an array (`[5, 6]`), a set (`{5, 6}`) or an interval (`(5, 6]`),
+ *   which isn't coordinates (D82: `( )` make a tuple and `⟨ ⟩` a vector):
+ *   its coordinate is blank, with `doenet-i0053` (`notCoordinatesKind`);
  * - with `sizeFromValue`, content of as few coordinates as `x`, `y` and
  *   `z` override entirely (`<point x="3">$ml[$i]</point>` while the entry
  *   is `5`): `doenet-w0202`, as it is at load for `<point x="3">5</point>`.
@@ -228,7 +229,8 @@ export function contentDiagnosticsFromValue({
     if (!value || namesNothing || isCopy) {
         return [];
     }
-    if (isArrayOfCoordinates(value)) {
+    const kind = notCoordinatesKind(value);
+    if (kind) {
         return [
             codedDiagnostic({
                 type: level,
@@ -240,10 +242,9 @@ export function contentDiagnosticsFromValue({
                         : attribute
                           ? "arrayInAttribute"
                           : "arrayInContent",
+                    kind,
                     value: value.toString(),
-                    suggestion: me
-                        .fromAst(["tuple", ...value.tree.slice(1)])
-                        .toString(),
+                    ...suggestionArgs(tupleSuggestedFor(value)),
                     source: (!entryOfList && attribute) || "",
                     sourceType: "math",
                 },
@@ -267,13 +268,64 @@ export function contentDiagnosticsFromValue({
 }
 
 /**
- * Whether `value`, what a point's or vector's content or `coords` gives, is
- * an array (`[5, 6]`), which isn't coordinates: the coordinate it gives is
- * blank (`＿`), with `doenet-i0053` (`contentDiagnosticsFromValue`).
+ * What `value`, what a point's or vector's content or `coords` gives, is
+ * when it isn't coordinates (D82: `[ ]` make an array, `{ }` a set, `( ]`
+ * or `[ )` an interval, while `( )` make a tuple and `⟨ ⟩` a vector):
+ * `array`, `set` or `interval`, or `undefined` for anything else. The
+ * coordinate it gives is blank (`＿`), with `doenet-i0053`
+ * (`contentDiagnosticsFromValue`, #2737, #2778).
  */
-export function isArrayOfCoordinates(value: any): boolean {
+export function notCoordinatesKind(
+    value: any,
+): "array" | "set" | "interval" | undefined {
     const tree = value?.tree;
-    return Array.isArray(tree) && tree[0] === "array";
+    if (!Array.isArray(tree)) {
+        return undefined;
+    }
+    if (tree[0] === "array" || tree[0] === "set") {
+        return tree[0];
+    }
+    if (tree[0] === "interval") {
+        return "interval";
+    }
+    return undefined;
+}
+
+/**
+ * Whether a vector's or ray's dependencies `dependencyValues` (its
+ * `shadowSource` and `unlinkedCopySource`, each asked for `numDimensions`)
+ * say it is a copy, linked or not, of one whose pieces already disagree in
+ * dimension: the source reports that (`doenet-w0008`, `doenet-w0006`), so
+ * the copy doesn't again at its own place (DIAG-4, #2778). A copy whose own
+ * written attributes disagree, its source agreeing, reports it.
+ */
+export function copyOfMismatch(dependencyValues: any): boolean {
+    const source =
+        dependencyValues.shadowSource ?? dependencyValues.unlinkedCopySource;
+    return Boolean(source) && !(source.stateValues?.numDimensions > 0);
+}
+
+/** Whether `value` isn't coordinates (`notCoordinatesKind`). */
+export function isNotCoordinates(value: any): boolean {
+    return notCoordinatesKind(value) !== undefined;
+}
+
+/**
+ * The tuple of the entries of `value`, an array or a set, or of the
+ * endpoints of an interval, that a message suggests writing instead:
+ * `(5, 6)` for `[5, 6]`, `{5, 6}` or `(5, 6]`; `undefined` when there are
+ * no entries (an empty set, `{}`), as `()` isn't coordinates either.
+ */
+function tupleSuggestedFor(value: any): string | undefined {
+    const tree = value.tree;
+    const entries =
+        tree[0] === "interval" && Array.isArray(tree[1])
+            ? tree[1].slice(1)
+            : tree.slice(1);
+    if (entries.length === 0) {
+        return undefined;
+    }
+    return me.fromAst(["tuple", ...entries]).toString();
 }
 
 /**
@@ -309,15 +361,21 @@ export function contentUnusedDiagnostic({
     /** `info` when a value that can change decides it (DIAG-2) */
     type?: "warning" | "info";
 }) {
+    // `x`; `x` and `z`; `x`, `y` and `z`
+    const names = COORDINATE_ATTRIBUTES.filter((_, i) => written[i]).map(
+        (name) => `\`${name}\``,
+    );
     return codedDiagnostic({
         type,
         code: "doenet-w0202",
         args: {
             componentType,
             reason,
-            attributes: COORDINATE_ATTRIBUTES.filter((_, i) => written[i])
-                .map((name) => `\`${name}\``)
-                .join(", "),
+            attributes:
+                names.length > 1
+                    ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+                    : names.join(""),
+            attributesCount: names.length,
         },
     });
 }

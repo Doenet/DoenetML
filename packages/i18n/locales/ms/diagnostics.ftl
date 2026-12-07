@@ -36,13 +36,9 @@ line-equation-invalid-format = Format tidak sah bagi persamaan garis lurus dalam
 
 ray-overprescribed-through = Sinar ditentukan oleh through, endpoint dan direction sekali gus. through yang dinyatakan diabaikan.
 
-ray-dimension-mismatch = numDimensions tidak sepadan dalam sinar.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor ditentukan oleh head, tail dan displacement sekali gus. head yang dinyatakan diabaikan.
-
-vector-dimension-mismatch = numDimensions tidak sepadan dalam vektor.
 
 ## Attracting and constraining
 

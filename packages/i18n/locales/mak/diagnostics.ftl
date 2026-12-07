@@ -85,13 +85,9 @@ line-equation-invalid-format = Format persamaan garis ri variabel { $variable1 }
 
 ray-overprescribed-through = Sinar nipattantu sipa'rua ri through, endpoint, siagang direction. Through le'baka nipattantu tanipaduli.
 
-ray-dimension-mismatch = numDimensions ri sinar tena nasiratang.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor nipattantu sipa'rua ri head, tail, siagang displacement. Head le'baka nipattantu tanipaduli.
-
-vector-dimension-mismatch = numDimensions ri vektor tena nasiratang.
 
 ## Attracting and constraining
 

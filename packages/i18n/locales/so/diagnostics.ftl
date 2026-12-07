@@ -33,13 +33,9 @@ line-equation-invalid-format = Qaab aan sax ahayn oo isle’egta xariiqda ee doo
 
 ray-overprescribed-through = Fallaadhda waxay ku go’an tahay through, endpoint iyo direction. through-ga la qeexay waa la iska indhatirayaa.
 
-ray-dimension-mismatch = numDimensions kuma waafaqsana fallaadhda.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektarka waxuu ku go’an yahay head, tail iyo displacement. head-ka la qeexay waa la iska indhatirayaa.
-
-vector-dimension-mismatch = numDimensions kuma waafaqsana vektarka.
 
 ## Attracting and constraining
 

@@ -68,13 +68,9 @@ line-equation-invalid-format = Virheellinen muoto suoran yhtälölle muuttujissa
 
 ray-overprescribed-through = Puolisuora oon määrätty attribuuteilla through, endpoint ja direction.  Määritetty through ohitetaan.
 
-ray-dimension-mismatch = numDimensions-ristiriita puolisuorassa.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektori oon määrätty attribuuteilla head, tail ja displacement.  Määritetty head ohitetaan.
-
-vector-dimension-mismatch = numDimensions-ristiriita vektorissa.
 
 ## Attracting and constraining
 

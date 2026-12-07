@@ -40,13 +40,9 @@ line-equation-invalid-format = Di fọmat of di lain ikweshọn no korẹkt fọ
 
 ray-overprescribed-through = Yu don gi di re through, endpoint an direction.  Wi dey ignọ di through wey yu gi.
 
-ray-dimension-mismatch = numDimensions no mach fọ di re.
-
 ## `<vector>`
 
 vector-overprescribed-head = Yu don gi di vẹkta head, tail an displacement.  Wi dey ignọ di head wey yu gi.
-
-vector-dimension-mismatch = numDimensions no mach fọ di vẹkta.
 
 ## Attracting and constraining
 

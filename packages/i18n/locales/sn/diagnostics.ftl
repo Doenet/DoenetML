@@ -38,13 +38,9 @@ line-equation-invalid-format = Chimiro hachina kururama pamuenzaniso wemutsara m
 
 ray-overprescribed-through = Mwaranzi wakatsanangurwa ne through, endpoint ne direction zvese. through yakatsanangurwa inofuratirwa.
 
-ray-dimension-mismatch = numDimensions hazvienderani mumwaranzi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vhekita rakatsanangurwa ne head, tail ne displacement zvese. head yakatsanangurwa inofuratirwa.
-
-vector-dimension-mismatch = numDimensions hazvienderani muvhekita.
 
 ## Attracting and constraining
 

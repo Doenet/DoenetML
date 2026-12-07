@@ -79,13 +79,9 @@ line-equation-invalid-format = Юң { $variable1 } гын { $variable2 } щед�
 
 ray-overprescribed-through = Луч сы юң through, endpoint гын direction дин ща ди. Дин щади through бугуанла.
 
-ray-dimension-mismatch = Луч ли ди numDimensions дуй бушаң.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор сы юң head, tail гын displacement дин ща ди. Дин щади head бугуанла.
-
-vector-dimension-mismatch = Вектор ли ди numDimensions дуй бушаң.
 
 ## Attracting and constraining
 

@@ -43,13 +43,9 @@ line-equation-invalid-format = Ndise equation ntak ọfụhọ ke mme n̄kpọ-u
 
 ray-overprescribed-through = Ẹsịn un̄wan̄a udọk, ntọt-utịt, ye usụn̄ n̄kpọ nte owo. Owo osio through eke ẹkewetde.
 
-ray-dimension-mismatch = numDimensions inanke ke un̄wan̄a.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ẹsịn fektọ ibuot, iso, ye usụn̄ n̄kpọ nte owo. Owo osio head eke ẹkewetde.
-
-vector-dimension-mismatch = numDimensions inanke ke fektọ.
 
 ## Attracting and constraining
 

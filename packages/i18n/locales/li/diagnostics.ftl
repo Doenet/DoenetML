@@ -72,13 +72,9 @@ line-equation-invalid-format = Óngeldig formaat veur de vergeliekung van e lien
 
 ray-overprescribed-through = De haafrechte is bepaald door through, endpoint en direction.  De opgegaeve through weurt genegeerd.
 
-ray-dimension-mismatch = numDimensions kump neet euverein in de haafrechte.
-
 ## `<vector>`
 
 vector-overprescribed-head = De vector is bepaald door head, tail en displacement.  De opgegaeve head weurt genegeerd.
-
-vector-dimension-mismatch = numDimensions kump neet euverein in de vector.
 
 ## Attracting and constraining
 

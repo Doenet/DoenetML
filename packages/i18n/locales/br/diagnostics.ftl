@@ -40,13 +40,9 @@ line-equation-invalid-format = Furmad direizh evit kevatalenn ul linenn en argem
 
 ray-overprescribed-through = Spisaet eo ar skin gant through, endpoint ha direction.  Ne vo ket kemeret e kont an through spisaet.
 
-ray-dimension-mismatch = Diglotadur numDimensions er skin.
-
 ## `<vector>`
 
 vector-overprescribed-head = Spisaet eo ar vektor gant head, tail ha displacement.  Ne vo ket kemeret e kont an head spisaet.
-
-vector-dimension-mismatch = Diglotadur numDimensions er vektor.
 
 ## Attracting and constraining
 

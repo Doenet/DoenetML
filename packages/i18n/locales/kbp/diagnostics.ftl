@@ -39,13 +39,9 @@ line-equation-invalid-format = Ñɔʋ ekwasɩyɔŋ wɛtʋ tɩtʋʋzɩ { $variabl
 
 ray-overprescribed-through = Pɔyɔɔdɩ mintʋsʋʋ nɛ through, endpoint nɛ direction.  Pakpaɣ through weyi pɔyɔɔdaa yɔ falaa.
 
-ray-dimension-mismatch = numDimensions tɩmaɣ mintʋsʋʋ taa.
-
 ## `<vector>`
 
 vector-overprescribed-head = Pɔyɔɔdɩ vɛktɛɛrɩ nɛ head, tail nɛ displacement.  Pakpaɣ head weyi pɔyɔɔdaa yɔ falaa.
-
-vector-dimension-mismatch = numDimensions tɩmaɣ vɛktɛɛrɩ taa.
 
 ## Attracting and constraining
 

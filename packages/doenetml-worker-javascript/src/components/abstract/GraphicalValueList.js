@@ -14,6 +14,11 @@ import {
 } from "../../utils/math";
 import { parseMathText } from "../MathList";
 import { arrayKeysInFirstWriteOrder } from "../../utils/firstWriteOrder";
+import {
+    contentDiagnosticsFromValue,
+    isNotCoordinates,
+} from "../../utils/coordinateContent";
+import { levelFromSource } from "../../utils/decidedByDoenetML";
 
 /**
  * Base class for the lists of graphical objects an author writes out:
@@ -515,7 +520,13 @@ export default class GraphicalValueList extends AuthoredValueList {
                             child: {
                                 dependencyType: "child",
                                 childGroups: componentGroups,
-                                variableNames: [`x${dim + 1}`],
+                                // and, for the first coordinate, the value
+                                // a math adapted to the point or vector
+                                // gives it (`childNotCoordinates`)
+                                variableNames: [
+                                    `x${dim + 1}`,
+                                    ...(dim === 0 ? ADAPTED_VALUE_NAMES : []),
+                                ],
                                 variablesOptional: true,
                                 ...entryChildIndices(source),
                             },
@@ -539,11 +550,15 @@ export default class GraphicalValueList extends AuthoredValueList {
                     if (dependencyValues.child) {
                         const child = dependencyValues.child[0];
                         const x = child?.stateValues[`x${dim + 1}`];
-                        // a coordinate the child does not have is 0
+                        // a coordinate the child does not have is 0; a math
+                        // child that isn't coordinates (`$m` of `[3,4]`) is
+                        // a blank, as its entry is (#2778)
                         coordinates[arrayKey] = child
                             ? x === undefined
                                 ? me.fromAst(0)
-                                : convertValueToMathExpression(x)
+                                : childNotCoordinates(dependencyValues, dim)
+                                  ? me.fromAst("\uff3f")
+                                  : convertValueToMathExpression(x)
                             : me.fromAst("\uff3f");
                     } else {
                         coordinates[arrayKey] =
@@ -587,7 +602,15 @@ export default class GraphicalValueList extends AuthoredValueList {
                         continue;
                     }
                     if (dependencyValues.child) {
-                        if (dependencyValues.child.length === 1) {
+                        // a blank coordinate of a math child that isn't
+                        // coordinates takes no write (INT-1, #2778)
+                        if (
+                            dependencyValues.child.length === 1 &&
+                            !childNotCoordinates(
+                                dependencyValues,
+                                Number(arrayKey.split(",")[1]),
+                            )
+                        ) {
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[arrayKey].child,
@@ -949,6 +972,12 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                     dependencyType: "stateVariable",
                     variableName: "numDimensions",
                 },
+                // whether the children are written in the DoenetML, for the
+                // level of `doenet-i0053` (DIAG-2)
+                childrenDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    childGroups: listClass.listChildGroups.map((x) => x.group),
+                },
                 ...listClass.entryValueAdjustmentDependencies(),
             };
             return dependencies;
@@ -956,6 +985,44 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
         arrayDefinitionByKey(args) {
             const result = baseValues.arrayDefinitionByKey(args);
             const entries = result.setValue[arrayName];
+            // An entry that is a math (`$m` of `[3,4]` in `<pointList>$m
+            // (1,2)</pointList>`) whose value is an array, a set or an
+            // interval isn't coordinates: a blank, with the `doenet-i0053`
+            // a point written there gives (#2778). A point or vector entry
+            // already judges its own.
+            const conditionDiagnosticsByKey = {};
+            for (const arrayKey in entries) {
+                const notCoordinates = mathEntryNotCoordinates(
+                    args,
+                    arrayKey,
+                    entries[arrayKey],
+                );
+                if (notCoordinates === undefined) {
+                    continue;
+                }
+                conditionDiagnosticsByKey[arrayKey] = notCoordinates
+                    ? contentDiagnosticsFromValue({
+                          componentType: listClass.componentType,
+                          value: convertValueToMathExpression(
+                              entries[arrayKey],
+                          ),
+                          written: [],
+                          sizeFromValue: false,
+                          namesNothing: false,
+                          entryOfList: true,
+                          level: levelFromSource(
+                              args.globalDependencyValues
+                                  .childrenDecidedByDoenetML,
+                          ),
+                      })
+                    : [];
+                if (notCoordinates) {
+                    entries[arrayKey] = me.fromAst("\uff3f");
+                }
+            }
+            if (Object.keys(conditionDiagnosticsByKey).length > 0) {
+                result.conditionDiagnosticsByKey = conditionDiagnosticsByKey;
+            }
             for (const arrayKey in entries) {
                 entries[arrayKey] = coordinatesValue(entries[arrayKey]);
             }
@@ -980,6 +1047,18 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 args.desiredStateVariableValues[arrayName],
             )) {
                 if (refused[arrayKey]) {
+                    return { success: false };
+                }
+                // an entry that is blank as it isn't coordinates (a math
+                // holding an array) takes no write (INT-1, #2778)
+                if (
+                    mathEntryNotCoordinates(
+                        args,
+                        arrayKey,
+                        args.dependencyValuesByKey[arrayKey]?.child?.[0]
+                            ?.stateValues.value,
+                    )
+                ) {
                     return { success: false };
                 }
                 const before = (await args.stateValues[arrayName])[arrayKey];
@@ -1157,6 +1236,65 @@ function entrySourceAttributeDefinition({
             };
         },
     };
+}
+
+/**
+ * The variables of a point and of a vector that hold the value of a math
+ * adapted to it (`$m` among the children of a list of points or vectors).
+ */
+const ADAPTED_VALUE_NAMES = ["coordsShadow", "displacementShadow"];
+
+/**
+ * Whether coordinate `dim` of an entry of a graphical list that a child is
+ * (`dependencyValues` of the array of coordinates by entry and coordinate,
+ * `points`) is the blank of a math child whose value isn't coordinates (an
+ * array, a set or an interval: `$m` of `[3,4]` in `<line through="$m
+ * (1,2)">`): its first coordinate, which would be the whole value. The
+ * entry is blank, with `doenet-i0053` (`mathEntryNotCoordinates`), and so
+ * is its coordinate here, which takes no write (INT-1, #2778).
+ */
+export function childNotCoordinates(dependencyValues, dim) {
+    const child = dependencyValues.child?.[0];
+    if (dim !== 0 || !child) {
+        return false;
+    }
+    return ADAPTED_VALUE_NAMES.some((name) => {
+        const value = child.stateValues[name];
+        return (
+            value !== undefined &&
+            value !== null &&
+            isNotCoordinates(convertValueToMathExpression(value))
+        );
+    });
+}
+
+/**
+ * Whether the entry `arrayKey` of a graphical list, of value `value`, is a
+ * math child of the list written as one entry (`$m` in `<pointList>$m
+ * (1,2)</pointList>`) whose value isn't coordinates (an array, a set or an
+ * interval, `isNotCoordinates`): `undefined` for an entry that isn't a
+ * child (a piece of text, which the list makes a point of, an item of a
+ * list among the coordinates, or the shadowed values of a copy, whose
+ * source reports it). A point or vector child holds no such value.
+ */
+function mathEntryNotCoordinates(args, arrayKey, value) {
+    const source = args.globalDependencyValues.entryStructure?.[arrayKey];
+    if (
+        source?.componentInd === undefined ||
+        source.missing ||
+        source.component !== undefined
+    ) {
+        return undefined;
+    }
+    // a point or vector child is never one: it blanks such a value itself
+    if (!args.dependencyValuesByKey[arrayKey]?.child?.[0]) {
+        return undefined;
+    }
+    return isNotCoordinates(
+        value === undefined || value === null
+            ? undefined
+            : convertValueToMathExpression(value),
+    );
 }
 
 /**

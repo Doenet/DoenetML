@@ -53,13 +53,9 @@ line-equation-invalid-format = Format invalidu għall-ekwazzjoni tal-linja fil-v
 
 ray-overprescribed-through = Ir-raġġ huwa determinat minn through, endpoint u direction.  Il-through speċifikat qed jiġi injorat.
 
-ray-dimension-mismatch = Diskrepanza f'numDimensions fir-raġġ.
-
 ## `<vector>`
 
 vector-overprescribed-head = Il-vettur huwa determinat minn head, tail u displacement.  Il-head speċifikat qed jiġi injorat.
-
-vector-dimension-mismatch = Diskrepanza f'numDimensions fil-vettur.
 
 ## Attracting and constraining
 

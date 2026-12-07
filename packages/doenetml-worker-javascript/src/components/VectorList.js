@@ -7,6 +7,7 @@ import GraphicalValueList, {
     numericalCoordinates,
     vectorOf,
     withNumDimensions,
+    childNotCoordinates,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
 import {
@@ -248,7 +249,13 @@ export default class VectorList extends GraphicalValueList {
             "basedOnTail",
             "basedOnDisplacement",
             "displacementCoords",
+            // the value of a math adapted to the vector
+            "displacementShadow",
         ];
+        // A math child that isn't coordinates (`$m` of `[3,4]`): its head is
+        // blank, as its entry is, and takes no write (INT-1, #2778).
+        const blankChild = (child) =>
+            childNotCoordinates({ child: [child] }, 0);
         // The endpoints of one entry from its child, and the writes that give
         // the child a tail and a displacement written to the entry.
         const endpointsOf = (child) =>
@@ -256,9 +263,14 @@ export default class VectorList extends GraphicalValueList {
                 ? null
                 : {
                       tail: coordinatesValue(child.stateValues.tail),
-                      head: coordinatesValue(child.stateValues.head),
+                      head: blankChild(child)
+                          ? me.fromAst("\uff3f")
+                          : coordinatesValue(child.stateValues.head),
                   };
         const writesToChild = (child, written, write) => {
+            if (blankChild(child)) {
+                return;
+            }
             if (child.stateValues.basedOnHead === undefined) {
                 if (written.tail !== undefined) {
                     write(0, written.tail);

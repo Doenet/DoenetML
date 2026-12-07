@@ -35,13 +35,9 @@ line-equation-invalid-format = ຮູບແບບສົມຜົນຂອງເ�
 
 ray-overprescribed-through = ລັງສີຖືກກຳນົດດ້ວຍ through, endpoint ແລະ direction ພ້ອມກັນ. ຈະລະເລີຍ through ທີ່ກຳນົດໄວ້.
 
-ray-dimension-mismatch = numDimensions ໃນລັງສີບໍ່ກົງກັນ.
-
 ## `<vector>`
 
 vector-overprescribed-head = ເວັກເຕີຖືກກຳນົດດ້ວຍ head, tail ແລະ displacement ພ້ອມກັນ. ຈະລະເລີຍ head ທີ່ກຳນົດໄວ້.
-
-vector-dimension-mismatch = numDimensions ໃນເວັກເຕີບໍ່ກົງກັນ.
 
 ## Attracting and constraining
 

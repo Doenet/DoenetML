@@ -38,13 +38,9 @@ line-equation-invalid-format = Sebopego se se fošagetšego sa tekanyo ya mothal
 
 ray-overprescribed-through = Lehlasedi le laeditšwe ka through, endpoint le direction.  Go hlokomologa through yeo e laeditšwego.
 
-ray-dimension-mismatch = numDimensions ga e sepelelane lehlaseding.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bektara e laeditšwe ka head, tail le displacement.  Go hlokomologa head yeo e laeditšwego.
-
-vector-dimension-mismatch = numDimensions ga e sepelelane bektareng.
 
 ## Attracting and constraining
 

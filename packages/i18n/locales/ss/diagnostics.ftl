@@ -38,13 +38,9 @@ line-equation-invalid-format = Sakhiwo lesingasilo sekulingana kwemudvwa etintfw
 
 ray-overprescribed-through = Umsebe ubekwe nge-through, endpoint ne-direction.  Kushaywa indziva i-through lebekiwe.
 
-ray-dimension-mismatch = numDimensions ayihambelani emsebeni.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ivektha ibekwe nge-head, tail ne-displacement.  Kushaywa indziva i-head lebekiwe.
-
-vector-dimension-mismatch = numDimensions ayihambelani kuvektha.
 
 ## Attracting and constraining
 

@@ -48,13 +48,9 @@ line-equation-invalid-format = אומגילטיקער פֿאָרמאַט פֿא�
 
 ray-overprescribed-through = דער שטראַל איז באַשטימט מיט through, endpoint און direction. דאָס אָנגעגעבענע through ווערט איגנאָרירט.
 
-ray-dimension-mismatch = ניט־שטימיקער numDimensions אין ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = דער וועקטאָר איז באַשטימט מיט head, tail און displacement. דאָס אָנגעגעבענע head ווערט איגנאָרירט.
-
-vector-dimension-mismatch = ניט־שטימיקער numDimensions אין vector.
 
 ## Attracting and constraining
 

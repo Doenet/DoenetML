@@ -86,13 +86,9 @@ line-equation-invalid-format = E aki eti katein te equation ibukin te line n tai
 
 ray-overprescribed-through = E kamatataaki te ray n through, endpoint, ao direction.  E aki kabonganaaki te through ae taekinaki.
 
-ray-dimension-mismatch = E aki boraoi numDimensions n te ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = E kamatataaki te vector n head, tail, ao displacement.  E aki kabonganaaki te head ae taekinaki.
-
-vector-dimension-mismatch = E aki boraoi numDimensions n te vector.
 
 ## Attracting and constraining
 

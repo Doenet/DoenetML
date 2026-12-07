@@ -79,13 +79,9 @@ line-equation-invalid-format = Fòrmato inválido pa ekuashon di liña den varia
 
 ray-overprescribed-through = Semirekta ta spesifiká pa through, endpoint i direction.  Ta ignorá e through spesifiká.
 
-ray-dimension-mismatch = numDimensions no ta kuadra den e semirekta.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor ta spesifiká pa head, tail i displacement.  Ta ignorá e head spesifiká.
-
-vector-dimension-mismatch = numDimensions no ta kuadra den e vektor.
 
 ## Attracting and constraining
 

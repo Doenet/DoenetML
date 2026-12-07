@@ -49,13 +49,9 @@ line-equation-invalid-format = { $variable1 } тата { $variable2 } улшӑн
 
 ray-overprescribed-through = Пайӑркана through, endpoint тата direction урлӑ панӑ. Панӑ through шута илмест.
 
-ray-dimension-mismatch = пайӑркара numDimensions килӗшмест.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектора head, tail тата displacement урлӑ панӑ. Панӑ head шута илмест.
-
-vector-dimension-mismatch = векторта numDimensions килӗшмест.
 
 ## Attracting and constraining
 

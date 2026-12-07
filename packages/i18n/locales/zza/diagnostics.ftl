@@ -60,13 +60,9 @@ line-equation-invalid-format = Varyablanê { $variable1 } û { $variable2 } de f
 
 ray-overprescribed-through = Nîmxet through, endpoint û direction ra diyar bîyo.  Through o diyarkerde hesab nêbeno.
 
-ray-dimension-mismatch = Nîmxetî de numDimensions ha pêrû nêyeno.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor head, tail û displacement ra diyar bîyo.  Head o diyarkerde hesab nêbeno.
-
-vector-dimension-mismatch = Vektorî de numDimensions ha pêrû nêyeno.
 
 ## Attracting and constraining
 

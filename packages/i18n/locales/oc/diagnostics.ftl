@@ -46,13 +46,9 @@ line-equation-invalid-format = Format invalid per l'equacion d'una drecha dins l
 
 ray-overprescribed-through = La semidrecha es determinada per through, endpoint e direction. Lo through especificat es ignorat.
 
-ray-dimension-mismatch = numDimensions concòrda pas dins ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Lo vector es determinat per head, tail e displacement. Lo head especificat es ignorat.
-
-vector-dimension-mismatch = numDimensions concòrda pas dins vector.
 
 ## Attracting and constraining
 

@@ -47,13 +47,9 @@ line-equation-invalid-format = Ógilt snið á jöfnu línu í breytunum { $vari
 
 ray-overprescribed-through = Geislinn er ákvarðaður af through, endpoint og direction.  Hunsa tilgreint through.
 
-ray-dimension-mismatch = Ósamræmi í numDimensions í geisla.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vigurinn er ákvarðaður af head, tail og displacement.  Hunsa tilgreint head.
-
-vector-dimension-mismatch = Ósamræmi í numDimensions í vigri.
 
 ## Attracting and constraining
 

@@ -36,7 +36,7 @@ import {
     contentGivesACoordinate,
     contentHoldsMoreThanErrors,
     contentUnusedDiagnostic,
-    isArrayOfCoordinates,
+    isNotCoordinates,
     nonTupleContentDimensions,
     unusedContentAttribute,
 } from "../utils/coordinateContent";
@@ -718,6 +718,34 @@ export default class Point extends GraphicalComponent {
             },
         };
 
+        // whether `coords`, as written, isn't coordinates (an array, set or
+        // interval, `notCoordinatesKind`), so its coordinate is blank and
+        // the point reports `doenet-i0053`: a vector whose `head` or `tail`
+        // this point is gives no `doenet-w0008` for its count, one cause
+        // giving one diagnostic (DIAG-4, #2778)
+        stateVariableDefinitions.coordsAreNotCoordinates = {
+            returnDependencies: () => ({
+                coords: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "coords",
+                    variableNames: ["value"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        coordsAreNotCoordinates:
+                            dependencyValues.coords !== null &&
+                            isNotCoordinates(
+                                dependencyValues.coords.stateValues.value
+                                    .expand()
+                                    .simplify(),
+                            ),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.numDimensions = {
             description: "Number of dimensions of the point.",
             public: true,
@@ -1032,11 +1060,11 @@ export default class Point extends GraphicalComponent {
                             }
                         }
                     } else if (arrayKeys.includes("0")) {
-                        // an array (`[5, 6]`) isn't coordinates: the one it
+                        // an array, set or interval (`[5, 6]`, `{5, 6}`) isn't coordinates: the one it
                         // gives is blank, with `doenet-i0053` (#2737)
                         newXs[0] =
                             globalDependencyValues.coords !== null &&
-                            isArrayOfCoordinates(coords)
+                            isNotCoordinates(coords)
                                 ? me.fromAst("\uff3f")
                                 : coords;
                     }
@@ -1111,15 +1139,19 @@ export default class Point extends GraphicalComponent {
                 // with one coordinate), so a drag never asks `Q` for another
                 // dimension (D85 item 6)
                 let numSourceCoords;
+                // `coords` that isn't coordinates (an array, `[5,6]`) gives
+                // a blank coordinate, which takes no write (INT-1, #2778)
+                let coordsBlank = false;
 
                 if (globalDependencyValues.coords !== null) {
                     basedOnCoords = true;
                     coordsDependency = "coords";
-                    numSourceCoords = numCoordinatesOf(
+                    const coordsValue =
                         globalDependencyValues.coords.stateValues.value
                             .expand()
-                            .simplify(),
-                    );
+                            .simplify();
+                    numSourceCoords = numCoordinatesOf(coordsValue);
+                    coordsBlank = isNotCoordinates(coordsValue);
                 } else if (globalDependencyValues.coordsShadow !== null) {
                     basedOnCoords = true;
                     coordsDependency = "coordsShadow";
@@ -1154,6 +1186,9 @@ export default class Point extends GraphicalComponent {
                         basedOnCoords &&
                         Number(arrayKey) < numSourceCoords
                     ) {
+                        if (coordsBlank) {
+                            continue;
+                        }
                         coordsTree[Number(arrayKey) + 1] = desiredValue.tree;
                         setCoords = true;
                     } else if (basedOnCoords) {

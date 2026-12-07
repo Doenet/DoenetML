@@ -49,13 +49,9 @@ line-equation-invalid-format = Недопустимый формат уравн�
 
 ray-overprescribed-through = Луч задан через through, endpoint и direction. Указанное through игнорируется.
 
-ray-dimension-mismatch = Несоответствие numDimensions в луче.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор задан через head, tail и displacement. Указанное head игнорируется.
-
-vector-dimension-mismatch = Несоответствие numDimensions в векторе.
 
 ## Attracting and constraining
 

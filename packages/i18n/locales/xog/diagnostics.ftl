@@ -89,13 +89,9 @@ line-equation-invalid-format = Enteekateeka y'ekigereka ky'olunyiriri mu bikyuka
 
 ray-overprescribed-through = Akasaale kateekeddwawo na through, endpoint ne direction.  Tuleka through eteekeddwawo.
 
-ray-dimension-mismatch = numDimensions tetuukagana mu kasaale.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekita eteekeddwawo na head, tail ne displacement.  Tuleka head eteekeddwawo.
-
-vector-dimension-mismatch = numDimensions tetuukagana mu vekita.
 
 ## Attracting and constraining
 

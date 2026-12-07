@@ -93,13 +93,9 @@ line-equation-invalid-format = Lumah lun equation lun line ke variable { $variab
 
 ray-overprescribed-through = Ray se fahkyuk ke through, endpoint, ac direction.  Pilesrala through ma fahkyuk.
 
-ray-dimension-mismatch = numDimensions tia fal in ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vector se fahkyuk ke head, tail, ac displacement.  Pilesrala head ma fahkyuk.
-
-vector-dimension-mismatch = numDimensions tia fal in vector.
 
 ## Attracting and constraining
 

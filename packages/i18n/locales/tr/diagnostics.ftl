@@ -44,13 +44,9 @@ line-equation-invalid-format = { $variable1 } ve { $variable2 } değişkenleriyl
 
 ray-overprescribed-through = Işın aynı anda through, endpoint ve direction ile belirlenmiş. Belirtilen through yok sayılıyor.
 
-ray-dimension-mismatch = Işında numDimensions uyuşmuyor.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektör aynı anda head, tail ve displacement ile belirlenmiş. Belirtilen head yok sayılıyor.
-
-vector-dimension-mismatch = Vektörde numDimensions uyuşmuyor.
 
 ## Attracting and constraining
 

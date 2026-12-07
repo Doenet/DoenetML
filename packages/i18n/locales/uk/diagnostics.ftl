@@ -45,13 +45,9 @@ line-equation-invalid-format = Некоректний формат рівнян�
 
 ray-overprescribed-through = Промінь задано через through, endpoint і direction.  Задане through ігнорується.
 
-ray-dimension-mismatch = Невідповідність numDimensions у промені.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор задано через head, tail і displacement.  Задане head ігнорується.
-
-vector-dimension-mismatch = Невідповідність numDimensions у векторі.
 
 ## Attracting and constraining
 
