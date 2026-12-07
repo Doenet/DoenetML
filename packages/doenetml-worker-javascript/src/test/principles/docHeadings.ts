@@ -12,8 +12,9 @@ import { fileURLToPath } from "node:url";
  *   too, with the family as their id;
  * - a bold bullet that opens with its id, `- **SEL-1: statement (Tier 2).**`,
  *   used where a family lists its rules inside one section (`SEL-1`–`SEL-8`,
- *   `TYPE-1`–`TYPE-5`, `COMP-12`–`COMP-15`); its bold may run over several
- *   lines.
+ *   `TYPE-1`–`TYPE-5`, `COMP-12`–`COMP-15`), or with its id and a short name,
+ *   `- **REF-3a, alternative pairs (Tier 2).**`, for a rule inside a
+ *   principle's section; its bold may run over several lines.
  *
  * Any other heading (`### Decided`, `### 2.2 Tagging …`) is not a principle,
  * and neither is a `D…` decision.
@@ -55,7 +56,7 @@ export type DocPrinciple = {
 
 const idPattern = `(?:${principleFamilies.join("|")})(?:-\\d+[a-z]?)?`;
 const headingRegex = new RegExp(`^### (${idPattern}): (.*)$`);
-const bulletRegex = new RegExp(`^\\s*- \\*\\*(${idPattern}): (.*)$`);
+const bulletRegex = new RegExp(`^\\s*- \\*\\*(${idPattern})[:,] (.*)$`);
 
 /** The repository's `docs/principles/` directory. */
 export const principlesDocsDir = path.resolve(

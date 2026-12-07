@@ -153,10 +153,10 @@ it("a copy of an extend pastes what the extend names", { tags: principle("CPY-4"
 
 **Done: the registry, the tags and `principle()`** (#2812 part 1). In
 `T/principles/`:
-- `registry.ts` has an entry for each of the 120 principles in this directory: the 101
-  `### ID:` headings, the two family headings `### SEL:` and `### TYPE:`, and the 17 rules
+- `registry.ts` has an entry for each of the 121 principles in this directory: the 101
+  `### ID:` headings, the two family headings `### SEL:` and `### TYPE:`, and the 18 rules
   stated as bold bullets inside a section (`SEL-1`–`SEL-8`, `TYPE-1`–`TYPE-5`,
-  `COMP-12`–`COMP-15`). Each records its tier, family, file and statement.
+  `COMP-12`–`COMP-15`, `REF-3a`). Each records its tier, family, file and statement.
 - A principle whose heading names two tiers is split: its entry's `tier` is the first, and
   `parts` names the second (`VAL-7` has `write: 2`, `NAME-7` has `reporting: 3`). Thirteen are
   split: COMP-2, CTX-2, CTX-3, INT-2, INT-3, ANS-2, NAME-7, REF-1, VAL-6, VAL-7, VAL-8, VAL-9 and

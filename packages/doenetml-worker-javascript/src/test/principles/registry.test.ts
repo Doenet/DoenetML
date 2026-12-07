@@ -168,6 +168,13 @@ describe("The principle registry", () => {
         expect(() => principle("D88" as any)).toThrow(
             /not a registered principle/,
         );
+        expect(() => (principle as any)()).toThrow(/at least one principle/);
+        expect(() => principle("VAL-7", "constructor" as any)).toThrow(
+            /VAL-7 has no part "constructor"/,
+        );
+        expect(() => principle("VAL-7.toString" as any)).toThrow(
+            /VAL-7 has no part "toString"/,
+        );
     });
 
     it("every principle() call in a test file names registered principles, and the count per id (report only)", () => {

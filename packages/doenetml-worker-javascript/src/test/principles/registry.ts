@@ -119,6 +119,7 @@ export const principles = {
     "REF-1a": { tier: 1, family: "REF", doc: "references-extend-copy.md", statement: "a bare reference to an input is the input's value" },
     "REF-2": { tier: 1, family: "REF", doc: "references-extend-copy.md", statement: "a reference is linked in both directions" },
     "REF-3": { tier: 1, family: "REF", doc: "references-extend-copy.md", statement: "an attribute written on an extend replaces the source's; the rest are inherited" },
+    "REF-3a": { tier: 2, family: "REF", doc: "references-extend-copy.md", statement: "alternative pairs" },
     "REF-4": { tier: 1, family: "REF", doc: "references-extend-copy.md", statement: "children written inside an extend are appended after the source's" },
     "REF-4a": { tier: 1, family: "REF", doc: "references-extend-copy.md", statement: "of a child a component uses only one of, the last one written wins" },
     "REF-5": { tier: 2, family: "REF", doc: "references-extend-copy.md", statement: "a different tag is allowed only between related types; any other pair is an error" },

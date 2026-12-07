@@ -43,15 +43,18 @@ export function principle(
     ...refs: [PrincipleRef, ...(PrincipleRef | PrincipleRefPart)[]]
 ): string[] {
     const registry: Record<string, PrincipleEntry> = principles;
+    const has = (object: object, key: string) =>
+        Object.prototype.hasOwnProperty.call(object, key);
+
+    if (refs.length === 0) {
+        throw new Error("principle(): name at least one principle");
+    }
 
     // Each reference as an id and, for a second-tier part, the part's name.
     const checked: { id: string; part?: string }[] = [];
     for (const ref of refs as string[]) {
         const [id, part, ...extra] = ref.split(".");
-        if (
-            Object.prototype.hasOwnProperty.call(registry, id) &&
-            extra.length === 0
-        ) {
+        if (has(registry, id) && extra.length === 0) {
             checked.push({ id, part });
         } else if (
             checked.length > 0 &&
@@ -73,7 +76,11 @@ export function principle(
         const entry = registry[id];
         let refTier = entry.tier;
         if (part !== undefined) {
-            const partTier = entry.parts?.[part];
+            // Own keys only: `"constructor"` is not a part.
+            const partTier =
+                entry.parts && has(entry.parts, part)
+                    ? entry.parts[part]
+                    : undefined;
             if (partTier === undefined) {
                 throw new Error(
                     `principle(): ${id} has no part "${part}"${
