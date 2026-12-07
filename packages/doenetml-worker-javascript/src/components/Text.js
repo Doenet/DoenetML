@@ -55,6 +55,14 @@ export default class Text extends InlineComponent {
         return this.componentType === "text";
     }
 
+    // A reference that redefines the text's value as a shadow (an `extend`
+    // of an input or of a property, an adapter) redefines `valuePreBlank`,
+    // so the text's `value` still takes `valueOnBlank` (as `<math>` names
+    // `unnormalizedValue`)
+    static get primaryStateVariableForDefinition() {
+        return this.takesValueOnBlank ? "valuePreBlank" : undefined;
+    }
+
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
 

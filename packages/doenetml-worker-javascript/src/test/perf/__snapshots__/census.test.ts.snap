@@ -428,9 +428,9 @@ exports[`component census of the micro-documents > textList $mi a 1`] = `
   },
   "components": 6,
   "copies": 1,
-  "dependencies": 550,
+  "dependencies": 553,
   "shadows": 1,
   "stateVariables": 425,
-  "stateVariablesResolved": 252,
+  "stateVariablesResolved": 254,
 }
 `;

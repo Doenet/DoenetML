@@ -995,8 +995,8 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     );
 
     it(
-        "an empty text shows its valueOnBlank, and a bound input writes through and reloads (INT-1, VAL-5, D88)",
-        { tags: [...principle("INT-1", "VAL-5"), "internal"] },
+        "an empty text shows its valueOnBlank, and a bound input writes through and reloads (INT-1, VAL-5, SAVE-1, D88)",
+        { tags: [...principle("INT-1", "VAL-5", "SAVE-1"), "internal"] },
         async () => {
             // a text with no children is blank (empty), so it is
             // `valueOnBlank`, as `<math valueOnBlank="0"/>` is `0`; what an
@@ -1070,8 +1070,8 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     );
 
     it(
-        "valueOnBlank holds after a reload (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "internal"] },
+        "valueOnBlank holds after a reload (VAL-5, SAVE-1, D88)",
+        { tags: [...principle("VAL-5", "SAVE-1"), "internal"] },
         async () => {
             const doenetML = `
     <answer name="a"><mathInput name="ami"><label>a</label></mathInput>1</answer>
@@ -1105,6 +1105,103 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
                 initialState: core.scoreState.state,
             });
             expect(await valuesOf(core, ["n", "m"])).eqls({ n: 2, m: 2 });
+        },
+    );
+    it(
+        "valueOnBlank applies to an extend of an input and of its value, and reloads (VAL-5, SAVE-1, D88)",
+        { tags: principle("VAL-5", "SAVE-1") },
+        async () => {
+            // a text, math, number or integer that extends an input (or
+            // the input's value) is the input's value, so it is
+            // `valueOnBlank` while the input is empty
+            const doenetML = `
+    <textInput name="ti"><label>ti</label></textInput>
+    <mathInput name="mi"><label>mi</label></mathInput>
+    <text name="t" extend="$ti" valueOnBlank="none"/>
+    <text name="tv" extend="$ti.value" valueOnBlank="none"/>
+    <text name="tn" extend="$ti"/>
+    <math name="m" extend="$mi" valueOnBlank="0"/>
+    <math name="mv" extend="$mi.value" valueOnBlank="0"/>
+    <number name="n" extend="$mi" valueOnBlank="3"/>
+    <number name="nv" extend="$mi.value" valueOnBlank="3"/>
+    <integer name="i" extend="$mi" valueOnBlank="4"/>
+    <integer name="iv" extend="$mi.value" valueOnBlank="4"/>
+    <isBlank name="bt">$t</isBlank>
+    <isBlank name="bm">$m</isBlank>
+    `;
+            const names = [
+                "t",
+                "tv",
+                "tn",
+                "m",
+                "mv",
+                "n",
+                "nv",
+                "i",
+                "iv",
+                "bt",
+                "bm",
+            ];
+            async function reload() {
+                await core.core.saveImmediately();
+                core = await createTestCore({
+                    doenetML,
+                    initialState: core.scoreState.state,
+                });
+            }
+            async function enter(text: string, latex: string) {
+                await updateTextInputValue({
+                    text,
+                    componentIdx: await core.resolvePathToNodeIdx("ti"),
+                    core: core.core,
+                });
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await core.resolvePathToNodeIdx("mi"),
+                    core: core.core,
+                });
+            }
+
+            const empty = {
+                t: "none",
+                tv: "none",
+                tn: "",
+                m: 0,
+                mv: 0,
+                n: 3,
+                nv: 3,
+                i: 4,
+                iv: 4,
+                bt: false,
+                bm: false,
+            };
+            let core = await createTestCore({ doenetML });
+            expect(await valuesOf(core, names)).eqls(empty);
+            await reload();
+            expect(await valuesOf(core, names)).eqls(empty);
+
+            await enter("hi", "7");
+            const filled = {
+                t: "hi",
+                tv: "hi",
+                tn: "hi",
+                m: 7,
+                mv: 7,
+                n: 7,
+                nv: 7,
+                i: 7,
+                iv: 7,
+                bt: false,
+                bm: false,
+            };
+            expect(await valuesOf(core, names)).eqls(filled);
+            await reload();
+            expect(await valuesOf(core, names)).eqls(filled);
+
+            await enter("", "");
+            expect(await valuesOf(core, names)).eqls(empty);
+            await reload();
+            expect(await valuesOf(core, names)).eqls(empty);
         },
     );
 });
