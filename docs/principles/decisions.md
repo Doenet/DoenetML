@@ -4624,11 +4624,11 @@ proved to name nothing an error at load, and a blank response never earns credit
 
 Issues: #2782 (rewritten), #2581.
 
-**Done by #2815** (closing #2782): items 3, 5–8, 9 and 10. A comparison with a blank operand is
-`false` (`=`, `<`, `>`, `≤`, `≥`) and `≠` is `not =`, `true` (unless `matchBlanks`, when a blank
-equals a blank); a `<when>` reading a value holding a blank (also through a `<boolean>`, `<isBlank>`,
-`<not>`, `<and>` or `<or>`) is not fully satisfied unless `matchBlanks`, so a blank response earns no credit whatever the condition (partial credit for the
-parts that match stays). An empty text is `""`, equal to itself; a text is `＿` only when it has no
+**Done by #2815** (closing #2782): items 2, 3, 5–8, 9 and 10. A comparison with a blank operand is
+`false` (`=`, `<`, `>`, `≤`, `≥`, `∈`, `⊂`, `⊃`) and a negated relation (`≠`, `∉`, `⊄`, `⊅`) `true`
+(unless `matchBlanks`, when a blank equals a blank). An award with credit earns none while its
+answer has nothing entered (`Answer.nothingEntered`: every response wholly blank, an empty text
+included) unless `matchBlanks`; otherwise it credits when its condition is true (`Award`). An empty text is `""`, equal to itself; a text is `＿` only when it has no
 usable value. A blank operand of `not`, `and`, `or` is not true, and a `<boolean>` and every tag
 built on it is never blank (`neverBlank`), also when made for a reference that names nothing; logic
 holding a type mix has its blank and is two-valued. `<isBlank>`/`isblank()` are true for a math that

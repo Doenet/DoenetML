@@ -590,10 +590,10 @@ describe("Booleans and numbers kept apart @group2", () => {
     // A blank never equals anything (VAL-5), so a comparison with one is
     // false, and `!=`, which is `not =`, true, whether the blank is a
     // reference that names nothing or an input left blank (D88 item 9). An
-    // award whose condition reads a blank gives no credit all the same.
+    // answer with nothing entered gives no credit all the same (D88 item 2).
     it(
-        "a comparison with a blank operand is false, `!=` true, and an award reading one gives no credit (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "a comparison with a blank operand is false, `!=` true, and an answer with nothing entered gives no credit (VAL-5, ANS-2, D88)",
+        { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -638,15 +638,16 @@ describe("Booleans and numbers kept apart @group2", () => {
                 expect((await sv(name)).value, name).eq(value);
                 expect((await sv(name)).valueMissing, name).not.eq(true);
             }
-            // the awards' conditions are true, but read a blank, so they
-            // give no credit (D88 items 2 and 9)
+            // the awards' conditions are true, but each answer has nothing
+            // entered (its responses are blank), so no credit (D88 item 2)
             expect((await sv("a1")).creditAchieved).eq(0);
             expect((await sv("a2")).creditAchieved).eq(0);
-            // the same `!=` in a `<number convertBoolean>` is 1, and so is a
-            // `credit` (not a condition: the `<when>` reads no blank)
+            // the same `!=` in a `<number convertBoolean>` is 1, and a
+            // `credit` of it is 1 too, but an answer with nothing entered
+            // earns nothing
             expect((await sv("n1")).value).eq(1);
             expect((await sv("n2")).value).eq(1);
-            expect((await sv("a3")).creditAchieved).eq(1);
+            expect((await sv("a3")).creditAchieved).eq(0);
             // a value with nothing to read yet is blank as well: no choice
             expect((await sv("a4")).creditAchieved).eq(0);
         },

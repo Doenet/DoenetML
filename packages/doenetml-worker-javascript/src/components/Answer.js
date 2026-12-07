@@ -16,6 +16,7 @@ import {
 import { answerContentType } from "../utils/answerContentType";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { missingResponseValue } from "./abstract/referenceSlotDefinitions";
+import { MISSING_TEXT, textIsBlank } from "../utils/missing";
 import {
     childRendersSomething,
     listItemChildVisibilityDependency,
@@ -158,6 +159,31 @@ function responseTypesAtLoad(atLoad, numEntries) {
         return [...atLoad];
     }
     return undefined;
+}
+
+/**
+ * Whether `response`, one of an `<answer>`'s responses, is wholly blank, as
+ * `<isBlank>` tests a value (D88 items 5, 8 and 10): a math that is `＿` (an
+ * input left empty, a response not yet given), a text that is empty or `＿`,
+ * a number with no value (`NaN`, as a missing number response is recorded),
+ * or a list none of whose entries is given (a `<choiceInput selectMultiple>`
+ * with nothing selected). A boolean never is, nor a value holding a blank
+ * part (`x + ＿`).
+ */
+function responseIsBlank(response) {
+    if (Array.isArray(response)) {
+        return response.every(responseIsBlank);
+    }
+    if (response instanceof me.class) {
+        return response.tree === MISSING_TEXT;
+    }
+    if (typeof response === "string") {
+        return textIsBlank(response);
+    }
+    if (typeof response === "number") {
+        return Number.isNaN(response);
+    }
+    return false;
 }
 
 /**
@@ -2382,6 +2408,28 @@ export default class Answer extends InlineComponent {
                     setValue: {
                         numResponses:
                             dependencyValues.responsesWithSources.values.length,
+                    },
+                };
+            },
+        };
+
+        // Whether nothing is entered: the answer has responses and every one
+        // is wholly blank (`responseIsBlank`). An award with credit then
+        // earns none, unless blanks are matched (`Award`, D88 item 2).
+        stateVariableDefinitions.nothingEntered = {
+            returnDependencies: () => ({
+                responsesWithSources: {
+                    dependencyType: "stateVariable",
+                    variableName: "responsesWithSources",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const responses = dependencyValues.responsesWithSources.values;
+                return {
+                    setValue: {
+                        nothingEntered:
+                            responses.length > 0 &&
+                            responses.every(responseIsBlank),
                     },
                 };
             },

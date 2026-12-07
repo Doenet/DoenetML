@@ -13,10 +13,10 @@ exports[`component census of the micro-documents > answer when $mi=x 1`] = `
   },
   "components": 6,
   "copies": 0,
-  "dependencies": 512,
+  "dependencies": 530,
   "shadows": 0,
-  "stateVariables": 402,
-  "stateVariablesResolved": 259,
+  "stateVariables": 407,
+  "stateVariablesResolved": 270,
 }
 `;
 
@@ -37,7 +37,7 @@ exports[`component census of the micro-documents > boolean $P=(1,2) 1`] = `
   "copies": 0,
   "dependencies": 582,
   "shadows": 0,
-  "stateVariables": 574,
+  "stateVariables": 573,
   "stateVariablesResolved": 267,
 }
 `;
@@ -410,7 +410,7 @@ exports[`component census of the micro-documents > text hide=$b, graph xMin=$n 1
   "copies": 0,
   "dependencies": 428,
   "shadows": 0,
-  "stateVariables": 329,
+  "stateVariables": 328,
   "stateVariablesResolved": 215,
 }
 `;

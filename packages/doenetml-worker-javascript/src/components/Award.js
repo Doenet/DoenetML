@@ -560,7 +560,11 @@ export default class Award extends BaseComponent {
                 whenChild: {
                     dependencyType: "child",
                     childGroups: ["whens"],
-                    variableNames: ["fractionSatisfied", "readsBlank"],
+                    variableNames: ["fractionSatisfied"],
+                },
+                nothingEntered: {
+                    dependencyType: "parentStateVariable",
+                    variableName: "nothingEntered",
                 },
                 answerInput: {
                     dependencyType: "parentStateVariable",
@@ -657,28 +661,9 @@ export default class Award extends BaseComponent {
                 let fractionSatisfiedIfSubmit;
 
                 if (dependencyValues.whenChild.length > 0) {
-                    const whenValues =
-                        dependencyValues.whenChild[0].stateValues;
-                    fractionSatisfiedIfSubmit = whenValues.fractionSatisfied;
-                    // A response holding a blank earns no credit unless
-                    // blanks are matched (D88 items 2 and 9), whatever the
-                    // condition: `$mi != 1` and `not ($mi = 1)` are true for
-                    // an empty `mi`, but `<when>$mi != 1</when>` doesn't
-                    // credit it. An award with credit whose condition reads a
-                    // value holding a blank is not fully satisfied. Partial
-                    // credit (`matchPartial`) stays: it counts the parts that
-                    // match, and a blank part matches nothing, so
-                    // `($p1, $p2) = (1, 2)` with `p2` empty is half satisfied.
-                    // An award of no credit still triggers (its feedback:
-                    // `<when>isblank($mi)</when>`).
-                    if (
-                        fractionSatisfiedIfSubmit >= 1 &&
-                        dependencyValues.credit > 0 &&
-                        !dependencyValues.matchBlanks &&
-                        whenValues.readsBlank
-                    ) {
-                        fractionSatisfiedIfSubmit = 0;
-                    }
+                    fractionSatisfiedIfSubmit =
+                        dependencyValues.whenChild[0].stateValues
+                            .fractionSatisfied;
                 } else {
                     if (
                         !dependencyValues.answerInput ||
@@ -703,6 +688,22 @@ export default class Award extends BaseComponent {
                     0,
                     Math.min(1, fractionSatisfiedIfSubmit),
                 );
+
+                // An answer with nothing entered (every response wholly blank,
+                // `Answer.nothingEntered`) earns no credit unless blanks are
+                // matched (D88 item 2). Otherwise an award credits exactly
+                // when its condition is true, the value it shows anywhere
+                // else: `<when>$mi != 1</when>` doesn't credit an empty `mi`,
+                // but credits `x + ＿`, or an empty `mi` beside a filled
+                // input. An award of no credit still triggers, so its
+                // feedback shows (`<when>isblank($mi)</when>`).
+                if (
+                    dependencyValues.nothingEntered &&
+                    dependencyValues.credit > 0 &&
+                    !dependencyValues.matchBlanks
+                ) {
+                    fractionSatisfiedIfSubmit = 0;
+                }
 
                 // `credit` is already clamped to [0, 1].
                 const creditAchievedIfSubmit =

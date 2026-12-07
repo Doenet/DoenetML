@@ -4570,15 +4570,15 @@ Enter any letter:
             expect(await creditFor(5, true)).eq(1);
 
             // a `<when>` holding a mix compares a blank: `$b = 1` is false, so
-            // `not ($b = 1)` is true (D88), but a condition reading a blank
-            // gives no credit, whatever its logic (D88 items 2 and 9)
+            // `not ($b = 1)` is true (D88), and the award credits as its
+            // condition says; its response, `$b`, is not blank (D88 item 2)
             const a6Idx = await resolvePathToNodeIdx("a6");
             await submitAnswer({ componentIdx: a6Idx, core });
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(0);
+            expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(1);
         },
     );
 

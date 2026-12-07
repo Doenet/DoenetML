@@ -18,9 +18,11 @@ vi.mock("hyperformula");
  * is two-valued (D70 reversed):
  *
  * - a blank equals nothing, so a comparison with a blank operand is `false`,
- *   and `≠`, which is `not =`, `true` (D88 item 9); an answer gives no
- *   credit for a response holding a blank, whatever the condition, unless
- *   `matchBlanks`;
+ *   and a negated relation (`≠`, `∉`, `⊄`, `⊅`), the negation of its
+ *   relation, `true` (D88 item 9);
+ * - an answer with nothing entered (every response wholly blank) earns no
+ *   credit unless `matchBlanks`; otherwise an award credits exactly when its
+ *   condition is true (D88 item 2);
  * - an empty text is the empty string, which equals itself, not a blank
  *   (D88 item 10), though `<isBlank>` and `valueOnBlank` treat it as blank;
  * - a blank operand of a boolean operator is not true (`not ＿` is `true`,
@@ -311,14 +313,94 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
                 c4: true,
             });
             // `c1` is `false`, which the response "false" equals (D88: what it
-            // gives back), but it reads a blank (the type mix), so the award
-            // reading it is broken and credits nothing (D88 items 2 and 9)
+            // gives back)
             await submitAnswer({
                 componentIdx: await core.resolvePathToNodeIdx("ans"),
                 core: core.core,
             });
             const sv = await stateValuesOf(core);
-            expect((await sv("ans")).creditAchieved).eq(0);
+            expect((await sv("ans")).creditAchieved).eq(1);
+        },
+    );
+
+    it(
+        "every negated relation is the negation of its relation, so true with a blank operand (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
+    <mathInput name="mx"><label>mx</label></mathInput>
+    <mathInput name="ms"><label>ms</label></mathInput>
+    <boolean name="ne">$mx != 1</boolean>
+    <boolean name="in">$mx ∈ {1,2}</boolean>
+    <boolean name="notin">$mx ∉ {1,2}</boolean>
+    <boolean name="subset">$ms ⊂ {1,2}</boolean>
+    <boolean name="notsubset">$ms ⊄ {1,2}</boolean>
+    <boolean name="notsubsetWord">$ms notsubset {1,2}</boolean>
+    <boolean name="superset">{1,2} ⊃ $ms</boolean>
+    <boolean name="notsuperset">{1,2} ⊅ $ms</boolean>
+    <boolean name="notsupersetWord">{1,2} notsuperset $ms</boolean>
+    <boolean name="notinMb" matchBlanks>$mx ∉ {1,2}</boolean>
+    `,
+            });
+            const names = [
+                "ne",
+                "in",
+                "notin",
+                "subset",
+                "notsubset",
+                "notsubsetWord",
+                "superset",
+                "notsuperset",
+                "notsupersetWord",
+            ];
+            // empty: each relation is false, and its negation true
+            expect(await valuesOf(core, [...names, "notinMb"])).eqls({
+                ne: true,
+                in: false,
+                notin: true,
+                subset: false,
+                notsubset: true,
+                notsubsetWord: true,
+                superset: false,
+                notsuperset: true,
+                notsupersetWord: true,
+                // compared by value under matchBlanks: `＿` is not in the set
+                notinMb: true,
+            });
+
+            const set = async (name: string, latex: string) =>
+                updateMathInputValue({
+                    latex,
+                    componentIdx: await core.resolvePathToNodeIdx(name),
+                    core: core.core,
+                });
+            await set("mx", "1");
+            await set("ms", "\\{1\\}");
+            expect(await valuesOf(core, names)).eqls({
+                ne: false,
+                in: true,
+                notin: false,
+                subset: true,
+                notsubset: false,
+                notsubsetWord: false,
+                superset: true,
+                notsuperset: false,
+                notsupersetWord: false,
+            });
+            await set("mx", "3");
+            await set("ms", "\\{3\\}");
+            expect(await valuesOf(core, names)).eqls({
+                ne: true,
+                in: false,
+                notin: true,
+                subset: false,
+                notsubset: true,
+                notsubsetWord: true,
+                superset: false,
+                notsuperset: true,
+                notsupersetWord: true,
+            });
         },
     );
 
@@ -1411,7 +1493,7 @@ describe("An answer's response is blank before the first submission (D88 item 6)
     );
 });
 
-describe("An empty text is the empty string, and a blank response earns no credit (D88 items 9 and 10) @group2", () => {
+describe("An empty text is the empty string, and an answer with nothing entered earns no credit (D88 items 2, 9 and 10) @group2", () => {
     it(
         "an empty text equals itself and shows as nothing, while a blank math equals nothing (VAL-5, D88)",
         { tags: [...principle("VAL-5"), "internal"] },
@@ -1509,12 +1591,13 @@ describe("An empty text is the empty string, and a blank response earns no credi
 
     it(
         "a text answer's response is blank before a submission and the empty string after an empty one (VAL-5, ANS-2, D88)",
-        { tags: [...principle("VAL-5", "ANS-2"), "internal"] },
+        { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
     <answer name="at"><textInput name="ati"><label>at</label></textInput><award>hello</award></answer>
     <answer name="ae"><textInput name="aei"><label>ae</label></textInput><award><text></text></award></answer>
+    <answer name="aem" matchBlanks><textInput name="aemi"><label>aem</label></textInput><award><text></text></award></answer>
     <isBlank name="ib">$at.submittedResponse</isBlank>
     <boolean name="eqEmpty">$at.submittedResponse = <text/></boolean>
     `,
@@ -1523,7 +1606,7 @@ describe("An empty text is the empty string, and a blank response earns no credi
                 ib: true,
                 eqEmpty: false,
             });
-            for (const name of ["at", "ae"]) {
+            for (const name of ["at", "ae", "aem"]) {
                 await submitAnswer({
                     componentIdx: await core.resolvePathToNodeIdx(name),
                     core: core.core,
@@ -1537,16 +1620,20 @@ describe("An empty text is the empty string, and a blank response earns no credi
                 ib: true,
                 eqEmpty: true,
             });
-            expect((await sv("ae")).creditAchieved).eq(1);
+            // but an answer with nothing entered, an empty text included,
+            // earns no credit unless matchBlanks (D88 item 2)
+            expect((await sv("ae")).creditAchieved).eq(0);
+            expect((await sv("aem")).creditAchieved).eq(1);
         },
     );
 
     it(
-        "a response holding a blank earns no credit, whatever the condition, unless matchBlanks (VAL-5, ANS-2, D88)",
+        "an answer with nothing entered earns no credit, unless matchBlanks; an award of no credit still triggers (VAL-5, ANS-2, D88)",
         { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
+    <boolean name="b">$mi6 != 1</boolean>
     <answer name="ne"><mathInput name="mi1"><label>ne</label></mathInput><award><when>$mi1 != 1</when></award></answer>
     <answer name="nt"><mathInput name="mi2"><label>nt</label></mathInput><award><when>not ($mi2 = 1)</when></award></answer>
     <answer name="mb" matchBlanks><mathInput name="mi3"><label>mb</label></mathInput><award><when>$mi3 != 1</when></award></answer>
@@ -1554,10 +1641,12 @@ describe("An empty text is the empty string, and a blank response earns no credi
       <award name="right"><when>$mi4 = 2</when></award>
       <award name="empty" credit="0"><when>isblank($mi4)</when></award>
     </answer>
+    <answer name="eq"><mathInput name="mi5"><label>eq</label></mathInput><award><when>$mi5 = (1,2)</when></award></answer>
+    <answer name="named"><mathInput name="mi6"><label>named</label></mathInput><award><when>$b</when></award></answer>
     <answer name="tx"><textInput name="ti"><label>tx</label></textInput><award><when>$ti != hello</when></award></answer>
     `,
             });
-            const answers = ["ne", "nt", "mb", "fb", "tx"];
+            const answers = ["ne", "nt", "mb", "fb", "eq", "named", "tx"];
             const credits = async () => {
                 for (const name of answers) {
                     await submitAnswer({
@@ -1573,30 +1662,40 @@ describe("An empty text is the empty string, and a blank response earns no credi
                 return result;
             };
 
-            // empty: the conditions are true, but read a blank. An empty
-            // text is the empty string, not a blank, so it is credited
+            // nothing entered: the conditions are true, but the answer earns
+            // nothing; an empty text is nothing entered too
             expect(await credits()).eqls({
                 ne: 0,
                 nt: 0,
                 mb: 1,
                 fb: 0,
-                tx: 1,
+                eq: 0,
+                named: 0,
+                tx: 0,
             });
             // an award of no credit still triggers, for its feedback
             expect(
                 (await (await stateValuesOf(core))("fb")).awardsUsedIfSubmit,
             ).eqls([await core.resolvePathToNodeIdx("empty")]);
 
-            // holding a blank part: `(1, ＿)` is not 1, but earns no credit
-            for (const name of ["mi1", "mi2", "mi3"]) {
+            // holding a blank part, `(1, ＿)`, is something entered: it is
+            // credited by a condition true of it, and by no `=`
+            for (const name of ["mi1", "mi2", "mi5", "mi6"]) {
                 await updateMathInputValue({
                     latex: "(1,)",
                     componentIdx: await core.resolvePathToNodeIdx(name),
                     core: core.core,
                 });
             }
+            expect((await (await stateValuesOf(core))("mi1")).value.tree).eqls([
+                "tuple",
+                1,
+                "＿",
+            ]);
             const partly = await credits();
-            expect([partly.ne, partly.nt, partly.mb]).eqls([0, 0, 1]);
+            expect([partly.ne, partly.nt, partly.eq, partly.named]).eqls([
+                1, 1, 0, 1,
+            ]);
 
             // a value: credited as the condition says
             for (const name of ["mi1", "mi2", "mi4"]) {
@@ -1606,36 +1705,40 @@ describe("An empty text is the empty string, and a blank response earns no credi
                     core: core.core,
                 });
             }
+            await updateTextInputValue({
+                text: "bye",
+                componentIdx: await core.resolvePathToNodeIdx("ti"),
+                core: core.core,
+            });
             const filled = await credits();
-            expect([filled.ne, filled.nt, filled.fb]).eqls([1, 1, 1]);
+            expect([filled.ne, filled.nt, filled.fb, filled.tx]).eqls([
+                1, 1, 1, 1,
+            ]);
+            expect(
+                (await (await stateValuesOf(core))("fb")).awardsUsedIfSubmit,
+            ).eqls([await core.resolvePathToNodeIdx("right")]);
         },
     );
 
     it(
-        "a blank read through a boolean earns no credit either, unless matchBlanks (VAL-5, ANS-2, D88)",
+        "one response empty is not nothing entered: an award credits when its condition is true (VAL-5, ANS-2, D88)",
         { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
-    <boolean name="b">$mi2 != 1</boolean>
-    <answer name="inner"><mathInput name="mi1"><label>inner</label></mathInput><award><when><boolean>$mi1 != 1</boolean></when></award></answer>
-    <answer name="named"><mathInput name="mi2"><label>named</label></mathInput><award><when>$b</when></award></answer>
-    <answer name="isb"><mathInput name="mi3"><label>isb</label></mathInput><award><when><isBlank>$mi3</isBlank></when></award></answer>
-    <answer name="and"><mathInput name="mi4"><label>and</label></mathInput><award><when><and><boolean>$mi4 != 1</boolean><boolean>true</boolean></and></when></award></answer>
-    <answer name="not"><mathInput name="mi7"><label>not</label></mathInput><award><when><not><boolean>$mi7 = 1</boolean></not></when></award></answer>
-    <answer name="mb" matchBlanks><mathInput name="mi5"><label>mb</label></mathInput><award><when><boolean>$mi5 != 1</boolean></when></award></answer>
-    <answer name="bmb"><mathInput name="mi6"><label>bmb</label></mathInput><award><when><boolean matchBlanks>$mi6 != 1</boolean></when></award></answer>
+    <math name="u">@</math>
+    <boolean name="bu">$m = 2 or $m = $u</boolean>
+    <answer name="either"><mathInput name="a1"><label>a1</label></mathInput><mathInput name="b1"><label>b1</label></mathInput>
+      <award><when>$a1 = 1 or $b1 = 1</when></award></answer>
+    <answer name="neq"><mathInput name="a2"><label>a2</label></mathInput><mathInput name="b2"><label>b2</label></mathInput>
+      <award><when>$a2 != 5</when></award></answer>
+    <answer name="part" matchPartial><mathInput name="p1"><label>p1</label></mathInput><mathInput name="p2"><label>p2</label></mathInput>
+      <award><when>$p1 = 1 and $p2 = 2</when></award></answer>
+    <answer name="broken"><mathInput name="m"><label>m</label></mathInput>
+      <award><when>$m = 2 or $m = $u</when></award></answer>
     `,
             });
-            const answers = [
-                "inner",
-                "named",
-                "isb",
-                "and",
-                "not",
-                "mb",
-                "bmb",
-            ];
+            const answers = ["either", "neq", "part", "broken"];
             const credits = async () => {
                 for (const name of answers) {
                     await submitAnswer({
@@ -1650,36 +1753,34 @@ describe("An empty text is the empty string, and a blank response earns no credi
                 }
                 return result;
             };
-
-            // empty: each condition is true, as `isblank($mi)` is, but reads
-            // a blank through a boolean; under matchBlanks (the answer's, or
-            // the boolean's own) it is credited
-            expect(await credits()).eqls({
-                inner: 0,
-                named: 0,
-                isb: 0,
-                and: 0,
-                not: 0,
-                mb: 1,
-                bmb: 1,
-            });
-
-            // a value: credited as the condition says
-            for (const name of ["mi1", "mi2", "mi3", "mi4", "mi7"]) {
-                await updateMathInputValue({
-                    latex: "2",
+            const set = async (name: string, latex: string) =>
+                updateMathInputValue({
+                    latex,
                     componentIdx: await core.resolvePathToNodeIdx(name),
                     core: core.core,
                 });
-            }
-            const filled = await credits();
-            expect([
-                filled.inner,
-                filled.named,
-                filled.isb,
-                filled.and,
-                filled.not,
-            ]).eqls([1, 1, 0, 1, 1]);
+
+            // nothing entered
+            expect(await credits()).eqls({
+                either: 0,
+                neq: 0,
+                part: 0,
+                broken: 0,
+            });
+
+            // one input of two filled; `u` is blank, but `m` is 2, so the
+            // condition is true, as the same `<boolean>` shows
+            await set("a1", "1");
+            await set("b2", "3");
+            await set("p1", "1");
+            await set("m", "2");
+            expect(await valuesOf(core, ["bu"])).eqls({ bu: true });
+            expect(await credits()).eqls({
+                either: 1,
+                neq: 1,
+                part: 0.5,
+                broken: 1,
+            });
         },
     );
 });
