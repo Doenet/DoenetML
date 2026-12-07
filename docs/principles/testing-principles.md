@@ -162,8 +162,9 @@ it("a copy of an extend pastes what the extend names", { tags: principle("CPY-4"
   split: COMP-2, CTX-2, CTX-3, INT-2, INT-3, ANS-2, NAME-7, REF-1, VAL-6, VAL-7, VAL-8, VAL-9 and
   VAL-9a. A test of the second part names it, `principle("VAL-7", "write")`, which gives
   `["VAL-7", "VAL-7.write", "tier2"]`, and is counted in that part's tier.
-- Two headings name no tier, so their entries carry a `note`: INT-6 is `tier: 2` (it gathers
-  CTX-1 to CTX-3), and SAVE-5, "not a guarantee", is `tier: 3`.
+- A heading that names no tier has an entry with a `note`: SAVE-5, "not a guarantee", is
+  `tier: 3`. (INT-6 was the other; it is Tier 1 since December 2026, as its rows restate CTX-1
+  and CTX-3.)
 - `principle()` with several ids gives every id and the lowest tier among them.
 - The worker's `vite.config.ts` registers a tag for every id and part, `tier1` to `tier3`,
   `internal`, `rendering`, `math`, and a `changed:D…` tag for each decision listed in
