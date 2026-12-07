@@ -1068,27 +1068,6 @@ describe("Matching tag tests @group1", async () => {
 });
 
 describe("Matching item feedback @group1", async () => {
-    // By display slot, as the renderer names items; the premise and
-    // response are given in the order written and translated here.
-    async function match(
-        core: any,
-        mIdx: number,
-        premise: number,
-        response: number,
-        matched = true,
-    ) {
-        const { premiseOrder, responseOrder } = await stateValuesOf(core, mIdx);
-        await core.requestAction({
-            componentIdx: mIdx,
-            actionName: "setMatch",
-            args: {
-                premiseSlot: premiseOrder.indexOf(premise) + 1,
-                responseSlot: responseOrder.indexOf(response) + 1,
-                matched,
-            },
-        });
-    }
-
     async function feedback(core: any, componentIdx: number) {
         const rendererState = (core as any).core.rendererInstructionBuilder
             .rendererState;
@@ -1109,19 +1088,31 @@ describe("Matching item feedback @group1", async () => {
         expect(await feedback(core, mIdx)).eqls([]);
 
         // Louisiana Purchase wrong, Gettysburg right, the distractor matched
-        await match(core, mIdx, 1, 2);
-        await match(core, mIdx, 2, 2);
-        await match(core, mIdx, 3, 3);
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 2, core });
+        await setMatch({ componentIdx: mIdx, premise: 2, response: 2, core });
+        await setMatch({ componentIdx: mIdx, premise: 3, response: 3, core });
         expect(await feedback(core, mIdx)).eqls([]);
         await submitAnswer({ componentIdx: mIdx, core });
         expect(await feedback(core, mIdx)).eqls([1, 3]);
 
         // any change clears the marks
-        await match(core, mIdx, 3, 3, false);
+        await setMatch({
+            componentIdx: mIdx,
+            premise: 3,
+            response: 3,
+            matched: false,
+            core,
+        });
         expect(await feedback(core, mIdx)).eqls([]);
 
         // unmatched premises are not marked, even the one that is wrong
-        await match(core, mIdx, 1, 2, false);
+        await setMatch({
+            componentIdx: mIdx,
+            premise: 1,
+            response: 2,
+            matched: false,
+            core,
+        });
         await submitAnswer({ componentIdx: mIdx, core });
         sv = await stateValuesOf(core, mIdx);
         expect(sv.creditAchieved).closeTo(2 / 3, 1e-12);
@@ -1141,11 +1132,11 @@ describe("Matching item feedback @group1", async () => {
             </matching>`,
         });
         const mIdx = await resolvePathToNodeIdx("m");
-        await match(core, mIdx, 1, 3);
-        await match(core, mIdx, 2, 2);
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 3, core });
+        await setMatch({ componentIdx: mIdx, premise: 2, response: 2, core });
         await submitAnswer({ componentIdx: mIdx, core });
         expect(await feedback(core, mIdx)).eqls([1]);
-        await match(core, mIdx, 1, 1);
+        await setMatch({ componentIdx: mIdx, premise: 1, response: 1, core });
         await submitAnswer({ componentIdx: mIdx, core });
         expect(await feedback(core, mIdx)).eqls([]);
     });
@@ -1197,7 +1188,12 @@ describe("Matching item feedback @group1", async () => {
                 requestedVariantIndex,
             });
             const mIdx = await resolvePathToNodeIdx("m");
-            await match(core, mIdx, 1, 2);
+            await setMatch({
+                componentIdx: mIdx,
+                premise: 1,
+                response: 2,
+                core,
+            });
             await submitAnswer({ componentIdx: mIdx, core });
             const { premiseOrder } = await stateValuesOf(core, mIdx);
             expect(await feedback(core, mIdx)).eqls([
@@ -1214,7 +1210,12 @@ describe("Matching item feedback @group1", async () => {
                 doenetML: dates(attributes),
             });
             const mIdx = await resolvePathToNodeIdx("m");
-            await match(core, mIdx, 1, 2);
+            await setMatch({
+                componentIdx: mIdx,
+                premise: 1,
+                response: 2,
+                core,
+            });
             await submitAnswer({ componentIdx: mIdx, core });
             expect(await feedback(core, mIdx), attributes).eqls([]);
         }
