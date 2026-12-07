@@ -17,30 +17,40 @@ import {
  * which variable is read off each descendant, so they all gather their
  * dependencies here. Each descendant's value arrives as `<variableName><index>`
  * alongside the `scoredDescendants` that give the indices their meaning; when
- * the section does not aggregate scores, nothing but `aggregateScores` is
- * depended on.
+ * the gate is off, nothing but the gate is depended on. The gate is
+ * `aggregateScores` for the credit that is reported and scored, and
+ * `tracksProgress` for the credit a `<cascade>` and a heading bar read, which
+ * a cascade's steps have without aggregating.
  *
  * `creditAchievedForCheckWork` is the one credit variable that does not come
  * through here: it usually takes no dependencies at all, and reads two
  * variables off a descendant when it does. See
  * {@link returnCheckWorkCreditStateVariableDefinition}.
  *
- * Requires `stateVariablesDeterminingDependencies` of `["aggregateScores",
+ * Requires `stateVariablesDeterminingDependencies` of `[gate,
  * "scoredDescendants"]` on the state variable using it.
  *
  * @param {string} variableName - the credit variable read off each scored descendant
+ * @param {string} [gate] - the boolean state variable that turns the
+ *   aggregation on, given to the definition under its own name
+ * @param {string} [descendantVariableName] - the variable read off each
+ *   descendant, when it is not `variableName`
  * @returns {({ stateValues }: { stateValues: any }) => any} a `returnDependencies` function
  */
-function returnAggregateCreditDependencies(variableName) {
+function returnAggregateCreditDependencies(
+    variableName,
+    gate = "aggregateScores",
+    descendantVariableName = variableName,
+) {
     return function ({ stateValues }) {
         const dependencies = {
-            aggregateScores: {
+            [gate]: {
                 dependencyType: "stateVariable",
-                variableName: "aggregateScores",
+                variableName: gate,
             },
         };
 
-        if (stateValues.aggregateScores) {
+        if (stateValues[gate]) {
             dependencies.scoredDescendants = {
                 dependencyType: "stateVariable",
                 variableName: "scoredDescendants",
@@ -52,7 +62,7 @@ function returnAggregateCreditDependencies(variableName) {
                 dependencies[variableName + ind] = {
                     dependencyType: "stateVariable",
                     componentIdx: descendant.componentIdx,
-                    variableName,
+                    variableName: descendantVariableName,
                 };
             }
         }
@@ -356,7 +366,7 @@ export function returnScoredSectionAttributes() {
             defaultValue: 1,
             groupName: "scoring",
             description:
-                "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` and the steps of a `<cascade>` do by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
+                "Relative weight of this section in the score of the section or document around it. Used only when the section aggregates its scores (`aggregateScores`, which `<problem>` does by default); otherwise its answers count individually, and a `weight` written on it is ignored, with a warning (an info when `aggregateScores` is set by a value that can change).",
         },
 
         sectionWideCheckWork: {
@@ -814,8 +824,7 @@ export function returnScoredSectionStateVariableDefinition() {
      *   `weight="0"`, so its full credit of its own never reaches the
      *   container above as unearned credit. No warning here: the answers that
      *   would give it weight may simply not be shown yet, as in a
-     *   `<conditionalContent>` or an unopened `<solution>`, and a cascade step
-     *   of prose is routine.
+     *   `<conditionalContent>` or an unopened `<solution>`.
      *
      * The weights summed are those of its own `scoredDescendants`, each of
      * which is a `weight` like this one or an answer's, so a section holding
@@ -849,8 +858,6 @@ export function returnScoredSectionStateVariableDefinition() {
                 // Whether the section's not aggregating is written in the
                 // DoenetML, so an ignored `weight` is a warning, or comes
                 // from values that can change, so it is an info (DIAG-2).
-                // `childrenAggregateScores` of the parent is not consulted:
-                // it is fixed by the parent's type.
                 dependencies.aggregateScoresDecidedByDoenetML = {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["aggregateScores", "sectionWideCheckWork"],
@@ -912,18 +919,43 @@ export function returnScoredSectionStateVariableDefinition() {
                 dependencyType: "stateVariable",
                 variableName: "sectionWideCheckWork",
             },
-            parentChildrenAggregateScores: {
-                dependencyType: "parentStateVariable",
-                variableName: "childrenAggregateScores",
-            },
         }),
         definition({ dependencyValues }) {
             return {
                 setValue: {
                     aggregateScores:
                         dependencyValues.aggregateScoresPreliminary ||
-                        dependencyValues.sectionWideCheckWork ||
-                        dependencyValues.parentChildrenAggregateScores,
+                        dependencyValues.sectionWideCheckWork,
+                },
+            };
+        },
+    };
+
+    // Whether this section keeps track of its own progress: the credit of
+    // what is inside it, which a `<cascade>` reads to decide whether this
+    // section, as one of its steps, is complete, and which a heading bar
+    // shows. A section that aggregates its scores has it anyway. A step of a
+    // cascade has it without aggregating (`childrenTrackProgress`), so a
+    // cascade can reveal its steps one at a time without changing how the
+    // document is scored: its steps' answers still count individually.
+    stateVariableDefinitions.tracksProgress = {
+        returnDependencies: () => ({
+            aggregateScores: {
+                dependencyType: "stateVariable",
+                variableName: "aggregateScores",
+            },
+            parentChildrenTrackProgress: {
+                dependencyType: "parentStateVariable",
+                variableName: "childrenTrackProgress",
+            },
+        }),
+        definition({ dependencyValues }) {
+            return {
+                setValue: {
+                    tracksProgress: Boolean(
+                        dependencyValues.aggregateScores ||
+                        dependencyValues.parentChildrenTrackProgress,
+                    ),
                 },
             };
         },
@@ -1001,17 +1033,18 @@ export function returnScoredSectionStateVariableDefinition() {
 
     stateVariableDefinitions.creditAchievedForProgress = {
         description:
-            "Aggregate credit achieved (between 0 and 1) for scored descendants of this section, used when deciding whether the section has been completed. Differs from `creditAchieved` only in that a hand-graded answer counts as fully correct once a non-blank response has been submitted.",
+            "Aggregate credit achieved (between 0 and 1) for scored descendants of this section, used when deciding whether the section has been completed. 0 unless the section tracks its progress: it aggregates its scores, or it is a step of a `<cascade>`. Differs from the credit of those descendants (the section's `creditAchieved`, when it aggregates) only in that a hand-graded answer counts as fully correct once a non-blank response has been submitted.",
         defaultValue: 0,
         stateVariablesDeterminingDependencies: [
-            "aggregateScores",
+            "tracksProgress",
             "scoredDescendants",
         ],
         returnDependencies: returnAggregateCreditDependencies(
             "creditAchievedForProgress",
+            "tracksProgress",
         ),
         definition({ dependencyValues }) {
-            if (!dependencyValues.aggregateScores) {
+            if (!dependencyValues.tracksProgress) {
                 return { setValue: { creditAchievedForProgress: 0 } };
             }
 
@@ -1021,6 +1054,40 @@ export function returnScoredSectionStateVariableDefinition() {
                         aggregateCreditOverScoredDescendants(
                             dependencyValues,
                             "creditAchievedForProgress",
+                        ),
+                },
+            };
+        },
+    };
+
+    // The credit of what is inside a section that tracks its progress but
+    // does not aggregate, a step of a `<cascade>`, read only by a heading
+    // bar told to wait for real credit (`completedColorRequiresCredit`). A
+    // section that aggregates has it as `creditAchieved` instead. The public
+    // `creditAchieved` of such a step stays 0, as for any section that does
+    // not aggregate: its answers are scored individually.
+    stateVariableDefinitions.creditAchievedForTrackedProgress = {
+        defaultValue: 0,
+        stateVariablesDeterminingDependencies: [
+            "tracksProgress",
+            "scoredDescendants",
+        ],
+        returnDependencies: returnAggregateCreditDependencies(
+            "creditAchievedForTrackedProgress",
+            "tracksProgress",
+            "creditAchieved",
+        ),
+        definition({ dependencyValues }) {
+            if (!dependencyValues.tracksProgress) {
+                return { setValue: { creditAchievedForTrackedProgress: 0 } };
+            }
+
+            return {
+                setValue: {
+                    creditAchievedForTrackedProgress:
+                        aggregateCreditOverScoredDescendants(
+                            dependencyValues,
+                            "creditAchievedForTrackedProgress",
                         ),
                 },
             };

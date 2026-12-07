@@ -58,8 +58,8 @@ exports[`component census of the micro-documents > collect numbers x4 1`] = `
   "copies": 1,
   "dependencies": 855,
   "shadows": 0,
-  "stateVariables": 608,
-  "stateVariablesResolved": 367,
+  "stateVariables": 612,
+  "stateVariablesResolved": 368,
 }
 `;
 
@@ -295,9 +295,9 @@ exports[`component census of the micro-documents > point $P.x 1`] = `
   },
   "components": 9,
   "copies": 0,
-  "dependencies": 622,
+  "dependencies": 621,
   "shadows": 0,
-  "stateVariables": 593,
+  "stateVariables": 595,
   "stateVariablesResolved": 283,
 }
 `;
@@ -368,9 +368,9 @@ exports[`component census of the micro-documents > shuffle literal x4 1`] = `
   },
   "components": 3,
   "copies": 0,
-  "dependencies": 357,
+  "dependencies": 356,
   "shadows": 0,
-  "stateVariables": 231,
+  "stateVariables": 233,
   "stateVariablesResolved": 155,
 }
 `;
@@ -387,9 +387,9 @@ exports[`component census of the micro-documents > sort $l of 4 1`] = `
   },
   "components": 6,
   "copies": 1,
-  "dependencies": 745,
+  "dependencies": 744,
   "shadows": 1,
-  "stateVariables": 489,
+  "stateVariables": 491,
   "stateVariablesResolved": 312,
 }
 `;

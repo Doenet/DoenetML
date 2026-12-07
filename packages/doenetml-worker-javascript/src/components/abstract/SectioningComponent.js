@@ -1140,7 +1140,11 @@ export class SectioningComponent extends BlockComponent {
                 },
             ],
             forRenderer: true,
-            returnDependencies: () => ({
+            stateVariablesDeterminingDependencies: [
+                "completedColorRequiresCredit",
+                "aggregateScores",
+            ],
+            returnDependencies: ({ stateValues }) => ({
                 sectionTitleStateColors: {
                     dependencyType: "stateVariable",
                     variableName: "sectionTitleStateColors",
@@ -1157,13 +1161,20 @@ export class SectioningComponent extends BlockComponent {
                     dependencyType: "stateVariable",
                     variableName: "sectionTitleStateColorSourcesDarkMode",
                 },
-                creditAchieved: {
+                // The credit the bar shows. By default it is progress, which
+                // counts a `handGraded` answer once it is answered. With
+                // `completedColorRequiresCredit` it is the real credit: the
+                // section's `creditAchieved` if it aggregates, and otherwise,
+                // for a step of a `<cascade>`, which tracks its progress
+                // without aggregating, the same credit taken over what is
+                // inside it.
+                credit: {
                     dependencyType: "stateVariable",
-                    variableName: "creditAchieved",
-                },
-                creditAchievedForProgress: {
-                    dependencyType: "stateVariable",
-                    variableName: "creditAchievedForProgress",
+                    variableName: !stateValues.completedColorRequiresCredit
+                        ? "creditAchievedForProgress"
+                        : stateValues.aggregateScores
+                          ? "creditAchieved"
+                          : "creditAchievedForTrackedProgress",
                 },
                 completedColorRequiresCredit: {
                     dependencyType: "stateVariable",
@@ -1179,13 +1190,8 @@ export class SectioningComponent extends BlockComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                // The two differ only where a `handGraded` answer is involved;
-                // see `completedColorRequiresCredit` above for which is right
-                // when.
                 const titleStateKey = titleStateKeyFromCredit(
-                    dependencyValues.completedColorRequiresCredit
-                        ? dependencyValues.creditAchieved
-                        : dependencyValues.creditAchievedForProgress,
+                    dependencyValues.credit,
                 );
                 const titleColor =
                     dependencyValues.sectionTitleStateColors[titleStateKey];
