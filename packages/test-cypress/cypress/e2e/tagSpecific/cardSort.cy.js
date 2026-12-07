@@ -143,6 +143,26 @@ describe("CardSort Tag Tests", { tags: ["@group3"] }, function () {
         cy.get(`${root} .matching-drop-target`).should("not.exist");
     }
 
+    // A native ArrowUp/ArrowDown (cy.press) on a closed <select> steps its
+    // value and fires change on Windows, ChromeOS and Linux. Chrome on macOS
+    // opens the select's popup menu instead and changes nothing until an
+    // option is chosen there, and headless Chrome cannot operate that popup.
+    // So on macOS step to the neighboring option with cy.select, which fires
+    // the same input and change events a choice in the popup fires.
+    function pressArrowInSelect(key) {
+        if (Cypress.platform !== "darwin") {
+            cy.press(key);
+            return;
+        }
+        cy.focused().then(($select) => {
+            const step = key === Cypress.Keyboard.Keys.UP ? -1 : 1;
+            const index = $select[0].selectedIndex + step;
+            if (index >= 0 && index < $select[0].options.length) {
+                cy.wrap($select).select(index);
+            }
+        });
+    }
+
     beforeEach(() => {
         cy.clearIndexedDB();
         cy.visit("/");
@@ -169,7 +189,7 @@ describe("CardSort Tag Tests", { tags: ["@group3"] }, function () {
         poolCard(1).find('[data-test="matching-select"]').focus();
         // A native ArrowDown (cy.press) on a closed select fires change on
         // Windows, ChromeOS and Linux; the card must stay where it is.
-        cy.press(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
         poolCard(1)
             .find('[data-test="matching-select"]')
             .should("have.value", "new")
@@ -192,12 +212,12 @@ describe("CardSort Tag Tests", { tags: ["@group3"] }, function () {
         poolCard(2).find('[data-test="matching-select"]').should("have.focus");
 
         // banana: the first choice after the pool is Pile 1
-        cy.press(Cypress.Keyboard.Keys.DOWN);
-        cy.press(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
         poolCard(2)
             .find('[data-test="matching-select"]')
             .should("have.value", "new");
-        cy.press(Cypress.Keyboard.Keys.UP);
+        pressArrowInSelect(Cypress.Keyboard.Keys.UP);
         poolCard(2)
             .find('[data-test="matching-select"]')
             .should("have.value", "1");
@@ -214,16 +234,16 @@ describe("CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
         // carrot: a new pile (pool, Pile 1, New pile)
         poolCard(3).find('[data-test="matching-select"]').should("have.focus");
-        cy.press(Cypress.Keyboard.Keys.DOWN);
-        cy.press(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
         cy.press(Cypress.Keyboard.Keys.TAB);
         cy.focused().click();
         cy.get(live).should("have.text", "carrot put in a new pile, Pile 2.");
 
         // potato: Pile 2 (pool, Pile 1, Pile 2, New pile)
         poolCard(4).find('[data-test="matching-select"]').should("have.focus");
-        cy.press(Cypress.Keyboard.Keys.DOWN);
-        cy.press(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
         cy.press(Cypress.Keyboard.Keys.TAB);
         cy.focused().click();
         cy.get(live).should(
@@ -233,9 +253,9 @@ describe("CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
         // granite: a pile of its own
         poolCard(5).find('[data-test="matching-select"]').should("have.focus");
-        cy.press(Cypress.Keyboard.Keys.DOWN);
-        cy.press(Cypress.Keyboard.Keys.DOWN);
-        cy.press(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
+        pressArrowInSelect(Cypress.Keyboard.Keys.DOWN);
         cy.press(Cypress.Keyboard.Keys.TAB);
         cy.focused().click();
         cy.get(live).should("have.text", "granite put in a new pile, Pile 3.");
