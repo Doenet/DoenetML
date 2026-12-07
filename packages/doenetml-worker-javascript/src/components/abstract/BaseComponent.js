@@ -261,7 +261,9 @@ export default class BaseComponent {
      * computes from another entry property (`from`) with `compute`, as a
      * component of the entries' type computes them from its value
      * (`$l[2].numDimensions`), held in a component of `componentType`
-     * (`utils/listEntryReference.ts`).
+     * (`utils/listEntryReference.ts`). One marked `isFrom` is the property it
+     * derives from under another name (`$vl[2].displacement` is the entry's
+     * value), so a write to it is a write to that property.
      */
     static listEntryDerivedProperties = {};
 

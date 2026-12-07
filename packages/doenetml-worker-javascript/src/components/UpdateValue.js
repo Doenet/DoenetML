@@ -17,7 +17,11 @@ import {
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
-import { coordinatesValueOf, numCoordinatesOf } from "../utils/math";
+import {
+    addsTuplesOfDifferentDimensions,
+    coordinatesValueOf,
+    numCoordinatesOf,
+} from "../utils/math";
 import {
     coordinatesValue,
     isGraphicalValueListClass,
@@ -1113,17 +1117,18 @@ export default class UpdateValue extends InlineComponent {
             currentCount = numCoordinatesOf(current);
         }
         // an entry of a list of points or vectors has its own dimension
-        // (D53 item 1), and so do the tail and head of an entry of a vector
-        // list (`$vl[1].tail`, `$vl[1].head`)
+        // (D53 item 1), and so do its properties that are locations: the
+        // tail and head of an entry of a vector list (`$vl[1].tail`,
+        // `$vl[1].head`), and the entry under another name
+        // (`$vl[1].displacement`, `$pl[1].coords`)
         const listClass = component.constructor;
         const listEntry =
             isGraphicalValueListClass(listClass) &&
             (component.state[name].arrayStateVariable ===
                 listClass.listValuesArrayName ||
+                location !== name ||
                 (listClass.listEntryComponentType === "vector" &&
-                    (component.state[name].arrayStateVariable ===
-                        "entryTails" ||
-                        location !== name)));
+                    component.state[name].arrayStateVariable === "entryTails"));
         const numEntries = numCoordinatesOf(value);
         // an entry of a list has its own dimension, the one it has now
         const numDimensions = listEntry
@@ -1150,7 +1155,14 @@ export default class UpdateValue extends InlineComponent {
                     entry: 0,
                     maxNumber: 0,
                     sources: [],
-                    reason: "dimension",
+                    // tuples of different dimensions added (`$P+(1,1,1)`)
+                    // have no sum, so the one coordinate the new value
+                    // counts as isn't what the author wrote
+                    reason:
+                        numEntries === 1 &&
+                        addsTuplesOfDifferentDimensions(value)
+                            ? "dimensionsAdded"
+                            : "dimension",
                     numDimensions,
                     numEntries,
                     reference: referenceText ? `$${referenceText}` : "",
@@ -1367,7 +1379,9 @@ function coordinatesValueOfWrite({ component, stateVariable, value }) {
  * itself, or, for an entry of an array made for a property of a list's
  * entries (`__listEntry_head_1` of `$vl[1].head`,
  * `listEntryPropertyArrays.ts`), the list's variable for that property
- * (`entryHeads`) when it is one. `null` when it writes none.
+ * (`entryHeads`) when it is one, also through a property that is another
+ * under another name (`isFrom`: `$vl[1].displacement` and `$pl[1].coords`
+ * are the entry's value). `null` when it writes none.
  */
 function locationVariableOf(component, name) {
     const stateVarObj = component?.state?.[name];
@@ -1376,9 +1390,12 @@ function locationVariableOf(component, name) {
     }
     const arrayName = stateVarObj?.arrayStateVariable;
     if (arrayName?.startsWith(LIST_ENTRY_ARRAY_PREFIX)) {
+        const listClass = component.constructor;
+        const property = arrayName.slice(LIST_ENTRY_ARRAY_PREFIX.length);
+        const derived = listClass.derivedEntryProperty?.(property);
         const listVariable =
-            component.constructor.listEntryStateVariables?.[
-                arrayName.slice(LIST_ENTRY_ARRAY_PREFIX.length)
+            listClass.listEntryStateVariables?.[
+                derived?.isFrom ? derived.from : property
             ];
         if (component.state[listVariable]?.isLocation) {
             return listVariable;

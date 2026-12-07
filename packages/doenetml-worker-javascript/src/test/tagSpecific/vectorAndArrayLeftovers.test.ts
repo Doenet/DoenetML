@@ -101,7 +101,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     `);
         expect(await second.text("p")).eq("(3, 0); (4, 2)");
         expect(second.diagnostics("doenet-w0008")).eqls([
-            "warning: `x` gives this `<vector>` 2 coordinates, and its `head` has 1, so the vector has no value. Give them the same number of coordinates.",
+            "warning: `x` gives this `<vector>` 2 coordinates, and its `head` has 1, so the vector has no value. Give its `head` 2 coordinates, or remove `x`.",
         ]);
     });
 

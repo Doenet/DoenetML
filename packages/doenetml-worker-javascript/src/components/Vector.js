@@ -26,7 +26,10 @@ import {
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
 import {
     contentHoldsMoreThanErrors,
     contentGivesACoordinate,
@@ -1612,6 +1615,11 @@ export default class Vector extends GraphicalComponent {
                     // how many attributes `firstName` names, for the verb
                     let firstNames = 1;
                     let add = "none";
+                    // unless `none`, the coordinate attributes to remove:
+                    // they give at least 2 coordinates, so a `head` or
+                    // `tail` of one can't be met by writing another (`x`
+                    // beside a `head` of 1)
+                    let remove = "none";
                     if (first === "displacement") {
                         const written = COORDINATE_ATTRIBUTES.filter(
                             (name) => dependencyValues[`${name}Attr`] !== null,
@@ -1640,6 +1648,8 @@ export default class Vector extends GraphicalComponent {
                                             )
                                             .map((name) => `\`${name}\``),
                                     );
+                                } else if (secondCount < 2) {
+                                    remove = firstName;
                                 }
                                 break;
                             case "displacementAttr":
@@ -1674,6 +1684,7 @@ export default class Vector extends GraphicalComponent {
                             second,
                             secondCount,
                             add,
+                            remove,
                         },
                     });
                 };
@@ -3456,6 +3467,11 @@ export default class Vector extends GraphicalComponent {
             if (headcoords !== undefined) {
                 // dragged entire vector
                 if (!(await this.stateValues.draggable)) {
+                    return;
+                }
+                // one with an end that isn't a number doesn't move
+                // (`allFinite`)
+                if (!allFinite(await this.stateValues.numericalEndpoints)) {
                     return;
                 }
             } else {

@@ -11,8 +11,9 @@
  * - **Only written text counts.** Anything else among the items (a
  *   reference, a component) is opaque: a comma it holds or its value gives
  *   doesn't choose commas.
- * - **Brackets.** `(`, `[` and `{` open and `)`, `]` and `}` close, any
- *   closer closing any opener (one depth count, so `(1, 2]` is one group).
+ * - **Brackets.** `(`, `[`, `{` and `⟨` open and `)`, `]`, `}` and `⟩`
+ *   close, any closer closing any opener (one depth count, so `(1, 2]` is
+ *   one group; D53 item 2, D82).
  *   No separator inside brackets separates entries. If the brackets of the
  *   text don't balance, they are ignored for the whole list, and the caller
  *   reports it (`unmatchedBrackets`).
@@ -52,8 +53,10 @@ export interface ListSplitResult {
     unmatchedBrackets: boolean;
 }
 
-const OPENERS = "([{";
-const CLOSERS = ")]}";
+/** The brackets that open a group in a list (`⟨` is U+27E8). */
+export const LIST_OPENERS = "([{⟨";
+/** The brackets that close a group in a list (`⟩` is U+27E9). */
+export const LIST_CLOSERS = ")]}⟩";
 
 function isWhitespace(char: string) {
     return /\s/.test(char);
@@ -67,9 +70,9 @@ export function bracketsBalance(texts: string[]): boolean {
     let depth = 0;
     for (const text of texts) {
         for (const char of text) {
-            if (OPENERS.includes(char)) {
+            if (LIST_OPENERS.includes(char)) {
                 depth++;
-            } else if (CLOSERS.includes(char)) {
+            } else if (LIST_CLOSERS.includes(char)) {
                 if (depth === 0) {
                     return false;
                 }
@@ -93,9 +96,9 @@ export function listSplittingOf(texts: string[]): {
     let separator: ListSeparator = "space";
     outer: for (const text of texts) {
         for (const char of text) {
-            if (bracketsGroup && OPENERS.includes(char)) {
+            if (bracketsGroup && LIST_OPENERS.includes(char)) {
                 depth++;
-            } else if (bracketsGroup && CLOSERS.includes(char)) {
+            } else if (bracketsGroup && LIST_CLOSERS.includes(char)) {
                 depth--;
             } else if (char === "," && depth === 0) {
                 separator = "comma";
@@ -226,9 +229,9 @@ export function splitListItems<T>(
         let start = 0;
         for (let ind = 0; ind < item.length; ind++) {
             const char = item[ind];
-            if (bracketsGroup && OPENERS.includes(char)) {
+            if (bracketsGroup && LIST_OPENERS.includes(char)) {
                 depth++;
-            } else if (bracketsGroup && CLOSERS.includes(char)) {
+            } else if (bracketsGroup && LIST_CLOSERS.includes(char)) {
                 // brackets given as grouping that don't balance here: a
                 // closer with nothing open closes nothing
                 depth = Math.max(0, depth - 1);

@@ -74,8 +74,11 @@ vector-overprescribed-head = The `head` attribute is ignored: a `<vector>` writt
 # and $secondCount are how many coordinates each has. $firstNames is how
 # many attributes $first names (2 for `x` and `y`), for the verb. $add,
 # unless `none`, is the coordinate attributes to write beside $first so
-# that it has as many as $second (`y` beside `x`). Tag and attribute names
-# stay in English.
+# that it has as many as $second (`y` beside `x`). $remove, unless `none`,
+# is $first again when it is coordinate attributes and $second has one
+# coordinate, which no coordinate attribute written beside them can match
+# (`x` gives 2, with `y` 0): the fix is to give $second $firstCount
+# coordinates or remove them. Tag and attribute names stay in English.
 vector-dimension-mismatch = { $first ->
         [content] The content of this `<vector>` gives it { $firstCount ->
             [one] 1 coordinate
@@ -88,9 +91,12 @@ vector-dimension-mismatch = { $first ->
             [one] 1 coordinate
            *[other] { $firstCount } coordinates
         }
-    }, and its `{ $second }` has { $secondCount }, so the vector has no value. { $add ->
-        [none] Give them the same number of coordinates.
-       *[other] Write { $add } too, so that both have { $secondCount }.
+    }, and its `{ $second }` has { $secondCount }, so the vector has no value. { $remove ->
+        [none] { $add ->
+            [none] Give them the same number of coordinates.
+           *[other] Write { $add } too, so that both have { $secondCount }.
+        }
+       *[other] Give its `{ $second }` { $firstCount } coordinates, or remove { $remove }.
     }
 
 ## Attracting and constraining
@@ -3163,7 +3169,9 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # when the target is a point, a vector or another graphical object (or one
 # of its points) of $numDimensions dimensions, and the new value has
 # $numEntries coordinates: an edit doesn't change an object's dimension
-# (INT-1, D85 item 6, #2734). It is `entryDimension` when the target is a
+# (INT-1, D85 item 6, #2734). It is `dimensionsAdded` in its place when
+# the new value adds tuples of different dimensions (`$P+(1,1,1)`), which
+# have no sum, so it counts as one coordinate (#2809). It is `entryDimension` when the target is a
 # list of points or vectors whose entries come from elsewhere, and entry
 # $entry, of $numDimensions dimensions, would be given $numEntries
 # coordinates: each entry is written through its source, which keeps its
@@ -3186,6 +3194,13 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
             [one] coordinate
            *[other] coordinates
         }, and the new value has { $numEntries }. An action doesn't change the dimension of a point, vector or other graphical object: give the new value { $numDimensions } { $numDimensions ->
+            [one] coordinate
+           *[other] coordinates
+        }.
+        [dimensionsAdded] it has { $numDimensions } { $numDimensions ->
+            [one] coordinate
+           *[other] coordinates
+        }, and the new value adds tuples of different dimensions, which have no sum. Give each tuple { $numDimensions } { $numDimensions ->
             [one] coordinate
            *[other] coordinates
         }.

@@ -105,13 +105,14 @@ of them separate the entries by the same rule:
   each entry are ignored. Otherwise they are separated by spaces.
   `x + 1, y` is the two entries `x + 1` and `y`, while `x y z` is three.
 * **Brackets keep their contents together.** No comma or space inside
-  parentheses, square brackets or braces separates entries, so `f(x, y) z` and
-  `(1, 2), (3, 4)` are two entries each. Any closing bracket closes any opening
+  parentheses, square brackets, braces or the angle brackets of a vector
+  (`⟨1, 2⟩`) separates entries, so `f(x, y) z`, `(1, 2), (3, 4)` and
+  `⟨5, 6⟩ (1, 2)` are two entries each. Any closing bracket closes any opening
   one, so the half-open interval `(1, 2]` is one entry. If the brackets don't
   balance, they are ignored for the whole list, and Doenet explains this with
   a warning, or, in a list of texts, where such a bracket is valid text, an
   info.
-  Angle brackets `<` `>` and bars `|` are not brackets.
+  Less-than and greater-than signs `<` `>` and bars `|` are not brackets.
 * **Every comma separates two entries.** A trailing comma (`a, b,`) or two
   commas in a row (`a,,b`) give an empty entry.
 * **Only the text you write decides.** A reference such as `$a` is part of

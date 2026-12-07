@@ -147,6 +147,7 @@ export default class VectorList extends GraphicalValueList {
                 from: "value",
                 componentType: "math",
                 companionsOf: "displacement",
+                isFrom: true,
                 compute: (value) => value,
                 invert: (value) => value,
             },

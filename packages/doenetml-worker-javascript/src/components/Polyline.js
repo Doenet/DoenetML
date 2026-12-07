@@ -11,6 +11,7 @@ import GraphicalComponent from "./abstract/GraphicalComponent";
 import me from "math-expressions";
 import { returnStickyGroupDefinitions } from "../utils/constraints";
 import { evaluateToNumber } from "../utils/math";
+import { allFinite } from "../utils/graphical";
 import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Polyline extends GraphicalComponent {
@@ -2786,6 +2787,11 @@ export default class Polyline extends GraphicalComponent {
             if (!(await this.stateValues.draggable)) {
                 return;
             }
+            // one with a vertex that isn't a number doesn't move
+            // (`allFinite`)
+            if (!allFinite(await this.stateValues.numericalVertices)) {
+                return;
+            }
         }
 
         let vertexComponents = {};
@@ -3080,11 +3086,6 @@ function calculateNumericalCentroid(vertices) {
     y /= numVertices;
 
     return [x, y];
-}
-
-/** Whether every coordinate of `vertices` (numbers) is finite. */
-function allFinite(vertices) {
-    return vertices.every((vertex) => vertex.every(Number.isFinite));
 }
 
 /** Whether two lists of vertices are equal, up to rounding. */

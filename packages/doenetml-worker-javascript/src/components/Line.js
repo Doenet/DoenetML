@@ -12,6 +12,7 @@ import {
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
 import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels";
+import { allFinite } from "../utils/graphical";
 import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
 import {
     evaluateToNumber,
@@ -2160,6 +2161,11 @@ export default class Line extends GraphicalComponent {
         sourceInformation = {},
         skipRendererUpdate = false,
     }) {
+        // a whole line with a point that isn't a number doesn't move
+        // (`allFinite`)
+        if (!allFinite(await this.stateValues.numericalPoints)) {
+            return;
+        }
         let desiredPoints = {
             "0,0": me.fromAst(point1coords[0]),
             "0,1": me.fromAst(point1coords[1]),

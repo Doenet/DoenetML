@@ -14,6 +14,7 @@ import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels
 import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 import { evaluateToNumber, markUnspecifiedComponents } from "../utils/math";
+import { allFinite } from "../utils/graphical";
 import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 import { copyOfMismatch } from "../utils/coordinateContent";
 
@@ -1755,6 +1756,19 @@ export default class Ray extends GraphicalComponent {
         sourceInformation = {},
         skipRendererUpdate = false,
     }) {
+        // a whole ray whose endpoint or point it passes through isn't a
+        // number doesn't move (`allFinite`)
+        if (
+            endpointcoords !== undefined &&
+            throughcoords !== undefined &&
+            !allFinite([
+                await this.stateValues.numericalEndpoint,
+                await this.stateValues.numericalThroughpoint,
+            ])
+        ) {
+            return;
+        }
+
         let updateInstructions = [];
 
         if (endpointcoords !== undefined) {

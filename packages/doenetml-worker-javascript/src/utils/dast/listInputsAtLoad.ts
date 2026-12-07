@@ -274,12 +274,14 @@ export function markWholeContentReferencesAtLoad({
             // shows nothing now (an empty `<group>`, a `<conditionalContent>`
             // showing no case): its entries aren't its own, and a write can't
             // add or remove one, so its count is fixed (D85 item 3;
-            // `entriesOwn`)
+            // `entriesOwn`). One its sugar made of its text alone (`2` in
+            // `<pointList>(1,2) 2</pointList>`) is a literal piece of it.
             if (
                 written.some(
                     (child) =>
                         typeof child === "object" &&
-                        child.componentType !== "setup",
+                        child.componentType !== "setup" &&
+                        !child.doenetAttributes?.entryOfListText,
                 )
             ) {
                 component.doenetAttributes = {

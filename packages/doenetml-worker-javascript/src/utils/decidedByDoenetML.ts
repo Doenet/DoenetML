@@ -238,6 +238,11 @@ function canChangeUncached(
     if (isRandom(component, componentInfoObjects)) {
         return true;
     }
+    if (component.doenetAttributes?.typeMixAtLoad) {
+        // a reference made a blank at load, for a type it can't be (`$l` of
+        // a list in a `<math>`), which stays blank
+        return false;
+    }
     if (
         component.refResolution &&
         referenceCanChange(component.refResolution, ctx)
@@ -831,6 +836,14 @@ export function attributeCanChange(
     if (attribute.references) {
         return attribute.references.some((reference: any) =>
             canChange(reference, ctx, viaReference),
+        );
+    }
+    if (attribute.type === "unresolved") {
+        // an attribute as written, which a reference holds for what it
+        // makes (`<vector extend="$w" tail="(1,2,3)"/>`): what is written
+        // in it, text or references
+        return (attribute.children ?? []).some((child: any) =>
+            canChange(child, ctx, viaReference),
         );
     }
     // a form not known here: as one that can change
