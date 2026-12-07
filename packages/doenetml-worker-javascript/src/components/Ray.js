@@ -1769,7 +1769,9 @@ export default class Ray extends GraphicalComponent {
             return;
         }
 
-        let updateInstructions = [];
+        // the endpoint's writes and the through point's, apart
+        const endpointInstructions = [];
+        const throughInstructions = [];
 
         if (endpointcoords !== undefined) {
             // if based on both through and direction
@@ -1793,7 +1795,7 @@ export default class Ray extends GraphicalComponent {
                     );
                 }
 
-                updateInstructions.push({
+                endpointInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "direction",
@@ -1801,7 +1803,7 @@ export default class Ray extends GraphicalComponent {
                 });
             } else {
                 // set endpoint directly
-                updateInstructions.push({
+                endpointInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "endpoint",
@@ -1819,7 +1821,7 @@ export default class Ray extends GraphicalComponent {
                     let direction = endpointcoords.map(
                         (x, i) => numericalThroughpoint[i] - x,
                     );
-                    updateInstructions.push({
+                    endpointInstructions.push({
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "direction",
@@ -1832,7 +1834,7 @@ export default class Ray extends GraphicalComponent {
         if (throughcoords !== undefined) {
             // for through, we'll set it directly if based on through
             if (await this.stateValues.basedOnThrough) {
-                updateInstructions.push({
+                throughInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "through",
@@ -1848,7 +1850,7 @@ export default class Ray extends GraphicalComponent {
                 let direction = endpointcoords.map(
                     (x, i) => throughcoords[i] - x,
                 );
-                updateInstructions.push({
+                throughInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "direction",
@@ -1869,7 +1871,7 @@ export default class Ray extends GraphicalComponent {
                     let direction = throughcoords.map(
                         (x, i) => x - numericalEndpoint[i],
                     );
-                    updateInstructions.push({
+                    throughInstructions.push({
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "direction",
@@ -1878,6 +1880,14 @@ export default class Ray extends GraphicalComponent {
                 }
             }
         }
+
+        // A whole ray dragged writes both. The endpoint is its first point,
+        // so its writes go last and win when the two reach one value (D65
+        // decision 2), as a line segment's first endpoint's do.
+        const updateInstructions = [
+            ...throughInstructions,
+            ...endpointInstructions,
+        ];
 
         // Note: we set skipRendererUpdate to true
         // so that we can make further adjustments before the renderers are updated
@@ -1964,18 +1974,19 @@ export default class Ray extends GraphicalComponent {
                     }
                 }
 
+                // the endpoint's write last, so that it wins
                 let newInstructions = [
-                    {
-                        updateType: "updateValue",
-                        componentIdx: this.componentIdx,
-                        stateVariable: "endpoint",
-                        value: newNumericalPoints[0].map((x) => me.fromAst(x)),
-                    },
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "through",
                         value: newNumericalPoints[1].map((x) => me.fromAst(x)),
+                    },
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "endpoint",
+                        value: newNumericalPoints[0].map((x) => me.fromAst(x)),
                     },
                 ];
 
