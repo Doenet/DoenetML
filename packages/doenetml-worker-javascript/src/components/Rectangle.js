@@ -10,6 +10,7 @@ import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberD
 // every arithmetic operator, so `<rectangle vertices="(a,b) (c,d)" />` reported
 // a width of exactly 0; that is `NaN` at the source now.
 import { evaluateToNumber } from "../utils/math";
+import { allFinite } from "../utils/graphical";
 import Polygon from "./Polygon";
 import me from "math-expressions";
 import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
@@ -1705,6 +1706,11 @@ export default class Rectangle extends Polygon {
         } else {
             // whole rectangle dragged
             if (!(await this.stateValues.draggable)) {
+                return;
+            }
+            // one with a vertex that isn't a number doesn't move
+            // (`allFinite`)
+            if (!allFinite(await this.stateValues.numericalVertices)) {
                 return;
             }
         }

@@ -9,7 +9,10 @@ import {
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
 import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels";
 import { returnStickyGroupDefinitions } from "../utils/constraints";
 import { codedDiagnostic } from "../utils/diagnostics";
@@ -2325,6 +2328,10 @@ export default class LineSegment extends GraphicalComponent {
         } else {
             // whole line segment dragged
             if (!(await this.stateValues.draggable)) {
+                return;
+            }
+            // one with a point that isn't a number doesn't move (`allFinite`)
+            if (!allFinite(await this.stateValues.numericalEndpoints)) {
                 return;
             }
         }

@@ -26,7 +26,10 @@ import {
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
 import {
     contentHoldsMoreThanErrors,
     contentGivesACoordinate,
@@ -3456,6 +3459,11 @@ export default class Vector extends GraphicalComponent {
             if (headcoords !== undefined) {
                 // dragged entire vector
                 if (!(await this.stateValues.draggable)) {
+                    return;
+                }
+                // one with an end that isn't a number doesn't move
+                // (`allFinite`)
+                if (!allFinite(await this.stateValues.numericalEndpoints)) {
                     return;
                 }
             } else {
