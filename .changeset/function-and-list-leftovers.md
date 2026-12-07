@@ -9,7 +9,7 @@
 
 Functions and lists: wrong argument counts, lists read as one value, and a few load checks now say what happened.
 
-- A function given the wrong number of arguments (`$$f((2,3))` or `$$f($P)` for a function of two variables, or an `<evaluate>` whose `input` gives one value) is still a blank, and now says so with the new `doenet-w0226`, suggesting separate arguments (`$$f(2,3)`, `$$f($P.x, $P.y)`) or a list (`$$f($P.xs)`). It is a warning when the DoenetML decides the count, and an info when a value does (a `<mathInput>`).
+- A function given the wrong number of arguments (`$$f((2,3))` or `$$f($P)` for a function of two variables, or an `<evaluate>` whose `input` gives one value) is still a blank, and now says so with the new `doenet-w0249`, suggesting separate arguments (`$$f(2,3)`, `$$f($P.x, $P.y)`) or a list (`$$f($P.xs)`). It is a warning when the DoenetML decides the count, and an info when a value does (a `<mathInput>`).
 - A setting after a list a property makes (`$P.xs.hide`) is `doenet-w0200`, suggesting `$P.hide`.
 - A `<function>` whose formula calls a function with a tuple (`$$f2((x, y))`) no longer stops the document from loading.
 - `<point>$l</point>`, `<vector>$l</vector>` and `coords="$l"` of a `<mathList>`, and `<math>$g</math>` of a group holding a list or a `<repeat>`, are `doenet-w0203`.

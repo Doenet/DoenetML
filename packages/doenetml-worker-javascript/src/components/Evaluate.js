@@ -206,6 +206,15 @@ export default class Evaluate extends MathComponent {
                 // what decides a count can change (DIAG-2, #2794 item 1).
                 const conditionDiagnostics = [];
                 const numInputs = functionComp.stateValues.numInputs;
+                // `$$f()` gives no arguments, though its `input` holds one
+                // blank. (To a function of one input that blank is its
+                // argument, `$$g()` is `g(＿)`, as `$$g(＿)` is, so the count
+                // is reported only where it makes the value a blank.)
+                const givenMaths =
+                    functionCallAsWritten(dependencyValues.doenetML)?.arguments
+                        .length === 0
+                        ? []
+                        : dependencyValues.inputMaths;
                 // An argument that is a blank was reported where it is (a
                 // reference naming nothing, a container, `doenet-w0203`),
                 // and may stand for the arguments meant, so the count is not
@@ -214,14 +223,13 @@ export default class Evaluate extends MathComponent {
                     !functionComp.stateValues.valueMissing &&
                     Number.isInteger(numInputs) &&
                     dependencyValues.inputMaths.length !== numInputs &&
-                    !dependencyValues.inputMaths.some(
-                        (input) => input.tree === "\uff3f",
-                    )
+                    givenMaths.length !== numInputs &&
+                    !givenMaths.some((input) => input.tree === "\uff3f")
                 ) {
                     conditionDiagnostics.push(
                         argumentCountDiagnostic({
                             doenetML: dependencyValues.doenetML,
-                            inputMaths: dependencyValues.inputMaths,
+                            inputMaths: givenMaths,
                             numInputs,
                             listProperty: dependencyValues.argumentListProperty,
                             decidedByDoenetML:
@@ -587,7 +595,7 @@ function domainIsUnbounded(domain) {
 
 /**
  * The diagnostic for a function given `inputMaths.length` arguments where it
- * takes `numInputs` (`doenet-w0226`; D81 item 5, #2794 item 1): a warning when
+ * takes `numInputs` (`doenet-w0249`; D81 item 5, #2794 item 1): a warning when
  * the DoenetML decides both counts, an info when a value decides either
  * (DIAG-2).
  *
@@ -597,7 +605,7 @@ function domainIsUnbounded(domain) {
  * the tuple's entries as written (`$$f(2, 3)`), or, for a reference, its
  * entries by name (`$$f($P.x, $P.y)`, or `$$f($P[1], …)` past three), and,
  * when the load found the property listing them (`argumentListProperty`:
- * `xs` of a point or vector, `list` of a math), a list (`$$f($P.xs)`).
+ * `xs` of a point, `list` of a math), a list (`$$f($P.xs)`).
  */
 function argumentCountDiagnostic({
     doenetML,
@@ -648,7 +656,7 @@ function argumentCountDiagnostic({
     }
     return codedDiagnostic({
         type: levelFromSource(decidedByDoenetML),
-        code: "doenet-w0226",
+        code: "doenet-w0249",
         args,
     });
 }

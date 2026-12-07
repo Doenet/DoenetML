@@ -231,6 +231,8 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
             expect(await text("all")).eq("");
             expect(await text("n")).eq("0");
             expect(await tree("op")).eqls(["+", "＿", 1]);
+            // the empty list is a blank argument, not a count (DIAG-4)
+            expect(codes("info")).eqls([]);
 
             await type("mi", "3, 4");
             expect((await sv("mi")).value.tree).eqls(["list", 3, 4]);
@@ -248,11 +250,11 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
             expect(await text("n")).eq("1");
             expect(await text("all")).eq("(1, 2)");
 
-            // a mismatch only for `$mi + 1`, decided at load; the empty list
-            // given to a function of two is an info, as the input's value
-            // decides the count (DIAG-2, #2794)
+            // a mismatch only for `$mi + 1`, decided at load; the one value
+            // `(1, 2)` given to a function of two is an info, as the input's
+            // value decides the count (DIAG-2, #2794)
             expect(codes("warning")).eqls(["doenet-w0203"]);
-            expect(codes("info")).eqls(["doenet-w0226"]);
+            expect(codes("info")).eqls(["doenet-w0249"]);
         },
     );
 

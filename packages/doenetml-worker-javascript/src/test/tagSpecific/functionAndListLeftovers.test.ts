@@ -76,7 +76,7 @@ describe("Functions, lists and their leftovers @group4", async () => {
             expect(await text("c")).eq("＿");
             expect(await text("d")).eq("＿");
             expect(await text("ok")).eq("3");
-            const messages = diagnostics("doenet-w0226");
+            const messages = diagnostics("doenet-w0249");
             expect(messages).toHaveLength(4);
             expect(messages.every((m) => m.startsWith("warning:"))).toBe(true);
             expect(messages[0]).toContain("`$$f(2,3)`");
@@ -85,6 +85,32 @@ describe("Functions, lists and their leftovers @group4", async () => {
             expect(messages[2]).toContain("`$$f($m.list)`");
             expect(messages[3]).toContain("3 arguments");
             expect(messages[3]).toContain("Give it 2 arguments");
+        },
+    );
+
+    it(
+        "a function called with no arguments, or given one it does not take, says so (DIAG-1)",
+        { tags: principle("DIAG-1") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    ${F2}
+    <function name="g" variable="x">2x</function>
+    <math name="a">$$f()</math>
+    <math name="b">$$g()</math>
+    <function name="h" numInputs="0">5</function>
+    <math name="c">$$h(3)</math>
+    `);
+            expect(await text("a")).eq("＿");
+            // to a function of one input, the empty argument is its blank
+            // argument, as in `$$g(＿)`: not a count it doesn't take
+            expect(await text("b")).eq("2 ＿");
+            const messages = diagnostics("doenet-w0249");
+            expect(messages).toHaveLength(2);
+            expect(messages[0]).toContain(
+                "`$$f()` gives the function 0 arguments, and it takes 2",
+            );
+            expect(await text("c")).eq("＿");
+            expect(messages[1]).toContain("Give it no arguments.");
         },
     );
 
@@ -103,9 +129,9 @@ describe("Functions, lists and their leftovers @group4", async () => {
             expect(await text("e2")).eq("＿");
             expect(await text("e3")).eq("5");
             expect(
-                diagnostics("doenet-w0226").map((m) => m.split(":")[0]),
+                diagnostics("doenet-w0249").map((m) => m.split(":")[0]),
             ).toEqual(["warning", "info"]);
-            expect(diagnostics("doenet-w0226")[0]).toContain(
+            expect(diagnostics("doenet-w0249")[0]).toContain(
                 "A tuple is one input",
             );
 
@@ -131,13 +157,13 @@ describe("Functions, lists and their leftovers @group4", async () => {
             expect(await text("a")).eq("＿");
             expect(await text("b")).eq("＿");
             expect(
-                diagnostics("doenet-w0226").map((m) => m.split(":")[0]),
+                diagnostics("doenet-w0249").map((m) => m.split(":")[0]),
             ).toEqual(["warning", "info"]);
         },
     );
 
     it(
-        "a vector of four entries to a function of four variables suggests its entries (DIAG-1)",
+        "a vector of four entries to a function of four variables suggests its entries, not a list (DIAG-1)",
         { tags: principle("DIAG-1") },
         async () => {
             const { diagnostics } = await load(`
@@ -145,9 +171,13 @@ describe("Functions, lists and their leftovers @group4", async () => {
     <vector name="v">(1,2,3,4)</vector>
     <math name="a">$$f($v)</math>
     `);
-            expect(diagnostics("doenet-w0226")[0]).toContain(
+            expect(diagnostics("doenet-w0249")[0]).toContain(
                 "`$$f($v[1], $v[2], $v[3], $v[4])`",
             );
+            // a vector has no property listing its entries (`$v.xs` names
+            // nothing), so no list is suggested
+            expect(diagnostics("doenet-w0249")[0]).not.toContain("$v.xs");
+            expect(diagnostics("doenet-w0249")[0]).not.toContain("a list");
         },
     );
 
@@ -181,7 +211,7 @@ describe("Functions, lists and their leftovers @group4", async () => {
     <p name="p">$$g(1,2)</p>
     `);
             expect(await text("p")).eq("＿");
-            expect(diagnostics("doenet-w0226")).toHaveLength(1);
+            expect(diagnostics("doenet-w0249")).toHaveLength(1);
         },
     );
 
@@ -224,7 +254,7 @@ describe("Functions, lists and their leftovers @group4", async () => {
             expect(await text("b")).eq("12");
             expect(await text("c")).eq("12");
             expect(await text("d")).eq("12");
-            expect(diagnostics("doenet-w0226")).toHaveLength(0);
+            expect(diagnostics("doenet-w0249")).toHaveLength(0);
         },
     );
 

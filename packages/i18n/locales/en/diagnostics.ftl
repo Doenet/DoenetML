@@ -374,6 +374,7 @@ function-argument-count =
                *[other] , or give a list of them, as in `{ $list }`.
             }
            *[other] { $count ->
+                [0] Give it no arguments.
                 [one] Give it { $count } argument.
                *[other] Give it { $count } arguments, separated by commas, or a list of { $count } items.
             }
@@ -384,6 +385,7 @@ function-argument-count =
         }, and it takes { $count }, so it is a blank. { $kind ->
             [tuple] A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.
            *[other] { $count ->
+                [0] Give `input` no values.
                 [one] Give `input` { $count } value.
                *[other] Give `input` { $count } values, or a list of { $count } items.
             }
@@ -593,9 +595,6 @@ copy-prop-not-found = Could not find prop { $property } on a component of type {
 
 collect-no-source = No source found for collect.
 
-# A warning (DIAG-1, #2794): a `<collect>` with no `componentType` has no tag
-# to collect, so it collects nothing. `componentType` and the tags are
-# DoenetML, which stays in English.
 collect-invalid-component-type = Cannot collect components of type `<{ $component }>` as it is an invalid component type{ $hasSuggestion ->
         [true] . Did you mean `componentType="{ $suggestion }"`?
        *[other] .

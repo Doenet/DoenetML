@@ -1056,9 +1056,9 @@ describe("list messages and arguments @group3", async () => {
                     ["doenet-w0203", "`$para` can show conte"],
                     // one argument to a function of two, and two to a
                     // function of one (D81 item 5, #2794)
-                    ["doenet-w0226", "`$$f($none, 4)` gives "],
-                    ["doenet-w0226", "This `<evaluate>` give"],
-                    ["doenet-w0226", "`$$h($gr)` gives the f"],
+                    ["doenet-w0249", "`$$f($none, 4)` gives "],
+                    ["doenet-w0249", "This `<evaluate>` give"],
+                    ["doenet-w0249", "`$$h($gr)` gives the f"],
                 ]);
             },
         );

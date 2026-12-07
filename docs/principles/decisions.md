@@ -4294,7 +4294,7 @@ two types for one thing, and special cases in every list, operator and answer.
    property of one value, a math and a `<group>` are each one argument (decided and done by
    #2708; a tuple too, in `$$f` and `<evaluate input>`, done by #2787, so `$$f((2,3))` no longer
    spreads). **A function given the wrong number of arguments** (decided December 2026, #2794
-   item 1, done by #2833, `doenet-w0226`) is a warning when the function's inputs and the arguments are known as written, and an
+   item 1, done by #2833, `doenet-w0249`) is a warning when the function's inputs and the arguments are known as written, and an
    info when a value decides either (DIAG-2); it suggests separate arguments (`$$f($P.x, $P.y)`) or
    a list (`$$f($P.xs)`), which also tells authors whose `$$f($P)` used to spread. **A `<group>` of several is not spread** (decided December 2026, #2731 item 20): it is
    a container (COLL-3), not a value, so given to a function, directly or as what a

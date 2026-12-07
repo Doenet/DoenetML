@@ -175,7 +175,7 @@ export function spreadListArgumentsAtLoad({
      * alone to a component (`$$f($P)`), the property listing the entries of
      * its value, if it has one, so that a message about an argument count
      * the function doesn't take can suggest it (`$$f($P.xs)`, `Evaluate.js`):
-     * `xs` of a point or a vector, `list` of a math.
+     * `xs` of a point, `list` of a math.
      */
     function noteArgumentListProperty(
         evaluate: SerializedComponent,
@@ -201,15 +201,15 @@ export function spreadListArgumentsAtLoad({
             return;
         }
         const type = referents.referentType(ref.nodeIdx);
+        // (a vector has no such property: `$v.xs` names nothing, and
+        // `$v.displacement` is one value)
         const property =
             type === undefined
                 ? undefined
-                : ["point", "vector"].some((base) =>
-                        componentInfoObjects.isInheritedComponentType({
-                            inheritedComponentType: type,
-                            baseComponentType: base,
-                        }),
-                    )
+                : componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: type,
+                        baseComponentType: "point",
+                    })
                   ? "xs"
                   : type === "math"
                     ? "list"

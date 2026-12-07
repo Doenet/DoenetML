@@ -715,7 +715,7 @@ function itemCells({
                 name: `iarg2_${id}`,
                 text: () => "＿",
                 // a wrong argument count is a warning (D81 item 5, #2794)
-                codes: ["doenet-w0226"],
+                codes: ["doenet-w0249"],
             });
             cells.push({
                 row: "one argument of two, <evaluate input>",
@@ -723,7 +723,7 @@ function itemCells({
                 name: `iarg2W_${id}`,
                 text: () => "＿",
                 // a wrong argument count is a warning (D81 item 5, #2794)
-                codes: ["doenet-w0226"],
+                codes: ["doenet-w0249"],
             });
         } else {
             cells.push({
