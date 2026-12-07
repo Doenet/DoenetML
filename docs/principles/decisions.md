@@ -3217,7 +3217,7 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    vector list that isn't coordinates is blank with the list's `i0053`; a drag never writes
    through a blank coordinate (INT-1); one cause gives one diagnostic (no `w0008`/`w0006` beside a
    piece's `i0053`, none repeated by a copy; DIAG-4); a list entry's message is at the list.
-   Leftovers #2809. **Done by #TBD** (closing #2809): `⟨ ⟩` groups a written list entry as
+   Leftovers #2809. **Done by #2820** (closing #2809): `⟨ ⟩` groups a written list entry as
    `( [ {` do; a copy's own written `tail` of another dimension is a warning; `x`/`y`/`z` against
    a one-coordinate `head` or `tail` says to give it more coordinates or remove them.
 
@@ -3325,7 +3325,7 @@ are for types the DoenetML does decide (`forAnswer` inputs by place, a path thro
 2. **`⟨ ⟩` are brackets in VAL-12** (#2569 item 16), as `( )`, `[ ]` and `{ }` are. A comma
    inside them doesn't split a list: `<vectorList>⟨1,2⟩ ⟨0,3⟩</vectorList>` is two vectors, and
    `⟨1,2⟩` beside `<vector>`s in a `<sort>` is one vector. As for the others, any closer closes any
-   opener, so there is still one rule. **Done by #TBD** (#2809 item 6), in the parser's list
+   opener, so there is still one rule. **Done by #2820** (#2809 item 6), in the parser's list
    separation; a tuple or interval list's own entry brackets (`breakIntoBracketedListEntries`)
    still take only `( [ {`.
 
@@ -4483,7 +4483,7 @@ Leftovers #2756.
    (closing #2775), for the six forms alike (`<pointList>`, `<vectorList>`, `<list type>` of
    each, a `<list>` of `<point>` or `<vector>` children); a refused whole write names the entry
    (`w0223`'s `entryDimension` variant). Vector arithmetic in a write is counted by what it
-   evaluates to: `$P+(1,1)` is two coordinates, not one sum. Leftovers #2809. **Done by #TBD**
+   evaluates to: `$P+(1,1)` is two coordinates, not one sum. Leftovers #2809. **Done by #2820**
    (closing #2809): a list of maths or vectors as `newValue` of a point or vector list, a whole
    write through `extend`, a bare one-coordinate entry, and `$vl[1].displacement` of another
    dimension (refused, `w0223`); a list as `newValue` of a point is a warning; tuples of
