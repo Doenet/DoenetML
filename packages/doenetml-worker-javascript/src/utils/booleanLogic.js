@@ -281,19 +281,34 @@ function operandHoldsBlank(tree, dependencyValues) {
         }
         return tree === MISSING_TEXT;
     }
-    if (!Array.isArray(tree) || isLogicTree(tree) || isListTree(tree)) {
+    if (!Array.isArray(tree) || isLogicTree(tree) || isContainerTree(tree)) {
         // logic in an operand (`$bi = ($b = 1)`) is true or false, never
-        // blank (D88); the entries of a list are compared one by one, a
-        // blank one equal to nothing, so a list with a blank entry can match
-        // in part (`matchPartial`)
+        // blank (D88); the entries of a list, tuple, vector, set, interval or
+        // matrix are compared one by one, a blank one equal to nothing, so
+        // one with a blank entry (`($p1, $p2)` with `p2` empty) is a math
+        // holding a blank part, and can match in part (`matchPartial`)
         return false;
     }
     return tree.slice(1).some((x) => operandHoldsBlank(x, dependencyValues));
 }
 
-/** Whether `tree` is a list (`["list", …]`), compared entry by entry. */
-function isListTree(tree) {
-    return Array.isArray(tree) && tree[0] === "list";
+const CONTAINER_OPERATORS = new Set([
+    "list",
+    "tuple",
+    "vector",
+    "altvector",
+    "set",
+    "interval",
+    "array",
+    "matrix",
+]);
+
+/**
+ * Whether `tree` is a container (`["list", …]`, `["tuple", …]`, …),
+ * compared entry by entry.
+ */
+function isContainerTree(tree) {
+    return Array.isArray(tree) && CONTAINER_OPERATORS.has(tree[0]);
 }
 
 /**

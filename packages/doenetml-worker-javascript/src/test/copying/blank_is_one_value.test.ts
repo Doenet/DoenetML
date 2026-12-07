@@ -558,7 +558,7 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     );
 
     it(
-        "a list or tuple with a blank entry is compared entry by entry, for partial credit (VAL-5, D88)",
+        "a list, tuple, set or vector with a blank entry is compared entry by entry, for partial credit (VAL-5, D88)",
         { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             const core = await createTestCore({
@@ -568,6 +568,12 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     <mathInput name="q"><label>q</label></mathInput>
     <answer name="lists"><award matchPartial><when><mathList>$p1 $p2</mathList> = <mathList>1 2</mathList></when></award></answer>
     <answer name="tuple"><award matchPartial><when>$q = (1, 2)</when></award></answer>
+    <answer name="built"><award matchPartial><when>($p1, $p2) = (1, 2)</when></award></answer>
+    <answer name="builtSet"><award matchPartial><when>{$p1, $p2} = {1, 2}</when></award></answer>
+    <answer name="builtVector"><award matchPartial><when>⟨$p1, $p2⟩ = ⟨1, 2⟩</when></award></answer>
+    <boolean name="builtEq">($p1, $p2) = (1, 2)</boolean>
+    <boolean name="builtNe">($p1, $p2) != (1, 2)</boolean>
+    <boolean name="builtSelf">($p1, $p2) = ($p1, $p2)</boolean>
     `,
             });
             await updateMathInputValue({
@@ -580,7 +586,13 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
                 componentIdx: await core.resolvePathToNodeIdx("q"),
                 core: core.core,
             });
-            for (const name of ["lists", "tuple"]) {
+            for (const name of [
+                "lists",
+                "tuple",
+                "built",
+                "builtSet",
+                "builtVector",
+            ]) {
                 await submitAnswer({
                     componentIdx: await core.resolvePathToNodeIdx(name),
                     core: core.core,
@@ -590,6 +602,15 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
             // the blank entry equals nothing, the other one matches
             expect((await sv("lists")).creditAchieved).eq(0.5);
             expect((await sv("tuple")).creditAchieved).eq(0.5);
+            // as does a tuple, set or vector built from the inputs in the
+            // logic: it is a math holding a blank part, not a blank operand
+            expect((await sv("built")).creditAchieved).eq(0.5);
+            expect((await sv("builtSet")).creditAchieved).eq(0.5);
+            expect((await sv("builtVector")).creditAchieved).eq(0.5);
+            // compared by value, so it equals nothing, not even itself
+            expect((await sv("builtEq")).value).eq(false);
+            expect((await sv("builtNe")).value).eq(true);
+            expect((await sv("builtSelf")).value).eq(false);
         },
     );
 
