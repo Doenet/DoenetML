@@ -216,6 +216,33 @@ describe("Set answers @group2", async () => {
     );
 
     it(
+        "membership and containment compare elements the same way, though they still read a lone value as a set of one",
+        { tags: ["changed:D89"] },
+        async () => {
+            const { stateValues } = await load(`
+<boolean name="inNested">x elementof {{x}, y}</boolean>
+<boolean name="notInNested">x notelementof {{x}, y}</boolean>
+<boolean name="inNestedSymbolic" symbolicEquality>x elementof {{x}, y}</boolean>
+<boolean name="subsetNested">{x} subset {{x}, y}</boolean>
+<boolean name="nestedSubset">{{x}} subset {x, y}</boolean>
+<boolean name="inSet">{x} elementof {{x}, y}</boolean>
+<boolean name="inLone">x elementof x</boolean>
+<boolean name="loneSubset">x subset {x, y}</boolean>
+`);
+            // an element compared with an element that is a set
+            expect((await stateValues("inNested")).value).eq(false);
+            expect((await stateValues("notInNested")).value).eq(true);
+            expect((await stateValues("inNestedSymbolic")).value).eq(false);
+            expect((await stateValues("subsetNested")).value).eq(false);
+            expect((await stateValues("nestedSubset")).value).eq(false);
+            expect((await stateValues("inSet")).value).eq(true);
+            // unchanged: the operand itself may be a lone value
+            expect((await stateValues("inLone")).value).eq(true);
+            expect((await stateValues("loneSubset")).value).eq(true);
+        },
+    );
+
+    it(
         "a set with a blank element is compared by value, its blank equal to nothing (VAL-5)",
         { tags: principle("VAL-5") },
         async () => {

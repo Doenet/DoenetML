@@ -4662,5 +4662,7 @@ Issue: #2792.
 `<when>`, `=` and `≠`); with `matchPartial` a lone value gets no partial credit against a set. A
 set with a blank element is compared by value, the blank equal to nothing (D88), so blanks are
 never merged as repeats unless `matchBlanks`. Membership and containment (`elementof`,
-`subset`) are unchanged: they still read a lone value as a set of one.
+`subset`) still read a lone value as a set of one (`x ∈ x`), but compare elements by this rule, so
+`x ∈ {{x}, y}` and `{x} ⊆ {{x}, y}` are now false. Not done: numbers there are still read as
+subsets of the reals, which flattens a set inside a set, so `1 ∈ {{1}, 2}` is still true.
 
