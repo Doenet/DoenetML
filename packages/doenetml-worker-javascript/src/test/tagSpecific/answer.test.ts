@@ -4570,14 +4570,15 @@ Enter any letter:
             expect(await creditFor(5, true)).eq(1);
 
             // a `<when>` holding a mix compares a blank: `$b = 1` is false, so
-            // `not ($b = 1)` is true (D88)
+            // `not ($b = 1)` is true (D88), but a condition reading a blank
+            // gives no credit, whatever its logic (D88 items 2 and 9)
             const a6Idx = await resolvePathToNodeIdx("a6");
             await submitAnswer({ componentIdx: a6Idx, core });
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(1);
+            expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(0);
         },
     );
 
@@ -5013,11 +5014,8 @@ Enter any letter:
         ).eq(1);
     });
 
-    it(
-        "number of awards credited, zero credits are triggered (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
-        async () => {
-            const doenetML = `
+    it("number of awards credited, zero credits are triggered", async () => {
+        const doenetML = `
         <mathInput name="mi1" />
         <mathInput name="mi2" />
         <mathInput name="mi3" />
@@ -5040,64 +5038,58 @@ Enter any letter:
           </answer>
   `;
 
-            await test_answer_multiple_inputs({
-                doenetML,
-                answerName: "a",
-                answers: [
-                    {
-                        // a comparison with a blank is false, `!=` too (D88)
-                        values: ["", "", ""],
-                        credit: 0,
-                        awardsUsed: [],
-                    },
-                    {
-                        values: ["z", "", ""],
-                        credit: 0,
-                        awardsUsed: ["zWrongSpot"],
-                    },
-                    {
-                        values: ["z", "y", ""],
-                        credit: 1 / 3,
-                        awardsUsed: ["right", "zWrongSpot"],
-                    },
-                    {
-                        values: ["z", "y", "x"],
-                        credit: 1 / 3,
-                        awardsUsed: ["right", "xWrongSpot", "zWrongSpot"],
-                    },
-                    {
-                        values: ["y", "y", "x"],
-                        credit: 1 / 3,
-                        awardsUsed: ["right", "xWrongSpot", "yWrongSpot"],
-                    },
-                    {
-                        values: ["y", "z", "x"],
-                        credit: 0,
-                        awardsUsed: [
-                            "NothingRight",
-                            "xWrongSpot",
-                            "yWrongSpot",
-                        ],
-                    },
-                    {
-                        values: ["y", "y", "z"],
-                        credit: 2 / 3,
-                        awardsUsed: ["right", "yWrongSpot"],
-                    },
-                    {
-                        values: ["x", "y", "z"],
-                        credit: 1,
-                        awardsUsed: ["right"],
-                    },
-                ],
-                inputs: [
-                    { type: "math", name: "mi1" },
-                    { type: "math", name: "mi2" },
-                    { type: "math", name: "mi3" },
-                ],
-            });
-        },
-    );
+        await test_answer_multiple_inputs({
+            doenetML,
+            answerName: "a",
+            answers: [
+                {
+                    values: ["", "", ""],
+                    credit: 0,
+                    awardsUsed: ["NothingRight"],
+                },
+                {
+                    values: ["z", "", ""],
+                    credit: 0,
+                    awardsUsed: ["NothingRight", "zWrongSpot"],
+                },
+                {
+                    values: ["z", "y", ""],
+                    credit: 1 / 3,
+                    awardsUsed: ["right", "zWrongSpot"],
+                },
+                {
+                    values: ["z", "y", "x"],
+                    credit: 1 / 3,
+                    awardsUsed: ["right", "xWrongSpot", "zWrongSpot"],
+                },
+                {
+                    values: ["y", "y", "x"],
+                    credit: 1 / 3,
+                    awardsUsed: ["right", "xWrongSpot", "yWrongSpot"],
+                },
+                {
+                    values: ["y", "z", "x"],
+                    credit: 0,
+                    awardsUsed: ["NothingRight", "xWrongSpot", "yWrongSpot"],
+                },
+                {
+                    values: ["y", "y", "z"],
+                    credit: 2 / 3,
+                    awardsUsed: ["right", "yWrongSpot"],
+                },
+                {
+                    values: ["x", "y", "z"],
+                    credit: 1,
+                    awardsUsed: ["right"],
+                },
+            ],
+            inputs: [
+                { type: "math", name: "mi1" },
+                { type: "math", name: "mi2" },
+                { type: "math", name: "mi3" },
+            ],
+        });
+    });
 
     it("answer with choiceInput inside invalid child logic", async () => {
         const doenetML = `

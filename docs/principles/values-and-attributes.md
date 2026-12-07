@@ -282,7 +282,8 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
   `<mean>` of a list with a blank entry); with a math operand, or a missing operand of no type,
   the blank takes part (`<sum>$nothing 3</sum>` is `＿ + 3`, a `<sum>` of a `<mathList>` is
   `1 + ＿ + 3`). `<count>` counts a missing operand. A blank operand of a boolean operator is not
-  true, and a comparison with one is `false` (D88, done by #2815; it was missing under D70).
+  true, and a comparison with one is `false`, `≠` (`not =`) `true` (D88, done by #2815; it was
+  missing under D70).
 - **`<text>` and `<label>`** read a missing child as `＿`: `<text>x $tl[5] y</text>` is `x ＿ y`.
   A `<text>` reads its children's values and ignores their `hide`, so a hidden missing child is a
   blank in it too. A `<label>` honours its children's `hide`, as a `<p>` does.

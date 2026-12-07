@@ -15,7 +15,12 @@ nothing, math that can't be read, or a number computed from any of these.
 
 Only a value that is blank as a whole counts. A math or text that holds a blank
 among other things, such as `x + ＿` from a student who typed `x +`, is not
-blank, so `<isBlank>{:dn}` of it is `false`. A boolean is never blank. Inside a
+blank, so `<isBlank>{:dn}` of it is `false`. A boolean is never blank.
+
+An empty text, such as an empty `<textInput/>{:dn}` or `<text/>{:dn}`, counts as
+blank here, as a form field left empty does: `<isBlank>$ti</isBlank>{:dn}` is
+`true` while the text input `ti` is empty. In a comparison, though, an empty
+text is the empty string, which equals itself, not a blank. Inside a
 `<boolean>{:dn}`, `isblank()` asks the same question:
 `<boolean>isblank($x)</boolean>{:dn}`.
 
@@ -56,3 +61,19 @@ Before the first submission, the submitted response is blank, so
 `<isBlank>{:dn}` is `true` and the comparison is `false`. Once a response is
 submitted, `<isBlank>{:dn}` is `false`; submitting an empty response makes it
 `true` again.
+
+---
+
+### Example: An empty text input
+
+
+```doenet-editor-horiz
+<p><textInput name="ti"><label>Your name</label></textInput></p>
+<p>Nothing typed: <isBlank>$ti</isBlank></p>
+<p>Empty: <boolean>$ti = <text/></boolean></p>
+<p>Not hello: <boolean>$ti != hello</boolean></p>
+```
+
+While the text input is empty, `<isBlank>{:dn}` is `true`. The empty text is
+the empty string, so it equals an empty `<text/>{:dn}` and is not `hello`:
+both comparisons are `true`.

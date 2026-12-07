@@ -4624,13 +4624,17 @@ proved to name nothing an error at load, and a blank response never earns credit
 
 Issues: #2782 (rewritten), #2581.
 
-**Done by #2815** (closing #2782): items 3 and 5–8. A comparison with a blank operand is `false`
-(`≠` included, unless `matchBlanks`), a blank operand of `not`, `and`, `or` is not true, and a
-`<boolean>` and every tag built on it is never blank (`neverBlank`), also when made for a reference
-that names nothing; logic holding a type mix has its blank and is two-valued. `<isBlank>`/`isblank()`
-are true for a math that is `＿`, a missing number, an empty text or one that is `＿`, and a
-reference that names nothing. `$a.submittedResponse` is the blank of its type before a submission.
-`valueOnBlank` on the four tags, before `valueOnNaN` on `<number>`. Item 4's diagnostics are
+**Done by #2815** (closing #2782): items 3, 5–8, 9 and 10. A comparison with a blank operand is
+`false` (`=`, `<`, `>`, `≤`, `≥`) and `≠` is `not =`, `true` (unless `matchBlanks`, when a blank
+equals a blank); a `<when>` reading a value holding a blank is not fully satisfied unless
+`matchBlanks`, so a blank response earns no credit whatever the condition (partial credit for the
+parts that match stays). An empty text is `""`, equal to itself; a text is `＿` only when it has no
+usable value. A blank operand of `not`, `and`, `or` is not true, and a `<boolean>` and every tag
+built on it is never blank (`neverBlank`), also when made for a reference that names nothing; logic
+holding a type mix has its blank and is two-valued. `<isBlank>`/`isblank()` are true for a math that
+is `＿`, a missing number, an empty text or one that is `＿`, and a reference that names nothing.
+`$a.submittedResponse` is the blank of its type before a submission. `valueOnBlank` on the four
+tags (an empty text included), before `valueOnNaN` on `<number>`. Item 4's diagnostics are
 unchanged.
 
 ## D89. A set answer: a lone value never matches a set, and duplicates count only as written (decided, December 2026; #2792)

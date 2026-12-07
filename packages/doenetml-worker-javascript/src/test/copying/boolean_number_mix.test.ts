@@ -588,10 +588,11 @@ describe("Booleans and numbers kept apart @group2", () => {
     );
 
     // A blank never equals anything (VAL-5), so a comparison with one is
-    // false, `!=` included, whether the blank is a reference that names
-    // nothing or an input left blank (D88).
+    // false, and `!=`, which is `not =`, true, whether the blank is a
+    // reference that names nothing or an input left blank (D88 item 9). An
+    // award whose condition reads a blank gives no credit all the same.
     it(
-        "a comparison with a blank operand is false, `!=` included (VAL-5, D88)",
+        "a comparison with a blank operand is false, `!=` true, and an award reading one gives no credit (VAL-5, D88)",
         { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -626,23 +627,26 @@ describe("Booleans and numbers kept apart @group2", () => {
 
             const expected: Record<string, boolean> = {
                 c1: false,
-                c2: false,
+                c2: true,
                 c3: false,
                 // a blank operand of `or` is not true
                 c4: true,
-                c5: false,
+                c5: true,
                 c6: false,
             };
             for (const [name, value] of Object.entries(expected)) {
                 expect((await sv(name)).value, name).eq(value);
                 expect((await sv(name)).valueMissing, name).not.eq(true);
             }
+            // the awards' conditions are true, but read a blank, so they
+            // give no credit (D88 items 2 and 9)
             expect((await sv("a1")).creditAchieved).eq(0);
             expect((await sv("a2")).creditAchieved).eq(0);
-            // the same in a `<number convertBoolean>`, and so in a `credit`
-            expect((await sv("n1")).value).eq(0);
-            expect((await sv("n2")).value).eq(0);
-            expect((await sv("a3")).creditAchieved).eq(0);
+            // the same `!=` in a `<number convertBoolean>` is 1, and so is a
+            // `credit` (not a condition: the `<when>` reads no blank)
+            expect((await sv("n1")).value).eq(1);
+            expect((await sv("n2")).value).eq(1);
+            expect((await sv("a3")).creditAchieved).eq(1);
             // a value with nothing to read yet is blank as well: no choice
             expect((await sv("a4")).creditAchieved).eq(0);
         },
@@ -757,7 +761,7 @@ describe("Booleans and numbers kept apart @group2", () => {
     );
 
     // D88: logic over a blank is two-valued wherever it is read, a
-    // condition included: a comparison with a blank is false, a blank
+    // condition included: a comparison with a blank is false (`!=` true), a blank
     // operand of `not`, `and`, `or` is not true, and a test of a blank
     // (`<isNumber>`, `<isBetween>`, …) is false.
     it(
@@ -793,13 +797,14 @@ describe("Booleans and numbers kept apart @group2", () => {
             const sv = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)]?.stateValues;
 
-            // a comparison with a blank is false, also with an input left blank
-            expect((await sv("t1")).hidden).eq(false);
+            // a blank equals nothing, so `!=` with one is true, also with an
+            // input left blank (D88 item 9)
+            expect((await sv("t1")).hidden).eq(true);
             expect((await sv("t2")).hidden).eq(true);
-            expect((await sv("t3")).hidden).eq(false);
-            // a `condition` comparing a blank is not met: the `<else>` is shown
-            expect(await sv("ca")).eq(undefined);
-            expect((await sv("cb")).value).eq("B");
+            expect((await sv("t3")).hidden).eq(true);
+            // so a `condition` of one is met
+            expect((await sv("ca")).value).eq("A");
+            expect(await sv("cb")).eq(undefined);
             const expected: Record<string, boolean> = {
                 i1: false,
                 i2: false,
@@ -808,7 +813,7 @@ describe("Booleans and numbers kept apart @group2", () => {
                 m1: false,
                 o1: true,
                 nt: true,
-                b1: false,
+                b1: true,
             };
             for (const [name, value] of Object.entries(expected)) {
                 const stateValues = await sv(name);

@@ -1908,10 +1908,12 @@ describe("A value computed from a missing input (D40) @group2", () => {
     );
 
     // A missing operand of a boolean operator is not true (D88), so `not`
-    // of it, and `or` with true, hold; a comparison with it doesn't.
+    // of it, `or` with true, and `!=` hold, but an award whose condition
+    // reads a blank gives no credit, whatever its logic (D88 items 2 and 9),
+    // as on main.
     it(
-        "credits a condition computed from a missing operand as two-valued logic (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "a condition reading a missing operand gives no credit, whatever its logic (VAL-5, D88)",
+        { tags: [...principle("VAL-5")] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1932,8 +1934,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
                 true,
             );
             for (const [name, credit] of [
-                ["a", 1],
-                ["b", 1],
+                ["a", 0],
+                ["b", 0],
                 ["c", 0],
                 ["d", 0],
             ] as const) {

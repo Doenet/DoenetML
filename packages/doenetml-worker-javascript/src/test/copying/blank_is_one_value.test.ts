@@ -17,7 +17,12 @@ vi.mock("hyperformula");
  * math that doesn't parse, and what is computed from one), and logic over it
  * is two-valued (D70 reversed):
  *
- * - a comparison with a blank operand is `false`, `≠` included;
+ * - a blank equals nothing, so a comparison with a blank operand is `false`,
+ *   and `≠`, which is `not =`, `true` (D88 item 9); an answer gives no
+ *   credit for a response holding a blank, whatever the condition, unless
+ *   `matchBlanks`;
+ * - an empty text is the empty string, which equals itself, not a blank
+ *   (D88 item 10), though `<isBlank>` and `valueOnBlank` treat it as blank;
  * - a blank operand of a boolean operator is not true (`not ＿` is `true`,
  *   `＿ and true` `false`, `＿ or true` `true`);
  * - a boolean is never blank; a number or math computed from a blank still
@@ -62,7 +67,7 @@ async function rendererTypeOf(core: Core, name: string) {
 
 describe("A blank is one value, and logic over it is two-valued (D88) @group2", () => {
     it(
-        "a comparison with a blank operand is false, ≠ included (VAL-5, D88)",
+        "a comparison with a blank operand is false, and ≠, which is not =, is true (VAL-5, D88)",
         { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
         async () => {
             const core = await createTestCore({
@@ -82,7 +87,10 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <boolean name="eqb">$nothing = $mi</boolean>
     <boolean name="not1">not ($mi = 1)</boolean>
     <boolean name="not2">not ($nothing != 1)</boolean>
+    <boolean name="ge1">$mi >= 2</boolean>
+    <boolean name="nes">$mi != $mi</boolean>
     <boolean name="mb" matchBlanks>$mi = ＿</boolean>
+    <boolean name="mbne" matchBlanks>$mi != ＿</boolean>
     `,
                 errorsAfterLoad: "allow",
             });
@@ -100,24 +108,33 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
                     "eqb",
                     "not1",
                     "not2",
+                    "ge1",
+                    "nes",
                     "mb",
+                    "mbne",
                 ]),
             ).eqls({
                 eq1: false,
-                ne1: false,
+                // a blank equals nothing, so it is unequal to everything:
+                // `≠` is `not =` (D88 item 9)
+                ne1: true,
+                // `<`, `>`, `≤`, `≥` with a blank are false
                 lt1: false,
-                sum1: false,
+                sum1: true,
                 eq2: false,
-                ne2: false,
-                ne3: false,
-                ne4: false,
-                ne5: false,
+                ne2: true,
+                ne3: true,
+                ne4: true,
+                ne5: true,
                 // a blank equals nothing, another blank included
                 eqb: false,
                 not1: true,
-                not2: true,
-                // unless blanks are matched
+                not2: false,
+                ge1: false,
+                nes: true,
+                // unless blanks are matched, when a blank equals a blank
                 mb: true,
+                mbne: false,
             });
 
             // a value in the input: the comparisons compare it
@@ -185,7 +202,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
             });
             const sv = await stateValuesOf(core);
             expect((await sv("t1")).hidden).eq(true);
-            expect((await sv("t2")).hidden).eq(false);
+            expect((await sv("t2")).hidden).eq(true);
             expect((await sv("t3")).hidden).eq(true);
             expect((await sv("ca")).value).eq("A");
 
@@ -196,7 +213,9 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
                 });
             }
             const sv2 = await stateValuesOf(core);
-            expect((await sv2("ans")).creditAchieved).eq(1);
+            // a condition reading a blank gives no credit, whatever its
+            // logic (D88 items 2 and 9)
+            expect((await sv2("ans")).creditAchieved).eq(0);
             expect((await sv2("ans2")).creditAchieved).eq(1);
         },
     );
@@ -384,7 +403,8 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
             });
             expect(await shown(core, "n1")).eq("1");
             expect(await shown(core, "n2")).eq("1");
-            expect(await shown(core, "n3")).eq("1");
+            // `≠` with a blank is true (D88 item 9)
+            expect(await shown(core, "n3")).eq("2");
             expect(await shown(core, "n4")).eq("＿");
         },
     );
@@ -1386,6 +1406,207 @@ describe("An answer's response is blank before the first submission (D88 item 6)
             expect(await doors()).eqls(noneSelected);
             await reload();
             expect(await doors()).eqls(noneSelected);
+        },
+    );
+});
+
+describe("An empty text is the empty string, and a blank response earns no credit (D88 items 9 and 10) @group2", () => {
+    it(
+        "an empty text equals itself and shows as nothing, while a blank math equals nothing (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
+    <textInput name="ti"><label>ti</label></textInput>
+    <mathInput name="mi"><label>mi</label></mathInput>
+    <text name="t0"/>
+    <text name="tn">$nothing</text>
+    <text name="tb">x $nothing y</text>
+    <p name="pt">[$ti]</p>
+    <p name="pm">[$mi]</p>
+    <text name="cat">a$ti b</text>
+    <boolean name="tiEmpty">$ti = <text></text></boolean>
+    <boolean name="tiEmpty2">$ti = <text/></boolean>
+    <boolean name="emptyEmpty"><text></text> = <text></text></boolean>
+    <boolean name="t0Self">$t0 = $t0</boolean>
+    <boolean name="tiNeHello">$ti != hello</boolean>
+    <boolean name="miNe1">$mi != 1</boolean>
+    <boolean name="tnSelf">$tn = $tn</boolean>
+    <boolean name="tnNeSelf">$tn != $tn</boolean>
+    <boolean name="tbSelf">$tb = $tb</boolean>
+    <boolean name="tnEmpty">$tn = <text/></boolean>
+    <isBlank name="ibTi">$ti</isBlank>
+    <isBlank name="ibT0">$t0</isBlank>
+    <boolean name="isblankTi">isblank($ti)</boolean>
+    <text name="vob" valueOnBlank="(no answer)">$ti</text>
+    `,
+            });
+            const sv = await stateValuesOf(core);
+            // shown as nothing, while a blank math shows `＿`
+            expect((await sv("pt")).text).eq("[]");
+            expect((await sv("pm")).text).eq("[＿]");
+            expect((await sv("cat")).value).eq("a b");
+            expect(await shown(core, "tn")).eq("＿");
+            const names = [
+                "tiEmpty",
+                "tiEmpty2",
+                "emptyEmpty",
+                "t0Self",
+                "tiNeHello",
+                "miNe1",
+                "tnSelf",
+                "tnNeSelf",
+                "tbSelf",
+                "tnEmpty",
+                "ibTi",
+                "ibT0",
+                "isblankTi",
+                "vob",
+            ];
+            expect(await valuesOf(core, names)).eqls({
+                // what shows as nothing equals itself
+                tiEmpty: true,
+                tiEmpty2: true,
+                emptyEmpty: true,
+                t0Self: true,
+                tiNeHello: true,
+                miNe1: true,
+                // what shows as `＿` equals nothing, also a text holding it
+                tnSelf: false,
+                tnNeSelf: true,
+                tbSelf: false,
+                tnEmpty: false,
+                // `<isBlank>` and `valueOnBlank` treat an empty text as blank
+                ibTi: true,
+                ibT0: true,
+                isblankTi: true,
+                vob: "(no answer)",
+            });
+
+            await updateTextInputValue({
+                text: "hello",
+                componentIdx: await core.resolvePathToNodeIdx("ti"),
+                core: core.core,
+            });
+            expect(
+                await valuesOf(core, [
+                    "tiEmpty",
+                    "tiNeHello",
+                    "ibTi",
+                    "isblankTi",
+                    "vob",
+                ]),
+            ).eqls({
+                tiEmpty: false,
+                tiNeHello: false,
+                ibTi: false,
+                isblankTi: false,
+                vob: "hello",
+            });
+        },
+    );
+
+    it(
+        "a text answer's response is blank before a submission and the empty string after an empty one (VAL-5, ANS-2, D88)",
+        { tags: [...principle("VAL-5", "ANS-2"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
+    <answer name="at"><textInput name="ati"><label>at</label></textInput><award>hello</award></answer>
+    <answer name="ae"><textInput name="aei"><label>ae</label></textInput><award><text></text></award></answer>
+    <isBlank name="ib">$at.submittedResponse</isBlank>
+    <boolean name="eqEmpty">$at.submittedResponse = <text/></boolean>
+    `,
+            });
+            expect(await valuesOf(core, ["ib", "eqEmpty"])).eqls({
+                ib: true,
+                eqEmpty: false,
+            });
+            for (const name of ["at", "ae"]) {
+                await submitAnswer({
+                    componentIdx: await core.resolvePathToNodeIdx(name),
+                    core: core.core,
+                });
+            }
+            const sv = await stateValuesOf(core);
+            expect((await sv("at")).submittedResponse).eq("");
+            // an empty response is the empty string: `<isBlank>` treats it
+            // as blank, and it equals an empty text, as on main
+            expect(await valuesOf(core, ["ib", "eqEmpty"])).eqls({
+                ib: true,
+                eqEmpty: true,
+            });
+            expect((await sv("ae")).creditAchieved).eq(1);
+        },
+    );
+
+    it(
+        "a response holding a blank earns no credit, whatever the condition, unless matchBlanks (VAL-5, ANS-2, D88)",
+        { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
+    <answer name="ne"><mathInput name="mi1"><label>ne</label></mathInput><award><when>$mi1 != 1</when></award></answer>
+    <answer name="nt"><mathInput name="mi2"><label>nt</label></mathInput><award><when>not ($mi2 = 1)</when></award></answer>
+    <answer name="mb" matchBlanks><mathInput name="mi3"><label>mb</label></mathInput><award><when>$mi3 != 1</when></award></answer>
+    <answer name="fb"><mathInput name="mi4"><label>fb</label></mathInput>
+      <award name="right"><when>$mi4 = 2</when></award>
+      <award name="empty" credit="0"><when>isblank($mi4)</when></award>
+    </answer>
+    <answer name="tx"><textInput name="ti"><label>tx</label></textInput><award><when>$ti != hello</when></award></answer>
+    `,
+            });
+            const answers = ["ne", "nt", "mb", "fb", "tx"];
+            const credits = async () => {
+                for (const name of answers) {
+                    await submitAnswer({
+                        componentIdx: await core.resolvePathToNodeIdx(name),
+                        core: core.core,
+                    });
+                }
+                const sv = await stateValuesOf(core);
+                const result: Record<string, number> = {};
+                for (const name of answers) {
+                    result[name] = (await sv(name)).creditAchieved;
+                }
+                return result;
+            };
+
+            // empty: the conditions are true, but read a blank. An empty
+            // text is the empty string, not a blank, so it is credited
+            expect(await credits()).eqls({
+                ne: 0,
+                nt: 0,
+                mb: 1,
+                fb: 0,
+                tx: 1,
+            });
+            // an award of no credit still triggers, for its feedback
+            expect(
+                (await (await stateValuesOf(core))("fb")).awardsUsedIfSubmit,
+            ).eqls([await core.resolvePathToNodeIdx("empty")]);
+
+            // holding a blank part: `(1, ＿)` is not 1, but earns no credit
+            for (const name of ["mi1", "mi2", "mi3"]) {
+                await updateMathInputValue({
+                    latex: "(1,)",
+                    componentIdx: await core.resolvePathToNodeIdx(name),
+                    core: core.core,
+                });
+            }
+            const partly = await credits();
+            expect([partly.ne, partly.nt, partly.mb]).eqls([0, 0, 1]);
+
+            // a value: credited as the condition says
+            for (const name of ["mi1", "mi2", "mi4"]) {
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await core.resolvePathToNodeIdx(name),
+                    core: core.core,
+                });
+            }
+            const filled = await credits();
+            expect([filled.ne, filled.nt, filled.fb]).eqls([1, 1, 1]);
         },
     );
 });

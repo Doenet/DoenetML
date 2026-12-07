@@ -8,7 +8,7 @@ import {
     isNumericConstant,
 } from "./math";
 import { createInputStringFromChildren } from "./parseMath";
-import { MISSING_TEXT, textIsBlank } from "./missing";
+import { MISSING_TEXT, textIsBlank, textIsMissing } from "./missing";
 
 const appliedFunctionSymbolsWithBooleanOperators = [
     ...appliedFunctionSymbolsDefault,
@@ -239,12 +239,13 @@ export const COMPARISON_OPERATORS = new Set([
  * child that is missing (a reference that names nothing, which
  * `returnChildrenByCodeStateVariableDefinitions` makes a blank math), a math
  * or text that is `＿` (an input left blank, a response not yet given, a
- * math that doesn't parse), an empty text, or `＿` written. A math or text
+ * math that doesn't parse), or `＿` written. An empty text is the empty
+ * string, not a blank (D88 item 10): `"" = ""` is true. A math or text
  * holding a blank part (`x + ＿`, `x ＿ y`) is not blank (D88 item 1): it is
- * compared by its value, in which the blank equals nothing. A comparison with
- * such an operand is `false` (`evaluateLogic`): a blank equals nothing, and
- * a condition holding a blank doesn't hold, so `＿ = 1` and `＿ != 1` are
- * both `false`, while `not (＿ = 1)` is `true`.
+ * compared by its value, in which the blank equals nothing. A blank equals
+ * nothing, and a comparison with it is otherwise `false` (`evaluateLogic`),
+ * so `＿ = 1` and `＿ < 1` are `false`, while `≠` is `not =` (D88 item 9):
+ * `＿ != 1` is `true`, as `not (＿ = 1)` is.
  */
 function operandHoldsBlank(tree, dependencyValues) {
     if (typeof tree === "string") {
@@ -267,9 +268,11 @@ function operandHoldsBlank(tree, dependencyValues) {
             // a text holding a blank part (`x ＿ y`) is compared by its
             // value, in which the blank equals nothing (the text branch of
             // `evaluateLogic`), as a math holding one is
+            // an empty text is the empty string, a value that equals
+            // itself, not a blank (D88 item 10)
             return (
                 Boolean(textChild.stateValues.valueMissing) ||
-                textIsBlank(textChild.stateValues.value)
+                textIsMissing(textChild.stateValues.value)
             );
         }
         if (
@@ -511,15 +514,18 @@ export function evaluateLogic({
             : 0;
     }
 
-    // A comparison with a blank operand is false (D88: logic over a blank is
-    // two-valued, and a blank equals nothing, VAL-5), `≠` included, unless
-    // blanks are matched (`matchBlanks`).
+    // A blank equals nothing (VAL-5), so a comparison with a blank operand is
+    // false (D88: logic over a blank is two-valued), and `≠`, which is
+    // `not =`, is true (D88 item 9), unless blanks are matched
+    // (`matchBlanks`), when a blank equals a blank and is compared by value.
+    // An answer, not `≠`, keeps a blank response from earning credit
+    // (`When`).
     if (
         COMPARISON_OPERATORS.has(operator) &&
         !dependencyValues.matchBlanks &&
         operands.some((operand) => operandHoldsBlank(operand, dependencyValues))
     ) {
-        return 0;
+        return operator === "ne" ? 1 : 0;
     }
 
     let replaceMath = function (tree) {

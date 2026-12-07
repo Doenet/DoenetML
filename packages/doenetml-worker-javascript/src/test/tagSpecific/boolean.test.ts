@@ -1304,30 +1304,30 @@ describe("Boolean tag tests @group1", async () => {
     });
 
     it(
-        "math errors and invalid targets are not equal, and a blank is not unequal (VAL-5, D88)",
+        "math errors and invalid targets are not equal, so they are unequal (VAL-5, D88)",
         { tags: [...principle("VAL-5"), "changed:D88"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 
     <boolean name="f1"><math></math> = <math></math></boolean>
-    <boolean name="f7"><math></math> != <math></math></boolean>
+    <boolean name="t1"><math></math> != <math></math></boolean>
     <boolean name="f2"><math>/</math> = <math>-</math></boolean>
-    <boolean name="t1"><math>/</math> != <math>-</math></boolean>
+    <boolean name="t2"><math>/</math> != <math>-</math></boolean>
 
     <boolean name="f3">$invalid = $invalid</boolean>
-    <boolean name="f5">$invalid != $invalid</boolean>
+    <boolean name="t3">$invalid != $invalid</boolean>
     <boolean name="f4">$nothing = $nada</boolean>
-    <boolean name="f6">$nothing != $nada</boolean>
+    <boolean name="t4">$nothing != $nada</boolean>
     
     `,
             });
-            // A comparison with a blank, an empty math or something that names
-            // nothing, is false, `!=` included (D88). A math holding blank parts
-            // (`/` and `-` that don't parse) is not a blank: it equals nothing,
-            // so `!=` is true.
-            let nTrues = 1,
-                nFalses = 7;
+            // A blank (an empty math, something that names nothing) equals
+            // nothing, so `=` with one is false and `!=`, which is `not =`, is
+            // true (D88 item 9). A math holding blank parts (`/` and `-` that
+            // don't parse) equals nothing too.
+            let nTrues = 4,
+                nFalses = 4;
 
             let stateVariables = await core.returnAllStateVariables(
                 false,
