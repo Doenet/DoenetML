@@ -1287,7 +1287,7 @@ describe("Extend and references tests @group2", async () => {
         await test_copy_change_away_copy(core, resolvePathToNodeIdx);
     });
 
-    it("copy of invalid source gives math in boolean and math", async () => {
+    it("copy of invalid source gives math in boolean and math (VAL-5, D88)", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <p name="p1">We can't see $invalid in paragraph <text>or $invisible in text</text>.</p>
@@ -1307,14 +1307,15 @@ describe("Extend and references tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value
                 .tree,
         ).eqls(["+", "＿", "＿"]);
-        // a comparison with a missing value is missing, and so false (D70)
+        // a comparison with a blank is false, so its `not` is true, and a
+        // boolean is never blank (D88)
         expect(
             stateVariables[await resolvePathToNodeIdx("b1")].stateValues.value,
-        ).eq(false);
+        ).eq(true);
         expect(
             stateVariables[await resolvePathToNodeIdx("b1")].stateValues
                 .valueMissing,
-        ).eq(true);
+        ).not.eq(true);
     });
 
     it("copy of repeat item maintained when withheld", async () => {

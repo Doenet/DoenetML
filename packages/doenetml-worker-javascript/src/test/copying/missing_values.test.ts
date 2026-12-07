@@ -55,7 +55,8 @@ function rendererTypesOf(core: any, componentIdx: number) {
 }
 
 describe("Missing values and missing tags (D37) @group2", () => {
-    it("shows a tag whose source is missing as a blank, whatever it adds", async () => {
+    // a boolean is never blank, so one made for nothing is false (D88)
+    it("shows a tag whose source is missing as a blank, whatever it adds, but a boolean as false (VAL-5, D88)", async () => {
         for (const tag of [
             `<math extend="$nothing"/>`,
             `<math extend="$nothing">+1</math>`,
@@ -75,7 +76,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
                 core,
                 resolvePathToNodeIdx,
             } = await shownAndReported(`<p name="p">[${tag}]</p>`);
-            expect(text, tag).eq("[＿]");
+            const isBoolean = tag.startsWith("<boolean");
+            expect(text, tag).eq(isBoolean ? "[false]" : "[＿]");
             expect([...errors, ...infos], tag).eqls([]);
             expect(
                 warnings.map((w) => w.code),
@@ -85,7 +87,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
             expect(
                 rendererTypesOf(core, await resolvePathToNodeIdx("p")),
                 tag,
-            ).eqls(["_blank"]);
+            ).eqls([isBoolean ? "boolean" : "_blank"]);
         }
     });
 
@@ -283,7 +285,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
         expect(infos[0].message).contain("so it is missing until it is");
     });
 
-    it("treats a missing operand as a blank, and a missing value as never equal", async () => {
+    it("treats a missing operand as a blank, and a missing value as never equal (VAL-5, D88)", async () => {
         const { text } = await shownAndReported(`
     <mathList name="l">1 2</mathList>
     <numberList name="nl">1 2</numberList>
@@ -291,19 +293,19 @@ describe("Missing values and missing tags (D37) @group2", () => {
     <math name="m" extend="$nothing"/>
     <p name="p">[<sum>$l[5] 3</sum>][<sum>$nl[5] 3</sum>][<sum>$m 3</sum>][<boolean>$l[5] = $l[5]</boolean>][<boolean>$m = $m</boolean>][<and>$bl[3] true</and>][<or>$bl[3] true</or>]</p>
     `);
-        // A missing number entry makes a sum of numbers missing, and a missing
-        // operand makes a boolean operator missing, whatever the other
-        // operands: a number or a boolean can't hold a blank (D40, #2460). A
-        // comparison with a missing operand is missing too (VAL-5, #2656).
-        expect(text).eq("[＿ + 3][＿][＿ + 3][＿][＿][＿][＿]");
+        // A missing number entry makes a sum of numbers missing: a number
+        // can't hold a blank (D40, #2460). A comparison with a missing
+        // operand is false, and a missing operand of a boolean operator is
+        // not true: a boolean is never blank (D88).
+        expect(text).eq("[＿ + 3][＿][＿ + 3][false][false][false][true]");
     });
 
-    it("treats a bare reference with no referent as a blank operand, as the tag", async () => {
+    it("treats a bare reference with no referent as a blank operand, as the tag (VAL-5, D88)", async () => {
         const { text, warnings } = await shownAndReported(`
     <number name="n">2</number>
     <p name="p">[<sum>$nothing 3</sum>][<sum><math extend="$nothing"/> 3</sum>][<sum>$n.nonexistent 3</sum>][<count>$nothing 3</count>][<and>$nothing true</and>][<or>$nothing true</or>]</p>
     `);
-        expect(text).eq("[＿ + 3][＿ + 3][＿ + 3][2][＿][＿]");
+        expect(text).eq("[＿ + 3][＿ + 3][＿ + 3][2][false][true]");
         expect(warnings.map((w) => w.code)).eqls(Array(6).fill("doenet-w0104"));
     });
 
@@ -369,10 +371,11 @@ describe("Missing values and missing tags (D37) @group2", () => {
         expect(text).eq("[＿][＿][＿]");
     });
 
-    it("reads a missing child of a label as a blank, as a text does", async () => {
+    it("reads a missing child of a label as a blank, as a text does, and a boolean as false (VAL-5, D88)", async () => {
         // A `<label>` makes its text with converters of its own; a missing
         // child is the plain blank there too, not `<T/>`'s value, on its own,
-        // on a point and on an input.
+        // on a point and on an input. A boolean is never blank, so one made
+        // for nothing is false (D88).
         const { core, resolvePathToNodeIdx } = await shownAndReported(`
     <number name="nm" extend="$nothing"/>
     <label name="l1">A <number extend="$nothing"/> B</label>
@@ -388,8 +391,9 @@ describe("Missing values and missing tags (D37) @group2", () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         for (const name of ["l1", "l2", "l3", "l4", "l5", "l6"]) {
             const label = stateVariables[await resolvePathToNodeIdx(name)];
-            expect(label.stateValues.text, name).eq("A ＿ B");
-            expect(label.stateValues.value, name).eq("A ＿ B");
+            const shown = name === "l3" ? "A false B" : "A ＿ B";
+            expect(label.stateValues.text, name).eq(shown);
+            expect(label.stateValues.value, name).eq(shown);
             expect(label.stateValues.hasLatex, name).eq(false);
         }
         expect(
@@ -397,7 +401,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
         ).eq("A ＿ B");
         expect(
             stateVariables[await resolvePathToNodeIdx("mi")].stateValues.label,
-        ).eq("A ＿ B");
+        ).eq("A false B");
     });
 
     it("reads a missing child of a text as a blank, hidden or not", async () => {
@@ -597,46 +601,70 @@ describe("Missing values and missing tags (D37) @group2", () => {
  * thing that makes nothing is a blank in a `<text>` as in a `<p>`.
  */
 describe("Missing content and missing values (D40) @group2", () => {
-    it("makes a number, boolean or function whose content is only a missing reference missing", async () => {
+    it("makes a number or function whose content is only a missing reference missing, and a boolean false (VAL-5, D88)", async () => {
         const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
     <p name="p"><number name="n1">$nothing</number><integer name="n2">$nothing</integer><number name="n3"><math extend="$nothing"/></number><boolean name="b1">$nothing</boolean><when name="b2">$nothing</when><function name="f1">$nothing</function><function name="f2"><math extend="$nothing"/></function></p>
     `);
-        expect(text).eq("＿＿＿＿＿＿＿");
+        // a boolean and a `<when>` are never blank (D88)
+        expect(text).eq("＿＿＿falsefalse＿＿");
         const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["n1", "n2", "n3", "b1", "b2", "f1", "f2"]) {
+        for (const name of ["n1", "n2", "n3", "f1", "f2"]) {
             expect(
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues
                     .valueMissing,
                 name,
             ).eq(true);
         }
+        for (const name of ["b1", "b2"]) {
+            const stateValues =
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            expect(stateValues.valueMissing, name).not.eq(true);
+            expect(stateValues.value, name).eq(false);
+        }
         // all but the `<when>`, which is not drawn
-        expect(rendererTypesOf(core, await resolvePathToNodeIdx("p"))).eqls(
-            Array(6).fill("_blank"),
-        );
+        expect(rendererTypesOf(core, await resolvePathToNodeIdx("p"))).eqls([
+            "_blank",
+            "_blank",
+            "_blank",
+            "boolean",
+            "_blank",
+            "_blank",
+        ]);
     });
 
-    it("keeps a math or text holding a missing reference as it was, and makes a number, boolean or comparison computed from it missing", async () => {
-        // The blank takes part in a math expression (D37). A number or a
-        // boolean computed from it is missing (`n1`, `a1`, D40, #2460), and
-        // so is a comparison (`b1`, `b2`): a missing value never equals
-        // anything, so it is neither true nor false (VAL-5, #2656).
+    it("keeps a math or text holding a missing reference as it was, makes a number computed from it missing, and a boolean or comparison false (VAL-5, D88)", async () => {
+        // The blank takes part in a math expression (D37). A number computed
+        // from it is missing (`n1`, D40, #2460). A comparison with it is
+        // false (`b1`, `b2`), and so is a boolean operator of it alone
+        // (`a1`): a boolean is never blank (D88).
         const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
     <number name="nm" extend="$nothing"/>
     <p name="p">[<number name="n1">$nothing + 1</number>][<boolean name="b1">$nothing = 1</boolean>][<boolean name="b2">$nm = $nm</boolean>][<function name="f1">$nothing + 1</function>][<number name="n2">3</number>][<number name="n3"/>][<boolean name="b3"/>][<and name="a1">$nothing</and>][<math name="m1">$nothing</math>][<text name="t1">$nothing</text>][<math name="m2">$nothing + 1</math>][<text name="t2">x $nothing y</text>]</p>
     `);
         expect(text).eq(
-            "[＿][＿][＿][＿ + 1][3][NaN][false][＿][＿][＿][＿ + 1][x ＿ y]",
+            "[＿][false][false][＿ + 1][3][NaN][false][false][＿][＿][＿ + 1][x ＿ y]",
         );
         const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["n1", "a1", "b1", "b2"]) {
+        for (const name of ["n1"]) {
             expect(
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues
                     .valueMissing,
                 name,
             ).eq(true);
         }
-        for (const name of ["f1", "n2", "n3", "b3", "m1", "t1", "m2", "t2"]) {
+        for (const name of [
+            "a1",
+            "b1",
+            "b2",
+            "f1",
+            "n2",
+            "n3",
+            "b3",
+            "m1",
+            "t1",
+            "m2",
+            "t2",
+        ]) {
             expect(
                 Boolean(
                     stateVariables[await resolvePathToNodeIdx(name)].stateValues
@@ -672,13 +700,15 @@ describe("Missing content and missing values (D40) @group2", () => {
         ]);
     });
 
-    it("reads a reference to a number whose content is missing as missing, never equal", async () => {
+    it("reads a reference to a number whose content is missing as missing, never equal (VAL-5, D88)", async () => {
         const { text } = await shownAndReported(`
     <number name="n">$nothing</number>
     <boolean name="bb">$nothing</boolean>
     <p name="p">[$n][$n.value][<boolean>$n = $n</boolean>][<boolean>$bb = $bb</boolean>][<math>$n + 1</math>]</p>
     `);
-        expect(text).eq("[＿][＿][＿][＿][＿ + 1]");
+        // a comparison with a blank is false; a boolean is never blank, so
+        // `bb` is false, equal to itself (D88)
+        expect(text).eq("[＿][＿][false][true][＿ + 1]");
     });
 
     it("makes a number whose content is missing from it again once the reference names something", async () => {
@@ -898,20 +928,22 @@ describe("Missing content and missing values (D40) @group2", () => {
         }
     });
 
-    it("makes a tag of an answer's submitted response missing before a submission", async () => {
+    // The submitted response is the blank of its type before a submission,
+    // as `$ans` is (D88): a math holding `＿`, not a tag that names nothing.
+    it("makes a tag of an answer's submitted response blank before a submission (VAL-5, ANS-2, D88)", async () => {
         const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
     <answer name="ans"><mathInput name="mi"/><award>x</award></answer>
     <p name="p">[<math name="m" extend="$ans.submittedResponse"/>][<boolean>$m = $m</boolean>]</p>
     `);
-        expect(text).eq("[＿][＿]");
+        expect(text).eq("[＿][false]");
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("m")].stateValues
-                .valueMissing,
-        ).eq(true);
+            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
+                .tree,
+        ).eq("＿");
         expect(rendererTypesOf(core, await resolvePathToNodeIdx("p"))).eqls([
-            "_blank",
-            "_blank",
+            "math",
+            "boolean",
         ]);
 
         await updateMathInputValue({
@@ -933,7 +965,7 @@ describe("Missing content and missing values (D40) @group2", () => {
         ]);
     });
 
-    it("shows a reference to one thing that makes nothing through a composite as a blank in a text, a p and a math", async () => {
+    it("shows a reference to one thing that makes nothing through a composite as a blank in a text, a p and a math (VAL-5, D88)", async () => {
         const doenetML = `
     <p name="src"><text>a</text></p>
     <collect name="c" componentType="text" from="$src"/>
@@ -951,7 +983,8 @@ describe("Missing content and missing values (D40) @group2", () => {
                 `${doenetML}
     <p name="p">[<text name="t1">${reference}</text>][<text name="t2">x ${reference} y</text>][${reference}][<math name="m">${reference}</math>][<boolean name="b">${reference} = ${reference}</boolean>]</p>`,
             );
-            expect(text, reference).eq("[＿][x ＿ y][＿][＿][＿]");
+            // a comparison with a blank is false (D88)
+            expect(text, reference).eq("[＿][x ＿ y][＿][＿][false]");
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
@@ -1316,7 +1349,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         );
     });
 
-    it("is missing, as is what reads it, until the reference names something again", async () => {
+    it("is missing, as is what reads it, until the reference names something again (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <numberList name="nl">1 2 3</numberList>
@@ -1354,7 +1387,8 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
             p2: "＿, x",
             p3: "＿ ＿ [＿] ＿",
             p4: "＿, 2 ＿, 2",
-            p5: "＿",
+            // a blank entry equals nothing, so the lists are not equal (D88)
+            p5: "false",
         });
         await check(true);
 
@@ -1393,7 +1427,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         await check(true);
     });
 
-    it("makes a reference to a blank entry through a path resolved at run time missing", async () => {
+    it("makes a reference to a blank entry through a path resolved at run time missing (VAL-5, D88)", async () => {
         // `$r[1].a[1]` is a reference a copy makes once it has resolved the
         // path, which is missing while the entry is blank, as `$a[1]` is.
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1427,7 +1461,8 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         expect(await texts(core, resolvePathToNodeIdx, names)).eqls({
             p1: "[＿] [＿] ＿, 2",
             p2: "＿ ＿",
-            p3: "＿",
+            // a comparison with a blank is false (D88)
+            p3: "false",
         });
         await check(true);
 
@@ -1451,7 +1486,8 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         expect(await texts(core, resolvePathToNodeIdx, names)).eqls({
             p1: "[＿] [＿] ＿, 2",
             p2: "＿ ＿",
-            p3: "＿",
+            // a comparison with a blank is false (D88)
+            p3: "false",
         });
         await check(true);
     });
@@ -1702,7 +1738,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
         return { texts, stateVariables, core, resolvePathToNodeIdx };
     }
 
-    it("makes a number computed from a missing input missing, and keeps a NaN from present inputs", async () => {
+    it("makes a number computed from a missing input missing, and keeps a NaN from present inputs (VAL-5, D88)", async () => {
         const { texts, stateVariables, resolvePathToNodeIdx } = await textsOf(
             `
     <numberList name="l">1 2</numberList>
@@ -1712,7 +1748,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
             ["p", "p2"],
         );
         expect(texts.p).eq("[＿][＿][＿][＿][NaN][NaN][0]");
-        expect(texts.p2).eq("[＿][＿ + 1][＿]");
+        // a comparison with a blank is false (D88)
+        expect(texts.p2).eq("[＿][＿ + 1][false]");
         for (const [name, missing] of [
             ["n1", true],
             ["n2", true],
@@ -1771,7 +1808,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
         expect(texts.p).eq("[1 + ＿][1 + ＿][＿][＿][＿][3][＿][＿]");
     });
 
-    it("makes a boolean computed from a missing operand missing, whatever the other operand, a comparison included", async () => {
+    it("makes a boolean computed from a missing operand true or false, never blank, a comparison included (VAL-5, D88)", async () => {
         const { texts, stateVariables, resolvePathToNodeIdx } = await textsOf(
             `
     <booleanList name="bl">true</booleanList>
@@ -1780,51 +1817,55 @@ describe("A value computed from a missing input (D40) @group2", () => {
     `,
             ["p", "p2"],
         );
-        // a comparison with a missing operand is missing too (VAL-5, #2656)
-        expect(texts.p).eq("[＿][＿][＿][＿][＿][false][＿]");
-        // a test of a missing value is missing too (D70)
-        expect(texts.p2).eq("[＿][＿][＿][＿][＿][true]");
-        for (const [name, missing] of [
-            ["b1", true],
-            ["b3", true],
-            ["b4", true],
-            ["b5", true],
-            ["b6", false],
-        ] as const) {
+        // A missing operand of `not`, `and`, `or` is not true, and a
+        // comparison with it is false (D88).
+        expect(texts.p).eq("[true][false][true][false][true][false][false]");
+        // a test of a missing value is false (D88)
+        expect(texts.p2).eq("[false][true][true][true][false][true]");
+        for (const name of ["b1", "b3", "b4", "b5", "b6"]) {
             expect(
                 Boolean(
                     stateVariables[await resolvePathToNodeIdx(name)].stateValues
                         .valueMissing,
                 ),
                 name,
-            ).eq(missing);
+            ).eq(false);
         }
     });
 
-    it("gives no credit for a condition computed from a missing operand", async () => {
+    // A missing operand of a boolean operator is not true (D88), so `not`
+    // of it, and `or` with true, hold; a comparison with it doesn't.
+    it("credits a condition computed from a missing operand as two-valued logic (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <answer name="a"><award><when>not $nothing</when></award></answer>
     <answer name="b"><award><when>$nothing or true</when></award></answer>
+    <answer name="c"><award><when>$nothing != 1</when></award></answer>
+    <answer name="d"><award><when>$nothing and true</when></award></answer>
     `,
         });
-        for (const name of ["a", "b"]) {
+        for (const name of ["a", "b", "c", "d"]) {
             await submitAnswer({
                 componentIdx: await resolvePathToNodeIdx(name),
                 core,
             });
         }
         const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["a", "b"]) {
+        for (const [name, credit] of [
+            ["a", 1],
+            ["b", 1],
+            ["c", 0],
+            ["d", 0],
+        ] as const) {
             expect(
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues
                     .creditAchieved,
                 name,
-            ).eq(0);
+            ).eq(credit);
         }
     });
 
-    it("comes back once the missing input names something", async () => {
+    it("comes back once the missing input names something (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <numberList name="l">1 2</numberList>
@@ -1841,7 +1882,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
             return stateVariables[await resolvePathToNodeIdx("p")].stateValues
                 .text;
         }
-        expect(await text()).eq("[＿][＿][＿]");
+        // `not` of a missing boolean is true (D88)
+        expect(await text()).eq("[＿][true][＿]");
         await updateMathInputValue({
             latex: "2",
             componentIdx: await resolvePathToNodeIdx("i"),
@@ -1853,7 +1895,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
             componentIdx: await resolvePathToNodeIdx("i"),
             core,
         });
-        expect(await text()).eq("[＿][＿][＿]");
+        expect(await text()).eq("[＿][true][＿]");
     });
 
     it("shows a blank entry of a list as a blank in the list's text, LaTeX and matrix size", async () => {
@@ -2086,7 +2128,7 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
         expect(rendererTypesOf(core, pIdx)).eqls(["number", "number"]);
     });
 
-    it("makes a math list entry whose content is a reference past the end a blank entry", async () => {
+    it("makes a math list entry whose content is a reference past the end a blank entry (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="l">1 2</mathList>
@@ -2102,7 +2144,7 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
         ).eqls([true, false]);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[＿, 3][＿]");
+        ).eq("[＿, 3][false]");
     });
 
     it("reads the blank entries of a property of every entry, by a repeat, while they are blank", async () => {
@@ -2239,7 +2281,7 @@ describe("Missing values, round 3 (#2544) @group2", () => {
         });
     });
 
-    it("makes a point or vector holding a reference past the end, or a blank entry, missing while it does", async () => {
+    it("makes a point or vector holding a reference past the end, or a blank entry, missing while it does (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <pointList name="pl">(1,2) (3,4)</pointList>
@@ -2255,6 +2297,7 @@ describe("Missing values, round 3 (#2544) @group2", () => {
     <p name="p">[$P][$v][$Q][$B][$N][<boolean>$P = $P</boolean>]</p>
     `,
         });
+        // a comparison with a blank is false (D88)
         async function missing() {
             const stateVariables = await core.returnAllStateVariables(
                 false,
@@ -2275,7 +2318,7 @@ describe("Missing values, round 3 (#2544) @group2", () => {
         }
         expect(await missing()).eqls({
             result: { P: true, v: true, Q: true, B: true, N: true },
-            text: "[＿][＿][＿][＿][＿][＿]",
+            text: "[＿][＿][＿][＿][＿][false]",
         });
         // not drawn in the graph
         expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls([
@@ -2310,7 +2353,7 @@ describe("Missing values, round 3 (#2544) @group2", () => {
         });
         expect(await missing()).eqls({
             result: { P: true, v: true, Q: true, B: true, N: true },
-            text: "[＿][＿][＿][＿][＿][＿]",
+            text: "[＿][＿][＿][＿][＿][false]",
         });
     });
 
@@ -2449,7 +2492,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         );
     }
 
-    it("makes a point or vector holding a value reference to a list entry past the end or blank, or to a missing point, missing", async () => {
+    it("makes a point or vector holding a value reference to a list entry past the end or blank, or to a missing point, missing (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="ml">1 2</mathList>
@@ -2471,7 +2514,8 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         const names = ["A", "B", "C", "D", "E", "F"];
         expect(await missingAndShown(core, resolvePathToNodeIdx, names)).eqls({
             missing: { A: true, B: true, C: true, D: true, E: true, F: true },
-            text: "[＿][＿][＿][＿][＿][＿][＿]",
+            // a comparison with a blank is false (D88)
+            text: "[＿][＿][＿][＿][＿][＿][false]",
         });
         // not drawn, rather than drawn with blank coordinates
         expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
@@ -2917,7 +2961,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         }
     });
 
-    it("makes a number computed from a missing reference in a repeat missing, as outside it", async () => {
+    it("makes a number computed from a missing reference in a repeat missing, as outside it (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><repeatForSequence name="r" from="1" to="2" indexName="i"><number>$i + $nothing</number></repeatForSequence></p>
@@ -2934,7 +2978,8 @@ describe("Missing values, round 4 (#2596) @group2", () => {
                     .text,
             );
         }
-        expect(texts).eqls(["＿, ＿", "1 + ＿, 2 + ＿", "＿", "[＿]"]);
+        // a comparison with a blank is false (D88)
+        expect(texts).eqls(["＿, ＿", "1 + ＿, 2 + ＿", "＿", "[false]"]);
     });
 
     it("makes a point, vector or shape holding a reference that names nothing in a repeat missing, as outside it", async () => {
@@ -3042,9 +3087,9 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         }
     });
 
-    it("makes a boolean holding a reference that names nothing in a repeat missing, and not written to, as outside it", async () => {
+    it("makes a boolean holding a reference that names nothing in a repeat false, and not written to, as outside it (VAL-5, D88)", async () => {
         // A copy made as a shadow in a `<boolean>` makes what it makes
-        // outside one (#2596).
+        // outside one (#2596). A boolean is never blank (D88).
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <repeatForSequence name="r" from="1" to="1">
@@ -3060,7 +3105,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
                 await resolvePathToNodeIdx(name)
             ].stateValues;
         for (const prefix of ["r[1].", ""]) {
-            expect((await stateValues(prefix + "b2")).valueMissing).eq(true);
+            expect((await stateValues(prefix + "b2")).value).eq(true);
             await updateBooleanInputValue({
                 boolean: true,
                 componentIdx: await resolvePathToNodeIdx(prefix + "bi"),
@@ -3068,7 +3113,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             });
             const b = await stateValues(prefix + "b");
             expect(b.value, prefix).eq(false);
-            expect(b.valueMissing, prefix).eq(true);
+            expect(b.valueMissing, prefix).not.eq(true);
         }
     });
 });

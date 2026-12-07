@@ -2134,7 +2134,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 return result;
             }
 
-            it("is a blank math in a comparison, equal to nothing", async () => {
+            it("is a blank math in a comparison, equal to nothing (VAL-5, D88)", async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <choiceInput name="c1"><choice>a</choice><choice>b</choice></choiceInput>
@@ -2189,9 +2189,9 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 ];
                 expect(censusOfCore(core).copies).eq(0);
 
-                // A comparison with a missing value is missing (D70), and a
-                // missing boolean is false wherever it is read: `=`, `!=`,
-                // `not`, `matchBlanks` against a blank input, all false.
+                // A comparison with a blank is false, `!=` included, so `not`
+                // of one is true; under `matchBlanks` a blank equals a blank
+                // input (D88).
                 expect(
                     await values(core, resolvePathToNodeIdx, [
                         ...comparisons,
@@ -2203,14 +2203,14 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     numEq: false,
                     numNe: false,
                     numNaN: false,
-                    numBlank: false,
+                    numBlank: true,
                     textEq: false,
                     textNe: false,
                     textNeText: false,
                     textEmpty: false,
                     textInput: false,
                     boolEq: false,
-                    boolNotEq: false,
+                    boolNotEq: true,
                     boolFalse: false,
                     boolInput: false,
                     choiceEq: false,
@@ -2518,7 +2518,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 ).eqls({ n: 2, min: ["apply", "min", ["tuple", "＿", 2]] });
             });
 
-            it("a boolean operator is missing for it", async () => {
+            it("a boolean operator reads it as not true, and is never blank (VAL-5, D88)", async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <booleanList name="bl">true false</booleanList>
@@ -2532,9 +2532,9 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <implies name="implies">$bl[$i] $t</implies>
     `,
                 });
-                // A boolean can't hold a blank, so an operator with a missing
-                // operand is missing, whatever its other operands (D40,
-                // #2460), and a missing boolean is false (D70).
+                // A boolean is never blank: a missing operand of a boolean
+                // operator is not true, so `implies` with a true conclusion
+                // is true (D88).
                 const names = ["and", "andOnly", "andNone", "iff", "implies"];
                 expect(censusOfCore(core).copies).eq(0);
                 expect(await values(core, resolvePathToNodeIdx, names)).eqls({
@@ -2542,7 +2542,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     andOnly: false,
                     andNone: false,
                     iff: false,
-                    implies: false,
+                    implies: true,
                 });
                 const stateVariables = await core.returnAllStateVariables(
                     false,
@@ -2553,7 +2553,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         stateVariables[await resolvePathToNodeIdx(name)]
                             .stateValues.valueMissing,
                         name,
-                    ).eq(true);
+                    ).not.eq(true);
                 }
 
                 // once the entry is there, it is an operand again
@@ -2611,11 +2611,12 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 }
             });
 
-            it("a reference to a variable that holds no value: a withheld choice is not missing, a null is", async () => {
+            it("a reference to a variable that holds no value: a withheld choice holds an empty text, a blank, and a null is missing (VAL-5, D88)", async () => {
                 // A reference a copy makes at run time to a `<choiceInput>`'s
                 // `selectedValue`, once the selected choice is withheld, holds
-                // the empty value of its type and is not missing: it compares
-                // and adds as the copy's component did. A variable that holds
+                // the empty value of its type and is not missing: it adds as
+                // the copy's component did. An empty text is blank, so it
+                // equals nothing (D88). A variable that holds
                 // `null`, as an attribute with no default (an `<award>`'s
                 // `feedbackText`) or `maxNumber` of a `<collect>` with no
                 // limit, has no value, so it is missing (D40, #2416, #2460):
@@ -2681,8 +2682,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     core,
                 });
                 expect(await values(core, resolvePathToNodeIdx, names)).eqls({
-                    choiceEq: true,
-                    choiceBlank: true,
+                    choiceEq: false,
+                    choiceBlank: false,
                     choiceSum: ["+", "＿", 5],
                     choiceCount: 2,
                     nullEq: false,
@@ -3110,7 +3111,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 });
             });
 
-            it("a variable that holds null is recorded as a blank, one with no value as the empty value of its type", async () => {
+            it("a variable that holds null is recorded as a blank, one with no value as the empty value of its type (VAL-5, D88)", async () => {
                 // A `selectedValue` a copy made the reference for holds
                 // nothing once the selected choice is withheld, and is
                 // recorded as the copy's component holding it was, with the
@@ -3164,9 +3165,10 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 const noValueIdx = await resolvePathToNodeIdx("noValue");
                 await submitAnswer({ componentIdx: noValueIdx, core });
                 expect(await submitted(core, noValueIdx)).eqls({
+                    // an empty text is blank, equal to nothing (D88)
                     responses: ["", ""],
                     types: ["text", "text"],
-                    credit: 1,
+                    credit: 0,
                     numResponses: 2,
                 });
             });

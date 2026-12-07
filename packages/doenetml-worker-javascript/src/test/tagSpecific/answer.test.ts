@@ -4523,7 +4523,7 @@ Enter any letter:
     // blank is missing, so it equals no response, "false" included (VAL-5,
     // #2656): before, `$b = 1` was false, which a `<booleanInput>` answer
     // credited for "false".
-    it("a boolean answer whose award holds a type mix credits no response", async () => {
+    it("a boolean answer whose award holds a type mix compares a blank in its place (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b">true</boolean>
@@ -4552,26 +4552,31 @@ Enter any letter:
             return stateVariables[answerIdx].stateValues.creditAchieved;
         }
 
-        for (const ind of [1, 2, 3, 4]) {
-            expect(await creditFor(ind, false), `a${ind} false`).eq(0);
+        // the mix is a blank, so the award is false, never blank (D88): a
+        // response of false matches it
+        for (const ind of [1, 2, 3]) {
+            expect(await creditFor(ind, false), `a${ind} false`).eq(1);
             expect(await creditFor(ind, true), `a${ind} true`).eq(0);
         }
+        // a boolean compared with logic is not valid, so never satisfied
+        expect(await creditFor(4, false), "a4 false").eq(0);
+        expect(await creditFor(4, true), "a4 true").eq(0);
         // what the warning suggests works
         expect(await creditFor(5, false)).eq(0);
         expect(await creditFor(5, true)).eq(1);
 
-        // a `<when>` holding a mix is never satisfied: `not ($b = 1)` would
-        // otherwise be `not false`
+        // a `<when>` holding a mix compares a blank: `$b = 1` is false, so
+        // `not ($b = 1)` is true (D88)
         const a6Idx = await resolvePathToNodeIdx("a6");
         await submitAnswer({ componentIdx: a6Idx, core });
         const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(0);
+        expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(1);
     });
 
-    // A credit is a `<number convertBoolean>`, so a missing one is a blank,
-    // which counts as 0 (VAL-5, #2656): before, `$nothing` counted as true,
-    // full credit.
-    it("a credit computed from a missing value gives no credit", async () => {
+    // A credit is a `<number convertBoolean>`, so a blank one counts as 0
+    // (VAL-5, #2656): before, `$nothing` counted as true, full credit. A
+    // boolean is never blank, so `not $nothing` is true, full credit (D88).
+    it("a blank credit gives no credit, and a boolean computed from a blank is two-valued (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b">true</boolean>
@@ -4584,7 +4589,7 @@ Enter any letter:
 
         for (const [name, credit] of [
             ["a1", 0],
-            ["a2", 0],
+            ["a2", 1],
             ["a3", 1],
         ] as const) {
             const answerIdx = await resolvePathToNodeIdx(name);
@@ -4996,7 +5001,7 @@ Enter any letter:
         ).eq(1);
     });
 
-    it("number of awards credited, zero credits are triggered", async () => {
+    it("number of awards credited, zero credits are triggered (VAL-5, D88)", async () => {
         const doenetML = `
         <mathInput name="mi1" />
         <mathInput name="mi2" />
@@ -5025,14 +5030,15 @@ Enter any letter:
             answerName: "a",
             answers: [
                 {
+                    // a comparison with a blank is false, `!=` too (D88)
                     values: ["", "", ""],
                     credit: 0,
-                    awardsUsed: ["NothingRight"],
+                    awardsUsed: [],
                 },
                 {
                     values: ["z", "", ""],
                     credit: 0,
-                    awardsUsed: ["NothingRight", "zWrongSpot"],
+                    awardsUsed: ["zWrongSpot"],
                 },
                 {
                     values: ["z", "y", ""],

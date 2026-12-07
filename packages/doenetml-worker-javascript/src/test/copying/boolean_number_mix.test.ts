@@ -535,10 +535,10 @@ describe("Booleans and numbers kept apart @group2", () => {
             ],
         ]);
     });
-    // A mix in logic is a blank, and logic made from a blank is missing, not
-    // false: a missing value never equals anything (VAL-5), so an answer
-    // can't credit the response "false" for it (#2656).
-    it("logic holding a mix is missing, not false", async () => {
+    // A mix in logic is a blank, and logic over a blank is two-valued (D88):
+    // a comparison with it is false, so its `not` is true, and a boolean is
+    // never blank (#2656).
+    it("logic holding a mix compares a blank, and is true or false (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b">true</boolean>
@@ -559,19 +559,29 @@ describe("Booleans and numbers kept apart @group2", () => {
         const sv = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        for (const name of ["c1", "c2", "c3", "c4", "r1", "r2", "r3"]) {
-            expect((await sv(name)).valueMissing, name).eq(true);
+        const expected: Record<string, boolean> = {
+            c1: false,
+            c2: false,
+            c3: true,
+            c4: true,
+            r1: false,
+            r2: false,
+            r3: false,
+            c5: false,
+        };
+        for (const [name, value] of Object.entries(expected)) {
+            expect((await sv(name)).value, name).eq(value);
+            expect((await sv(name)).valueMissing, name).not.eq(true);
         }
-        expect((await sv("p")).text).eq("＿");
+        expect((await sv("p")).text).eq("false");
+        // in an attribute, the whole content is one blank, which is not true
         expect((await sv("t")).hidden).eq(false);
-        // a comparison with a missing operand is missing too (VAL-5)
-        expect((await sv("c5")).valueMissing).eq(true);
     });
 
-    // A missing value never equals anything (VAL-5), so a comparison with
-    // one is neither true nor false: it is missing, `!=` included. An input
-    // left blank is a value, which it compares (#2656).
-    it("a comparison with a missing operand is missing, not one with a blank input", async () => {
+    // A blank never equals anything (VAL-5), so a comparison with one is
+    // false, `!=` included, whether the blank is a reference that names
+    // nothing or an input left blank (D88).
+    it("a comparison with a blank operand is false, `!=` included (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
@@ -599,27 +609,33 @@ describe("Booleans and numbers kept apart @group2", () => {
         const sv = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        for (const name of ["c1", "c2", "c3", "c4"]) {
-            expect((await sv(name)).valueMissing, name).eq(true);
+        const expected: Record<string, boolean> = {
+            c1: false,
+            c2: false,
+            c3: false,
+            // a blank operand of `or` is not true
+            c4: true,
+            c5: false,
+            c6: false,
+        };
+        for (const [name, value] of Object.entries(expected)) {
+            expect((await sv(name)).value, name).eq(value);
+            expect((await sv(name)).valueMissing, name).not.eq(true);
         }
-        expect((await sv("c5")).value).eq(true);
-        expect((await sv("c5")).valueMissing).eq(false);
-        expect((await sv("c6")).value).eq(false);
-        expect((await sv("c6")).valueMissing).eq(false);
         expect((await sv("a1")).creditAchieved).eq(0);
-        expect((await sv("a2")).creditAchieved).eq(1);
+        expect((await sv("a2")).creditAchieved).eq(0);
         // the same in a `<number convertBoolean>`, and so in a `credit`
-        expect((await sv("n1")).value).eq(1);
-        expect((await sv("n2")).valueMissing).eq(true);
-        expect((await sv("a3")).creditAchieved).eq(1);
-        // a value with nothing to read yet is missing as well: no choice
+        expect((await sv("n1")).value).eq(0);
+        expect((await sv("n2")).value).eq(0);
+        expect((await sv("a3")).creditAchieved).eq(0);
+        // a value with nothing to read yet is blank as well: no choice
         expect((await sv("a4")).creditAchieved).eq(0);
     });
 
     // In a `<number convertBoolean>`, also a `credit`, every boolean counts
     // as 1 or 0 (D67 decision 1), compared with a number too, which works
     // but is hard to read: `doenet-w0208` suggests the plainer form (#2656).
-    it("convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning", async () => {
+    it("convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b">true</boolean>
@@ -675,7 +691,8 @@ describe("Booleans and numbers kept apart @group2", () => {
             n4: 1,
             n5: 1,
             n6: 1,
-            n7: "＿",
+            // a comparison with a blank is false (D88)
+            n7: 0,
             n8: 1,
             n9: 0,
             n10: 1,
@@ -714,10 +731,11 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
     });
 
-    // D70: any logic with a missing operand is missing, and a missing
-    // boolean is false wherever it is read as a condition, through one shared
-    // rule (`valueFalseWhileMissing`), with no tag or attribute of its own.
-    it("a missing boolean is false wherever it is read as a condition", async () => {
+    // D88: logic over a blank is two-valued wherever it is read, a
+    // condition included: a comparison with a blank is false, a blank
+    // operand of `not`, `and`, `or` is not true, and a test of a blank
+    // (`<isNumber>`, `<isBetween>`, …) is false.
+    it("logic over a blank is two-valued wherever it is read as a condition (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
@@ -744,26 +762,37 @@ describe("Booleans and numbers kept apart @group2", () => {
         const sv = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)]?.stateValues;
 
-        // a missing `hide` hides nothing; a blank input is a value, compared
+        // a comparison with a blank is false, also with an input left blank
         expect((await sv("t1")).hidden).eq(false);
-        expect((await sv("t2")).hidden).eq(false);
-        expect((await sv("t3")).hidden).eq(true);
-        // a missing `condition` is not met: the `<else>` is shown
+        expect((await sv("t2")).hidden).eq(true);
+        expect((await sv("t3")).hidden).eq(false);
+        // a `condition` comparing a blank is not met: the `<else>` is shown
         expect(await sv("ca")).eq(undefined);
         expect((await sv("cb")).value).eq("B");
-        for (const name of ["i1", "i2", "i3", "h1", "m1", "o1", "nt", "b1"]) {
+        const expected: Record<string, boolean> = {
+            i1: false,
+            i2: false,
+            i3: false,
+            h1: false,
+            m1: false,
+            o1: true,
+            nt: true,
+            b1: false,
+        };
+        for (const [name, value] of Object.entries(expected)) {
             const stateValues = await sv(name);
-            expect(stateValues.valueMissing, name).eq(true);
-            expect(stateValues.value, name).eq(false);
+            expect(stateValues.valueMissing, name).not.eq(true);
+            expect(stateValues.value, name).eq(value);
         }
-        expect((await sv("a1")).creditAchieved).eq(0);
+        expect((await sv("a1")).creditAchieved).eq(1);
     });
 
-    // The same rule where a `hide` or a `condition` refers to a component
-    // that is missing (an attribute held as an expression, with no attribute
-    // component, `utils/expressionAttribute.js`), and as a list index starts
-    // and stops naming an entry.
-    it("a reference to a missing boolean is false as a condition", async () => {
+    // A boolean made from a reference that names nothing is false, never
+    // blank (D88), so a `hide` or a `condition` that refers to it (an
+    // attribute held as an expression, with no attribute component,
+    // `utils/expressionAttribute.js`) reads false, also as a list index
+    // starts and stops naming an entry.
+    it("a boolean made from a reference that names nothing is false as a condition (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b0">$nothing</boolean>
@@ -790,40 +819,46 @@ describe("Booleans and numbers kept apart @group2", () => {
                 await resolvePathToNodeIdx(name)
             ]?.stateValues;
 
-        // writing `true` to a missing boolean leaves it false
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bie"),
-            core,
-        });
-        expect((await sv("e")).valueMissing).eq(true);
+        expect((await sv("e")).valueMissing).not.eq(true);
         expect((await sv("e")).value).eq(false);
 
-        for (const name of ["t1", "t2", "t3", "t4", "t5", "t6", "t7"]) {
-            expect((await sv(name)).hidden, name).eq(false);
+        // each is false, so its `not` is true
+        for (const name of ["t1", "t2", "t3", "t4", "t5", "t6"]) {
+            expect((await sv(name)).hidden, name).eq(true);
         }
-        // a blank input is a value, compared
+        expect((await sv("t7")).hidden).eq(false);
+        // a comparison with an input left blank is false, so its `not` true
         expect((await sv("t8")).hidden).eq(true);
 
-        // `$bl[5]` names nothing: the `<else>`
-        expect(await sv("ca")).eq(undefined);
-        expect((await sv("cb")).value).eq("B");
-        // `$bl[2]` is false: the case
+        // `$bl[5]` names nothing, so `bli` is false: the case
+        expect((await sv("ca")).value).eq("A");
+        expect(await sv("cb")).eq(undefined);
+        // `$bl[1]` is true: the `<else>`
         await updateMathInputValue({
-            latex: "2",
+            latex: "1",
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        expect((await sv("ca")).value).eq("A");
-        expect(await sv("cb")).eq(undefined);
-        // `$bl[7]` names nothing again
+        expect(await sv("ca")).eq(undefined);
+        expect((await sv("cb")).value).eq("B");
+        // `$bl[7]` names nothing again: the case
         await updateMathInputValue({
             latex: "7",
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        expect(await sv("ca")).eq(undefined);
-        expect((await sv("cb")).value).eq("B");
+        expect((await sv("ca")).value).eq("A");
+        expect(await sv("cb")).eq(undefined);
+
+        // a boolean of its own, so a write to it is kept (INT-1)
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("bie"),
+            core,
+        });
+        expect((await sv("e")).value).eq(true);
+        expect((await sv("t6")).hidden).eq(false);
+        expect((await sv("t7")).hidden).eq(true);
     });
 
     // D67 decision 1 (#2656 item 2)
@@ -924,7 +959,7 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
     });
 
-    it("a number compared with true or false, and a boolean in arithmetic compared, are mixes", async () => {
+    it("a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b">true</boolean>
@@ -940,11 +975,13 @@ describe("Booleans and numbers kept apart @group2", () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         const sv = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        // a blank in place of each mix, so each comparison is false (D88)
         for (const name of ["c1", "c2", "c3", "c4", "c6"]) {
-            expect((await sv(name)).valueMissing, name).eq(true);
+            expect((await sv(name)).valueMissing, name).not.eq(true);
+            expect((await sv(name)).value, name).eq(false);
         }
         expect((await sv("c5")).value).eq(true);
-        expect((await sv("c5")).valueMissing).eq(false);
+        expect((await sv("c5")).valueMissing).not.eq(true);
 
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
             [
@@ -970,7 +1007,7 @@ describe("Booleans and numbers kept apart @group2", () => {
     // A mix is a blank in its place only (VAL-5): a tag written there is
     // still a component of its own, which a reference elsewhere reads
     // (#2656 item 5).
-    it("a tag written where a mix is keeps its value elsewhere", async () => {
+    it("a tag written where a mix is keeps its value elsewhere (VAL-5, D88)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <math name="m1"><boolean name="q">true</boolean> + 1</math>
@@ -989,10 +1026,11 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect((await sv("m1")).value.tree).eqls(["+", "＿", 1]);
         expect((await sv("q")).value).eq(true);
         expect((await sv("q2")).value).eq(true);
-        expect((await sv("q2")).valueMissing).eq(false);
-        expect((await sv("c1")).valueMissing).eq(true);
+        expect((await sv("q2")).valueMissing).not.eq(true);
+        // a comparison with the blank in place of the mix is false (D88)
+        expect((await sv("c1")).value).eq(false);
         expect((await sv("z2")).value).eq(2);
-        expect((await sv("c2")).valueMissing).eq(true);
+        expect((await sv("c2")).value).eq(false);
         expect((await sv("w2")).value.tree).eq("x");
         // kept, it shows nothing where the mix was
         expect((await sv("p")).text).eq("＿");

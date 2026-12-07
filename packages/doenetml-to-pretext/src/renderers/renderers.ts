@@ -124,6 +124,9 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     isBetween: {
         component: PretextComponent.Boolean,
     },
+    isBlank: {
+        component: PretextComponent.Boolean,
+    },
     isInteger: {
         component: PretextComponent.Boolean,
     },

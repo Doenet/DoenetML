@@ -1539,7 +1539,7 @@ describe("Graph tag tests @group2", async () => {
     });
 
     // check for bug in placeholder adapter
-    it("graph with label as submitted response, createComponentOfType specified", async () => {
+    it("graph with label as submitted response, createComponentOfType specified (ANS-2, D88)", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="graph1">
@@ -1554,11 +1554,12 @@ describe("Graph tag tests @group2", async () => {
         // not sure what to test as don't know how to check renderer...
         // but main thing is that don't have an error
 
+        // the submitted response is a blank math before a submission (D88)
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
                 .xLabel,
-        ).eq("\uff3f");
+        ).eq("\\(\uff3f\\)");
 
         let mathinputIdx =
             stateVariables[await resolvePathToNodeIdx("x")].stateValues

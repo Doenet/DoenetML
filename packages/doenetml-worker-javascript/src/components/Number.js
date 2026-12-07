@@ -8,7 +8,6 @@ import {
     buildParsedExpression,
     COMPARISON_OPERATORS,
     evaluateLogic,
-    logicTreeMissing,
 } from "../utils/booleanLogic";
 import {
     moveGraphicalObjectWithAnchorAction,
@@ -26,7 +25,7 @@ import {
     numberToMathExpression,
     plainComplex,
 } from "../utils/math";
-import { isMissingInput } from "../utils/missing";
+import { isMissingInput, MISSING_TEXT } from "../utils/missing";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { addClickTargetStateVariableDefinition } from "../utils/triggering";
 import {
@@ -106,47 +105,61 @@ const MISSING_OPERAND = Symbol("missing operand");
  * every boolean in it counts as `1` or `0` (D47 decision 3, D67 decision 1,
  * #2656), a boolean child (`$b + 1` is `2` when `b` is true) as well as logic
  * (`($n > 2) + 1`, `$b and not $c`). Anything else is read as a `<number>`
- * reads it. A missing operand (`$nothing`, a blank a type mix left, VAL-5)
- * makes the value `valueOnNaN`, which `computedFromMissing` then shows as
- * missing, as `<number>$nothing</number>` is, and so does logic a missing
- * operand makes missing in a `<boolean>` (`logicTreeMissing`:
- * `not $nothing`).
+ * reads it. Logic over a blank is two-valued, as in a `<boolean>` (D88): a
+ * comparison with a blank operand counts `0`, and a blank operand of a
+ * connective is not true (`not $nothing` counts `1`). Arithmetic on a blank
+ * (`$nothing + $b`, or a blank a type mix left, VAL-5) makes the value
+ * `valueOnNaN`, which `computedFromMissing` then shows as missing, as
+ * `<number>$nothing</number>` is.
  */
 function numberCountingBooleans(dependencyValues) {
     const {
         mathChildrenByCode,
         numberChildrenByCode,
-        booleanChildrenByCode,
         textChildrenByCode,
         valueOnNaN,
     } = dependencyValues;
+    // A missing child (a reference that names nothing, which is sorted with
+    // the booleans) is a blank math to logic, as it is in a `<boolean>`
+    // (`returnChildrenByCodeStateVariableDefinitions`), and not a boolean.
+    const logicMathChildrenByCode = { ...mathChildrenByCode };
+    const booleanChildrenByCode = {};
+    for (const byCode of [
+        mathChildrenByCode,
+        numberChildrenByCode,
+        dependencyValues.booleanChildrenByCode,
+    ]) {
+        for (const code in byCode) {
+            if (byCode[code].stateValues?.valueMissing) {
+                logicMathChildrenByCode[code] = {
+                    componentType: "math",
+                    stateValues: {
+                        value: me.fromAst(MISSING_TEXT),
+                        valueMissing: true,
+                    },
+                };
+            } else if (byCode === dependencyValues.booleanChildrenByCode) {
+                booleanChildrenByCode[code] = byCode[code];
+            }
+        }
+    }
     const logicValues = {
         ...dependencyValues,
+        mathChildrenByCode: logicMathChildrenByCode,
+        booleanChildrenByCode,
         mathListChildrenByCode: {},
         numberListChildrenByCode: {},
         textListChildrenByCode: {},
         booleanListChildrenByCode: {},
         otherChildrenByCode: {},
     };
-    /**
-     * Whether the child of `code` is a reference to nothing, which makes a
-     * comparison missing, as an input left blank does not
-     * (`logicTreeMissing`).
-     */
-    function isMissingCompared(code) {
-        return [
-            mathChildrenByCode,
-            numberChildrenByCode,
-            booleanChildrenByCode,
-        ].some((byCode) => Boolean(byCode[code]?.stateValues.valueMissing));
-    }
 
     /** Whether the child of `code` is missing. */
     function isMissingCode(code) {
         return [
             mathChildrenByCode,
             numberChildrenByCode,
-            booleanChildrenByCode,
+            dependencyValues.booleanChildrenByCode,
         ].some((byCode) => byCode[code] && isMissingInput(byCode[code]));
     }
 
@@ -160,9 +173,8 @@ function numberCountingBooleans(dependencyValues) {
 
     /**
      * `tree` with each boolean replaced by `1` or `0`, or `MISSING_OPERAND`
-     * if an operand it is computed from is missing, by `isMissing`: in an
-     * operand of a comparison, only a reference to nothing
-     * (`isMissingCompared`), as an input left blank is a value it compares.
+     * if arithmetic in it is computed from an operand that is missing, by
+     * `isMissing`. Logic is decided, two-valued, by `evaluateLogic`.
      */
     function counted(tree, isMissing = isMissingCode) {
         if (typeof tree === "string") {
@@ -190,17 +202,8 @@ function numberCountingBooleans(dependencyValues) {
         if (
             LOGIC_OPERATORS.has(operator) ||
             (operator === "apply" &&
-                ["isnumber", "isinteger"].includes(operands[0]))
+                ["isnumber", "isinteger", "isblank"].includes(operands[0]))
         ) {
-            if (
-                logicTreeMissing({
-                    logicTree: tree,
-                    isMissingCode,
-                    isMissingCompared,
-                })
-            ) {
-                return MISSING_OPERAND;
-            }
             let logicTree = tree;
             if (CONNECTIVES.has(operator)) {
                 // each comparison or connective it joins decided as below,
@@ -225,16 +228,14 @@ function numberCountingBooleans(dependencyValues) {
                 // `doenet-w0208` at load suggests the plainer form), and
                 // two booleans compare as 1 or 0 as they would as booleans.
                 // A chain (`lts`, `gts`) counts its operands, not the tuple
-                // of whether each ordering is strict.
+                // of whether each ordering is strict. A blank operand stays,
+                // and makes the comparison false (`evaluateLogic`).
                 const countedOperand = (operand) =>
-                    counted(operand, isMissingCompared);
+                    counted(operand, () => false);
                 const countedOperands =
                     operator === "lts" || operator === "gts"
                         ? [countedOperand(operands[0]), operands[1]]
                         : operands.map(countedOperand);
-                if (countedOperands.includes(MISSING_OPERAND)) {
-                    return MISSING_OPERAND;
-                }
                 logicTree = [operator, ...countedOperands];
             }
             return evaluateLogic({
@@ -286,6 +287,100 @@ function numberCountingBooleans(dependencyValues) {
     );
 }
 
+/**
+ * Whether `children`, the children a `<number>` computes its value from
+ * (with `value`, `valueMissing` and a text's `number`), make a `NaN` value
+ * blank (D40, VAL-5, #2460, D88): one is a missing input (`isMissingInput`),
+ * or a text that isn't a number, which is returned as `notANumber` for its
+ * info.
+ */
+function blankInputOf(children, componentInfoObjects) {
+    if (children.some(isMissingInput)) {
+        return { blank: true };
+    }
+    const notANumber = children.find(
+        (child) =>
+            typeof child === "object" &&
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: child.componentType,
+                baseComponentType: "text",
+            }) &&
+            typeof child.stateValues.value === "string" &&
+            Number.isNaN(child.stateValues.number),
+    );
+    return { blank: notANumber !== undefined, notANumber };
+}
+
+/**
+ * `definition`, the `value` of a `<number>`, with `valueOnBlank` (D88 item
+ * 7): while the value would be blank (a `NaN` computed from a blank,
+ * `blankInputOf`), it is `valueOnBlank` instead, when one is given. It is
+ * decided before `valueOnNaN`, which covers any other `NaN` (`0/0`), and,
+ * with no `valueOnBlank`, a blank too.
+ */
+function withValueOnBlank(definition) {
+    return {
+        ...definition,
+        returnDependencies(args) {
+            return {
+                ...definition.returnDependencies(args),
+                __valueOnBlank: {
+                    dependencyType: "stateVariable",
+                    variableName: "valueOnBlank",
+                },
+                __blankCheckChildren: {
+                    dependencyType: "child",
+                    childGroups: [
+                        "strings",
+                        "numbers",
+                        "maths",
+                        "texts",
+                        "booleans",
+                    ],
+                    variableNames: ["value", "valueMissing", "number"],
+                    variablesOptional: true,
+                },
+            };
+        },
+        definition(args) {
+            const {
+                __valueOnBlank,
+                __blankCheckChildren,
+                ...dependencyValues
+            } = args.dependencyValues;
+            const result = definition.definition({
+                ...args,
+                dependencyValues,
+            });
+            if (
+                __valueOnBlank === null ||
+                !blankInputOf(__blankCheckChildren, args.componentInfoObjects)
+                    .blank
+            ) {
+                return result;
+            }
+            // the value before `valueOnNaN` takes the place of a `NaN`
+            const beforeValueOnNaN = Number.isNaN(dependencyValues.valueOnNaN)
+                ? result
+                : definition.definition({
+                      ...args,
+                      dependencyValues: {
+                          ...dependencyValues,
+                          valueOnNaN: NaN,
+                      },
+                  });
+            const value = beforeValueOnNaN?.setValue?.value;
+            if (typeof value === "number" && Number.isNaN(value)) {
+                return {
+                    ...result,
+                    setValue: { ...result.setValue, value: __valueOnBlank },
+                };
+            }
+            return result;
+        },
+    };
+}
+
 export default class NumberComponent extends InlineComponent {
     constructor(args) {
         super(args);
@@ -307,6 +402,14 @@ export default class NumberComponent extends InlineComponent {
     // missing while it is computed from a missing input, as a number can't
     // hold a blank (D40, `BaseComponent.missingWhenComputedFromMissing`)
     static missingWhenComputedFromMissing = true;
+
+    // a value instead of a blank (D88, `BaseComponent.takesValueOnBlank`),
+    // on `<number>` and `<integer>`, not the tags built on them
+    static get takesValueOnBlank() {
+        return (
+            this.componentType === "number" || this.componentType === "integer"
+        );
+    }
 
     static componentDocs = {
         summary: "A numeric floating point value",
@@ -341,6 +444,15 @@ export default class NumberComponent extends InlineComponent {
             description:
                 "Numeric value to use when the input cannot be parsed.",
         };
+        if (this.takesValueOnBlank) {
+            attributes.valueOnBlank = {
+                createComponentOfType: "number",
+                createStateVariable: "valueOnBlank",
+                defaultValue: null,
+                description:
+                    "Value to use instead of a blank, when the number would have no value because what it is computed from is blank (an empty input, a response not yet given, a reference that names nothing, text that isn't a number). Unlike valueOnNaN, it does not replace a NaN computed from values that are there, such as 0/0.",
+            };
+        }
 
         attributes.draggable = {
             description: "Whether the number can be dragged on a graph.",
@@ -714,21 +826,15 @@ export default class NumberComponent extends InlineComponent {
                 if (!Number.isNaN(dependencyValues.value)) {
                     return { setValue: { computedFromMissing: false } };
                 }
-                if (dependencyValues.children.some(isMissingInput)) {
-                    return { setValue: { computedFromMissing: true } };
-                }
-                const notANumber = dependencyValues.children.find(
-                    (child) =>
-                        typeof child === "object" &&
-                        componentInfoObjects.isInheritedComponentType({
-                            inheritedComponentType: child.componentType,
-                            baseComponentType: "text",
-                        }) &&
-                        typeof child.stateValues.value === "string" &&
-                        Number.isNaN(child.stateValues.number),
+                const { blank, notANumber } = blankInputOf(
+                    dependencyValues.children,
+                    componentInfoObjects,
                 );
-                if (notANumber === undefined) {
+                if (!blank) {
                     return { setValue: { computedFromMissing: false } };
+                }
+                if (notANumber === undefined) {
+                    return { setValue: { computedFromMissing: true } };
                 }
                 return {
                     setValue: { computedFromMissing: true },
@@ -1153,6 +1259,13 @@ export default class NumberComponent extends InlineComponent {
                 };
             },
         };
+
+        // a value instead of a blank, when `valueOnBlank` is given (D88)
+        if (this.takesValueOnBlank) {
+            stateVariableDefinitions.value = withValueOnBlank(
+                stateVariableDefinitions.value,
+            );
+        }
 
         stateVariableDefinitions.valueForDisplay = {
             returnDependencies: () => ({

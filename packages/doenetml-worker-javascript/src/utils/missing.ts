@@ -34,8 +34,8 @@ const NON_CONTENT_CHILD_TYPES = ["label", "description", "shortDescription"];
  * no other child apart from blank text and its label and descriptions.
  * `<number>$nothing</number>`, `<function><math extend="$nothing"/></function>`
  * and `<circle>$nothing</circle>` hold only missing content, while
- * `<boolean>$nothing = 1</boolean>` and `<number>$nothing + 1</number>`
- * hold an expression in which the blank takes part (D37).
+ * `<number>$nothing + 1</number>` holds an expression in which the blank
+ * takes part (D37).
  */
 export function contentMissingDefinition() {
     return {
@@ -280,10 +280,9 @@ export function contentNamesNothingDefinition(
  *
  * A component whose value is computed from a missing input is missing too
  * (`computedMissing`, `BaseComponent.missingWhenComputedFromMissing`, D40,
- * #2460): a number or a boolean can't hold a blank, so `<number>$nothing +
- * 1</number>` and `<boolean>not $nothing</boolean>` are missing, where a
- * `<math>` holds the blank (`＿ + 1`). The component's own
- * `computedFromMissing` says when.
+ * #2460): a number can't hold a blank, so `<number>$nothing + 1</number>`
+ * is missing, where a `<math>` holds the blank (`＿ + 1`). The component's
+ * own `computedFromMissing` says when.
  *
  * A shape is also missing while a point among those an attribute gives it
  * (`entriesAttributes`, `BaseComponent.missingWhenEntriesMissing`) is
@@ -297,12 +296,14 @@ export function missingWhenContentMissingDefinitions({
     pointAttributes = [],
     computedMissing = false,
     contentNamesNothing = false,
+    valueOnBlank = false,
 }: {
     contentMissing?: boolean;
     entriesAttributes?: string[];
     pointAttributes?: string[];
     computedMissing?: boolean;
     contentNamesNothing?: boolean;
+    valueOnBlank?: boolean;
 } = {}) {
     return {
         ...(contentMissing
@@ -310,6 +311,17 @@ export function missingWhenContentMissingDefinitions({
             : {}),
         valueMissing: {
             returnDependencies: () => ({
+                // The value given for a blank (`valueOnBlank`, D88 item 7),
+                // which the value is instead of a blank, so it is not
+                // missing while one is given.
+                ...(valueOnBlank
+                    ? {
+                          valueOnBlank: {
+                              dependencyType: "stateVariable",
+                              variableName: "valueOnBlank",
+                          },
+                      }
+                    : {}),
                 ...(contentMissing
                     ? {
                           contentMissing: {
@@ -320,8 +332,8 @@ export function missingWhenContentMissingDefinitions({
                     : {}),
                 // A value computed from a missing input
                 // (`BaseComponent.missingWhenComputedFromMissing`,
-                // `computedFromMissing`): `<number>$nothing + 1</number>`,
-                // `<boolean>not $nothing</boolean>` (D40, #2460).
+                // `computedFromMissing`): `<number>$nothing + 1</number>`
+                // (D40, #2460).
                 ...(computedMissing
                     ? {
                           computedFromMissing: {
@@ -394,6 +406,12 @@ export function missingWhenContentMissingDefinitions({
                             stateValues?.contentNamesNothing,
                         );
                     });
+                if (
+                    dependencyValues.valueOnBlank !== undefined &&
+                    dependencyValues.valueOnBlank !== null
+                ) {
+                    return { setValue: { valueMissing: false } };
+                }
                 return {
                     setValue: {
                         valueMissing:
@@ -729,6 +747,19 @@ export function holdsBlank(value: any): boolean {
 }
 
 /**
+ * Whether `value`, a text's value, is blank as a whole (D88): empty, as an
+ * input left empty is, or the blank `＿`, as a reference that names nothing
+ * reads in a text. A text holding a blank among other words (`x ＿ y`) is
+ * not.
+ */
+export function textIsBlank(value: any): boolean {
+    return (
+        typeof value === "string" &&
+        (value.trim() === "" || value.trim() === MISSING_TEXT)
+    );
+}
+
+/**
  * Whether `child`, a child a component computes its value from, is a missing
  * input (D40, #2460): a missing component or reference (`valueMissing`), or
  * a value holding a blank (`<math>＿</math>`, a string `＿`).
@@ -739,98 +770,4 @@ export function isMissingInput(child: any): boolean {
     }
     const stateValues = child.stateValues ?? {};
     return Boolean(stateValues.valueMissing) || holdsBlank(stateValues.value);
-}
-
-/**
- * The definition of `computedFromMissing` for a component that computes its
- * boolean from its children of `childGroups` (`<and>`, `<isNumber>`,
- * `<matchesPattern>`): it is computed from a missing value while one of them
- * is missing (D70: any logic with a missing operand is missing).
- */
-export function anyChildMissingDefinition(childGroups: string[]) {
-    return {
-        returnDependencies: () => ({
-            children: {
-                dependencyType: "child",
-                childGroups,
-                variableNames: ["valueMissing"],
-                variablesOptional: true,
-            },
-        }),
-        definition({
-            dependencyValues,
-        }: {
-            dependencyValues: { children: any[] };
-        }) {
-            return {
-                setValue: {
-                    computedFromMissing: dependencyValues.children.some(
-                        (child) => Boolean(child.stateValues?.valueMissing),
-                    ),
-                },
-            };
-        },
-    };
-}
-
-/**
- * `definition`, the `value` of a component whose value is a boolean
- * (`BaseComponent.valueFalseWhileMissing`), made `false` while the component
- * is missing (D70). A missing boolean shows as `＿` and equals nothing, a
- * response "false" included (`valueMissing`); everything that reads it as a
- * condition (`hide`, a `<case>`'s `condition`, an award) reads it as false,
- * all through this one definition, with no case of its own.
- */
-export function valueFalseWhileMissing(definition: any) {
-    return {
-        ...definition,
-        returnDependencies(args: any) {
-            return {
-                ...definition.returnDependencies(args),
-                __valueMissing: {
-                    dependencyType: "stateVariable",
-                    variableName: "valueMissing",
-                },
-            };
-        },
-        definition(args: any) {
-            const { __valueMissing, ...dependencyValues } =
-                args.dependencyValues;
-            const result = definition.definition({
-                ...args,
-                dependencyValues,
-            });
-            if (!__valueMissing || !result) {
-                return result;
-            }
-            if (result.setValue && "value" in result.setValue) {
-                return {
-                    ...result,
-                    setValue: { ...result.setValue, value: false },
-                };
-            }
-            // A missing `<boolean>` with no children, such as
-            // `<boolean extend="$nothing"/>`, is false even after a
-            // `<booleanInput>` bound to it wrote `true` to its essential value.
-            if (
-                result.useEssentialOrDefaultValue &&
-                "value" in result.useEssentialOrDefaultValue
-            ) {
-                const { value: _value, ...useEssentialOrDefaultValue } =
-                    result.useEssentialOrDefaultValue;
-                const adjusted = {
-                    ...result,
-                    setValue: { ...result.setValue, value: false },
-                };
-                if (Object.keys(useEssentialOrDefaultValue).length > 0) {
-                    adjusted.useEssentialOrDefaultValue =
-                        useEssentialOrDefaultValue;
-                } else {
-                    delete adjusted.useEssentialOrDefaultValue;
-                }
-                return adjusted;
-            }
-            return result;
-        },
-    };
 }

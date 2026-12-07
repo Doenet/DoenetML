@@ -2560,11 +2560,55 @@ export default class Answer extends InlineComponent {
             },
         };
 
+        // Not an alias of the entry `submittedResponse1`, which isn't there
+        // before the first submission: the response, and before it the
+        // blank of its type, as `$a` and the fields of
+        // `$a.submittedResponses` are (D88). Its type is the response's,
+        // decided when the document loads (`propertyTypesAtLoad.ts`).
         stateVariableDefinitions.submittedResponse = {
-            isAlias: true,
-            targetVariableName: "submittedResponse1",
             description:
-                "The response from the most recent submission, of an answer that has one response.",
+                "The response from the most recent submission, of an answer that has one response; blank before the first submission.",
+            public: true,
+            shadowingInstructions: {
+                addAttributeComponentsShadowingStateVariables: {
+                    displayDigits: {
+                        stateVariableToShadow: "displayDigitsForResponses",
+                    },
+                },
+            },
+            returnDependencies: () => ({
+                submittedResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "submittedResponses",
+                },
+                propertyTypes: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "propertyTypes",
+                },
+            }),
+            definition({ dependencyValues, componentInfoObjects }) {
+                if (dependencyValues.submittedResponses.length > 0) {
+                    return {
+                        setValue: {
+                            submittedResponse:
+                                dependencyValues.submittedResponses[0],
+                        },
+                    };
+                }
+                const atLoad =
+                    dependencyValues.propertyTypes?.submittedResponse;
+                return {
+                    setValue: {
+                        submittedResponse:
+                            typeof atLoad === "string"
+                                ? missingValueOfType(
+                                      atLoad,
+                                      componentInfoObjects,
+                                  )
+                                : "\uFF3F",
+                    },
+                };
+            },
         };
 
         // The paths of the fields of the record of responses the document

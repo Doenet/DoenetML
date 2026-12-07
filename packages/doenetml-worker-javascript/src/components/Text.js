@@ -20,6 +20,8 @@ import {
     textFromMath,
     textToMath,
 } from "../utils/valueFunctions/text";
+import { valueOnBlankAttribute, withValueOnBlank } from "../utils/valueOnBlank";
+import { textIsBlank } from "../utils/missing";
 
 export default class Text extends InlineComponent {
     constructor(args) {
@@ -45,6 +47,12 @@ export default class Text extends InlineComponent {
 
     static descendantCompositesMustHaveAReplacement = true;
     static descendantCompositesDefaultReplacementType = "text";
+
+    // a value instead of a blank (D88, `BaseComponent.takesValueOnBlank`),
+    // on `<text>`, not the tags built on it
+    static get takesValueOnBlank() {
+        return this.componentType === "text";
+    }
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -76,6 +84,13 @@ export default class Text extends InlineComponent {
         };
 
         Object.assign(attributes, returnAnchorAttributes());
+
+        if (this.takesValueOnBlank) {
+            attributes.valueOnBlank = valueOnBlankAttribute(
+                "text",
+                "Text to use instead of a blank, when the text would be blank as a whole: an empty input, a response not yet given, or a reference that names nothing. A text that holds a blank among other words keeps it.",
+            );
+        }
 
         return attributes;
     }
@@ -218,6 +233,14 @@ export default class Text extends InlineComponent {
                 };
             },
         };
+
+        if (this.takesValueOnBlank) {
+            // a value instead of a blank, when `valueOnBlank` is given (D88)
+            stateVariableDefinitions.value = withValueOnBlank(
+                stateVariableDefinitions.value,
+                textIsBlank,
+            );
+        }
 
         stateVariableDefinitions.text = {
             description: "The text rendered as a plain text string.",
