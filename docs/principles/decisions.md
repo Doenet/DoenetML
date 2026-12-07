@@ -4514,6 +4514,16 @@ attribute silently overruled is what DIAG-1 rules out.
 
 Implementation: #2757.
 
+**Amended (December 2026, on #2808): item 1 dropped, item 4 moot.** #2808 has a `<cascade>` track
+its steps' progress (`childrenTrackProgress`) instead of making them aggregate, so a step
+aggregates only when its author says so (`aggregateScores`, `sectionWideCheckWork`, a
+`<problem>`), and a cascade no longer changes how the document is scored. A written
+`aggregateScores="false"` then overrules nothing, and making it also stop the step's answers from
+gating the cascade would make writing a step's default value differ from leaving it out (CTX, as
+D87 states it). The reported aside is fixed by #2808 (scoring) and item 2 (its title color). A step
+whose answers don't gate the cascade would be its own attribute, decided when an author needs one.
+Items 2 and 3 stand; PR 101 is item 2 alone, based on #2808.
+
 ## D87. What a style number means for text: style 0 is the page's text (decided, December 2026; #2695)
 
 **Why.** Style 1 doubled as the default for text nobody styled, so its text color had to stay
