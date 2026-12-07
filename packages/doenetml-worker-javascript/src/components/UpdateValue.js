@@ -17,7 +17,11 @@ import {
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
-import { coordinatesValueOf, numCoordinatesOf } from "../utils/math";
+import {
+    addsTuplesOfDifferentDimensions,
+    coordinatesValueOf,
+    numCoordinatesOf,
+} from "../utils/math";
 import {
     coordinatesValue,
     isGraphicalValueListClass,
@@ -1151,7 +1155,14 @@ export default class UpdateValue extends InlineComponent {
                     entry: 0,
                     maxNumber: 0,
                     sources: [],
-                    reason: "dimension",
+                    // tuples of different dimensions added (`$P+(1,1,1)`)
+                    // have no sum, so the one coordinate the new value
+                    // counts as isn't what the author wrote
+                    reason:
+                        numEntries === 1 &&
+                        addsTuplesOfDifferentDimensions(value)
+                            ? "dimensionsAdded"
+                            : "dimension",
                     numDimensions,
                     numEntries,
                     reference: referenceText ? `$${referenceText}` : "",

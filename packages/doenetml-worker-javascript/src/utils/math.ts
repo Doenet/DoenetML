@@ -1567,6 +1567,43 @@ export function coordinatesValueOf(expression: any) {
 }
 
 /**
+ * Whether `expression` adds or subtracts tuples or vectors of different
+ * dimensions (`(1,2)+(1,1,1)`), which have no sum: it doesn't evaluate to a
+ * tuple ({@link coordinatesValueOf}), so it counts as one coordinate,
+ * though the author wrote tuples. For the message of an edit refused for
+ * that (#2809).
+ */
+export function addsTuplesOfDifferentDimensions(expression: any): boolean {
+    const sizeOf = (tree: any): number | null => {
+        if (Array.isArray(tree) && vectorOperators.includes(tree[0])) {
+            return tree.length - 1;
+        }
+        if (Array.isArray(tree) && tree[0] === "-" && tree.length === 2) {
+            return sizeOf(tree[1]);
+        }
+        return null;
+    };
+    const visit = (tree: any): boolean => {
+        if (!Array.isArray(tree)) {
+            return false;
+        }
+        if (tree[0] === "+") {
+            const sizes = new Set(
+                tree
+                    .slice(1)
+                    .map(sizeOf)
+                    .filter((size: number | null) => size !== null),
+            );
+            if (sizes.size > 1) {
+                return true;
+            }
+        }
+        return tree.slice(1).some(visit);
+    };
+    return visit(expression?.tree);
+}
+
+/**
  * Whether an edit sets `desiredValue` as the coordinates of an object of
  * `numDimensions` dimensions without changing its dimension. An object's
  * dimension is not changed from the inverse direction (INT-1, D85 item 6):

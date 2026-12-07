@@ -671,6 +671,11 @@ export function referenceCanChange(
     ) {
         return true;
     }
+    if (refResolution.nodeIdx < 0) {
+        // a reference made a blank at load, one that names nothing (`$l` of
+        // a list in a `<math>`), which stays blank
+        return false;
+    }
     if (pathHasIndexThatCanChange(refResolution.originalPath, ctx)) {
         return true;
     }
@@ -831,6 +836,14 @@ export function attributeCanChange(
     if (attribute.references) {
         return attribute.references.some((reference: any) =>
             canChange(reference, ctx, viaReference),
+        );
+    }
+    if (attribute.type === "unresolved") {
+        // an attribute as written, which a reference holds for what it
+        // makes (`<vector extend="$w" tail="(1,2,3)"/>`): what is written
+        // in it, text or references
+        return (attribute.children ?? []).some((child: any) =>
+            canChange(child, ctx, viaReference),
         );
     }
     // a form not known here: as one that can change
