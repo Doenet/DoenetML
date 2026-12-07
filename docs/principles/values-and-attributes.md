@@ -398,7 +398,8 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
     number `<sum>` or `<mean>` gives `＿`;
   - **a boolean is true or false, never blank** (D88, December 2026, reversing D70 back to D40's
     rule): a comparison with a blank operand is `false`, since a blank equals nothing
-    (`＿ = 1` is `false`, `not (＿ = 1)` is `true`), and a blank operand of a boolean operator is
+    (`＿ = 1` is `false`, `not (＿ = 1)` is `true`); `≠` is `not =`, so `＿ != 1` is `true` (D88
+    item 9); an empty text is the empty string, not a blank, and equals itself (D88 item 10), and a blank operand of a boolean operator is
     not true (`not ＿` is `true`, `＿ and true` is `false`, `＿ or true` is `true`). A blank
     response still earns no credit (unless `matchBlanks`). `<isBlank>`/`isblank()` asks whether
     something is blank (#2782).
