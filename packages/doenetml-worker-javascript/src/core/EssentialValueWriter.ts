@@ -344,14 +344,15 @@ function numberOfTree(tree: any): number | null {
 }
 
 /**
- * Which entries (from 1) of the vector a carrying inverse writes, of
- * `numEntries` entries, a write further down the path is, when the vector
- * is split into its entries on the way (`valuesAfter`, the values the path
- * was asked to take after the carrying inverse): `<math name="m">$P</math>`
- * written whole writes the point `P` one coordinate at a time. The entries
- * of the last whole vector on the path that the first single number on it
- * equals; `null` when that can't be told (no whole vector, or no single
- * number, before something else, or none equal).
+ * When a carrying inverse's vector (of `numEntries` entries) is split into
+ * its entries further down the path, which of them (from 1) a write there
+ * is. `<math name="m">$P</math>` written whole writes the point `P` one
+ * coordinate at a time, so the write itself doesn't say which coordinate it
+ * is: it is told by value. `valuesAfter` are the values the path was asked
+ * to take after the carrying inverse. The entries are those of the last
+ * whole vector on it that equal the first single number after that vector;
+ * `null` when that can't be told (no whole vector before the first value
+ * that isn't one, that value not a single number, or no entry equal to it).
  */
 function entriesOfSplitWrite(
     numEntries: number,
@@ -370,10 +371,9 @@ function entriesOfSplitWrite(
         }
         const matched = new Set<number>();
         entries.forEach((entry, ind) => {
+            // an entry of a math's tree is a tree, of anything else a value
             const entryNumber =
-                entry instanceof me.class || typeof entry === "string"
-                    ? singleNumberWritten(entry)
-                    : numberOfTree(entry);
+                singleNumberWritten(entry) ?? numberOfTree(entry);
             if (
                 entryNumber !== null &&
                 writtenNumbersAgree(entryNumber, number)

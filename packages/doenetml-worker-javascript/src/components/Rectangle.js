@@ -1716,17 +1716,6 @@ export default class Rectangle extends Polygon {
             }
         }
 
-        if (!(await this.stateValues.preserveSimilarity)) {
-            return await this._moveRectangleVertices({
-                pointCoords,
-                transient,
-                sourceDetails,
-                actionId,
-                sourceInformation,
-                skipRendererUpdate,
-            });
-        }
-
         // A rectangle that is `rigid` or has `preserveSimilarity` ends a drag
         // only in a move its attributes allow, as a polygon does (INT-4,
         // `Polyline._keepSimilar`). It stays upright, so it never turns: a
@@ -1734,11 +1723,15 @@ export default class Rectangle extends Polygon {
         // it may dilate, else translates it, as a polygon that may not turn
         // does. When its writes or its constraints would end the drag
         // otherwise, the drag is refused.
-        const context = await this._rectangleDragContext(
-            numVerticesMoved === 1 ? Number(Object.keys(pointCoords)[0]) : null,
-        );
+        const context = (await this.stateValues.preserveSimilarity)
+            ? await this._rectangleDragContext(
+                  numVerticesMoved === 1
+                      ? Number(Object.keys(pointCoords)[0])
+                      : null,
+              )
+            : null;
         if (!context) {
-            // a vertex that isn't a number: nothing to keep
+            // not kept similar, or a vertex that isn't a number: nothing to keep
             return await this._moveRectangleVertices({
                 pointCoords,
                 transient,
