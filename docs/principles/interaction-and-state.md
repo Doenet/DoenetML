@@ -575,10 +575,13 @@ activity started at 25.8% credit before any input, from its prose steps. Section
 agrees with the score (wrapping zero-weight answers in a section makes no difference). **Done by
 #2801.** Breaking: a document with one answer beside an empty `<problem>` starts at 0, not 0.5.
 
-**`weight` reports the weight a section carries** (in progress, #2805): 0 when it doesn't aggregate
+**`weight` reports the weight a section carries** (done by #2805): 0 when it doesn't aggregate
 or has nothing to weigh, as `fixed` reports the effective value; a `weight` written on a container
-that doesn't aggregate does nothing, so it gets a warning (D76 item 3), an info when a value decides
-`aggregateScores` (DIAG-2).
+that doesn't aggregate does nothing, so it gets a warning (`doenet-w0254`, D76 item 3), an info
+when a value decides `aggregateScores` or `sectionWideCheckWork` (DIAG-2), withdrawn when the
+container comes to aggregate. An aggregating container with nothing to weigh gets no diagnostic:
+its answers may not be shown yet, and a prose step of a cascade is routine. Breaking, rare:
+`<answer weight="$prob.weight">` inside `prob` is now a circular reference.
 
 ## 5. Variants
 

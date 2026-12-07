@@ -3200,7 +3200,14 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    count (`<vector>(7)</vector>` stays 1D, as `<point>(7)</point>`). An array given as
    coordinates is a **warning** when written (content, a list entry, an attribute), suggesting a
    tuple such as `(5, 6)`, as `e0098` does for `<point>1, 2</point>`, and an info when it comes
-   from a value (DIAG-2).
+   from a value that can change (DIAG-2): `$arr` of a `<math>` the author wrote is decided by the
+   DoenetML, so a warning; `$arr` of a `<mathInput>`, or in a graph that isn't fixed, an info.
+   **Done by #2802** (closing #2778): a set and an interval are read as an array is (blank, the
+   same `i0053`, suggesting the tuple of their entries or endpoints); a math entry of a point or
+   vector list that isn't coordinates is blank with the list's `i0053`; a drag never writes
+   through a blank coordinate (INT-1); one cause gives one diagnostic (no `w0008`/`w0006` beside a
+   piece's `i0053`, none repeated by a copy; DIAG-4); a list entry's message is at the list.
+   Leftovers #2809.
 
 **Done by #2650** (closing #2596), for a point; the warning is `doenet-w0202`. For a vector, only
 a written `displacement` overrides its content. Left for a decision (#2655): a vector's `x`/`y`/`z`
@@ -4437,7 +4444,9 @@ Leftovers #2756.
    #2734), for a bound input, `<updateValue>` (`w0223`'s `[dimension]` variant), whole writes to
    `head`/`tail`/`displacement` and one point of a line or polygon; a `<matrixInput>` bound to a
    vector can't resize it. An item of a `<pointList>` or `<collect>` keeps its own dimension (D53
-   item 1; no longer padded with `0`). `<point z="7">$Q</point>` of a 1D `Q`: the middle
+   item 1; no longer padded with `0`; **a `<vectorList>`'s entries too**, decided December 2026 on
+   review of #2791: each vector entry, its head, tail and displacement, what a reference gets and
+   what is drawn has the entry's own dimension, as a point list's). `<point z="7">$Q</point>` of a 1D `Q`: the middle
    coordinate is the point's own, as for `<point z="7">(3)</point>`, and a drag writes `Q` only
    its own coordinate. Leftovers #2775. **The level of a dimension refusal follows where the dimensions come
    from** (decided December 2026, on review of #2791; DIAG-2): a warning when both the object's
@@ -4453,7 +4462,11 @@ Leftovers #2756.
    in the list, replaced as text is (item 2), not objects edited in place, so
    `<updateValue target="$pl" newValue="(1,2,3) (4,5,6)"/>` on `<pointList>(1,2) (3,4)</pointList>`
    makes two 3D points. An edit to one entry keeps its dimension (this item); a list whose entries
-   come from elsewhere writes each through its source, which keeps its own.
+   come from elsewhere writes each through its source, which keeps its own. **Done by #2791**
+   (closing #2775), for the six forms alike (`<pointList>`, `<vectorList>`, `<list type>` of
+   each, a `<list>` of `<point>` or `<vector>` children); a refused whole write names the entry
+   (`w0223`'s `entryDimension` variant). Vector arithmetic in a write is counted by what it
+   evaluates to: `$P+(1,1)` is two coordinates, not one sum. Leftovers #2809.
 7. **A list whose whole content is one list passes the write to it whole** (decided December
    2026, on review of #2733): `<mathList>$mi</mathList>` of a `<mathInput list>`, `<list>$ml</list>`,
    and `<list extend="$ml"/>` are that list shown again (COLL-4 flattens it; an extend is the same
