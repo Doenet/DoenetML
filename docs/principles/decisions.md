@@ -4717,3 +4717,31 @@ never merged as repeats unless `matchBlanks`. Membership and containment (`eleme
 `x ∈ {{x}, y}` and `{x} ⊆ {{x}, y}` are now false. Not done: numbers there are still read as
 subsets of the reals, which flattens a set inside a set, so `1 ∈ {{1}, 2}` is still true.
 
+
+## D90. Point and vector lists take each other's items, by the single tag's rule (decided, December 2026; #2824)
+
+**Why.** `<point>$V</point>` and `<vector>$P</vector>` already convert (by value: a vector's value is
+its displacement, a point's its coordinates), and `<pointList>` takes vectors, but `<vectorList>`
+refuses points (`w0107`, the points dropped: `<vectorList>$pl</vectorList>` is empty) and
+`<list type="point">`/`<list type="vector">` of the other kind is `e0076`, the whole list an error.
+Since December 2026 the six point- and vector-list forms behave alike (D85), so refusing a whole
+list of what one tag accepts would be the surprise.
+
+**Decided:**
+1. **Every point-list form takes vectors, and every vector-list form takes points, entry by
+   entry, as the single tag does**, in all six forms (`<pointList>`, `<vectorList>`, `<list
+   type="point">`, `<list type="vector">`, a `<list>` of `<point>` or of `<vector>` children), from
+   a child, a reference, an index (`$vl[1]`) or a whole list (`<vectorList>$pl</vectorList>`,
+   `<pointList>$vl</pointList>`, `<list type="vector">$pl</list>`, `extend` where REF-5 allows it).
+   A vector becomes the point at its **displacement** (not its head); a point becomes the vector
+   from the origin to it. A write goes back through the same conversion (a drag of such a point
+   writes the vector's displacement, as for `<point>$V</point>`).
+2. **A `<list>` without `type` holding both points and vectors stays `e0076`**: drawn as dots or as
+   arrows would be a guess. Its message suggests the one-attribute fix: "Write `type="point"` or
+   `type="vector"` to make one list of them, or give each type a `<list>` of its own."
+3. **Documented**: a point made from a vector is at its displacement. For one vector, the
+   `<point>` and `<pointList>` pages suggest `$V.head` for its tip. For a whole vector list there
+   is no short way to the heads until slices take properties (D59 item 4: `$vl[:].head`); until
+   then, a `<repeat>` over the list (`$v.head` per item). The `<pointList>` page says so.
+
+Implementation: #2824 (PR 121).
