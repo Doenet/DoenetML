@@ -10813,6 +10813,7 @@ var Bracket = /** @class */ (function (_super) {
     };
     Bracket.prototype.createLeftOf = function (cursor) {
         var brack;
+        if (!this.replacedFragment) convertUnclosedPipeToMid(this, cursor);
         if (!this.replacedFragment) {
             // unless wrapping seln in brackets,
             // check if next to or inside an opposing one-sided bracket
@@ -11031,6 +11032,45 @@ LatexCmds.rangle = function () {
 CharCmds["|"] = function () {
     return new Bracket(L, "|", "|", "|", "|");
 };
+/**
+ * Doenet addition: a typed `|` opens an absolute value whose closing bar is a
+ * ghost until a second `|` is typed. If instead the student closes the
+ * bracket that encloses it, e.g. types the `)` of `P(A|B)` or the `}` of
+ * `{x|x>0}`, the bar was a "given" / "such that" bar, not an absolute value.
+ * Replace the unclosed pipe group with a `\mid` symbol followed by its
+ * contents, so the closing bracket can then close its partner as usual.
+ *
+ * Without this, `restrictMismatchedBrackets` stops the `)` from closing the
+ * `|`, and MathQuill instead opens a new parenthesis pair inside the absolute
+ * value, yielding `P(A|(B)|)`.
+ *
+ * `closing` is the closing bracket about to be created; `cursor` is where it
+ * is being typed. Inputs where the `|` is closed by a second `|` are
+ * unaffected.
+ */
+function convertUnclosedPipeToMid(closing, cursor) {
+    if (closing.side !== R || closing.sides[R].ch === "|") return;
+    var pipe = cursor.parent && cursor.parent.parent;
+    if (
+        !(pipe instanceof Bracket) ||
+        pipe.side !== L ||
+        pipe.sides[L].ch !== "|" ||
+        pipe.sides[R].ch !== "|"
+    ) {
+        return;
+    }
+    // Only convert when the typed bracket closes the bracket enclosing the
+    // pipe; otherwise leave MathQuill's behavior alone.
+    var outer = pipe.parent && pipe.parent.parent;
+    if (!closing.matchBrack(cursor.options, L, outer)) return;
+
+    var leftOfCursor = cursor[L];
+    var mid = LatexCmds.mid();
+    cursor.insLeftOf(pipe);
+    mid.createLeftOf(cursor);
+    pipe.unwrap(); // contents now follow `mid`
+    cursor.insRightOf(leftOfCursor || mid);
+}
 LatexCmds.lVert = function () {
     return new Bracket(L, "&#8741;", "&#8741;", "\\lVert ", "\\rVert ");
 };

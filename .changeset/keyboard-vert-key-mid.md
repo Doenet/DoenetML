@@ -6,4 +6,7 @@
 "doenet-vscode-extension": patch
 ---
 
-Math input: the `|` key on the virtual keyboard now inserts a single "given" bar (`\mid`), so students can enter expressions like `P(A|B)` without LaTeX. Previously it showed the words "vertical bar". Typing `\vert` in a math input now displays a bar too, instead of those words.
+Math input: students can enter a "given" or "such that" bar, as in `P(A|B)` or `{x|x>0}`, without LaTeX.
+
+- Typing `|` still starts an absolute value. But if the student then types the closing `)`, `]` or `}` of the bracket around it, before any second `|`, the bar becomes a single `\mid` bar. Before, `P(A|B)` came out as `P(A|(B)|)`. Absolute values such as `|x|` and `f(|x-1|)` are unchanged.
+- The `|` key on the virtual keyboard's `$%∞` palette now inserts that bar. It used to show the words "vertical bar". Typing `\vert` now displays a bar too.

@@ -992,6 +992,73 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
+    it("typed | closed by an enclosing bracket becomes a given bar, not an absolute value", () => {
+        // A typed `|` opens an absolute value. If the student instead closes
+        // the bracket around it, as in P(A|B) or {x|x>0}, it was a "given" /
+        // "such that" bar and becomes `\mid`. Before, MathQuill produced
+        // P(A|(B)|) here.
+        postDoenetML(`
+    <answer name="ans">
+        <mathInput name="mi" />
+        <award><when>$mi = P(A|B)</when></award>
+    </answer>
+    <p>abs: <mathInput name="abs" /></p>
+    <p>set: <mathInput name="set" /></p>
+    `);
+
+        cy.get("#mi textarea").type("P(A|B){enter}", { force: true });
+        cy.get("#abs textarea").type("f(|x-1|)+|x|{enter}", { force: true });
+        cy.get("#set textarea").type("{{}x|x>0}{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const latexOf = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues
+                    .rawRendererValue;
+            expect(await latexOf("mi")).eq("P\\left(A\\mid B\\right)");
+            expect(await latexOf("abs")).eq(
+                "f\\left(\\left|x-1\\right|\\right)+\\left|x\\right|",
+            );
+            expect(await latexOf("set")).eq("\\left\\{x\\mid x>0\\right\\}");
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        });
+    });
+
+    it("virtual keyboard | key enters a given bar", () => {
+        // The key used to write `\vert`, which MathQuill displayed as the
+        // words "vertical bar".
+        postDoenetML(`
+    <answer name="ans">
+        <mathInput name="mi" />
+        <award><when>$mi = P(A|B)</when></award>
+    </answer>
+    `);
+
+        cy.get("#mi textarea").type("P(A", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .virtual-keyboard-tab-list button")
+            .contains("$%∞")
+            .click({ force: true });
+        cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
+        cy.get("#mi textarea").type("B){enter}", { force: true });
+
+        cy.get("#mi .mq-editable-field").should("not.contain.text", "vertical");
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            expect(
+                stateVariables[await win.resolvePath1("mi")].stateValues
+                    .rawRendererValue,
+            ).eq("P\\left(A\\mid B\\right)");
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        });
+    });
+
     it("commits the value when focus goes on from the tray to somewhere else", () => {
         // Focus moving into the tray is not the reader leaving the input, so
         // the input holds on to it. But the tray is not part of the input's
