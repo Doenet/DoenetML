@@ -561,6 +561,73 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         submitAndAssert({ credit: 1, buttonText: "Correct" });
     });
 
+    it("the response count button is keyed by the submitted event's name", () => {
+        // An unnamed parsons's DOM id is its index; its `submitted` event
+        // names it by its state id. The count must be read by the latter.
+        cy.get("#testRunner_toggleControls").click();
+        cy.get("#testRunner_allowSaveEvents").click();
+        cy.wait(100);
+        cy.get("#testRunner_toggleControls").click();
+
+        const counts = {};
+        const doenetML = `
+<parsons shuffleOrder="false">
+    <label>Unnamed</label>
+    <block><p>one</p></block>
+</parsons>
+<parsons name="p2" shuffleOrder="false">
+    <label>Named</label>
+    <block><p>two</p></block>
+    <block><p>three</p></block>
+</parsons>
+`;
+        cy.window().then((win) => {
+            win.addEventListener("message", (e) => {
+                if (
+                    e.data.subject === "SPLICE.sendEvent" &&
+                    e.data.data.verb === "submitted"
+                ) {
+                    const name = JSON.parse(e.data.data.object).rootName;
+                    counts[name] = (counts[name] ?? 0) + 1;
+                }
+            });
+            win.postMessage({ doenetML }, "*");
+        });
+
+        const roots = () => cy.get('.doenet-viewer [data-test="parsons-root"]');
+        // Move one more block into the solution, then check work.
+        function moveAndSubmit(n, numInSolution) {
+            roots()
+                .eq(n)
+                .find(
+                    '[data-test="parsons-unused"] [data-test="parsons-move-to-solution"]',
+                )
+                .first()
+                .click();
+            roots()
+                .eq(n)
+                .find('[data-test="parsons-solution"] li[data-slot]')
+                .should("have.length", numInSolution);
+            roots().eq(n).find('[id$="_button"]').click();
+        }
+
+        // one submission of the unnamed parsons, two of p2
+        moveAndSubmit(0, 1);
+        moveAndSubmit(1, 1);
+        moveAndSubmit(1, 2);
+        cy.wrap(counts).should((c) => {
+            expect(Object.values(c).sort()).deep.equal([1, 2]);
+            expect(c.p2).eq(2);
+        });
+
+        cy.reload();
+        cy.window().then((win) => {
+            win.postMessage({ doenetML, answerResponseCounts: counts }, "*");
+        });
+        roots().eq(0).find(".answer-response-button").should("have.text", "1");
+        cy.get("#p2 .answer-response-button").should("have.text", "2");
+    });
+
     it("disableAfterCorrect freezes the blocks", () => {
         postDoenetML(createParsonsDoenetML(`disableAfterCorrect`), 1);
         waitForParsonsLoaded();
