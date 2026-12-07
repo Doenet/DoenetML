@@ -1004,12 +1004,14 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
     </answer>
     <p>abs: <mathInput name="abs" /></p>
     <p>set: <mathInput name="set" /></p>
+    <p>bracket: <mathInput name="brack" /></p>
     <p>repair: <mathInput name="repair" /></p>
     `);
 
         cy.get("#mi textarea").type("P(A|B){enter}", { force: true });
         cy.get("#abs textarea").type("f(|x-1|)+|x|{enter}", { force: true });
         cy.get("#set textarea").type("{{}x|x>0}{enter}", { force: true });
+        cy.get("#brack textarea").type("[a|b]{enter}", { force: true });
         // A forgotten closing bar: f(|x) gives f(\mid x). Typing the missing
         // | after x turns the given bar back into an absolute value.
         cy.get("#repair textarea").type("f(|x)", { force: true });
@@ -1026,6 +1028,7 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
                 "f\\left(\\left|x-1\\right|\\right)+\\left|x\\right|",
             );
             expect(await latexOf("set")).eq("\\left\\{x\\mid x>0\\right\\}");
+            expect(await latexOf("brack")).eq("\\left[a\\mid b\\right]");
             expect(await latexOf("repair")).eq(
                 "f\\left(\\left|x\\right|\\right)",
             );
