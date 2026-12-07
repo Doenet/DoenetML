@@ -4300,8 +4300,9 @@ brackets, for `<number>`/`<integer>`, and for the content and `coords` of `<poin
 
 `<math>($l)</math>` is a tuple of the list's items, `[$l]` an array, `{$l}` a set; `($l, 7)` and
 `{$l, 7}` append. A list in brackets is its items written there. **Angle brackets too**
-(decided December 2026, found by #2733): `⟨$l⟩`, `\langle $l \rangle` and
-`\left\langle $l \right\rangle` are a vector of the items (math-expressions' `altvector`), and
+(decided December 2026, found by #2733): `⟨$l⟩` is a vector of the items (math-expressions'
+`altvector`), and so, **in LaTeX only**, are `\langle $l \rangle` and `\left\langle $l \right\rangle`
+(see "LaTeX commands" below), and these
 follow the round brackets' rules below: `⟨$l⟩` of one item is the item, of none `＿` with the
 info, and `⟨$l, 7⟩` of none is `7`, as `⟨7⟩` written out is. **`asList` doesn't change it**
 (decided December 2026, found by #2733): `asList` only sets how a list is shown (TYPE-1; D46
@@ -4314,8 +4315,16 @@ its `asList`. `(<sequence asList="false"/>)` is the tuple `(1, 2, 3)`, not the p
 - **`{$l}` does exactly what the set written out does** (decided): `{$l}` of `3 1 3` is what
   `<math>{3,1,3}</math>` is, duplicates and all. Whether a written math set removes duplicates is a
   question about math sets, not about lists.
+- **LaTeX commands are LaTeX, read only where LaTeX is read** (clarified December 2026, on review
+  of #2802, which had added `\langle \rangle` to the text parser and reverted it): a `<math
+  format="latex">`, a text with `isLatex` or a `.latex` property (D34), and the display tags
+  `<m>`, `<me>`, `<md>`. A `<math>` without `format="latex"`, a `<point>`'s or `<vector>`'s
+  content and every other math read as text use the text parser, where `\langle`, `\left`, `\{`
+  and `\frac` are not notation: write `⟨ ⟩`, `( )`, `{ }`, `x/2` there. So the brackets of this
+  decision in their LaTeX spellings (`\left\{ \right\}`, `\{ \}`, `\langle \rangle`,
+  `\left( \right)`) apply with `format="latex"`; in text, the Unicode `⟨ ⟩` and plain brackets do.
 
-Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. **#2789** (closing #2722): a written `{}` is the empty set, brackets in every spelling (`\left\{ \right\}`, `⟨ ⟩`, `\langle \rangle`) agree with the list form, an interval of more than two endpoints is the new warning `doenet-w0225`, and text typed into a math survives a list in it changing its count. Leftovers in
+Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. **#2789** (closing #2722): a written `{}` is the empty set, brackets in every spelling (`⟨ ⟩`, and with `format="latex"` `\left\{ \right\}` and `\langle \rangle`) agree with the list form, an interval of more than two endpoints is the new warning `doenet-w0225`, and text typed into a math survives a list in it changing its count. Leftovers in
 #2722 (a written `{}`, `\left\{ \right\}`, a 3-endpoint interval, and angle brackets).
 
 ## D83. `type` on a `<list>` names a value type, an object tag, or `content` (decided, December 2026)
