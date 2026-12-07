@@ -1211,10 +1211,14 @@ export default class Polyline extends GraphicalComponent {
                         return { success: false };
                     }
 
+                    // A shape of one vertex has nothing to turn or scale: a
+                    // drag of its vertex moves it.
+                    const turnsOrScales =
+                        movedJustOneVertex && arraySize[0] > 1;
                     let allowRotation =
-                        movedJustOneVertex && (await stateValues.allowRotation);
+                        turnsOrScales && (await stateValues.allowRotation);
                     let allowDilation =
-                        movedJustOneVertex && (await stateValues.allowDilation);
+                        turnsOrScales && (await stateValues.allowDilation);
                     let allowTranslation = await stateValues.allowTranslation;
 
                     let rotateOrDilate = allowRotation || allowDilation;
@@ -2193,10 +2197,21 @@ export default class Polyline extends GraphicalComponent {
     }) {
         let desiredUnconstrainedVertices =
             await this.stateValues.desiredUnconstrainedVertices;
+        let resultingNumericalVertices =
+            await this.stateValues.numericalVertices;
+        let numVertices = await this.stateValues.numVertices;
 
+        // Nothing to reconcile when the drag asked for no vertex, or when it
+        // changed how many vertices there are (a vertex reading a value that
+        // decides how many points a repeat makes): the vertices asked for
+        // are not the vertices now (DIAG-5: no throw).
         if (
             desiredUnconstrainedVertices.length === 0 ||
-            desiredUnconstrainedVertices[0][0] == null
+            desiredUnconstrainedVertices.length !== numVertices ||
+            resultingNumericalVertices.length !== numVertices ||
+            desiredUnconstrainedVertices.some((vertex) =>
+                vertex.some((v) => v == null),
+            )
         ) {
             return null;
         }
@@ -2204,9 +2219,6 @@ export default class Polyline extends GraphicalComponent {
         let desiredNumericalVertices = desiredUnconstrainedVertices.map(
             (vertex) => vertex.map((v) => v.evaluate_to_constant()),
         );
-        let resultingNumericalVertices =
-            await this.stateValues.numericalVertices;
-        let numVertices = await this.stateValues.numVertices;
 
         let verticesChanged = [];
         let numVerticesChanged = 0;
@@ -2464,6 +2476,10 @@ export default class Polyline extends GraphicalComponent {
             };
             const center = context.centers[0];
             for (const vertices of verticesSeen) {
+                if (vertices.length !== originalVertices.length) {
+                    // the drag changed how many vertices there are
+                    continue;
+                }
                 for (const [ind, vertex] of vertices.entries()) {
                     const before = originalVertices[ind];
                     if (!vertex.every(Number.isFinite)) {
@@ -2816,8 +2832,11 @@ export default class Polyline extends GraphicalComponent {
                 draggedVertex,
                 askedTranslation: false,
             });
+            // (a shape of one vertex, which has nothing to turn or scale,
+            // translates too)
             context.askedTranslation =
                 numVerticesMoved > 1 ||
+                context.originalVertices.length <= 1 ||
                 !(context.allowRotation || context.allowDilation);
         }
         const tentative = preserveSimilarity
@@ -3120,7 +3139,7 @@ function applySimilarity(z, t, point) {
  * the inverse of `vertices` keeps it. Vertices not in 2D (no turn there) are
  * checked for a translation alone.
  */
-function allowedSimilarMove(context, vertices) {
+export function allowedSimilarMove(context, vertices) {
     const {
         originalVertices,
         allowTranslation,

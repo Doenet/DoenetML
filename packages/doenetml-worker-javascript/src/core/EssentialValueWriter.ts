@@ -60,8 +60,18 @@ function writtenNumber(value: any): number | null {
     return null;
 }
 
-/** Whether two numbers written to one place are one number up to rounding. */
+/**
+ * Whether two numbers written to one place are one number up to rounding.
+ * Two `NaN`s are one value: both write that the place isn't a number.
+ */
 function writtenNumbersAgree(a: number, b: number): boolean {
+    if (Number.isNaN(a) && Number.isNaN(b)) {
+        return true;
+    }
+    if (!Number.isFinite(a) || !Number.isFinite(b)) {
+        // an infinity agrees only with itself
+        return a === b;
+    }
     return Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b));
 }
 
@@ -136,6 +146,10 @@ function mathTreesAgree(a: any, b: any): boolean {
 function writtenValuesAgree(a: any, b: any): boolean {
     if (a === b) {
         return true;
+    }
+    if (typeof a === "number" && typeof b === "number") {
+        // `NaN` twice, or one number up to rounding
+        return writtenNumbersAgree(a, b);
     }
     // Two routes to one number can differ in the last bits (`<math>0.1</math>`
     // is written "0.43" by one vertex and "0.43000000000000005" by
@@ -254,7 +268,99 @@ type WriteNote = {
     value: any;
     path: ComponentIdx[];
     carrying: CarryingInverse[];
+    /**
+     * For each of `carrying`, the entries of its vector the write is, when
+     * the vector is split into its entries further down the path
+     * (`entriesOfSplitWrite`), else `null`.
+     */
+    entriesSplit: (Set<number> | null)[];
 };
+
+/**
+ * The entries of `value`, when it is a whole vector of `numEntries`
+ * entries: a vector or tuple, an array, or an object keyed by the entries'
+ * indices from 0 (as a point's `xs` is written); else `null`.
+ */
+function entriesOfVector(value: any, numEntries: number): any[] | null {
+    if (value instanceof me.class) {
+        const tree = value.tree;
+        return Array.isArray(tree) &&
+            (tree[0] === "tuple" || tree[0] === "vector") &&
+            tree.length === numEntries + 1
+            ? tree.slice(1)
+            : null;
+    }
+    if (Array.isArray(value)) {
+        return value.length === numEntries ? value : null;
+    }
+    if (value !== null && typeof value === "object") {
+        const keys = Object.keys(value).filter((key) => key !== "mergeObject");
+        if (
+            keys.length === numEntries &&
+            keys.every((key) => /^\d+$/.test(key) && Number(key) < numEntries)
+        ) {
+            return keys
+                .sort((k1, k2) => Number(k1) - Number(k2))
+                .map((key) => value[key]);
+        }
+    }
+    return null;
+}
+
+/** A single number written (a number, a numeral, a math of one), else `null`. */
+function singleNumberWritten(value: any): number | null {
+    if (typeof value === "number") {
+        return value;
+    }
+    if (typeof value === "string") {
+        return writtenNumber(value);
+    }
+    if (value instanceof me.class) {
+        return typeof value.tree === "number" ? value.tree : null;
+    }
+    return null;
+}
+
+/**
+ * Which entries (from 1) of the vector a carrying inverse writes, of
+ * `numEntries` entries, a write further down the path is, when the vector
+ * is split into its entries on the way (`valuesAfter`, the values the path
+ * was asked to take after the carrying inverse): `<math name="m">$P</math>`
+ * written whole writes the point `P` one coordinate at a time. The entries
+ * of the last whole vector on the path that the first single number on it
+ * equals; `null` when that can't be told (no whole vector, or no single
+ * number, before something else, or none equal).
+ */
+function entriesOfSplitWrite(
+    numEntries: number,
+    valuesAfter: any[],
+): Set<number> | null {
+    let entries: any[] | null = null;
+    for (const value of valuesAfter) {
+        const asEntries = entriesOfVector(value, numEntries);
+        if (asEntries) {
+            entries = asEntries;
+            continue;
+        }
+        const number = singleNumberWritten(value);
+        if (!entries || number === null) {
+            return null;
+        }
+        const matched = new Set<number>();
+        entries.forEach((entry, ind) => {
+            const entryNumber =
+                typeof entry === "number" ? entry : singleNumberWritten(entry);
+            if (
+                entryNumber !== null &&
+                writtenNumbersAgree(entryNumber, number)
+            ) {
+                matched.add(ind + 1);
+            }
+        });
+        return matched.size > 0 ? matched : null;
+    }
+    return null;
+}
 
 /**
  * What of a write (`WriteNote`) to `place` is compared with the other
@@ -269,7 +375,7 @@ function comparedPartOfWrite(
 ): { value: any; entriesCarried?: Set<number> } | null {
     const [placeComponent, variable] = place.split("|");
     let entriesCarried: Set<number> | undefined;
-    for (const carrying of note.carrying) {
+    for (const [carryingInd, carrying] of note.carrying.entries()) {
         const next = note.path[carrying.depth + 1];
         if (
             next !== undefined &&
@@ -300,6 +406,13 @@ function comparedPartOfWrite(
             for (const entry of carrying.entries) {
                 entriesCarried.add(entry);
             }
+            continue;
+        }
+        // The vector split into its entries on the way, as a math reading a
+        // point writes the point one coordinate at a time: an entry it only
+        // carries isn't compared, and one it sets is.
+        const split = note.entriesSplit[carryingInd];
+        if (split && [...split].every((e) => !carrying.entries.includes(e))) {
             continue;
         }
         // Another form of the value (the text a math's string child holds,
@@ -641,6 +754,12 @@ export class EssentialValueWriter {
     _writePath: ComponentIdx[] = [];
 
     /**
+     * The value each instruction on `_writePath` asks for, to tell which
+     * entry of a carried vector a write is (`entriesOfSplitWrite`).
+     */
+    _writeValues: any[] = [];
+
+    /**
      * For each value written in an update, the last value written to it by
      * each path (`_writePath`), so that a write through another path can be
      * told apart from an inverse writing its own targets again as it learns
@@ -688,6 +807,12 @@ export class EssentialValueWriter {
             value,
             path: [...this._writePath],
             carrying: [...this._carrying],
+            entriesSplit: this._carrying.map((carrying) =>
+                entriesOfSplitWrite(
+                    carrying.numEntries,
+                    this._writeValues.slice(carrying.depth + 1),
+                ),
+            ),
         });
     }
 
@@ -1431,11 +1556,13 @@ export class EssentialValueWriter {
         newStateVariableValues: NewStateVariableValues;
     }) {
         this._writePath.push(args.instruction.componentIdx);
+        this._writeValues.push(args.instruction.value);
         const numCarrying = this._carrying.length;
         try {
             return await this._requestComponentChanges(args);
         } finally {
             this._writePath.pop();
+            this._writeValues.pop();
             this._carrying.length = numCarrying;
         }
     }

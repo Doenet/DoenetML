@@ -2882,14 +2882,18 @@ export default class Circle extends Curve {
         let numericalPrescribedCenter =
             await this.stateValues.numericalPrescribedCenter;
 
+        // The center's write, if it has one, goes last (below): it is the
+        // circle's first point, so it wins when it and a point the circle
+        // passes through reach one value (D65 decision 2).
+        let centerInstruction = null;
         if (numThroughPoints <= 1 || numericalPrescribedCenter.length > 0) {
-            instructions.push({
+            centerInstruction = {
                 updateType: "updateValue",
                 componentIdx: this.componentIdx,
                 stateVariable: "numericalCenter",
                 value: center,
                 sourceDetails,
-            });
+            };
         }
 
         let numericalThroughPoints = [];
@@ -2925,6 +2929,9 @@ export default class Circle extends Curve {
                 value: numericalThroughPoints,
                 sourceDetails,
             });
+        }
+        if (centerInstruction) {
+            instructions.push(centerInstruction);
         }
 
         // Note: we set skipRendererUpdate to true
@@ -2990,12 +2997,21 @@ export default class Circle extends Curve {
                     ],
                 ];
 
+                // The center is written too, where it is, so that a write of
+                // the through point that disagrees with it is seen and the
+                // follow-up cancelled; the center's write last, to win.
                 let newInstructions = [
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "numericalThroughPoints",
                         value: newNumericalThroughPoints,
+                    },
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "numericalCenter",
+                        value: [...resultingCenter],
                     },
                 ];
                 return await this.coreFunctions.performUpdate({
@@ -3018,7 +3034,19 @@ export default class Circle extends Curve {
                         radius * Math.sin(theta),
                 ];
 
+                // The through point is written too, where it is, so that a
+                // write of the center that disagrees with it is seen and the
+                // follow-up cancelled (#2781 decision 5); the center's write
+                // last, to win.
                 let newInstructions = [
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "numericalThroughPoints",
+                        value: resultingNumericalThroughPoints.map((pt) => [
+                            ...pt,
+                        ]),
+                    },
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,

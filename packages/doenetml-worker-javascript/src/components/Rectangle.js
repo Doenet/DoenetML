@@ -12,6 +12,7 @@ import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberD
 import { evaluateToNumber } from "../utils/math";
 import { allFinite } from "../utils/graphical";
 import Polygon from "./Polygon";
+import { allowedSimilarMove } from "./Polyline";
 import me from "math-expressions";
 import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
@@ -1715,6 +1716,194 @@ export default class Rectangle extends Polygon {
             }
         }
 
+        if (!(await this.stateValues.preserveSimilarity)) {
+            return await this._moveRectangleVertices({
+                pointCoords,
+                transient,
+                sourceDetails,
+                actionId,
+                sourceInformation,
+                skipRendererUpdate,
+            });
+        }
+
+        // A rectangle that is `rigid` or has `preserveSimilarity` ends a drag
+        // only in a move its attributes allow, as a polygon does (INT-4,
+        // `Polyline._keepSimilar`). It stays upright, so it never turns: a
+        // drag of a vertex scales it about its center (`rotateAround`) when
+        // it may dilate, else translates it, as a polygon that may not turn
+        // does. When its writes or its constraints would end the drag
+        // otherwise, the drag is refused.
+        const context = await this._rectangleDragContext(
+            numVerticesMoved === 1 ? Number(Object.keys(pointCoords)[0]) : null,
+        );
+        if (!context) {
+            // a vertex that isn't a number: nothing to keep
+            return await this._moveRectangleVertices({
+                pointCoords,
+                transient,
+                sourceDetails,
+                actionId,
+                sourceInformation,
+                skipRendererUpdate,
+            });
+        }
+        let movedCoords = pointCoords;
+        if (numVerticesMoved === 1) {
+            const targets = rectangleVertexDragMove(
+                context,
+                pointCoords[context.draggedVertex],
+            );
+            if (!targets) {
+                // no move it allows: it stays
+                return await this.coreFunctions.updateRenderers({
+                    actionId,
+                    sourceInformation,
+                    skipRendererUpdate,
+                });
+            }
+            movedCoords = { ...targets };
+        }
+
+        const tentative = this.coreFunctions.beginTentativeWrites();
+        try {
+            await this._moveRectangleVertices({
+                pointCoords: movedCoords,
+                transient,
+                sourceDetails,
+                actionId,
+                sourceInformation,
+                skipRendererUpdate: true,
+                eventPointCoords: pointCoords,
+            });
+            if (
+                !allowedSimilarMove(
+                    context,
+                    await this.stateValues.numericalVertices,
+                )
+            ) {
+                if (tentative) {
+                    // what the vertices read stays as written
+                    await this.coreFunctions.endTentativeWrites({
+                        tentative,
+                        undo: true,
+                    });
+                } else {
+                    // writes were already tentative: write the vertices back
+                    const vertexComponents = {};
+                    for (const [
+                        ind,
+                        vertex,
+                    ] of context.originalVertices.entries()) {
+                        vertexComponents[ind + ",0"] = me.fromAst(vertex[0]);
+                        vertexComponents[ind + ",1"] = me.fromAst(vertex[1]);
+                    }
+                    await this.coreFunctions.performUpdate({
+                        updateInstructions: [
+                            {
+                                updateType: "updateValue",
+                                componentIdx: this.componentIdx,
+                                stateVariable: "vertices",
+                                value: vertexComponents,
+                            },
+                        ],
+                        transient,
+                        actionId,
+                        sourceInformation,
+                        skipRendererUpdate: true,
+                    });
+                }
+            }
+        } finally {
+            if (tentative) {
+                await this.coreFunctions.endTentativeWrites({
+                    tentative,
+                    undo: false,
+                });
+            }
+        }
+
+        return await this.coreFunctions.updateRenderers({
+            actionId,
+            sourceInformation,
+            skipRendererUpdate,
+        });
+    }
+
+    /**
+     * What a drag of a rectangle with `preserveSimilarity` (which `rigid`
+     * turns on) is checked against (`allowedSimilarMove`): its vertices
+     * before the drag and the moves its attributes allow, never a turn.
+     * `null` when a vertex isn't a number.
+     */
+    async _rectangleDragContext(draggedVertex) {
+        // copied: the array the state variable gives is updated in place
+        const originalVertices = (await this.stateValues.numericalVertices).map(
+            (v) => [...v],
+        );
+        if (
+            !allFinite(originalVertices) ||
+            !originalVertices.every((v) => v.length === 2)
+        ) {
+            return null;
+        }
+        const centroid = [0, 1].map(
+            (dim) =>
+                originalVertices.reduce((sum, v) => sum + v[dim], 0) /
+                originalVertices.length,
+        );
+        let center = centroid;
+        const rotateAround = await this.stateValues.rotateAround;
+        if (rotateAround === "vertex") {
+            const vertex =
+                originalVertices[(await this.stateValues.rotationVertex) - 1];
+            if (vertex) {
+                center = vertex;
+            }
+        } else if (rotateAround === "point") {
+            const rotationCenter =
+                await this.stateValues.rotationCenterPrescribed;
+            const tree = rotationCenter?.tree;
+            if (
+                Array.isArray(tree) &&
+                ["vector", "tuple"].includes(tree[0]) &&
+                tree.length === 3
+            ) {
+                const point = [1, 2].map((i) => evaluateToNumber(tree[i]));
+                if (point.every(Number.isFinite)) {
+                    center = point;
+                }
+            }
+        }
+        return {
+            originalVertices,
+            draggedVertex,
+            askedTranslation: draggedVertex === null,
+            allowTranslation: await this.stateValues.allowTranslation,
+            allowRotation: false,
+            allowDilation: await this.stateValues.allowDilation,
+            minShrink: await this.stateValues.minShrink,
+            centers: [center],
+        };
+    }
+
+    /**
+     * Write a drag of the rectangle's vertices (`pointCoords`, by index),
+     * with the rigid-translation follow-up after a whole drag.
+     * `eventPointCoords` is what the reader asked for, recorded with the
+     * drag.
+     */
+    async _moveRectangleVertices({
+        pointCoords,
+        transient,
+        sourceDetails,
+        actionId,
+        sourceInformation = {},
+        skipRendererUpdate = false,
+        eventPointCoords = pointCoords,
+    }) {
+        const numVerticesMoved = Object.keys(pointCoords).length;
+
         let updateInstructions = [];
 
         let vertexComponents = {};
@@ -1837,7 +2026,7 @@ export default class Rectangle extends Polygon {
                         componentType: this.componentType,
                     },
                     result: {
-                        pointCoordinates: pointCoords,
+                        pointCoordinates: eventPointCoords,
                     },
                 },
             });
@@ -1975,4 +2164,50 @@ export default class Rectangle extends Polygon {
             skipRendererUpdate,
         });
     }
+}
+
+/**
+ * Where a drag of vertex `context.draggedVertex` of a rectangle with
+ * `preserveSimilarity` to `to` takes its vertices (`Rectangle.movePolygon`):
+ * a uniform scale about the center (`context.centers[0]`) that brings the
+ * vertex nearest `to`, no nearer the center than `minShrink`, when it may
+ * dilate; else a translation by as much as the vertex was dragged, when it
+ * may translate. `null` when it allows neither (the drag is refused).
+ */
+function rectangleVertexDragMove(context, to) {
+    const { originalVertices, draggedVertex } = context;
+    const from = originalVertices[draggedVertex];
+    if (!from || !Array.isArray(to) || !to.every(Number.isFinite)) {
+        return null;
+    }
+    if (context.allowDilation) {
+        const center = context.centers[0];
+        const fromCenter = [from[0] - center[0], from[1] - center[1]];
+        const toCenter = [to[0] - center[0], to[1] - center[1]];
+        const distanceSquared = fromCenter[0] ** 2 + fromCenter[1] ** 2;
+        if (!(distanceSquared > 0)) {
+            return null;
+        }
+        let scale =
+            (toCenter[0] * fromCenter[0] + toCenter[1] * fromCenter[1]) /
+            distanceSquared;
+        // as near the center as `minShrink` allows, and never through it
+        // (that would be a half turn)
+        const distance = Math.sqrt(distanceSquared);
+        if (scale < 1 && scale * distance < context.minShrink) {
+            scale = Math.min(1, context.minShrink / distance);
+        }
+        if (!(scale > 0)) {
+            return null;
+        }
+        return originalVertices.map((v) => [
+            center[0] + scale * (v[0] - center[0]),
+            center[1] + scale * (v[1] - center[1]),
+        ]);
+    }
+    if (context.allowTranslation) {
+        const shift = [to[0] - from[0], to[1] - from[1]];
+        return originalVertices.map((v) => [v[0] + shift[0], v[1] + shift[1]]);
+    }
+    return null;
 }
