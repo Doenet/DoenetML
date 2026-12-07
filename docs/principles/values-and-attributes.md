@@ -400,8 +400,9 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
     rule): a comparison with a blank operand is `false`, since a blank equals nothing
     (`＿ = 1` is `false`, `not (＿ = 1)` is `true`); `≠` is `not =`, so `＿ != 1` is `true` (D88
     item 9); an empty text is the empty string, not a blank, and equals itself (D88 item 10), and a blank operand of a boolean operator is
-    not true (`not ＿` is `true`, `＿ and true` is `false`, `＿ or true` is `true`). A blank
-    response still earns no credit (unless `matchBlanks`). `<isBlank>`/`isblank()` asks whether
+    not true (`not ＿` is `true`, `＿ and true` is `false`, `＿ or true` is `true`). An answer
+    with nothing entered earns no credit (unless `matchBlanks`); otherwise an award credits
+    exactly when its condition is true (D88 item 2). `<isBlank>`/`isblank()` asks whether
     something is blank (#2782).
 
   **Done by #2543** (closing #2460): a `<number>` is missing while its value is a `NaN` and a child

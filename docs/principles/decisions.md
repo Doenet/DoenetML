@@ -4588,8 +4588,17 @@ yet" condition fail this way.
    (`<number>` of a blank). A `<math>` or `<text>` holding a blank part is not `＿`: it holds it
    (`x + ＿`, `x ＿ y`, VAL-5), is shown as written, and equals nothing. For a text, an empty input
    or `<text/>` is the empty string, not `＿` (item 10).
-2. **It equals nothing** (VAL-5), so a broken award never credits a broken response, and a
-   response holding it earns no credit unless `matchBlanks`.
+2. **It equals nothing** (VAL-5), so an `=` condition never credits a blank. **Amended (December
+   2026, on review of #2815): the answer guards the response, not the condition.** An award
+   credits exactly when its condition is true, the same value the condition shows anywhere else
+   (in a `<boolean>` on the page). **An answer with nothing entered earns no credit** unless
+   `matchBlanks`: every response wholly blank (empty inputs, or the response before the first
+   submission; an empty text counts, item 10). Its `credit="0"` awards still fire, so their
+   feedback shows. Nothing is followed through the condition's booleans: a partly blank response
+   (one of two inputs empty, `x + ＿`) earns credit only from a condition that is true of it
+   (`≠`, `not`), the author's own logic. Replaces the tracking #2815 first built (`readsBlank` on
+   every boolean, which gave `<when>$m = 2 or $m = $u</when>` 0 with `u` blank while the same
+   `<boolean>` shows `true`, and leaked, #2827).
 3. **Logic over it is two-valued** (D40's rule, reversing D70): a comparison with a blank operand
    is `false` (`=`, `<`, `>`, `≤`, `≥`; `≠` is `not =`, item 9); a blank operand of a boolean operator is not true (`not ＿` is `true`, `＿ and true`
    `false`, `＿ or true` `true`); a boolean is never blank, and a condition holding a blank doesn't
@@ -4622,10 +4631,11 @@ yet" condition fail this way.
    (`<hasBlank>`) waits until authors need it.
 9. **`≠` is `not =`** (decided December 2026, on review of #2815): a blank equals nothing, so it
    is unequal to everything: `$mi != 1` is `true` for an empty `<mathInput>`, as `not ($mi = 1)`
-   is, and as it was before D88; `$t != $t` is `true` for a blank `t`. `<`, `>`, `≤`, `≥` with a
-   blank operand stay `false`. Credit is guarded by the answer, not by `≠`: a response holding a
-   blank earns no credit unless `matchBlanks` (item 2), whatever the award's condition, so
-   `<when>$mi != 1</when>` doesn't credit an empty submission.
+   is, and as it was before D88; `$t != $t` is `true` for a blank `t`. **Every negated relation is
+   the negation of its relation** (amended December 2026): `notin` is `not (in)`, `notsubset` is
+   `not (subset)`, so each is `true` with a blank operand. `<`, `>`, `≤`, `≥` with a blank operand
+   stay `false`. Credit is guarded by the answer, not by `≠` (item 2): an answer with nothing
+   entered earns no credit, so `<when>$mi != 1</when>` doesn't credit an empty submission.
 10. **An empty text is the empty string, not a blank** (decided December 2026, on review of
     #2815). Math has no empty value (nothing written is no expression, so `＿`); text does. An
     empty `<textInput>`, `<text/>`, `<text></text>` and `""` in logic are `""`: shown as nothing,
