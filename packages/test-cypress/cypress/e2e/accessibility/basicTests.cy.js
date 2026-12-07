@@ -1262,6 +1262,36 @@ describe("Basic accessibility tests", { tags: ["@group5"] }, function () {
         });
     });
 
+    it("parsons with code too wide for its blocks, at 320 px", () => {
+        cy.viewport(320, 800);
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <parsons name="p">
+        <label>Order the code</label>
+        <block><pre>def f(sequence):</pre></block>
+        <block><pre>    for index, value in enumerate(sequence):</pre></block>
+    </parsons>
+
+  `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#p").should("be.visible");
+        // the long line scrolls inside its block and is a tab stop
+        cy.get('#p .parsons-block-content[tabindex="0"]').should(
+            "have.length",
+            1,
+        );
+
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+    });
+
     it("feedback, solution, hint", () => {
         cy.window().then(async (win) => {
             win.postMessage(

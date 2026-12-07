@@ -594,6 +594,68 @@ describe("Parsons tag tests @group1", async () => {
         expect(sv.creditAchievedIfSubmit).eq(0);
     });
 
+    it("every correct block hidden: grading unchanged, with a warning", async () => {
+        // All correct blocks hidden, a distractor shown: an empty solution
+        // earns full credit, as before, and the author is warned.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Hidden</label>
+        <block hide><p>one</p></block>
+        <block hide><p>two</p></block>
+        <block isDistractor><p>wrong</p></block>
+    </parsons>
+    `,
+        });
+        let warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0253"]);
+        expect(warnings[0].message).toContain("Every correct `<block>`");
+        let sv = await stateValuesOf(core, await resolvePathToNodeIdx("p"));
+        expect(sv.correctOrder).eqls([]);
+        expect(sv.creditAchievedIfSubmit).eq(1);
+
+        // Every block hidden: the same warning.
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Hidden</label>
+        <block hide><p>one</p></block>
+        <block isDistractor hide><p>wrong</p></block>
+    </parsons>
+    `,
+        }));
+        warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0253"]);
+
+        // One correct block shown: no warning.
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Hidden</label>
+        <block hide><p>one</p></block>
+        <block><p>two</p></block>
+        <block isDistractor><p>wrong</p></block>
+    </parsons>
+    `,
+        }));
+        expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        sv = await stateValuesOf(core, await resolvePathToNodeIdx("p"));
+        expect(sv.correctOrder).eqls([2]);
+
+        // No correct blocks at all: only the all-distractors warning.
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p">
+        <label>Nothing belongs</label>
+        <block isDistractor hide><p>no</p></block>
+        <block isDistractor><p>nope</p></block>
+    </parsons>
+    `,
+        }));
+        warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0226"]);
+    });
+
     it("a parsons with no blocks warns and earns nothing", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -678,6 +740,42 @@ describe("Parsons tag tests @group1", async () => {
             orders.add(sv.blockOrder.join(","));
         }
         expect(orders.size).eq(6);
+    });
+
+    it("a variant far into millions of unique variants gives the same block order", async () => {
+        // Ten blocks, one holding a `<select>` of two: 10! × 2 = 7,257,600
+        // unique variants, under the ten million at which variants stop
+        // being unique. The orders were recorded when each unique variant
+        // was found by enumerating every combination before it; working it
+        // out directly must give the same ones.
+        let blocks = "";
+        for (let i = 1; i <= 9; i++) {
+            blocks += `<block><p>step ${i}</p></block>`;
+        }
+        const doenetML = `
+    <parsons name="p">
+        <label>Order the steps</label>
+        ${blocks}
+        <block><select>1 2</select></block>
+    </parsons>
+    `;
+        const expectedOrders = [
+            [2, 10, 1, 3, 8, 9, 7, 5, 4, 6],
+            [7, 2, 3, 6, 5, 4, 8, 1, 10, 9],
+            [3, 7, 4, 10, 5, 1, 9, 6, 8, 2],
+            [4, 6, 5, 8, 1, 9, 2, 7, 3, 10],
+        ];
+        for (const [ind, expected] of expectedOrders.entries()) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: ind + 1,
+            });
+            const sv = await stateValuesOf(
+                core,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(sv.blockOrder).eqls(expected);
+        }
     });
 
     /**
@@ -953,7 +1051,7 @@ describe("Parsons tag tests @group1", async () => {
         expect(sawNonIdentityOrder).eq(true);
     });
 
-    it("in the markup, a named block keeps its name as its id; components elsewhere keep _id_", async () => {
+    it("in the markup, a named block, or a named component inside a block, keeps its name as its id; components elsewhere keep _id_", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="outside">before <m>z</m></p>
@@ -961,18 +1059,29 @@ describe("Parsons tag tests @group1", async () => {
         <label>Order the steps</label>
         <block name="b1">one</block>
         <block>two</block>
+        <block><p name="inner">three</p></block>
     </parsons>
     `,
         });
         const rendererState = (core as any).core.rendererInstructionBuilder
             .rendererState;
-        const blockIds = rendererState[
+        const blockChildren = rendererState[
             await resolvePathToNodeIdx("p")
-        ].childrenInstructions
-            .filter((child: any) => child?.componentType === "block")
-            .map((child: any) => child.id);
+        ].childrenInstructions.filter(
+            (child: any) => child?.componentType === "block",
+        );
+        const blockIds = blockChildren.map((child: any) => child.id);
         expect(blockIds[0]).eq("b1");
         expect(blockIds[1]).toMatch(/^_oid_/);
+        expect(blockIds[2]).toMatch(/^_oid_/);
+
+        // The docs tell authors to choose neutral names for this reason.
+        const innerIds = rendererState[
+            blockChildren[2].componentIdx
+        ].childrenInstructions
+            .filter((child: any) => child && typeof child === "object")
+            .map((child: any) => child.id);
+        expect(innerIds).eqls(["inner"]);
 
         const outsideChildIds = rendererState[
             await resolvePathToNodeIdx("outside")
@@ -1056,6 +1165,63 @@ describe("Parsons tag tests @group1", async () => {
             await arrange({ core, parsonsIdx, solution: [3, 2, 1] });
             sv = await stateValuesOf(core, parsonsIdx);
             expect(sv.creditAchievedIfSubmit, template).eq(0);
+        }
+    });
+
+    it("blocks written alike that draw differently are never interchangeable", async () => {
+        // Each pair has the same text (none) and the same DoenetML, yet the
+        // two draw different things: swapped is wrong.
+        for (const pair of [
+            // two composites with the same template, different values
+            `<repeat for="1" valueName="v"><block><graph><point>($v, 1)</point></graph></block></repeat>
+        <repeat for="2" valueName="v"><block><graph><point>($v, 1)</point></graph></block></repeat>`,
+            // the same random content written twice
+            `<block><graph><point>(<selectFromSequence from="1" to="1000000"/>, 1)</point></graph></block>
+        <block><graph><point>(<selectFromSequence from="1" to="1000000"/>, 1)</point></graph></block>`,
+            `<block><pre>x = <selectFromSequence from="1" to="1000000"/></pre></block>
+        <block><pre>x = <selectFromSequence from="1" to="1000000"/></pre></block>`,
+            // a block that extends another and adds a child of its own
+            `<block name="a"><graph><point>(1,2)</point></graph></block>
+        <block extend="$a"><graph><point>(5,6)</point></graph></block>`,
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <parsons name="p" shuffleOrder="false">
+        <label>Alike</label>
+        ${pair}
+    </parsons>
+    `,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            let sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.numBlocks, pair).eq(2);
+            expect(sv.gradingKey.textClasses, pair).eqls([1, 2]);
+            await arrange({ core, parsonsIdx, solution: [2, 1] });
+            sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, pair).eq(0);
+        }
+    });
+
+    it("a reference to a block, or a plain extend, reads like the original", async () => {
+        // The copy shows what the original shows, so the two still swap.
+        for (const copy of [`$a`, `<block extend="$a" />`]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <parsons name="p" shuffleOrder="false">
+        <label>Copies</label>
+        <block>start</block>
+        <block name="a">}</block>
+        ${copy}
+    </parsons>
+    `,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            let sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.numBlocks, copy).eq(3);
+            expect(sv.gradingKey.textClasses, copy).eqls([1, 2, 2]);
+            await arrange({ core, parsonsIdx, solution: [1, 3, 2] });
+            sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.creditAchievedIfSubmit, copy).eq(1);
         }
     });
 
@@ -2260,6 +2426,64 @@ describe("Parsons dependencies and indentation @group1", async () => {
         expect(sv.submittedIndents).eqls([0, 1, 2]);
     });
 
+    it("dependsOn and indent leave a block's content key alone: identical lines still interchange", async () => {
+        const twins = `
+    <parsons name="p" shuffleOrder="false">
+        <label>Twins</label>
+        <block name="ga" dependsOn="">a()</block>
+        <block name="gb" dependsOn="">b()</block>
+        <block dependsOn="$ga">i += 1</block>
+        <block dependsOn="$gb">i += 1</block>
+        <block dependsOn="$ga $gb">done()</block>
+    </parsons>
+    `;
+        const levels = `
+    <parsons name="p" indentation shuffleOrder="false">
+        <label>Braces</label>
+        <block>for a {</block>
+        <block indent="1">}</block>
+        <block>for b {</block>
+        <block indent="1">}</block>
+    </parsons>
+    `;
+        for (const { doenetML, solution, credit } of [
+            // block 4 stands where block 3 may: they read the same
+            { doenetML: twins, solution: [1, 4, 2, 3, 5], credit: 1 },
+            { doenetML: twins, solution: [4, 1, 2, 3, 5], credit: 0 },
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            const sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.gradingKey.textClasses).eqls([1, 2, 3, 3, 5]);
+            await arrangeBySlot({ core, parsonsIdx, solution });
+            expect(
+                (await stateValuesOf(core, parsonsIdx)).creditAchievedIfSubmit,
+                solution.join(","),
+            ).eq(credit);
+        }
+
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: levels,
+        });
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        expect(
+            (await stateValuesOf(core, parsonsIdx)).gradingKey.textClasses,
+        ).eqls([1, 2, 3, 2]);
+        await arrangeBySlot({ core, parsonsIdx, solution: [1, 4, 3, 2] });
+        for (const slot of [2, 4]) {
+            await core.requestAction({
+                componentIdx: parsonsIdx,
+                actionName: "setIndent",
+                args: { slot, indent: 1 },
+            });
+        }
+        expect(
+            (await stateValuesOf(core, parsonsIdx)).creditAchievedIfSubmit,
+        ).eq(1);
+    });
+
     it("dependsOn: a cycle accepts nothing", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -2676,4 +2900,607 @@ describe("Parsons dependencies and indentation @group1", async () => {
             }
         }
     });
+});
+
+/**
+ * A `<parsons>` with the given blocks, kept in written order, after
+ * `prelude`; its block classes, and the credit when the blocks are placed
+ * in the solution in the order `solution`.
+ */
+async function classesAndCredit({
+    prelude = "",
+    blocks,
+    solution,
+}: {
+    prelude?: string;
+    blocks: string;
+    solution: number[];
+}) {
+    const { core, resolvePathToNodeIdx } = await createTestCore({
+        doenetML: `${prelude}
+    <parsons name="p" shuffleOrder="false">
+        <label>Alike</label>
+        ${blocks}
+    </parsons>
+    `,
+    });
+    const parsonsIdx = await resolvePathToNodeIdx("p");
+    const classes = (await stateValuesOf(core, parsonsIdx)).gradingKey
+        .textClasses;
+    await arrange({ core, parsonsIdx, solution });
+    const credit = (await stateValuesOf(core, parsonsIdx))
+        .creditAchievedIfSubmit;
+    return { classes, credit };
+}
+
+const graphOf = (point: string) => `<graph><point>${point}</point></graph>`;
+const random = `<selectFromSequence from="1" to="1000000"/>`;
+const twoRepeatItems = `<repeat name="r" for="1 2" valueName="v"><block name="t">${graphOf("($v, 1)")}</block></repeat>`;
+
+describe("Parsons: which blocks are interchangeable @group1", async () => {
+    // Each pair draws two different things, so swapped is wrong: every
+    // block is a class of its own. Each passed before (cycle-7 review).
+    const drawDifferently: {
+        why: string;
+        prelude?: string;
+        blocks: string;
+        solution: number[];
+        classes: number[];
+    }[] = [
+        // the key is the source as written, not dedented
+        {
+            why: "a two-line <pre> indented 4 and 8 spaces after its first line",
+            blocks: `<block><pre>else:
+    x = 1</pre></block>
+        <block><pre>else:
+        x = 1</pre></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "a three-line <pre> with and without indentation",
+            blocks: `<block><pre>if (a) {
+        b();
+}</pre></block>
+        <block><pre>if (a) {
+    b();
+}</pre></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        // a copy of a block with no key has no key
+        {
+            why: "a reference to a block that extends another and adds a graph",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block name="b" extend="$a">${graphOf("(5,6)")}</block>
+        $b`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 3],
+        },
+        {
+            why: "a plain extend of a block that extends another and adds a graph",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block name="b" extend="$a">${graphOf("(5,6)")}</block>
+        <block extend="$b" />`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 3],
+        },
+        {
+            why: "a copy of a block that extends another and adds a graph",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block name="b" extend="$a">${graphOf("(5,6)")}</block>
+        <block copy="$b" />`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 3],
+        },
+        {
+            why: "references to two items of a <repeat> outside the parsons",
+            prelude: twoRepeatItems,
+            blocks: `$r[1]
+        $r[2]`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "references to the blocks of two items of a <repeat> outside",
+            prelude: twoRepeatItems,
+            blocks: `$r[1].t
+        $r[2].t`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "plain extends of the blocks of two items of a <repeat> outside",
+            prelude: twoRepeatItems,
+            blocks: `<block extend="$r[1].t" />
+        <block extend="$r[2].t" />`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "copies of the blocks of two items of a <repeat> outside",
+            prelude: twoRepeatItems,
+            blocks: `<block copy="$r[1].t" />
+        <block copy="$r[2].t" />`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "references to two <group>s outside, each with its own n",
+            prelude: `<group name="g1"><number name="n" hide>1</number><block>${graphOf("($n, 1)")}</block></group>
+    <group name="g2"><number name="n" hide>2</number><block>${graphOf("($n, 1)")}</block></group>`,
+            blocks: `$g1
+        $g2`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        // an unlinked copy inside a block draws its random values afresh
+        {
+            why: "<point copy> of a random point",
+            prelude: `<graph hide><point name="P">(${random}, 1)</point></graph>`,
+            blocks: `<block><graph><point copy="$P" /></graph></block>
+        <block><graph><point copy="$P" /></graph></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "<graph copy> of a graph with a random point",
+            prelude: `<graph name="G" hide><point>(${random}, 1)</point></graph>`,
+            blocks: `<block><graph copy="$G" /></block>
+        <block><graph copy="$G" /></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "<pre copy> of random code",
+            prelude: `<pre name="code" hide>x = ${random}</pre>`,
+            blocks: `<block><pre copy="$code" /></block>
+        <block><pre copy="$code" /></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        // the block's own attributes change what it draws
+        {
+            why: "style numbers 1 and 2 on a graph block",
+            blocks: `<block styleNumber="1">${graphOf("(1,2)")}</block>
+        <block styleNumber="2">${graphOf("(1,2)")}</block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "a plain extend with a style number of its own",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block extend="$a" styleNumber="3" />`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "a copy with a style number of its own",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block copy="$a" styleNumber="2" />`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        {
+            why: "a disabled input block and an enabled one",
+            blocks: `<block disabled><textInput /></block>
+        <block><textInput /></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+        // numbered by its place in the document
+        {
+            why: "two numbered equations, (1) and (2)",
+            blocks: `<block><men>x = 1</men></block>
+        <block><men>x = 1</men></block>`,
+            solution: [2, 1],
+            classes: [1, 2],
+        },
+    ];
+
+    for (const { why, prelude, blocks, solution, classes } of drawDifferently) {
+        it(`never interchangeable: ${why}`, async () => {
+            const result = await classesAndCredit({
+                prelude,
+                blocks,
+                solution,
+            });
+            expect(result.classes).eqls(classes);
+            expect(result.credit).eq(0);
+        });
+    }
+
+    it("a distractor that references another repeat item is not accepted", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `${twoRepeatItems}
+    <parsons name="p" shuffleOrder="false">
+        <label>Alike</label>
+        $r[1]
+        <block isDistractor extend="$r[2].t" />
+    </parsons>
+    `,
+        });
+        expect(
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).not.toContain("doenet-w0232");
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        await arrange({ core, parsonsIdx, solution: [2] });
+        expect(
+            (await stateValuesOf(core, parsonsIdx)).creditAchievedIfSubmit,
+        ).eq(0);
+    });
+
+    // Blocks that draw the same thing still swap.
+    const drawTheSame: {
+        why: string;
+        prelude?: string;
+        blocks: string;
+        solution: number[];
+        classes: number[];
+    }[] = [
+        {
+            why: "a reference to a block",
+            blocks: `<block>start</block>
+        <block name="a">}</block>
+        $a`,
+            solution: [1, 3, 2],
+            classes: [1, 2, 2],
+        },
+        {
+            why: "a plain extend",
+            blocks: `<block>start</block>
+        <block name="a">}</block>
+        <block extend="$a" />`,
+            solution: [1, 3, 2],
+            classes: [1, 2, 2],
+        },
+        {
+            why: "an extend and a reference",
+            blocks: `<block name="a">}</block>
+        <block extend="$a" />
+        $a`,
+            solution: [3, 1, 2],
+            classes: [1, 1, 1],
+        },
+        {
+            why: "a reference to a reference",
+            blocks: `<block name="a">}</block>
+        <block>mid</block>
+        <block name="b" extend="$a" />
+        $b`,
+            solution: [4, 2, 3, 1],
+            classes: [1, 2, 1, 1],
+        },
+        {
+            why: "an extend written with an empty tag pair, and a name",
+            blocks: `<block name="a">}</block>
+        <block>mid</block>
+        <block name="c" extend="$a"></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "a copy of a block",
+            blocks: `<block name="a">${graphOf("(1,2)")}</block>
+        <block>mid</block>
+        <block copy="$a" />`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same text",
+            blocks: `<block>}</block>
+        <block>mid</block>
+        <block>}</block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same math",
+            blocks: `<block><p>Let <m>x^2 = 1</m>.</p></block>
+        <block>mid</block>
+        <block><p>Let <m>x^2 = 1</m>.</p></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same one-line <pre>",
+            blocks: `<block><pre>    }</pre></block>
+        <block>mid</block>
+        <block><pre>    }</pre></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same two-line <pre>",
+            blocks: `<block><pre>else:
+    x = 1</pre></block>
+        <block>mid</block>
+        <block><pre>else:
+    x = 1</pre></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "code whose text says copy = or <select",
+            blocks: `<block><pre>copy = a &lt;select b</pre></block>
+        <block>mid</block>
+        <block><pre>copy = a &lt;select b</pre></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "the same graph",
+            blocks: `<block>${graphOf("(1,2)")}</block>
+        <block>mid</block>
+        <block>${graphOf("(1,2)")}</block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "references to one random number written elsewhere",
+            prelude: `<selectFromSequence name="r" from="1" to="1000000" />`,
+            blocks: `<block>${graphOf("($r, 1)")}</block>
+        <block>x = $r</block>
+        <block>${graphOf("($r, 1)")}</block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "a linked extend of a random point written elsewhere",
+            prelude: `<graph hide><point name="P">(${random}, 1)</point></graph>`,
+            blocks: `<block><graph><point extend="$P" /></graph></block>
+        <block>mid</block>
+        <block><graph><point extend="$P" /></graph></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "a blank math input",
+            blocks: `<block><m>x = <mathInput/></m></block>
+        <block>mid</block>
+        <block><m>x = <mathInput/></m></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "a comment that names a tag",
+            blocks: `<block>x<!-- not a <select> --></block>
+        <block>mid</block>
+        <block>x<!-- not a <select> --></block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+        {
+            why: "names, isDistractor and hide on the block's own tag",
+            blocks: `<block name="x1">}</block>
+        <block>mid</block>
+        <block name="x2" isDistractor="false" hide="false">}</block>`,
+            solution: [3, 2, 1],
+            classes: [1, 2, 1],
+        },
+    ];
+
+    for (const { why, prelude, blocks, solution, classes } of drawTheSame) {
+        it(`interchangeable: ${why}`, async () => {
+            const result = await classesAndCredit({
+                prelude,
+                blocks,
+                solution,
+            });
+            expect(result.classes).eqls(classes);
+            expect(result.credit).eq(1);
+        });
+    }
+});
+
+/**
+ * Classes and credit for the last `<parsons>` in `doenetML`, found by type
+ * (it may sit inside a composite), with the blocks placed in the order
+ * `solution`.
+ */
+async function classesAndCreditOfDocument(
+    doenetML: string,
+    solution: number[],
+) {
+    const { core } = await createTestCore({ doenetML });
+    let all = await core.returnAllStateVariables(false, true);
+    const parsonsIdx = Object.keys(all)
+        .map(Number)
+        .filter((i) => all[i]?.componentType === "parsons")
+        .pop()!;
+    const classes = all[parsonsIdx].stateValues.gradingKey.textClasses;
+    await arrange({ core, parsonsIdx, solution });
+    all = await core.returnAllStateVariables(false, true);
+    return {
+        classes,
+        credit: all[parsonsIdx].stateValues.creditAchievedIfSubmit,
+    };
+}
+
+describe("Parsons: interchangeable blocks, cycle 10 @group1", async () => {
+    const closingLines = `<parsons shuffleOrder="false"><label>L</label>
+<block>if (x) {</block>
+<block>}</block>
+<block>}</block>
+</parsons>`;
+
+    // A whole parsons inside a composite: its blocks are written in it, so
+    // the two closing lines still swap.
+    for (const [why, doenetML] of [
+        ["written plainly", closingLines],
+        ["inside a <problem>", `<problem>${closingLines}</problem>`],
+        ["inside a <group>", `<group>${closingLines}</group>`],
+        [
+            "inside a <select> option",
+            `<select><option>${closingLines}</option></select>`,
+        ],
+        [
+            "inside a <problem> in a <select> option",
+            `<select><option><problem>${closingLines}</problem></option></select>`,
+        ],
+        [
+            "inside a <conditionalContent>",
+            `<conditionalContent condition="true">${closingLines}</conditionalContent>`,
+        ],
+        [
+            "inside a <repeat>",
+            `<repeat for="1" valueName="v">${closingLines}</repeat>`,
+        ],
+    ]) {
+        it(`a parsons ${why} keeps identical blocks interchangeable`, async () => {
+            const result = await classesAndCreditOfDocument(
+                doenetML,
+                [1, 3, 2],
+            );
+            expect(result.classes).eqls([1, 2, 2]);
+            expect(result.credit).eq(1);
+        });
+    }
+
+    // Names in a block refer to what is in scope where it was written, so
+    // a copy of a block written elsewhere is not interchangeable with a
+    // block written alike in the parsons.
+    const twoScopes = (inner: string, copy: string, wrapper = "section") =>
+        `<${wrapper} name="s1"><number name="n" hide>1</number>
+  <block name="a">${inner}</block></${wrapper}>
+<${wrapper} name="s2"><number name="n" hide>2</number>
+<parsons shuffleOrder="false"><label>L</label>
+<block>${inner}</block>
+${copy}
+</parsons></${wrapper}>`;
+    const graphN = `<graph><point>($n,1)</point></graph>`;
+    const drawDifferently: [string, string][] = [
+        ["a reference to a block in another section", twoScopes(graphN, "$a")],
+        [
+            "a plain extend of a block in another section",
+            twoScopes(graphN, `<block extend="$a"/>`),
+        ],
+        [
+            "a copy of a block in another section",
+            twoScopes(graphN, `<block copy="$a"/>`),
+        ],
+        [
+            "a reference to a block in another <div>",
+            twoScopes(graphN, "$a", "div"),
+        ],
+        [
+            "references to blocks of two sections",
+            `<section name="s1"><number name="n" hide>1</number><block name="a">${graphN}</block></section>
+<section name="s2"><number name="n" hide>2</number><block name="a">${graphN}</block></section>
+<parsons shuffleOrder="false"><label>L</label>
+$s1.a
+$s2.a
+</parsons>`,
+        ],
+        [
+            "references to blocks of two parsons in two problems",
+            `<problem name="q1"><number name="n" hide>1</number><parsons name="p1"><label>L</label><block name="a">${graphN}</block><block>z</block></parsons></problem>
+<problem name="q2"><number name="n" hide>2</number><parsons name="p2"><label>L</label><block name="a">${graphN}</block><block>z</block></parsons></problem>
+<parsons shuffleOrder="false"><label>L</label>
+$q1.a
+$q2.a
+</parsons>`,
+        ],
+        [
+            "a <pre> that names a text of another section",
+            `<section name="s1"><text name="w" hide>x</text><block name="a"><pre>return $w</pre></block></section>
+<section name="s2"><text name="w" hide>y</text>
+<parsons shuffleOrder="false"><label>L</label>
+<block><pre>return $w</pre></block>
+$a
+</parsons></section>`,
+        ],
+        // indentation typed as no-break or em spaces is drawn
+        [
+            "a line indented with no-break spaces",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block>    return x</block>
+<block>return x</block>
+</parsons>`,
+        ],
+        [
+            "a line indented with em spaces",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block>  return x</block>
+<block>return x</block>
+</parsons>`,
+        ],
+        // an <answer> makes a shuffled <choiceInput> with no tag written
+        [
+            "two <answer shuffleOrder> blocks",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block><answer shuffleOrder><choice credit="1">a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice><choice>f</choice></answer></block>
+<block><answer shuffleOrder><choice credit="1">a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice><choice>f</choice></answer></block>
+</parsons>`,
+        ],
+        // comment marks inside attribute values do not hide a tag
+        [
+            "random content between two values holding comment marks",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block><textInput prefill="&lt;!--"/>${graphOf(`(${random}, 1)`)}<textInput prefill="--&gt;"/></block>
+<block><textInput prefill="&lt;!--"/>${graphOf(`(${random}, 1)`)}<textInput prefill="--&gt;"/></block>
+</parsons>`,
+        ],
+        [
+            "random content between two raw comment marks in values",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block><textInput prefill="<!--"/>${graphOf(`(${random}, 1)`)}<textInput prefill="-->"/></block>
+<block><textInput prefill="<!--"/>${graphOf(`(${random}, 1)`)}<textInput prefill="-->"/></block>
+</parsons>`,
+        ],
+    ];
+    for (const [why, doenetML] of drawDifferently) {
+        it(`never interchangeable: ${why}`, async () => {
+            const result = await classesAndCreditOfDocument(doenetML, [2, 1]);
+            expect(result.classes).eqls([1, 2]);
+            expect(result.credit).eq(0);
+        });
+    }
+
+    const drawTheSame: [string, string][] = [
+        [
+            "two references to one block written elsewhere",
+            `<section name="s1"><number name="n" hide>1</number><block name="a">${graphN}</block></section>
+<parsons shuffleOrder="false"><label>L</label>
+$a
+<block>mid</block>
+$a
+</parsons>`,
+        ],
+        [
+            "a reference to a block written in the same parsons",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block name="a">${graphN}</block>
+<block>mid</block>
+$a
+</parsons><number name="n" hide>1</number>`,
+        ],
+        [
+            "two <answer>s without shuffleOrder",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block><answer><choice credit="1">a</choice><choice>b</choice></answer></block>
+<block>mid</block>
+<block><answer><choice credit="1">a</choice><choice>b</choice></answer></block>
+</parsons>`,
+        ],
+        [
+            "lines with the same no-break-space indentation",
+            `<parsons shuffleOrder="false"><label>L</label>
+<block>  return x</block>
+<block>mid</block>
+<block>  return x</block>
+</parsons>`,
+        ],
+    ];
+    for (const [why, doenetML] of drawTheSame) {
+        it(`interchangeable: ${why}`, async () => {
+            const result = await classesAndCreditOfDocument(
+                doenetML,
+                [3, 2, 1],
+            );
+            expect(result.classes).eqls([1, 2, 1]);
+            expect(result.credit).eq(1);
+        });
+    }
 });

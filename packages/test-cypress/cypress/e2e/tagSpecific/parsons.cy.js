@@ -286,6 +286,13 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         postDoenetML(createParsonsDoenetML(`shuffleOrder="false"`), 1);
         waitForParsonsLoaded();
 
+        // Each block is described with these keys
+        blockItem(unusedSelector, 3).should(
+            "have.attr",
+            "aria-describedby",
+            "p-instructions",
+        );
+
         // Space and Enter move a block between the areas
         blockItem(unusedSelector, 3).focus().type(" ");
         assertSolutionOrder([3]);
@@ -487,6 +494,34 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
             });
             cy.reload();
         }
+    });
+
+    it("the markup of an input inside math does not give away the order either", () => {
+        postDoenetML(`
+<parsons name="p">
+    <label>Fill in and order the steps</label>
+    <block><m>x = <mathInput/></m></block>
+    <block><m>y = <mathInput/> + <mathInput/></m></block>
+    <block><m>z = <mathInput/></m></block>
+</parsons>
+`);
+        waitForParsonsLoaded();
+        cy.get(parsonsSelector).should(($p) => {
+            const ids = [
+                ...$p[0].querySelectorAll(
+                    "[id*='_mathSlot_'], [id*='_mathBaseline_']",
+                ),
+            ].map((el) => el.id);
+            // at least a slot for each of the four inputs
+            expect(ids.filter((id) => id.includes("_mathSlot_")).length).gte(4);
+            // numbered within their own math, not counting up through the
+            // document in the order it was written
+            for (const id of ids) {
+                expect(id).to.match(
+                    /_oid_[0-9a-f]{12}_math(Slot|Baseline)_[12]$/,
+                );
+            }
+        });
     });
 
     it("maintains the arrangement while reloading with local state", () => {
@@ -1062,6 +1097,13 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         postDoenetML(createParsonsDoenetML(`disabled`), 1);
         waitForParsonsLoaded();
         cy.get(toggleSelector).should("not.exist");
+        // Nor are they read with each block.
+        cy.get("#p-instructions").should("not.exist");
+        cy.get(`${parsonsSelector} [data-test="parsons-block"]`)
+            .should("have.length", 4)
+            .each(($block) => {
+                cy.wrap($block).should("not.have.attr", "aria-describedby");
+            });
     });
     it("indentation: the shortcut list and the block instructions name the indent keys", () => {
         for (const [platform, key] of [
@@ -1086,4 +1128,148 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
             );
         }
     });
+
+    it("pressing a reorder button again from the keyboard repeats the move", () => {
+        postDoenetML(createParsonsDoenetML(`shuffleOrder="false"`), 1);
+        waitForParsonsLoaded();
+        for (const blockIndex of [1, 2, 3]) {
+            blockButton(
+                unusedSelector,
+                blockIndex,
+                "parsons-move-to-solution",
+            ).click();
+        }
+        assertSolutionOrder([1, 2, 3]);
+
+        const assertFocusedButton = (blockIndex, testId) =>
+            cy.focused().should(($el) => {
+                expect($el[0].dataset.test).eq(testId);
+                expect(authoredIndexOf($el[0].closest("li[data-slot]"))).eq(
+                    blockIndex,
+                );
+            });
+
+        // Enter on Move up, twice: two places up, focus kept on the button.
+        blockButton(solutionSelector, 3, "parsons-move-up").focus();
+        pressKey("Enter");
+        assertSolutionOrder([1, 3, 2]);
+        assertFocusedButton(3, "parsons-move-up");
+        pressKey("Enter");
+        assertSolutionOrder([3, 1, 2]);
+        cy.get(liveSelector).should("contain.text", "position 1 of 3");
+
+        // At the top Move up is disabled, so focus goes to Move down, and
+        // one press too many moves the block back, never out of the solution.
+        assertFocusedButton(3, "parsons-move-down");
+        pressKey("Space");
+        assertSolutionOrder([1, 3, 2]);
+        assertFocusedButton(3, "parsons-move-down");
+        pressKey("Space");
+        assertSolutionOrder([1, 2, 3]);
+        assertFocusedButton(3, "parsons-move-up");
+        assertUnusedOrder([4]);
+
+        // Remove from solution is gone once used, so focus goes to the block.
+        blockButton(solutionSelector, 2, "parsons-move-to-unused").focus();
+        pressKey("Enter");
+        assertSolutionOrder([1, 3]);
+        assertFocusedBlock(2);
+    });
+
+    /**
+     * Code lines too long to sit beside the buttons, and one too long for
+     * the block at all at 320 px.
+     */
+    const codeParsons = `
+<parsons name="p" shuffleOrder="false">
+    <label>Order the code</label>
+    <block><pre>def f(sequence):</pre></block>
+    <block><pre>    for index, value in enumerate(sequence):</pre></block>
+    <block><pre>            total = total + number</pre></block>
+    <block><p>a short line beside its buttons</p></block>
+</parsons>
+`;
+
+    /**
+     * In every block, the visible content and the buttons do not overlap,
+     * the content fits inside the block, and content wider than its box
+     * can be scrolled to from the keyboard.
+     */
+    function assertContentClearOfButtons() {
+        cy.get(`${parsonsSelector} li[data-slot]`).should(($items) => {
+            expect($items.length).eq(4);
+            for (const li of $items) {
+                const content = li.querySelector(".parsons-block-content");
+                const controls = li.querySelector(".parsons-block-controls");
+                const c = content.getBoundingClientRect();
+                const b = controls.getBoundingClientRect();
+                const overlapX =
+                    Math.min(c.right, b.right) - Math.max(c.left, b.left);
+                const overlapY =
+                    Math.min(c.bottom, b.bottom) - Math.max(c.top, b.top);
+                expect(
+                    overlapX <= 0 || overlapY <= 0,
+                    `content clear of buttons: ${li.textContent}`,
+                ).to.be.true;
+                const box = li.getBoundingClientRect();
+                expect(c.right).lte(box.right + 0.5);
+                // The text stays inside the content box: either nothing
+                // overflows it, or the box clips what does (and scrolls).
+                if (
+                    content.ownerDocument.defaultView.getComputedStyle(content)
+                        .overflowX === "visible"
+                ) {
+                    expect(
+                        content.scrollWidth,
+                        `text inside its box: ${li.textContent}`,
+                    ).lte(content.clientWidth + 1);
+                }
+                if (content.scrollWidth > content.clientWidth + 1) {
+                    expect(content.getAttribute("tabindex")).eq("0");
+                    // a stop a screen reader can name
+                    expect(content.getAttribute("role")).eq("group");
+                    expect(content.getAttribute("aria-label")).eq(
+                        "Block content, scrolls sideways",
+                    );
+                } else {
+                    expect(content.hasAttribute("tabindex")).to.be.false;
+                    expect(content.hasAttribute("role")).to.be.false;
+                    expect(content.hasAttribute("aria-label")).to.be.false;
+                }
+            }
+        });
+        cy.document().should((doc) => {
+            expect(doc.documentElement.scrollWidth).lte(
+                doc.documentElement.clientWidth,
+            );
+        });
+    }
+
+    for (const width of [1280, 700, 320]) {
+        it(`code that cannot wrap is never under the buttons, at ${width} px`, () => {
+            cy.viewport(width, 900);
+            postDoenetML(codeParsons, 1);
+            waitForParsonsLoaded();
+            assertContentClearOfButtons();
+            for (const blockIndex of [1, 2, 3, 4]) {
+                blockButton(
+                    unusedSelector,
+                    blockIndex,
+                    "parsons-move-to-solution",
+                ).click();
+            }
+            assertSolutionOrder([1, 2, 3, 4]);
+            assertContentClearOfButtons();
+            // A line with room beside them keeps its buttons on its line.
+            blockItem(solutionSelector, 4).then(($li) => {
+                const content = $li[0]
+                    .querySelector(".parsons-block-content")
+                    .getBoundingClientRect();
+                const controls = $li[0]
+                    .querySelector(".parsons-block-controls")
+                    .getBoundingClientRect();
+                expect(controls.top).lt(content.bottom);
+            });
+        });
+    }
 });

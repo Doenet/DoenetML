@@ -915,14 +915,20 @@ export default class Angle extends GraphicalComponent {
                 ) {
                     degrees = dependencyValues.radians;
                 } else {
+                    // A measure in terms of π (`π/3`, written through
+                    // `radians`) is converted exactly, so it is `60`, not
+                    // the `60.00000000000001` of its decimal (#2707 item 7).
+                    const exact = dependencyValues.radians
+                        .multiply(me.fromAst(["/", 180, "pi"]))
+                        .simplify();
                     let radNum =
                         dependencyValues.radians.evaluate_to_constant();
-                    if (Number.isFinite(radNum)) {
+                    if (typeof exact.tree === "number") {
+                        degrees = exact;
+                    } else if (Number.isFinite(radNum)) {
                         degrees = me.fromAst((radNum * 180) / Math.PI);
                     } else {
-                        degrees = dependencyValues.radians
-                            .multiply(me.fromAst(["/", 180, "pi"]))
-                            .simplify();
+                        degrees = exact;
                     }
                 }
                 return { setValue: { degrees } };

@@ -951,6 +951,8 @@ parsons-indent-ignored = A `<block>` has an `indent`, but its `<parsons>` does n
 # English.
 parsons-indent-out-of-range = The `indent` of block { $index } of the `<parsons>` is { $indent }, but a level must be a whole number from 0 to { $maxIndent } (`maxIndent`), so no solution can earn credit.
 
+parsons-all-correct-blocks-hidden = Every correct `<block>` in the `<parsons>` is hidden, and a hidden block is not expected in the solution, so an empty solution earns full credit. Show at least one correct block.
+
 ## Attribute values
 
 # $values is a list of the values that were rejected, each already in
@@ -1299,7 +1301,9 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   doesn't take that (`<number>$line</number>`, D69). $sourceType is its
 #   tag, $componentType the value tag's, $standsInAs the tags it is read as
 #   (with $standsInAsCount their number), and $property a property of it
-#   that gives what is meant (`slope`), or `none`.
+#   that gives what is meant (`slope`), or `none`. $form `shown` is for a
+#   composite written in the value tag ($source, such as
+#   `<conditionalContent>`) that shows such a component, a $sourceType.
 # - `functionGivenNotValues`: a list given to a function (`$$f($cl)`, or an
 #   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
 #   components that are not values a function takes, neither as themselves
@@ -1360,6 +1364,13 @@ boolean-number-mix = { $reason ->
            *[other] `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = true`.
         }
         [standsInAs] { $form ->
+            [shown] { $standsInAsCount ->
+                [one] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
+               *[other] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
+            } { $property ->
+                [none] To show it, write the `{ $source }` outside the `<{ $componentType }>`.
+               *[other] To use its { $property }, give the `{ $source }` a name and write that name followed by `.{ $property }`.
+            }
             [tag] { $standsInAsCount ->
                 [one] This `{ $source }` is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
                *[other] This `{ $source }` is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
@@ -1597,18 +1608,27 @@ input-written-where-not-shown = { $copied ->
 
 # An info (D82): a list in brackets in a `<math>` is its items written
 # there, and the list ($reference, the reference as written, such as `$l`,
-# given when $hasReference is `yes`) has no items now, so `($l)` or `[$l]`
-# holds nothing. There is no empty tuple or array, so that is the blank `＿`.
-# Braces give the empty set instead. The list's count can change, so it is
-# an info, gone once the list has items. $reference and the braces are
-# DoenetML, which stays in English.
+# given when $hasReference is `yes`) has no items now, so `($l)`, `[$l]` or
+# `⟨$l⟩` holds nothing. There is no empty tuple, array or vector, so that is
+# the blank `＿`. Braces give the empty set instead. The list's count can
+# change, so it is an info, gone once the list has items. $reference and the
+# braces are DoenetML, which stays in English.
 list-in-brackets-empty = { $hasReference ->
         [yes] `{ $reference }`
        *[other] This list
-    } has no items, so the brackets around it hold nothing, which is a blank: there is no empty tuple. Braces around a list give the empty set when it has no items{ $hasReference ->
+    } has no items, so the brackets around it hold nothing, which is a blank: there is no empty tuple, array or vector. Braces around a list give the empty set when it has no items{ $hasReference ->
         [yes] , as `{"{"}{ $reference }{"}"}`
        *[other] {""}
     }.
+
+# A warning (VAL-5, #2722): a `<math>` is written as an interval, with
+# brackets of two kinds around it (`[1, 2, 7)`, `(1, 2, 7]`), but holds
+# $count values, more than an interval's two endpoints, so it can't be read
+# as math and is the blank `＿`. A list in the brackets counts as its items
+# (`[$l, 7)` of a list of two is `[1, 2, 7)`), so $count can change, and the
+# warning goes once there are two. The examples are DoenetML, which stays in
+# English.
+interval-endpoints-too-many = This math is written as an interval with { $count } endpoints, so it is a blank: an interval has two, as `[1, 7)` does. For a tuple or an array of the values, put them in brackets of one kind, as in `(1, 2, 7)` or `[1, 2, 7]`.
 
 # An info (#2713 item 7): a list of texts shows its entries separated by
 # commas, so an entry whose text holds a comma ($entry, the entry's text, such
@@ -1650,10 +1670,13 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 extend-attribute-changes-content = A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
 
 # $kind says what the children would be: the template of a repeat, the options
-# of a select, the cases of a conditionalContent, the problems of a pretzel, or
-# else the inputs the tag makes its content from. `value` and `object` are for
+# of a select, the cases of a conditionalContent, the problems of a pretzel,
+# more items of a `<sequence>`, `<sort>`, `<shuffle>` or `<collect>` (`items`:
+# a `<list>` holding the reference and $written, the children as written, or
+# `…`, is suggested, D71 item 8), or else the inputs the tag makes its content
+# from. `value` and `object` are for
 # children written inside an extend of a value (`<math>`, `<text>`, an input,
-# a list, an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
+# an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
 # what it holds, so an extend of it can't be given more (D71). For a value,
 # the message suggests a new tag holding the reference and the children, which
 # gives the value meant; for an object, or an input (also a `<slider>`, a
@@ -1690,6 +1713,7 @@ extend-children-change-content =
         [options] Children written inside an `extend` of a `<{ $componentType }>` would be new options, but an extend shows the same choice as `{ $source }`. To choose from more options, use `copy`.
         [cases] Children written inside an `extend` of a `<{ $componentType }>` would be new cases, but an extend shows the same content as `{ $source }`. To choose from other cases, use `copy`.
         [problems] Children written inside an `extend` of a `<{ $componentType }>` would be new problems, but an extend shows the same problems as `{ $source }`, arranged the same way. To arrange more problems, use `copy`.
+        [items] Children written inside an `extend` of a `<{ $componentType }>` would be more items, but a `<{ $componentType }>` makes its items itself, and an extend shows the same items as `{ $source }`. To make a list of its items and more, write `<list>{ $source } { $written }</list>`.
        *[other] Children written inside an `extend` of a `<{ $componentType }>` would be new inputs to what it makes, but an extend shows the same content as `{ $source }`. To make a `<{ $componentType }>` from different children, use `copy`.
     }
 
@@ -1957,43 +1981,13 @@ type-change-own-type-only = { $makes ->
 # What `$source` holds can be of more than one type, $types, a list of tags
 # already joined (`<math>`, `<number>`). $isList is "true" when
 # $componentType is a list, such as `<mathList>`, which takes any number of
-# components, all of one type. $inBranches is "true" when `$source` names
-# `$name`, which the cases of a `<conditionalContent>` (or the options of a
-# `<select>`), $container, declare with different tags, $firstType and
-# $secondType (or, with $kind `items`, as collections of items of different
-# types, $firstItemType and $secondItemType), as in
-# `reference-name-type-changes-with-branch`: then writing
-# `<math>$cc.x</math>` would be that error too, so it isn't suggested.
+# components, all of one type. A name the cases of a `<conditionalContent>`
+# (or the options of a `<select>`) declare with different tags is
+# `reference-name-type-changes-with-branch` instead, on a tag as bare.
 type-change-composite-types-differ =
     { $isList ->
         [true] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is all of one type, and it holds { $types }. To read them all as one list, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-       *[other] { $inBranches ->
-            [true] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is always of one type, but `{ $name }` { $kind ->
-                [items] holds { $firstItemType ->
-            [iteration] iterations that aren't one component
-           *[other] `<{ $firstItemType }>` items
-        } in one { $branch ->
-                    [option] option
-                    [item] item of the `for`
-                   *[other] case
-                } of { $hasName ->
-                    [true] `{ $container }`
-                   *[other] the `<{ $container }>`
-                } and { $secondItemType ->
-            [iteration] iterations that aren't one component
-           *[other] `<{ $secondItemType }>` items
-        } in another, so the type of its items would change with what is shown. Use the same type, or different names.
-               *[tags] is a `<{ $firstType }>` in one { $branch ->
-                    [option] option
-                    [item] item of the `for`
-                   *[other] case
-                } of { $hasName ->
-                    [true] `{ $container }`
-                   *[other] the `<{ $container }>`
-                } and a `<{ $secondType }>` in another, so its type would change with what is shown. Use the same type, or different names.
-            }
-           *[other] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is always of one type, and it can hold { $types }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
-        }
+       *[other] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is always of one type, and it can hold { $types }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
     }
 
 # What `$source` holds is a reference whose type the DoenetML does not give:
@@ -2029,7 +2023,10 @@ type-change-property-not-one-value = { $holds ->
 # $value is the value of `$source` now. $valueCheck says what it would have
 # to be: a tuple, such as (1, 2), for a point, vector or coords; a measure
 # (`measure`), not a tuple, vector, list, matrix, interval or set, for an
-# angle made from a math or a text (D78 decision 3); or a number, for a
+# angle made from a math or a text (D78 decision 3), or (`measureFromText`)
+# for an angle made from a text that can't be read as math at all, such as
+# LaTeX (`\frac{\pi}{2}`) in a text without `isLatex`, an attribute of the
+# `<text>` that stays in English; or a number, for a
 # number made from a text. `numberInContent` is for a `<number>` whose
 # content holds a text that isn't a number (`<number>$t</number>`, REF-5):
 # $source is then empty. `arrayInContent` is for a `<point>` or `<vector>`
@@ -2050,6 +2047,7 @@ type-change-value-not-convertible =
         [arrayInContent] This `<{ $componentType }>` reads { $value }, an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as { $suggestion }.
         [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
         [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
+        [measureFromText] A `<{ $componentType }>` can't be made from `{ $source }` while its text, “{ $value }”, can't be read as math, so it is missing until it can. If the text is LaTeX, write `isLatex` on it.
         [numberInContent] This `<{ $componentType }>` reads the text “{ $value }”, which isn't a number, so it is missing until it is.
        *[number] A `<{ $componentType }>` can't be made from `{ $source }` while its value, “{ $value }”, isn't a number, so it is missing until it is.
     }
@@ -2072,7 +2070,18 @@ attribute-not-a-number = The `{ $attribute }` attribute needs a number, and `{ $
 children-invalid-attribute-format = Invalid format for attribute { $attribute } of `<{ $componentType }>`.
 
 # $children is the list of child types that did not match, already joined.
-children-invalid = Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
+# With $rowOfTabular "true", the parent is a `<matrix>` and each child it
+# didn't take is a `<row>` of a `<tabular>` that the matrix references, as
+# one written in a `<setup>`; $rows are those references as written, already
+# joined and quoted (`$r1`), and $numRows how many. A `<row>` is a tabular's row by where it is
+# written. The tags and the example stay in English.
+children-invalid = { $rowOfTabular ->
+        [true] { $numRows ->
+            [one] { $rows } is a `<row>` of a `<tabular>`, by where it is written, so this `<matrix>` leaves it out.
+           *[other] { $rows } are `<row>`s of a `<tabular>`, by where they are written, so this `<matrix>` leaves them out.
+        } To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.
+       *[other] Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
+    }
 
 # An `<li>` written directly in a `<list>` (D46 part 1 item 4). A `<list>`
 # holds values, objects or content; the items of a bulleted or numbered list

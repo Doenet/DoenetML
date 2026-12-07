@@ -169,15 +169,21 @@ stands for what it shows: `$$f($cc)` gives the items of a list shown, one
 value as one argument, and no arguments while nothing is shown.
 
 A list in brackets in a `<math>{:dn}` is its items written there:
-`<math>($l)</math>{:dn}` is a tuple of the items, `[$l]` an array and `{$l}`
-a set, and `($l, 7)` and `{$l, 7}` add `7` after them. For
+`<math>($l)</math>{:dn}` is a tuple of the items, `[$l]` an array, `{$l}`
+a set and `⟨$l⟩` a vector, and `($l, 7)`, `{$l, 7}` and `⟨$l, 7⟩` add `7`
+after them. Brackets count in every spelling: in LaTeX, `\{$l\}`,
+`\langle $l \rangle` and those written with `\left` and `\right`, as
+`\left\{ $l \right\}`, are the same as `{$l}` and `⟨$l⟩`. For
 `<list name="l">3 1 3</list>{:dn}`, `{$l}` is what `<math>{3, 1, 3}</math>{:dn}`
 is. Brackets around one value only group it, so a list of one item gives
-that item: `($l)` and `[$l]` are `5` for `<list name="l">5</list>{:dn}`, as
-`(5)` is, and so is `($l, $e)` for an empty `e`. A list with no
-items gives none: `{$l}` is the empty set `{}`, `($l, 7)` is `7` and
-`{$l, 7}` is `{7}`. There is no empty tuple or array, so `($l)` and `[$l]` of
-an empty list are a blank, with an info saying the list is empty. The same
+that item: `($l)`, `[$l]` and `⟨$l⟩` are `5` for
+`<list name="l">5</list>{:dn}`, as `(5)` is, and so is `($l, $e)` for an
+empty `e`. A list with no items gives none: `{$l}` is the empty set `{}`, as
+`<math>{}</math>{:dn}` is, `($l, 7)` and `⟨$l, 7⟩` are `7` and `{$l, 7}` is
+`{7}`. There is no empty tuple, array or vector, so `($l)`, `[$l]` and `⟨$l⟩`
+of an empty list are a blank, with an info saying the list is empty.
+Brackets around them that only group them change nothing: `(($l), 7)` is
+`7`, with no info. The same
 holds for a list written in the brackets rather than referenced:
 `<math>{<sequence length="$n"/>}</math>{:dn}` is `{}` when `n` is `0`.
 
@@ -192,10 +198,16 @@ A [`<mathInput list>{:dn}`](mathInput.mdx#attribute-example-list) takes a list
 from the reader.
 
 A point's or vector's coordinates written in brackets take a list's items as
-coordinates the same way: `<point>($l, 7)</point>{:dn}` is the point
-`(1, 2, 7)` for `<list name="l">1 2</list>{:dn}`, and `(7)` when `l` is empty.
+coordinates the same way: `<point>($l, 7)</point>{:dn}` and
+`<point>⟨$l, 7⟩</point>{:dn}` are the point `(1, 2, 7)` for
+`<list name="l">1 2</list>{:dn}`, and `(7)` when `l` is empty.
 Brackets holding only empty lists, as `<point>($l)</point>{:dn}`, give a blank
 point, with the same info.
+
+An interval has two endpoints, so a list in one counts its items too:
+`<math>[$l, 7)</math>{:dn}` is the interval `[5, 7)` for a list of `5`, and a
+blank, with a warning, for `<list name="l">1 2</list>{:dn}`, as `[1, 2, 7)`
+is.
 
 When a list with no `type` is read as maths, two hints may be given: a list
 whose entries are words, such as `<list>red, green, blue</list>{:dn}`, which

@@ -270,6 +270,18 @@ export default class Text extends InlineComponent {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
+                // Not a `NaN` (`x` typed into an input bound to an entry of
+                // a `<numberList>` made from the text): a text that isn't a
+                // number makes a missing number, not `NaN` (VAL-5), so the
+                // write is refused and the input snaps back (INT-1), as a
+                // `<number>` made from a text refuses it (`Number.js`).
+                const desiredTree = desiredStateVariableValues.math?.tree;
+                if (
+                    typeof desiredTree === "number" &&
+                    Number.isNaN(desiredTree)
+                ) {
+                    return { success: false };
+                }
                 const text = textFromMath({
                     math: desiredStateVariableValues.math,
                     isLatex: dependencyValues.isLatex,

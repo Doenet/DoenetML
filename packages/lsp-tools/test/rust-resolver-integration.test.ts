@@ -676,6 +676,24 @@ describe.skipIf(!wasmAvailable)(
             expect(labels).not.toContain("x");
         });
 
+        it("offers a name branches declare as a number and a math, one type (D44, #2781 decision 2)", async () => {
+            for (const [a, b] of [
+                ["number", "math"],
+                ["integer", "number"],
+                ["math", "integer"],
+            ]) {
+                const labels = await refNameLabels(
+                    `<conditionalContent><case condition="true"><${a} name="x">1</${a}></case><else><${b} name="x">2</${b}></else></conditionalContent>\n$`,
+                );
+                expect(labels).toContain("x");
+            }
+            // a number beside a text still differs (e0094)
+            const labels = await refNameLabels(
+                `<conditionalContent><case condition="true"><number name="x">1</number></case><else><text name="x">2</text></else></conditionalContent>\n$`,
+            );
+            expect(labels).not.toContain("x");
+        });
+
         it("offers a name branches declare as collections of one item type, of different tags (D74 amendment)", async () => {
             const repeatOf = (tag: string) =>
                 `<repeat name="x" for="1 2" valueName="v"><${tag}>$v</${tag}></repeat>`;

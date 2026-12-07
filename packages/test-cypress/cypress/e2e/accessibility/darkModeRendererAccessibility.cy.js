@@ -336,6 +336,122 @@ and <tagc>section</tagc> to close one.</p>`,
                 expect(contrast(guideColor, areaColor)).gte(3);
             });
         });
+
+        // axe's `color-contrast` rule reads text only, so the focus rings and
+        // the drag-and-drop indicators (WCAG 1.4.11, 3:1 against the canvas)
+        // are measured here from their computed colors.
+        it("dark mode: parsons focus rings and drop indicators reach 3:1", () => {
+            function luminance(rgb) {
+                const [r, g, b] = rgb
+                    .match(/[\d.]+/g)
+                    .slice(0, 3)
+                    .map((v) => {
+                        const c = Number(v) / 255;
+                        return c <= 0.04045
+                            ? c / 12.92
+                            : ((c + 0.055) / 1.055) ** 2.4;
+                    });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            }
+            function contrast(a, b) {
+                const [la, lb] = [luminance(a), luminance(b)];
+                return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+            }
+            function canvasColor() {
+                return getComputedStyle(
+                    Cypress.$('#p [data-test="parsons-solution"]')[0],
+                ).backgroundColor;
+            }
+            function pressTab(shift = false) {
+                for (const type of ["keyDown", "keyUp"]) {
+                    cy.wrap(null).then(() =>
+                        Cypress.automation("remote:debugger:protocol", {
+                            command: "Input.dispatchKeyEvent",
+                            params: {
+                                type,
+                                key: "Tab",
+                                code: "Tab",
+                                windowsVirtualKeyCode: 9,
+                                modifiers: shift ? 8 : 0,
+                            },
+                        }),
+                    );
+                }
+            }
+            function expectVisibleFocusRing() {
+                cy.focused().should(($el) => {
+                    expect($el[0].closest("#p"), "focus inside the parsons").to
+                        .exist;
+                    const style = getComputedStyle($el[0]);
+                    expect(style.outlineStyle).eq("solid");
+                    const ratio = contrast(style.outlineColor, canvasColor());
+                    expect(
+                        ratio,
+                        `focus ring ${style.outlineColor} on ${canvasColor()}`,
+                    ).gte(3);
+                });
+            }
+
+            loadInDarkMode(
+                `
+<parsons name="p">
+  <label>Order the steps</label>
+  <block><p>first</p></block>
+  <block><p>second</p></block>
+</parsons>`,
+                "#p",
+            );
+
+            // From the keyboard, so `:focus-visible` applies. The blocks and
+            // their buttons come before the shortcuts toggle, so step back
+            // from it: the last block's button, then that block, then
+            // forward again to the toggle. (The check-work button after the
+            // toggle is the shared one every answer uses, not drawn here.)
+            cy.get('#p [data-test="parsons-shortcuts-toggle"]').focus();
+            pressTab(true);
+            cy.focused().should("have.class", "parsons-control");
+            expectVisibleFocusRing();
+            pressTab(true);
+            cy.focused().should("have.attr", "data-test", "parsons-block");
+            expectVisibleFocusRing();
+            pressTab();
+            pressTab();
+            cy.focused().should(
+                "have.attr",
+                "data-test",
+                "parsons-shortcuts-toggle",
+            );
+            expectVisibleFocusRing();
+
+            // The drag-and-drop indicators exist only mid-drag, so their
+            // classes are given to stand-ins inside the viewer.
+            cy.get("#p").then(($p) => {
+                const holder = document.createElement("div");
+                holder.innerHTML = `
+<div class="parsons-area parsons-area-drop-target"></div>
+<div class="parsons-block parsons-block-dragging">x</div>
+<div class="parsons-drop-indicator"></div>`;
+                $p[0].closest(".doenet-viewer").appendChild(holder);
+                const canvas = canvasColor();
+                const [area, dragged, indicator] = holder.children;
+                for (const [what, color] of [
+                    ["drop outline", getComputedStyle(area).outlineColor],
+                    ["dragged outline", getComputedStyle(dragged).outlineColor],
+                    [
+                        "drop indicator",
+                        getComputedStyle(indicator).backgroundColor,
+                    ],
+                ]) {
+                    expect(
+                        contrast(color, canvas),
+                        `${what} ${color} on ${canvas}`,
+                    ).gte(3);
+                }
+                expect(getComputedStyle(area).outlineStyle).eq("dashed");
+                expect(getComputedStyle(dragged).outlineStyle).eq("solid");
+                holder.remove();
+            });
+        });
     },
 );
 

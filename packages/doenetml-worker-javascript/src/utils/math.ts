@@ -1,4 +1,5 @@
 import me from "math-expressions";
+import { withBracketsSpelledOneWay } from "./parseMath";
 import type { Tree } from "math-expressions";
 
 import {
@@ -220,12 +221,15 @@ export function textToMathFactory({
     // itself holds the decimal exactly, and skipping the round-trip is what
     // lets it reach the display path intact.
     return (x: string) =>
-        me.fromText(x, {
-            appliedFunctionSymbols,
-            functionSymbols,
-            splitSymbols,
-            parseScientificNotation,
-        });
+        withEmptySetsWritten(
+            me.fromText(x, {
+                appliedFunctionSymbols,
+                functionSymbols,
+                splitSymbols,
+                parseScientificNotation,
+            }),
+            x,
+        );
 }
 
 export var latexToAst = new me.converters.latexToAstObj({
@@ -255,7 +259,79 @@ export function latexToMathFactory({
     const wrap = splitSymbols
         ? wrapWordIncludingNumberWithVar
         : wrapWordWithVar;
-    return (x: string) => me.fromLatex(wrap(x, parseScientificNotation), opts);
+    return (x: string) =>
+        withEmptySetsWritten(
+            me.fromLatex(wrap(x, parseScientificNotation), opts),
+            x,
+        );
+}
+
+/**
+ * `expression` with each set written with nothing in it, `{}` (`\{\}` in
+ * LaTeX), the empty set, as `{$l}` of an empty list is (D82). The parser
+ * reads it as a set holding a blank, `{＿}`. The same `expression` when it
+ * has none. Replaced in place (`substitute_component`), not rebuilt from the
+ * tree, which would lose the decimals of the rest as written
+ * (`{35203423.02352343201, {}}`).
+ *
+ * `text` is what was parsed: with no `{` it writes no set, and the tree,
+ * which costs a good part of a parse to read, is not read.
+ */
+function withEmptySetsWritten(expression: any, text: string) {
+    if (!text.includes("{")) {
+        return expression;
+    }
+    const tree = expression.tree;
+    if (isEmptySetWritten(tree)) {
+        return me.fromAst(["set"]);
+    }
+    let result = expression;
+    for (const path of emptySetsWrittenPaths(tree)) {
+        result = result.substitute_component(path, ["set"]);
+        if (result === undefined) {
+            // the set is in an interval (`[{}, 2)`, `[(1, {}), 2)`) or is a
+            // term of a chain of relations (`{} < x < 2`), which have no
+            // component paths: rebuilt from the tree
+            return me.fromAst(treeWithEmptySetsWritten(tree));
+        }
+    }
+    return result;
+}
+
+/** `tree` with each set written with nothing in it the empty set. */
+function treeWithEmptySetsWritten(tree: any): any {
+    if (isEmptySetWritten(tree)) {
+        return ["set"];
+    }
+    return Array.isArray(tree)
+        ? [tree[0], ...tree.slice(1).map(treeWithEmptySetsWritten)]
+        : tree;
+}
+
+function isEmptySetWritten(tree: any) {
+    return (
+        Array.isArray(tree) &&
+        tree[0] === "set" &&
+        tree.length === 2 &&
+        tree[1] === BLANK
+    );
+}
+
+/**
+ * The paths (indices of operands, from 0) to the sets written with nothing
+ * in them among the operands of `tree`, as `substitute_component` takes them.
+ */
+function emptySetsWrittenPaths(tree: any): number[][] {
+    if (!Array.isArray(tree)) {
+        return [];
+    }
+    return tree
+        .slice(1)
+        .flatMap((operand: any, ind: number) =>
+            isEmptySetWritten(operand)
+                ? [[ind]]
+                : emptySetsWrittenPaths(operand).map((path) => [ind, ...path]),
+        );
 }
 
 export function findFiniteNumericalValue(value: any) {
@@ -969,8 +1045,9 @@ export function listIsReferenced(list: any): boolean {
  * Whether `child`, a list written directly among the children of `parent`
  * (`<math>{<sequence length="$n"/>}</math>`, not a reference), stands
  * between brackets or commas: the text just before it ends with `(`, `[`,
- * `{` or `,`, and the text just after it starts with `)`, `]`, `}` or `,`
- * (LaTeX's `\left`, `\right`, `\{` and `\}` read as the brackets).
+ * `{`, `⟨` or `,`, and the text just after it starts with `)`, `]`, `}`,
+ * `⟩` or `,` (LaTeX's `\left`, `\right`, `\{`, `\}`, `\langle` and
+ * `\rangle` read as the brackets, `withBracketsSpelledOneWay`).
  * A list in brackets is its items written there (D82), so when it has none
  * it stands in as one empty list there, as a referenced list does. Anywhere
  * else, beside another child with no comma between
@@ -1003,15 +1080,15 @@ export function listIsWrittenInBrackets(parent: any, child: any): boolean {
     const after = textBeside(children.slice(ind + 1), "start");
     return (
         before !== null &&
-        (before === "" ? edgeIsBracket : "([{,".includes(before)) &&
+        (before === "" ? edgeIsBracket : "([{⟨,".includes(before)) &&
         after !== null &&
-        (after === "" ? edgeIsBracket : ")]},".includes(after))
+        (after === "" ? edgeIsBracket : ")]}⟩,".includes(after))
     );
 }
 
 /**
  * The first character of the text in `children` from their `side` toward
- * the list, white space and `\left`/`\right` dropped; `null` if a
+ * the list, white space dropped and brackets spelled one way; `null` if a
  * component comes first, `""` if there is no more text.
  */
 function textBeside(children: any[], side: "start" | "end"): string | null {
@@ -1019,10 +1096,7 @@ function textBeside(children: any[], side: "start" | "end"): string | null {
         if (typeof other !== "string") {
             return null;
         }
-        const text = other
-            .replace(/\\(left|right)/g, "")
-            .replace(/\\([{}])/g, "$1")
-            .trim();
+        const text = withBracketsSpelledOneWay(other).trim();
         if (text !== "") {
             return side === "end" ? text[text.length - 1] : text[0];
         }
@@ -1464,6 +1538,18 @@ export function editKeepsDimension(desiredValue: any, numDimensions: number) {
 }
 
 /**
+ * For each workspace `preprocessMathInverseDefinition` merged a vector into,
+ * by its workspace key, the entries of the vector that still hold the value
+ * from before the update: filled in from the current value, and not written
+ * since. Kept beside the workspace rather than in it, as some inverse
+ * definitions read the keys of their workspace.
+ */
+const carriedEntriesByWorkspace = new WeakMap<
+    object,
+    Record<string, Set<number>>
+>();
+
+/**
  * Preprocess the desired value within the inverse definition of a math state variable
  * to fill in any any vector components.
  *
@@ -1476,6 +1562,14 @@ export function editKeepsDimension(desiredValue: any, numDimensions: number) {
  * If the desired value is a list, then recurse on the list components,
  * keeping track of the list indices used in order to find the current value
  * of the given list component.
+ *
+ * Returns, besides the filled-in `desiredValue` and the entries it was asked
+ * to leave alone (`vectorComponentsNotAffected`), which of those entries hold
+ * the value from before the update (`entriesCarried`): filled in from the
+ * current value, rather than from a value written earlier in the update.
+ * `$P.x` of `<math name="P">(0, 1)</math>` writes all of `P`, its `y`
+ * carried; a drag can write another `y` to `P` through `$P` in the same
+ * update, and only that one is the drag's (#2781 decision 5).
  */
 export async function preprocessMathInverseDefinition({
     desiredValue,
@@ -1520,11 +1614,21 @@ export async function preprocessMathInverseDefinition({
         workspaceKey += `_list_` + listIndex.join("_");
     }
 
+    // The entries of the value being built that hold the value from before
+    // the update, not one written in it (see `entriesCarried` below).
+    let carried: Set<number>;
+
     if (workspace[workspaceKey]) {
         // if have value from workspace
         // we will merge components from desired value into workspace value
         valueAst = workspace[workspaceKey].slice(0, desiredValue.tree.length);
+        carried = new Set(
+            carriedEntriesByWorkspace.get(workspace)?.[workspaceKey] ?? [],
+        );
     } else {
+        carried = new Set(
+            desiredValue.tree.slice(1).map((_: any, ind: number) => ind + 1),
+        );
         let currentValue = await stateValues[variableName];
 
         if (currentValue) {
@@ -1565,15 +1669,25 @@ export async function preprocessMathInverseDefinition({
                 vectorComponentsNotAffected.push(ind);
             } else {
                 valueAst[ind] = value;
+                carried.delete(ind);
             }
         }
         desiredValue = me.fromAst(valueAst);
         workspace[workspaceKey] = valueAst;
+        let carriedEntries = carriedEntriesByWorkspace.get(workspace);
+        if (!carriedEntries) {
+            carriedEntries = {};
+            carriedEntriesByWorkspace.set(workspace, carriedEntries);
+        }
+        carriedEntries[workspaceKey] = carried;
 
         if (foundNotAffected) {
             return {
                 desiredValue,
                 vectorComponentsNotAffected,
+                entriesCarried: vectorComponentsNotAffected.filter((ind) =>
+                    carried.has(ind),
+                ),
             };
         } else {
             return { desiredValue };

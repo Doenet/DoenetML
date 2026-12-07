@@ -1860,7 +1860,7 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<m>x + y</m>+"`);
     });
     // The `<tabular>` output asserted below was checked against PreTeXt's own
-    // RelaxNG schema (`.github/skills/pretext-authoring/docs/references/
+    // RelaxNG schema (`.claude/skills/pretext-authoring/docs/references/
     // pretext.rng`), wrapped in a `<paragraphs>` so the fragment had a legal
     // place to sit: every snapshot in this group validates. There is no
     // RelaxNG validator among this package's dependencies, so the check is a

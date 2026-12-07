@@ -1,5 +1,5 @@
 import BlockScoredComponent from "./abstract/BlockScoredComponent";
-import { enumerateCombinations } from "@doenet/utils";
+import { combinationAtIndex, permutationAtIndex } from "@doenet/utils";
 import { setUpVariantSeedAndRng } from "../utils/variants";
 import { codedDiagnostic } from "../utils/diagnostics";
 import {
@@ -430,28 +430,6 @@ function shufflesOrder(serializedComponent) {
     return primitive === undefined ? true : Boolean(primitive.value);
 }
 
-/**
- * The `index`-th permutation of `values`, counting from 1, computed directly
- * from the index rather than by enumerating every permutation before it:
- * there are n! of them, and a parsons shuffles by default.
- */
-function permutationAtIndex(values, index) {
-    const remaining = [...values];
-    const factorials = [1];
-    for (let i = 1; i <= remaining.length; i++) {
-        factorials[i] = factorials[i - 1] * i;
-    }
-
-    const permutation = [];
-    let k = index - 1;
-    for (let n = remaining.length; n > 0; n--) {
-        const pick = Math.floor(k / factorials[n - 1]);
-        k -= pick * factorials[n - 1];
-        permutation.push(remaining.splice(pick, 1)[0]);
-    }
-    return permutation;
-}
-
 export default class Parsons extends BlockScoredComponent {
     constructor(args) {
         super(args);
@@ -789,7 +767,7 @@ export default class Parsons extends BlockScoredComponent {
                     diagnostics.push(
                         codedDiagnostic({
                             type: "warning",
-                            code: "doenet-w0225",
+                            code: "doenet-w0227",
                         }),
                     );
                 }
@@ -812,13 +790,18 @@ export default class Parsons extends BlockScoredComponent {
                 blockChildren: {
                     dependencyType: "child",
                     childGroups: ["blocks"],
-                    variableNames: ["isDistractor"],
+                    variableNames: ["isDistractor", "hidden"],
                 },
             }),
             definition({ dependencyValues }) {
                 const numBlocks = dependencyValues.blockChildren.length;
                 const numDistractors = dependencyValues.blockChildren.filter(
                     (block) => block.stateValues.isDistractor,
+                ).length;
+                const numCorrectShown = dependencyValues.blockChildren.filter(
+                    (block) =>
+                        !block.stateValues.isDistractor &&
+                        !block.stateValues.hidden,
                 ).length;
 
                 const diagnostics = [];
@@ -827,6 +810,19 @@ export default class Parsons extends BlockScoredComponent {
                         codedDiagnostic({
                             type: "warning",
                             code: "doenet-w0226",
+                        }),
+                    );
+                } else if (
+                    numBlocks > numDistractors &&
+                    numCorrectShown === 0
+                ) {
+                    // A hidden block is not expected in the solution, so with
+                    // every correct block hidden an empty solution earns full
+                    // credit. Grading is unchanged; the author is told.
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0253",
                         }),
                     );
                 }
@@ -918,15 +914,15 @@ export default class Parsons extends BlockScoredComponent {
             },
         };
 
-        // The answer-key warnings (no blocks, all distractors, a distractor
-        // that reads like a correct block, a broken `dependsOn`, an
-        // indentation out of range, a `matchPartial` that does nothing)
-        // come from variables the renderer has no use for and must not see:
-        // how many blocks are distractors, and which read alike, is part of
-        // the key. A renderer-facing variable is evaluated as soon as the
-        // document loads, so this one flag, which depends on them, makes
-        // their warnings reach the author at once rather than on the first
-        // submission, and tells the renderer nothing.
+        // The answer-key warnings (no blocks, all distractors, every correct
+        // block hidden, a distractor that reads like a correct block, a
+        // broken `dependsOn`, an indentation out of range, a `matchPartial`
+        // that does nothing) come from variables the renderer has no use for
+        // and must not see: how many blocks are distractors, and which read
+        // alike, is part of the key. A renderer-facing variable is evaluated
+        // as soon as the document loads, so this one flag, which depends on
+        // them, makes their warnings reach the author at once rather than on
+        // the first submission, and tells the renderer nothing.
         stateVariableDefinitions.answerKeyChecked = {
             forRenderer: true,
             returnDependencies: () => ({
@@ -1823,10 +1819,10 @@ export default class Parsons extends BlockScoredComponent {
         // `<parsons>` counts the submission against the section-wide attempts.
         usesContainerAttempt = false,
     }) {
-        // A grader reading the submission sees the blocks' text, not the
-        // indices the shuffled pile happened to give them.
-        // With indentation, each line is indented 4 spaces per level, so it
-        // reads as the code the reader built.
+        // A grader reading the submission sees the blocks' text, not their
+        // authored indices, which mean nothing without the source. With
+        // indentation, each line is indented 4 spaces per level, so it reads
+        // as the code the reader built.
         const blockTexts = await this.stateValues.blockTexts;
         const solutionLevels = await this.stateValues.solutionLevels;
 
@@ -1996,19 +1992,29 @@ export default class Parsons extends BlockScoredComponent {
         const numbersOfOptions = [...numVariantsByDescendant];
         numbersOfOptions.push(numberOfPermutations);
 
-        const indicesForEachOption = enumerateCombinations({
+        // Worked out directly from the index, as `<choiceInput>` does: a
+        // document can have millions of unique variants, and enumerating
+        // every combination up to this one allocates for each of them.
+        const combination = combinationAtIndex({
             numberOfOptionsByIndex: numbersOfOptions,
-            maxNumber: variantIndex,
-        })[variantIndex - 1].map((x) => x + 1);
+            index: variantIndex - 1,
+        });
+        if (combination === undefined) {
+            return { success: false };
+        }
+        const indicesForEachOption = combination.map((x) => x + 1);
 
         const permutationsIndex = indicesForEachOption.pop();
 
         const indicesForEachDescendant = indicesForEachOption;
 
-        const permutedIndices = permutationAtIndex(
-            [...Array(numBlocks).keys()].map((x) => x + 1),
-            permutationsIndex,
-        );
+        const permutedIndices = permutationAtIndex({
+            values: [...Array(numBlocks).keys()].map((x) => x + 1),
+            index: permutationsIndex - 1,
+        });
+        if (permutedIndices === undefined) {
+            return { success: false };
+        }
 
         // for each descendant, get unique variant corresponding
         // to the selected variant number and include that as a subvariant

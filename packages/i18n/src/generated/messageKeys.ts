@@ -61,6 +61,8 @@ export type MessageKey =
     | "parsons-outdent"
     | "parsons-solution-block-controls"
     | "parsons-unused-block-controls"
+    | "parsons-scrolling-block"
+    | "parsons-scrolling-statement"
     | "parsons-modifier-option"
     | "parsons-modifier-alt"
     | "parsons-block-instructions"
@@ -482,6 +484,7 @@ export type MessageKey =
     | "parsons-identical-lines-cap"
     | "parsons-indent-ignored"
     | "parsons-indent-out-of-range"
+    | "parsons-all-correct-blocks-hidden"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
     | "math-input-invalid-function-names"
@@ -552,6 +555,7 @@ export type MessageKey =
     | "list-math-tuples-in-graph"
     | "input-written-where-not-shown"
     | "list-in-brackets-empty"
+    | "interval-endpoints-too-many"
     | "list-text-entry-holds-comma"
     | "math-input-entered-list"
     | "list-reference-joins-entry"
@@ -855,6 +859,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-outdent",
     "parsons-solution-block-controls",
     "parsons-unused-block-controls",
+    "parsons-scrolling-block",
+    "parsons-scrolling-statement",
     "parsons-modifier-option",
     "parsons-modifier-alt",
     "parsons-block-instructions",
@@ -1276,6 +1282,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-identical-lines-cap",
     "parsons-indent-ignored",
     "parsons-indent-out-of-range",
+    "parsons-all-correct-blocks-hidden",
     "attribute-invalid-values",
     "attribute-must-be-references",
     "math-input-invalid-function-names",
@@ -1346,6 +1353,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "list-math-tuples-in-graph",
     "input-written-where-not-shown",
     "list-in-brackets-empty",
+    "interval-endpoints-too-many",
     "list-text-entry-holds-comma",
     "math-input-entered-list",
     "list-reference-joins-entry",

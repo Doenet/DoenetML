@@ -181,7 +181,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <booleanInput name="b"/>
 <conditionalContent name="noElse"><case condition="$b"><math>x</math></case></conditionalContent>
 <conditionalContent name="two"><case condition="$b"><math>a</math><math>b</math></case><else><math>c</math></else></conditionalContent>
-<conditionalContent name="mixed"><case condition="$b"><math>1</math></case><else><number>2</number></else></conditionalContent>
+<conditionalContent name="mixed"><case condition="$b"><math>1</math></case><else><text>2</text></else></conditionalContent>
 <conditionalContent name="unrelated"><case condition="$b"><point>(1,2)</point></case><else><text>no</text></else></conditionalContent>
 <conditionalContent name="one"><case condition="$b"><number>1</number></case><else><number>2</number></else></conditionalContent>
 <p name="p1"><math extend="$noElse"/></p>
@@ -205,7 +205,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 type: "error",
                 line: 10,
                 message:
-                    "A `<math>` can be made from `$mixed` only when what it holds is always of one type, and it can hold `<math>`, `<number>`. To read what it holds as one value, write `<math>$mixed</math>`.",
+                    "A `<math>` can be made from `$mixed` only when what it holds is always of one type, and it can hold `<math>`, `<text>`. To read what it holds as one value, write `<math>$mixed</math>`.",
             },
             {
                 code: "doenet-e0065",
@@ -219,7 +219,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 type: "error",
                 line: 14,
                 message:
-                    "A `<math>` can be made from `$mixed` only when what it holds is always of one type, and it can hold `<math>`, `<number>`. To read what it holds as one value, write `<math>$mixed</math>`.",
+                    "A `<math>` can be made from `$mixed` only when what it holds is always of one type, and it can hold `<math>`, `<text>`. To read what it holds as one value, write `<math>$mixed</math>`.",
             },
             {
                 code: "doenet-i0055",
@@ -295,7 +295,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <select name="s1"><option><math>x</math></option></select>
 <select name="s2" numToSelect="2"><option><math>x</math></option><option><math>y</math></option></select>
 <select name="s3" numToSelect="$n"><option><math>x</math></option></select>
-<select name="s4"><option><math>x</math></option><option><number>1</number></option></select>
+<select name="s4"><option><math>x</math></option><option><text>1</text></option></select>
 <selectFromSequence name="sfs" from="5" to="5"/>
 <selectFromSequence name="sfs2" from="1" to="9" numToSelect="2"/>
 <p name="p1"><math name="m1" extend="$s1"/></p>
@@ -341,7 +341,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 type: "error",
                 line: 12,
                 message:
-                    "A `<math>` can be made from `$s4` only when what it holds is always of one type, and it can hold `<math>`, `<number>`. To read what it holds as one value, write `<math>$s4</math>`.",
+                    "A `<math>` can be made from `$s4` only when what it holds is always of one type, and it can hold `<math>`, `<text>`. To read what it holds as one value, write `<math>$s4</math>`.",
             },
             {
                 code: "doenet-e0064",
@@ -669,16 +669,19 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><numberList extend="$g"/></p>
 <p name="p3"><integer extend="$cc"/></p>
 `);
-        // An `<integer>` is a `<number>`, so both hold numbers only. As an
-        // `<integer>`, a `<number>` is a different type.
-        expect(await d.texts(["p1", "p2"])).eqls({ p1: "0.5", p2: "3, 0.5" });
-        expect(await d.replacedBy("p3")).eqls(["_error"]);
-        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-            ["doenet-e0066", 7],
-        ]);
+        // An `<integer>` is a `<number>`, so both hold numbers only.
+        // Integer, number and math are one type (D44 decision 3, #2781
+        // decision 2), so an `<integer>` is made from either, as from one
+        // `<number>`: rounded.
+        expect(await d.texts(["p1", "p2", "p3"])).eqls({
+            p1: "0.5",
+            p2: "3, 0.5",
+            p3: "1",
+        });
+        expect(d.newDiagnostics()).eqls([]);
 
         await d.setBoolean("b", true);
-        expect(await d.texts(["p1"])).eqls({ p1: "3" });
+        expect(await d.texts(["p1", "p3"])).eqls({ p1: "3", p3: "3" });
     });
 
     it("a tag made from a name in the cases follows the case when one type already is the tag written", async () => {
@@ -927,10 +930,18 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><math extend="$s2.gt"/></p>
 <p name="p3"><math extend="$cc"/></p>
 `);
+        // A group of one math in one option and of two in another, or of a
+        // math and of a text, declare `go` with different types: the bare
+        // form's error, `doenet-e0094` (#2781 decision 1), not among the
+        // codes this file reads, at each tag and at the bare `$s1.go`
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-            ["doenet-e0064", 5],
-            ["doenet-e0066", 6],
             ["doenet-e0064", 7],
+        ]);
+        expect(d.errors()).eqls([
+            "doenet-e0094",
+            "doenet-e0094",
+            "doenet-e0094",
+            "doenet-e0064",
         ]);
     });
 
@@ -1004,15 +1015,15 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><mathList extend="$s.go"/></p>
 <p name="p3"><math extend="$t.go"/></p>
 `);
-        // a list tag has the bare form's error, `doenet-e0094` (D74 item 4,
-        // #2731 item 12), not among the codes this file reads. A `<math>`
-        // and a `<number>` of one name are two types; only collections of
-        // them are one ("a collection of T", #2731 item 14)
-        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-            ["doenet-e0066", 4],
-        ]);
-        expect(d.errors()).eqls(["doenet-e0066", "doenet-e0094"]);
-        expect(await d.texts(["p3"])).eqls({ p3: "2" });
+        // A `<math>` and a `<number>` of one name are one type, as
+        // collections of them are (D44 decision 3, #2781 decision 2)
+        expect(d.newDiagnostics()).eqls([]);
+        expect(d.errors()).eqls([]);
+        expect(await d.texts(["p1", "p2", "p3"])).eqls({
+            p1: "1",
+            p2: "1",
+            p3: "2",
+        });
     });
 
     it("a list tag made from an index into a repeat holds what an iteration holds", async () => {
@@ -1074,9 +1085,10 @@ describe("A reference written as a tag of a composite is decided when the docume
 <select name="s"><option><group name="go"><math>1</math></group></option><option copy="$o"/></select>
 <p name="p1"><math extend="$s.go"/></p>
 `);
-        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-            ["doenet-e0064", 4],
-        ]);
+        // a group of one math and a group of two declare `go` with
+        // different types: the bare form's error (#2781 decision 1)
+        expect(d.newDiagnostics()).eqls([]);
+        expect(d.errors()).eqls(["doenet-e0094"]);
     });
 });
 

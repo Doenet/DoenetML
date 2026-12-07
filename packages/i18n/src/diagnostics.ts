@@ -326,8 +326,9 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0222": "angle-not-a-number",
     "doenet-w0223": "update-value-list-not-set",
     "doenet-w0224": "reference-name-item-type-unreadable",
-    "doenet-w0225": "parsons-no-blocks",
+    "doenet-w0225": "interval-endpoints-too-many",
     "doenet-w0226": "parsons-all-distractors",
+    "doenet-w0227": "parsons-no-blocks",
     "doenet-w0232": "parsons-distractor-reads-like-correct-block",
     "doenet-w0233": "parsons-match-partial-no-effect",
     "doenet-w0234": "parsons-dependency-unconstrained",
@@ -336,6 +337,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0237": "parsons-identical-lines-cap",
     "doenet-w0238": "parsons-indent-ignored",
     "doenet-w0239": "parsons-indent-out-of-range",
+    "doenet-w0253": "parsons-all-correct-blocks-hidden",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

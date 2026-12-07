@@ -161,11 +161,13 @@ export default class Polyline extends GraphicalComponent {
             createComponentOfType: "number",
             createStateVariable: "minShrink",
             defaultValue: 0.1,
-            description: "Minimum scaling factor allowed when dilating.",
+            description:
+                "Minimum distance from the dragged vertex to the rotation center when a drag dilates the polyline (a distance, not a scaling factor).",
         };
 
         attributes.allowReflection = {
-            description: "Whether the polyline can be reflected under drag.",
+            description:
+                "Whether the polyline can be reflected by the reflect action (`reflectPolyline`, or `reflectPolygon` on a polygon). Drags don't check it: a drag of a polyline that is `rigid` or has `preserveSimilarity` never reflects it.",
             createComponentOfType: "boolean",
             createStateVariable: "allowReflection",
             defaultValue: true,
@@ -2295,6 +2297,321 @@ export default class Polyline extends GraphicalComponent {
             actionId,
             sourceInformation,
             skipRendererUpdate,
+            // A follow-up whose writes disagree (vertices that read one value
+            // in different ways) can't make the move rigid, so the polyline
+            // keeps what the drag's writes gave (#2781 decision 5).
+            cancelIfWritesDisagree: true,
+        });
+    }
+
+    /** The vertices now, as numbers (copied: the array is updated in place). */
+    async _numericalVerticesNow() {
+        return (await this.stateValues.numericalVertices).map((v) => [...v]);
+    }
+
+    /**
+     * Where the drag just made asked the vertices to be, before their
+     * constraints (`desiredUnconstrainedVertices`), or `null`.
+     */
+    async _askedVertices() {
+        const desired = await this.stateValues.desiredUnconstrainedVertices;
+        const numVertices = await this.stateValues.numVertices;
+        if (!Array.isArray(desired) || desired.length !== numVertices) {
+            return null;
+        }
+        const asked = desired.map((vertex) =>
+            vertex.map((x) => (x ? evaluateToNumber(x) : NaN)),
+        );
+        return allFinite(asked) ? asked : null;
+    }
+
+    /**
+     * What a drag of a polyline with `preserveSimilarity` (which `rigid`
+     * turns on) is checked against (`_keepSimilar`): its vertices before the
+     * drag, the moves its attributes allow, and the drag asked for.
+     * `draggedVertex` is the vertex a one-vertex drag moves (a turn or a
+     * scale), `askedTranslation` whether the drag asked for a translation.
+     */
+    async _similarDragContext({ draggedVertex = null, askedTranslation }) {
+        // copied: the array the state variable gives is updated in place
+        const originalVertices = (await this.stateValues.numericalVertices).map(
+            (v) => [...v],
+        );
+        return {
+            originalVertices,
+            draggedVertex,
+            askedTranslation,
+            allowTranslation: await this.stateValues.allowTranslation,
+            allowRotation: await this.stateValues.allowRotation,
+            allowDilation: await this.stateValues.allowDilation,
+            minShrink: await this.stateValues.minShrink,
+            centers: await this._turnCenters(originalVertices),
+        };
+    }
+
+    /**
+     * The points a turn or scale of the polyline may be about, the chosen
+     * one (`rotateAround`, `rotationVertex`, `rotationCenter`) first: also
+     * the centroids the rigid inverse of `vertices` may turn about (of the
+     * vertices before their constraints, and the one kept from before a
+     * shift by a constraint, `rotationReferenceMapping`).
+     */
+    async _turnCenters(originalVertices) {
+        const centers = [];
+        const rotateAround = await this.stateValues.rotateAround;
+        if (rotateAround === "vertex") {
+            const rotationVertex = await this.stateValues.rotationVertex;
+            centers.push(originalVertices[rotationVertex - 1]);
+            const unconstrained = (
+                await this.stateValues.unconstrainedVertices
+            )[rotationVertex - 1];
+            centers.push(unconstrained?.map(evaluateToNumber));
+        } else if (rotateAround === "point") {
+            const rotationCenter =
+                await this.stateValues.rotationCenterPrescribed;
+            if (
+                rotationCenter &&
+                ["vector", "tuple"].includes(rotationCenter.tree[0]) &&
+                rotationCenter.tree.length === 3
+            ) {
+                centers.push(
+                    [0, 1].map((i) =>
+                        rotationCenter.get_component(i).evaluate_to_constant(),
+                    ),
+                );
+            }
+        }
+        centers.push(
+            [0, 1].map(
+                (dim) =>
+                    originalVertices.reduce((sum, v) => sum + v[dim], 0) /
+                    originalVertices.length,
+            ),
+        );
+        centers.push(await this.stateValues.numericalCentroidUnconstrained);
+        const mapping = await this.stateValues.rotationReferenceMapping;
+        if (Array.isArray(mapping?.[1])) {
+            centers.push(mapping[1]);
+        }
+        return centers.filter(
+            (c) =>
+                Array.isArray(c) && c.length === 2 && c.every(Number.isFinite),
+        );
+    }
+
+    /**
+     * After a drag of a polyline with `preserveSimilarity` (which `rigid`
+     * turns on, with `allowDilation` off), make sure it ended in a move its
+     * attributes allow, measured from its vertices before and after the drag
+     * (`allowedSimilarMove`): a translation only with `allowTranslation`, a
+     * turn only with `allowRotation`, a uniform scale only with
+     * `allowDilation` and not past `minShrink`, a turn or scale only about
+     * the chosen center unless it may also translate, and never a flip (the
+     * reflect action, which flips, doesn't come here). `rigid` means it never
+     * ends a drag deformed (INT-4, #2781 decision 5).
+     *
+     * If the drag ended in a move that isn't allowed (its constraints moved
+     * some vertices differently, or its writes disagreed), try the allowed
+     * moves its constrained vertices landed on, in `verticesSeen` (the
+     * vertices after the drag's update and after the follow-up), nearest to
+     * what the drag asked for (`askedVertices`) first. For a drag that asked
+     * for a translation: each vertex's displacement applied to every vertex
+     * (a grid vertex and one on a grid offset by a third move together by a
+     * whole step, say). For a drag of one vertex (a turn or a scale): the turn
+     * and scale about the chosen center that takes the vertex where it
+     * landed, kept to what the attributes allow. The first under which every
+     * vertex lands where it was moved (its constraints accept it) is kept.
+     *
+     * Otherwise the drag is refused: its writes are undone (`tentative`, from
+     * `beginTentativeWrites`), so what the vertices read is as it was, in the
+     * form it was written (`1/3` stays `1/3`), and no trigger fires.
+     */
+    async _keepSimilar({
+        context,
+        verticesSeen,
+        askedVertices,
+        tentative,
+        transient,
+        actionId,
+        sourceInformation,
+    }) {
+        const { originalVertices } = context;
+        if (
+            allowedSimilarMove(
+                context,
+                await this.stateValues.numericalVertices,
+            )
+        ) {
+            return;
+        }
+
+        const is2D = originalVertices.every((v) => v.length === 2);
+        if (tentative && is2D && originalVertices.length > 0) {
+            const candidates = [];
+            const addCandidate = (z, t) => {
+                const targets = originalVertices.map((v) =>
+                    applySimilarity(z, t, v),
+                );
+                if (
+                    allFinite(targets) &&
+                    allowedSimilarMove(context, targets) &&
+                    !(askedVertices && sameVertices(targets, askedVertices)) &&
+                    !candidates.some((c) => sameVertices(c, targets))
+                ) {
+                    candidates.push(targets);
+                }
+            };
+            const center = context.centers[0];
+            for (const vertices of verticesSeen) {
+                for (const [ind, vertex] of vertices.entries()) {
+                    const before = originalVertices[ind];
+                    if (!vertex.every(Number.isFinite)) {
+                        continue;
+                    }
+                    if (context.askedTranslation) {
+                        addCandidate(
+                            [1, 0],
+                            vertex.map((v, dim) => v - before[dim]),
+                        );
+                    } else if (context.draggedVertex !== null && center) {
+                        // the turn and scale about the center taking this
+                        // vertex where it landed
+                        const from = [
+                            before[0] - center[0],
+                            before[1] - center[1],
+                        ];
+                        const to = [
+                            vertex[0] - center[0],
+                            vertex[1] - center[1],
+                        ];
+                        const fromSquared = from[0] ** 2 + from[1] ** 2;
+                        if (!(fromSquared > 0)) {
+                            continue;
+                        }
+                        let z = [
+                            (to[0] * from[0] + to[1] * from[1]) / fromSquared,
+                            (to[1] * from[0] - to[0] * from[1]) / fromSquared,
+                        ];
+                        if (!context.allowDilation) {
+                            const size = Math.hypot(...z);
+                            if (!(size > 0)) {
+                                continue;
+                            }
+                            z = [z[0] / size, z[1] / size];
+                        }
+                        if (!context.allowRotation) {
+                            if (!(z[0] > 0)) {
+                                continue;
+                            }
+                            z = [z[0], 0];
+                        }
+                        // a scale not past `minShrink`
+                        const draggedFrom =
+                            context.originalVertices[context.draggedVertex];
+                        const draggedDistance = Math.hypot(
+                            draggedFrom[0] - center[0],
+                            draggedFrom[1] - center[1],
+                        );
+                        const scale = Math.hypot(...z);
+                        if (
+                            context.allowDilation &&
+                            scale < 1 &&
+                            scale * draggedDistance < context.minShrink &&
+                            scale > 0
+                        ) {
+                            const factor =
+                                Math.min(
+                                    1,
+                                    context.minShrink / draggedDistance,
+                                ) / scale;
+                            z = [z[0] * factor, z[1] * factor];
+                        }
+                        addCandidate(z, [
+                            center[0] - (z[0] * center[0] - z[1] * center[1]),
+                            center[1] - (z[1] * center[0] + z[0] * center[1]),
+                        ]);
+                    }
+                }
+            }
+            const reference = askedVertices ?? verticesSeen[0];
+            const farFromAsked = (targets) =>
+                targets.reduce(
+                    (sum, v, ind) =>
+                        sum +
+                        (v[0] - reference[ind][0]) ** 2 +
+                        (v[1] - reference[ind][1]) ** 2,
+                    0,
+                );
+            candidates.sort((c1, c2) => farFromAsked(c1) - farFromAsked(c2));
+
+            for (const targets of candidates) {
+                await this.coreFunctions.undoTentativeWrites({ tentative });
+                const vertexComponents = {};
+                for (const [ind, vertex] of targets.entries()) {
+                    for (const [dim, v] of vertex.entries()) {
+                        vertexComponents[`${ind},${dim}`] = me.fromAst(v);
+                    }
+                }
+                await this.coreFunctions.performUpdate({
+                    updateInstructions: [
+                        {
+                            updateType: "updateValue",
+                            componentIdx: this.componentIdx,
+                            // as the follow-up writes (past the inverse of
+                            // `vertices`, which would turn or translate)
+                            stateVariable: "unconstrainedVertices",
+                            value: vertexComponents,
+                        },
+                    ],
+                    transient,
+                    actionId,
+                    sourceInformation,
+                    skipRendererUpdate: true,
+                });
+                if (
+                    sameVertices(
+                        await this.stateValues.numericalVertices,
+                        targets,
+                    )
+                ) {
+                    return;
+                }
+            }
+        }
+
+        if (tentative) {
+            // Undo the drag's writes: the values the vertices read keep the
+            // form they were written in (`1/3` stays `1/3`).
+            await this.coreFunctions.endTentativeWrites({
+                tentative,
+                undo: true,
+            });
+            return;
+        }
+
+        // Writes were already tentative (`beginTentativeWrites`), so write
+        // the vertices back.
+        const vertexComponents = {};
+        for (const [ind, vertex] of originalVertices.entries()) {
+            for (const [dim, v] of vertex.entries()) {
+                vertexComponents[`${ind},${dim}`] = me.fromAst(v);
+            }
+        }
+        await this.coreFunctions.performUpdate({
+            updateInstructions: [
+                {
+                    updateType: "updateValue",
+                    componentIdx: this.componentIdx,
+                    // past the rigid inverse of `vertices`, which would move the
+                    // deformed shape rather than restore it
+                    stateVariable: "unconstrainedVertices",
+                    value: vertexComponents,
+                },
+            ],
+            transient,
+            actionId,
+            sourceInformation,
+            skipRendererUpdate: true,
         });
     }
 
@@ -2371,22 +2688,75 @@ export default class Polyline extends GraphicalComponent {
             };
         }
 
-        await this.coreFunctions.performUpdate(performUpdateArgs);
+        // A drag of a polyline with `preserveSimilarity` (`rigid` included)
+        // that would end in a move its attributes don't allow moves it by
+        // one they allow that its constraints accept, or is undone.
+        const preserveSimilarity = await this.stateValues.preserveSimilarity;
+        const context = preserveSimilarity
+            ? await this._similarDragContext({ askedTranslation: true })
+            : null;
+        const tentative = preserveSimilarity
+            ? this.coreFunctions.beginTentativeWrites()
+            : null;
+        try {
+            const updateResult =
+                await this.coreFunctions.performUpdate(performUpdateArgs);
+            const verticesSeen = preserveSimilarity
+                ? [await this._numericalVerticesNow()]
+                : null;
+            const askedVertices = preserveSimilarity
+                ? await this._askedVertices()
+                : null;
 
-        // Attempt to preserve rigid translation when constraints alter
-        // a subset of vertices during a center move.
-        // E.g., if moving center causes some vertices to snap to a grid,
-        // we adjust other vertices to maintain the translation offset.
-        let reconciliationResult =
-            await this._attemptConstrainedRigidTranslationReconciliation({
-                transient,
-                actionId,
-                sourceInformation,
-                skipRendererUpdate,
-            });
+            // Attempt to preserve rigid translation when constraints alter
+            // a subset of vertices during a center move.
+            // E.g., if moving center causes some vertices to snap to a grid,
+            // we adjust other vertices to maintain the translation offset.
+            // (Not for a shape that may not translate.)
+            let reconciliationResult = null;
+            if (!preserveSimilarity || context.allowTranslation) {
+                reconciliationResult =
+                    await this._attemptConstrainedRigidTranslationReconciliation(
+                        {
+                            transient,
+                            actionId,
+                            sourceInformation,
+                            skipRendererUpdate:
+                                preserveSimilarity || skipRendererUpdate,
+                        },
+                    );
+            }
 
-        if (reconciliationResult !== null) {
-            return reconciliationResult;
+            // A polyline with `preserveSimilarity` ends a drag only in a move
+            // its attributes allow (#2781 decision 5): checked after every
+            // drag of one whose vertices are numbers, and after any drag whose
+            // writes disagreed or whose follow-up was cancelled.
+            if (
+                preserveSimilarity &&
+                (updateResult?.writesDisagreed ||
+                    reconciliationResult?.cancelled ||
+                    allFinite(context.originalVertices))
+            ) {
+                verticesSeen.push(await this._numericalVerticesNow());
+                await this._keepSimilar({
+                    context,
+                    verticesSeen,
+                    askedVertices,
+                    tentative,
+                    transient,
+                    actionId,
+                    sourceInformation,
+                });
+            } else if (reconciliationResult !== null && !preserveSimilarity) {
+                return reconciliationResult;
+            }
+        } finally {
+            if (tentative) {
+                await this.coreFunctions.endTentativeWrites({
+                    tentative,
+                    undo: false,
+                });
+            }
         }
 
         return await this.coreFunctions.updateRenderers({
@@ -2424,72 +2794,140 @@ export default class Polyline extends GraphicalComponent {
             vertexComponents[ind + ",1"] = me.fromAst(pointCoords[ind][1]);
         }
 
-        // Note: we set skipRendererUpdate to true
-        // so that we can make further adjustments before the renderers are updated
-        if (transient) {
-            await this.coreFunctions.performUpdate({
-                updateInstructions: [
-                    {
-                        updateType: "updateValue",
-                        componentIdx: this.componentIdx,
-                        stateVariable: "vertices",
-                        value: vertexComponents,
-                        sourceDetails,
-                    },
-                ],
-                transient,
-                actionId,
-                sourceInformation,
-                skipRendererUpdate: true,
+        // A drag of a polyline with `preserveSimilarity` (`rigid` included)
+        // that would end in a move its attributes don't allow moves it by
+        // one they allow that its constraints accept, or is undone.
+        const preserveSimilarity = await this.stateValues.preserveSimilarity;
+        let context = null;
+        if (preserveSimilarity) {
+            // one vertex dragged turns or scales the shape, unless it may do
+            // neither: then, as several vertices dragged, it translates
+            const draggedVertex =
+                numVerticesMoved === 1
+                    ? Number(Object.keys(pointCoords)[0])
+                    : null;
+            context = await this._similarDragContext({
+                draggedVertex,
+                askedTranslation: false,
             });
-        } else {
-            await this.coreFunctions.performUpdate({
-                updateInstructions: [
-                    {
-                        updateType: "updateValue",
-                        componentIdx: this.componentIdx,
-                        stateVariable: "vertices",
-                        value: vertexComponents,
-                        sourceDetails,
-                    },
-                ],
-                actionId,
-                sourceInformation,
-                skipRendererUpdate: true,
-                event: {
-                    verb: "interacted",
-                    object: {
-                        componentIdx: this.componentIdx,
-                        componentType: this.componentType,
-                    },
-                    result: {
-                        pointCoordinates: pointCoords,
-                    },
-                },
-            });
+            context.askedTranslation =
+                numVerticesMoved > 1 ||
+                !(context.allowRotation || context.allowDilation);
         }
-
-        // we will attempt to preserve the relationship among all the vertices
-        // so that we have a rigid translation
-        // when the whole polyline is moved or preserveSimilarity is true.
-        // This procedure may preserve the rigid/similarity transformation
-        // even if a subset of the vertices are constrained.
-        // Note: If desiredUnconstrainedVertices has null components,
-        // then the original update was not successful.
-        if (
-            numVerticesMoved > 1 ||
-            (await this.stateValues.preserveSimilarity)
-        ) {
-            let reconciliationResult =
-                await this._attemptConstrainedRigidTranslationReconciliation({
+        const tentative = preserveSimilarity
+            ? this.coreFunctions.beginTentativeWrites()
+            : null;
+        try {
+            // Note: we set skipRendererUpdate to true
+            // so that we can make further adjustments before the renderers are updated
+            let updateResult;
+            if (transient) {
+                updateResult = await this.coreFunctions.performUpdate({
+                    updateInstructions: [
+                        {
+                            updateType: "updateValue",
+                            componentIdx: this.componentIdx,
+                            stateVariable: "vertices",
+                            value: vertexComponents,
+                            sourceDetails,
+                        },
+                    ],
                     transient,
                     actionId,
                     sourceInformation,
-                    skipRendererUpdate,
+                    skipRendererUpdate: true,
                 });
+            } else {
+                updateResult = await this.coreFunctions.performUpdate({
+                    updateInstructions: [
+                        {
+                            updateType: "updateValue",
+                            componentIdx: this.componentIdx,
+                            stateVariable: "vertices",
+                            value: vertexComponents,
+                            sourceDetails,
+                        },
+                    ],
+                    actionId,
+                    sourceInformation,
+                    skipRendererUpdate: true,
+                    event: {
+                        verb: "interacted",
+                        object: {
+                            componentIdx: this.componentIdx,
+                            componentType: this.componentType,
+                        },
+                        result: {
+                            pointCoordinates: pointCoords,
+                        },
+                    },
+                });
+            }
 
-            if (reconciliationResult !== null) {
-                return reconciliationResult;
+            // we will attempt to preserve the relationship among all the vertices
+            // so that we have a rigid translation
+            // when the whole polyline is moved or preserveSimilarity is true.
+            // This procedure may preserve the rigid/similarity transformation
+            // even if a subset of the vertices are constrained.
+            // Note: If desiredUnconstrainedVertices has null components,
+            // then the original update was not successful.
+            const verticesSeen = preserveSimilarity
+                ? [await this._numericalVerticesNow()]
+                : null;
+            const askedVertices = preserveSimilarity
+                ? await this._askedVertices()
+                : null;
+            let reconciliationResult = null;
+            if (
+                (numVerticesMoved > 1 || preserveSimilarity) &&
+                // not for a shape that may not translate
+                !(preserveSimilarity && !context.allowTranslation)
+            ) {
+                reconciliationResult =
+                    await this._attemptConstrainedRigidTranslationReconciliation(
+                        {
+                            transient,
+                            actionId,
+                            sourceInformation,
+                            skipRendererUpdate:
+                                preserveSimilarity || skipRendererUpdate,
+                        },
+                    );
+
+                if (reconciliationResult !== null && !preserveSimilarity) {
+                    return reconciliationResult;
+                }
+            }
+
+            // A polyline with `preserveSimilarity` ends a drag only in a move
+            // its attributes allow (#2781 decision 5): checked after every
+            // drag of one whose vertices are numbers (a turn about a vertex
+            // included), and after any drag whose writes disagreed or whose
+            // follow-up was cancelled. A turn of a shape with a vertex that
+            // isn't a number keeps what it gives.
+            if (
+                preserveSimilarity &&
+                (updateResult?.writesDisagreed ||
+                    reconciliationResult?.cancelled ||
+                    allFinite(context.originalVertices))
+            ) {
+                verticesSeen.push(await this._numericalVerticesNow());
+                await this._keepSimilar({
+                    context,
+                    verticesSeen,
+                    askedVertices,
+                    tentative,
+                    transient,
+                    actionId,
+                    sourceInformation,
+                });
+            }
+        } finally {
+            if (tentative) {
+                await this.coreFunctions.endTentativeWrites({
+                    tentative,
+                    undo: false,
+                });
             }
         }
 
@@ -2642,4 +3080,166 @@ function calculateNumericalCentroid(vertices) {
     y /= numVertices;
 
     return [x, y];
+}
+
+/** Whether every coordinate of `vertices` (numbers) is finite. */
+function allFinite(vertices) {
+    return vertices.every((vertex) => vertex.every(Number.isFinite));
+}
+
+/** Whether two lists of vertices are equal, up to rounding. */
+function sameVertices(a, b) {
+    return (
+        a.length === b.length &&
+        a.every((vertex, i) => sameNumbers(vertex, b[i]))
+    );
+}
+
+/**
+ * The image of `point` (2D) under the similarity `x -> z x + t`, with `x`
+ * and `z` read as complex numbers: a turn and uniform scale (`z`) then a
+ * translation (`t`). It keeps orientation.
+ */
+function applySimilarity(z, t, point) {
+    return [
+        z[0] * point[0] - z[1] * point[1] + t[0],
+        z[1] * point[0] + z[0] * point[1] + t[1],
+    ];
+}
+
+/**
+ * Whether `vertices` are `context.originalVertices` (before a drag) moved
+ * as the polyline's attributes allow (`Polyline._keepSimilar`): by a
+ * similarity that keeps orientation (a turn and a uniform scale, `z`, then
+ * a translation), up to rounding, with a translation only if
+ * `allowTranslation` (else a turn or scale must keep one of `centers`
+ * fixed), a turn only if `allowRotation`, and a scale only if
+ * `allowDilation`, shrinking only while the dragged vertex (or, in a whole
+ * drag, the farthest) stays at least `minShrink` from the chosen center, as
+ * the inverse of `vertices` keeps it. Vertices not in 2D (no turn there) are
+ * checked for a translation alone.
+ */
+function allowedSimilarMove(context, vertices) {
+    const {
+        originalVertices,
+        allowTranslation,
+        allowRotation,
+        allowDilation,
+        minShrink,
+        centers,
+        draggedVertex,
+    } = context;
+    const n = originalVertices.length;
+    if (vertices.length !== n || !allFinite(vertices)) {
+        return false;
+    }
+    if (n === 0) {
+        return true;
+    }
+    if (!originalVertices.every((v) => v.length === 2)) {
+        const displacement = vertices[0].map(
+            (v, dim) => v - originalVertices[0][dim],
+        );
+        return (
+            (allowTranslation ||
+                displacement.every((d) => Math.abs(d) <= 1e-6)) &&
+            sameVertices(
+                vertices,
+                originalVertices.map((v) =>
+                    v.map((x, dim) => x + displacement[dim]),
+                ),
+            )
+        );
+    }
+
+    const mean = (points) =>
+        [0, 1].map((dim) => points.reduce((sum, p) => sum + p[dim], 0) / n);
+    const meanBefore = mean(originalVertices);
+    const meanAfter = mean(vertices);
+    const a = originalVertices.map((p) => [
+        p[0] - meanBefore[0],
+        p[1] - meanBefore[1],
+    ]);
+    const b = vertices.map((p) => [p[0] - meanAfter[0], p[1] - meanAfter[1]]);
+    const size = Math.max(
+        1,
+        ...a.map((p) => Math.hypot(...p)),
+        ...b.map((p) => Math.hypot(...p)),
+    );
+    const tol = 1e-6 * size;
+
+    // the turn and scale that best take `a` to `b`, keeping orientation
+    let z;
+    const aSquared = a.reduce((sum, p) => sum + p[0] ** 2 + p[1] ** 2, 0);
+    if (aSquared <= 1e-24) {
+        z = [1, 0];
+    } else {
+        z = [
+            a.reduce((sum, p, i) => sum + p[0] * b[i][0] + p[1] * b[i][1], 0) /
+                aSquared,
+            a.reduce((sum, p, i) => sum + p[0] * b[i][1] - p[1] * b[i][0], 0) /
+                aSquared,
+        ];
+    }
+    // a flip, or a change of shape, leaves some vertex off
+    for (let i = 0; i < n; i++) {
+        const image = applySimilarity(z, [0, 0], a[i]);
+        if (Math.hypot(image[0] - b[i][0], image[1] - b[i][1]) > tol) {
+            return false;
+        }
+    }
+
+    const scale = Math.hypot(...z);
+    const turned = Math.abs(z[1]) > 1e-6 * scale || z[0] < 0;
+    const scaled = Math.abs(scale - 1) > 1e-6;
+    if (turned && !allowRotation) {
+        return false;
+    }
+    if (scaled) {
+        if (!allowDilation) {
+            return false;
+        }
+        if (scale < 1 && centers.length > 0) {
+            const center = centers[0];
+            const distance = (p) =>
+                Math.hypot(p[0] - center[0], p[1] - center[1]);
+            const before =
+                draggedVertex !== null && originalVertices[draggedVertex]
+                    ? distance(originalVertices[draggedVertex])
+                    : Math.max(...originalVertices.map(distance));
+            if (scale * before < minShrink * (1 - 1e-6)) {
+                return false;
+            }
+        }
+    }
+    if (!allowTranslation) {
+        // `x -> c + z (x - c)` for one of the centers `c`
+        const fixesACenter = (turned || scaled ? centers : [meanBefore]).some(
+            (c) => {
+                const image = applySimilarity(
+                    z,
+                    [0, 0],
+                    [meanBefore[0] - c[0], meanBefore[1] - c[1]],
+                );
+                return (
+                    Math.hypot(
+                        c[0] + image[0] - meanAfter[0],
+                        c[1] + image[1] - meanAfter[1],
+                    ) <= tol
+                );
+            },
+        );
+        if (!fixesACenter) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** Whether two lists of numbers are equal, up to rounding. */
+function sameNumbers(a, b) {
+    return (
+        a.length === b.length &&
+        a.every((v, i) => Math.abs(v - b[i]) <= 1e-6 * Math.max(1, Math.abs(v)))
+    );
 }

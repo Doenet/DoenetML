@@ -54,7 +54,8 @@ export type GradeStateResult = {
          * The document's own `creditAchievedIfSubmit`, recomputed on load.
          * Read from the document, which weighs its answers, pretzels and
          * sections itself; not a sum of `answers`. Full credit for a document
-         * or aggregating section that weighs nothing, as in `creditAchieved`.
+         * that weighs nothing, as in `creditAchieved`; an aggregating section
+         * that weighs nothing carries no weight in it.
          */
         credit: number;
         /** The document's credit from the stored credit of its parts. */

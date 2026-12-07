@@ -61,6 +61,69 @@ function returnAggregateCreditDependencies(variableName) {
 }
 
 /**
+ * How an aggregating descendant enters the `scoredDescendants` of the
+ * container above it: as itself, carrying weight 0, or not at all.
+ *
+ * A container that aggregates scores but has nothing to weigh gets full
+ * credit, since nothing in it can be lost (see
+ * {@link aggregateCreditOverScoredDescendants}). That is the right answer
+ * for the container on its own, but averaged into its parent with its own
+ * `weight` it would be credit the reader never earned: a paragraph of prose
+ * that a `<cascade>` makes score itself would start the document off at full
+ * marks for that paragraph. So what the container carries upward is decided
+ * here, by what it holds:
+ *
+ * - no scored descendants at all (no answers anywhere inside): it is not a
+ *   scored part, and is left out, so it neither weighs in the parent's credit
+ *   nor is counted as one of the document's items;
+ * - scored descendants whose weights add up to nothing (every answer has
+ *   `weight="0"`): it stays a scored part, with weight 0, so a section-wide
+ *   check work whose other parts weigh nothing too can still ask it for its
+ *   equal-weighted credit;
+ * - otherwise: unchanged, with its own `weight`.
+ *
+ * Either way the container behaves exactly as though the author had written
+ * `weight="0"` on it: one with that attribute and nothing to weigh takes the
+ * same path, and one listed with weight 0 is indistinguishable from it to
+ * every reader of the list.
+ *
+ * The weights summed are those of its own `scoredDescendants`, which this
+ * same rule has already applied to, so a container holding only empty
+ * containers is itself empty.
+ *
+ * @param {object} descendant - a descendant whose `aggregateScores` is true,
+ *   with `scoredDescendants` and `weight` among its `stateValues`
+ * @returns {object|null} the entry to list, or `null` to leave it out
+ */
+function returnAggregatingScoredDescendant(descendant) {
+    const ownScoredDescendants = descendant.stateValues.scoredDescendants;
+
+    // Not a container whose contents can be inspected.
+    if (ownScoredDescendants === undefined) {
+        return descendant;
+    }
+
+    if (ownScoredDescendants.length === 0) {
+        return null;
+    }
+
+    const totalWeight = ownScoredDescendants.reduce(
+        (sum, scored) => sum + scored.stateValues.weight,
+        0,
+    );
+
+    // Negated so a `NaN` total takes the same branch a zero one does.
+    if (!(totalWeight > 0) && descendant.stateValues.weight !== 0) {
+        return {
+            ...descendant,
+            stateValues: { ...descendant.stateValues, weight: 0 },
+        };
+    }
+
+    return descendant;
+}
+
+/**
  * The weight-averaged credit over the scored descendants gathered by
  * `returnAggregateCreditDependencies(variableName)`.
  *
@@ -104,6 +167,11 @@ function aggregateCreditOverScoredDescendants(dependencyValues, variableName) {
  * right, and an ungraded answer is still an answer, so with no weight to tell
  * the descendants apart it weighs them equally. A zero-weight descendant among
  * weighted ones still contributes nothing, exactly as it does to the score.
+ * That includes a subsection whose answers all have `weight="0"`, which is
+ * listed with weight 0 (see {@link returnAggregatingScoredDescendant}): it
+ * behaves exactly as though the author had written `weight="0"` on it, so
+ * wrapping zero-weight answers in a section never changes what the button
+ * reports.
  *
  * Each descendant's credit arrives as `creditForCheckWork<index>`, carrying its
  * own `creditAchievedForCheckWork` when it has one — so a zero-weight
@@ -453,8 +521,13 @@ export function returnScoredSectionStateVariableDefinition() {
                 if (descendant.componentType === "setup") {
                     continue;
                 }
-                if (
-                    descendant.stateValues.aggregateScores ||
+                if (descendant.stateValues.aggregateScores) {
+                    const aggregated =
+                        returnAggregatingScoredDescendant(descendant);
+                    if (aggregated) {
+                        scoredDescendants.push(aggregated);
+                    }
+                } else if (
                     descendant.stateValues.scoredDescendants === undefined
                 ) {
                     scoredDescendants.push(descendant);
