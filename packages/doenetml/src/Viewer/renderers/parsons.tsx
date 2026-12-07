@@ -387,6 +387,16 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             ?.focus();
     }, [levelsKey]);
 
+    // A level change asked for while the problem stopped taking changes
+    // (disabled, fixed, or indentation turned off before the request
+    // arrived) is refused and changes no level, so the focus target it left
+    // would otherwise move focus on some later, unrelated level change.
+    useEffect(() => {
+        if (!interactive || !indentation) {
+            focusAfterIndentRef.current = null;
+        }
+    }, [interactive, indentation]);
+
     // A drag cannot outlive what it started in: end it when the blocks stop
     // being interactive or the dragged block is no longer shown.
     useEffect(() => {

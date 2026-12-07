@@ -135,7 +135,7 @@ Indentation belongs to a block, not to a position: if two valid orders need diff
 <p>Levels submitted: $p.submittedIndents</p>
 ```
 
-With `indentation`, the reader also indents each block in the solution, and full credit needs every block at its level as well as a correct order. `indent` is the level a block belongs at, counting from 0 (the default); levels are absolute, so a correct program shifted one level to the right is wrong. Every block arrives in the solution at level 0, whatever its `indent`, so the level a block arrives at gives nothing away; `indent` on a distractor is ignored.
+With `indentation`, the reader also indents each block in the solution, and full credit needs every block at its level as well as a correct order. `indent` is the level a block belongs at, counting from 0 (the default); levels are absolute, so a correct program shifted one level deeper is wrong. Every block arrives in the solution at level 0, whatever its `indent`, so the level a block arrives at gives nothing away; `indent` on a distractor is ignored.
 
 `maxIndent` is the deepest level a reader can move a block to. It defaults to one more than the deepest `indent` of a correct block, so readers always have one level more than the solution needs. An `indent` above `maxIndent`, or one that is not a whole number at least 0 (such as `-1` or `1.5`), gets a warning, as the problem cannot then be solved. A `maxIndent` that is not a whole number is rounded, and a negative one is ignored (the default is used). An `indent` on a block of a `<parsons>{:dn}` without `indentation` is ignored, with a warning.
 

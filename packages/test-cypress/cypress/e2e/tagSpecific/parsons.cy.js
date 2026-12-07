@@ -877,6 +877,66 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         assertLevel(2, 0);
     });
 
+    it("indentation: a level change the problem refused does not move focus later", () => {
+        postDoenetML(
+            `
+<boolean name="off">false</boolean>
+<parsons name="p" indentation shuffleOrder="false" disabled="$off">
+    <label>Return 1 for a true x</label>
+    <block>def f(x):</block>
+    <block indent="1">if x:</block>
+    <block indent="2">return 1</block>
+</parsons>
+<p>
+    <updateValue name="disable" target="$off" newValue="true" type="boolean"><label>Disable</label></updateValue>
+    <updateValue name="enable" target="$off" newValue="false" type="boolean"><label>Enable</label></updateValue>
+    <updateValue name="lower" target="$p.maxIndent" newValue="1"><label>Lower the deepest level</label></updateValue>
+</p>
+`,
+            1,
+        );
+        waitForParsonsLoaded();
+        blockButton(unusedSelector, 2, "parsons-move-to-solution").click();
+        blockButton(solutionSelector, 2, "parsons-indent").click();
+        blockButton(solutionSelector, 2, "parsons-indent").click();
+        assertLevel(2, 2);
+
+        // Outdent pressed in the same moment the problem is disabled: the
+        // page still showed the button enabled, the problem refuses the
+        // change. (Native clicks, so neither press moves focus.)
+        cy.get("#disable_button").then(($disable) => {
+            blockButton(solutionSelector, 2, "parsons-outdent").then(
+                ($outdent) => {
+                    $disable[0].click();
+                    $outdent[0].click();
+                },
+            );
+        });
+        blockButton(solutionSelector, 2, "parsons-outdent").should(
+            "be.disabled",
+        );
+        assertLevel(2, 2);
+        cy.get("#enable_button").then(($b) => $b[0].click());
+        blockButton(solutionSelector, 2, "parsons-outdent").should(
+            "not.be.disabled",
+        );
+
+        // With focus on nothing, a later level change made elsewhere (here
+        // the deepest level lowered to 1) leaves focus where it is.
+        cy.document().then((doc) => {
+            doc.activeElement?.blur();
+        });
+        cy.document().should((doc) => {
+            expect(doc.activeElement).eq(doc.body);
+        });
+        cy.get("#lower_button").then(($b) => $b[0].click());
+        assertLevel(2, 1);
+        cy.wait(200);
+        cy.document().should((doc) => {
+            expect(doc.activeElement).eq(doc.body);
+        });
+    });
+
     it("indentation: levels are kept while reloading with local state", () => {
         enableLocalState();
         postDoenetML(indentDoenetML, 1);
