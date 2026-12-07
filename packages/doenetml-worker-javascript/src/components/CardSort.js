@@ -456,7 +456,12 @@ export default class CardSort extends Matching {
                         }
                         keyPileSizes[keyPile - 1]++;
 
-                        const text = (card.stateValues.text ?? "").trim();
+                        // White space collapsed as in the text shown to the
+                        // reader (`premiseTexts`): "a  b" and "a b" look the
+                        // same.
+                        const text = (card.stateValues.text ?? "")
+                            .replace(/\s+/g, " ")
+                            .trim();
                         if (text !== "") {
                             if (!textKeyPiles.has(text)) {
                                 textKeyPiles.set(text, new Set());

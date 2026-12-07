@@ -746,6 +746,13 @@ describe("Matching tag tests @group1", async () => {
         expect(
             getDiagnosticsByType(core).warnings.map((w: any) => w.code),
         ).toContain("doenet-w0241");
+        expect(
+            getDiagnosticsByType(core).warnings.find(
+                (w: any) => w.code === "doenet-w0241",
+            )?.message,
+        ).eq(
+            "Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.",
+        );
     });
 
     it("orders are variant-seeded permutations, stable per variant", async () => {

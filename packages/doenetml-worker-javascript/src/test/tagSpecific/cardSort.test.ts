@@ -730,6 +730,13 @@ describe("CardSort tag tests @group1", async () => {
                 `<cardSort><label>x</label><pile><card>a</card><card>b</card></pile><pile><card>a</card><card>c</card></pile></cardSort>`,
             ),
         ).toContain("doenet-w0248");
+        // texts that differ only in white space look the same to a reader
+        expect(
+            await codesFor(
+                `<cardSort><label>x</label><pile><card>a  b</card><card>c</card></pile><pile><card>a
+                b</card><card>d</card></pile></cardSort>`,
+            ),
+        ).toContain("doenet-w0248");
         // the same text within one pile is fine, and so are empty texts
         expect(
             await codesFor(
@@ -758,6 +765,21 @@ describe("CardSort tag tests @group1", async () => {
                 `<cardSort><label>x</label><pile><card>a</card><card>b</card><response>r</response></pile></cardSort>`,
             ),
         ).toContain("doenet-w0250");
+
+        // every card hidden: `<matching>`'s warning, naming the card sort's
+        // tags
+        {
+            const { core } = await createTestCore({
+                doenetML: `<cardSort><label>x</label><pile><card hide>a</card><card hide>b</card></pile></cardSort>`,
+            });
+            const warning = getDiagnosticsByType(core).warnings.find(
+                (w: any) => w.code === "doenet-w0241",
+            );
+            expect(warning?.message).toContain("`<card>`");
+            expect(warning?.message).toContain("`<cardSort>`");
+            expect(warning?.message).not.toContain("premise");
+            expect(warning?.message).not.toContain("`<matching>`");
+        }
 
         // a label or short description is needed
         {

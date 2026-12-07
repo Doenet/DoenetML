@@ -924,7 +924,12 @@ matching-group-multiple-responses = A `<match>` has more than one `<response>`; 
 
 matching-nested-match = A `<match>` is inside another `<match>`. The premises and response in the inner one go together, apart from the outer one's.
 
-matching-all-premises-hidden = Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.
+# $component is the tag: matching, or cardSort (whose premises are cards).
+matching-all-premises-hidden =
+    { $component ->
+        [cardSort] Every `<card>` in the `<cardSort>` is hidden, so the reader has nothing to sort and can earn no credit.
+       *[other] Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.
+    }
 
 parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution; change the distractor's content to make it a distractor.
 
