@@ -4665,8 +4665,9 @@ proved to name nothing an error at load, and a blank response never earns credit
 `valueOnBlank` on `<math>`, `<number>`, `<integer>`, `<text>`, a boolean never blank
 (`neverBlank`), negated relations (`≠`, `∉`, `⊄`, `⊅`) as negations, an empty text `""`, and the
 answer's `nothingEntered` guard; the D70 machinery is removed. An unselected `<choiceInput>` reads
-as `＿`. Leftovers: `∋`, `⊆`, `⊇` and their negations aren't evaluated (#2830); a `<math>` that
-doesn't parse has no diagnostic yet (#2581). `<when>not 1</when>` (a number where logic is wanted,
+as `＿`. Leftovers: `∋`, `⊆`, `⊇` and their negations aren't evaluated, and a lone value is read
+as a set of one (`x ∈ x`, D89 amended) (#2830); a `<math>` that doesn't parse has no diagnostic
+yet (#2581). `<when>not 1</when>` (a number where logic is wanted,
 `w0203`) is `not ＿`, so `true`.
 
 Issues: #2782 (rewritten), #2581.
@@ -4716,6 +4717,12 @@ never merged as repeats unless `matchBlanks`. Membership and containment (`eleme
 `subset`) still read a lone value as a set of one (`x ∈ x`), but compare elements by this rule, so
 `x ∈ {{x}, y}` and `{x} ⊆ {{x}, y}` are now false. Not done: numbers there are still read as
 subsets of the reals, which flattens a set inside a set, so `1 ∈ {{1}, 2}` is still true.
+
+**Amended (December 2026, #2830):** item 1 holds for membership and containment too. A relation
+that needs a set on one side (`∈`, `∋`, `⊂`, `⊆`, `⊃`, `⊇`) and gets a lone value there is
+`false`, and its negation `true`: `x ∈ x`, `x ⊂ x` and `x ⊆ x` are `false`, as `x = {x}` is.
+Elements compare by item 1, so `1 ∈ {{1}, 2}` is `false` too (`{1}` isn't `1`). Implementation:
+#2830.
 
 
 ## D90. Point and vector lists take each other's items, by the single tag's rule (decided, December 2026; #2824)
