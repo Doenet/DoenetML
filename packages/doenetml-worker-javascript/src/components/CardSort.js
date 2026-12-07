@@ -15,9 +15,10 @@ import { calculateCardSortCredit } from "../utils/cardSort";
  * What does not fit is let go rather than guessed at: an entry with more
  * than one value, or a value that is not a whole number from 1 to the
  * number of cards (a new pile takes the smallest free number, so no valid
- * state holds a larger one), puts that card in the pool; and a saved state with a different number of
- * entries than there are cards puts every card in the pool, since a card
- * added or removed in the middle of the source shifts the cards after it.
+ * state holds a larger one), puts that card in the pool; and a saved state
+ * with a different number of entries than there are cards puts every card
+ * in the pool, since a card added or removed in the middle of the source
+ * shifts the cards after it.
  */
 export function restorePileOfCard(matchState, numCards) {
     if (!Array.isArray(matchState) || matchState.length !== numCards) {
@@ -122,8 +123,8 @@ export default class CardSort extends Matching {
         delete attributes.premisesLabel;
         delete attributes.responsesLabel;
 
-        // Random piles of the right sizes would earn about half credit, so
-        // a card sort is all-or-nothing unless told otherwise.
+        // Random piles of the right sizes would earn half credit or more on
+        // average, so a card sort is all-or-nothing unless told otherwise.
         attributes.matchPartial = {
             ...attributes.matchPartial,
             defaultValue: false,

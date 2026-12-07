@@ -1748,7 +1748,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                     {t(
                         "cardsort-num-piles-hint",
                         { count: SVs.numPilesHint ?? 0 },
-                        `Sort the cards into ${SVs.numPilesHint} piles.`,
+                        `Number of piles to make: ${SVs.numPilesHint ?? 0}.`,
                     )}
                 </p>
             )}
@@ -1769,7 +1769,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                             {t(
                                 "cardsort-not-placed",
                                 { count: numNotPlaced },
-                                `${numNotPlaced} cards are not in a pile.`,
+                                `Cards not in a pile: ${numNotPlaced}.`,
                             )}
                         </p>
                     )}

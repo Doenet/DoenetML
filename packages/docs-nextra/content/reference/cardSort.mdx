@@ -38,9 +38,9 @@ Every move can also be made without dragging: each card has a list of where it c
 
 Piles are named by their number and first card, such as "Pile 2: 2x+6 and 2 more" (the first card's text is cut at 40 characters), so a screen reader user does not have to remember which pile is which. A card with no text, such as a graph, is named by the number shown on it, as in "card 3". Every change is announced, such as "2x+6 put in a new pile, Pile 4." or "x^2+1 put in Pile 1: (x+1)^2 and 2 more. Pile 3 is empty and was removed." **Reset** returns all the cards to the pool. When every card is in a pile, the pool says "All cards are in piles."
 
-With `showNumPiles`, a line under the instructions says how many piles the correct sorting has ("Sort the cards into 3 piles.").
+With `showNumPiles`, a line under the instructions says how many piles the correct sorting has ("Number of piles to make: 3.").
 
-Cards left in the pool earn no credit. If **Check Work** is pressed with cards in the pool, the reader is told how many are not in a pile ("2 cards are not in a pile."), shown above the pool and announced, without any hint about the answer. The notice goes away with the next move.
+Cards left in the pool earn no credit. If **Check Work** is pressed with cards in the pool, the reader is told how many are not in a pile ("Cards not in a pile: 2."), shown above the pool and announced, without any hint about the answer. The notice goes away with the next move.
 
 ## How it is graded
 
@@ -48,7 +48,7 @@ The credit is the share of cards that would not have to move to make the sorting
 
 - A card alone in a pile earns credit only when the key says it belongs alone. A reader who splits a pile into singletons earns nothing for those cards.
 - Cards still in the pool earn nothing.
-- Credit is all-or-nothing by default: 1 when the reader's piles are exactly the correct ones, otherwise 0. Random piles of the right sizes would otherwise earn about half credit, so partial credit is something to turn on with `matchPartial`, not the default. With `matchPartial="true"`, one card in the wrong pile among twelve earns 11/12 (about 0.92).
+- Credit is all-or-nothing by default: 1 when the reader's piles are exactly the correct ones, otherwise 0. Random piles of the right sizes would otherwise earn half credit or more on average, so partial credit is something to turn on with `matchPartial`, not the default. With `matchPartial="true"`, one card in the wrong pile among twelve earns 11/12 (about 0.92).
 
 For example, with piles of `{a, b, c}`, `{d, e, f}` and a loose card `g`, a reader who puts `g` in the first pile earns 6/7 (about 0.86) with `matchPartial="true"`, and 0 by default.
 
@@ -58,7 +58,7 @@ Hidden cards take no part: they are not shown, cannot be moved, and are left out
 
 ## Marking cards that need another look
 
-With `showItemFeedback`, after **Check Work** each card in a pile that would have to move gets a "Check this card" mark: an icon and the words, inside the card, and part of the name of the card's controls ("Move 2x+6 (Check this card)"). Cards left in the pool are never marked. The mark never says where the card goes, and cards in the right place get no mark. The marks show only until the reader moves anything; any move clears all of them. A screen reader announces how many cards are marked ("3 cards are marked Check this card.").
+With `showItemFeedback`, after **Check Work** each card in a pile that would have to move gets a "Check this card" mark: an icon and the words, inside the card, and part of the name of the card's controls ("Move 2x+6 (Check this card)"). Cards left in the pool are never marked. The mark never says where the card goes, and cards in the right place get no mark. The marks show only until the reader moves anything; any move clears all of them. A screen reader announces how many cards are marked ("Cards marked Check this card: 3.").
 
 Because repeated checks let a reader find the misplaced cards one at a time, item feedback suits practice better than graded work. Marks appear only when `showCorrectness` is true and `handGraded` is false.
 
@@ -75,7 +75,7 @@ In addition to the attributes below, `<cardSort>{:dn}` accepts `disabled`, `fixe
 | Attribute           | Default | Meaning                                                                                                                                                                  |
 | ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `shuffleOrder`      | `true`  | Display the cards in an order that is randomized per variant. `false` shows them as written, grouped by pile, so it shows the answer.                                    |
-| `matchPartial`      | `false` | Give partial credit, the share of cards that would not have to move. Off by default, unlike `<matching>{:dn}`, because random piles of the right sizes score about half. |
+| `matchPartial`      | `false` | Give partial credit, the share of cards that would not have to move. Off by default, unlike `<matching>{:dn}`, because random piles of the right sizes score half or more on average. |
 | `showItemFeedback`  | `false` | After **Check Work**, mark the cards that need another look.                                                                                                             |
 | `showNumPiles`      | `false` | Tell the reader how many piles the correct sorting has.                                                                                                                  |
 | `poolLabel`         | "Cards" | Heading of the cards not yet in a pile.                                                                                                                                  |

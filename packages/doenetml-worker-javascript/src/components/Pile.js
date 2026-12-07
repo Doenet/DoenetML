@@ -11,8 +11,8 @@ import { codedDiagnostic } from "../utils/diagnostics";
  * The card sort builds its key from each pile's replacement range, which
  * also holds cards made inside the pile by another composite. Each card
  * written directly in the pile is also tagged with a `matchGroup` (the
- * pile's component index), which a copy of the card sort keeps. A pile is never shown to the reader:
- * the reader makes their own, unlabeled piles.
+ * pile's component index), which a copy of the card sort keeps. A pile is
+ * never shown to the reader: the reader makes their own, unlabeled piles.
  */
 export default class Pile extends Match {
     static componentType = "pile";

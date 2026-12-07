@@ -460,7 +460,7 @@ describe("CardSort Tag Tests", { tags: ["@group3"] }, function () {
         post(sortDoenetML("matchPartial showItemFeedback showNumPiles"));
         cy.get(`${root} [data-test="cardsort-num-piles-hint"]`).should(
             "have.text",
-            "Sort the cards into 3 piles.",
+            "Number of piles to make: 3.",
         );
         cy.get(root)
             .invoke("attr", "aria-describedby")
@@ -475,9 +475,9 @@ describe("CardSort Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#ca").should("have.text", "0.8");
         cy.get(`${root} [data-test="cardsort-not-placed"]`).should(
             "have.text",
-            "1 card is not in a pile.",
+            "Cards not in a pile: 1.",
         );
-        cy.get(live).should("have.text", "1 card is not in a pile.");
+        cy.get(live).should("have.text", "Cards not in a pile: 1.");
         // a card in the pool is never marked
         cy.get(`${root} [data-test="matching-feedback"]`).should("not.exist");
 
@@ -486,7 +486,7 @@ describe("CardSort Tag Tests", { tags: ["@group3"] }, function () {
         cy.get(`${root} [data-test="cardsort-not-placed"]`).should("not.exist");
         cy.get("#s_button").click();
         cy.get("#ca").should("have.text", "0.8");
-        cy.get(live).should("have.text", "1 card is marked Check this card.");
+        cy.get(live).should("have.text", "Cards marked Check this card: 1.");
         cy.get(`${root} [data-test="matching-feedback"]`).should(
             "have.length",
             1,

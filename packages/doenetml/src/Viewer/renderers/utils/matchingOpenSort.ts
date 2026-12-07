@@ -218,7 +218,7 @@ export function submitMessage(SVs: MatchingSVs, t: Translate): string {
                 t(
                     "cardsort-not-placed",
                     { count },
-                    `${count} cards are not in a pile.`,
+                    `Cards not in a pile: ${count}.`,
                 ),
             );
         }
@@ -230,12 +230,12 @@ export function submitMessage(SVs: MatchingSVs, t: Translate): string {
                 ? t(
                       "cardsort-feedback-summary",
                       { count },
-                      `${count} cards are marked Check this card.`,
+                      `Cards marked Check this card: ${count}.`,
                   )
                 : t(
                       "matching-feedback-summary",
                       { count },
-                      `${count} items are marked Check this item.`,
+                      `Items marked Check this item: ${count}.`,
                   ),
         );
     }

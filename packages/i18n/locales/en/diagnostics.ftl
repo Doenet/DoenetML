@@ -934,9 +934,10 @@ matching-all-premises-hidden =
 parsons-distractor-reads-like-correct-block = A distractor `<block>` in the `<parsons>` has the same content as a correct block, so the reader cannot tell them apart. Either one is accepted in the solution; change the distractor's content to make it a distractor.
 
 parsons-all-correct-blocks-hidden = Every correct `<block>` in the `<parsons>` is hidden, and a hidden block is not expected in the solution, so an empty solution earns full credit. Show at least one correct block.
+
 cardsort-no-cards = A `<cardSort>` has no `<card>` children, so there is nothing for the reader to sort.
 
-cardsort-no-piles = No `<pile>` in the `<cardSort>` has more than one `<card>`, so the only correct sorting puts every card in a pile of its own. Put the cards that belong together in a `<pile>`.
+cardsort-no-piles = No `<pile>` in the `<cardSort>` has more than one shown `<card>`, so the only correct sorting puts every card in a pile of its own. Put the cards that belong together in a `<pile>`.
 
 cardsort-empty-pile = A `<pile>` has no `<card>`s in it, so it adds nothing to the answer key.
 

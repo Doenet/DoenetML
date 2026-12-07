@@ -4,6 +4,7 @@
 "@doenet/doenetml-iframe": patch
 "@doenet/vscode-extension": patch
 "doenet-vscode-extension": patch
+"@doenet/doenetml-headless": patch
 ---
 
 Add `<cardSort>`, an open card sort: the reader sorts a shuffled pool of `<card>`s into piles of their own making, and is graded against the piles the author wrote.

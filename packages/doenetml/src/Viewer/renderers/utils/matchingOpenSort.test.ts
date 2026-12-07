@@ -143,14 +143,14 @@ describe("matching open mode helpers", () => {
         });
         expect(numCardsInPool(placed)).toBe(2);
         expect(submitMessage(placed, t)).toBe(
-            "2 cards are not in a pile. 1 cards are marked Check this card.",
+            "Cards not in a pile: 2. Cards marked Check this card: 1.",
         );
         expect(
             submitMessage(
                 svs({ openSort: false, numItemFeedback: 2, piles: undefined }),
                 t,
             ),
-        ).toBe("2 items are marked Check this item.");
+        ).toBe("Items marked Check this item: 2.");
         expect(submitMessage(svs({ openSort: false }), t)).toBe("");
     });
 });

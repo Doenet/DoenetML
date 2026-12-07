@@ -564,6 +564,45 @@ describe("CardSort tag tests @group1", async () => {
         expect(sv.creditAchievedIfSubmit).eq(1);
     });
 
+    it("the record pairs each pile number with the card's text", async () => {
+        const events: any[] = [];
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: equal(),
+            sendEvent: (payload: any) => events.push(payload),
+        });
+        const componentIdx = await resolvePathToNodeIdx("s");
+        for (const [card, pile] of KEY.slice(0, 5)) {
+            await setPile({ core, componentIdx, card, pile });
+        }
+        await submitAnswer({ componentIdx, core });
+        await core.core!.processQueue.runExclusive(async () => {});
+        const submitted = events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => JSON.parse(e.result));
+        expect(submitted.length).eq(1);
+        expect(submitted[0].response).eqls([1, 1, 2, 2, 2, 0]);
+        expect(submitted[0].responseText).eqls([
+            "pile 1: a1",
+            "pile 1: a2",
+            "pile 2: b1",
+            "pile 2: b2",
+            "pile 2: b3",
+            "no pile: c",
+        ]);
+    });
+
+    it("poolLabel and pilesLabel set the two column headings", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: equal(`poolLabel="Deck" pilesLabel="Groups"`),
+        });
+        const sv = await stateValuesOf(core, await resolvePathToNodeIdx("s"));
+        expect(sv.poolLabel).eq("Deck");
+        expect(sv.pilesLabel).eq("Groups");
+        // what the renderer shows as the headings
+        expect(sv.premisesLabel).eq("Deck");
+        expect(sv.responsesLabel).eq("Groups");
+    });
+
     it("matchPartial: the share of cards that would not have to move", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: equal(`matchPartial`),
@@ -699,6 +738,17 @@ describe("CardSort tag tests @group1", async () => {
                 `<cardSort><label>x</label><card>a</card><pile><card>b</card></pile></cardSort>`,
             ),
         ).toContain("doenet-w0244");
+        // the same when a pile's second card is hidden: only shown cards
+        // count
+        {
+            const { core } = await createTestCore({
+                doenetML: `<cardSort><label>x</label><pile><card>a</card><card hide>b</card></pile><card>c</card></cardSort>`,
+            });
+            const warning = getDiagnosticsByType(core).warnings.find(
+                (w: any) => w.code === "doenet-w0244",
+            );
+            expect(warning?.message).toContain("more than one shown");
+        }
 
         const pile2 = `<pile><card>p</card><card>q</card></pile>`;
 

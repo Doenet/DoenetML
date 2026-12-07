@@ -431,7 +431,7 @@ describe("Matching Tag Tests", { tags: ["@group3"] }, function () {
         cy.get(`${root} [data-test="matching-feedback"]`).should("not.exist");
         cy.get("#m_button").click();
         cy.get("#ca").should("contain.text", "0.333");
-        cy.get(live).should("have.text", "2 items are marked Check this item.");
+        cy.get(live).should("have.text", "Items marked Check this item: 2.");
         cy.get(`${root} [data-test="matching-feedback"]`).should(
             "have.length",
             2,
