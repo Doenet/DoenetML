@@ -104,10 +104,6 @@ export default class BooleanOperator extends BooleanComponent {
             },
             forRenderer: true,
             returnDependencies: () => ({
-                matchBlanks: {
-                    dependencyType: "stateVariable",
-                    variableName: "matchBlanks",
-                },
                 booleanChildren: {
                     dependencyType: "child",
                     childGroups: ["booleans"],
