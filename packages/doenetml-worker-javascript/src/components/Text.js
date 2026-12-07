@@ -22,6 +22,7 @@ import {
 } from "../utils/valueFunctions/text";
 import { valueOnBlankAttribute, withValueOnBlank } from "../utils/valueOnBlank";
 import { textIsBlank } from "../utils/missing";
+import { renameStateVariable } from "../utils/stateVariables";
 
 export default class Text extends InlineComponent {
     constructor(args) {
@@ -235,9 +236,54 @@ export default class Text extends InlineComponent {
         };
 
         if (this.takesValueOnBlank) {
-            // a value instead of a blank, when `valueOnBlank` is given (D88)
+            // a value instead of a blank, when `valueOnBlank` is given (D88).
+            // The value the text holds, its essential one included
+            // (`<text/>`, or one an input bound to it wrote), is
+            // `valuePreBlank`, saved under `value` as before; `value` is it,
+            // or `valueOnBlank` while it is blank, as for a `<math>`.
+            renameStateVariable({
+                stateVariableDefinitions,
+                oldName: "value",
+                newName: "valuePreBlank",
+            });
+            const valuePreBlank = stateVariableDefinitions.valuePreBlank;
+            valuePreBlank.essentialVarName = "value";
+            delete valuePreBlank.public;
+            delete valuePreBlank.shadowingInstructions;
+            valuePreBlank.description =
+                "The text value before `valueOnBlank` takes the place of a blank.";
+
             stateVariableDefinitions.value = withValueOnBlank(
-                stateVariableDefinitions.value,
+                {
+                    description: "The text value.",
+                    public: true,
+                    // what an empty one is, and how a value given to it is
+                    // made a text, for a reference that redefines it as a
+                    // shadow (an adapter, an entry that is not there)
+                    defaultValue: "",
+                    set: valuePreBlank.set,
+                    shadowingInstructions: {
+                        createComponentOfType: this.componentType,
+                    },
+                    returnDependencies: () => ({
+                        valuePreBlank: {
+                            dependencyType: "stateVariable",
+                            variableName: "valuePreBlank",
+                        },
+                    }),
+                    definition: ({ dependencyValues }) => ({
+                        setValue: { value: dependencyValues.valuePreBlank },
+                    }),
+                    inverseDefinition: ({ desiredStateVariableValues }) => ({
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "valuePreBlank",
+                                desiredValue: desiredStateVariableValues.value,
+                            },
+                        ],
+                    }),
+                },
                 textIsBlank,
             );
         }

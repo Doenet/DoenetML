@@ -91,10 +91,10 @@ exports[`component census of the micro-documents > literal attributes 1`] = `
   },
   "components": 4,
   "copies": 0,
-  "dependencies": 334,
+  "dependencies": 335,
   "shadows": 0,
-  "stateVariables": 228,
-  "stateVariablesResolved": 143,
+  "stateVariables": 229,
+  "stateVariablesResolved": 144,
 }
 `;
 
@@ -408,10 +408,10 @@ exports[`component census of the micro-documents > text hide=$b, graph xMin=$n 1
   },
   "components": 8,
   "copies": 0,
-  "dependencies": 427,
+  "dependencies": 428,
   "shadows": 0,
-  "stateVariables": 327,
-  "stateVariablesResolved": 214,
+  "stateVariables": 328,
+  "stateVariablesResolved": 215,
 }
 `;
 
@@ -430,7 +430,7 @@ exports[`component census of the micro-documents > textList $mi a 1`] = `
   "copies": 1,
   "dependencies": 550,
   "shadows": 1,
-  "stateVariables": 424,
+  "stateVariables": 425,
   "stateVariablesResolved": 252,
 }
 `;

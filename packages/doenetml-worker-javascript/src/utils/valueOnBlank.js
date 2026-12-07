@@ -24,9 +24,11 @@ export function valueOnBlankAttribute(componentType, description) {
 /**
  * `definition`, the definition of a tag's `value`, with its value replaced by
  * `valueOnBlank` while `isBlank(value)` and one is given. Only a value the
- * definition sets is replaced, not an essential one (`<text/>` with no
- * children), and the inverse definition is the tag's own, so a write passes
- * through to its sources.
+ * definition sets is replaced, not an essential one, so a tag whose value
+ * can be essential holds it in a variable of its own (`valueShadow` of a
+ * `<math>`, `valuePreBlank` of a `<text>`, for `<text/>` with no children)
+ * and sets `value` from it. The inverse definition is the tag's own, so a
+ * write passes through to its sources.
  */
 export function withValueOnBlank(definition, isBlank) {
     return {

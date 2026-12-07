@@ -558,7 +558,7 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     );
 
     it(
-        "a list, tuple, set or vector with a blank entry is compared entry by entry, for partial credit (VAL-5, D88)",
+        "a list, tuple, set, vector, interval or matrix with a blank entry is compared entry by entry, for partial credit (VAL-5, D88)",
         { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             const core = await createTestCore({
@@ -574,6 +574,18 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     <boolean name="builtEq">($p1, $p2) = (1, 2)</boolean>
     <boolean name="builtNe">($p1, $p2) != (1, 2)</boolean>
     <boolean name="builtSelf">($p1, $p2) = ($p1, $p2)</boolean>
+    <math name="iv" createIntervals>($p1, $p2]</math>
+    <matrix name="mx"><row><math>$p1</math><math>$p2</math></row></matrix>
+    <matrix name="mx12"><row><math>1</math><math>2</math></row></matrix>
+    <answer name="interval"><award matchPartial><when>$iv = (1, 2]</when></award></answer>
+    <answer name="matrix"><award matchPartial><when>$mx = $mx12</when></award></answer>
+    <boolean name="ivSelf">$iv = $iv</boolean>
+    <boolean name="ivSelfNe">$iv != $iv</boolean>
+    <boolean name="ivSelfMatched" matchBlanks>$iv = $iv</boolean>
+    <boolean name="mxSelf">$mx = $mx</boolean>
+    <boolean name="mxSelfNe">$mx != $mx</boolean>
+    <boolean name="mxNe">$mx != $mx12</boolean>
+    <boolean name="mxSelfMatched" matchBlanks>$mx = $mx</boolean>
     `,
             });
             await updateMathInputValue({
@@ -592,6 +604,8 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
                 "built",
                 "builtSet",
                 "builtVector",
+                "interval",
+                "matrix",
             ]) {
                 await submitAnswer({
                     componentIdx: await core.resolvePathToNodeIdx(name),
@@ -611,6 +625,29 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
             expect((await sv("builtEq")).value).eq(false);
             expect((await sv("builtNe")).value).eq(true);
             expect((await sv("builtSelf")).value).eq(false);
+
+            // an interval or matrix with a blank entry too
+            expect((await sv("interval")).creditAchieved).eq(0.5);
+            expect((await sv("matrix")).creditAchieved).eq(0.5);
+            expect(
+                await valuesOf(core, [
+                    "ivSelf",
+                    "ivSelfNe",
+                    "ivSelfMatched",
+                    "mxSelf",
+                    "mxSelfNe",
+                    "mxNe",
+                    "mxSelfMatched",
+                ]),
+            ).eqls({
+                ivSelf: false,
+                ivSelfNe: true,
+                ivSelfMatched: true,
+                mxSelf: false,
+                mxSelfNe: true,
+                mxNe: true,
+                mxSelfMatched: true,
+            });
         },
     );
 
@@ -954,6 +991,81 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
                 core: core.core,
             });
             expect(await valuesOf(core, ["m", "n"])).eqls({ m: 0, n: 0 });
+        },
+    );
+
+    it(
+        "an empty text shows its valueOnBlank, and a bound input writes through and reloads (INT-1, VAL-5, D88)",
+        { tags: [...principle("INT-1", "VAL-5"), "internal"] },
+        async () => {
+            // a text with no children is blank (empty), so it is
+            // `valueOnBlank`, as `<math valueOnBlank="0"/>` is `0`; what an
+            // input bound to it writes is kept, and shown while not blank
+            const doenetML = `
+    <text name="t" valueOnBlank="none"/>
+    <text name="t2" valueOnBlank="none"></text>
+    <text name="c" extend="$t"/>
+    <textInput name="ti" bindValueTo="$t"><label>ti</label></textInput>
+    <isBlank name="i">$t</isBlank>
+    <isBlank name="i2">$t2</isBlank>
+    <boolean name="b">$t = none</boolean>
+    `;
+            const names = ["t", "t2", "c", "ti", "i", "i2", "b"];
+            let core = await createTestCore({ doenetML });
+            expect(await valuesOf(core, names)).eqls({
+                t: "none",
+                t2: "none",
+                c: "none",
+                ti: "none",
+                i: false,
+                i2: false,
+                b: true,
+            });
+
+            await updateTextInputValue({
+                text: "hi",
+                componentIdx: await core.resolvePathToNodeIdx("ti"),
+                core: core.core,
+            });
+            const written = {
+                t: "hi",
+                t2: "none",
+                c: "hi",
+                ti: "hi",
+                i: false,
+                i2: false,
+                b: false,
+            };
+            expect(await valuesOf(core, names)).eqls(written);
+
+            await core.core.saveImmediately();
+            core = await createTestCore({
+                doenetML,
+                initialState: core.scoreState.state,
+            });
+            expect(await valuesOf(core, names)).eqls(written);
+
+            // cleared, it is blank, so `valueOnBlank` again, after a reload too
+            await updateTextInputValue({
+                text: "",
+                componentIdx: await core.resolvePathToNodeIdx("ti"),
+                core: core.core,
+            });
+            const cleared = {
+                ...written,
+                t: "none",
+                c: "none",
+                ti: "none",
+                b: true,
+            };
+            expect(await valuesOf(core, names)).eqls(cleared);
+
+            await core.core.saveImmediately();
+            core = await createTestCore({
+                doenetML,
+                initialState: core.scoreState.state,
+            });
+            expect(await valuesOf(core, names)).eqls(cleared);
         },
     );
 
