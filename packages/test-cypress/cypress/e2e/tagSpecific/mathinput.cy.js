@@ -992,6 +992,143 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
+    it("typed | closed by an enclosing bracket becomes a given bar, not an absolute value", () => {
+        // A typed `|` opens an absolute value. If the student instead closes
+        // the bracket around it, as in P(A|B) or {x|x>0}, it was a "given" /
+        // "such that" bar and becomes `\mid`. Before, MathQuill produced
+        // P(A|(B)|) here.
+        postDoenetML(`
+    <answer name="ans">
+        <mathInput name="mi" />
+        <award><when>$mi = P(A|B)</when></award>
+    </answer>
+    <p>abs: <mathInput name="abs" /></p>
+    <p>set: <mathInput name="set" /></p>
+    <p>bracket: <mathInput name="brack" /></p>
+    <p>repair: <mathInput name="repair" /></p>
+    `);
+
+        cy.get("#mi textarea").type("P(A|B){enter}", { force: true });
+        cy.get("#abs textarea").type("f(|x-1|)+|x|{enter}", { force: true });
+        cy.get("#set textarea").type("{{}x|x>0}{enter}", { force: true });
+        cy.get("#brack textarea").type("[a|b]{enter}", { force: true });
+        // A forgotten closing bar: f(|x) gives f(\mid x). Typing the missing
+        // | after x turns the given bar back into an absolute value.
+        cy.get("#repair textarea").type("f(|x)", { force: true });
+        cy.get("#repair .mq-editable-field").should("contain.text", "∣");
+        cy.get("#repair textarea").type("{leftArrow}|{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const latexOf = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues
+                    .rawRendererValue;
+            expect(await latexOf("mi")).eq("P\\left(A\\mid B\\right)");
+            expect(await latexOf("abs")).eq(
+                "f\\left(\\left|x-1\\right|\\right)+\\left|x\\right|",
+            );
+            expect(await latexOf("set")).eq("\\left\\{x\\mid x>0\\right\\}");
+            expect(await latexOf("brack")).eq("\\left[a\\mid b\\right]");
+            expect(await latexOf("repair")).eq(
+                "f\\left(\\left|x\\right|\\right)",
+            );
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        });
+    });
+
+    it("virtual keyboard | key enters a given bar", () => {
+        // The key used to write `\vert`, which MathQuill displayed as the
+        // words "vertical bar".
+        postDoenetML(`
+    <answer name="ans">
+        <mathInput name="mi" />
+        <award><when>$mi = P(A|B)</when></award>
+    </answer>
+    `);
+
+        cy.get("#mi textarea").type("P(A", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .virtual-keyboard-tab-list button")
+            .contains("$%∞")
+            .click({ force: true });
+        cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
+        cy.get("#mi textarea").type("B){enter}", { force: true });
+
+        cy.get("#mi .mq-editable-field").should("not.contain.text", "vertical");
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            expect(
+                stateVariables[await win.resolvePath1("mi")].stateValues
+                    .rawRendererValue,
+            ).eq("P\\left(A\\mid B\\right)");
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        });
+    });
+
+    it("virtual keyboard abs key after a given bar does not reopen it", () => {
+        // A typed | after a bar that came from closing a bracket turns it
+        // back into an absolute value. The abs key asks for a new absolute
+        // value explicitly, so it must not do that.
+        postDoenetML(`<mathInput name="mi" />`);
+
+        cy.get("#mi textarea").type("f(|x)", { force: true });
+        cy.get("#mi .mq-editable-field").should("contain.text", "∣");
+        cy.get("#mi textarea").type("{leftArrow}", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .key-abs").click({ force: true });
+        cy.get("#mi textarea").type("y{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            expect(
+                stateVariables[await win.resolvePath1("mi")].stateValues
+                    .rawRendererValue,
+            ).eq("f\\left(\\mid x\\left|y\\right|\\right)");
+        });
+    });
+
+    it("typed \\vert is a parseable bar; a forgotten | reopens only the nearest given bar", () => {
+        // `\vert` must keep producing the LaTeX `|`: the math parser rejects
+        // `\vert`, which would leave the input with no value.
+        postDoenetML(`
+    <mathInput name="vert" />
+    <mathInput name="two" />
+    `);
+
+        cy.get("#vert textarea").type("a\\vert b{enter}", { force: true });
+        cy.get("#vert .mq-editable-field").should("contain.text", "a|b");
+
+        // Two given bars in one block: unwrap the parentheses of
+        // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end reopens only
+        // the nearest bar, giving a∣b+c|d|.
+        cy.get("#two textarea").type(
+            "(a|b)+(c|d){home}{rightArrow}{backspace}" +
+                "{rightArrow}{rightArrow}{rightArrow}{rightArrow}{rightArrow}{backspace}",
+            { force: true },
+        );
+        cy.get("#two .mq-root-block")
+            .should("contain.text", "c∣d")
+            .and("not.contain.text", "(");
+        cy.get("#two textarea").type("{end}|{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const svs = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues;
+            expect((await svs("vert")).rawRendererValue).eq("a|b");
+            expect((await svs("vert")).value).eqls(["|", "a", "b"]);
+            expect((await svs("two")).rawRendererValue).eq(
+                "a\\mid b+c\\left|d\\right|",
+            );
+        });
+    });
+
     it("commits the value when focus goes on from the tray to somewhere else", () => {
         // Focus moving into the tray is not the reader leaving the input, so
         // the input holds on to it. But the tray is not part of the input's

@@ -5383,7 +5383,15 @@ var Controller = /** @class */ (function (_super) {
     Controller.prototype.typedText = function (ch) {
         if (ch === "\n") return this.handle("enter");
         var cursor = this.notify(undefined).cursor;
-        cursor.parent.write(cursor, ch);
+        // DOENET: mark the character as typed, so `reopenConvertedMidAsPipe`
+        // can tell a `|` the student typed from one written through the API
+        // (`cmd`), such as by the virtual keyboard's absolute value key.
+        cursor.typingText = true;
+        try {
+            cursor.parent.write(cursor, ch);
+        } finally {
+            cursor.typingText = false;
+        }
         this.scrollHoriz();
     };
     Controller.prototype.cut = function () {
@@ -7436,7 +7444,10 @@ LatexCmds.lbrack = bindVanillaSymbol("[", "left bracket");
 LatexCmds.rbrack = bindVanillaSymbol("]", "right bracket");
 //various symbols
 LatexCmds.slash = bindVanillaSymbol("/", "slash");
-LatexCmds.vert = bindVanillaSymbol("|", "vertical bar");
+// Doenet fix: upstream passed "vertical bar" (the mathspeak label) as the
+// HTML entity, so `\vert` rendered as the words "vertical bar". The LaTeX
+// stays `|`, as upstream: Doenet's math parser does not accept `\vert`.
+LatexCmds.vert = bindVanillaSymbol("|", "|", "vertical bar");
 LatexCmds.perp = LatexCmds.perpendicular = bindVanillaSymbol(
     "\\perp ",
     "&perp;",
@@ -10812,6 +10823,10 @@ var Bracket = /** @class */ (function (_super) {
     Bracket.prototype.createLeftOf = function (cursor) {
         var brack;
         if (!this.replacedFragment) {
+            convertUnclosedPipeToMid(this, cursor);
+            reopenConvertedMidAsPipe(this, cursor);
+        }
+        if (!this.replacedFragment) {
             // unless wrapping seln in brackets,
             // check if next to or inside an opposing one-sided bracket
             var opts = cursor.options;
@@ -11029,6 +11044,101 @@ LatexCmds.rangle = function () {
 CharCmds["|"] = function () {
     return new Bracket(L, "|", "|", "|", "|");
 };
+/**
+ * Doenet addition: a typed `|` opens an absolute value whose closing bar is a
+ * ghost until a second `|` is typed. If instead the student closes the
+ * bracket that encloses it, e.g. types the `)` of `P(A|B)` or the `}` of
+ * `{x|x>0}`, the bar was a "given" / "such that" bar, not an absolute value.
+ * Replace the unclosed pipe group with a `\mid` symbol followed by its
+ * contents, so the closing bracket can then close its partner as usual.
+ *
+ * Without this, `restrictMismatchedBrackets` stops the `)` from closing the
+ * `|`, and MathQuill instead opens a new parenthesis pair inside the absolute
+ * value, yielding `P(A|(B)|)`.
+ *
+ * `closing` is the closing bracket about to be created; `cursor` is where it
+ * is being typed. Inputs where the `|` is closed by a second `|` are
+ * unaffected.
+ */
+function convertUnclosedPipeToMid(closing, cursor) {
+    if (closing.side !== R || closing.sides[R].ch === "|") return;
+    var pipe = cursor.parent && cursor.parent.parent;
+    if (
+        !(pipe instanceof Bracket) ||
+        pipe.side !== L ||
+        pipe.sides[L].ch !== "|" ||
+        pipe.sides[R].ch !== "|"
+    ) {
+        return;
+    }
+    // Only convert when the typed bracket closes the bracket enclosing the
+    // pipe; otherwise leave MathQuill's behavior alone.
+    var outer = pipe.parent && pipe.parent.parent;
+    if (!closing.matchBrack(cursor.options, L, outer)) return;
+
+    var leftOfCursor = cursor[L];
+    var mid = LatexCmds.mid();
+    cursor.insLeftOf(pipe);
+    mid.createLeftOf(cursor);
+    pipe.unwrap(); // contents now follow `mid`
+    mid.convertedFromPipe = true;
+    cursor.insRightOf(leftOfCursor || mid);
+}
+/**
+ * Doenet addition, the undo of `convertUnclosedPipeToMid`. A student who
+ * meant `f(|x|)` but typed `f(|x)` gets `f(\mid x)`. If they then go back and
+ * type the missing `|` after `x`, they meant an absolute value after all:
+ * turn the converted bar back into an opening `|` whose group reaches the
+ * cursor, so the `|` being typed closes it, giving `f(|x|)`.
+ *
+ * Applies only to a typed `|` (not one written through `cmd`, as by the
+ * virtual keyboard's absolute value key), only to a bar that
+ * `convertUnclosedPipeToMid` created (not one typed as `\mid` or from the
+ * keyboard), only when it is the nearest `\mid`
+ * to the left of the cursor in the same block, and only when something lies
+ * between the two, so `P(A\mid |B|)` can still be typed.
+ *
+ * `pipe` is the `|` bracket about to be created; `cursor` is where it is
+ * being typed. MathQuill's own matching runs afterwards and closes the
+ * reopened group.
+ */
+function reopenConvertedMidAsPipe(pipe, cursor) {
+    // Only a `|` typed by the student (see `Controller.prototype.typedText`).
+    // The virtual keyboard's absolute value key writes `|`, `|`, Left through
+    // `cmd`; reopening there would close the new absolute value at once.
+    if (!cursor.typingText || pipe.sides[L].ch !== "|" || !cursor[L]) return;
+    // If this `|` closes an open `|` group, MathQuill's matching takes it.
+    var opts = cursor.options;
+    if (
+        pipe.matchBrack(opts, R, cursor[R]) ||
+        pipe.matchBrack(opts, L, cursor[L]) ||
+        pipe.matchBrack(opts, 0, cursor.parent.parent)
+    ) {
+        return;
+    }
+    var mid = cursor[L];
+    while (mid && !(mid instanceof VanillaSymbol && mid.ctrlSeq === "\\mid ")) {
+        mid = mid[L];
+    }
+    if (!mid || !mid.convertedFromPipe || mid === cursor[L]) return;
+
+    var leftOfCursor = cursor[L];
+    var parent = mid.parent;
+    var afterMid = mid[R];
+    mid.remove();
+    cursor.insLeftOf(afterMid); // afterMid exists: it is or precedes leftOfCursor
+    // A one-sided `|` whose ghost closing bar reaches the end of the block.
+    // It is not typed, so it must not reopen a second converted `\mid`
+    // further left in the block.
+    cursor.typingText = false;
+    CharCmds["|"]().createLeftOf(cursor);
+    cursor.typingText = true;
+    cursor.insRightOf(leftOfCursor);
+    parent.bubble(function (node) {
+        node.reflow();
+        return undefined;
+    });
+}
 LatexCmds.lVert = function () {
     return new Bracket(L, "&#8741;", "&#8741;", "\\lVert ", "\\rVert ");
 };
