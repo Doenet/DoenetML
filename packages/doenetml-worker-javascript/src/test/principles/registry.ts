@@ -175,7 +175,7 @@ export const otherTags = {
  * decision deliberately changed, counted as expected changes rather than
  * gaps. Add a decision here before tagging a test with it.
  */
-export const changedDecisions: readonly string[] = ["D88"];
+export const changedDecisions: readonly string[] = ["D88", "D89"];
 
 /** Every tag a test may carry, as Vitest's `test.tags` registers them. */
 export function principleTagDefinitions(): {
