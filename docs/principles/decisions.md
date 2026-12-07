@@ -4653,6 +4653,14 @@ yet" condition fail this way.
 matching a response, returns only for a reference whose value is blank at run time: D75 makes one
 proved to name nothing an error at load, and a blank response never earns credit.
 
+**Done by #2815** (closing #2782), with items 9–10 and the amended item 2: `<isBlank>`/`isblank()`,
+`valueOnBlank` on `<math>`, `<number>`, `<integer>`, `<text>`, a boolean never blank
+(`neverBlank`), negated relations (`≠`, `∉`, `⊄`, `⊅`) as negations, an empty text `""`, and the
+answer's `nothingEntered` guard; the D70 machinery is removed. An unselected `<choiceInput>` reads
+as `＿`. Leftovers: `∋`, `⊆`, `⊇` and their negations aren't evaluated (#2830); a `<math>` that
+doesn't parse has no diagnostic yet (#2581). `<when>not 1</when>` (a number where logic is wanted,
+`w0203`) is `not ＿`, so `true`.
+
 Issues: #2782 (rewritten), #2581.
 
 **Done by #2815** (closing #2782): items 2, 3, 5–8, 9 and 10. A comparison with a blank operand is
