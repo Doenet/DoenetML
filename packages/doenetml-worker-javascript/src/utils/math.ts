@@ -1568,7 +1568,8 @@ export function coordinatesValueOf(expression: any) {
 
 /**
  * Whether `expression` adds or subtracts tuples or vectors of different
- * dimensions (`(1,2)+(1,1,1)`), which have no sum: it doesn't evaluate to a
+ * dimensions (`(1,2)+(1,1,1)`, also scaled: `2(1,2)+(1,1,1)`), which have
+ * no sum: it doesn't evaluate to a
  * tuple ({@link coordinatesValueOf}), so it counts as one coordinate,
  * though the author wrote tuples. For the message of an edit refused for
  * that (#2809).
@@ -1580,6 +1581,17 @@ export function addsTuplesOfDifferentDimensions(expression: any): boolean {
         }
         if (Array.isArray(tree) && tree[0] === "-" && tree.length === 2) {
             return sizeOf(tree[1]);
+        }
+        // a tuple scaled by a number (`2$P`, `$P/2`) has its size
+        if (Array.isArray(tree) && tree[0] === "*") {
+            const sizes = tree
+                .slice(1)
+                .map(sizeOf)
+                .filter((size: number | null) => size !== null);
+            return sizes.length === 1 ? sizes[0] : null;
+        }
+        if (Array.isArray(tree) && tree[0] === "/" && tree.length === 3) {
+            return sizeOf(tree[2]) === null ? sizeOf(tree[1]) : null;
         }
         return null;
     };

@@ -458,10 +458,14 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
     <updateValue name="u" target="$P" newValue="$P+(1,1,1)"/>
     <updateValue name="u2" target="$P" newValue="(1,1,1)-$P"/>
     <updateValue name="u3" target="$P" newValue="7"/>
+    <updateValue name="u4" target="$P" newValue="2$P+(1,1,1)"/>
+    <updateValue name="u5" target="$P" newValue="(1,1,1)-$P/2"/>
     `);
             await click("u");
             await click("u2");
             await click("u3");
+            await click("u4");
+            await click("u5");
             expect(await coords("P")).eq("(1, 2)");
             const added =
                 "warning: This `<updateValue>` can't set `$P`: it has 2 coordinates, and the new value adds tuples of different dimensions, which have no sum. Give each tuple 2 coordinates.";
@@ -469,6 +473,8 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
                 added,
                 added,
                 "warning: This `<updateValue>` can't set `$P`: it has 2 coordinates, and the new value has 1. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.",
+                added,
+                added,
             ]);
         },
     );
