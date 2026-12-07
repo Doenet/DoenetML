@@ -9,12 +9,12 @@ vi.mock("hyperformula");
 
 /**
  * A set answer (D89, #2792). A lone value never matches a set, even a set of
- * one, in any comparison: an award, a `<when>`, `=`. Round, square and angle
- * brackets around one value group it (D82), so `(x)`, `[x]` and `⟨x⟩` are
- * `x` and match `x`. Sets compare as sets: order and repeated elements don't
- * matter, except under `symbolicEquality`, where order still doesn't matter
- * but each element counts as often as it is written, in the award as in the
- * response.
+ * one, in any comparison: an award, a `<when>`, `=`, `≠`. Round, square and
+ * angle brackets around one value group it (D82), so `(x)`, `[x]` and `⟨x⟩`
+ * are `x` and match `x`. Sets compare as sets: order and repeated elements
+ * don't matter, except under `symbolicEquality`, where order still doesn't
+ * matter but each element counts as often as it is written, in the award as
+ * in the response.
  *
  * No principle states how maths are compared, so these are tagged only
  * `changed:D89`; the blank case checks VAL-5 (a blank equals nothing).
@@ -176,10 +176,40 @@ describe("Set answers @group2", async () => {
 <boolean name="numeric">{1, 2, 2} = {2, 1}</boolean>
 <boolean name="symbolic" symbolicEquality>{1, 2, 2} = {2, 1}</boolean>
 <boolean name="symbolicSame" symbolicEquality>{1, 2, 2} = {2, 1, 2}</boolean>
+<boolean name="numericNe">{1, 2, 2} != {2, 1}</boolean>
+<boolean name="symbolicNe" symbolicEquality>{1, 2, 2} != {2, 1}</boolean>
 `);
             expect((await stateValues("numeric")).value).eq(true);
             expect((await stateValues("symbolic")).value).eq(false);
             expect((await stateValues("symbolicSame")).value).eq(true);
+            expect((await stateValues("numericNe")).value).eq(false);
+            expect((await stateValues("symbolicNe")).value).eq(true);
+        },
+    );
+
+    it(
+        "under symbolicEquality repeated elements count in partial credit, after simplification, and among matched blanks",
+        { tags: ["changed:D89"] },
+        async () => {
+            const { enter, stateValues } = await load(`
+<answer name="a" matchPartial symbolicEquality><mathInput name="mi" />{1, 2, 2}</answer>
+<answer name="b" matchBlanks symbolicEquality><mathInput name="mib" />{x, ＿}</answer>
+<boolean name="simplified" symbolicEquality simplifyOnCompare="full">{2, 1+1} = {2}</boolean>
+<boolean name="simplifiedSame" symbolicEquality simplifyOnCompare="full">{2, 1+1} = {2, 2}</boolean>
+`);
+            // each element is paired with at most one element of the other set
+            expect(await enter("\\{2,1,2\\}")).eq(1);
+            expect(await enter("\\{1,2\\}")).closeTo(2 / 3, 1e-12);
+            expect(await enter("\\{1,1,2,2\\}")).eq(0.75);
+            expect(await enter("\\{2,2,2,2\\}")).eq(0.5);
+
+            // a matched blank counts as often as written, too
+            expect(await enter("\\{x,\\}", "b", "mib")).eq(1);
+            expect(await enter("\\{x,,\\}", "b", "mib")).eq(0);
+
+            // elements are counted after simplifying: `1+1` is a second `2`
+            expect((await stateValues("simplified")).value).eq(false);
+            expect((await stateValues("simplifiedSame")).value).eq(true);
         },
     );
 
@@ -199,6 +229,7 @@ describe("Set answers @group2", async () => {
 <boolean name="nestedSame">{{x}, {x}} = {{x}}</boolean>
 <boolean name="inTuple">({1, 2}, 3) = ({2, 1}, 3)</boolean>
 <boolean name="inTupleLone">(1, 3) = ({1}, 3)</boolean>
+<boolean name="doubleBrackets">{1} = [[1]]</boolean>
 `);
             expect((await stateValues("setSet")).value).eq(true);
             expect((await stateValues("valueSet")).value).eq(false);
@@ -212,6 +243,8 @@ describe("Set answers @group2", async () => {
             expect((await stateValues("nestedSame")).value).eq(true);
             expect((await stateValues("inTuple")).value).eq(true);
             expect((await stateValues("inTupleLone")).value).eq(false);
+            // `[[1]]` is `1` (D82), so it doesn't match `{1}` either
+            expect((await stateValues("doubleBrackets")).value).eq(false);
         },
     );
 
@@ -260,6 +293,8 @@ describe("Set answers @group2", async () => {
             expect(await enter("\\{,\\}", "b", "mib")).eq(0);
             expect(await enter("\\{x,\\}", "c", "mic")).eq(1);
             expect(await enter("\\{,x\\}", "c", "mic")).eq(1);
+            // matched blanks are equal, so repeated ones don't count
+            expect(await enter("\\{x,,\\}", "c", "mic")).eq(1);
             expect(await enter("\\{x,\\}", "d", "mid")).eq(0);
         },
     );

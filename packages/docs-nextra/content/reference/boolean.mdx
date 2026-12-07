@@ -32,6 +32,13 @@ So `not ($x = 1)` is `true` while `$x` is blank. To ask whether something is
 blank, use [`<isBlank>{:dn}`](isBlank), or `isblank()` in a
 `<boolean>{:dn}`'s text: `<boolean>isblank($x) or $x = 1</boolean>{:dn}`.
 
+A set written with braces is compared as a set: order and repeated elements
+don't matter, so `{1, 2, 2} = {2, 1}` is `true` (with `symbolicEquality`, each
+element counts as often as it is written, so it is `false`). A single value
+never equals a set, even a set of one: `x = {x}` is `false` and `x != {x}` is
+`true`. Parentheses and square brackets around a single value just group it,
+so `(x) = x` is `true` and `(x) = {x}` is `false`.
+
 <AttrPropDisplay name='boolean'/>
 
 

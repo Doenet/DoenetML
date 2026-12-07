@@ -746,7 +746,8 @@ export default function checkEquality({
 /**
  * The elements of a set with each one equal (by `check_equality`) to an
  * earlier one removed, so repeated elements don't count. A blank element
- * equals nothing unless blanks are matched (VAL-5), so blanks are all kept.
+ * equals nothing (VAL-5), so every blank is kept, unless blanks are matched
+ * (`matchBlanks`), when repeated blanks are removed like any element.
  */
 function distinctElements(elements, check_equality) {
     const distinct = [];
