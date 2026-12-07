@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     movePoint,
     updateMathInputValue,
@@ -417,8 +418,13 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         ["$P $Pc", "$Q $Q3", "warning", 1],
         ["$P $Pc", "$nvl", "info", 1],
     ] as const) {
-        it(`a refused whole-list write names the entry the DoenetML decides: ${list}, newValue ${newValue}`, async () => {
-            const loaded = await load(`
+        it(
+            `a refused whole-list write names the entry the DoenetML decides: ${list}, newValue ${newValue} (DIAG-2)`,
+            {
+                tags: principle("DIAG-2"),
+            },
+            async () => {
+                const loaded = await load(`
     <graph>
       <point name="P">(1,2)</point>
       <point name="Pc" coords="$P"/>
@@ -434,19 +440,17 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     <pointList name="l">${list}</pointList>
     <updateValue name="u" target="$l" newValue="${newValue}"/>
     `);
-            const before = await loaded.points("l", "pointCoords");
-            await loaded.click("u");
-            expect(await loaded.points("l", "pointCoords")).eqls(before);
-            expect(loaded.diagnostics()).eqls([
-                { type: level, code: "doenet-w0223" },
-            ]);
-            // `newValue="$nvl"` is built as blank points ("Found, not
-            // fixed" in #2775's PR), each one coordinate
-            const has = newValue === "$nvl" ? 1 : 3;
-            expect(loaded.messages("doenet-w0223")).eqls([
-                `This \`<updateValue>\` can't set \`$l\`: its entries come from elsewhere, and each keeps its own dimension: entry ${entry} has 2 coordinates, and the new value's entry ${entry} has ${has}, so no entry is set. An action doesn't change the dimension of a point, vector or other graphical object.`,
-            ]);
-        });
+                const before = await loaded.points("l", "pointCoords");
+                await loaded.click("u");
+                expect(await loaded.points("l", "pointCoords")).eqls(before);
+                expect(loaded.diagnostics()).eqls([
+                    { type: level, code: "doenet-w0223" },
+                ]);
+                expect(loaded.messages("doenet-w0223")).eqls([
+                    `This \`<updateValue>\` can't set \`$l\`: its entries come from elsewhere, and each keeps its own dimension: entry ${entry} has 2 coordinates, and the new value's entry ${entry} has 3, so no entry is set. An action doesn't change the dimension of a point, vector or other graphical object.`,
+                ]);
+            },
+        );
     }
 
     // `newValue` is not simplified by default, and a typed value isn't

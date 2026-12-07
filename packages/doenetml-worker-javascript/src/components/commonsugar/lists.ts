@@ -112,8 +112,17 @@ export function returnGroupIntoListEntriesOfComponentType({
                 state: {},
                 // an entry the author wrote in a list, not a tag of its own,
                 // so a message about it names the list (a `<point>`'s
-                // `doenet-i0053` for `[3,4]` in `endpoints="[3,4] (1,2)"`)
-                doenetAttributes: { entryOfList: true },
+                // `doenet-i0053` for `[3,4]` in `endpoints="[3,4] (1,2)"`);
+                // made of the list's text alone (`2` in `<pointList>(1,2)
+                // 2</pointList>`, not `$a+1`), a literal piece of the list,
+                // so its entries are still its own (D85 item 2,
+                // `entriesOwn`)
+                doenetAttributes: {
+                    entryOfList: true,
+                    ...(children.every((child) => typeof child === "string")
+                        ? { entryOfListText: true }
+                        : {}),
+                },
             };
         }
 

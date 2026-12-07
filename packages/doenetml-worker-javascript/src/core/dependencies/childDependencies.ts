@@ -726,21 +726,31 @@ export class ChildDependency extends Dependency {
         }
 
         // An entry answers to the aliases of the type it presents as.
+        const presentedClass =
+            this.dependencyHandler.componentInfoObjects.allComponentClasses[
+                presented.componentType
+            ];
         const names: string[] = this.dependencyHandler.core.substituteAliases({
             stateVariables: originalVarNames,
-            componentClass:
-                this.dependencyHandler.componentInfoObjects.allComponentClasses[
-                    presented.componentType
-                ],
+            componentClass: presentedClass,
         });
+        // The value of the type presented as, after its aliases: a point's
+        // `value` is its `coords`.
+        const valueName =
+            presented.adapterVariable === undefined
+                ? undefined
+                : this.dependencyHandler.core.substituteAliases({
+                      stateVariables: ["value"],
+                      componentClass: presentedClass,
+                  })[0];
 
         const mapped = names.map((name) => {
             // An entry presenting as an adapter's type reads, as its value,
-            // the variable of the entry that the adapter would have read.
+            // the variable of the entry that the adapter would have read
+            // (a math of a `<mathList>` in a `<pointList>` is a point whose
+            // `coords` are the math's value).
             const entryVariable =
-                presented.adapterVariable !== undefined && name === "value"
-                    ? presented.adapterVariable
-                    : name;
+                name === valueName ? presented.adapterVariable! : name;
             const listVariable =
                 listClass.listEntryStateVariables[entryVariable];
             if (listVariable !== undefined) {

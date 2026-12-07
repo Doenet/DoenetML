@@ -968,10 +968,6 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             const dependencies = baseValues.returnArrayDependenciesByKey(args);
             dependencies.globalDependencies = {
                 ...dependencies.globalDependencies,
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
                 // whether the children are written in the DoenetML, for the
                 // level of `doenet-i0053` (DIAG-2)
                 childrenDecidedByDoenetML: {

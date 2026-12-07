@@ -679,7 +679,8 @@ function entryValuesDefinition({ listClass, baseValues }) {
     return {
         ...values,
         async inverseArrayDefinitionByKey(args) {
-            const { numDimensions } = args.globalDependencyValues;
+            // read when written, not a dependency of the values
+            const numDimensions = await args.stateValues.numDimensions;
             if (!args.workspace.specifiedCoordinates) {
                 args.workspace.specifiedCoordinates = {};
             }
