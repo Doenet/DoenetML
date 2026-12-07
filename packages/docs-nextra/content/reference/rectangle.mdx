@@ -235,6 +235,25 @@ whole can still be repositioned on the `<graph>{:dn}`.
 
 ---
 
+### Attribute Example: rigid, preserveSimilarity
+
+
+```doenet-example
+<graph>
+  <shortDescription>A graph of a rigid rectangle and a rectangle that preserves similarity</shortDescription>
+  <rectangle vertices="(-8,-2) (-2,2)" rigid/>
+  <rectangle vertices="(2,-2) (8,2)" preserveSimilarity/>
+</graph>
+```
+
+
+
+A `<rectangle>{:dn}` keeps its shape as a [`<polygon>{:dn}`](polygon.mdx) does, but it stays upright, so it never rotates. Dragging a vertex of a `rigid` rectangle moves the whole rectangle; dragging a vertex of one with `preserveSimilarity` scales it about its center, no nearer the center than `minShrink`. A drag that would end in any other move (because of constraints, or values the vertices share) leaves it where it was.
+
+
+
+---
+
 ### Attribute Example: Standard graphical attributes
 
 

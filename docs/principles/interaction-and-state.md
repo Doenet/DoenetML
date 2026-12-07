@@ -118,7 +118,11 @@ refused drag sets none off. **A shape's attributes govern its own drags** (decid
 2026): dragging a point `P` that a `rigid` polygon's vertices reference moves `P`, and so the
 polygon deforms. That changes what defines the polygon, which is then a new rigid polygon, as
 editing its `vertices` would make one. Leftovers #2800 (the first write across a drag's separate
-instructions, a `rigid` `<rectangle>`).
+instructions, a `rigid` `<rectangle>`), **done by #TBD**: the first write wins across a ray's,
+vector's and circle's points; a `<rectangle>` that is `rigid` or has `preserveSimilarity` stays
+upright, so a vertex drag translates it (`rigid`) or scales it about its center, and a drag ending
+otherwise is refused; a shape of one vertex is moved by its vertex; a disagreement through a math
+that reads a point is seen.
 
 **A drag never leaves a value that isn't a number** (decided December 2026, #2809 item 7): when a
 point a whole object holds fixed isn't numerical (`<point fixed>(x,0)</point>` as a segment's
