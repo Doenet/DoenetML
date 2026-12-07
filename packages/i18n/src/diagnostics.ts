@@ -338,6 +338,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0238": "parsons-indent-ignored",
     "doenet-w0239": "parsons-indent-out-of-range",
     "doenet-w0253": "parsons-all-correct-blocks-hidden",
+    "doenet-w0254": "weight-ignored-without-aggregate-scores",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
