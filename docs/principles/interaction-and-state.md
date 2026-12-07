@@ -57,7 +57,7 @@ the space it lives in, and a 2D point turned 3D by a reader would leave its grap
 direction still changes it (`<point coords="$m"/>` follows `m`). **Fixed by #2770** (closing #2734):
 the point, vector and the point's source kept the first two coordinates (`(4,5)`) instead of
 snapping back. A list of its own pieces may change its entries' dimensions by a whole write (D85
-item 6, done by #2791); its leftovers are #2809.
+item 6, done by #2791); its leftovers are #2809, done by #TBD.
 
 ### INT-2: a change travels back to what the author or reader set; derived values are never stored (Tier 1 for the effect, Tier 2 for where it is stored)
 - `<math>2$n+1</math>` typed to 11 stores `n=5` (**[probe]**). The only saved keys are the
@@ -127,7 +127,8 @@ other points moving to `NaN`. The renderer doesn't draw such an object, so a rea
 today, but the core's actions don't rely on the renderer's checks: a point can turn
 non-numerical partway through a drag, and a test, another renderer or a future `<callAction>` can
 call the action directly. A `NaN` saved can't be dragged back. The general rule: where a check in
-the core is cheap, the core keeps its own state valid instead of trusting its callers.
+the core is cheap, the core keeps its own state valid instead of trusting its callers. **Done by #TBD**, for a
+whole line, segment, ray, vector, polygon, polyline, rectangle and circle.
 
 The cells core generalizes this (ADR 0006).
 
