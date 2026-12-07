@@ -244,6 +244,25 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
+        "a property holding a tuple given as one argument is told how many to give, not names after it (DIAG-1)",
+        { tags: principle("DIAG-1") },
+        async () => {
+            const { diagnostics } = await load(`
+    ${F2}
+    <point name="P">(2,3)</point>
+    <math name="a">$$f($P.coords)</math>
+    `);
+            const messages = diagnostics("doenet-w0249");
+            expect(messages).toHaveLength(1);
+            // `$P.coords.x` names nothing
+            expect(messages[0]).not.toContain("$P.coords.x");
+            expect(messages[0]).toContain(
+                "Give it 2 arguments, separated by commas, or a list of 2 items.",
+            );
+        },
+    );
+
+    it(
         "a setting after a list a property makes is its owner's (COLL-2)",
         { tags: principle("COLL-2") },
         async () => {

@@ -172,10 +172,13 @@ export function spreadListArgumentsAtLoad({
 
     /**
      * For a function call of one argument that is a reference by name
-     * alone to a component (`$$f($P)`), the property listing the entries of
-     * its value, if it has one, so that a message about an argument count
-     * the function doesn't take can suggest it (`$$f($P.xs)`, `Evaluate.js`):
-     * `xs` of a point, `list` of a math.
+     * alone to a point, a vector or a math (`$$f($P)`), whether its entries
+     * can be named (`argumentNamesEntries`: `$P.x`, `$P[1]`), and the
+     * property listing them, if it has one (`argumentListProperty`: `xs` of
+     * a point, `list` of a math), so that a message about an argument count
+     * the function doesn't take can suggest them (`$$f($P.x, $P.y)`,
+     * `$$f($P.xs)`, `Evaluate.js`). A property (`$P.coords`) names no
+     * component, and `$P.coords.x` names nothing, so it is not marked.
      */
     function noteArgumentListProperty(
         evaluate: SerializedComponent,
@@ -201,25 +204,27 @@ export function spreadListArgumentsAtLoad({
             return;
         }
         const type = referents.referentType(ref.nodeIdx);
+        const isOfType = (baseComponentType: string) =>
+            type !== undefined &&
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: type,
+                baseComponentType,
+            });
+        if (!isOfType("point") && !isOfType("vector") && !isOfType("math")) {
+            return;
+        }
         // (a vector has no such property: `$v.xs` names nothing, and
         // `$v.displacement` is one value)
-        const property =
-            type === undefined
-                ? undefined
-                : componentInfoObjects.isInheritedComponentType({
-                        inheritedComponentType: type,
-                        baseComponentType: "point",
-                    })
-                  ? "xs"
-                  : type === "math"
-                    ? "list"
-                    : undefined;
-        if (property) {
-            evaluate.doenetAttributes = {
-                ...evaluate.doenetAttributes,
-                argumentListProperty: property,
-            };
-        }
+        const property = isOfType("point")
+            ? "xs"
+            : type === "math"
+              ? "list"
+              : undefined;
+        evaluate.doenetAttributes = {
+            ...evaluate.doenetAttributes,
+            argumentNamesEntries: true,
+            ...(property ? { argumentListProperty: property } : {}),
+        };
     }
 
     /**

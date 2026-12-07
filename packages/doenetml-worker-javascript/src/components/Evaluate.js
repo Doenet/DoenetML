@@ -173,15 +173,20 @@ export default class Evaluate extends MathComponent {
                         variableName: "evaluateSymbolically",
                     },
                     // for the diagnostic of an argument count the function
-                    // doesn't take: the call as written, the property that
-                    // gives the entries of its one argument as a list (set
-                    // at load, `listArgumentsAtLoad.ts`), and whether the
+                    // doesn't take: the call as written, whether the entries
+                    // of its one argument can be named and the property that
+                    // gives them as a list (set at load,
+                    // `listArgumentsAtLoad.ts`), and whether the
                     // count the function takes and the count it is given are
                     // decided by the DoenetML (DIAG-2): asked of their
                     // dimension, as a drag of a function or a point changes
                     // its values, not how many there are
                     doenetML: {
                         dependencyType: "doenetML",
+                    },
+                    argumentNamesEntries: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "argumentNamesEntries",
                     },
                     argumentListProperty: {
                         dependencyType: "doenetAttribute",
@@ -221,9 +226,11 @@ export default class Evaluate extends MathComponent {
                         ? []
                         : dependencyValues.inputMaths;
                 // An argument that is a blank was reported where it is (a
-                // reference naming nothing, a container, `doenet-w0203`),
-                // and may stand for the arguments meant, so the count is not
-                // reported beside it (DIAG-4).
+                // reference naming nothing, a container, `doenet-w0203`), or
+                // is not given yet (an empty `<math>` or `<mathInput>`), and
+                // may stand for the arguments meant, so the count is not
+                // reported beside it (DIAG-4): `$$f($m, 1, 2)` of an empty
+                // `m` has no message.
                 // A function whose variables are not all variables
                 // (`variables="x y"` from a text, `doenet-w0017`) has a
                 // count that is not the one meant, so it is not reported
@@ -244,6 +251,8 @@ export default class Evaluate extends MathComponent {
                             doenetML: dependencyValues.doenetML,
                             inputMaths: givenMaths,
                             numInputs,
+                            namesEntries:
+                                dependencyValues.argumentNamesEntries === true,
                             listProperty: dependencyValues.argumentListProperty,
                             decidedByDoenetML:
                                 dependencyValues.countsDecidedByDoenetML,
@@ -620,15 +629,18 @@ function domainIsUnbounded(domain) {
  * A function call (`$$f((2, 3))`, the `<evaluate>`'s `doenetML`) is quoted
  * whole (DIAG-3). When its one argument is a tuple of as many entries as the
  * function takes, the message suggests writing them as separate arguments:
- * the tuple's entries as written (`$$f(2, 3)`), or, for a reference, its
+ * the tuple's entries as written (`$$f(2, 3)`), or, for a reference the
+ * load found to name a point, a vector or a math (`namesEntries`), its
  * entries by name (`$$f($P.x, $P.y)`, or `$$f($P[1], …)` past three), and,
- * when the load found the property listing them (`argumentListProperty`:
- * `xs` of a point, `list` of a math), a list (`$$f($P.xs)`).
+ * when the load found the property listing them (`listProperty`: `xs` of a
+ * point, `list` of a math), a list (`$$f($P.xs)`). Otherwise (`$$f($P.coords)`,
+ * whose `$P.coords.x` names nothing) it says how many arguments to give.
  */
 function argumentCountDiagnostic({
     doenetML,
     inputMaths,
     numInputs,
+    namesEntries,
     listProperty,
     decidedByDoenetML,
 }) {
@@ -655,7 +667,7 @@ function argumentCountDiagnostic({
         const inner = /^\((.*)\)$/s.exec(written)?.[1];
         if (inner !== undefined && splitTopLevel(inner).length === numInputs) {
             args.separate = `${call.callee}(${inner})`;
-        } else if (/^\$[A-Za-z_][\w\-.]*$/.test(written)) {
+        } else if (namesEntries && /^\$[A-Za-z_][\w\-.]*$/.test(written)) {
             const entries = [];
             for (let i = 0; i < numInputs; i++) {
                 entries.push(
