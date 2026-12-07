@@ -87,7 +87,7 @@ export const principles = {
     "INT-3": { tier: 1, parts: { edges: 2 }, family: "INT", doc: "interaction-and-state.md", statement: "a formula runs backward coordinate by coordinate, when each coordinate depends on one changeable value through `+ − × ÷` by constants" },
     "INT-4": { tier: 1, family: "INT", doc: "interaction-and-state.md", statement: "dragging a whole object moves it rigidly, or not at all" },
     "INT-5": { tier: 2, family: "INT", doc: "interaction-and-state.md", statement: "operators that snap a value invert by projecting" },
-    "INT-6": { tier: 2, family: "INT", doc: "interaction-and-state.md", statement: "what blocks a change", note: "the heading names no tier; it gathers CTX-1 to CTX-3 and what `fixed` refuses (#2693)" },
+    "INT-6": { tier: 1, family: "INT", doc: "interaction-and-state.md", statement: "what blocks a change" },
     "SAVE-1": { tier: 2, family: "SAVE", doc: "interaction-and-state.md", statement: "a reload restores exactly what the reader saw" },
     "SAVE-2": { tier: 2, family: "SAVE", doc: "interaction-and-state.md", statement: "a shadow's state is its source's, and is saved once; only the reader's work is saved" },
     "SAVE-3": { tier: 2, family: "SAVE", doc: "interaction-and-state.md", statement: "saved state is keyed by a document-derived id, not by build order" },

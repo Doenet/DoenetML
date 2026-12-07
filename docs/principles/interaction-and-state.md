@@ -145,7 +145,7 @@ input. Today they behave differently (**[probe]**, D15):
 ADR 0003 says "project, then pass the projected value down" reproduces the current core. That
 is true only for a slider dragged directly.
 
-### INT-6: what blocks a change
+### INT-6: what blocks a change (Tier 1)
 Each of these refuses a different set of changes, while the component's value still follows its
 children and attributes:
 
