@@ -604,6 +604,13 @@ toward completion (ANS-5). A `weight` on a step that doesn't aggregate is ignore
 Breaking: a section holding a cascade whose steps hold different numbers of answers scores
 differently; `aggregateScores` on the steps restores one part per step. D86 item 1 is dropped.
 
+**A section's `creditAchieved` reports its credit whether or not it aggregates** (decided December
+2026, on review of #2808; #2811, PR 118): the weighted credit of what it holds, as an aggregating
+section's is. `weight` says whether it counts as one part of the score around it; `creditAchieved`
+says how much of it is done, and agrees with its heading bar. Scoring is unchanged, since a
+container that doesn't aggregate is looked through. **Known violation** until #2811: it reads `0`
+(`$plain.creditAchieved` with one of two answers correct; a cascade step done).
+
 ## 5. Variants
 
 ### VAR-1: the same variant index gives the same selections (Tier 1)
