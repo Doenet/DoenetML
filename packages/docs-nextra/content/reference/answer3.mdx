@@ -243,6 +243,12 @@ also counts as a submitted response once the user has clicked the "Check Work" b
 "Check Work" was last clicked. `submittedResponse` (singular) is the submitted response of an
 answer that has one response.
 
+Before "Check Work" is first clicked, each submitted response is blank (`＿`): `$ans1` and
+`$ans1.submittedResponses.input2` show `＿`, as does `submittedResponse` of an answer with one
+response, while `$ans1.submittedResponses` shows nothing. A blank is not equal to anything, so
+`<boolean>$ans1.submittedResponses.input2 = 2</boolean>{:dn}` is `false` until a response is
+submitted; use [`<isBlank>{:dn}`](isBlank) to ask whether one has been.
+
 Each submitted response has the type of the current response it was submitted from, also
 after the page is reloaded.
 

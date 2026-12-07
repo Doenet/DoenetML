@@ -20,6 +20,7 @@ const VALUES: Record<string, string[]> = {
         "iff",
         "implies",
         "isBetween",
+        "isBlank",
         "isInteger",
         "isNumber",
         "matchesPattern",

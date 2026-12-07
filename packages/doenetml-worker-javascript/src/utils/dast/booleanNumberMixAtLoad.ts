@@ -16,15 +16,16 @@
  *   and `literalAsBoolean` for a literal `1` or `0`): a `<boolean>`'s
  *   content, or a boolean attribute's (`hide="$n"`, `hide="1"`), or an
  *   operand of its `and`, `or` or `not`, and a number child of a
- *   `<booleanList>` or a boolean operator (`<and>`). The `<boolean>` is
- *   missing, and the warning suggests the comparison meant (`$n != 0`).
+ *   `<booleanList>` or a boolean operator (`<and>`). It is a blank, which
+ *   is not true (D88), and the warning suggests the comparison meant
+ *   (`$n != 0`).
  * - **A boolean compared with a number** (`comparedWithNumber`):
- *   `<boolean>$b = 1</boolean>`. The `<boolean>` is missing. `$b = true`
- *   compares booleans.
+ *   `<boolean>$b = 1</boolean>`. The boolean is a blank, so the comparison
+ *   is `false` (D88). `$b = true` compares booleans.
  * - **A number compared with `true` or `false`**
  *   (`numberComparedWithBoolean`): `<boolean>$n = true</boolean>`, whose
- *   warning suggests a comparison such as `$n != 0`. The `<boolean>` is
- *   missing.
+ *   warning suggests a comparison such as `$n != 0`. The comparison is
+ *   `false`, as for a blank.
  * - **An input bound to the other type** (`mathInputBoundToBoolean`,
  *   `booleanInputBoundToNumber`): `<mathInput bindValueTo="$b">`, whose
  *   warning suggests a `<booleanInput>`, and the reverse. It is bound to a
@@ -35,14 +36,16 @@
  *   suggests `ownNumber` (D56).
  *
  * A mix is found also inside logic that is compared (`$bi = not ($b =
- * 1)`). In logic written as a tag, each child the mix is made of becomes a
- * blank, and the component is marked missing (`typeMixInLogic`, read by
- * `Boolean.js` and `When.js`), so logic built on the blank (`not ($b = 1)`)
- * is missing too, never `false` (#2656). In an attribute, an `extend` or a
- * `copy`, or for a literal, the whole content becomes one blank instead. A
- * tag written where a mix is (`<math><boolean name="q">true</boolean> +
- * 1</math>`) keeps its own value for references elsewhere: a new blank
- * takes its place, and the tag is kept in a `<setup>` (`blankPlace`).
+ * 1)`). In logic written as a tag or in an attribute, each child the mix
+ * is made of becomes a blank, and logic over the blank is two-valued (D88):
+ * `$b = 1` is `false` and `not ($b = 1)` `true`, so `hide="not ($b = 1)"`
+ * hides. A literal (`not 1`) stays as written, and logic reads a number in
+ * its place as a blank (`evaluateLogic`), so `not 1` is `true`. In an
+ * `extend` or a `copy`, or for an expression of literals alone (`-1`), the
+ * whole content becomes one blank instead. A tag written where a mix is
+ * (`<math><boolean name="q">true</boolean> + 1</math>`) keeps its own value
+ * for references elsewhere: a new blank takes its place, and the tag is
+ * kept in a `<setup>` (`blankPlace`).
  *
  * A type change between them (`<math extend="$b"/>`, `<boolean
  * extend="$n"/>`) is a REF-5 error, decided by `typeChangeRule`
@@ -1542,33 +1545,32 @@ export function checkBooleanNumberMixAtLoad({
             );
         }
         if (found.length > 0) {
-            // A type mix is a blank in its place (VAL-5), and logic made from
-            // a blank is missing: a missing value never equals anything, so
-            // `<boolean>$b = 1</boolean>` must not be `false`, which a
-            // `<booleanInput>`'s answer would credit. In a component written
-            // as a tag, each child the mix is made of is made a blank, so
-            // that what else is written stays (an award's responses), and
-            // the component is marked missing (`typeMixInLogic`, read by
-            // `computedFromMissing` in `Boolean.js` and by `When.js`).
-            // Otherwise (in an attribute, in an `extend` or a `copy`, whose
-            // mark would not reach what it makes, and for a literal, `1`),
-            // the whole content is made one blank, so the component is
-            // missing as its content is; a tag written in it is kept in a
-            // `<setup>`, for a reference elsewhere to read.
+            // A type mix is a blank in its place (VAL-5), and logic over a
+            // blank is two-valued (D88): `<boolean>$b = 1</boolean>` is
+            // `false`. In a component written as a tag or in an attribute,
+            // each child the mix is made of is made a blank, so that what else
+            // is written stays (an award's responses) and the logic around it
+            // is the same in either (`hide="not ($b = 1)"` hides, as
+            // `<boolean>not ($b = 1)</boolean>` is `true`). A literal (`1`)
+            // is left as written: logic reads a number in its place as a
+            // blank (`evaluateLogic`), so `not 1` is `true`, as `not ($b =
+            // 1)` is. In an `extend` or a `copy`, and for an expression of
+            // literals alone (`-1`), the whole content is made one blank; a
+            // tag written in it is kept in a `<setup>`, for a reference
+            // elsewhere to read.
             if (
-                !inAttribute &&
                 component.componentType !== "_copy" &&
-                found.every((item) => item.children.length > 0)
+                found.every(
+                    (item) =>
+                        item.children.length > 0 ||
+                        item.reason === "literalAsBoolean",
+                )
             ) {
                 for (const item of found) {
                     for (const child of item.children) {
                         blankPlace(component, child);
                     }
                 }
-                component.doenetAttributes = {
-                    ...component.doenetAttributes,
-                    typeMixInLogic: true,
-                };
             } else {
                 const tags = objects.filter((c) => !isBareReference(c));
                 component.children = [

@@ -5383,9 +5383,9 @@ var Controller = /** @class */ (function (_super) {
     Controller.prototype.typedText = function (ch) {
         if (ch === "\n") return this.handle("enter");
         var cursor = this.notify(undefined).cursor;
-        // DOENET: mark the character as typed, so `reopenConvertedMidAsPipe`
-        // can tell a `|` the student typed from one written through the API
-        // (`cmd`), such as by the virtual keyboard's absolute value key.
+        // DOENET: mark the character as typed, so `pairPipeWithMid` can tell a
+        // `|` the student typed from one written through the API (`cmd`), such
+        // as by the virtual keyboard's absolute value key.
         cursor.typingText = true;
         try {
             cursor.parent.write(cursor, ch);
@@ -10824,7 +10824,7 @@ var Bracket = /** @class */ (function (_super) {
         var brack;
         if (!this.replacedFragment) {
             convertUnclosedPipeToMid(this, cursor);
-            reopenConvertedMidAsPipe(this, cursor);
+            pairPipeWithMid(this, cursor);
         }
         if (!this.replacedFragment) {
             // unless wrapping seln in brackets,
@@ -10888,6 +10888,16 @@ var Bracket = /** @class */ (function (_super) {
         this.remove();
     };
     Bracket.prototype.deleteSide = function (side, outward, cursor) {
+        // DOENET: deleting one bar of a `|...|` pair leaves the other as a
+        // single bar; see `splitPipeIntoMid`.
+        if (
+            this.sides[L].ch === "|" &&
+            this.sides[R].ch === "|" &&
+            side !== this.side
+        ) {
+            splitPipeIntoMid(this, side, cursor);
+            return;
+        }
         var parent = this.parent,
             sib = this[side],
             farEnd = parent.getEnd(side);
@@ -11081,33 +11091,34 @@ function convertUnclosedPipeToMid(closing, cursor) {
     cursor.insLeftOf(pipe);
     mid.createLeftOf(cursor);
     pipe.unwrap(); // contents now follow `mid`
-    mid.convertedFromPipe = true;
     cursor.insRightOf(leftOfCursor || mid);
 }
 /**
- * Doenet addition, the undo of `convertUnclosedPipeToMid`. A student who
- * meant `f(|x|)` but typed `f(|x)` gets `f(\mid x)`. If they then go back and
- * type the missing `|` after `x`, they meant an absolute value after all:
- * turn the converted bar back into an opening `|` whose group reaches the
- * cursor, so the `|` being typed closes it, giving `f(|x|)`.
+ * Doenet addition. Students see bars, not which bars MathQuill has paired, so
+ * a single bar (`\mid`) and a typed `|` should pair up into an absolute value
+ * the way two typed bars would. A student who typed `f(|x)` (which
+ * `convertUnclosedPipeToMid` turned into `f(\mid x)`), or who deleted one bar
+ * of `|x|`, can type the missing `|` to get the absolute value back.
  *
- * Applies only to a typed `|` (not one written through `cmd`, as by the
- * virtual keyboard's absolute value key), only to a bar that
- * `convertUnclosedPipeToMid` created (not one typed as `\mid` or from the
- * keyboard), only when it is the nearest `\mid`
- * to the left of the cursor in the same block, and only when something lies
- * between the two, so `P(A\mid |B|)` can still be typed.
+ * When a `|` is typed, it pairs with the nearest `\mid` to its left in the
+ * same block, or else the nearest `\mid` to its right, provided something lies
+ * between the two. The `\mid` is removed and the content between them is
+ * wrapped in `|...|`. Adjacent bars do not pair, so `{x\mid |x|<1}` can still
+ * be typed: a `|` typed right after the `\mid` starts a new absolute value.
+ *
+ * Applies only to a `|` that goes through `Controller.prototype.typedText`
+ * (physical typing and the virtual keyboard's `|` key), not to one written
+ * through `cmd`: the keyboard's absolute value key writes `|`, `|`, Left, and
+ * pairing its first bar would break the new absolute value. A `|` that closes
+ * an open `|` group is left to MathQuill's own matching.
  *
  * `pipe` is the `|` bracket about to be created; `cursor` is where it is
- * being typed. MathQuill's own matching runs afterwards and closes the
- * reopened group.
+ * being typed. On pairing, this sets `pipe.replacedFragment`, so
+ * `Bracket.prototype.createLeftOf` wraps the fragment, as it does when a
+ * selection is wrapped in brackets.
  */
-function reopenConvertedMidAsPipe(pipe, cursor) {
-    // Only a `|` typed by the student (see `Controller.prototype.typedText`).
-    // The virtual keyboard's absolute value key writes `|`, `|`, Left through
-    // `cmd`; reopening there would close the new absolute value at once.
-    if (!cursor.typingText || pipe.sides[L].ch !== "|" || !cursor[L]) return;
-    // If this `|` closes an open `|` group, MathQuill's matching takes it.
+function pairPipeWithMid(pipe, cursor) {
+    if (!cursor.typingText || pipe.sides[L].ch !== "|") return;
     var opts = cursor.options;
     if (
         pipe.matchBrack(opts, R, cursor[R]) ||
@@ -11116,28 +11127,64 @@ function reopenConvertedMidAsPipe(pipe, cursor) {
     ) {
         return;
     }
-    var mid = cursor[L];
-    while (mid && !(mid instanceof VanillaSymbol && mid.ctrlSeq === "\\mid ")) {
-        mid = mid[L];
+    var mid = nearestMid(cursor[L], L);
+    if (mid && mid !== cursor[L]) {
+        // The typed `|` closes: wrap from just after `mid` to the cursor.
+        var fragment = new Fragment(mid[R], cursor[L]);
+        var beforeMid = mid[L];
+        mid.remove();
+        cursor[L] = beforeMid;
+        pipe.replaces(fragment);
+        pipe.side = R; // createLeftOf then leaves the cursor after the bars
+        return;
     }
-    if (!mid || !mid.convertedFromPipe || mid === cursor[L]) return;
-
-    var leftOfCursor = cursor[L];
-    var parent = mid.parent;
-    var afterMid = mid[R];
-    mid.remove();
-    cursor.insLeftOf(afterMid); // afterMid exists: it is or precedes leftOfCursor
-    // A one-sided `|` whose ghost closing bar reaches the end of the block.
-    // It is not typed, so it must not reopen a second converted `\mid`
-    // further left in the block.
-    cursor.typingText = false;
-    CharCmds["|"]().createLeftOf(cursor);
-    cursor.typingText = true;
-    cursor.insRightOf(leftOfCursor);
-    parent.bubble(function (node) {
-        node.reflow();
-        return undefined;
-    });
+    mid = nearestMid(cursor[R], R);
+    if (mid && mid !== cursor[R]) {
+        // The typed `|` opens: wrap from the cursor to just before `mid`.
+        var fragment = new Fragment(cursor[R], mid[L]);
+        var afterMid = mid[R];
+        mid.remove();
+        cursor[R] = afterMid;
+        pipe.replaces(fragment);
+        // pipe.side stays L: the cursor ends just inside the opening bar
+    }
+}
+/** The first `\mid` from `node` in direction `dir`, in the same block. */
+function nearestMid(node, dir) {
+    while (
+        node &&
+        !(node instanceof VanillaSymbol && node.ctrlSeq === "\\mid ")
+    ) {
+        node = node[dir];
+    }
+    return node || undefined;
+}
+/**
+ * Doenet addition, the inverse of `pairPipeWithMid`. Deleting one bar of a
+ * `|...|` pair leaves the other bar as a single bar (`\mid`) where it was,
+ * with the content unwrapped: deleting the closing bar of `P(A|B|)` gives
+ * `P(A\mid B)`. Without this, MathQuill turned the deleted bar into a faint
+ * ghost bar, so the LaTeX stayed an absolute value and the student could not
+ * get rid of it.
+ *
+ * Applies when the deleted side is not the only solid bar: either both bars
+ * are solid (`bracket.side === 0`) or the deleted bar is the faint ghost one.
+ * Deleting the only solid bar of a pair still being typed removes the pair,
+ * as before.
+ *
+ * `side` is the side of the bar being deleted; the cursor ends where it was.
+ */
+function splitPipeIntoMid(bracket, side, cursor) {
+    var block = bracket.getEnd(L);
+    var first = block.getEnd(L);
+    var last = block.getEnd(R);
+    var mid = LatexCmds.mid();
+    if (side === L) cursor.insRightOf(bracket);
+    else cursor.insLeftOf(bracket);
+    mid.createLeftOf(cursor);
+    bracket.unwrap();
+    if (side === L) cursor.insLeftOf(first || mid);
+    else cursor.insRightOf(last || mid);
 }
 LatexCmds.lVert = function () {
     return new Bracket(L, "&#8741;", "&#8741;", "\\lVert ", "\\rVert ");

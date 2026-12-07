@@ -326,10 +326,12 @@ export const SYMBOL_KEYS = {
     vert: {
         displayName: "|",
         name: "vert",
-        // A single "given"/"such that" bar, as in P(A|B) or {x | x>0}.
-        // `\mid` stays a plain symbol in MathQuill; a typed `|` would open
-        // an absolute value (that is what the `abs` key is for).
-        commands: [{ type: "write", command: "\\mid" }],
+        // Types `|` exactly as the physical key does, so a bar entered from
+        // the keyboard behaves like any other bar: it starts an absolute
+        // value, pairs with a single bar, or becomes a given bar (as in
+        // P(A|B)) when its bracket is closed. The `abs` key inserts a fresh
+        // absolute value.
+        commands: [{ type: "type", command: "|" }],
     },
     subset: {
         displayName: "⊂",

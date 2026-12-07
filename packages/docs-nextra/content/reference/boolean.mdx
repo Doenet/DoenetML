@@ -11,17 +11,41 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 component that renders the boolean value of `true` or `false` of the enclosed expression.
 
 A number is not true or false. A number where a boolean is wanted, such as
-`<boolean>$n</boolean>{:dn}`, `<boolean>1</boolean>{:dn}` or `hide="$n"`, is a
-blank, with a warning. Write `true` or `false`, or a comparison such as
+`<boolean>$n</boolean>{:dn}`, `<boolean>1</boolean>{:dn}` or `hide="$n"`, is read
+as a blank, with a warning, so each of these is `false`. Write `true` or `false`, or a comparison such as
 `<boolean>$n != 0</boolean>{:dn}`. Nor is a boolean a number: to count one as
 1 or 0, write [`<number convertBoolean>$b</number>{:dn}`](number.mdx).
 Comparing a boolean with a number (`<boolean>$b = 1</boolean>{:dn}`) or a
-number with `true` or `false` (`<boolean>$n = true</boolean>{:dn}`) is a blank
-too.
+number with `true` or `false` (`<boolean>$n = true</boolean>{:dn}`) compares a
+blank too, and is `false`.
 
-A `<boolean>{:dn}` whose content holds such a blank is itself a blank, shown as
-`＿`, not `false`: a blank is never equal to anything, so an `<answer>{:dn}`
-with a `<booleanInput>{:dn}` doesn't credit the response `false` for it.
+A `<boolean>{:dn}` is always `true` or `false`, never a blank. A blank
+operand (`＿`: an input left empty, a response not yet submitted, a reference
+that names nothing, or a value computed from one) is not true:
+
+- a blank equals nothing, so `＿ = 1` is `false` and `＿ != 1` is `true`
+  (`!=` is `not =`), and so is `＿ != ＿`;
+- a blank is in no set, so `＿ ∈ A` is `false` and `＿ ∉ A` is `true`; each
+  negated relation (`!=`, `∉`, `⊄`, `⊅`) is the negation of its relation;
+- `<`, `>`, `<=` and `>=` with a blank operand are `false`: `＿ < 2` and
+  `＿ >= 2` are both `false`;
+- `not ＿` is `true`, `＿ and true` is `false`, and `＿ or true` is `true`.
+
+So `not ($x = 1)` and `$x != 1` are both `true` while `$x` is blank. An
+`<answer>{:dn}` with nothing entered (every response blank or an empty text)
+earns no credit, unless `matchBlanks` is set, so `<when>$x != 1</when>{:dn}`
+doesn't credit an empty response; its awards of `credit="0"` still give their
+feedback. Otherwise an award credits exactly when its condition is `true`, the
+value the same condition shows in a `<boolean>{:dn}`: with two inputs, one
+of them empty, `<when>$x = 1 or $y = 1</when>{:dn}` credits `x` = 1, and a
+response holding a blank part, such as `(1, ＿)`, is credited by
+`<when>$x != 1</when>{:dn}` and by no `=`.
+
+An empty text, such as an empty `<textInput/>{:dn}` or `<text/>{:dn}`, is the
+empty string, not a blank: it equals itself, so `$ti = <text/>{:dn}` is `true`
+while the text input `ti` is empty. To ask whether something is
+blank, use [`<isBlank>{:dn}`](isBlank), or `isblank()` in a
+`<boolean>{:dn}`'s text: `<boolean>isblank($x) or $x = 1</boolean>{:dn}`.
 
 <AttrPropDisplay name='boolean'/>
 
@@ -41,6 +65,25 @@ with a `<booleanInput>{:dn}` doesn't credit the response `false` for it.
 
 A `<boolean>{:dn}` component is used to render whether an 
 equation is `true` or `false` for a user-supplied response
+
+
+
+---
+
+### Example: a blank operand
+
+
+```doenet-editor-horiz
+<p><mathInput name="mi"><label>Enter a number</label></mathInput></p>
+<p>Equals 1: <boolean>$mi = 1</boolean></p>
+<p>Not equal to 1: <boolean>$mi != 1</boolean></p>
+<p>Not (equals 1): <boolean>not ($mi = 1)</boolean></p>
+<p>Blank: <boolean>isblank($mi)</boolean></p>
+```
+
+While the input is empty, its value is a blank, which equals nothing. So
+`$mi = 1` is `false`, and `$mi != 1` and `not ($mi = 1)` are both `true`.
+`isblank()` tells whether the input is still empty.
 
 
 

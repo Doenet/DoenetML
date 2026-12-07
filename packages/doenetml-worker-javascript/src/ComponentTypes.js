@@ -177,6 +177,7 @@ import SummaryStatistics from "./components/SummaryStatistics";
 import Legend from "./components/Legend";
 import Label from "./components/Label";
 import MatchesPattern from "./components/MatchesPattern";
+import IsBlank from "./components/IsBlank";
 import Matrix from "./components/Matrix";
 import EigenDecomposition from "./components/linearAlgebra/EigenDecomposition";
 import Latex from "./components/Latex";
@@ -399,6 +400,7 @@ const componentTypeArray = [
     Legend,
     Label,
     MatchesPattern,
+    IsBlank,
     Matrix,
     EigenDecomposition,
     Latex,

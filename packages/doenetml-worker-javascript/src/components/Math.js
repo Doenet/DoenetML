@@ -51,6 +51,11 @@ import {
     returnValueEntriesStateVariableDefinitions,
     VALUE_ENTRIES,
 } from "../utils/mathVectorMatrixStateVariables";
+import {
+    falseWhileValueOnBlank,
+    valueOnBlankAttribute,
+    withValueOnBlank,
+} from "../utils/valueOnBlank";
 
 export default class MathComponent extends InlineComponent {
     constructor(args) {
@@ -92,6 +97,12 @@ export default class MathComponent extends InlineComponent {
      * value is the coordinates of the point it belongs to.
      */
     static valueIsLocation = false;
+
+    // a value instead of a blank (D88, `BaseComponent.takesValueOnBlank`),
+    // on `<math>`, not the tags built on it
+    static get takesValueOnBlank() {
+        return this.componentType === "math";
+    }
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -292,6 +303,13 @@ export default class MathComponent extends InlineComponent {
         };
 
         Object.assign(attributes, returnAnchorAttributes());
+
+        if (this.takesValueOnBlank) {
+            attributes.valueOnBlank = valueOnBlankAttribute(
+                "math",
+                "Value to use instead of a blank, when the math would be blank as a whole: an empty input, a response not yet given, a reference that names nothing, or math that doesn't parse. A math that holds a blank among other terms keeps it.",
+            );
+        }
 
         return attributes;
     }
@@ -898,6 +916,20 @@ export default class MathComponent extends InlineComponent {
                 };
             },
         };
+
+        if (this.takesValueOnBlank) {
+            // a value instead of a blank, when `valueOnBlank` is given (D88),
+            // and so content that is only missing children makes nothing
+            // made from it missing
+            stateVariableDefinitions.value = withValueOnBlank(
+                stateVariableDefinitions.value,
+                (value) => value?.tree === "\uff3f",
+            );
+            stateVariableDefinitions.contentMissing = falseWhileValueOnBlank(
+                stateVariableDefinitions.contentMissing,
+                "contentMissing",
+            );
+        }
 
         stateVariableDefinitions.number = {
             description:

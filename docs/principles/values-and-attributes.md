@@ -281,8 +281,9 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
   missing number operand among numbers is `＿` (`<sum>$l[5] 3</sum>` of a `<numberList>`, a
   `<mean>` of a list with a blank entry); with a math operand, or a missing operand of no type,
   the blank takes part (`<sum>$nothing 3</sum>` is `＿ + 3`, a `<sum>` of a `<mathList>` is
-  `1 + ＿ + 3`). `<count>` counts a missing operand. A boolean operator with a missing operand is
-  missing.
+  `1 + ＿ + 3`). `<count>` counts a missing operand. A blank operand of a boolean operator is not
+  true, and a comparison with one is `false`, `≠` (`not =`) `true` (D88, done by #2815; it was
+  missing under D70).
 - **`<text>` and `<label>`** read a missing child as `＿`: `<text>x $tl[5] y</text>` is `x ＿ y`.
   A `<text>` reads its children's values and ignores their `hide`, so a hidden missing child is a
   blank in it too. A `<label>` honours its children's `hide`, as a `<p>` does.
@@ -303,8 +304,8 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
   `<mathList>$l[5] 2</mathList>` is `＿, 2`.
 
   **Done by #2514** for components that aren't lists. `<number>`, `<integer>`, `<boolean>` (and
-  `<when>`, `<matchesPattern>`, `<hasSameFactoring>`), `<function>` and the shapes set
-  `missingWhenContentMissing` (`BaseComponent`; `contentMissing` and `valueMissing` in
+  `<when>`, `<matchesPattern>`, `<hasSameFactoring>`; no longer since #2815, D88: a boolean is
+  never blank), `<function>` and the shapes set `missingWhenContentMissing` (`BaseComponent`; `contentMissing` and `valueMissing` in
   `W/utils/missing.ts`). Such a component is missing when it has a missing child and nothing else
   but blank text, labels and descriptions. `<math>` gets `contentMissing` only, so a `<number>`
   or `<function>` of such a math is missing. Operators and `<piecewiseFunction>` opt out. An
@@ -409,7 +410,7 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
   is a missing input; numeric operators, `<median>`, `<clampNumber>` and `<wrapNumberPeriodic>`
   follow; `<evaluate>` and `$$f` follow how the function is evaluated (`symbolic="false"` or
   `forceNumeric` gives `＿`; symbolic gives `1 + ＿`); `not`, `and`, `or` and the boolean operators
-  are missing for a missing operand; tests (`<isNumber>`, `<matchesPattern>`,
+  are missing for a missing operand (reversed by D88, #2815: the operand is not true); tests (`<isNumber>`, `<matchesPattern>`,
   `<hasSameFactoring>`) stay false, as comparisons do. `null` is never shown: #2483's
   `nullIsMissing` is the rule for every variable, and a regression test references every public
   property of every type and checks that no text or renderer value holds `null`, `undefined` or

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import {
     submitAnswer,
@@ -1539,9 +1540,12 @@ describe("Graph tag tests @group2", async () => {
     });
 
     // check for bug in placeholder adapter
-    it("graph with label as submitted response, createComponentOfType specified", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "graph with label as submitted response, createComponentOfType specified (ANS-2, D88)",
+        { tags: [...principle("ANS-2"), "changed:D88"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
       <xLabel><math extend="$x.submittedResponse" /></xLabel>
       <yLabel>y</yLabel>
@@ -1549,37 +1553,42 @@ describe("Graph tag tests @group2", async () => {
 
     <answer name="x">x</answer>
     `,
-        });
+            });
 
-        // not sure what to test as don't know how to check renderer...
-        // but main thing is that don't have an error
+            // not sure what to test as don't know how to check renderer...
+            // but main thing is that don't have an error
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
-                .xLabel,
-        ).eq("\uff3f");
+            // the submitted response is a blank math before a submission (D88)
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
+                    .xLabel,
+            ).eq("\\(\uff3f\\)");
 
-        let mathinputIdx =
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                .inputChildren[0].componentIdx;
+            let mathinputIdx =
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .inputChildren[0].componentIdx;
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: mathinputIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: mathinputIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
-                .xLabel,
-        ).eq("\\(x\\)");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
+                    .xLabel,
+            ).eq("\\(x\\)");
+        },
+    );
 
     it("display tick labels", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

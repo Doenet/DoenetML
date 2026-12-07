@@ -8,12 +8,13 @@ import {
     isNumericConstant,
 } from "./math";
 import { createInputStringFromChildren } from "./parseMath";
-import { MISSING_TEXT } from "./missing";
+import { MISSING_TEXT, textIsBlank, textIsMissing } from "./missing";
 
 const appliedFunctionSymbolsWithBooleanOperators = [
     ...appliedFunctionSymbolsDefault,
     "isnumber",
     "isinteger",
+    "isblank",
 ];
 
 var fromTextUnsplit = textToMathFactory({
@@ -163,8 +164,6 @@ export function returnChildrenByCodeStateVariableDefinitions() {
                         componentType: "math",
                         stateValues: {
                             value: me.fromAst("\uff3f"),
-                            // which a blank input's `＿` is not
-                            // (`logicTreeMissing`)
                             valueMissing: true,
                         },
                     };
@@ -236,77 +235,145 @@ export const COMPARISON_OPERATORS = new Set([
 ]);
 
 /**
- * Whether the boolean that `logicTree` computes is missing because an operand
- * of its logic is (D40, VAL-5, #2460): a boolean can't hold a blank, so
- * `not ＿`, `＿ and true` and `＿ or false` are missing, whatever the other
- * operand. An operand is missing when it is a child for which
- * `isMissingCode(code)` is true.
- *
- * A comparison with a missing operand anywhere in it is missing too
- * (`$nothing = 1`, `$nothing != 1`, `$nothing + 1 > 2`; D70, #2656): a
- * missing value never equals anything (VAL-5), so the comparison is neither
- * true nor false, and a `false` would equal a response "false". For a comparison, an operand is missing when
- * `isMissingCompared(code)` is (by default `isMissingCode`): a reference
- * that names nothing, not an input left blank, whose blank is a value it
- * compares (`$mi != x` is true while `mi` is empty). Any other operator
- * (`$nothing + 1` alone) is not missing here. An empty `<boolean/>` has no
- * operand, so it is `false`, not missing.
+ * The negated relations, each the negation of its relation (D88 item 9):
+ * `≠` is `not =`, `notin` `not (in)`, `notsubset` `not (subset)`,
+ * `notsuperset` `not (superset)`.
  */
-export function logicTreeMissing({
-    logicTree,
-    isMissingCode,
-    isMissingCompared = isMissingCode,
-}) {
-    if (Array.isArray(logicTree)) {
-        const [operator, ...operands] = logicTree;
-        if (operator === "not" || operator === "and" || operator === "or") {
-            return operands.some((operand) =>
-                logicTreeMissing({
-                    logicTree: operand,
-                    isMissingCode,
-                    isMissingCompared,
-                }),
+const NEGATED_RELATIONS = new Set(["ne", "notin", "notsubset", "notsuperset"]);
+
+/**
+ * Whether the operand `tree` of a comparison holds a blank (D88, VAL-5): a
+ * child that is missing (a reference that names nothing, which
+ * `returnChildrenByCodeStateVariableDefinitions` makes a blank math), a math
+ * or text that is `＿` (an input left blank, a response not yet given, a
+ * math that doesn't parse), or `＿` written. An empty text is the empty
+ * string, not a blank (D88 item 10): `"" = ""` is true. A math or text
+ * holding a blank part (`x + ＿`, `x ＿ y`) is not blank (D88 item 1): it is
+ * compared by its value, in which the blank equals nothing. A blank equals
+ * nothing, and a comparison with it is otherwise `false` (`evaluateLogic`),
+ * so `＿ = 1`, `＿ < 1` and `＿ in A` are `false`, while a negated relation
+ * is the negation of its relation (D88 item 9): `＿ != 1` is `true`, as
+ * `not (＿ = 1)` is, and so is `＿ notin A`.
+ */
+function operandHoldsBlank(tree, dependencyValues) {
+    if (typeof tree === "string") {
+        const mathChild = dependencyValues.mathChildrenByCode?.[tree];
+        if (mathChild) {
+            // a math holding a blank part (`x + ＿`) is compared by its
+            // value, in which the blank equals nothing (VAL-5), so one with
+            // other parts can match in part (`matchPartial`)
+            return (
+                Boolean(mathChild.stateValues.valueMissing) ||
+                mathChild.stateValues.value?.tree === MISSING_TEXT
             );
         }
-        if (COMPARISON_OPERATORS.has(operator)) {
-            return operands.some((operand) =>
-                holdsCode(operand, isMissingCompared),
+        const numberChild = dependencyValues.numberChildrenByCode?.[tree];
+        if (numberChild) {
+            return Boolean(numberChild.stateValues.valueMissing);
+        }
+        const textChild = dependencyValues.textChildrenByCode?.[tree];
+        if (textChild) {
+            // a text holding a blank part (`x ＿ y`) is compared by its
+            // value, in which the blank equals nothing (the text branch of
+            // `evaluateLogic`), as a math holding one is
+            // an empty text is the empty string, a value that equals
+            // itself, not a blank (D88 item 10)
+            return (
+                Boolean(textChild.stateValues.valueMissing) ||
+                textIsMissing(textChild.stateValues.value)
             );
         }
+        if (
+            dependencyValues.booleanChildrenByCode?.[tree] ||
+            dependencyValues.otherChildrenByCode?.[tree]
+        ) {
+            // a boolean is never blank (D88)
+            return false;
+        }
+        return tree === MISSING_TEXT;
+    }
+    if (!Array.isArray(tree) || isLogicTree(tree) || isContainerTree(tree)) {
+        // logic in an operand (`$bi = ($b = 1)`) is true or false, never
+        // blank (D88); the entries of a list, tuple, vector, set, interval or
+        // matrix are compared one by one, a blank one equal to nothing, so
+        // one with a blank entry (`($p1, $p2)` with `p2` empty) is a math
+        // holding a blank part, and can match in part (`matchPartial`)
         return false;
     }
-    return typeof logicTree === "string" && isMissingCode(logicTree);
+    return tree.slice(1).some((x) => operandHoldsBlank(x, dependencyValues));
 }
 
-/** Whether `tree` holds a code for which `test(code)` is true. */
-function holdsCode(tree, test) {
-    if (typeof tree === "string") {
-        return test(tree);
-    }
-    return Array.isArray(tree) && tree.slice(1).some((x) => holdsCode(x, test));
+const CONTAINER_OPERATORS = new Set([
+    "list",
+    "tuple",
+    "vector",
+    "altvector",
+    "set",
+    "interval",
+    "array",
+    "matrix",
+]);
+
+/**
+ * Whether `tree` is a container (`["list", …]`, `["tuple", …]`, …),
+ * compared entry by entry.
+ */
+function isContainerTree(tree) {
+    return Array.isArray(tree) && CONTAINER_OPERATORS.has(tree[0]);
 }
 
 /**
- * Whether the child of code `code` among the children a boolean's logic
- * reads by code (`returnChildrenByCodeStateVariableDefinitions`) is missing:
- * a missing child, which those definitions make a blank math, or a math that
- * is the blank. A math that holds a blank among other terms (`x + ＿`) is a
- * value, as an answer with `matchBlanks` compares it. With `referenceOnly`,
- * only a missing child: a math that is the blank may be an input left blank.
+ * Whether `tree` is logic, whose value is true or false: a comparison, a
+ * connective, or a test (`isnumber`, `isinteger`, `isblank`).
  */
-export function childByCodeMissing(
-    dependencyValues,
-    code,
-    { referenceOnly = false } = {},
-) {
-    const child =
-        dependencyValues.mathChildrenByCode?.[code] ??
-        dependencyValues.numberChildrenByCode?.[code] ??
-        dependencyValues.booleanChildrenByCode?.[code];
+function isLogicTree(tree) {
+    const [operator, ...operands] = tree;
     return (
-        Boolean(child?.stateValues.valueMissing) ||
-        (!referenceOnly && child?.stateValues.value?.tree === MISSING_TEXT)
+        COMPARISON_OPERATORS.has(operator) ||
+        operator === "and" ||
+        operator === "or" ||
+        operator === "not" ||
+        (operator === "apply" &&
+            ["isnumber", "isinteger", "isblank"].includes(operands[0]))
     );
+}
+
+/**
+ * Whether the operand `tree` of `isblank()` is wholly blank (D88 items 5 and
+ * 8): a child that is missing, a math that is `＿`, a number with no value
+ * because it is computed from a blank (`valueMissing`), an empty text or one
+ * that is `＿`, or `＿` written. A math or text holding a blank part
+ * (`x + ＿`, `x ＿ y`) is not blank, and a boolean never is.
+ */
+function operandIsBlank(tree, dependencyValues) {
+    if (typeof tree !== "string") {
+        return false;
+    }
+    const mathChild = dependencyValues.mathChildrenByCode?.[tree];
+    if (mathChild) {
+        return (
+            Boolean(mathChild.stateValues.valueMissing) ||
+            mathChild.stateValues.value?.tree === MISSING_TEXT
+        );
+    }
+    const numberChild = dependencyValues.numberChildrenByCode?.[tree];
+    if (numberChild) {
+        return Boolean(numberChild.stateValues.valueMissing);
+    }
+    const textChild = dependencyValues.textChildrenByCode?.[tree];
+    if (textChild) {
+        return (
+            Boolean(textChild.stateValues.valueMissing) ||
+            textIsBlank(textChild.stateValues.value)
+        );
+    }
+    if (
+        dependencyValues.booleanChildrenByCode?.[tree] ||
+        dependencyValues.otherChildrenByCode?.[tree]
+    ) {
+        return false;
+    }
+    return tree === MISSING_TEXT;
 }
 
 export function evaluateLogic({
@@ -379,7 +446,11 @@ export function evaluateLogic({
                 }
             }
         } else if (typeof logicTree === "number") {
-            return logicTree === 0 ? 0 : 1;
+            // A number where logic is wanted (`<boolean>not 1</boolean>`,
+            // `hide="1"`) is a type mix, a blank in its place (D47 decision
+            // 4, `doenet-w0203` at load, `booleanNumberMixAtLoad.ts`), which
+            // is not true (D88): `not 1` is `true`, `1 or true` `true`.
+            return 0;
         }
 
         return valueOnInvalid;
@@ -442,6 +513,29 @@ export function evaluateLogic({
     }
 
     findTypes(operands);
+
+    // `isblank(x)`: whether `x` is wholly blank, never blank itself (D88).
+    if (operator === "apply" && operands[0] === "isblank") {
+        return operands.length === 2 &&
+            operandIsBlank(operands[1], dependencyValues)
+            ? 1
+            : 0;
+    }
+
+    // A blank equals nothing (VAL-5), so a comparison with a blank operand is
+    // false (D88: logic over a blank is two-valued), and a negated relation
+    // (`≠`, `notin`, `notsubset`, `notsuperset`), the negation of its
+    // relation, is true (D88 item 9), unless blanks are matched
+    // (`matchBlanks`), when a blank equals a blank and is compared by value.
+    // The answer, not the condition, keeps an answer with nothing entered
+    // from earning credit (`Award`, D88 item 2).
+    if (
+        COMPARISON_OPERATORS.has(operator) &&
+        !dependencyValues.matchBlanks &&
+        operands.some((operand) => operandHoldsBlank(operand, dependencyValues))
+    ) {
+        return NEGATED_RELATIONS.has(operator) ? 1 : 0;
+    }
 
     let replaceMath = function (tree) {
         if (typeof tree === "string") {
@@ -741,6 +835,20 @@ export function evaluateLogic({
             operands = operands.map((x) => replaceTextAndFindUnordered(x));
         } catch (e) {
             return valueOnInvalid;
+        }
+
+        if (!dependencyValues.matchBlanks) {
+            // A blank part of a text (`x ＿ y`) equals nothing (VAL-5, D88),
+            // not even a blank in another text: each operand's blanks are
+            // made its own, so the rest of the text is still compared
+            // (`matchPartial`) and `x ＿ y != hello` is true.
+            const ownBlanks = (x, ind) =>
+                Array.isArray(x)
+                    ? x.map((y) => ownBlanks(y, ind))
+                    : typeof x === "string"
+                      ? x.replaceAll(MISSING_TEXT, `${MISSING_TEXT}${ind}`)
+                      : x;
+            operands = operands.map(ownBlanks);
         }
 
         let unorderedCompare = dependencyValues.unorderedCompare;

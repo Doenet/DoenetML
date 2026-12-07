@@ -6,7 +6,6 @@ import {
     missingWhileSourceMissingDefinition,
     missingWhileAdaptedMissingDefinition,
     contentMissingDefinition,
-    valueFalseWhileMissing,
 } from "../../utils/missing";
 import { SHARED_STATE_VARIABLE_DEFINITIONS } from "../../core/StateVariableDefinitionFactory";
 import { flattenDeep, mapDeep } from "@doenet/utils";
@@ -155,7 +154,11 @@ export default class BaseComponent {
             );
         }
 
-        if (this.doenetAttributes.missing) {
+        if (this.constructor.neverBlank) {
+            // A boolean is never blank (D88, `neverBlank`): one made for a
+            // reference that names nothing, or whose source is missing, has
+            // no `valueMissing`, and holds the value `<boolean/>` holds.
+        } else if (this.doenetAttributes.missing) {
             this.state.valueMissing = missingDefinition();
             // made for a reference that names nothing
             // (`contentNamesNothingDefinition`)
@@ -342,7 +345,8 @@ export default class BaseComponent {
     get rendererType() {
         if (
             (this.isMissing || this.drawnMissing) &&
-            this.constructor.rendererType !== undefined
+            this.constructor.rendererType !== undefined &&
+            !this.constructor.neverBlank
         ) {
             return BLANK_RENDERER_TYPE;
         }
@@ -369,6 +373,7 @@ export default class BaseComponent {
     get canBecomeMissing() {
         return (
             !this.isMissing &&
+            !this.constructor.neverBlank &&
             (this.constructor.missingWhenContentMissing ||
                 this.constructor.missingWhenComputedFromMissing ||
                 this.constructor.missingWhenEntriesMissing.length > 0 ||
@@ -389,26 +394,37 @@ export default class BaseComponent {
      * missing children (D40, VAL-5, #2461; `missingWhenContentMissingDefinitions`):
      * `<number>$nothing</number>` is a missing number, `＿`, not `NaN`. Set
      * on the types whose value is made from their children (`<number>`,
-     * `<boolean>`, `<function>` and the shapes), not on a `<math>` or a
+     * `<function>` and the shapes), not on a `<math>` or a
      * `<text>`, in which a blank takes part (`<math>$nothing + 1</math>` is
      * `＿ + 1`), nor on a container (`<p>`), which shows the blank inline.
      */
     static missingWhenContentMissing = false;
 
     /**
-     * Whether a component of this type has a boolean `value` that is `false`
-     * while it is missing (D70, `valueFalseWhileMissing` in `utils/missing.ts`):
-     * set on `<boolean>`, so on every tag whose value is a boolean.
+     * Whether a component of this type is never blank (D88): set on
+     * `<boolean>`, so on every tag whose value is a boolean, which is true or
+     * false whatever it is computed from. It has no `valueMissing`, so it is
+     * never drawn as a blank and equals what its value equals, also when it
+     * is made for a reference that names nothing (`isMissing`).
      */
-    static valueFalseWhileMissing = false;
+    static neverBlank = false;
+
+    /**
+     * Whether a component of this type takes `valueOnBlank` (D88 item 7):
+     * the value it has instead of a blank, given by the attribute, so that
+     * it is not missing while one is given
+     * (`missingWhenContentMissingDefinitions`). Set on `<number>`,
+     * `<integer>`, `<math>` and `<text>`.
+     */
+    static takesValueOnBlank = false;
 
     /**
      * Whether a component of this type is missing while its value is
      * computed from a missing input (D40, VAL-5, #2460;
-     * `missingWhenContentMissingDefinitions`): a number or a boolean can't
-     * hold a blank, so `<number>$nothing + 1</number>` is missing, not `NaN`,
-     * and `<boolean>not $nothing</boolean>` is missing, not `true`. A type
-     * that sets it defines `computedFromMissing`.
+     * `missingWhenContentMissingDefinitions`): a number can't hold a blank,
+     * so `<number>$nothing + 1</number>` is missing, not `NaN`. (A boolean
+     * is never blank instead, `neverBlank`, D88.) A type that sets it
+     * defines `computedFromMissing`.
      */
     static missingWhenComputedFromMissing = false;
 
@@ -1301,6 +1317,7 @@ export default class BaseComponent {
                     pointAttributes: this.missingWhenPointsMissing,
                     computedMissing: this.missingWhenComputedFromMissing,
                     contentNamesNothing: this.missingWhenContentNamesNothing,
+                    valueOnBlank: this.takesValueOnBlank,
                 }),
             );
         }
@@ -1314,14 +1331,6 @@ export default class BaseComponent {
 
         //  add state variable definitions from component class
         let newDefinitions = this.returnStateVariableDefinitions(numerics);
-
-        if (
-            this.valueFalseWhileMissing &&
-            newDefinitions?.value &&
-            newDefinitions.valueMissing
-        ) {
-            newDefinitions.value = valueFalseWhileMissing(newDefinitions.value);
-        }
 
         if (!newDefinitions) {
             throw Error(
