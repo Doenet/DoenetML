@@ -1090,6 +1090,42 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
+    it("typed \\vert is a parseable bar; a forgotten | reopens only the nearest given bar", () => {
+        // `\vert` must keep producing the LaTeX `|`: the math parser rejects
+        // `\vert`, which would leave the input with no value.
+        postDoenetML(`
+    <mathInput name="vert" />
+    <mathInput name="two" />
+    `);
+
+        cy.get("#vert textarea").type("a\\vert b{enter}", { force: true });
+        cy.get("#vert .mq-editable-field").should("contain.text", "a|b");
+
+        // Two given bars in one block: unwrap the parentheses of
+        // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end reopens only
+        // the nearest bar, giving a∣b+c|d|.
+        cy.get("#two textarea").type(
+            "(a|b)+(c|d){home}{rightArrow}{backspace}" +
+                "{rightArrow}{rightArrow}{rightArrow}{rightArrow}{rightArrow}{backspace}",
+            { force: true },
+        );
+        cy.get("#two .mq-root-block")
+            .should("contain.text", "c∣d")
+            .and("not.contain.text", "(");
+        cy.get("#two textarea").type("{end}|{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const svs = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues;
+            expect((await svs("vert")).rawRendererValue).eq("a|b");
+            expect((await svs("vert")).value).eqls(["|", "a", "b"]);
+            expect((await svs("two")).rawRendererValue).eq(
+                "a\\mid b+c\\left|d\\right|",
+            );
+        });
+    });
+
     it("commits the value when focus goes on from the tray to somewhere else", () => {
         // Focus moving into the tray is not the reader leaving the input, so
         // the input holds on to it. But the tray is not part of the input's

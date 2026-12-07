@@ -7445,8 +7445,9 @@ LatexCmds.rbrack = bindVanillaSymbol("]", "right bracket");
 //various symbols
 LatexCmds.slash = bindVanillaSymbol("/", "slash");
 // Doenet fix: upstream passed "vertical bar" (the mathspeak label) as the
-// HTML entity, so `\vert` rendered as the words "vertical bar".
-LatexCmds.vert = bindVanillaSymbol("\\vert ", "|", "vertical bar");
+// HTML entity, so `\vert` rendered as the words "vertical bar". The LaTeX
+// stays `|`, as upstream: Doenet's math parser does not accept `\vert`.
+LatexCmds.vert = bindVanillaSymbol("|", "|", "vertical bar");
 LatexCmds.perp = LatexCmds.perpendicular = bindVanillaSymbol(
     "\\perp ",
     "&perp;",
@@ -11127,7 +11128,11 @@ function reopenConvertedMidAsPipe(pipe, cursor) {
     mid.remove();
     cursor.insLeftOf(afterMid); // afterMid exists: it is or precedes leftOfCursor
     // A one-sided `|` whose ghost closing bar reaches the end of the block.
+    // It is not typed, so it must not reopen a second converted `\mid`
+    // further left in the block.
+    cursor.typingText = false;
     CharCmds["|"]().createLeftOf(cursor);
+    cursor.typingText = true;
     cursor.insRightOf(leftOfCursor);
     parent.bubble(function (node) {
         node.reflow();
