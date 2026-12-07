@@ -10,7 +10,8 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<cascade>{:dn}` reveals its children one at a time as the learner makes
 progress. Each child is hidden until the preceding child has been *completed* —
 every answer inside it answered correctly, or having no answers at all (in
-which case it is treated as auto-completed the moment it becomes visible).
+which case it is treated as auto-completed the moment it becomes visible). An
+answer with `weight="0"` does not count toward completing a child.
 
 The `numCompleted` property tracks how many children have been completed so
 far. Use [`<cascadeMessage>{:dn}`](cascadeMessage) inside a `<cascade>{:dn}`

@@ -2823,6 +2823,86 @@ describe("Cascade tag tests @group4", async () => {
         expect(stateVariables[section1Idx].stateValues.titleColor).eq("beige");
     });
 
+    // A step that does not aggregate has a `creditAchieved` of 0, so a bar
+    // told to wait for real credit reads the credit of the answers inside
+    // the step instead (`creditAchievedForTrackedProgress`). An answer with
+    // weight="0" counts toward neither that credit nor completing the step,
+    // and a hand-graded answer holds the bar back but not the cascade.
+    it("completedColorRequiresCredit colors a step that does not aggregate by its answers' credit", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<cascade name="c" completedColorRequiresCredit>
+  <section name="s1" completedColor="blue" inProgressColor="cyan" notStartedColor="beige">
+    <p><answer name="a1">1</answer></p>
+    <p><answer name="a2">2</answer></p>
+    <p><answer name="free" weight="0">3</answer></p>
+  </section>
+  <section name="s2" completedColor="blue" inProgressColor="cyan" notStartedColor="beige">
+    <p><answer name="a3">4</answer></p>
+    <p><answer handGraded name="hand" type="text" /></p>
+  </section>
+  <section name="s3">
+    <p><answer name="a4">5</answer></p>
+  </section>
+</cascade>
+    `,
+        });
+
+        let stateVariables = await getStateVariables(core);
+
+        async function check({
+            numCompleted,
+            colors,
+        }: {
+            numCompleted: number;
+            colors: [string, string];
+        }) {
+            stateVariables = await getStateVariables(core);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                    .numCompleted,
+            ).eq(numCompleted);
+            for (const [i, name] of ["s1", "s2"].entries()) {
+                const stateValues =
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect(stateValues.titleColor).eq(colors[i]);
+                expect(stateValues.creditAchieved).eq(0);
+            }
+        }
+
+        await check({ numCompleted: 0, colors: ["beige", "beige"] });
+
+        for (const [name, latex, expected] of [
+            ["a1", "1", { numCompleted: 0, colors: ["cyan", "beige"] }],
+            // The weight="0" answer is still unanswered.
+            ["a2", "2", { numCompleted: 1, colors: ["blue", "beige"] }],
+            ["a3", "4", { numCompleted: 1, colors: ["blue", "cyan"] }],
+        ] as const) {
+            const answerIdx = await resolvePathToNodeIdx(name);
+            await submitMathAnswer({
+                core,
+                latex,
+                answerIdx,
+                mathInputIdx: getMathInputIdx(stateVariables, answerIdx),
+            });
+            await check(expected as any);
+        }
+
+        const handIdx = await resolvePathToNodeIdx("hand");
+        await updateTextInputValue({
+            text: "because it is",
+            componentIdx:
+                stateVariables[handIdx].stateValues.inputChildren[0]
+                    .componentIdx,
+            core,
+        });
+        await submitAnswer({ componentIdx: handIdx, core });
+
+        // The step is complete, but its bar waits for the grade.
+        await check({ numCompleted: 2, colors: ["blue", "cyan"] });
+    });
+
     // A reader who closes the page and comes back has to find the step still
     // open. `creditAchievedForProgress` is recomputed rather than saved — only
     // `responseHasBeenSubmitted` and `submittedResponses` are essential — so
