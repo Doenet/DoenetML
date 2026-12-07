@@ -330,6 +330,43 @@ describe("Leftovers of the deforming drag @group3", async () => {
         );
 
         it(
+            "a disagreement through the math is seen when the math writes a fraction or a negative number (INT-4)",
+            { tags: principle("INT-4") },
+            async () => {
+                // The math writes `x` as a fraction (`["/", 3, 2]`)
+                // or a negative number (`["-", 4]`), not a plain number.
+                for (const [P, shift] of [
+                    [[1, 5], 0.5],
+                    [[-3, 2], -0.5],
+                ] as [number[], number][]) {
+                    const x = P[0] + shift;
+                    const { sv, o } = await dragged(
+                        `<point name="P">(${P[0]}, ${P[1]})</point><math name="m">$P</math><graph><polygon name="o" vertices="($P.x, 1) (2$m.x, 3) (5, 5)"/></graph>`,
+                        "movePolygon",
+                        {
+                            pointCoords: {
+                                0: [x, 1],
+                                1: [2 * P[0] + shift, 3],
+                                2: [5 + shift, 5],
+                            },
+                        },
+                    );
+                    // the first vertex's write, not shifted on by how far
+                    // the second vertex missed
+                    expect((await sv("P")).xs.map((v: any) => v.tree)).eqls([
+                        x,
+                        P[1],
+                    ]);
+                    expect(o.numericalVertices).eqls([
+                        [x, 1],
+                        [2 * x, 3],
+                        [5 + shift, 5],
+                    ]);
+                }
+            },
+        );
+
+        it(
             "a whole polygon whose writes through the math agree moves rigidly (INT-4)",
             { tags: principle("INT-4") },
             async () => {

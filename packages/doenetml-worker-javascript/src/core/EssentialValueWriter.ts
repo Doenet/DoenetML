@@ -316,9 +316,31 @@ function singleNumberWritten(value: any): number | null {
         return writtenNumber(value);
     }
     if (value instanceof me.class) {
-        return typeof value.tree === "number" ? value.tree : null;
+        return numberOfTree(value.tree);
     }
     return null;
+}
+
+/**
+ * The number a math tree is, when it is one: a number, or a constant such
+ * as `-3` (`["-", 3]`) or `3/2` (`["/", 3, 2]`), as a math writes them;
+ * else `null`.
+ */
+function numberOfTree(tree: any): number | null {
+    if (typeof tree === "number") {
+        return tree;
+    }
+    if (!Array.isArray(tree)) {
+        return null;
+    }
+    try {
+        const number = me.fromAst(tree).evaluate_to_constant();
+        return typeof number === "number" && !Number.isNaN(number)
+            ? number
+            : null;
+    } catch {
+        return null;
+    }
 }
 
 /**
@@ -349,7 +371,9 @@ function entriesOfSplitWrite(
         const matched = new Set<number>();
         entries.forEach((entry, ind) => {
             const entryNumber =
-                typeof entry === "number" ? entry : singleNumberWritten(entry);
+                entry instanceof me.class || typeof entry === "string"
+                    ? singleNumberWritten(entry)
+                    : numberOfTree(entry);
             if (
                 entryNumber !== null &&
                 writtenNumbersAgree(entryNumber, number)
