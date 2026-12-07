@@ -34,12 +34,7 @@
  */
 export type KeyCommand = {
     type:
-        | "keystroke"
-        | "type"
-        | "write"
-        | "cmd"
-        | "accessed"
-        | "keyboardChoice";
+        "keystroke" | "type" | "write" | "cmd" | "accessed" | "keyboardChoice";
     command: string;
 };
 
