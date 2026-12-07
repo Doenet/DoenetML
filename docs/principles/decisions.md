@@ -4457,7 +4457,10 @@ Leftovers #2756.
    info when either depends on a value (`coords="$mi"`, a `newValue` that can change). In a
    refused whole-list write, a warning if any offending entry's refusal is decided by the
    DoenetML, the message naming that entry; an info only when every offending entry's depends on a
-   value. **A whole-list write to a list of its own pieces may change
+   value. A value a reader can write only through a point (`coords="$m"` of a written `<math>`, a
+   written `<number>` in `x` in a graph) counts as one that can change, so an info (decided
+   December 2026, #2809 item 10): telling it apart needs the core to record which writes reach a
+   component (the cells core). **A whole-list write to a list of its own pieces may change
    its entries' dimension** (decided December 2026, #2775 item 1): its entries are values written
    in the list, replaced as text is (item 2), not objects edited in place, so
    `<updateValue target="$pl" newValue="(1,2,3) (4,5,6)"/>` on `<pointList>(1,2) (3,4)</pointList>`
