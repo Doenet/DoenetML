@@ -43,7 +43,9 @@ export default function checkEquality({
     - For math-expressions
       * will convert tuples to vectors, open intervals
       * will convert arrays to closed intervals
-      * will convert singletons to vectors, sets, tuples, lists, arrays
+      * will convert singletons to vectors, tuples, lists, arrays,
+        but never to a set: a lone value never matches a set (D89)
+      * removes a set's repeated elements unless symbolicEquality (D89)
 
     - If isUnordered is set, then check if elements match
       regardless of order.
@@ -492,61 +494,25 @@ export default function checkEquality({
             }
         } else if (object2_operator === "matrix") {
             return { fraction_equal: 0 };
-        } else if (object1_operator === "set") {
-            let distinctElements = [];
-            for (let v of object1.tree.slice(1)) {
-                // if v doesn't match any previous elements, add to array
-                if (
-                    !distinctElements.some(
-                        (x) => check_equality(x, v).fraction_equal === 1,
-                    )
-                ) {
-                    distinctElements.push(v);
-                }
-            }
-            object1 = distinctElements;
-            isUnordered = true;
-            if (object2_operator === "tuple" || object2_operator === "array") {
+        } else if (object1_operator === "set" || object2_operator === "set") {
+            if (object1_operator !== "set" || object2_operator !== "set") {
+                // A lone value never matches a set, even a set of one
+                // (D89): braces can't mean grouping, so `{x}` is a set of
+                // one, distinct from `x`. (Round, square and angle brackets
+                // around one value group it, so `(x)` is `x`, D82.)
                 return { fraction_equal: 0 };
-            } else if (object2_operator === "set") {
-                distinctElements = [];
-                for (let v of object2.tree.slice(1)) {
-                    // if v doesn't match any previous elements, add to array
-                    if (
-                        !distinctElements.some(
-                            (x) => check_equality(x, v).fraction_equal === 1,
-                        )
-                    ) {
-                        distinctElements.push(v);
-                    }
-                }
-                object2 = distinctElements;
-            } else {
-                // since can convert singleton to a set of length 1
-                // make object2 array of the one element
-                object2 = [object2.tree];
             }
-        } else if (object2_operator === "set") {
-            let distinctElements = [];
-            for (let v of object2.tree.slice(1)) {
-                // if v doesn't match any previous elements, add to array
-                if (
-                    !distinctElements.some(
-                        (x) => check_equality(x, v).fraction_equal === 1,
-                    )
-                ) {
-                    distinctElements.push(v);
-                }
+            // Sets compare as sets: order doesn't matter, and by default
+            // neither do repeated elements (`{HT, TH, TH}` is `{HT, TH}`).
+            // Under `symbolicEquality` a set compares as written, each
+            // element counting as often as it is written (D89).
+            object1 = object1.tree.slice(1);
+            object2 = object2.tree.slice(1);
+            if (!symbolicEquality) {
+                object1 = distinctElements(object1, check_equality);
+                object2 = distinctElements(object2, check_equality);
             }
-            object2 = distinctElements;
             isUnordered = true;
-            if (object1_operator === "tuple" || object1_operator === "array") {
-                return { fraction_equal: 0 };
-            } else {
-                // since can convert singleton to a set of length 1
-                // make object1 array of the one element
-                object1 = [object1.tree];
-            }
         } else if (object1_operator === "tuple") {
             object1 = object1.tree.slice(1);
             if (object2_operator === "array") {
@@ -775,6 +741,22 @@ export default function checkEquality({
     results["fraction_equal"] = n_matches / Math.max(nelts1, nelts2);
 
     return results;
+}
+
+/**
+ * The elements of a set with each one equal (by `check_equality`) to an
+ * earlier one removed, so repeated elements don't count. A blank element
+ * equals nothing (VAL-5), so every blank is kept, unless blanks are matched
+ * (`matchBlanks`), when repeated blanks are removed like any element.
+ */
+function distinctElements(elements, check_equality) {
+    const distinct = [];
+    for (const v of elements) {
+        if (!distinct.some((x) => check_equality(x, v).fraction_equal === 1)) {
+            distinct.push(v);
+        }
+    }
+    return distinct;
 }
 
 function setStringsInTreeToLowerCase(tree) {

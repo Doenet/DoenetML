@@ -337,8 +337,11 @@ describe("match partial validation tests @group2", async () => {
         await run_ordered_unordered_tests({ doenetML, delimiters: ["(", ")"] });
     });
 
-    it("match set", async () => {
-        const doenetML = `
+    it(
+        "match set, a lone value getting no partial credit",
+        { tags: ["changed:D89"] },
+        async () => {
+            const doenetML = `
   <mathInput name="resp" />
 
   <p>Match partial: <answer name="ansP">
@@ -349,49 +352,51 @@ describe("match partial validation tests @group2", async () => {
     <award><when>$resp=<math>{1,2,3}</math></when></award>
   </answer></p>`;
 
-        await run_tests({
-            doenetML,
-            responseCredits: [
-                { responses: { resp: "" }, credits: { P: 0, S: 0 } },
-                {
-                    responses: { resp: "\\{1,2,3\\}" },
-                    credits: { P: 1, S: 1 },
-                },
-                {
-                    responses: { resp: "\\{3,2,1\\}" },
-                    credits: { P: 1, S: 1 },
-                },
-                {
-                    responses: { resp: "\\{3,a,2,1\\}" },
-                    credits: { P: 3 / 4, S: 0 },
-                },
-                {
-                    responses: { resp: "\\{3,a,2,b,1\\}" },
-                    credits: { P: 3 / 5, S: 0 },
-                },
-                {
-                    responses: { resp: "\\{3,2,3,1,1\\}" },
-                    credits: { P: 1, S: 1 },
-                },
-                {
-                    responses: { resp: "\\{3,2,3,a,1,1\\}" },
-                    credits: { P: 3 / 4, S: 0 },
-                },
-                {
-                    responses: { resp: "1,2,3" },
-                    credits: { P: 0, S: 0 },
-                },
-                {
-                    responses: { resp: "3" },
-                    credits: { P: 1 / 3, S: 0 },
-                },
-                {
-                    responses: { resp: "\\{2,1\\}" },
-                    credits: { P: 2 / 3, S: 0 },
-                },
-            ],
-        });
-    });
+            await run_tests({
+                doenetML,
+                responseCredits: [
+                    { responses: { resp: "" }, credits: { P: 0, S: 0 } },
+                    {
+                        responses: { resp: "\\{1,2,3\\}" },
+                        credits: { P: 1, S: 1 },
+                    },
+                    {
+                        responses: { resp: "\\{3,2,1\\}" },
+                        credits: { P: 1, S: 1 },
+                    },
+                    {
+                        responses: { resp: "\\{3,a,2,1\\}" },
+                        credits: { P: 3 / 4, S: 0 },
+                    },
+                    {
+                        responses: { resp: "\\{3,a,2,b,1\\}" },
+                        credits: { P: 3 / 5, S: 0 },
+                    },
+                    {
+                        responses: { resp: "\\{3,2,3,1,1\\}" },
+                        credits: { P: 1, S: 1 },
+                    },
+                    {
+                        responses: { resp: "\\{3,2,3,a,1,1\\}" },
+                        credits: { P: 3 / 4, S: 0 },
+                    },
+                    {
+                        responses: { resp: "1,2,3" },
+                        credits: { P: 0, S: 0 },
+                    },
+                    {
+                        // a lone value never matches a set, even in part (D89)
+                        responses: { resp: "3" },
+                        credits: { P: 0, S: 0 },
+                    },
+                    {
+                        responses: { resp: "\\{2,1\\}" },
+                        credits: { P: 2 / 3, S: 0 },
+                    },
+                ],
+            });
+        },
+    );
 
     it("match intervals", async () => {
         const doenetML = `
