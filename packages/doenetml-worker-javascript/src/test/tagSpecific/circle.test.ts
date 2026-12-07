@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import {
     moveCircle,
@@ -2474,23 +2475,15 @@ describe("Circle tag tests @group3", async () => {
         await check_circle1_exact({ cx, cy, r: 2, core, resolvePathToNodeIdx });
 
         // move circle
+        // The center and the through point read each other, so their writes
+        // disagree: the center's, the circle's first point, wins (D65
+        // decision 2) and the circle deforms, with no follow-up moving the
+        // through point by how far the center missed (INT-4, #2781
+        // decision 5). The through point is then twice as high as the
+        // center.
         let desiredCy = 5;
-        cy = 11 / 4;
+        cy = 5;
         cx = -3;
-        // Note: the following isn't the desired behavior, but it is a result of the situation
-        // appearing to be that of a constrained center and a free through point when moving the circle.
-        // (The through point ends up where requested but the center got altered.)
-        // Since we care about that situation (see test "circle with center and through point, center constrained")
-        // but don't care as much about this contrived situation,
-        // we live with this more complicated behavior in the case where we have this strange relationship
-        // between the through point and the center.
-        // The attempt to move the through point a second time to preserve the radius yield this result:
-        // Given previous radius is 2, would move through point to (-3, 5+2),
-        // so that center of circle would initially be (-3,(5+2)/2).
-        // Since center changed from given value but through point didn't,
-        // it will attempt to move through point back to radius 2 above center,
-        // i.e., to (-3, (5+2)/2+2)) = (-3, 11/2)
-        // which will make the center be (-3, 11/4)
         await moveCircle({
             componentIdx: await resolvePathToNodeIdx("circle1"),
             cx,
@@ -2524,15 +2517,10 @@ describe("Circle tag tests @group3", async () => {
         });
 
         // move circle below x-axis
+        // (the center's write wins, as above)
         desiredCy = -31;
-        cy = -5 / 2;
+        cy = -31;
         cx = 4;
-        // Note: Given previous radius is 7, would move through point to (4, -24),
-        // so that center of circle would initially be (4,-12).
-        // Since center changed from given value but through point didn't,
-        // it will attempt to move through point back to radius 7 above center,
-        // i.e., to (4, -5)
-        // which will make the center be (4, -5/2)
         await moveCircle({
             componentIdx: await resolvePathToNodeIdx("circle1"),
             cx,
@@ -2566,38 +2554,46 @@ describe("Circle tag tests @group3", async () => {
         });
     }
 
-    it("circle where center depends on through point", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "circle where center depends on through point (INT-4)",
+        { tags: principle("INT-4") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
         <circle name="circle1" through="(1,4)" center="($circle1.throughPointX1_1, $circle1.throughPointX1_2/2)"/>
         <point extend="$circle1.center" name="centerCopy" />
     </graph>
   `,
-        });
+            });
 
-        await test_circle_center_and_through_point_interdependent({
-            core,
-            resolvePathToNodeIdx,
-        });
-    });
+            await test_circle_center_and_through_point_interdependent({
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
-    it("circle where through point depends on center", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "circle where through point depends on center (INT-4)",
+        { tags: principle("INT-4") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
         <circle name="circle1" through="($circle1.centerX1,$(circle1.centerX2)2)" center="(1,2)" />
         <point extend="$circle1.center" name="centerCopy" />
     </graph>
 
   `,
-        });
+            });
 
-        await test_circle_center_and_through_point_interdependent({
-            core,
-            resolvePathToNodeIdx,
-        });
-    });
+            await test_circle_center_and_through_point_interdependent({
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
     it("circle where through point 2 depends on through point 1", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

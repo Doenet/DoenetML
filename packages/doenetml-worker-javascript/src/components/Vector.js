@@ -3487,7 +3487,9 @@ export default class Vector extends GraphicalComponent {
             }
         }
 
-        let updateInstructions = [];
+        // the tail's writes and the head's, apart
+        const tailInstructions = [];
+        const headInstructions = [];
 
         if (tailcoords !== undefined) {
             // if based on both head and displacement
@@ -3509,7 +3511,7 @@ export default class Vector extends GraphicalComponent {
                     displacement = tailcoords.map((x, i) => headcoords[i] - x);
                 }
 
-                updateInstructions.push({
+                tailInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "displacement",
@@ -3518,7 +3520,7 @@ export default class Vector extends GraphicalComponent {
                 });
             } else {
                 // set tail directly
-                updateInstructions.push({
+                tailInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "tail",
@@ -3537,7 +3539,7 @@ export default class Vector extends GraphicalComponent {
                     let displacement = tailcoords.map(
                         (x, i) => numericalEndpoints[1][i] - x,
                     );
-                    updateInstructions.push({
+                    tailInstructions.push({
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "displacement",
@@ -3551,7 +3553,7 @@ export default class Vector extends GraphicalComponent {
         if (headcoords !== undefined) {
             // for head, we'll set it directly if based on head
             if (await this.stateValues.basedOnHead) {
-                updateInstructions.push({
+                headInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "head",
@@ -3569,7 +3571,7 @@ export default class Vector extends GraphicalComponent {
                     tailcoords = (await this.numericalEndpointsAsArrays())[0];
                 }
                 let displacement = headcoords.map((x, i) => x - tailcoords[i]);
-                updateInstructions.push({
+                headInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "displacement",
@@ -3591,7 +3593,7 @@ export default class Vector extends GraphicalComponent {
                     let displacement = headcoords.map(
                         (x, i) => x - numericalEndpoints[0][i],
                     );
-                    updateInstructions.push({
+                    headInstructions.push({
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "displacement",
@@ -3602,11 +3604,11 @@ export default class Vector extends GraphicalComponent {
             }
         }
 
-        // A whole vector given by its tail and head, dragged, writes both.
-        // The tail is its first point, so its write lands last and wins
-        // when the two reach one value (D65 decision 2), as a line
-        // segment's first endpoint's does.
-        updateInstructions = inTailWinsOrder(updateInstructions);
+        // A whole vector dragged writes both ends, by its tail and its head
+        // or its displacement. The tail is its first point, so its writes
+        // go last and win when the two reach one value (D65 decision 2), as
+        // a line segment's first endpoint's do.
+        const updateInstructions = [...headInstructions, ...tailInstructions];
 
         // Note: we set skipRendererUpdate to true
         // so that we can make further adjustments before the renderers are updated
@@ -3688,23 +3690,24 @@ export default class Vector extends GraphicalComponent {
                     }
                 }
 
+                // the tail's write last, so that it wins
                 let newInstructions = [
-                    {
-                        updateType: "updateValue",
-                        componentIdx: this.componentIdx,
-                        stateVariable: "tail",
-                        value: newNumericalPoints[0].map((x) => me.fromAst(x)),
-                    },
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "head",
                         value: newNumericalPoints[1].map((x) => me.fromAst(x)),
                     },
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "tail",
+                        value: newNumericalPoints[0].map((x) => me.fromAst(x)),
+                    },
                 ];
 
                 return await this.coreFunctions.performUpdate({
-                    updateInstructions: inTailWinsOrder(newInstructions),
+                    updateInstructions: newInstructions,
                     transient,
                     skippable,
                     actionId,
@@ -3763,27 +3766,4 @@ export default class Vector extends GraphicalComponent {
             });
         }
     }
-}
-
-/**
- * `updateInstructions` with a write to the `tail` that comes before one to
- * the `head` moved after it, so that the tail's lands last and wins when
- * the two reach one value (D65 decision 2). A drag of a vector given by its
- * tail and head writes both; other writes (its `displacement`) keep their
- * order.
- */
-function inTailWinsOrder(updateInstructions) {
-    const tailInd = updateInstructions.findIndex(
-        (instruction) => instruction.stateVariable === "tail",
-    );
-    const headInd = updateInstructions.findIndex(
-        (instruction) => instruction.stateVariable === "head",
-    );
-    if (tailInd === -1 || headInd === -1 || tailInd > headInd) {
-        return updateInstructions;
-    }
-    const reordered = [...updateInstructions];
-    reordered[tailInd] = updateInstructions[headInd];
-    reordered[headInd] = updateInstructions[tailInd];
-    return reordered;
 }
