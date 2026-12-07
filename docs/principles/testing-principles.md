@@ -95,7 +95,7 @@ therefore uneven:
 ### 2.1 Layout
 ```
 packages/doenetml-worker-javascript/src/test/principles/
-  registry.ts                 # id → { tier, family, statement, docs, exceptions }
+  registry.ts                 # id → { tier, parts?, family, doc, statement, note? }
   api.ts                      # the black-box API (§2.4)
   NAME.names.test.ts          # one file per family; each it() carries its ids
   REF.extend.test.ts
