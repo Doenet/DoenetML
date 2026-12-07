@@ -2405,6 +2405,72 @@ describe("Parsons dependencies and indentation @group1", async () => {
         expect(sv.creditAchievedIfSubmit).eq(0);
     });
 
+    it("a submission saved before indentation, while hidden, keeps its credit but no longer reads as just submitted when shown", async () => {
+        // A state saved by the `<parsons>` of 5805c1bc6 (before `dependsOn`
+        // and indentation): the two blocks placed and submitted, then the
+        // problem hidden. Shown again, the parsons compares its saved record
+        // of what the credit depended on with what it depends on now. That
+        // now includes the saved values of `indentation` and `indents`,
+        // which the old record lacks, so the submission reads as changed.
+        // Credit and the submission are kept. A state saved while the
+        // problem is shown restores as saved, `justSubmitted` included.
+        const doenetML = `
+    <booleanInput name="show" prefill="true"/>
+    <conditionalContent condition="$show">
+    <parsons name="p">
+        <label>Order the steps</label>
+        <block><p>first</p></block>
+        <block><p>second</p></block>
+        <block isDistractor><p>wrong</p></block>
+    </parsons>
+    </conditionalContent>
+    `;
+        const savedBeforeIndentation = JSON.stringify({
+            __componentTypes: { "/~p": "parsons", "/~show": "booleanInput" },
+            "/~p": {
+                arrangement: [1, 2],
+                justSubmitted: true,
+                creditAchieved: 1,
+                responseHasBeenSubmitted: true,
+                numSubmittedResponses: 2,
+                submittedResponses: { 0: 1, 1: 2, mergeObject: true },
+                creditAchievedDependenciesAtSubmit:
+                    "/+rTBanpJaWd6dZkCWugqdWhjVk=",
+                numSubmissions: 1,
+                hasBeenCorrect: true,
+            },
+            "/~show": { valueChanged: true, value: false },
+        });
+
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            initialState: savedBeforeIndentation,
+        });
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("show"),
+            core,
+        });
+        const sv = await stateValuesOf(core, await resolvePathToNodeIdx("p"));
+        expect(sv.solutionIndices).eqls([1, 2]);
+        expect(sv.creditAchieved).eq(1);
+        expect(sv.submittedResponses).eqls([1, 2]);
+        expect(sv.numSubmissions).eq(1);
+        expect(sv.justSubmitted).eq(false);
+
+        // Submitting again marks it just submitted, with the same credit.
+        await submitAnswer({
+            componentIdx: await resolvePathToNodeIdx("p"),
+            core,
+        });
+        const after = await stateValuesOf(
+            core,
+            await resolvePathToNodeIdx("p"),
+        );
+        expect(after.justSubmitted).eq(true);
+        expect(after.creditAchieved).eq(1);
+    });
+
     it("levels are saved and restored", async () => {
         let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
             doenetML: largestDoenetML(),
@@ -2651,11 +2717,12 @@ describe("Parsons dependencies and indentation @group1", async () => {
     </parsons>
     `,
         });
+        // Only the general warning that the attribute holds something other
+        // than references, as the reference page says; the parsons itself
+        // finds no broken reference.
         expect(
-            getDiagnosticsByType(core)
-                .warnings.map((w: any) => w.code)
-                .filter((c: string) => c.startsWith("doenet-w023")),
-        ).eqls([]);
+            getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+        ).eqls(["doenet-w0077"]);
         const parsonsIdx = await resolvePathToNodeIdx("p");
         expect((await stateValuesOf(core, parsonsIdx)).correctOrderIsUnique).eq(
             false,
