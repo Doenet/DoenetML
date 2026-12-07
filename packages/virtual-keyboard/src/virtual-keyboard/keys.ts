@@ -34,7 +34,12 @@
  */
 export type KeyCommand = {
     type:
-        "keystroke" | "type" | "write" | "cmd" | "accessed" | "keyboardChoice";
+        | "keystroke"
+        | "type"
+        | "write"
+        | "cmd"
+        | "accessed"
+        | "keyboardChoice";
     command: string;
 };
 
@@ -326,7 +331,10 @@ export const SYMBOL_KEYS = {
     vert: {
         displayName: "|",
         name: "vert",
-        commands: [{ type: "write", command: "\\vert" }],
+        // A single "given"/"such that" bar, as in P(A|B) or {x | x>0}.
+        // `\mid` stays a plain symbol in MathQuill; a typed `|` would open
+        // an absolute value (that is what the `abs` key is for).
+        commands: [{ type: "write", command: "\\mid" }],
     },
     subset: {
         displayName: "⊂",

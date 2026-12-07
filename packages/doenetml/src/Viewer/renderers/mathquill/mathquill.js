@@ -7436,7 +7436,9 @@ LatexCmds.lbrack = bindVanillaSymbol("[", "left bracket");
 LatexCmds.rbrack = bindVanillaSymbol("]", "right bracket");
 //various symbols
 LatexCmds.slash = bindVanillaSymbol("/", "slash");
-LatexCmds.vert = bindVanillaSymbol("|", "vertical bar");
+// Doenet fix: upstream passed "vertical bar" (the mathspeak label) as the
+// HTML entity, so `\vert` rendered as the words "vertical bar".
+LatexCmds.vert = bindVanillaSymbol("\\vert ", "|", "vertical bar");
 LatexCmds.perp = LatexCmds.perpendicular = bindVanillaSymbol(
     "\\perp ",
     "&perp;",
