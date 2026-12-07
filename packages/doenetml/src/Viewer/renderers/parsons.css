@@ -224,7 +224,8 @@
        a level capped at 4cqi (4% of the problem's width, `.parsons-root`
        being the size container) so a narrow problem keeps room for the
        content (a unit, not a percentage, so the guides can take the same
-       width); where the cap can bite, a badge shows the level. */
+       width); in a problem under 30em wide, where steps are narrowest, a
+       badge also shows the level. */
     .parsons-indentation {
         --parsons-level-step: 2.5ch;
     }

@@ -102,6 +102,8 @@ type PointerTracking = {
     startY: number;
     /** Where the block's box sat in the layout when the pointer went down. */
     originLeft: number;
+    /** Its right edge then: the start edge in a right-to-left problem. */
+    originRight: number;
     /** The block's level when the pointer went down (0 in the pile). */
     originLevel: number;
     originTop: number;
@@ -110,6 +112,14 @@ type PointerTracking = {
     appliedDy: number;
     dragging: boolean;
 };
+
+/**
+ * Whether `el` is laid out right to left, as in a document in Arabic or
+ * Hebrew, where a block's indentation is on its right.
+ */
+function isRightToLeft(el: Element) {
+    return getComputedStyle(el).direction === "rtl";
+}
 
 /**
  * Elements inside a block that own their own pointer interaction, so a press
@@ -546,13 +556,14 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         }
 
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-            // Alt with the left or right arrow indents; the root has already
-            // kept the browser from going back or forward.
+            // Alt with the arrow pointing the way levels go (right, or left
+            // in a right-to-left problem) indents, the other outdents; the
+            // root has already kept the browser from going back or forward.
             if (e.altKey && indentation && area === "solution" && !e.repeat) {
-                setLevel(
-                    slot,
-                    levelOf(slot) + (e.key === "ArrowRight" ? 1 : -1),
-                );
+                const deeper = isRightToLeft(e.currentTarget)
+                    ? "ArrowLeft"
+                    : "ArrowRight";
+                setLevel(slot, levelOf(slot) + (e.key === deeper ? 1 : -1));
             }
         } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             const direction = e.key === "ArrowUp" ? -1 : 1;
@@ -604,13 +615,17 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
             const list = solutionListRef.current;
             const step = levelStepRef.current?.getBoundingClientRect().width;
             if (indentation && list && step) {
-                // Where the block's left edge would be, as a number of steps
-                // from the list's left edge.
-                const blockLeft = x - (tracking.startX - tracking.originLeft);
-                const fromLeft = blockLeft - list.getBoundingClientRect().left;
+                // How far the block's start edge would be from the list's,
+                // in steps: its left edge, or its right edge in a
+                // right-to-left problem, where levels indent to the left.
+                const dx = x - tracking.startX;
+                const listBox = list.getBoundingClientRect();
+                const fromStart = isRightToLeft(list)
+                    ? listBox.right - (tracking.originRight + dx)
+                    : tracking.originLeft + dx - listBox.left;
                 level = Math.max(
                     0,
-                    Math.min(Math.round(fromLeft / step), maxIndent),
+                    Math.min(Math.round(fromStart / step), maxIndent),
                 );
             }
             const items = Array.from(
@@ -657,13 +672,14 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
         ) {
             return;
         }
-        const { left, top } = e.currentTarget.getBoundingClientRect();
+        const { left, right, top } = e.currentTarget.getBoundingClientRect();
         pointerRef.current = {
             slot,
             pointerId: e.pointerId,
             startX: e.clientX,
             startY: e.clientY,
             originLeft: left,
+            originRight: right,
             originLevel: levelOf(slot),
             originTop: top,
             appliedDx: 0,

@@ -4,6 +4,7 @@ import {
     moveParsonsBlock,
     submitAnswer,
     updateBooleanInputValue,
+    updateValue,
 } from "../utils/actions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -3041,6 +3042,86 @@ describe("Parsons dependencies and indentation @group1", async () => {
                 expect(name).not.toMatch(/depends|distractor|indent/i);
             }
         }
+    });
+
+    it("<updateValue> on maxIndent and indentation after load: what is shown is what is graded", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <parsons name="p" indentation="$ind" maxIndent="3" shuffleOrder="false">
+        <label>Changed after load</label>
+        <block>one</block>
+        <block indent="2">two</block>
+    </parsons>
+    <boolean name="ind">false</boolean>
+    <updateValue name="on" target="$p.indentation" newValue="true" type="boolean" />
+    <updateValue name="off" target="$ind" newValue="false" type="boolean" />
+    <updateValue name="down" target="$p.maxIndent" newValue="1" type="integer" />
+    <updateValue name="up" target="$p.maxIndent" newValue="2.6" type="number" />
+    <updateValue name="bad" target="$p.maxIndent" newValue="-1" type="number" />
+    `,
+        });
+        const parsonsIdx = await resolvePathToNodeIdx("p");
+        const rendererState = (core as any).core.rendererInstructionBuilder
+            .rendererState;
+        async function press(name: string) {
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        await arrangeBySlot({ core, parsonsIdx, solution: [1, 2] });
+
+        // Without indentation, order alone earns credit.
+        let sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.creditAchievedIfSubmit).eq(1);
+
+        // Turned on: levels now count, and the reader can set them.
+        await press("on");
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.indentation).eq(true);
+        expect(rendererState[parsonsIdx].stateValues.indentation).eq(true);
+        expect(sv.creditAchievedIfSubmit).eq(0);
+        await setIndent(core, parsonsIdx, { slot: 2, indent: 3 });
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.solutionLevels).eqls([0, 3]);
+
+        // maxIndent lowered below a level: shown and graded at the new bound.
+        await press("down");
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.maxIndent).eq(1);
+        expect(rendererState[parsonsIdx].stateValues.maxIndent).eq(1);
+        expect(sv.solutionLevels).eqls([0, 1]);
+        expect(rendererState[parsonsIdx].stateValues.solutionLevels).eqls([
+            0, 1,
+        ]);
+        expect(sv.creditAchievedIfSubmit).eq(0);
+
+        // Raised again (2.6 rounds to 3, as the attribute would): the
+        // level the reader set is shown again.
+        await press("up");
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.maxIndent).eq(3);
+        expect(sv.solutionLevels).eqls([0, 3]);
+
+        // A negative maxIndent is refused.
+        await press("bad");
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.maxIndent).eq(3);
+
+        await setIndent(core, parsonsIdx, { slot: 2, indent: 2 });
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.creditAchievedIfSubmit).eq(1);
+
+        // Turned off: levels are neither shown nor graded, nor settable.
+        await press("off");
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.solutionLevels).eqls([0, 0]);
+        expect(sv.creditAchievedIfSubmit).eq(1);
+        await setIndent(core, parsonsIdx, { slot: 2, indent: 1 });
+        await press("on");
+        sv = await stateValuesOf(core, parsonsIdx);
+        expect(sv.solutionLevels).eqls([0, 2]);
+        expect(sv.creditAchievedIfSubmit).eq(1);
     });
 });
 

@@ -1056,6 +1056,28 @@ export default class Parsons extends BlockScoredComponent {
                     sendDiagnostics: diagnostics,
                 };
             },
+            // `<updateValue>` on `maxIndent` changes it as it would the
+            // attribute: a number is rounded, and one that is not a whole
+            // number at least 0 once rounded is refused.
+            inverseDefinition({ desiredStateVariableValues }) {
+                const desired = desiredStateVariableValues.maxIndent;
+                const level =
+                    typeof desired === "number" && Number.isFinite(desired)
+                        ? Math.round(desired)
+                        : null;
+                if (level === null || level < 0) {
+                    return { success: false };
+                }
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setDependency: "specifiedMaxIndent",
+                            desiredValue: level,
+                        },
+                    ],
+                };
+            },
         };
 
         // A hidden block takes no part: it is not shown, cannot be moved, and

@@ -1002,6 +1002,78 @@ describe("Parsons Tag Tests", { tags: ["@group3"] }, function () {
         cy.get(liveSelector).should("have.text", "Indented to level 2.");
     });
 
+    it("indentation: in a right-to-left document, a straight reorder drag keeps the level and a drag toward the start indents", () => {
+        postDoenetML(`<document lang="ar">${indentDoenetML}</document>`, 1);
+        waitForParsonsLoaded();
+        cy.get(solutionSelector).should(($el) => {
+            const view = $el[0].ownerDocument.defaultView;
+            expect(view.getComputedStyle($el[0]).direction).eq("rtl");
+        });
+        blockButton(unusedSelector, 1, "parsons-move-to-solution").click();
+        blockButton(unusedSelector, 2, "parsons-move-to-solution").click();
+        blockButton(solutionSelector, 2, "parsons-indent").click();
+        assertLevel(2, 1);
+
+        /** Drag block `blockIndex` of the solution by (dx, dy). */
+        function dragBy(blockIndex, dx, dy) {
+            blockItem(solutionSelector, blockIndex).then(($li) => {
+                const from = $li[0].getBoundingClientRect();
+                const startX = from.left + from.width / 2;
+                const startY = from.top + from.height / 2;
+                const pointer = {
+                    pointerId: 1,
+                    pointerType: "mouse",
+                    isPrimary: true,
+                    button: 0,
+                };
+                cy.wrap($li)
+                    .trigger("pointerdown", {
+                        ...pointer,
+                        clientX: startX,
+                        clientY: startY,
+                    })
+                    .trigger("pointermove", {
+                        ...pointer,
+                        clientX: startX + dx / 2,
+                        clientY: startY + dy / 2 + 6,
+                    })
+                    .trigger("pointermove", {
+                        ...pointer,
+                        clientX: startX + dx,
+                        clientY: startY + dy,
+                    })
+                    .trigger("pointerup", {
+                        ...pointer,
+                        clientX: startX + dx,
+                        clientY: startY + dy,
+                    });
+            });
+        }
+
+        // Straight up, above block 1: the order changes, the level does not.
+        blockItem(solutionSelector, 2).then(($li) => {
+            dragBy(2, 0, -1.5 * $li[0].getBoundingClientRect().height);
+        });
+        assertSolutionOrder([2, 1]);
+        assertLevel(2, 1);
+        assertLevel(1, 0);
+
+        // Indented blocks sit further from the start (the right) here, so a
+        // drag of one step to the left indents.
+        cy.get(".parsons-level-step").then(($step) => {
+            dragBy(1, -$step[0].getBoundingClientRect().width, 2);
+        });
+        assertSolutionOrder([2, 1]);
+        assertLevel(1, 1);
+        assertLevel(2, 1);
+
+        // The keys follow the same way: Alt with the left arrow indents.
+        blockItem(solutionSelector, 1).focus().type("{alt}{leftArrow}");
+        assertLevel(1, 2);
+        blockItem(solutionSelector, 1).focus().type("{alt}{rightArrow}");
+        assertLevel(1, 1);
+    });
+
     /**
      * Visit the test page with the browser reporting `platform`, as
      * `navigator.userAgentData.platform` (or not at all, when `null`),
