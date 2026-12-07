@@ -338,13 +338,20 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     /** A premise's name on its controls, with its mark if it has one. */
     function controlName(p: number) {
         const item = premiseText(p);
-        return marked.has(p)
+        if (!marked.has(p)) {
+            return item;
+        }
+        return openSort
             ? t(
-                  "matching-feedback-item-name",
-                  { item, mark: markText },
-                  `${item} (${markText})`,
+                  "cardsort-feedback-card-name",
+                  { card: item },
+                  `${item} (Check this card)`,
               )
-            : item;
+            : t(
+                  "matching-feedback-item-name",
+                  { item },
+                  `${item} (Check this item)`,
+              );
     }
 
     // Single mode: a matched premise is "used up" and shows only as the chip

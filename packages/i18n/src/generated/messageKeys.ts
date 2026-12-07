@@ -117,6 +117,7 @@ export type MessageKey =
     | "cardsort-announce-pile-removed"
     | "cardsort-announce-reset"
     | "cardsort-feedback-check-card"
+    | "cardsort-feedback-card-name"
     | "cardsort-feedback-summary"
     | "summary-statistics-caption"
     | "math-input-preview-region"
@@ -969,6 +970,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "cardsort-announce-pile-removed",
     "cardsort-announce-reset",
     "cardsort-feedback-check-card",
+    "cardsort-feedback-card-name",
     "cardsort-feedback-summary",
     "summary-statistics-caption",
     "math-input-preview-region",

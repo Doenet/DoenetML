@@ -230,10 +230,9 @@ matching-placed-list-label = Items matched to { $letter }
 # Item feedback after Check Work (only when the author turns it on): a mark
 # inside each matched item that needs another look. It never says where the
 # item goes. -item-name is how a marked item is named on its controls; $item
-# is the item's text and $mark the mark (matching-feedback-check-item or
-# cardsort-feedback-check-card).
+# is the item's text, followed by the mark (matching-feedback-check-item).
 matching-feedback-check-item = Check this item
-matching-feedback-item-name = { $item } ({ $mark })
+matching-feedback-item-name = { $item } (Check this item)
 # Announced after Check Work; $count is the number of marked items.
 matching-feedback-summary =
     { $count ->
@@ -289,6 +288,9 @@ cardsort-announce-returned = { $card } returned to { $list }.
 cardsort-announce-pile-removed = Pile { $number } is empty and was removed.
 cardsort-announce-reset = All cards returned to { $list }.
 cardsort-feedback-check-card = Check this card
+# How a marked card is named on its controls; $card is the card's text,
+# followed by the mark (cardsort-feedback-check-card).
+cardsort-feedback-card-name = { $card } (Check this card)
 # Announced after Check Work; $count is the number of marked cards.
 cardsort-feedback-summary =
     { $count ->
