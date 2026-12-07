@@ -238,6 +238,11 @@ function canChangeUncached(
     if (isRandom(component, componentInfoObjects)) {
         return true;
     }
+    if (component.doenetAttributes?.typeMixAtLoad) {
+        // a reference made a blank at load, for a type it can't be (`$l` of
+        // a list in a `<math>`), which stays blank
+        return false;
+    }
     if (
         component.refResolution &&
         referenceCanChange(component.refResolution, ctx)
@@ -670,11 +675,6 @@ export function referenceCanChange(
         typeof refResolution.nodeIdx !== "number"
     ) {
         return true;
-    }
-    if (refResolution.nodeIdx < 0) {
-        // a reference made a blank at load, one that names nothing (`$l` of
-        // a list in a `<math>`), which stays blank
-        return false;
     }
     if (pathHasIndexThatCanChange(refResolution.originalPath, ctx)) {
         return true;
