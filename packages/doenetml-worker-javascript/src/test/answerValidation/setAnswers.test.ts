@@ -16,9 +16,8 @@ vi.mock("hyperformula");
  * but each element counts as often as it is written, in the award as in the
  * response.
  *
- * No principle states how an answer compares values; these are tagged with
- * ANS-4 (an award's content is compared with the input written inside the
- * answer), and the blank cases with VAL-5 (a blank equals nothing).
+ * No principle states how maths are compared, so these are tagged only
+ * `changed:D89`; the blank case checks VAL-5 (a blank equals nothing).
  */
 describe("Set answers @group2", async () => {
     async function load(doenetML: string) {
@@ -49,8 +48,8 @@ describe("Set answers @group2", async () => {
         const suffix = symbolic ? ", with symbolicEquality" : "";
 
         it(
-            `a lone value doesn't match a set of one, and the award for it is the one given${suffix} (ANS-4)`,
-            { tags: [...principle("ANS-4"), "changed:D89"] },
+            `a lone value doesn't match a set of one, and the award for it is the one given${suffix}`,
+            { tags: ["changed:D89"] },
             async () => {
                 // the issue's first example
                 const { enter, stateValues } = await load(`
@@ -71,8 +70,8 @@ describe("Set answers @group2", async () => {
         );
 
         it(
-            `a lone value matches a value and a set matches a set, never one the other${suffix} (ANS-4)`,
-            { tags: [...principle("ANS-4"), "changed:D89"] },
+            `a lone value matches a value and a set matches a set, never one the other${suffix}`,
+            { tags: ["changed:D89"] },
             async () => {
                 // the decision's table: rows are responses, columns the
                 // awards `x` and `{x}`
@@ -95,8 +94,8 @@ describe("Set answers @group2", async () => {
         );
 
         it(
-            `a lone value gets no partial credit against a set${suffix} (ANS-4)`,
-            { tags: [...principle("ANS-4"), "changed:D89"] },
+            `a lone value gets no partial credit against a set${suffix}`,
+            { tags: ["changed:D89"] },
             async () => {
                 const { enter } = await load(`
 <answer name="a" matchPartial${attr}><mathInput name="mi" />{x, y}</answer>
@@ -108,8 +107,8 @@ describe("Set answers @group2", async () => {
         );
 
         it(
-            `a set in a when doesn't match a lone value${suffix} (ANS-4)`,
-            { tags: [...principle("ANS-4"), "changed:D89"] },
+            `a set in a when doesn't match a lone value${suffix}`,
+            { tags: ["changed:D89"] },
             async () => {
                 const { enter } = await load(`
 <answer name="a"${attr}>
@@ -124,8 +123,8 @@ describe("Set answers @group2", async () => {
     }
 
     it(
-        "repeated elements of a set don't count by default (ANS-4)",
-        { tags: [...principle("ANS-4"), "changed:D89"] },
+        "repeated elements of a set don't count by default",
+        { tags: ["changed:D89"] },
         async () => {
             // the issue's second example, and duplicates in the award
             const { enter } = await load(`
@@ -147,8 +146,8 @@ describe("Set answers @group2", async () => {
     );
 
     it(
-        "under symbolicEquality each element of a set counts as often as written, in the award and the response (ANS-4)",
-        { tags: [...principle("ANS-4"), "changed:D89"] },
+        "under symbolicEquality each element of a set counts as often as written, in the award and the response",
+        { tags: ["changed:D89"] },
         async () => {
             // the issue's second example, and duplicates in the award
             const { enter } = await load(`
@@ -170,8 +169,8 @@ describe("Set answers @group2", async () => {
     );
 
     it(
-        "a set's repeated elements count as written in a symbolicEquality comparison, not otherwise (ANS-4)",
-        { tags: [...principle("ANS-4"), "changed:D89"] },
+        "a set's repeated elements count as written in a symbolicEquality comparison, not otherwise",
+        { tags: ["changed:D89"] },
         async () => {
             const { stateValues } = await load(`
 <boolean name="numeric">{1, 2, 2} = {2, 1}</boolean>
@@ -185,8 +184,8 @@ describe("Set answers @group2", async () => {
     );
 
     it(
-        "a lone value never equals a set in a boolean comparison (ANS-4)",
-        { tags: [...principle("ANS-4"), "changed:D89"] },
+        "a lone value never equals a set in a boolean comparison",
+        { tags: ["changed:D89"] },
         async () => {
             const { stateValues } = await load(`
 <boolean name="setSet">{x} = {x}</boolean>
@@ -196,6 +195,10 @@ describe("Set answers @group2", async () => {
 <boolean name="tupleSet">(x) = {x}</boolean>
 <boolean name="tupleValue">(x) = x</boolean>
 <boolean name="symbolic" symbolicEquality>x = {x}</boolean>
+<boolean name="nested">{{x}} = {x}</boolean>
+<boolean name="nestedSame">{{x}, {x}} = {{x}}</boolean>
+<boolean name="inTuple">({1, 2}, 3) = ({2, 1}, 3)</boolean>
+<boolean name="inTupleLone">(1, 3) = ({1}, 3)</boolean>
 `);
             expect((await stateValues("setSet")).value).eq(true);
             expect((await stateValues("valueSet")).value).eq(false);
@@ -204,12 +207,17 @@ describe("Set answers @group2", async () => {
             expect((await stateValues("tupleSet")).value).eq(false);
             expect((await stateValues("tupleValue")).value).eq(true);
             expect((await stateValues("symbolic")).value).eq(false);
+            // also inside a set or a tuple
+            expect((await stateValues("nested")).value).eq(false);
+            expect((await stateValues("nestedSame")).value).eq(true);
+            expect((await stateValues("inTuple")).value).eq(true);
+            expect((await stateValues("inTupleLone")).value).eq(false);
         },
     );
 
     it(
-        "a set with a blank element is compared by value, its blank equal to nothing (ANS-4, VAL-5)",
-        { tags: principle("ANS-4", "VAL-5") },
+        "a set with a blank element is compared by value, its blank equal to nothing (VAL-5)",
+        { tags: principle("VAL-5") },
         async () => {
             // `{x, }` typed is the set `{x, ＿}` (D88: a container with a
             // blank entry is compared by value)

@@ -6,7 +6,6 @@ import {
     updateMathInputValue,
     updateTextInputValue,
 } from "../utils/actions";
-import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -339,8 +338,8 @@ describe("match partial validation tests @group2", async () => {
     });
 
     it(
-        "match set, a lone value getting no partial credit (ANS-4)",
-        { tags: [...principle("ANS-4"), "changed:D89"] },
+        "match set, a lone value getting no partial credit",
+        { tags: ["changed:D89"] },
         async () => {
             const doenetML = `
   <mathInput name="resp" />
