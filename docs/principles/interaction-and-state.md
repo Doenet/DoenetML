@@ -119,6 +119,15 @@ polygon deforms. That changes what defines the polygon, which is then a new rigi
 editing its `vertices` would make one. Leftovers #2800 (the first write across a drag's separate
 instructions, a `rigid` `<rectangle>`).
 
+**A drag never leaves a value that isn't a number** (decided December 2026, #2809 item 7): when a
+point a whole object holds fixed isn't numerical (`<point fixed>(x,0)</point>` as a segment's
+endpoint, a blank entry), the move is refused and the object stays as it was, rather than its
+other points moving to `NaN`. The renderer doesn't draw such an object, so a reader can't drag it
+today, but the core's actions don't rely on the renderer's checks: a point can turn
+non-numerical partway through a drag, and a test, another renderer or a future `<callAction>` can
+call the action directly. A `NaN` saved can't be dragged back. The general rule: where a check in
+the core is cheap, the core keeps its own state valid instead of trusting its callers.
+
 The cells core generalizes this (ADR 0006).
 
 ### INT-5: operators that snap a value invert by projecting (Tier 2; not uniform today)
