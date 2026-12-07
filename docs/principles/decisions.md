@@ -4038,7 +4038,9 @@ it: an item type the load can't read is the new warning `doenet-w0224` (D74 amen
 inside items and nested collections are compared; nested one-pick choosers are compared by what
 they show (COLL-1; #2450's nested selects of texts and numbers are now `e0094`); a scalar tag of
 an item is `e0066` naming the branches; a select with no options indexed is the new error
-`doenet-e0103` (D75). Leftovers #2794. **Decided (December 2026, #2745
+`doenet-e0103` (D75). Leftovers #2794, done by #TBD (an `extend` of a `<sort>` read through to
+its items; a branch in error not compared again), except a `<repeat>` of lists compared by tag.
+**Decided (December 2026, #2745
 item 1):** when the every-branch rule needs a collection's item type and the load can't read
 it, it is a **warning at load**, at the reference, saying the item type can't be checked to be
 the same in every case and suggesting `componentType` (a `<collect>`) or `type` (a repeat), as
@@ -4292,7 +4294,7 @@ two types for one thing, and special cases in every list, operator and answer.
    property of one value, a math and a `<group>` are each one argument (decided and done by
    #2708; a tuple too, in `$$f` and `<evaluate input>`, done by #2787, so `$$f((2,3))` no longer
    spreads). **A function given the wrong number of arguments** (decided December 2026, #2794
-   item 1) is a warning when the function's inputs and the arguments are known as written, and an
+   item 1, done by #TBD, `doenet-w0226`) is a warning when the function's inputs and the arguments are known as written, and an
    info when a value decides either (DIAG-2); it suggests separate arguments (`$$f($P.x, $P.y)`) or
    a list (`$$f($P.xs)`), which also tells authors whose `$$f($P)` used to spread. **A `<group>` of several is not spread** (decided December 2026, #2731 item 20): it is
    a container (COLL-3), not a value, so given to a function, directly or as what a

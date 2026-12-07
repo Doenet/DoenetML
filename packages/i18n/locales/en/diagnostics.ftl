@@ -352,6 +352,44 @@ function-domain-insufficient-dimensions =
 
 function-domain-invalid-format = Invalid format for domain for function.
 
+# A warning, or an info when what decides a count can change: the function's
+# inputs or the arguments (DIAG-2; D81 item 5, #2794 item 1). A function
+# given $given arguments takes $count, so its value is a blank. $form is
+# `call` for a function call, quoted whole as $reference (`$$f((2, 3))`), and
+# `tag` for an `<evaluate>`, given its arguments in `input`. $kind is `tuple`
+# when the one argument is a tuple of $count entries, which is one argument
+# (`$$f((2, 3))`, or `$$f($P)` of a point): $separate is the call with the
+# entries written as separate arguments (`$$f(2, 3)`, `$$f($P.x, $P.y)`), and
+# $list, unless it is `none`, the call with a list of them (`$$f($P.xs)`),
+# which also tells authors whose `$$f($P)` used to spread. Function calls,
+# `input` and `<evaluate>` are DoenetML, which stays in English.
+function-argument-count =
+    { $form ->
+        [call] `{ $reference }` gives the function { $given ->
+            [one] { $given } argument
+           *[other] { $given } arguments
+        }, and it takes { $count }, so it is a blank. { $kind ->
+            [tuple] A tuple is one argument. To give its entries as the arguments, write them separately, as in `{ $separate }`{ $list ->
+                [none] .
+               *[other] , or give a list of them, as in `{ $list }`.
+            }
+           *[other] { $count ->
+                [one] Give it { $count } argument.
+               *[other] Give it { $count } arguments, separated by commas, or a list of { $count } items.
+            }
+        }
+       *[tag] This `<evaluate>` gives the function { $given ->
+            [one] { $given } input
+           *[other] { $given } inputs
+        }, and it takes { $count }, so it is a blank. { $kind ->
+            [tuple] A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.
+           *[other] { $count ->
+                [one] Give `input` { $count } value.
+               *[other] Give `input` { $count } values, or a list of { $count } items.
+            }
+        }
+    }
+
 # $type is what was being read off the point. It selects the wording rather
 # than being substituted into it: "maximum", "slope" and the rest are English
 # nouns, and a noun handed over as an argument would never reach a translator.
@@ -555,6 +593,9 @@ copy-prop-not-found = Could not find prop { $property } on a component of type {
 
 collect-no-source = No source found for collect.
 
+# A warning (DIAG-1, #2794): a `<collect>` with no `componentType` has no tag
+# to collect, so it collects nothing. `componentType` and the tags are
+# DoenetML, which stays in English.
 collect-invalid-component-type = Cannot collect components of type `<{ $component }>` as it is an invalid component type{ $hasSuggestion ->
         [true] . Did you mean `componentType="{ $suggestion }"`?
        *[other] .
@@ -834,15 +875,21 @@ reference-property-after-several =
 # is the reference with an index put after the collection (`$pl[1].x`), or,
 # for `item`, an index in place of the name (`$c.A` → `$c[1]`), or, for
 # `count`, `numItems` in place of the name (`$l.numItems`), or, for `text`, a
-# `<text>` holding the collection (`<text>$nl</text>`).
+# `<text>` holding the collection (`<text>$nl</text>`). $kind is `owner` for
+# a setting every component has (`hide`, `fixed`, …) after a list a property
+# makes (`$P.xs.hide`): it is the setting of $owner, the component's tag whose
+# property it is, not the list's (#2794 item 2), and $suggestion is the
+# reference without the list (`$P.hide`).
 reference-name-after-collection = `{ $reference }` names nothing: { $kind ->
         [count] a `<{ $component }>` counts its items with `numItems`, not `{ $name }`.
+        [owner] a list a property makes has no `{ $name }` of its own; `{ $name }` is the `<{ $owner }>`'s.
         [item] `{ $name }` is an item of the `<{ $component }>`, and a name after it does not reach into its items.
         [name] a name after a `<{ $component }>` does not reach into its items.
         [text] a `<{ $component }>` has no property `text` of its own.
        *[property] a `<{ $component }>` has no property `{ $name }` of its own, and a property after it does not reach into its items.
     } { $kind ->
         [count] Write `{ $suggestion }`.
+        [owner] Write `{ $suggestion }`.
         [item] To read an item, give its index, such as `{ $suggestion }`.
         [text] For its text, write `{ $suggestion }`.
        *[other] To read it from one item, give its index, such as `{ $suggestion }`.
@@ -1296,6 +1343,11 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   its items, and a function takes them as its arguments.
 # - `mathInputBoundToList`: a plain `<mathInput>` bound to a list, which
 #   holds one math; `<mathInput list>` holds a list.
+# - `listInCoordinates`: a list as the coordinates of a `<point>` or
+#   `<vector>` (`<point>$l</point>`, `coords="$l"`), outside brackets, with
+#   $form and $source as for `listInMath`. The coordinates are one value (a
+#   tuple); in brackets a list is its items (D82), and `xs` takes a list
+#   (#2794).
 # The words `true`, `false`, `convertBoolean`, `bindValueTo` and the tags are
 # DoenetML, so they stay in English.
 boolean-number-mix = { $reason ->
@@ -1358,6 +1410,10 @@ boolean-number-mix = { $reason ->
         [listInMath] { $form ->
             [tag] This `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write it in brackets, as a tuple, or give its items to a function; to use one item, write it outside the `<math>`, give it a name, and write that name followed by `[1]`.
            *[other] `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write them in brackets, such as `({ $source })`, or give them to a function, such as `$$f({ $source })`; to use one item, write `{ $source }[1]`.
+        }
+        [listInCoordinates] { $form ->
+            [tag] This `{ $source }` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write it in brackets.
+           *[other] `{ $source }` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write them in brackets, such as `({ $source })`, or write `xs="{ $source }"`.
         }
         [mathInputBoundToList] A `<mathInput>` holds one math, and `{ $source }` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{ $source }</mathInput>`.
         [functionGivenNotValues] { $form ->

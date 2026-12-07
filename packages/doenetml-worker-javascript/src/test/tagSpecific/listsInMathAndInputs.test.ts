@@ -5,6 +5,7 @@ import {
     updateMathInputValue,
     updateTextInputValue,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -210,8 +211,11 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await text("shown")).eq("34");
     });
 
-    it("a mathInput list is a list of maths", async () => {
-        const { tree, text, codes, type, sv } = await load(`
+    it(
+        "a mathInput list is a list of maths (COMP-3, DIAG-2)",
+        { tags: principle("COMP-3", "DIAG-2") },
+        async () => {
+            const { tree, text, codes, type, sv } = await load(`
     <mathInput list name="mi" />
     <p name="all">$mi</p>
     <p name="second">$mi[2]</p>
@@ -224,30 +228,33 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <list name="l">1 $mi</list>
     <p name="ln">$l.numItems</p>
     `);
-        expect(await text("all")).eq("");
-        expect(await text("n")).eq("0");
-        expect(await tree("op")).eqls(["+", "＿", 1]);
+            expect(await text("all")).eq("");
+            expect(await text("n")).eq("0");
+            expect(await tree("op")).eqls(["+", "＿", 1]);
 
-        await type("mi", "3, 4");
-        expect((await sv("mi")).value.tree).eqls(["list", 3, 4]);
-        expect(await text("all")).eq("3, 4");
-        expect(await text("second")).eq("4");
-        expect(await text("n")).eq("2");
-        expect(await text("sum")).eq("7");
-        expect(await tree("tuple")).eqls(["tuple", 3, 4]);
-        expect(await tree("op")).eqls(["+", "＿", 1]);
-        expect(await tree("spread")).eq(43);
-        expect(await text("ln")).eq("3");
+            await type("mi", "3, 4");
+            expect((await sv("mi")).value.tree).eqls(["list", 3, 4]);
+            expect(await text("all")).eq("3, 4");
+            expect(await text("second")).eq("4");
+            expect(await text("n")).eq("2");
+            expect(await text("sum")).eq("7");
+            expect(await tree("tuple")).eqls(["tuple", 3, 4]);
+            expect(await tree("op")).eqls(["+", "＿", 1]);
+            expect(await tree("spread")).eq(43);
+            expect(await text("ln")).eq("3");
 
-        // one value, a tuple, is one item
-        await type("mi", "(1, 2)");
-        expect(await text("n")).eq("1");
-        expect(await text("all")).eq("(1, 2)");
+            // one value, a tuple, is one item
+            await type("mi", "(1, 2)");
+            expect(await text("n")).eq("1");
+            expect(await text("all")).eq("(1, 2)");
 
-        // a mismatch only for `$mi + 1`, decided at load
-        expect(codes("warning")).eqls(["doenet-w0203"]);
-        expect(codes("info")).eqls([]);
-    });
+            // a mismatch only for `$mi + 1`, decided at load; the empty list
+            // given to a function of two is an info, as the input's value
+            // decides the count (DIAG-2, #2794)
+            expect(codes("warning")).eqls(["doenet-w0203"]);
+            expect(codes("info")).eqls(["doenet-w0226"]);
+        },
+    );
 
     it("a mathInput list bound to a list of its own entries takes any number of items, kept after a reload", async () => {
         // literal pieces, or none, are the list's own entries (D85 item 2)

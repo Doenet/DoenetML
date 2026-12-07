@@ -489,6 +489,9 @@ function widestValueType(types: string[]) {
 /** The composites that hold what is written in them, reordered or not. */
 const HOLD_CHILDREN = new Set(["group", "sort", "shuffle", "list"]);
 
+/** The composites that hold their children reordered. */
+const REORDERING = new Set(["sort", "shuffle"]);
+
 /**
  * The properties that hold the items of the attribute of the same name as
  * written, one each, by the type of their component: a point's `xs` of
@@ -1233,6 +1236,17 @@ export function checkTypeChangesAtLoad({
                 const held = listHolding(written.list, written.held);
                 return held.notOne ? { ...held, notOneTag: "list" } : held;
             }
+            // or as many as the tag of its component decides (#2794)
+            const count = countOfPropertyAtLoad(copy);
+            if (count !== undefined && allClasses[property.type]) {
+                return count === 1
+                    ? { types: new Set([property.type]) }
+                    : {
+                          notOne: { reason: "count", count, part: "entries" },
+                          notOneTag: "list",
+                          types: new Set([property.type]),
+                      };
+            }
             return { types: new Set(), skip: true };
         }
         return { types: new Set([property.type]) };
@@ -1279,6 +1293,77 @@ export function checkTypeChangesAtLoad({
             isAuthoredListType(list.componentType, componentInfoObjects)
             ? { list, held: (written) => itemsHeld(owner, written) }
             : undefined;
+    }
+
+    /**
+     * The number of values of the property holding several that `copy`
+     * names, when its component's tag and literal attributes decide it and
+     * no list is written for it (`writtenListOfProperty`): a `<triangle>`'s
+     * `vertices` are three, a `<rectangle>`'s four, a `<polygon>` or
+     * `<polyline>` written without `vertices` has none, and a `<function>`'s
+     * `domain` has an interval per input, as many as its `variables` or
+     * `numInputs` write. `undefined` otherwise: a value decides it.
+     */
+    function countOfPropertyAtLoad(
+        copy: SerializedComponent,
+    ): number | undefined {
+        const ref = refOf(copy);
+        const part = ref?.unresolvedPath?.[0];
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            ref.unresolvedPath?.length !== 1 ||
+            (part.index ?? []).length > 0
+        ) {
+            return undefined;
+        }
+        const owner = referents.componentsByIdx.get(ref.nodeIdx);
+        if (!owner || owner.extending) {
+            return undefined;
+        }
+        const name = String(part.name).toLowerCase();
+        const attributes: Record<string, any> = owner.attributes ?? {};
+        if (name === "vertices") {
+            if (owner.componentType === "triangle") {
+                return 3;
+            }
+            if (owner.componentType === "rectangle") {
+                return 4;
+            }
+            if (
+                ["polygon", "polyline"].includes(owner.componentType) &&
+                attributes.vertices === undefined
+            ) {
+                return 0;
+            }
+            return undefined;
+        }
+        if (name === "domain" && owner.componentType === "function") {
+            if (attributes.numInputs !== undefined) {
+                const text = literalText(attributes.numInputs);
+                const numInputs = text === undefined ? NaN : Number(text);
+                return Number.isInteger(numInputs) && numInputs >= 0
+                    ? numInputs
+                    : undefined;
+            }
+            if (attributes.variable !== undefined) {
+                return literalText(attributes.variable) === undefined
+                    ? undefined
+                    : 1;
+            }
+            const variables =
+                attributes.variables === undefined
+                    ? undefined
+                    : literalText(attributes.variables);
+            if (variables === undefined) {
+                return undefined;
+            }
+            return Math.max(
+                1,
+                variables.split(/[\s,]+/).filter((v) => v !== "").length,
+            );
+        }
+        return undefined;
     }
 
     function eitherOf(holdings: Holding[]): Holding {
@@ -2005,10 +2090,43 @@ export function checkTypeChangesAtLoad({
         );
     }
 
+    /**
+     * The written `<sort>` or `<shuffle>` the copy `x` extends with no path
+     * (`<sort extend="$s"/>`), when `x` adds no children of its own: `x`
+     * holds what it holds.
+     */
+    function extendedWritten(x: SerializedComponent) {
+        const ref = refOf(x);
+        if (
+            x.componentType !== "_copy" ||
+            !ref ||
+            ref.nodeIdx < 0 ||
+            (ref.unresolvedPath && ref.unresolvedPath.length > 0) ||
+            (x.children ?? []).some(
+                (child) => typeof child !== "string" || child.trim() !== "",
+            )
+        ) {
+            return undefined;
+        }
+        const referent = referents.componentsByIdx.get(ref.nodeIdx);
+        return referent &&
+            REORDERING.has(referent.componentType) &&
+            declaredType(x) === referent.componentType
+            ? referent
+            : undefined;
+    }
+
     /** What the composite, or the list the document makes, `x` holds. */
     function holding(x: SerializedComponent, seen: Set<number>): Holding {
         const componentType = x.componentType;
         const children = x.children ?? [];
+
+        // `<sort extend="$s"/>` holds what the `<sort>` it extends holds,
+        // when it adds no children of its own
+        const extended = extendedWritten(x);
+        if (extended && !seen.has(extended.componentIdx)) {
+            return holding(extended, new Set(seen).add(x.componentIdx));
+        }
 
         if (componentType === "conditionalContent") {
             const cases = partsOf(x, "case");
@@ -4378,6 +4496,15 @@ export function checkTypeChangesAtLoad({
                 },
             };
         }
+        // a branch's component in error was reported where it is, and a
+        // reference to it is a blank (DIAG-4, DIAG-5): its tag is no type
+        // to compare (`<repeat for="">` in one case is `doenet-e0072`, #2794)
+        if (
+            declared.firstType === "_error" ||
+            declared.secondType === "_error"
+        ) {
+            return undefined;
+        }
         const { container, hasName } = named(repeat ?? declared.container);
         return {
             code: "doenet-e0094",
@@ -5330,6 +5457,22 @@ export function checkTypeChangesAtLoad({
             return undefined;
         }
         const held = propertyHolding(copy);
+        if (held.notOne?.reason === "count" && held.notOne.count === 0) {
+            // none, as the DoenetML decides (`countOfPropertyAtLoad`: a
+            // `<polygon>` written without `vertices`): no tag can be made,
+            // as from an empty list written out (`authoredListCountError`)
+            return {
+                code: "doenet-e0064",
+                args: {
+                    reason: "count",
+                    sourceType: held.notOneTag ?? "list",
+                    part: "other",
+                    count: 0,
+                    holdsNothing: "true",
+                    indexSelectsOne: "true",
+                },
+            };
+        }
         if (held.notOne) {
             // a property of several values whose count the DoenetML
             // decides (`writtenListOfProperty`): a list of them (COLL-1),

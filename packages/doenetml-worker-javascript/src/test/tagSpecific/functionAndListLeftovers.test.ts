@@ -1,0 +1,346 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { updateMathInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * Leftovers of #2775 and #2780 (Doenet/DoenetML#2794): a function given the
+ * wrong number of arguments says so, with the call that gives the right
+ * number (D81 item 5, DIAG-1, DIAG-2); a list where one value is read, or a
+ * scalar tag of a property of several values, is a mismatch (D81, COLL-1);
+ * a group of one list stands for it (COLL-3); a function made from an
+ * `<evaluate>` keeps its outputs; and one
+ * cause gives one diagnostic (DIAG-4).
+ */
+describe("Functions, lists and their leftovers @group4", async () => {
+    async function load(doenetML: string) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        async function sv(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        }
+        async function text(name: string) {
+            return (await sv(name)).text;
+        }
+        /** The diagnostics with `code`, as level and message */
+        function diagnostics(code: string) {
+            return core
+                .core!.diagnostics.filter((d: any) => d.code === code)
+                .map((d: any) => `${d.type}: ${d.message}`);
+        }
+        /** The codes of every diagnostic but accessibility ones */
+        function codes() {
+            return core
+                .core!.diagnostics.filter(
+                    (d: any) => d.type !== "accessibility",
+                )
+                .map((d: any) => d.code);
+        }
+        async function type(name: string, latex: string) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        return { core, sv, text, diagnostics, codes, type };
+    }
+
+    const F2 = `<function name="f" variables="x y">x+y</function>`;
+
+    it(
+        "a function of two variables given a tuple says a tuple is one argument (DIAG-1, DIAG-2)",
+        { tags: principle("DIAG-1", "DIAG-2") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    ${F2}
+    <point name="P">(2,3)</point>
+    <math name="m">(2,3)</math>
+    <math name="a">$$f((2,3))</math>
+    <math name="b">$$f($P)</math>
+    <math name="c">$$f($m)</math>
+    <math name="d">$$f(1,2,3)</math>
+    <math name="ok">$$f(1,2)</math>
+    `);
+            expect(await text("a")).eq("＿");
+            expect(await text("b")).eq("＿");
+            expect(await text("c")).eq("＿");
+            expect(await text("d")).eq("＿");
+            expect(await text("ok")).eq("3");
+            const messages = diagnostics("doenet-w0226");
+            expect(messages).toHaveLength(4);
+            expect(messages.every((m) => m.startsWith("warning:"))).toBe(true);
+            expect(messages[0]).toContain("`$$f(2,3)`");
+            expect(messages[1]).toContain("`$$f($P.x, $P.y)`");
+            expect(messages[1]).toContain("`$$f($P.xs)`");
+            expect(messages[2]).toContain("`$$f($m.list)`");
+            expect(messages[3]).toContain("3 arguments");
+            expect(messages[3]).toContain("Give it 2 arguments");
+        },
+    );
+
+    it(
+        "an evaluate of a function of two variables: written input is a warning, a mathInput's an info (DIAG-2)",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { text, diagnostics, type } = await load(`
+    ${F2}
+    <evaluate name="e1" function="$f" input="(2,3)"/>
+    <mathInput name="mi" prefill="(2,3)"/>
+    <evaluate name="e2" function="$f" input="$mi"/>
+    <evaluate name="e3" function="$f" input="2 3"/>
+    `);
+            expect(await text("e1")).eq("＿");
+            expect(await text("e2")).eq("＿");
+            expect(await text("e3")).eq("5");
+            expect(
+                diagnostics("doenet-w0226").map((m) => m.split(":")[0]),
+            ).toEqual(["warning", "info"]);
+            expect(diagnostics("doenet-w0226")[0]).toContain(
+                "A tuple is one input",
+            );
+
+            await type("mi", "2");
+            expect(await text("e2")).eq("＿");
+            await type("mi", "(2,3)");
+            expect(await text("e2")).eq("＿");
+        },
+    );
+
+    it(
+        "a function whose variables are a reference counts them as given (DIAG-2)",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    <text name="v">x</text>
+    <function name="f" variables="$v">x+y</function>
+    <math name="a">$$f(2, 3)</math>
+    <mathInput name="vi" prefill="x"/>
+    <function name="g" variables="$vi">2x</function>
+    <math name="b">$$g(2, 3)</math>
+    `);
+            expect(await text("a")).eq("＿");
+            expect(await text("b")).eq("＿");
+            expect(
+                diagnostics("doenet-w0226").map((m) => m.split(":")[0]),
+            ).toEqual(["warning", "info"]);
+        },
+    );
+
+    it(
+        "a vector of four entries to a function of four variables suggests its entries (DIAG-1)",
+        { tags: principle("DIAG-1") },
+        async () => {
+            const { diagnostics } = await load(`
+    <function name="f" variables="a b c d">a+b+c+d</function>
+    <vector name="v">(1,2,3,4)</vector>
+    <math name="a">$$f($v)</math>
+    `);
+            expect(diagnostics("doenet-w0226")[0]).toContain(
+                "`$$f($v[1], $v[2], $v[3], $v[4])`",
+            );
+        },
+    );
+
+    it(
+        "a setting after a list a property makes is its owner's (COLL-2)",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    <point name="P">(1,2)</point>
+    <polygon name="poly" vertices="(0,0) (1,0) (0,1)"/>
+    <p name="p">$P.xs.hide</p>
+    <p name="q">$poly.vertices.fixed</p>
+    <p name="n">$P.xs.numItems</p>
+    `);
+            expect(await text("n")).eq("2");
+            const messages = diagnostics("doenet-w0200");
+            expect(messages).toHaveLength(2);
+            expect(messages[0]).toContain("`<point>`'s");
+            expect(messages[0]).toContain("Write `$P.hide`");
+            expect(messages[1]).toContain("Write `$poly.fixed`");
+        },
+    );
+
+    it(
+        "a function of a function of a tuple loads (DIAG-5)",
+        { tags: principle("DIAG-5") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    <function name="f2" variables="x y">x+y</function>
+    <function name="g" variables="x y">$$f2((x, y))</function>
+    <p name="p">$$g(1,2)</p>
+    `);
+            expect(await text("p")).eq("＿");
+            expect(diagnostics("doenet-w0226")).toHaveLength(1);
+        },
+    );
+
+    it(
+        "a list where one value is read is a mismatch (COLL-1)",
+        { tags: principle("COLL-1") },
+        async () => {
+            const { diagnostics } = await load(`
+    <mathList name="l">1 2</mathList>
+    <point name="P">$l</point>
+    <vector name="V">$l</vector>
+    <point name="Q" coords="$l"/>
+    <group name="g"><mathList>1 2</mathList></group>
+    <math name="m">$g</math>
+    <group name="g2"><repeat for="1 2" valueName="v">$v</repeat></group>
+    <math name="m2">$g2</math>
+    <group name="g3"><math>5</math></group>
+    <math name="m3">$g3+1</math>
+    `);
+            expect(diagnostics("doenet-w0203")).toHaveLength(5);
+        },
+    );
+
+    it(
+        "a group of one list stands for it as an argument (COLL-3)",
+        { tags: principle("COLL-3") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    <function name="f" variables="x y">10x+y</function>
+    <mathList name="ml">1 2</mathList>
+    <group name="g"><mathList>1 2</mathList></group>
+    <group name="gr">$ml</group>
+    <group name="gn"><group><mathList>1 2</mathList></group></group>
+    <math name="a">$$f($g)</math>
+    <math name="b">$$f($ml)</math>
+    <math name="c">$$f($gr)</math>
+    <math name="d">$$f($gn)</math>
+    `);
+            expect(await text("a")).eq("12");
+            expect(await text("b")).eq("12");
+            expect(await text("c")).eq("12");
+            expect(await text("d")).eq("12");
+            expect(diagnostics("doenet-w0226")).toHaveLength(0);
+        },
+    );
+
+    it(
+        "a scalar tag of a property holding several or none is an error at load (COLL-1, DIAG-7)",
+        { tags: principle("COLL-1", "DIAG-7") },
+        async () => {
+            const { diagnostics } = await load(`
+    <function name="f" variables="x y" domain="(0,1) (0,2)">x+y</function>
+    <interval name="i" extend="$f.domain"/>
+    <function name="g" variables="x" domain="(0,1)">x</function>
+    <interval name="i2" extend="$g.domain"/>
+    <triangle name="t" vertices="(0,0) (1,0) (0,1)"/>
+    <point name="p" extend="$t.vertices"/>
+    <polygon name="poly"/>
+    <point name="p0" extend="$poly.vertices"/>
+    `);
+            const messages = diagnostics("doenet-e0064");
+            expect(messages).toHaveLength(3);
+            expect(messages[2]).toContain("poly");
+        },
+    );
+
+    it(
+        "an empty composite written in a math is left out (COMP-1)",
+        { tags: principle("COMP-1") },
+        async () => {
+            const { text } = await load(`
+    <math name="m">{<sort/>, 7}</math>
+    `);
+            expect(await text("m")).eq("{7}");
+        },
+    );
+
+    it(
+        "numOutputs 1 of a function from an evaluate agrees with one written as a tuple; with no numOutputs, the numeric route has the whole tuple",
+        { tags: ["math"] },
+        async () => {
+            const { text } = await load(`
+    <function name="v" variables="x">(2x, 2)</function>
+    <function name="g" numOutputs="1"><evaluate function="$v" input="x"/></function>
+    <math name="m">$$g(3)</math>
+    <function name="h" numOutputs="1">(2x,2)</function>
+    <math name="m2">$$h(3)</math>
+    <function name="k" symbolic="false"><evaluate function="$v" input="x"/></function>
+    <math name="m4">$$k(3)</math>
+    `);
+            expect(await text("m")).eq("6");
+            expect(await text("m2")).eq("6");
+            expect(await text("m4")).eq("(6, 2)");
+        },
+    );
+
+    it(
+        "an extend of a sort in a case is read through to its items (COMP-11)",
+        { tags: principle("COMP-11") },
+        async () => {
+            const { codes } = await load(`
+    <sort name="s"><math>3</math><math>1</math></sort>
+    <booleanInput name="b"/>
+    <conditionalContent name="cc">
+      <case condition="$b"><sort name="x" extend="$s"/></case>
+      <else><textList name="x">a b</textList></else>
+    </conditionalContent>
+    <p name="p">$cc.x</p>
+    <conditionalContent name="cc2">
+      <case condition="$b"><sort name="y" extend="$s"/></case>
+      <else><mathList name="y">5 6</mathList></else>
+    </conditionalContent>
+    <p name="p2">$cc2.y</p>
+    `);
+            expect(codes()).toEqual(["doenet-e0094"]);
+        },
+    );
+
+    it(
+        "a branch whose repeat is in error is not compared again (DIAG-4, COMP-11)",
+        { tags: principle("DIAG-4", "COMP-11") },
+        async () => {
+            const { codes } = await load(`
+    <booleanInput name="b"/>
+    <conditionalContent name="cc">
+      <case condition="$b"><repeat name="r" for="" valueName="v">$v</repeat></case>
+      <else><repeat name="r" for="1 2" valueName="v">$v</repeat></else>
+    </conditionalContent>
+    <p name="p">$cc.r</p>
+    `);
+            expect(codes()).toEqual(["doenet-e0072"]);
+        },
+    );
+
+    it(
+        "a repeat of a property list in a case is compared by its items (COMP-11)",
+        { tags: principle("COMP-11") },
+        async () => {
+            const { codes } = await load(`
+    <point name="P">(1,2)</point>
+    <booleanInput name="b"/>
+    <conditionalContent name="cc">
+      <case condition="$b"><repeat name="x" for="1 2">$P.xs</repeat></case>
+      <else><textList name="x">a b</textList></else>
+    </conditionalContent>
+    <p name="p">$cc.x</p>
+    `);
+            expect(codes()).toEqual(["doenet-e0094"]);
+        },
+    );
+
+    it(
+        "a reference in an attribute the tag doesn't have gives only the attribute's error (DIAG-4)",
+        { tags: principle("DIAG-4") },
+        async () => {
+            const { codes } = await load(`
+    <math name="m" foo="$nothere">x</math>
+    `);
+            expect(codes()).toEqual(["doenet-e0004"]);
+        },
+    );
+});

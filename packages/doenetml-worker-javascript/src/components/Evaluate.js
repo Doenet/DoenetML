@@ -1,5 +1,7 @@
 import MathComponent from "./Math";
 import { holdsBlank, holdsNaN } from "../utils/missing";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 import me from "math-expressions";
 import {
     returnNumericFunctionForEvaluate,
@@ -168,6 +170,23 @@ export default class Evaluate extends MathComponent {
                         dependencyType: "stateVariable",
                         variableName: "evaluateSymbolically",
                     },
+                    // for the diagnostic of an argument count the function
+                    // doesn't take: the call as written, the property that
+                    // gives the entries of its one argument as a list (set
+                    // at load, `listArgumentsAtLoad.ts`), and whether the
+                    // function and the arguments are decided by the DoenetML
+                    // (DIAG-2)
+                    doenetML: {
+                        dependencyType: "doenetML",
+                    },
+                    argumentListProperty: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "argumentListProperty",
+                    },
+                    countsDecidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["function", "input"],
+                    },
                 };
             },
             definition({ dependencyValues }) {
@@ -178,7 +197,37 @@ export default class Evaluate extends MathComponent {
                         setValue: {
                             unnormalizedValue: me.fromAst("\uFF3F"),
                         },
+                        conditionDiagnostics: [],
                     };
+                }
+
+                // A function given another number of arguments than it takes
+                // is a blank (D81 item 5), with a warning, or an info when
+                // what decides a count can change (DIAG-2, #2794 item 1).
+                const conditionDiagnostics = [];
+                const numInputs = functionComp.stateValues.numInputs;
+                // An argument that is a blank was reported where it is (a
+                // reference naming nothing, a container, `doenet-w0203`),
+                // and may stand for the arguments meant, so the count is not
+                // reported beside it (DIAG-4).
+                if (
+                    !functionComp.stateValues.valueMissing &&
+                    Number.isInteger(numInputs) &&
+                    dependencyValues.inputMaths.length !== numInputs &&
+                    !dependencyValues.inputMaths.some(
+                        (input) => input.tree === "\uff3f",
+                    )
+                ) {
+                    conditionDiagnostics.push(
+                        argumentCountDiagnostic({
+                            doenetML: dependencyValues.doenetML,
+                            inputMaths: dependencyValues.inputMaths,
+                            numInputs,
+                            listProperty: dependencyValues.argumentListProperty,
+                            decidedByDoenetML:
+                                dependencyValues.countsDecidedByDoenetML,
+                        }),
+                    );
                 }
 
                 let f;
@@ -208,6 +257,7 @@ export default class Evaluate extends MathComponent {
                 ) {
                     return {
                         setValue: { unnormalizedValue: me.fromAst("\uFF3F") },
+                        conditionDiagnostics,
                     };
                 }
 
@@ -223,6 +273,7 @@ export default class Evaluate extends MathComponent {
 
                 return {
                     setValue: { unnormalizedValue },
+                    conditionDiagnostics,
                 };
             },
         };
@@ -532,4 +583,127 @@ function domainIsUnbounded(domain) {
         });
         return minx === -Infinity && maxx === Infinity;
     });
+}
+
+/**
+ * The diagnostic for a function given `inputMaths.length` arguments where it
+ * takes `numInputs` (`doenet-w0226`; D81 item 5, #2794 item 1): a warning when
+ * the DoenetML decides both counts, an info when a value decides either
+ * (DIAG-2).
+ *
+ * A function call (`$$f((2, 3))`, the `<evaluate>`'s `doenetML`) is quoted
+ * whole (DIAG-3). When its one argument is a tuple of as many entries as the
+ * function takes, the message suggests writing them as separate arguments:
+ * the tuple's entries as written (`$$f(2, 3)`), or, for a reference, its
+ * entries by name (`$$f($P.x, $P.y)`, or `$$f($P[1], …)` past three), and,
+ * when the load found the property listing them (`argumentListProperty`:
+ * `xs` of a point or vector, `list` of a math), a list (`$$f($P.xs)`).
+ */
+function argumentCountDiagnostic({
+    doenetML,
+    inputMaths,
+    numInputs,
+    listProperty,
+    decidedByDoenetML,
+}) {
+    const given = inputMaths.length;
+    const call = functionCallAsWritten(doenetML);
+    const args = {
+        form: call ? "call" : "tag",
+        reference: call ? call.text : "",
+        given,
+        count: numInputs,
+        kind: "other",
+        separate: "",
+        list: "none",
+    };
+    const tree = inputMaths[0]?.tree;
+    if (
+        given === 1 &&
+        Array.isArray(tree) &&
+        vectorOperators.includes(tree[0]) &&
+        tree.length - 1 === numInputs
+    ) {
+        args.kind = "tuple";
+        const written = call?.arguments.length === 1 ? call.arguments[0] : "";
+        const inner = /^\((.*)\)$/s.exec(written)?.[1];
+        if (inner !== undefined && splitTopLevel(inner).length === numInputs) {
+            args.separate = `${call.callee}(${inner})`;
+        } else if (/^\$[A-Za-z_][\w\-.]*$/.test(written)) {
+            const entries = [];
+            for (let i = 0; i < numInputs; i++) {
+                entries.push(
+                    numInputs <= 3
+                        ? `${written}.${"xyz"[i]}`
+                        : `${written}[${i + 1}]`,
+                );
+            }
+            args.separate = `${call.callee}(${entries.join(", ")})`;
+            if (typeof listProperty === "string") {
+                args.list = `${call.callee}(${written}.${listProperty})`;
+            }
+        } else if (call) {
+            args.kind = "other";
+        }
+    }
+    return codedDiagnostic({
+        type: levelFromSource(decidedByDoenetML),
+        code: "doenet-w0226",
+        args,
+    });
+}
+
+/**
+ * The function call `doenetML` is, if it is one (`$$f(2, 3)`, `$$f[2](x)`,
+ * `$$(f)(x)`): its text, what is called (`$$f`), and its arguments as
+ * written, split at the commas outside brackets. `undefined` for anything
+ * else, such as an `<evaluate>` tag.
+ */
+function functionCallAsWritten(doenetML) {
+    const text = typeof doenetML === "string" ? doenetML.trim() : "";
+    if (!text.startsWith("$$") || !text.endsWith(")")) {
+        return undefined;
+    }
+    // the parenthesis that opens the arguments balances the last
+    let depth = 0;
+    for (let i = text.length - 1; i > 1; i--) {
+        if (text[i] === ")") {
+            depth++;
+        } else if (text[i] === "(" && --depth === 0) {
+            const callee = text.slice(0, i);
+            if (callee === "$$" || callee.endsWith("$$")) {
+                return undefined;
+            }
+            const inside = text.slice(i + 1, -1);
+            return {
+                text,
+                callee,
+                arguments:
+                    inside.trim() === ""
+                        ? []
+                        : splitTopLevel(inside).map((arg) => arg.trim()),
+            };
+        }
+    }
+    return undefined;
+}
+
+/** `text` split at the commas outside brackets. */
+function splitTopLevel(text) {
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if ("([{".includes(c)) {
+            depth++;
+        } else if (")]}".includes(c)) {
+            depth--;
+        } else if (c === "," && depth === 0) {
+            parts.push(text.slice(start, i));
+            start = i + 1;
+        }
+    }
+    parts.push(text.slice(start));
+    return parts;
 }

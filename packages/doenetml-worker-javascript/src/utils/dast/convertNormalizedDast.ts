@@ -1569,6 +1569,7 @@ export async function normalizedDastToSerializedComponents(
     // branch lacks, `doenet-e0093`; an input whose value type isn't decided,
     // `doenet-e0091`): it gives the list no items.
     dropUnreadItemWarningsAtErrors(diagnostics);
+    dropReferenceWarningsInInvalidAttributes(diagnostics);
 
     // Last, so that the walk sees the final tree -- after references became
     // copies, after attributes became components, and after sugar added
@@ -1606,6 +1607,44 @@ function dropUnreadItemWarningsAtErrors(diagnostics: DiagnosticRecord[]) {
         }
         const place = placeOf(diagnostic);
         if (place !== undefined && errorPlaces.has(place)) {
+            diagnostics.splice(ind, 1);
+        }
+    }
+}
+
+/**
+ * Remove from `diagnostics` each warning that a reference names nothing, or
+ * several things (`doenet-w0104`, `doenet-w0105`), written in an attribute
+ * the tag doesn't have (`doenet-e0004`, placed at the attribute): the
+ * attribute is ignored, so what it holds is not resolved, and one cause
+ * gives one diagnostic (DIAG-4, #2794). `<math foo="$nothere">` is only
+ * `e0004`.
+ */
+function dropReferenceWarningsInInvalidAttributes(
+    diagnostics: DiagnosticRecord[],
+) {
+    const before = (
+        a: { line: number; column: number },
+        b: { line: number; column: number },
+    ) => a.line < b.line || (a.line === b.line && a.column <= b.column);
+    const invalidAttributes = diagnostics.filter(
+        ({ code, position }) => code === "doenet-e0004" && position,
+    );
+    if (invalidAttributes.length === 0) {
+        return;
+    }
+    for (let ind = diagnostics.length - 1; ind >= 0; ind--) {
+        const { code, position, sourceDoc } = diagnostics[ind];
+        if ((code !== "doenet-w0104" && code !== "doenet-w0105") || !position) {
+            continue;
+        }
+        const inside = invalidAttributes.some(
+            (attribute) =>
+                (attribute.sourceDoc ?? 0) === (sourceDoc ?? 0) &&
+                before(attribute.position!.start, position.start) &&
+                before(position.end, attribute.position!.end),
+        );
+        if (inside) {
             diagnostics.splice(ind, 1);
         }
     }

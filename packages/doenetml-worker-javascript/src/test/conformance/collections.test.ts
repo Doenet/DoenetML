@@ -714,14 +714,16 @@ function itemCells({
                 doenetML: `<p name="iarg2_${id}">$$f2(${ref})</p>`,
                 name: `iarg2_${id}`,
                 text: () => "＿",
-                codes: [],
+                // a wrong argument count is a warning (D81 item 5, #2794)
+                codes: ["doenet-w0226"],
             });
             cells.push({
                 row: "one argument of two, <evaluate input>",
                 doenetML: `<p name="iarg2W_${id}"><evaluate function="$f2" input="${ref}"/></p>`,
                 name: `iarg2W_${id}`,
                 text: () => "＿",
-                codes: [],
+                // a wrong argument count is a warning (D81 item 5, #2794)
+                codes: ["doenet-w0226"],
             });
         } else {
             cells.push({

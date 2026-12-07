@@ -1,0 +1,21 @@
+---
+"@doenet/doenetml": patch
+"@doenet/standalone": patch
+"@doenet/doenetml-iframe": patch
+"@doenet/doenetml-headless": patch
+"@doenet/vscode-extension": patch
+"doenet-vscode-extension": patch
+---
+
+Functions and lists: wrong argument counts, lists read as one value, and a few load checks now say what happened.
+
+- A function given the wrong number of arguments (`$$f((2,3))` or `$$f($P)` for a function of two variables, or an `<evaluate>` whose `input` gives one value) is still a blank, and now says so with the new `doenet-w0226`, suggesting separate arguments (`$$f(2,3)`, `$$f($P.x, $P.y)`) or a list (`$$f($P.xs)`). It is a warning when the DoenetML decides the count, and an info when a value does (a `<mathInput>`).
+- A setting after a list a property makes (`$P.xs.hide`) is `doenet-w0200`, suggesting `$P.hide`.
+- A `<function>` whose formula calls a function with a tuple (`$$f2((x, y))`) no longer stops the document from loading.
+- `<point>$l</point>`, `<vector>$l</vector>` and `coords="$l"` of a `<mathList>`, and `<math>$g</math>` of a group holding a list or a `<repeat>`, are `doenet-w0203`.
+- `$$f($g)` of a `<group>` holding one list spreads its items, as `$$f($l)` does.
+- `<interval extend="$f.domain"/>` of a function of two inputs, `<point extend="$t.vertices"/>` of a triangle, and `<point extend="$poly.vertices"/>` of a polygon with no vertices are `doenet-e0064` at load.
+- A `<function numOutputs="1">` (written) of an `<evaluate>` of a vector-valued function gives the first entry, as `<function numOutputs="1">(2x,2)</function>` does.
+- A `<sort extend="$s"/>` in a case is compared by the items of `$s`; a `<repeat for="">` in one case is `doenet-e0072` alone; an attribute a tag doesn't have holding a reference is `doenet-e0004` alone.
+
+Closes #2794.

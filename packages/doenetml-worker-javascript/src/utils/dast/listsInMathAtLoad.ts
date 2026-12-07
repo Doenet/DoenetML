@@ -126,7 +126,10 @@ export function checkListsInMathAtLoad({
         attributeName: string | undefined,
     ) {
         if (
-            component.componentType === "math" &&
+            (component.componentType === "math" ||
+                // the coordinates of a point or vector (its content,
+                // `coords` or `displacement`), one value too
+                component.componentType === "coords") &&
             !(owner && LIST_INPUT_TYPES.has(owner.componentType)) &&
             (component.children ?? []).some(
                 (child) => typeof child === "object",
@@ -161,10 +164,39 @@ export function checkListsInMathAtLoad({
         componentInfoObjects,
         typeRepeatValues: true,
     });
-    const { namesList, isCollection } = collectionDescriber({
-        componentInfoObjects,
-        referents,
-    });
+    const { namesList, isCollection, componentAt, standsFor } =
+        collectionDescriber({
+            componentInfoObjects,
+            referents,
+        });
+
+    /**
+     * Whether `copy`, a reference by itself, names a `<group>` that stands
+     * for one list (COLL-3): a group of one component that is a collection
+     * or a reference to one (`<group><mathList>1 2</mathList></group>`,
+     * `<group><repeat …/></group>`), also through a group inside. Where one
+     * value is read, it is the list (#2794).
+     */
+    function namesGroupOfList(copy: SerializedComponent): boolean {
+        const ref: any = copy.extending
+            ? unwrapSource(copy.extending as any)
+            : undefined;
+        if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length > 0) {
+            return false;
+        }
+        const group = componentAt(ref.nodeIdx);
+        if (group?.componentType !== "group") {
+            return false;
+        }
+        const only = standsFor(group);
+        if (only?.length !== 1 || !("componentType" in only[0])) {
+            return false;
+        }
+        const component = only[0] as SerializedComponent;
+        return component.componentType === "_copy"
+            ? namesList(component, false)
+            : isCollection(component);
+    }
 
     /** Whether `child`, a child of a math, is a list (see above). */
     function isList(child: SerializedComponent) {
@@ -189,7 +221,7 @@ export function checkListsInMathAtLoad({
             // a bare reference, or one written as a tag (`<sequence
             // extend="$s"/>`), which is a collection as its tag says
             return literal === undefined
-                ? namesList(child, false)
+                ? namesList(child, false) || namesGroupOfList(child)
                 : isCollection(child);
         }
         return !holdsError(child) && isCollection(child);
@@ -284,7 +316,9 @@ export function checkListsInMathAtLoad({
                     args: {
                         reason: boundInput
                             ? "mathInputBoundToList"
-                            : "listInMath",
+                            : math.componentType === "coords"
+                              ? "listInCoordinates"
+                              : "listInMath",
                         source,
                         form,
                     },

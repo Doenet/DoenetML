@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateTextInputValue,
@@ -997,8 +998,11 @@ describe("list messages and arguments @group3", async () => {
             expect(warningsOf(core)).eqls(mixWarnings);
         });
 
-        it("with no case shown gives none, and a one-pick select stands for its pick", async () => {
-            const { textOf, diagnostics } = await load(`
+        it(
+            "with no case shown gives none, and a one-pick select stands for its pick (COLL-3, DIAG-1)",
+            { tags: principle("COLL-3", "DIAG-1") },
+            async () => {
+                const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>
     <function name="h" variables="x">x+1</function>
     <conditionalContent name="none"><case condition="false"><math>1</math></case></conditionalContent>
@@ -1021,35 +1025,42 @@ describe("list messages and arguments @group3", async () => {
     <p name="p10">$$h($gtwo)</p>
     <p name="p11">$$f($para, 1)</p>
     `);
-            expect(await textOf("p1")).eq("＿");
-            expect(await textOf("p2")).eq("＿");
-            expect(await textOf("p3")).eq("3");
-            expect(await textOf("p4")).eq("7");
-            expect(await textOf("p5")).eq("7");
-            // a `<group>` is one argument (D81): the math of what it holds
-            expect(await textOf("p6")).eq("1 + (1, 2)");
-            // several components shown, in a case or a `<group>`, are a
-            // container, not spread (D81 item 5, #2731 item 20)
-            expect(await textOf("p7")).eq("＿");
-            expect(await textOf("p8")).eq("＿ + 1");
-            expect(await textOf("p9")).eq("＿");
-            expect(await textOf("p10")).eq("＿ + 1");
-            // what isn't a value shown is a blank in its place (#2731 item
-            // 21)
-            expect(await textOf("p11")).eq("＿ + 1");
-            expect(diagnostics.errors).eqls([]);
-            expect(
-                diagnostics.warnings.map(({ code, message }) => [
-                    code,
-                    message.slice(0, 22),
-                ]),
-            ).eqls([
-                ["doenet-w0203", "`$two` can show severa"],
-                ["doenet-w0203", "`$two` can show severa"],
-                ["doenet-w0203", "`$gtwo` can show sever"],
-                ["doenet-w0203", "`$gtwo` can show sever"],
-                ["doenet-w0203", "`$para` can show conte"],
-            ]);
-        });
+                expect(await textOf("p1")).eq("＿");
+                expect(await textOf("p2")).eq("＿");
+                expect(await textOf("p3")).eq("3");
+                expect(await textOf("p4")).eq("7");
+                expect(await textOf("p5")).eq("7");
+                // a `<group>` of one list stands for the list (COLL-3), which
+                // spreads: two arguments to a function of one (#2794)
+                expect(await textOf("p6")).eq("＿");
+                // several components shown, in a case or a `<group>`, are a
+                // container, not spread (D81 item 5, #2731 item 20)
+                expect(await textOf("p7")).eq("＿");
+                expect(await textOf("p8")).eq("＿ + 1");
+                expect(await textOf("p9")).eq("＿");
+                expect(await textOf("p10")).eq("＿ + 1");
+                // what isn't a value shown is a blank in its place (#2731 item
+                // 21)
+                expect(await textOf("p11")).eq("＿ + 1");
+                expect(diagnostics.errors).eqls([]);
+                expect(
+                    diagnostics.warnings.map(({ code, message }) => [
+                        code,
+                        message.slice(0, 22),
+                    ]),
+                ).eqls([
+                    ["doenet-w0203", "`$two` can show severa"],
+                    ["doenet-w0203", "`$two` can show severa"],
+                    ["doenet-w0203", "`$gtwo` can show sever"],
+                    ["doenet-w0203", "`$gtwo` can show sever"],
+                    ["doenet-w0203", "`$para` can show conte"],
+                    // one argument to a function of two, and two to a
+                    // function of one (D81 item 5, #2794)
+                    ["doenet-w0226", "`$$f($none, 4)` gives "],
+                    ["doenet-w0226", "This `<evaluate>` give"],
+                    ["doenet-w0226", "`$$h($gr)` gives the f"],
+                ]);
+            },
+        );
     });
 });

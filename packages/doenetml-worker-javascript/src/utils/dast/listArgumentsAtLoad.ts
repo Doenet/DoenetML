@@ -121,6 +121,7 @@ export function spreadListArgumentsAtLoad({
 
     for (const evaluate of marked) {
         const input = inputOf(evaluate)!;
+        noteArgumentListProperty(evaluate, input);
         input.children = input.children.map((child) => {
             if (
                 typeof child !== "object" ||
@@ -134,10 +135,91 @@ export function spreadListArgumentsAtLoad({
             return typeof reference === "object" &&
                 (namesList(reference) ||
                     namedListsInBranches(reference) !== undefined ||
-                    namedListInIteration(reference) !== undefined)
+                    namedListInIteration(reference) !== undefined ||
+                    standsForList(reference))
                 ? reference
                 : child;
         });
+    }
+
+    /**
+     * Whether `copy` names a `<group>` that stands for one list (COLL-3):
+     * a group of one component, a collection (`<group><mathList>1
+     * 2</mathList></group>`) or a reference to one (`<group>$ml</group>`),
+     * also through a group inside. It is given as the list is, so
+     * `$$f($g)` is `$$f($ml)` (#2794).
+     */
+    function standsForList(copy: SerializedComponent): boolean {
+        const ref: any = copy.extending
+            ? unwrapSource(copy.extending as any)
+            : undefined;
+        if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length > 0) {
+            return false;
+        }
+        const group = collections.componentAt(ref.nodeIdx);
+        if (group?.componentType !== "group") {
+            return false;
+        }
+        const standsFor = collections.standsFor(group);
+        if (standsFor?.length !== 1 || !("componentType" in standsFor[0])) {
+            return false;
+        }
+        const only = standsFor[0] as SerializedComponent;
+        return only.componentType === "_copy"
+            ? namesList(only, false)
+            : collections.isCollection(only);
+    }
+
+    /**
+     * For a function call of one argument that is a reference by name
+     * alone to a component (`$$f($P)`), the property listing the entries of
+     * its value, if it has one, so that a message about an argument count
+     * the function doesn't take can suggest it (`$$f($P.xs)`, `Evaluate.js`):
+     * `xs` of a point or a vector, `list` of a math.
+     */
+    function noteArgumentListProperty(
+        evaluate: SerializedComponent,
+        input: { children: (SerializedComponent | string)[] },
+    ) {
+        const args = input.children.filter(
+            (child) => typeof child === "object",
+        ) as SerializedComponent[];
+        if (
+            args.length !== 1 ||
+            args[0].doenetAttributes?.functionCallArgument !== true
+        ) {
+            return;
+        }
+        const references = (args[0].children ?? []).filter(
+            (grandchild) => typeof grandchild === "object",
+        ) as SerializedComponent[];
+        const ref: any =
+            references.length === 1 && references[0].extending
+                ? unwrapSource(references[0].extending as any)
+                : undefined;
+        if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length > 0) {
+            return;
+        }
+        const type = referents.referentType(ref.nodeIdx);
+        const property =
+            type === undefined
+                ? undefined
+                : ["point", "vector"].some((base) =>
+                        componentInfoObjects.isInheritedComponentType({
+                            inheritedComponentType: type,
+                            baseComponentType: base,
+                        }),
+                    )
+                  ? "xs"
+                  : type === "math"
+                    ? "list"
+                    : undefined;
+        if (property) {
+            evaluate.doenetAttributes = {
+                ...evaluate.doenetAttributes,
+                argumentListProperty: property,
+            };
+        }
     }
 
     /**
