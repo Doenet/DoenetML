@@ -170,6 +170,21 @@ Note that you cannot repeat the original expression in the first question, and y
 For answer validation that is more liberal (but still stricter than the default numerical checker), 
 combine `symbolicEquality` with the `simplifyOnCompare` and `expandOnCompare` attributes.
 
+```doenet-editor-horiz
+<p><answer symbolicEquality>
+    <label>List the outcomes of two coin flips with exactly one head</label>
+    {HT, TH}
+  </answer>
+</p>
+```
+
+With `symbolicEquality`, a set is compared as written: the order of its elements
+still doesn't matter, so $\{TH, HT\}$ gets credit, but each element counts as
+often as it is written, so $\{HT, TH, TH\}$ doesn't match $\{HT, TH\}$. Without
+`symbolicEquality`, repeated elements don't count, and $HT$ and $TH$ are the same
+product, so even $\{HT\}$ would get credit. Repeated elements in the award count
+the same way.
+
 
 
 ---

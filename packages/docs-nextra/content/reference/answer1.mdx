@@ -67,6 +67,35 @@ also have different credit values assigned, see further examples on how to refin
 
 ---
 
+### Example: A set `<answer>{:dn}`
+```doenet-editor-horiz
+<p><answer>
+    <label>Enter the set of solutions of <m>x^2 = 4</m></label>
+    {-2, 2}
+  </answer>
+</p>
+<p><answer>
+    <label>Enter the set of solutions of <m>x - 3 = 0</m></label>
+    {3}
+  </answer>
+</p>
+```
+
+A set written with braces is compared as a set: the order of its elements
+doesn't matter, and neither does an element repeated, so $\{2, -2\}$ and
+$\{-2, 2, 2\}$ both get credit for the first answer.
+
+A single value never matches a set, even a set of one element: for the second
+answer, $\{3\}$ gets credit but $3$ doesn't, and an award of $3$ would give no
+credit for $\{3\}$. Only braces make a set of one element. Parentheses, square
+brackets and angle brackets around a single value just group it, so $(3)$,
+$[3]$ and $\langle 3 \rangle$ are $3$: they match an award of $3$, not $\{3\}$.
+
+To count each element as often as it is written, see
+[`symbolicEquality`](answer2a#example-symbolicequality).
+
+---
+
 ### Example: `<answer>{:dn}`  with basic logic
 ```doenet-editor-horiz
 <p>

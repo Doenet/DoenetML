@@ -3,7 +3,10 @@ import {
     returnNumberDisplayAttributeComponentShadowing,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
 import Curve from "./Curve";
 import GraphicalComponent from "./abstract/GraphicalComponent";
 
@@ -2859,6 +2862,17 @@ export default class Circle extends Curve {
             console.warn(
                 `Invalid center coordinates for circle move: x=${center[0]}, y=${center[1]}`,
             );
+            return;
+        }
+
+        // a circle whose center or a point it passes through isn't a number
+        // doesn't move (`allFinite`)
+        if (
+            !allFinite([
+                await this.stateValues.numericalCenter,
+                ...(await this.stateValues.numericalThroughPoints),
+            ])
+        ) {
             return;
         }
 

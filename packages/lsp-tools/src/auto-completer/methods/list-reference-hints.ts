@@ -1,6 +1,8 @@
 import type { Diagnostic, Range } from "vscode-languageserver/browser";
 import { DiagnosticSeverity } from "vscode-languageserver/browser";
 import {
+    LIST_CLOSERS,
+    LIST_OPENERS,
     splitListItems,
     visit,
     type DastElement,
@@ -27,9 +29,6 @@ const LIST_TAGS = new Set([
     "pointList",
     "vectorList",
 ]);
-
-const OPENERS = "([{";
-const CLOSERS = ")]}";
 
 /**
  * Editor hints for a reference that a list joins to the text beside it
@@ -146,9 +145,9 @@ function joinedEntries(
                 part.start,
                 part.end,
             )) {
-                if (OPENERS.includes(char)) {
+                if (LIST_OPENERS.includes(char)) {
                     depth++;
-                } else if (CLOSERS.includes(char)) {
+                } else if (LIST_CLOSERS.includes(char)) {
                     depth = Math.max(0, depth - 1);
                 }
             }

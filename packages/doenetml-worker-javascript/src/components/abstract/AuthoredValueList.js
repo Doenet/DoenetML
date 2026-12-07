@@ -636,35 +636,48 @@ export default class AuthoredValueList extends ValueListComponent {
         // elsewhere: a component or reference written among its children
         // (`$a`), even one showing nothing now (an empty `<group>`; marked
         // at load, `componentWritten`), a composite among them, an `extend`
-        // or `copy` of another list, or an array it shadows (`$P.xs`).
+        // or `copy` of another list, or an array it shadows (`$P.xs`). A
+        // component its sugar made of its text alone (the point `2` is in
+        // `<pointList>(1,2) 2</pointList>`, `entryOfListText`) is a literal
+        // piece.
         stateVariableDefinitions.entriesOwn = {
-            returnDependencies: () => ({
-                children: {
-                    dependencyType: "child",
-                    childGroups,
-                    skipComponentIndices: true,
-                },
-                shadow: {
-                    dependencyType: "stateVariable",
-                    variableName: "listValuesShadow",
-                },
-                copyListViaComposite: {
-                    dependencyType: "stateVariable",
-                    variableName: "copyListViaComposite",
-                },
-                extendListViaComposite: {
-                    dependencyType: "stateVariable",
-                    variableName: "extendListViaComposite",
-                },
-                extendsList: {
-                    dependencyType: "doenetAttribute",
-                    attributeName: "extendsList",
-                },
-                componentWritten: {
-                    dependencyType: "doenetAttribute",
-                    attributeName: "componentWritten",
-                },
-            }),
+            returnDependencies() {
+                return {
+                    numTextEntryChildren: {
+                        dependencyType: "value",
+                        value: (
+                            this.svComponent?.definingChildren ?? []
+                        ).filter(
+                            (child) => child.doenetAttributes?.entryOfListText,
+                        ).length,
+                    },
+                    children: {
+                        dependencyType: "child",
+                        childGroups,
+                        skipComponentIndices: true,
+                    },
+                    shadow: {
+                        dependencyType: "stateVariable",
+                        variableName: "listValuesShadow",
+                    },
+                    copyListViaComposite: {
+                        dependencyType: "stateVariable",
+                        variableName: "copyListViaComposite",
+                    },
+                    extendListViaComposite: {
+                        dependencyType: "stateVariable",
+                        variableName: "extendListViaComposite",
+                    },
+                    extendsList: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "extendsList",
+                    },
+                    componentWritten: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "componentWritten",
+                    },
+                };
+            },
             definition: ({ dependencyValues }) => ({
                 setValue: {
                     entriesOwn:
@@ -677,9 +690,9 @@ export default class AuthoredValueList extends ValueListComponent {
                             dependencyValues.children
                                 .compositeReplacementRange ?? []
                         ).length &&
-                        dependencyValues.children.every(
-                            (child) => typeof child === "string",
-                        ),
+                        dependencyValues.children.filter(
+                            (child) => typeof child !== "string",
+                        ).length === dependencyValues.numTextEntryChildren,
                 },
             }),
         };
@@ -1047,8 +1060,12 @@ export default class AuthoredValueList extends ValueListComponent {
         // A list whose whole content is one list has that list's rule,
         // within its own `maxNumber` (`contentFixed` when that list is
         // fixed). It follows the inverse of `wholeListWrite` step by
-        // step; a change to one is a change to the other.
+        // step; a change to one is a change to the other. A reference to
+        // the list (the list an `extend` holds) has the list's rule, as a
+        // write to it goes to the list (`wholeListWrite`); it has no
+        // entries of its own to count.
         stateVariableDefinitions.wholeListWriteRule = {
+            shadowVariable: true,
             stateVariablesDeterminingDependencies: ["wholeContentList"],
             returnDependencies: ({ stateValues }) => ({
                 ...(stateValues.wholeContentList === null

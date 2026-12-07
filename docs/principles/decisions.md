@@ -3217,7 +3217,9 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    vector list that isn't coordinates is blank with the list's `i0053`; a drag never writes
    through a blank coordinate (INT-1); one cause gives one diagnostic (no `w0008`/`w0006` beside a
    piece's `i0053`, none repeated by a copy; DIAG-4); a list entry's message is at the list.
-   Leftovers #2809.
+   Leftovers #2809. **Done by #2820** (closing #2809): `⟨ ⟩` groups a written list entry as
+   `( [ {` do; a copy's own written `tail` of another dimension is a warning; `x`/`y`/`z` against
+   a one-coordinate `head` or `tail` says to give it more coordinates or remove them.
 
 **Done by #2650** (closing #2596), for a point; the warning is `doenet-w0202`. For a vector, only
 a written `displacement` overrides its content. Left for a decision (#2655): a vector's `x`/`y`/`z`
@@ -3323,7 +3325,9 @@ are for types the DoenetML does decide (`forAnswer` inputs by place, a path thro
 2. **`⟨ ⟩` are brackets in VAL-12** (#2569 item 16), as `( )`, `[ ]` and `{ }` are. A comma
    inside them doesn't split a list: `<vectorList>⟨1,2⟩ ⟨0,3⟩</vectorList>` is two vectors, and
    `⟨1,2⟩` beside `<vector>`s in a `<sort>` is one vector. As for the others, any closer closes any
-   opener, so there is still one rule.
+   opener, so there is still one rule. **Done by #2820** (#2809 item 6), in the parser's list
+   separation; a tuple or interval list's own entry brackets (`breakIntoBracketedListEntries`)
+   still take only `( [ {`.
 
 ## D54. `<updateValue>` reads `newValue` as its target's type (decided, Tier 1; November 2026)
 
@@ -4481,7 +4485,11 @@ Leftovers #2756.
    (closing #2775), for the six forms alike (`<pointList>`, `<vectorList>`, `<list type>` of
    each, a `<list>` of `<point>` or `<vector>` children); a refused whole write names the entry
    (`w0223`'s `entryDimension` variant). Vector arithmetic in a write is counted by what it
-   evaluates to: `$P+(1,1)` is two coordinates, not one sum. Leftovers #2809.
+   evaluates to: `$P+(1,1)` is two coordinates, not one sum. Leftovers #2809. **Done by #2820**
+   (closing #2809): a list of maths or vectors as `newValue` of a point or vector list, a whole
+   write through `extend`, a bare one-coordinate entry, and `$vl[1].displacement` of another
+   dimension (refused, `w0223`); a list as `newValue` of a point is a warning; tuples of
+   different dimensions added are refused saying so (`w0223`'s `dimensionsAdded` variant).
 7. **A list whose whole content is one list passes the write to it whole** (decided December
    2026, on review of #2733): `<mathList>$mi</mathList>` of a `<mathInput list>`, `<list>$ml</list>`,
    and `<list extend="$ml"/>` are that list shown again (COLL-4 flattens it; an extend is the same
@@ -4700,4 +4708,12 @@ against `{HT, TH}` (repeated elements are dropped), with no way to turn either o
 3. Counting a set's elements (`numListItems` is 1 for a set) waits until authors need it after 1–2.
 
 Issue: #2792.
+
+**Done by #2817** (closing #2792): items 1 and 2, in every comparison of maths (an award, a
+`<when>`, `=` and `≠`); with `matchPartial` a lone value gets no partial credit against a set. A
+set with a blank element is compared by value, the blank equal to nothing (D88), so blanks are
+never merged as repeats unless `matchBlanks`. Membership and containment (`elementof`,
+`subset`) still read a lone value as a set of one (`x ∈ x`), but compare elements by this rule, so
+`x ∈ {{x}, y}` and `{x} ⊆ {{x}, y}` are now false. Not done: numbers there are still read as
+subsets of the reals, which flattens a set inside a set, so `1 ∈ {{1}, 2}` is still true.
 

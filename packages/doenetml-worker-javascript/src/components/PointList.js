@@ -124,6 +124,7 @@ export default class PointList extends GraphicalValueList {
                 from: "value",
                 componentType: "coords",
                 companionsOf: "coords",
+                isFrom: true,
                 compute: (value) => value,
                 invert: (value) => value,
             },
