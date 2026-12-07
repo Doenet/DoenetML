@@ -1783,4 +1783,60 @@ describe("An empty text is the empty string, and an answer with nothing entered 
             });
         },
     );
+
+    it(
+        "a change to a response un-submits an answer when its credit reads it, or when it changes whether anything is entered (ANS-2, D88)",
+        { tags: [...principle("ANS-2"), "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
+    <mathInput name="a"><label>a</label></mathInput>
+    <mathInput name="b"><label>b</label></mathInput>
+    <answer name="ans"><award><when>$a != 5</when></award>
+      <considerAsResponses>$a $b</considerAsResponses></answer>
+    `,
+            });
+            const ans = await core.resolvePathToNodeIdx("ans");
+            const submit = () =>
+                submitAnswer({ componentIdx: ans, core: core.core });
+            const state = async () => {
+                const sv = await (await stateValuesOf(core))("ans");
+                return {
+                    credit: sv.creditAchieved,
+                    justSubmitted: sv.justSubmitted,
+                };
+            };
+            const set = async (name: string, latex: string) =>
+                updateMathInputValue({
+                    latex,
+                    componentIdx: await core.resolvePathToNodeIdx(name),
+                    core: core.core,
+                });
+
+            // nothing entered: no credit
+            await submit();
+            expect(await state()).eqls({ credit: 0, justSubmitted: true });
+
+            // `b`, which the condition doesn't read, filled: something is
+            // now entered, so the answer is no longer submitted
+            await set("b", "3");
+            expect(await state()).eqls({ credit: 0, justSubmitted: false });
+            await submit();
+            expect(await state()).eqls({ credit: 1, justSubmitted: true });
+
+            // `b` changed again: nothing the credit reads changed
+            await set("b", "4");
+            expect(await state()).eqls({ credit: 1, justSubmitted: true });
+
+            // `b` emptied: nothing is entered again
+            await set("b", "");
+            expect(await state()).eqls({ credit: 1, justSubmitted: false });
+            await submit();
+            expect(await state()).eqls({ credit: 0, justSubmitted: true });
+
+            // `a`, which the condition reads, changed
+            await set("a", "6");
+            expect(await state()).eqls({ credit: 0, justSubmitted: false });
+        },
+    );
 });

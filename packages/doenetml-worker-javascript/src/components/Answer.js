@@ -2417,6 +2417,12 @@ export default class Answer extends InlineComponent {
         // is wholly blank (`responseIsBlank`). An award with credit then
         // earns none, unless blanks are matched (`Award`, D88 item 2).
         stateVariableDefinitions.nothingEntered = {
+            // Read by an award's credit, so `creditAchievedDependencies`
+            // reaches it; it is hashed as the boolean it is, and the
+            // responses it is computed from are not followed: changing a
+            // response un-submits the answer only when the credit reads that
+            // response, or when it changes whether anything is entered.
+            recursiveDependencyBoundary: true,
             returnDependencies: () => ({
                 responsesWithSources: {
                     dependencyType: "stateVariable",
