@@ -54,9 +54,10 @@ count can change from an edit when its entries are its own (D85). **An object's 
 changed from the inverse direction:** typing `(4,5,6)` into an input bound to a 2D point, vector
 or other graphical object snaps back. A list's count is how much it holds; a point's dimension is
 the space it lives in, and a 2D point turned 3D by a reader would leave its graph. The forward
-direction still changes it (`<point coords="$m"/>` follows `m`). **Known violation** (#2734): the
-point, vector and the point's source keep the first two coordinates (`(4,5)`) instead of snapping
-back, also for a point with `coords="$m"`, where `m` is written as `(4,5)`.
+direction still changes it (`<point coords="$m"/>` follows `m`). **Fixed by #2770** (closing #2734):
+the point, vector and the point's source kept the first two coordinates (`(4,5)`) instead of
+snapping back. A list of its own pieces may change its entries' dimensions by a whole write (D85
+item 6, done by #2791); its leftovers are #2809.
 
 ### INT-2: a change travels back to what the author or reader set; derived values are never stored (Tier 1 for the effect, Tier 2 for where it is stored)
 - `<math>2$n+1</math>` typed to 11 stores `n=5` (**[probe]**). The only saved keys are the
