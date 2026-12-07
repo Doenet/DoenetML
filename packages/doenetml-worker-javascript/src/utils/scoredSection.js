@@ -1033,7 +1033,7 @@ export function returnScoredSectionStateVariableDefinition() {
 
     stateVariableDefinitions.creditAchievedForProgress = {
         description:
-            "Aggregate credit achieved (between 0 and 1) for scored descendants of this section, used when deciding whether the section has been completed. Differs from `creditAchieved` only in that a hand-graded answer counts as fully correct once a non-blank response has been submitted.",
+            "Aggregate credit achieved (between 0 and 1) for scored descendants of this section, used when deciding whether the section has been completed. 0 unless the section tracks its progress: it aggregates its scores, or it is a step of a `<cascade>`. Differs from the credit of those descendants (the section's `creditAchieved`, when it aggregates) only in that a hand-graded answer counts as fully correct once a non-blank response has been submitted.",
         defaultValue: 0,
         stateVariablesDeterminingDependencies: [
             "tracksProgress",
