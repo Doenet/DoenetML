@@ -36,11 +36,11 @@
  *   suggests `ownNumber` (D56).
  *
  * A mix is found also inside logic that is compared (`$bi = not ($b =
- * 1)`). In logic written as a tag, each child the mix is made of becomes a
- * blank, and logic over the blank is two-valued (D88): `$b = 1` is `false`
- * and `not ($b = 1)` `true`. In an attribute, an `extend` or a
- * `copy`, or for a literal, the whole content becomes one blank instead. A
- * tag written where a mix is (`<math><boolean name="q">true</boolean> +
+ * 1)`). In logic written as a tag or in an attribute, each child the mix
+ * is made of becomes a blank, and logic over the blank is two-valued (D88):
+ * `$b = 1` is `false` and `not ($b = 1)` `true`, so `hide="not ($b = 1)"`
+ * hides. In an `extend` or a `copy`, or for a literal, the whole content
+ * becomes one blank instead. A tag written where a mix is (`<math><boolean name="q">true</boolean> +
  * 1</math>`) keeps its own value for references elsewhere: a new blank
  * takes its place, and the tag is kept in a `<setup>` (`blankPlace`).
  *
@@ -1544,14 +1544,15 @@ export function checkBooleanNumberMixAtLoad({
         if (found.length > 0) {
             // A type mix is a blank in its place (VAL-5), and logic over a
             // blank is two-valued (D88): `<boolean>$b = 1</boolean>` is
-            // `false`. In a component written as a tag, each child the mix is
-            // made of is made a blank, so that what else is written stays
-            // (an award's responses). Otherwise (in an attribute, in an
+            // `false`. In a component written as a tag or in an attribute,
+            // each child the mix is made of is made a blank, so that what else
+            // is written stays (an award's responses) and the logic around it
+            // is the same in either (`hide="not ($b = 1)"` hides, as
+            // `<boolean>not ($b = 1)</boolean>` is `true`). Otherwise (in an
             // `extend` or a `copy`, and for a literal, `1`), the whole content
             // is made one blank; a tag written in it is kept in a `<setup>`,
             // for a reference elsewhere to read.
             if (
-                !inAttribute &&
                 component.componentType !== "_copy" &&
                 found.every((item) => item.children.length > 0)
             ) {

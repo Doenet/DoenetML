@@ -574,8 +574,9 @@ describe("Booleans and numbers kept apart @group2", () => {
             expect((await sv(name)).valueMissing, name).not.eq(true);
         }
         expect((await sv("p")).text).eq("false");
-        // in an attribute, the whole content is one blank, which is not true
-        expect((await sv("t")).hidden).eq(false);
+        // in an attribute the mix is a blank in its place too, so the logic
+        // is the same as `c4`'s
+        expect((await sv("t")).hidden).eq(true);
     });
 
     // A blank never equals anything (VAL-5), so a comparison with one is

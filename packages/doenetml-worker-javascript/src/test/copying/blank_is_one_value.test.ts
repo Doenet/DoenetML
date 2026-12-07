@@ -281,6 +281,32 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
         expect((await sv("ans")).creditAchieved).eq(1);
     });
 
+    it("a type mix in an attribute is a blank in its place, as in a tag (VAL-5, REF-5, D88)", async () => {
+        const core = await createTestCore({
+            doenetML: `
+    <boolean name="b">true</boolean>
+    <number name="n">2</number>
+    <boolean name="c2">not ($b = 1)</boolean>
+    <text name="t1" hide="not ($b = 1)">t1</text>
+    <text name="t2" hide="$b = 1">t2</text>
+    <text name="t3" hide="not $n">t3</text>
+    <text name="t4" hide="$n">t4</text>
+    <conditionalContent>
+      <case condition="not ($b = 1)"><text name="ca">A</text></case>
+      <else><text name="cb">B</text></else>
+    </conditionalContent>
+    `,
+        });
+        // the same logic as in `c2`, which is `true`
+        expect(await valuesOf(core, ["c2"])).eqls({ c2: true });
+        const sv = await stateValuesOf(core);
+        expect((await sv("t1")).hidden).eq(true);
+        expect((await sv("t2")).hidden).eq(false);
+        expect((await sv("t3")).hidden).eq(true);
+        expect((await sv("t4")).hidden).eq(false);
+        expect((await sv("ca")).value).eq("A");
+    });
+
     it("a number counting booleans decides its logic two-valued (VAL-5, D88)", async () => {
         const core = await createTestCore({
             doenetML: `
