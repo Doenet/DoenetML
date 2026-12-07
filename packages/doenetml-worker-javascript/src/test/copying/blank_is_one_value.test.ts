@@ -311,13 +311,14 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
                 c4: true,
             });
             // `c1` is `false`, which the response "false" equals (D88: what it
-            // gives back)
+            // gives back), but it reads a blank (the type mix), so the award
+            // reading it is broken and credits nothing (D88 items 2 and 9)
             await submitAnswer({
                 componentIdx: await core.resolvePathToNodeIdx("ans"),
                 core: core.core,
             });
             const sv = await stateValuesOf(core);
-            expect((await sv("ans")).creditAchieved).eq(1);
+            expect((await sv("ans")).creditAchieved).eq(0);
         },
     );
 
@@ -1607,6 +1608,78 @@ describe("An empty text is the empty string, and a blank response earns no credi
             }
             const filled = await credits();
             expect([filled.ne, filled.nt, filled.fb]).eqls([1, 1, 1]);
+        },
+    );
+
+    it(
+        "a blank read through a boolean earns no credit either, unless matchBlanks (VAL-5, ANS-2, D88)",
+        { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
+        async () => {
+            const core = await createTestCore({
+                doenetML: `
+    <boolean name="b">$mi2 != 1</boolean>
+    <answer name="inner"><mathInput name="mi1"><label>inner</label></mathInput><award><when><boolean>$mi1 != 1</boolean></when></award></answer>
+    <answer name="named"><mathInput name="mi2"><label>named</label></mathInput><award><when>$b</when></award></answer>
+    <answer name="isb"><mathInput name="mi3"><label>isb</label></mathInput><award><when><isBlank>$mi3</isBlank></when></award></answer>
+    <answer name="and"><mathInput name="mi4"><label>and</label></mathInput><award><when><and><boolean>$mi4 != 1</boolean><boolean>true</boolean></and></when></award></answer>
+    <answer name="not"><mathInput name="mi7"><label>not</label></mathInput><award><when><not><boolean>$mi7 = 1</boolean></not></when></award></answer>
+    <answer name="mb" matchBlanks><mathInput name="mi5"><label>mb</label></mathInput><award><when><boolean>$mi5 != 1</boolean></when></award></answer>
+    <answer name="bmb"><mathInput name="mi6"><label>bmb</label></mathInput><award><when><boolean matchBlanks>$mi6 != 1</boolean></when></award></answer>
+    `,
+            });
+            const answers = [
+                "inner",
+                "named",
+                "isb",
+                "and",
+                "not",
+                "mb",
+                "bmb",
+            ];
+            const credits = async () => {
+                for (const name of answers) {
+                    await submitAnswer({
+                        componentIdx: await core.resolvePathToNodeIdx(name),
+                        core: core.core,
+                    });
+                }
+                const sv = await stateValuesOf(core);
+                const result: Record<string, number> = {};
+                for (const name of answers) {
+                    result[name] = (await sv(name)).creditAchieved;
+                }
+                return result;
+            };
+
+            // empty: each condition is true, as `isblank($mi)` is, but reads
+            // a blank through a boolean; under matchBlanks (the answer's, or
+            // the boolean's own) it is credited
+            expect(await credits()).eqls({
+                inner: 0,
+                named: 0,
+                isb: 0,
+                and: 0,
+                not: 0,
+                mb: 1,
+                bmb: 1,
+            });
+
+            // a value: credited as the condition says
+            for (const name of ["mi1", "mi2", "mi3", "mi4", "mi7"]) {
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await core.resolvePathToNodeIdx(name),
+                    core: core.core,
+                });
+            }
+            const filled = await credits();
+            expect([
+                filled.inner,
+                filled.named,
+                filled.isb,
+                filled.and,
+                filled.not,
+            ]).eqls([1, 1, 0, 1, 1]);
         },
     );
 });

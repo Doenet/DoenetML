@@ -32,7 +32,9 @@ that names nothing, or a value computed from one) is not true:
 So `not ($x = 1)` and `$x != 1` are both `true` while `$x` is blank. An
 `<answer>{:dn}` still gives no credit for a response holding a blank, whatever
 its condition, unless `matchBlanks` is set: `<when>$x != 1</when>{:dn}` doesn't
-credit an empty response.
+credit an empty response, and neither does a condition that reads it through a
+`<boolean>{:dn}`, `<isBlank>{:dn}`, `<not>{:dn}`, `<and>{:dn}` or `<or>{:dn}`
+(`<when>$b</when>{:dn}` with `<boolean name="b">$x != 1</boolean>{:dn}`).
 
 An empty text, such as an empty `<textInput/>{:dn}` or `<text/>{:dn}`, is the
 empty string, not a blank: it equals itself, so `$ti = <text/>{:dn}` is `true`

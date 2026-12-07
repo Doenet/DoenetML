@@ -65,6 +65,34 @@ export default class BooleanOperator extends BooleanComponent {
         delete stateVariableDefinitions.parsedExpression;
         delete stateVariableDefinitions.mathChildrenByCode;
 
+        // Whether a boolean it combines reads a blank, or is a reference
+        // that names nothing, so that an award with credit doesn't credit
+        // `<when><and>…</and></when>` for an empty input (D88 item 9).
+        stateVariableDefinitions.readsBlank = {
+            returnDependencies: () => ({
+                matchBlanks: {
+                    dependencyType: "stateVariable",
+                    variableName: "matchBlanks",
+                },
+                booleanChildren: {
+                    dependencyType: "child",
+                    childGroups: ["booleans"],
+                    variableNames: ["readsBlank"],
+                    variablesOptional: true,
+                },
+            }),
+            definition({ dependencyValues }) {
+                const readsBlank =
+                    !dependencyValues.matchBlanks &&
+                    dependencyValues.booleanChildren.some(
+                        (child) =>
+                            child.componentType === "_missing" ||
+                            Boolean(child.stateValues.readsBlank),
+                    );
+                return { setValue: { readsBlank } };
+            },
+        };
+
         let constructor = this;
 
         stateVariableDefinitions.value = {
@@ -76,6 +104,10 @@ export default class BooleanOperator extends BooleanComponent {
             },
             forRenderer: true,
             returnDependencies: () => ({
+                matchBlanks: {
+                    dependencyType: "stateVariable",
+                    variableName: "matchBlanks",
+                },
                 booleanChildren: {
                     dependencyType: "child",
                     childGroups: ["booleans"],

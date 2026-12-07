@@ -2,6 +2,7 @@ import InlineComponent from "./abstract/InlineComponent";
 import {
     buildParsedExpression,
     returnChildrenByCodeStateVariableDefinitions,
+    returnReadsBlankStateVariableDefinition,
 } from "../utils/booleanLogic";
 import { returnSimplifyExpandOnCompareWarning } from "../utils/answer";
 import { booleanValueFromCodes } from "../utils/valueFunctions/boolean";
@@ -238,6 +239,9 @@ export default class BooleanComponent extends InlineComponent {
             stateVariableDefinitions,
             returnChildrenByCodeStateVariableDefinitions(),
         );
+
+        stateVariableDefinitions.readsBlank =
+            returnReadsBlankStateVariableDefinition();
 
         stateVariableDefinitions.value = {
             description: "The boolean value (true or false).",

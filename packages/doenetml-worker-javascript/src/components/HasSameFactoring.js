@@ -63,6 +63,8 @@ export default class HasSameFactoring extends BooleanComponent {
 
         delete stateVariableDefinitions.parsedExpression;
         delete stateVariableDefinitions.mathChildrenByCode;
+        // an award doesn't follow a blank read through this (D88 item 9)
+        delete stateVariableDefinitions.readsBlank;
 
         stateVariableDefinitions.value = {
             public: true,
