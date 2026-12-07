@@ -580,8 +580,8 @@ D66 decision 14, D86 item 3), but it adds nothing to the credit of the container
 no scored descendants at all is left out of its parent's parts, and is not one of the document's
 items; one whose scored descendants weigh nothing is a part of weight 0, so a section-wide check
 work whose other parts weigh nothing can still ask it. The rule composes: a container holding only
-empty containers is empty itself. `<cascade>` made this common, since it scores every step: an
-activity started at 25.8% credit before any input, from its prose steps. Section-wide check work
+empty containers is empty itself. `<cascade>` made this common, since it then scored every step:
+an activity started at 25.8% credit before any input, from its prose steps. Section-wide check work
 agrees with the score (wrapping zero-weight answers in a section makes no difference). **Done by
 #2801.** Breaking: a document with one answer beside an empty `<problem>` starts at 0, not 0.5.
 
@@ -592,6 +592,17 @@ when a value decides `aggregateScores` or `sectionWideCheckWork` (DIAG-2), withd
 container comes to aggregate. An aggregating container with nothing to weigh gets no diagnostic:
 its answers may not be shown yet, and a prose step of a cascade is routine. Breaking, rare:
 `<answer weight="$prob.weight">` inside `prob` is now a circular reference.
+
+**A cascade reveals its steps without changing how the document is scored** (decided December
+2026; done by #2808). A `<cascade>` tracks its steps' progress (`childrenTrackProgress`) instead
+of making them aggregate, so a step is scored as the same section would be outside a cascade: it
+aggregates only when its author says so (`aggregateScores`, `sectionWideCheckWork`, a
+`<problem>`), otherwise its answers count individually and are the document's items. When steps
+are revealed, `numCompleted` and the heading bar are unchanged: a step completes when its answers'
+weighted progress does, a prose step when it is shown, and a `weight="0"` answer doesn't count
+toward completion (ANS-5). A `weight` on a step that doesn't aggregate is ignored with `w0254`.
+Breaking: a section holding a cascade whose steps hold different numbers of answers scores
+differently; `aggregateScores` on the steps restores one part per step. D86 item 1 is dropped.
 
 ## 5. Variants
 

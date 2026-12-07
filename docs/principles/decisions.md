@@ -4524,7 +4524,7 @@ attribute silently overruled is what DIAG-1 rules out.
 
 Implementation: #2757.
 
-**Amended (December 2026, on #2808): item 1 dropped, item 4 moot.** #2808 has a `<cascade>` track
+**Amended (December 2026, on #2808, merged): item 1 dropped, item 4 moot.** #2808 has a `<cascade>` track
 its steps' progress (`childrenTrackProgress`) instead of making them aggregate, so a step
 aggregates only when its author says so (`aggregateScores`, `sectionWideCheckWork`, a
 `<problem>`), and a cascade no longer changes how the document is scored. A written
