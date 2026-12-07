@@ -1068,6 +1068,28 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
+    it("virtual keyboard abs key after a given bar does not reopen it", () => {
+        // A typed | after a bar that came from closing a bracket turns it
+        // back into an absolute value. The abs key asks for a new absolute
+        // value explicitly, so it must not do that.
+        postDoenetML(`<mathInput name="mi" />`);
+
+        cy.get("#mi textarea").type("f(|x)", { force: true });
+        cy.get("#mi .mq-editable-field").should("contain.text", "∣");
+        cy.get("#mi textarea").type("{leftArrow}", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .key-abs").click({ force: true });
+        cy.get("#mi textarea").type("y{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            expect(
+                stateVariables[await win.resolvePath1("mi")].stateValues
+                    .rawRendererValue,
+            ).eq("f\\left(\\mid x\\left|y\\right|\\right)");
+        });
+    });
+
     it("commits the value when focus goes on from the tray to somewhere else", () => {
         // Focus moving into the tray is not the reader leaving the input, so
         // the input holds on to it. But the tray is not part of the input's

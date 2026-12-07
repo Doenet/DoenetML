@@ -5383,7 +5383,15 @@ var Controller = /** @class */ (function (_super) {
     Controller.prototype.typedText = function (ch) {
         if (ch === "\n") return this.handle("enter");
         var cursor = this.notify(undefined).cursor;
-        cursor.parent.write(cursor, ch);
+        // DOENET: mark the character as typed, so `reopenConvertedMidAsPipe`
+        // can tell a `|` the student typed from one written through the API
+        // (`cmd`), such as by the virtual keyboard's absolute value key.
+        cursor.typingText = true;
+        try {
+            cursor.parent.write(cursor, ch);
+        } finally {
+            cursor.typingText = false;
+        }
         this.scrollHoriz();
     };
     Controller.prototype.cut = function () {
@@ -11082,8 +11090,10 @@ function convertUnclosedPipeToMid(closing, cursor) {
  * turn the converted bar back into an opening `|` whose group reaches the
  * cursor, so the `|` being typed closes it, giving `f(|x|)`.
  *
- * Applies only to a bar that `convertUnclosedPipeToMid` created (not one
- * typed as `\mid` or from the keyboard), only when it is the nearest `\mid`
+ * Applies only to a typed `|` (not one written through `cmd`, as by the
+ * virtual keyboard's absolute value key), only to a bar that
+ * `convertUnclosedPipeToMid` created (not one typed as `\mid` or from the
+ * keyboard), only when it is the nearest `\mid`
  * to the left of the cursor in the same block, and only when something lies
  * between the two, so `P(A\mid |B|)` can still be typed.
  *
@@ -11092,7 +11102,10 @@ function convertUnclosedPipeToMid(closing, cursor) {
  * reopened group.
  */
 function reopenConvertedMidAsPipe(pipe, cursor) {
-    if (pipe.sides[L].ch !== "|" || !cursor[L]) return;
+    // Only a `|` typed by the student (see `Controller.prototype.typedText`).
+    // The virtual keyboard's absolute value key writes `|`, `|`, Left through
+    // `cmd`; reopening there would close the new absolute value at once.
+    if (!cursor.typingText || pipe.sides[L].ch !== "|" || !cursor[L]) return;
     // If this `|` closes an open `|` group, MathQuill's matching takes it.
     var opts = cursor.options;
     if (
