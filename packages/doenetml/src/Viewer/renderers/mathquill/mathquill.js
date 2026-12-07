@@ -10813,7 +10813,10 @@ var Bracket = /** @class */ (function (_super) {
     };
     Bracket.prototype.createLeftOf = function (cursor) {
         var brack;
-        if (!this.replacedFragment) convertUnclosedPipeToMid(this, cursor);
+        if (!this.replacedFragment) {
+            convertUnclosedPipeToMid(this, cursor);
+            reopenConvertedMidAsPipe(this, cursor);
+        }
         if (!this.replacedFragment) {
             // unless wrapping seln in brackets,
             // check if next to or inside an opposing one-sided bracket
@@ -11069,7 +11072,54 @@ function convertUnclosedPipeToMid(closing, cursor) {
     cursor.insLeftOf(pipe);
     mid.createLeftOf(cursor);
     pipe.unwrap(); // contents now follow `mid`
+    mid.convertedFromPipe = true;
     cursor.insRightOf(leftOfCursor || mid);
+}
+/**
+ * Doenet addition, the undo of `convertUnclosedPipeToMid`. A student who
+ * meant `f(|x|)` but typed `f(|x)` gets `f(\mid x)`. If they then go back and
+ * type the missing `|` after `x`, they meant an absolute value after all:
+ * turn the converted bar back into an opening `|` whose group reaches the
+ * cursor, so the `|` being typed closes it, giving `f(|x|)`.
+ *
+ * Applies only to a bar that `convertUnclosedPipeToMid` created (not one
+ * typed as `\mid` or from the keyboard), only when it is the nearest `\mid`
+ * to the left of the cursor in the same block, and only when something lies
+ * between the two, so `P(A\mid |B|)` can still be typed.
+ *
+ * `pipe` is the `|` bracket about to be created; `cursor` is where it is
+ * being typed. MathQuill's own matching runs afterwards and closes the
+ * reopened group.
+ */
+function reopenConvertedMidAsPipe(pipe, cursor) {
+    if (pipe.sides[L].ch !== "|" || !cursor[L]) return;
+    // If this `|` closes an open `|` group, MathQuill's matching takes it.
+    var opts = cursor.options;
+    if (
+        pipe.matchBrack(opts, R, cursor[R]) ||
+        pipe.matchBrack(opts, L, cursor[L]) ||
+        pipe.matchBrack(opts, 0, cursor.parent.parent)
+    ) {
+        return;
+    }
+    var mid = cursor[L];
+    while (mid && !(mid instanceof VanillaSymbol && mid.ctrlSeq === "\\mid ")) {
+        mid = mid[L];
+    }
+    if (!mid || !mid.convertedFromPipe || mid === cursor[L]) return;
+
+    var leftOfCursor = cursor[L];
+    var parent = mid.parent;
+    var afterMid = mid[R];
+    mid.remove();
+    cursor.insLeftOf(afterMid); // afterMid exists: it is or precedes leftOfCursor
+    // A one-sided `|` whose ghost closing bar reaches the end of the block.
+    CharCmds["|"]().createLeftOf(cursor);
+    cursor.insRightOf(leftOfCursor);
+    parent.bubble(function (node) {
+        node.reflow();
+        return undefined;
+    });
 }
 LatexCmds.lVert = function () {
     return new Bracket(L, "&#8741;", "&#8741;", "\\lVert ", "\\rVert ");
