@@ -560,7 +560,7 @@ export default class Award extends BaseComponent {
                 whenChild: {
                     dependencyType: "child",
                     childGroups: ["whens"],
-                    variableNames: ["fractionSatisfied"],
+                    variableNames: ["fractionSatisfied", "readsBlank"],
                 },
                 answerInput: {
                     dependencyType: "parentStateVariable",
@@ -657,9 +657,28 @@ export default class Award extends BaseComponent {
                 let fractionSatisfiedIfSubmit;
 
                 if (dependencyValues.whenChild.length > 0) {
-                    fractionSatisfiedIfSubmit =
-                        dependencyValues.whenChild[0].stateValues
-                            .fractionSatisfied;
+                    const whenValues =
+                        dependencyValues.whenChild[0].stateValues;
+                    fractionSatisfiedIfSubmit = whenValues.fractionSatisfied;
+                    // A response holding a blank earns no credit unless
+                    // blanks are matched (D88 items 2 and 9), whatever the
+                    // condition: `$mi != 1` and `not ($mi = 1)` are true for
+                    // an empty `mi`, but `<when>$mi != 1</when>` doesn't
+                    // credit it. An award with credit whose condition reads a
+                    // value holding a blank is not fully satisfied. Partial
+                    // credit (`matchPartial`) stays: it counts the parts that
+                    // match, and a blank part matches nothing, so
+                    // `($p1, $p2) = (1, 2)` with `p2` empty is half satisfied.
+                    // An award of no credit still triggers (its feedback:
+                    // `<when>isblank($mi)</when>`).
+                    if (
+                        fractionSatisfiedIfSubmit >= 1 &&
+                        dependencyValues.credit > 0 &&
+                        !dependencyValues.matchBlanks &&
+                        whenValues.readsBlank
+                    ) {
+                        fractionSatisfiedIfSubmit = 0;
+                    }
                 } else {
                     if (
                         !dependencyValues.answerInput ||

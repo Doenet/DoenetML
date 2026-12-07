@@ -747,16 +747,30 @@ export function holdsBlank(value: any): boolean {
 }
 
 /**
- * Whether `value`, a text's value, is blank as a whole (D88): empty, as an
- * input left empty is, or the blank `＿`, as a reference that names nothing
- * reads in a text. A text holding a blank among other words (`x ＿ y`) is
- * not.
+ * Whether `value`, a text's value, is blank as a whole to `<isBlank>`,
+ * `isblank()` and `valueOnBlank` (D88 items 5, 7 and 10): empty, as an input
+ * left empty is, or the blank `＿`, as a reference that names nothing reads
+ * in a text. An empty text is the empty string, a value that equals itself
+ * (`textIsMissing` is false for it), but these treat it as blank, as authors
+ * mean "blank" for a form field. A text holding a blank among other words
+ * (`x ＿ y`) is not.
  */
 export function textIsBlank(value: any): boolean {
     return (
         typeof value === "string" &&
-        (value.trim() === "" || value.trim() === MISSING_TEXT)
+        (value.trim() === "" || textIsMissing(value))
     );
+}
+
+/**
+ * Whether `value`, a text's value, is wholly `＿`, no usable value (D88 item
+ * 10): a reference that names nothing, a type mix, a text made from a blank
+ * math, an answer's text response before the first submission. It equals
+ * nothing. An empty text (`""`) is not: it is the empty string, which equals
+ * itself.
+ */
+export function textIsMissing(value: any): boolean {
+    return typeof value === "string" && value.trim() === MISSING_TEXT;
 }
 
 /**

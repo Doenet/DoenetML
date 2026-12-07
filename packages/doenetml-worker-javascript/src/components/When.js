@@ -1,6 +1,7 @@
 import BooleanComponent from "./Boolean";
 
 import { evaluateLogic } from "../utils/booleanLogic";
+import { holdsBlank } from "../utils/missing";
 
 export default class When extends BooleanComponent {
     static componentType = "when";
@@ -190,6 +191,39 @@ export default class When extends BooleanComponent {
             },
         };
 
+        // Whether the condition reads a value holding a blank, so that an
+        // award with credit doesn't credit it (`Award`, D88 items 2 and 9),
+        // unless blanks are matched.
+        stateVariableDefinitions.readsBlank = {
+            returnDependencies: () => ({
+                matchBlanks: {
+                    dependencyType: "stateVariable",
+                    variableName: "matchBlanks",
+                },
+                textChildrenByCode: {
+                    dependencyType: "stateVariable",
+                    variableName: "textChildrenByCode",
+                },
+                mathChildrenByCode: {
+                    dependencyType: "stateVariable",
+                    variableName: "mathChildrenByCode",
+                },
+                numberChildrenByCode: {
+                    dependencyType: "stateVariable",
+                    variableName: "numberChildrenByCode",
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        readsBlank:
+                            !dependencyValues.matchBlanks &&
+                            conditionReadsBlank(dependencyValues),
+                    },
+                };
+            },
+        };
+
         // Collect the component indices of all descendants so we can check each
         // for shadow-source info in referencedStateVars below.
         stateVariableDefinitions._descendantIdxs = {
@@ -243,4 +277,25 @@ export default class When extends BooleanComponent {
 
     // "when" does not adapt to "text", even though boolean does
     static adapters = [];
+}
+
+/**
+ * Whether a child the condition of a `<when>` reads by code is, or holds, a
+ * blank (D88): a reference that names nothing, a math or text that is or
+ * holds `＿` (an input left empty, a response not yet given), or a number
+ * computed from a blank. An empty text is the empty string, not a blank
+ * (D88 item 10), and a boolean is never blank.
+ */
+function conditionReadsBlank(dependencyValues) {
+    return [
+        dependencyValues.mathChildrenByCode,
+        dependencyValues.numberChildrenByCode,
+        dependencyValues.textChildrenByCode,
+    ].some((byCode) =>
+        Object.values(byCode ?? {}).some(
+            (child) =>
+                Boolean(child.stateValues.valueMissing) ||
+                holdsBlank(child.stateValues.value),
+        ),
+    );
 }
