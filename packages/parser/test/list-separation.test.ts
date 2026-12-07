@@ -76,7 +76,22 @@ describe("The rule for separating the entries of a list", () => {
         expect(entries(":( sad, :) happy")).eqls([":( sad, :)", "happy"]);
     });
 
-    it("does not count angle brackets or bars as brackets", () => {
+    it("groups by the angle brackets of a vector, as by the others (D53 item 2, D82)", () => {
+        expect(entries("⟨5,6⟩ (1,2)")).eqls(["⟨5,6⟩", "(1,2)"]);
+        expect(entries("⟨1,2⟩, ⟨0,3⟩")).eqls(["⟨1,2⟩", "⟨0,3⟩"]);
+        expect(splitListText("⟨5,6⟩ (1,2)").splitting).eqls({
+            separator: "space",
+            bracketsGroup: true,
+        });
+        // any closer closes any opener
+        expect(entries("(1, 2⟩ 3")).eqls(["(1, 2⟩", "3"]);
+        expect(entries("⟨(1,2), 3⟩ 4")).eqls(["⟨(1,2), 3⟩", "4"]);
+        // one that doesn't balance makes the brackets ignored
+        expect(splitListText("⟨5,6 (1,2)").unmatchedBrackets).eq(true);
+        expect(bracketsBalance(["⟨5,6", "⟩"])).eq(true);
+    });
+
+    it("does not count less-than and greater-than signs or bars as brackets", () => {
         expect(entries("x < 2, y > 3")).eqls(["x < 2", "y > 3"]);
         expect(entries("|x - 1|, 2")).eqls(["|x - 1|", "2"]);
         expect(entries("|x - 1| 2")).eqls(["|x", "-", "1|", "2"]);
