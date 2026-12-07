@@ -562,6 +562,10 @@ export default class Award extends BaseComponent {
                     childGroups: ["whens"],
                     variableNames: ["fractionSatisfied"],
                 },
+                nothingEntered: {
+                    dependencyType: "parentStateVariable",
+                    variableName: "nothingEntered",
+                },
                 answerInput: {
                     dependencyType: "parentStateVariable",
                     variableName: "inputChildWithValues",
@@ -684,6 +688,22 @@ export default class Award extends BaseComponent {
                     0,
                     Math.min(1, fractionSatisfiedIfSubmit),
                 );
+
+                // An answer with nothing entered (every response wholly blank,
+                // `Answer.nothingEntered`) earns no credit unless blanks are
+                // matched (D88 item 2). Otherwise an award credits exactly
+                // when its condition is true, the value it shows anywhere
+                // else: `<when>$mi != 1</when>` doesn't credit an empty `mi`,
+                // but credits `x + ＿`, or an empty `mi` beside a filled
+                // input. An award of no credit still triggers, so its
+                // feedback shows (`<when>isblank($mi)</when>`).
+                if (
+                    dependencyValues.nothingEntered &&
+                    dependencyValues.credit > 0 &&
+                    !dependencyValues.matchBlanks
+                ) {
+                    fractionSatisfiedIfSubmit = 0;
+                }
 
                 // `credit` is already clamped to [0, 1].
                 const creditAchievedIfSubmit =

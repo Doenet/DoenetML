@@ -240,6 +240,7 @@
         "legend",
         "label",
         "matchesPattern",
+        "isBlank",
         "matrix",
         "eigenDecomposition",
         "latex",
@@ -788,6 +789,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -2381,6 +2385,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -3114,6 +3121,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -4102,6 +4112,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -5108,6 +5121,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -6110,6 +6126,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -7122,6 +7141,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -8068,6 +8090,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -8730,6 +8755,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -9435,6 +9463,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -10136,6 +10167,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -11360,6 +11394,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -12020,6 +12057,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "booleanInput"
                 },
                 {
@@ -12408,6 +12448,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 }
             ],
             "textChildrenAllowed": true,
@@ -12792,6 +12835,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 }
             ],
             "textChildrenAllowed": true,
@@ -13176,6 +13222,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 }
             ],
             "textChildrenAllowed": true,
@@ -13560,6 +13609,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 }
             ],
             "textChildrenAllowed": true,
@@ -13944,6 +13996,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 }
             ],
             "textChildrenAllowed": true,
@@ -40319,6 +40374,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -41671,6 +41729,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -42910,6 +42971,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -43885,6 +43949,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -44844,6 +44911,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -45815,6 +45885,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -51687,6 +51760,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -52298,6 +52374,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -52913,6 +52992,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -53524,6 +53606,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -54139,6 +54224,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -54750,6 +54838,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -55365,6 +55456,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -55976,6 +56070,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -56591,6 +56688,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -57202,6 +57302,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -57817,6 +57920,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -58428,6 +58534,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -60535,6 +60644,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -61760,6 +61872,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -62989,6 +63104,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -64214,6 +64332,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -65450,6 +65571,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -66675,6 +66799,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -67911,6 +68038,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -69143,6 +69273,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -70379,6 +70512,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -71613,6 +71749,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -72838,6 +72977,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -74067,6 +74209,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -75292,6 +75437,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -76521,6 +76669,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -77746,6 +77897,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -78975,6 +79129,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -80194,6 +80351,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -81404,6 +81564,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -82637,6 +82800,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -84351,6 +84517,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -92914,6 +93083,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -93842,6 +94014,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -94848,6 +95023,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -95793,6 +95971,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -96662,6 +96843,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -97563,6 +97747,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -99607,6 +99794,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -100382,6 +100572,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -101446,6 +101639,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -101694,6 +101890,12 @@
                         "left",
                         "right",
                         "center"
+                    ]
+                },
+                "valueOnBlank": {
+                    "optional": true,
+                    "type": [
+                        "string"
                     ]
                 }
             },
@@ -101991,6 +102193,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -102637,6 +102842,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -103330,6 +103538,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -104007,6 +104218,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "booleanInput"
                 },
                 {
@@ -104329,6 +104543,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 }
             ],
             "textChildrenAllowed": true,
@@ -104642,6 +104859,12 @@
                         "left",
                         "right",
                         "center"
+                    ]
+                },
+                "valueOnBlank": {
+                    "optional": true,
+                    "type": [
+                        "string"
                     ]
                 }
             },
@@ -106863,6 +107086,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -109067,6 +109293,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -121981,6 +122210,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 }
             ],
             "textChildrenAllowed": false,
@@ -122370,6 +122602,11 @@
                     ]
                 },
                 {
+                    "name": "submittedResponse",
+                    "isArray": false,
+                    "description": "The response from the most recent submission, of an answer that has one response; blank before the first submission."
+                },
+                {
                     "name": "numFeedbacks",
                     "type": "number",
                     "isArray": false,
@@ -122393,11 +122630,6 @@
                     "name": "currentResponse",
                     "isArray": false,
                     "description": "The current (unsubmitted) response, of an answer that has one response."
-                },
-                {
-                    "name": "submittedResponse",
-                    "isArray": false,
-                    "description": "The response from the most recent submission, of an answer that has one response."
                 }
             ]
         },
@@ -122968,6 +123200,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "booleanInput"
@@ -123738,6 +123973,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "booleanInput"
@@ -125345,6 +125583,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -125806,6 +126047,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "rightHandSide"
@@ -127477,6 +127721,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -127731,6 +127978,12 @@
                     ]
                 },
                 "valueOnNaN": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "valueOnBlank": {
                     "optional": true,
                     "type": [
                         "string"
@@ -128133,6 +128386,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "booleanInput"
@@ -128420,6 +128676,12 @@
                         "string"
                     ]
                 },
+                "valueOnBlank": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
                 "draggable": {
                     "optional": true,
                     "type": [
@@ -128817,6 +129079,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "booleanInput"
@@ -129713,6 +129978,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "latex"
@@ -133937,6 +134205,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -134767,6 +135038,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 }
             ],
             "textChildrenAllowed": false,
@@ -136270,6 +136544,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "eigenDecomposition"
@@ -138082,6 +138359,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -138887,6 +139167,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -139952,6 +140235,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -140942,6 +141228,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -144501,6 +144790,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -145187,6 +145479,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -146698,6 +146993,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -150265,6 +150563,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -152653,6 +152954,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -153157,6 +153461,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -153835,6 +154142,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -154900,6 +155210,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -155762,6 +156075,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -156640,6 +156956,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -158073,6 +158392,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -159531,6 +159853,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -160437,6 +160762,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -161293,6 +161621,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -161951,6 +162282,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -162568,6 +162902,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -164494,6 +164831,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -165504,6 +165844,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -166425,6 +166768,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -169195,6 +169541,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -172641,6 +172990,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -174931,6 +175283,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -175813,6 +176168,684 @@
                             "numDimensions": 1
                         }
                     ]
+                }
+            ]
+        },
+        "isBlank": {
+            "type": "element",
+            "name": "isBlank",
+            "attributes": {
+                "name": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "hide": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "disabled": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "fixed": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "fixLocation": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "styleNumber": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "isResponse": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "extend": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copy": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copyWithState": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "symbolicEquality": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "expandOnCompare": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "simplifyOnCompare": {
+                    "optional": true,
+                    "type": [
+                        "none",
+                        "full",
+                        "numbers",
+                        "numbersPreserveOrder",
+                        "normalizeOrder",
+                        "true",
+                        "false"
+                    ]
+                },
+                "unorderedCompare": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "matchByExactPositions": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "allowedErrorInNumbers": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "includeErrorInNumberExponents": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "allowedErrorIsAbsolute": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "numSignErrorsMatched": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "numPeriodicSetMatchesRequired": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "caseInsensitiveMatch": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "matchBlanks": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                }
+            },
+            "children": [
+                {
+                    "ref": "rightHandSide"
+                },
+                {
+                    "ref": "m"
+                },
+                {
+                    "ref": "me"
+                },
+                {
+                    "ref": "men"
+                },
+                {
+                    "ref": "mrow"
+                },
+                {
+                    "ref": "sum"
+                },
+                {
+                    "ref": "product"
+                },
+                {
+                    "ref": "clampNumber"
+                },
+                {
+                    "ref": "wrapNumberPeriodic"
+                },
+                {
+                    "ref": "round"
+                },
+                {
+                    "ref": "setSmallToZero"
+                },
+                {
+                    "ref": "convertSetToList"
+                },
+                {
+                    "ref": "ceil"
+                },
+                {
+                    "ref": "floor"
+                },
+                {
+                    "ref": "abs"
+                },
+                {
+                    "ref": "sign"
+                },
+                {
+                    "ref": "mean"
+                },
+                {
+                    "ref": "median"
+                },
+                {
+                    "ref": "variance"
+                },
+                {
+                    "ref": "standardDeviation"
+                },
+                {
+                    "ref": "count"
+                },
+                {
+                    "ref": "min"
+                },
+                {
+                    "ref": "max"
+                },
+                {
+                    "ref": "mod"
+                },
+                {
+                    "ref": "gcd"
+                },
+                {
+                    "ref": "lcm"
+                },
+                {
+                    "ref": "extractMath"
+                },
+                {
+                    "ref": "cumulativeSum"
+                },
+                {
+                    "ref": "cumulativeProduct"
+                },
+                {
+                    "ref": "cumulativeMin"
+                },
+                {
+                    "ref": "cumulativeMax"
+                },
+                {
+                    "ref": "differences"
+                },
+                {
+                    "ref": "argMin"
+                },
+                {
+                    "ref": "argMax"
+                },
+                {
+                    "ref": "indexOf"
+                },
+                {
+                    "ref": "searchSorted"
+                },
+                {
+                    "ref": "tally"
+                },
+                {
+                    "ref": "binCounts"
+                },
+                {
+                    "ref": "clampFunction"
+                },
+                {
+                    "ref": "wrapFunctionPeriodic"
+                },
+                {
+                    "ref": "derivative"
+                },
+                {
+                    "ref": "extractMathOperator"
+                },
+                {
+                    "ref": "equilibriumPoint"
+                },
+                {
+                    "ref": "equilibriumLine"
+                },
+                {
+                    "ref": "atom"
+                },
+                {
+                    "ref": "ion"
+                },
+                {
+                    "ref": "ionicCompound"
+                },
+                {
+                    "ref": "electronConfiguration"
+                },
+                {
+                    "ref": "matrixInput"
+                },
+                {
+                    "ref": "fractionInput"
+                },
+                {
+                    "ref": "text"
+                },
+                {
+                    "ref": "textList"
+                },
+                {
+                    "ref": "math"
+                },
+                {
+                    "ref": "mathList"
+                },
+                {
+                    "ref": "list"
+                },
+                {
+                    "ref": "tupleList"
+                },
+                {
+                    "ref": "numberList"
+                },
+                {
+                    "ref": "collect"
+                },
+                {
+                    "ref": "point"
+                },
+                {
+                    "ref": "coords"
+                },
+                {
+                    "ref": "line"
+                },
+                {
+                    "ref": "vector"
+                },
+                {
+                    "ref": "angle"
+                },
+                {
+                    "ref": "mathInput"
+                },
+                {
+                    "ref": "choice"
+                },
+                {
+                    "ref": "number"
+                },
+                {
+                    "ref": "integer"
+                },
+                {
+                    "ref": "function"
+                },
+                {
+                    "ref": "piecewiseFunction"
+                },
+                {
+                    "ref": "interval"
+                },
+                {
+                    "ref": "sequence"
+                },
+                {
+                    "ref": "cell"
+                },
+                {
+                    "ref": "repeat"
+                },
+                {
+                    "ref": "repeatForSequence"
+                },
+                {
+                    "ref": "intersection"
+                },
+                {
+                    "ref": "conditionalContent"
+                },
+                {
+                    "ref": "selectFromSequence"
+                },
+                {
+                    "ref": "select"
+                },
+                {
+                    "ref": "group"
+                },
+                {
+                    "ref": "evaluate"
+                },
+                {
+                    "ref": "selectRandomNumbers"
+                },
+                {
+                    "ref": "sampleRandomNumbers"
+                },
+                {
+                    "ref": "sampleMultivariateRandomNumber"
+                },
+                {
+                    "ref": "selectPrimeNumbers"
+                },
+                {
+                    "ref": "samplePrimeNumbers"
+                },
+                {
+                    "ref": "substitute"
+                },
+                {
+                    "ref": "periodicSet"
+                },
+                {
+                    "ref": "intComma"
+                },
+                {
+                    "ref": "pluralize"
+                },
+                {
+                    "ref": "lorem"
+                },
+                {
+                    "ref": "functionIterates"
+                },
+                {
+                    "ref": "module"
+                },
+                {
+                    "ref": "setup"
+                },
+                {
+                    "ref": "endpoint"
+                },
+                {
+                    "ref": "sort"
+                },
+                {
+                    "ref": "sortIndices"
+                },
+                {
+                    "ref": "shuffle"
+                },
+                {
+                    "ref": "subsetOfReals"
+                },
+                {
+                    "ref": "split"
+                },
+                {
+                    "ref": "bestFitLine"
+                },
+                {
+                    "ref": "matrix"
+                },
+                {
+                    "ref": "latex"
+                },
+                {
+                    "ref": "pointList"
+                },
+                {
+                    "ref": "intervalList"
+                },
+                {
+                    "ref": "vectorList"
+                },
+                {
+                    "ref": "xLabel"
+                },
+                {
+                    "ref": "yLabel"
+                },
+                {
+                    "ref": "not"
+                },
+                {
+                    "ref": "and"
+                },
+                {
+                    "ref": "or"
+                },
+                {
+                    "ref": "xor"
+                },
+                {
+                    "ref": "iff"
+                },
+                {
+                    "ref": "implies"
+                },
+                {
+                    "ref": "isInteger"
+                },
+                {
+                    "ref": "isNumber"
+                },
+                {
+                    "ref": "isBetween"
+                },
+                {
+                    "ref": "boolean"
+                },
+                {
+                    "ref": "booleanList"
+                },
+                {
+                    "ref": "hasSameFactoring"
+                },
+                {
+                    "ref": "label"
+                },
+                {
+                    "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
+                },
+                {
+                    "ref": "booleanInput"
+                }
+            ],
+            "textChildrenAllowed": true,
+            "properties": [
+                {
+                    "name": "hide",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to hide this component from the rendered output.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "styleNumber",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The style number used to select this component's visual styling from the available style definitions.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "isResponse",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is treated as a response for the purposes of assessment.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "symbolicEquality",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether children compared via this boolean use symbolic equality.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "expandOnCompare",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to expand math expressions before comparing.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "simplifyOnCompare",
+                    "type": "text",
+                    "isArray": false,
+                    "description": "Level of simplification applied to math expressions before comparing.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "unorderedCompare",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether order is ignored when comparing list-like values.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "matchByExactPositions",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to match list values by exact position rather than by content.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "allowedErrorInNumbers",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "Maximum allowed numeric error when comparing numbers.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "includeErrorInNumberExponents",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the allowed numeric error also applies to numbers in exponents.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "allowedErrorIsAbsolute",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether allowedErrorInNumbers is interpreted as an absolute (rather than relative) tolerance.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "numSignErrorsMatched",
+                    "type": "number",
+                    "isArray": false,
+                    "description": "Maximum number of sign errors that still count as a match.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "numPeriodicSetMatchesRequired",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "Number of consecutive elements of a periodic set required to count as a match.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "caseInsensitiveMatch",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether text comparisons ignore letter case.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "matchBlanks",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether unfilled blanks in a math expression count as a match.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "hidden",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is hidden from the rendered output."
+                },
+                {
+                    "name": "disabled",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is disabled and cannot be interacted with."
+                },
+                {
+                    "name": "fixed",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component's value is fixed and cannot be modified."
+                },
+                {
+                    "name": "fixLocation",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component's location is fixed (preventing it from being moved while still allowing other modifications)."
+                },
+                {
+                    "name": "doenetML",
+                    "type": "text",
+                    "isArray": false,
+                    "description": "The DoenetML source code that produced this component."
+                },
+                {
+                    "name": "value",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the child is blank."
+                },
+                {
+                    "name": "text",
+                    "type": "text",
+                    "isArray": false,
+                    "description": "The boolean rendered as a text string (\"true\" or \"false\", in the document's language)."
                 }
             ]
         },
@@ -177434,6 +178467,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -178549,6 +179585,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -179418,6 +180457,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"
@@ -181228,6 +182270,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -182124,6 +183169,9 @@
                     "ref": "matchesPattern"
                 },
                 {
+                    "ref": "isBlank"
+                },
+                {
                     "ref": "matrix"
                 },
                 {
@@ -182753,6 +183801,9 @@
                 },
                 {
                     "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
                 },
                 {
                     "ref": "matrix"

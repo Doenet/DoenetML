@@ -1,7 +1,6 @@
 import InlineComponent from "./abstract/InlineComponent";
 import {
     buildParsedExpression,
-    logicTreeMissing,
     returnChildrenByCodeStateVariableDefinitions,
 } from "../utils/booleanLogic";
 import { returnSimplifyExpandOnCompareWarning } from "../utils/answer";
@@ -17,19 +16,11 @@ export default class BooleanComponent extends InlineComponent {
     // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
     static isValue = true;
 
-    // missing while its content is only missing children (D40,
-    // `BaseComponent.missingWhenContentMissing`)
-    static missingWhenContentMissing = true;
-
-    // missing while its logic is computed from a missing operand, as a
-    // boolean can't hold a blank (D40,
-    // `BaseComponent.missingWhenComputedFromMissing`)
-    static missingWhenComputedFromMissing = true;
-
-    // false while missing, for whatever reads it as a condition (D70,
-    // `BaseComponent.valueFalseWhileMissing`), here and in every tag that
-    // extends this one
-    static valueFalseWhileMissing = true;
+    // never blank: true or false, whatever it is computed from (D88,
+    // `BaseComponent.neverBlank`), here and in every tag that extends this
+    // one. A blank operand of its logic is not true (`not ＿` is `true`), and
+    // a comparison with one is `false` (`evaluateLogic`).
+    static neverBlank = true;
 
     static componentDocs = {
         summary: "A boolean value",
@@ -247,71 +238,6 @@ export default class BooleanComponent extends InlineComponent {
             stateVariableDefinitions,
             returnChildrenByCodeStateVariableDefinitions(),
         );
-
-        if (this.missingWhenComputedFromMissing) {
-            // Whether an operand of its logic is missing (`logicTreeMissing`,
-            // D40, VAL-5, #2460): `<boolean>not $nothing</boolean>` and
-            // `<boolean>$nothing and true</boolean>` are missing, shown as
-            // `＿`, and so is `<boolean>$nothing = 1</boolean>` (D70). Logic
-            // holding a type mix (D47 decisions 3 and 4) is missing, decided
-            // at load (`typeMixInLogic`, `booleanNumberMixAtLoad.ts`):
-            // `<boolean>$b = 1</boolean>` and `<boolean>$n + 0</boolean>`, so
-            // that it never equals a response "false" (#2656).
-            stateVariableDefinitions.computedFromMissing = {
-                // Read from the children's `valueMissing` and the structure
-                // of the logic alone, not the children's values: an
-                // `<answer>` reads the `valueMissing` of every component in
-                // its awards, which must not make it read their values.
-                returnDependencies: () => ({
-                    parsedExpression: {
-                        dependencyType: "stateVariable",
-                        variableName: "parsedExpression",
-                    },
-                    codePre: {
-                        dependencyType: "stateVariable",
-                        variableName: "codePre",
-                    },
-                    children: {
-                        dependencyType: "child",
-                        childGroups: ["comparableTypes"],
-                        variableNames: ["valueMissing"],
-                        variablesOptional: true,
-                    },
-                    typeMixInLogic: {
-                        dependencyType: "doenetAttribute",
-                        attributeName: "typeMixInLogic",
-                    },
-                }),
-                definition({ dependencyValues }) {
-                    const { parsedExpression, codePre, children } =
-                        dependencyValues;
-                    if (dependencyValues.typeMixInLogic) {
-                        return { setValue: { computedFromMissing: true } };
-                    }
-                    // the codes are those `mathChildrenByCode` gives the
-                    // children, in order
-                    const missingCodes = new Set(
-                        children.flatMap((child, ind) =>
-                            child.stateValues?.valueMissing
-                                ? [codePre + ind]
-                                : [],
-                        ),
-                    );
-                    return {
-                        setValue: {
-                            computedFromMissing:
-                                parsedExpression !== null &&
-                                missingCodes.size > 0 &&
-                                logicTreeMissing({
-                                    logicTree: parsedExpression.tree,
-                                    isMissingCode: (code) =>
-                                        missingCodes.has(code),
-                                }),
-                        },
-                    };
-                },
-            };
-        }
 
         stateVariableDefinitions.value = {
             description: "The boolean value (true or false).",

@@ -204,6 +204,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     ion: { component: M },
     ionicCompound: { component: M },
     isBetween: { component: Boolean },
+    isBlank: { component: Boolean },
     isInteger: { component: Boolean },
     isNumber: { component: Boolean },
     latex: showAttrOnly("text"),

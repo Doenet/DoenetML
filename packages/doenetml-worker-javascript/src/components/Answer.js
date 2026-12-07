@@ -16,6 +16,7 @@ import {
 import { answerContentType } from "../utils/answerContentType";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { missingResponseValue } from "./abstract/referenceSlotDefinitions";
+import { MISSING_TEXT, textIsBlank } from "../utils/missing";
 import {
     childRendersSomething,
     listItemChildVisibilityDependency,
@@ -158,6 +159,31 @@ function responseTypesAtLoad(atLoad, numEntries) {
         return [...atLoad];
     }
     return undefined;
+}
+
+/**
+ * Whether `response`, one of an `<answer>`'s responses, is wholly blank, as
+ * `<isBlank>` tests a value (D88 items 5, 8 and 10): a math that is `＿` (an
+ * input left empty, a response not yet given), a text that is empty or `＿`,
+ * a number with no value (`NaN`, as a missing number response is recorded),
+ * or a list none of whose entries is given (a `<choiceInput selectMultiple>`
+ * with nothing selected). A boolean never is, nor a value holding a blank
+ * part (`x + ＿`).
+ */
+function responseIsBlank(response) {
+    if (Array.isArray(response)) {
+        return response.every(responseIsBlank);
+    }
+    if (response instanceof me.class) {
+        return response.tree === MISSING_TEXT;
+    }
+    if (typeof response === "string") {
+        return textIsBlank(response);
+    }
+    if (typeof response === "number") {
+        return Number.isNaN(response);
+    }
+    return false;
 }
 
 /**
@@ -2387,6 +2413,34 @@ export default class Answer extends InlineComponent {
             },
         };
 
+        // Whether nothing is entered: the answer has responses and every one
+        // is wholly blank (`responseIsBlank`). An award with credit then
+        // earns none, unless blanks are matched (`Award`, D88 item 2).
+        stateVariableDefinitions.nothingEntered = {
+            // Read by an award's credit, so `creditAchievedDependencies`
+            // reaches it; it is hashed as the boolean it is, and the
+            // responses it is computed from are not followed: changing a
+            // response un-submits the answer only when the credit reads that
+            // response, or when it changes whether anything is entered.
+            recursiveDependencyBoundary: true,
+            returnDependencies: () => ({
+                responsesWithSources: {
+                    dependencyType: "stateVariable",
+                    variableName: "responsesWithSources",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const responses = dependencyValues.responsesWithSources.values;
+                return {
+                    setValue: {
+                        nothingEntered:
+                            responses.length > 0 &&
+                            responses.every(responseIsBlank),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.currentResponses = {
             description:
                 "The current (unsubmitted) responses from this answer's inputs: a record, whose fields are reached by the path, from the answer, to each response's source (`$a.currentResponses.mi`, `$a.currentResponses.sec1.m`).",
@@ -2560,11 +2614,55 @@ export default class Answer extends InlineComponent {
             },
         };
 
+        // Not an alias of the entry `submittedResponse1`, which isn't there
+        // before the first submission: the response, and before it the
+        // blank of its type, as `$a` and the fields of
+        // `$a.submittedResponses` are (D88). Its type is the response's,
+        // decided when the document loads (`propertyTypesAtLoad.ts`).
         stateVariableDefinitions.submittedResponse = {
-            isAlias: true,
-            targetVariableName: "submittedResponse1",
             description:
-                "The response from the most recent submission, of an answer that has one response.",
+                "The response from the most recent submission, of an answer that has one response; blank before the first submission.",
+            public: true,
+            shadowingInstructions: {
+                addAttributeComponentsShadowingStateVariables: {
+                    displayDigits: {
+                        stateVariableToShadow: "displayDigitsForResponses",
+                    },
+                },
+            },
+            returnDependencies: () => ({
+                submittedResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "submittedResponses",
+                },
+                propertyTypes: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "propertyTypes",
+                },
+            }),
+            definition({ dependencyValues, componentInfoObjects }) {
+                if (dependencyValues.submittedResponses.length > 0) {
+                    return {
+                        setValue: {
+                            submittedResponse:
+                                dependencyValues.submittedResponses[0],
+                        },
+                    };
+                }
+                const atLoad =
+                    dependencyValues.propertyTypes?.submittedResponse;
+                return {
+                    setValue: {
+                        submittedResponse:
+                            typeof atLoad === "string"
+                                ? missingValueOfType(
+                                      atLoad,
+                                      componentInfoObjects,
+                                  )
+                                : "\uFF3F",
+                    },
+                };
+            },
         };
 
         // The paths of the fields of the record of responses the document

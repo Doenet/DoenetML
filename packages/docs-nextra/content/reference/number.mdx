@@ -84,27 +84,34 @@ A number whose only child is one boolean, read this way, can be changed, such as
 
 ---
 
-### Attribute Example: valueOnNaN
+### Attribute Example: valueOnNaN, valueOnBlank
 
 
 ```doenet-editor-horiz
 <p><mathInput name="userN"><label>Enter a number other than 0</label></mathInput></p>
-<p><number>$userN</number></p>
-
-<p>
-  <number
-     valueOnNaN="0" 
-     name="numN">
-      $userN
-  </number>
-</p>
+<p>Plain: <number>$userN</number></p>
+<p>valueOnNaN: <number valueOnNaN="0" name="numN">$userN</number></p>
 <p hide="$numN = 0">You've entered a number</p>
+
+<p>valueOnBlank: <number valueOnBlank="0">$userN</number></p>
+<p>Both: <number valueOnBlank="0" valueOnNaN="-1">$userN/$userN</number></p>
 ```
 
+While the input is empty, a plain `<number>{:dn}` computed from it is blank,
+`＿`. Typing `0/0`, or anything else with no numerical value, gives `NaN`.
 
+- `valueOnNaN` replaces any value that is not a number, a blank included. Here
+  `numN` is `0` while the input is empty and while it holds no number, so it
+  can be used in a condition.
+- `valueOnBlank` replaces only a blank: the number is `0` while the input is
+  empty, but `NaN` from a computation stays `NaN`.
+- With both, a blank takes `valueOnBlank` and a `NaN` from a computation takes
+  `valueOnNaN`. In the last line, an empty input gives `0`, and `0` entered
+  gives `0/0`, which is `-1`.
 
-The `valueOnNaN` attribute allows for temporary values (which can be used in boolean conditions) to 
-be stored by Doenet until a new number is assigned
+A number showing its `valueOnBlank` is an ordinary number: it is shown and
+compared, and [`<isBlank>{:dn}`](isBlank) of it is `false`. An input bound to
+it still changes what the number is computed from.
 
 
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { responseTypes } from "../utils/responseTypes";
 import { cleanLatex } from "../utils/math";
@@ -4523,9 +4524,12 @@ Enter any letter:
     // blank is missing, so it equals no response, "false" included (VAL-5,
     // #2656): before, `$b = 1` was false, which a `<booleanInput>` answer
     // credited for "false".
-    it("a boolean answer whose award holds a type mix credits no response", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a boolean answer whose award holds a type mix compares a blank in its place (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">2</number>
     <answer name="a1"><booleanInput name="bi1"><label>1</label></booleanInput><award>$b = 1</award></answer>
@@ -4535,70 +4539,84 @@ Enter any letter:
     <answer name="a5"><booleanInput name="bi5"><label>5</label></booleanInput><award>$b = true</award></answer>
     <answer name="a6"><award><when>not ($b = 1)</when></award></answer>
     `,
-        });
-
-        async function creditFor(ind: number, response: boolean) {
-            await updateBooleanInputValue({
-                boolean: response,
-                componentIdx: await resolvePathToNodeIdx(`bi${ind}`),
-                core,
             });
-            const answerIdx = await resolvePathToNodeIdx(`a${ind}`);
-            await submitAnswer({ componentIdx: answerIdx, core });
+
+            async function creditFor(ind: number, response: boolean) {
+                await updateBooleanInputValue({
+                    boolean: response,
+                    componentIdx: await resolvePathToNodeIdx(`bi${ind}`),
+                    core,
+                });
+                const answerIdx = await resolvePathToNodeIdx(`a${ind}`);
+                await submitAnswer({ componentIdx: answerIdx, core });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[answerIdx].stateValues.creditAchieved;
+            }
+
+            // the mix is a blank, so the award is false, never blank (D88): a
+            // response of false matches it
+            for (const ind of [1, 2, 3]) {
+                expect(await creditFor(ind, false), `a${ind} false`).eq(1);
+                expect(await creditFor(ind, true), `a${ind} true`).eq(0);
+            }
+            // a boolean compared with logic is not valid, so never satisfied
+            expect(await creditFor(4, false), "a4 false").eq(0);
+            expect(await creditFor(4, true), "a4 true").eq(0);
+            // what the warning suggests works
+            expect(await creditFor(5, false)).eq(0);
+            expect(await creditFor(5, true)).eq(1);
+
+            // a `<when>` holding a mix compares a blank: `$b = 1` is false, so
+            // `not ($b = 1)` is true (D88), and the award credits as its
+            // condition says; its response, `$b`, is not blank (D88 item 2)
+            const a6Idx = await resolvePathToNodeIdx("a6");
+            await submitAnswer({ componentIdx: a6Idx, core });
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            return stateVariables[answerIdx].stateValues.creditAchieved;
-        }
+            expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(1);
+        },
+    );
 
-        for (const ind of [1, 2, 3, 4]) {
-            expect(await creditFor(ind, false), `a${ind} false`).eq(0);
-            expect(await creditFor(ind, true), `a${ind} true`).eq(0);
-        }
-        // what the warning suggests works
-        expect(await creditFor(5, false)).eq(0);
-        expect(await creditFor(5, true)).eq(1);
-
-        // a `<when>` holding a mix is never satisfied: `not ($b = 1)` would
-        // otherwise be `not false`
-        const a6Idx = await resolvePathToNodeIdx("a6");
-        await submitAnswer({ componentIdx: a6Idx, core });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[a6Idx].stateValues.creditAchieved).eq(0);
-    });
-
-    // A credit is a `<number convertBoolean>`, so a missing one is a blank,
-    // which counts as 0 (VAL-5, #2656): before, `$nothing` counted as true,
-    // full credit.
-    it("a credit computed from a missing value gives no credit", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    // A credit is a `<number convertBoolean>`, so a blank one counts as 0
+    // (VAL-5, #2656): before, `$nothing` counted as true, full credit. A
+    // boolean is never blank, so `not $nothing` is true, full credit (D88).
+    it(
+        "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <boolean name="bm">not $nothing</boolean>
     <answer name="a1"><award credit="$nothing"><when>true</when></award></answer>
     <answer name="a2"><award credit="$bm"><when>true</when></award></answer>
     <answer name="a3"><award credit="$b"><when>true</when></award></answer>
     `,
-        });
+            });
 
-        for (const [name, credit] of [
-            ["a1", 0],
-            ["a2", 0],
-            ["a3", 1],
-        ] as const) {
-            const answerIdx = await resolvePathToNodeIdx(name);
-            await submitAnswer({ componentIdx: answerIdx, core });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[answerIdx].stateValues.creditAchieved,
-                name,
-            ).eq(credit);
-        }
-    });
+            for (const [name, credit] of [
+                ["a1", 0],
+                ["a2", 1],
+                ["a3", 1],
+            ] as const) {
+                const answerIdx = await resolvePathToNodeIdx(name);
+                await submitAnswer({ componentIdx: answerIdx, core });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[answerIdx].stateValues.creditAchieved,
+                    name,
+                ).eq(credit);
+            }
+        },
+    );
 
     it("award credit from boolean", async () => {
         let options = ["meow", "woof", "squeak", "blub"];
