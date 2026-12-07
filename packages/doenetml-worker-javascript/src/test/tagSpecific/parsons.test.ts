@@ -2484,6 +2484,81 @@ describe("Parsons dependencies and indentation @group1", async () => {
         ).eq(1);
     });
 
+    it("identical lines still keep their own dependsOn and level: interchanging them accepts no wrong program", async () => {
+        // The two `i += 1` read the same, but only the one after `b()` may
+        // come before `use()`.
+        const twins = `
+    <parsons name="p" shuffleOrder="false">
+        <label>Twins</label>
+        <block name="ga" dependsOn="">a()</block>
+        <block name="gb" dependsOn="">b()</block>
+        <block dependsOn="$ga">i += 1</block>
+        <block name="tb" dependsOn="$gb">i += 1</block>
+        <block dependsOn="$tb">use()</block>
+    </parsons>
+    `;
+        for (const { solution, credit } of [
+            { solution: [2, 3, 5, 1, 4], credit: 1 },
+            { solution: [2, 4, 5, 1, 3], credit: 1 },
+            // an `i += 1` before `use()`, but only the one after `a()`
+            { solution: [1, 3, 5, 2, 4], credit: 0 },
+            { solution: [1, 4, 5, 2, 3], credit: 0 },
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: twins,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            expect(
+                (await stateValuesOf(core, parsonsIdx)).gradingKey.textClasses,
+            ).eqls([1, 2, 3, 3, 5]);
+            await arrangeBySlot({ core, parsonsIdx, solution });
+            expect(
+                (await stateValuesOf(core, parsonsIdx)).creditAchievedIfSubmit,
+                solution.join(","),
+            ).eq(credit);
+        }
+
+        // The two `x()` read the same, at different levels: whichever block
+        // is placed, the levels shown must be 1 then 0.
+        const levels = `
+    <parsons name="p" indentation shuffleOrder="false">
+        <label>Levels</label>
+        <block>if c:</block>
+        <block indent="1">x()</block>
+        <block>x()</block>
+    </parsons>
+    `;
+        for (const { solution, shown, credit } of [
+            { solution: [1, 2, 3], shown: [0, 1, 0], credit: 1 },
+            { solution: [1, 3, 2], shown: [0, 1, 0], credit: 1 },
+            { solution: [1, 2, 3], shown: [0, 0, 1], credit: 0 },
+            { solution: [1, 3, 2], shown: [0, 0, 1], credit: 0 },
+            { solution: [1, 2, 3], shown: [0, 1, 1], credit: 0 },
+        ]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: levels,
+            });
+            const parsonsIdx = await resolvePathToNodeIdx("p");
+            expect(
+                (await stateValuesOf(core, parsonsIdx)).gradingKey.textClasses,
+            ).eqls([1, 2, 2]);
+            await arrangeBySlot({ core, parsonsIdx, solution });
+            for (const [position, indent] of shown.entries()) {
+                await core.requestAction({
+                    componentIdx: parsonsIdx,
+                    actionName: "setIndent",
+                    args: { slot: solution[position], indent },
+                });
+            }
+            const sv = await stateValuesOf(core, parsonsIdx);
+            expect(sv.solutionLevels).eqls(shown);
+            expect(
+                sv.creditAchievedIfSubmit,
+                `${solution.join(",")} at ${shown.join(",")}`,
+            ).eq(credit);
+        }
+    });
+
     it("dependsOn: a cycle accepts nothing", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
