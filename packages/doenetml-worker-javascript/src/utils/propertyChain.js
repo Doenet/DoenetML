@@ -1,3 +1,5 @@
+import me from "math-expressions";
+
 /**
  * Deep property chains (D19, VAL-1, NAME-2): each step after a property is a
  * property of the value so far. `$Q.x.latex` is `.latex` of the math `$Q.x`
@@ -69,6 +71,15 @@ export function propertyChainOf({
     ) {
         return undefined;
     }
+    return chainOfParts(first, rest);
+}
+
+/**
+ * The chain `{ prefix, rest }` of the steps `first` and `rest`, each index of
+ * which is kept as the value it has now, or `undefined` when an index of the
+ * rest is not one value.
+ */
+function chainOfParts(first, rest) {
     // An index of the rest is its value now (`$l.points[$pn].xs[$cn]`): a
     // copy whose index changes reads its path again, and so makes the chain
     // again.
@@ -108,6 +119,76 @@ export function propertyChainOf({
         })),
         rest: restAsValues,
     };
+}
+
+/**
+ * An index after a property (D80, generalizing D27): `$P.coords[1]` is entry
+ * 1 of the math `$P.coords` gives, as `$m[1]` is of a `<math>`. The path
+ * with the index after its first property moved to a step of its own:
+ * `{ prefix, rest }`, the steps up to and including that property, without
+ * its index, and the index with the steps after it. The property is the
+ * first part (`coords[1]` of `$P.coords[1]`), or the second after an index
+ * into a list (`[2].coords[1]` of `$pl[2].coords[1]`). `undefined` when that
+ * property has no index.
+ *
+ * Read as a chain only when the property's value is a math
+ * (`indexAfterPropertyChainOf`); an array property (`$P.xs[1]`) takes the
+ * index itself.
+ */
+export function indexAfterPropertySplit(unresolvedPath) {
+    const [first, second] = unresolvedPath ?? [];
+    let at;
+    if (first?.name) {
+        at = 0;
+    } else if (first?.index?.length > 0 && second?.name) {
+        at = 1;
+    }
+    const part = unresolvedPath?.[at];
+    if (!(part?.index?.length > 0)) {
+        return undefined;
+    }
+    return {
+        prefix: [...unresolvedPath.slice(0, at), { ...part, index: [] }],
+        rest: [
+            {
+                name: "",
+                index: part.index,
+                position: part.index[0]?.position ?? part.position,
+                sourceDoc: part.sourceDoc,
+            },
+            ...unresolvedPath.slice(at + 1),
+        ],
+    };
+}
+
+/**
+ * The chain a copy reads on one source for the path split by
+ * `indexAfterPropertySplit`, given what its prefix alone read (`prefix`, a
+ * component object with the state variable it reads), or `undefined`. It is
+ * a chain when the property's value is a math, whose entries the index
+ * selects (D80, D27 "Values with entries"); a value with no entries is
+ * reported where the math reads the index (`doenet-w0100`). An index below
+ * 1, or one that is not a number, was reported where the whole path was read
+ * (`doenet-w0104`, `doenet-i0018`), and names nothing.
+ */
+export function indexAfterPropertyChainOf({ prefix, split }) {
+    const value = Object.values(prefix?.stateValues ?? {})[0];
+    if (!(value instanceof me.class) || !split) {
+        return undefined;
+    }
+    // Each index a number from 1, or it names nothing, as on any value
+    const numbers = split.rest[0].index.every((indexPart) => {
+        const index = Math.round(Number(indexPart.value?.[0]));
+        return (
+            indexPart.value?.length === 1 &&
+            Number.isFinite(index) &&
+            index >= 1
+        );
+    });
+    if (!numbers) {
+        return undefined;
+    }
+    return chainOfParts(split.prefix, split.rest);
 }
 
 /**

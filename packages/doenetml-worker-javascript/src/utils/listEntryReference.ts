@@ -497,10 +497,30 @@ export function listEntryPropertyPath({
                     componentInfoObjects,
                 );
             }
-            // An index into a property that is not an array names nothing,
-            // and is reported as `$P.coords[1]` is: the entry's array for
-            // the property is given an index too many
-            // (`arrayEntryNamesFromPropIndex`).
+            // An index into a property whose value is a math selects the
+            // entries of that value, as `$P.coords[1]` does (D80): it is
+            // not a property of the entries, but a step read on the math
+            // `$l[2].coords` gives (`indexAfterPropertySplit`,
+            // `utils/propertyChain.js`).
+            const propertyType = listEntryPropertyType(
+                listClass,
+                property,
+                componentInfoObjects,
+            );
+            if (
+                !isArrayProperty(listClass, property, componentInfoObjects) &&
+                propertyType !== undefined &&
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: propertyType,
+                    baseComponentType: "math",
+                })
+            ) {
+                return undefined;
+            }
+            // An index into a property that is not an array, and whose value
+            // has no entries, names nothing, and is reported as
+            // `$n.value[1]` is: the entry's array for the property is given
+            // an index too many (`arrayEntryNamesFromPropIndex`).
             if (!isArrayProperty(listClass, property, componentInfoObjects)) {
                 return {
                     path: [
