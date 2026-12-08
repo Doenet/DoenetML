@@ -322,6 +322,12 @@ of a repeat holding the group and the list.
 - A wrapper is not flattened. A `<shuffle>` of wrappers shuffles them as units; a `<sort>` of
   wrappers with several components is an error, having nothing to compare. A wrapper with one
   component stands for it.
+- **Lists are one-dimensional, and the forms that would make a list of lists are errors at load**
+  (D93; two-dimensional lists may come later, #2846): as an item of a `<list>` (and the typed
+  lists), a `<sort>` or a `<shuffle>`, a `<group>` holding one list or other collection, a
+  `<group>` holding text the list would split into several entries, and a collection each of
+  whose items (an iteration, a pick) holds one collection, such as `<list>$r</list>` of nested
+  repeats. A list written directly in a list is joined, as before. Not done yet (#2847).
 - Items of more than one type (a number and a text; a math and a group of several) are an error
   at load. Integer, number and math count as one type (D44).
 - **Every list has a type, also when empty** (D46 part 1 item 16); a `<list>` with no `type` and

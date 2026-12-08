@@ -4830,3 +4830,35 @@ wrapper, so they are `x·t` and `(x·t)`, as without `asList` (COMP-1).
    drops the wrapper around a single list or rewrites it to that group.
 
 Issues: #2845 (the rename and the shim), #2747 (the bug).
+
+## D93. Lists are one-dimensional for now, and the forms that would make a list of lists are errors (decided, December 2026)
+
+**Why.** `<list><group><list>a, b, c</list></group><group><list>d, e, f</list></group></list>`
+has 6 items: a group of one stands for its list (COLL-3), and a list in a list is flattened (D46
+item 1, COLL-4). `<list>$r</list>` of nested repeats flattens too, though `$r[3][2]` indexes them
+as two dimensions, which is surprising. Two-dimensional lists (#2846, needs discussion) would keep
+such forms whole: a `<group>` as one item, as an iteration is in a repeat. They are a fair amount
+of work, so not until someone needs them. Making the forms errors now means no document relies on
+their being flattened, so adding them later breaks nothing.
+
+**Decided:**
+1. **Lists are one-dimensional for now.** Two-dimensional data uses a repeat, or groups of several
+   named components (`$l[2].x`, D46 item 1).
+2. **An error at load** (a new code, at the item, shown as a box, DIAG-8; DIAG-7), where an item of
+   a `<list>` (or a typed list), a `<sort>` or a `<shuffle>` is, written or by reference:
+   - a `<group>` holding one list or other collection (`<group><list>…</list></group>`,
+     `<group>$l</group>`, `<group>$r</group>`, a `<select>` of several);
+   - a `<group>` holding text the list would split into several entries (`<group>a, b, c</group>`);
+   - a collection each of whose items holds one collection: `<list>$r</list>` of a repeat whose
+     iterations each hold a repeat or a list, written or by reference, and likewise picks.
+
+   The message says lists of lists aren't supported yet, and how to join instead: write the list
+   without the `<group>`. For nested repeats there is no flattened form to suggest; one may be
+   added if authors ask.
+3. **Unchanged:** a list written directly in a list is joined (`<list>$a $b</list>`, `$l 4`); a
+   group of several is one item; a group of one value, object or content stands for it; a case of
+   a `<conditionalContent>` holding a list is that list.
+4. **The converter** (#2457) removes the `<group>` around a list or splitting text, so 0.7
+   documents keep their meaning; nested repeats in a list are left for the author, with the error.
+
+Issues: #2847 (the errors), #2846 (two-dimensional lists).
