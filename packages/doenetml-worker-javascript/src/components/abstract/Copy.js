@@ -895,10 +895,11 @@ export default class Copy extends CompositeComponent {
                                 // so it is not reported again as an index
                                 // into each replacement's value.
                                 indexPastComposite,
-                                // An index after a math property
-                                // (`$P.coords[1]`) is read a step at a time
+                                // An index after a property whose value
+                                // has entries (`$P.coords[1]`) is read a
+                                // step at a time
                                 // (`indexAfterPropertyChainOf`, D80).
-                                indexIntoMathPropertyIsChain: true,
+                                indexIntoPropertyValueIsChain: true,
                                 // Only which property is read is needed
                                 // here, so a source withheld from what is
                                 // shown is not evaluated (#2152). Once it is
@@ -1003,7 +1004,7 @@ export default class Copy extends CompositeComponent {
                 const path = stateValues.unresolvedPath;
                 const prefixLength = chainPrefixLength(path);
                 // An index after a property, read on the property's value
-                // when it is a math (`$P.coords[1]`, D80)
+                // when it has entries (`$P.coords[1]`, D80)
                 const split = indexAfterPropertySplit(path);
                 if (
                     stateValues.implicitProp ||
@@ -1040,7 +1041,7 @@ export default class Copy extends CompositeComponent {
                         publicStateVariablesOnly: true,
                         useMappedVariableNames: true,
                         withheldValuesNotRead: true,
-                        indexIntoMathPropertyIsChain: true,
+                        indexIntoPropertyValueIsChain: true,
                     });
                     if (prefixLength) {
                         dependencies["chainPrefix" + ind] = readPrefix(
@@ -1086,6 +1087,7 @@ export default class Copy extends CompositeComponent {
                                 "indexAfterPropertyPrefix" + ind
                             ],
                             split,
+                            componentInfoObjects,
                         });
                     if (chain) {
                         propertyChainBySource[ind] = chain;

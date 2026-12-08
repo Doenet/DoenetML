@@ -4,6 +4,7 @@ import { reportInternalError } from "../utils/internalErrors";
 import { deepClone, flattenDeep, type Position } from "@doenet/utils";
 import type { ComponentInstance } from "../types/componentInstance";
 import { readHeldCopySnapshot } from "../utils/copySnapshot";
+import { typeHasEntries } from "../utils/listEntryReference";
 import {
     canChange,
     changeContext,
@@ -2414,7 +2415,7 @@ export async function arrayEntryNamesFromPropIndex({
     reference,
     reportIndexIntoScalar = true,
     watch,
-    indexIntoMathPropertyIsChain = false,
+    indexIntoPropertyValueIsChain = false,
 }: {
     core: Core;
     stateVariables: string[];
@@ -2460,13 +2461,14 @@ export async function arrayEntryNamesFromPropIndex({
      */
     watch?: { owner: number; isCurrent: () => boolean };
     /**
-     * Whether the reference reads an index after a property whose value is
-     * a math as an index into that value (D80): a copy does, a step at a
-     * time (`indexAfterPropertyChain` in `utils/propertyChain.js`), so such
+     * Whether the reference reads an index after a property whose value has
+     * entries (a math or a list) as an index into that value (D80): a copy
+     * does, a step at a time (`indexAfterPropertyChainOf` in
+     * `utils/propertyChain.js`), so such
      * an index names no variable here and is not reported. Any other reader
      * reports it, as before.
      */
-    indexIntoMathPropertyIsChain?: boolean;
+    indexIntoPropertyValueIsChain?: boolean;
 }) {
     /**
      * Report that the index the author wrote cannot be applied.
@@ -2495,22 +2497,18 @@ export async function arrayEntryNamesFromPropIndex({
     }
 
     /**
-     * Whether the values of `stateVarObj` (named `varName`) are made as a
-     * `<math>` or a type that is one, by its declared type (a point's
-     * `coords`) or, for a property with none, the type decided when the
-     * document loaded (an answer's `submittedResponse`,
-     * `propertyTypesAtLoad.ts`; TYPE-1, TYPE-3).
+     * Whether the values of `stateVarObj` (named `varName`) have entries an
+     * index selects: they are made as a `<math>` or a type that is one, or
+     * as a list (`typeHasEntries`), by the declared type (a point's
+     * `coords`, an image's `licenseNames`) or, for a property with none, the
+     * type decided when the document loaded (an answer's
+     * `submittedResponse`, `propertyTypesAtLoad.ts`; TYPE-1, TYPE-3).
      */
-    function holdsMath(stateVarObj: any, varName: string) {
+    function holdsEntries(stateVarObj: any, varName: string) {
         const atLoad = component.doenetAttributes?.propertyTypes?.[varName];
-        const type =
-            stateVarObj.shadowingInstructions?.createComponentOfType ?? atLoad;
-        return (
-            typeof type === "string" &&
-            core.componentInfoObjects.isInheritedComponentType({
-                inheritedComponentType: type,
-                baseComponentType: "math",
-            })
+        return typeHasEntries(
+            stateVarObj.shadowingInstructions?.createComponentOfType ?? atLoad,
+            core.componentInfoObjects,
         );
     }
 
@@ -2657,12 +2655,13 @@ export async function arrayEntryNamesFromPropIndex({
                 varName,
             );
         } else if (
-            indexIntoMathPropertyIsChain &&
-            holdsMath(stateVarObj, varName)
+            indexIntoPropertyValueIsChain &&
+            holdsEntries(stateVarObj, varName)
         ) {
-            // An index after a property whose value is a math selects the
-            // entries of that value (D80): `$P.coords[1]` is entry 1 of the
-            // math `$P.coords` gives, read by the copy a step at a time.
+            // An index after a property whose value has entries selects them
+            // (D80): `$P.coords[1]` is entry 1 of the math `$P.coords`
+            // gives, and `$a.submittedResponse[2]` entry 2 of the list it
+            // gives, read by the copy a step at a time.
             newVarNames.push(INDEX_NAMES_NOTHING);
             continue;
         } else {
