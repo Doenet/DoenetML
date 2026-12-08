@@ -16,3 +16,5 @@ without an else, no name is named through it: cells 8 · essential 1 · constant
 a bare name inside a branch is private: it names nothing: cells 14 · essential 1 · constant 9 · instrs 4 · components 8
 an extend of it is refused: cells 11 · essential 1 · constant 7 · instrs 3 · components 6
 hide hides what it shows: cells 13 · essential 2 · constant 11 · instrs 0 · components 5
+a condition reads another choice's interface read outside too: cells 37 · essential 4 · constant 16 · instrs 17 · components 19
+a name through a boxed choice is the missing value: cells 12 · essential 2 · constant 9 · instrs 1 · components 5
