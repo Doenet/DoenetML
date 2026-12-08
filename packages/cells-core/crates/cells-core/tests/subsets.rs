@@ -1,6 +1,9 @@
-//! `<subsetOfReals>`: a subset of the reals read from intervals, points,
-//! set operations and inequalities, and written back merged, as the
-//! JavaScript core's `subsetofreals.test.ts` pins it.
+//! `<subsetOfReals>`, as the JavaScript core's `subsetofreals.test.ts`
+//! pins it: what its expression's text cannot tell apart (an open
+//! interval from a tuple, a blank from an empty set), read as the
+//! JavaScript math tree, and how `displayMode="inequalities"` shows it.
+//! What it holds, merged, and how a write to it lands, are in its spec
+//! (`src/components/values/subset_of_reals.spec.rs`).
 
 mod common;
 
@@ -59,54 +62,21 @@ fn single_intervals() {
     assert_eq!(ast(&doc, "oc9"), BLANK);
 }
 
+/// An inequality in a variable other than its own is blank; an equation a
+/// point, or nothing where it holds no number. The rest of what it reads
+/// is in the spec.
 #[test]
-fn inequalities_equations_and_memberships() {
+fn inequalities_and_equations_as_trees() {
     let doc = loads(
-        r#"<subsetOfReals name="o1">4 < x < 5</subsetOfReals>
-           <subsetOfReals name="c4a">infinity >= q >= 4</subsetOfReals>
-           <subsetOfReals name="q4a" variable="q">infinity >= q >= 4</subsetOfReals>
+        r#"<subsetOfReals name="c4a">infinity >= q >= 4</subsetOfReals>
            <subsetOfReals name="e1">x=5</subsetOfReals>
            <subsetOfReals name="e2">x=infinity</subsetOfReals>
-           <subsetOfReals name="e4">x=a</subsetOfReals>
-           <subsetOfReals name="ne">x != 6</subsetOfReals>
-           <subsetOfReals name="sb">{q | q > 2}</subsetOfReals>
-           <subsetOfReals name="in">x elementof (4,5) union (5,6]</subsetOfReals>"#,
+           <subsetOfReals name="e4">x=a</subsetOfReals>"#,
     );
-    assert_eq!(text(&doc, "o1"), "(4, 5)");
     assert_eq!(ast(&doc, "c4a"), BLANK);
-    assert_eq!(text(&doc, "q4a"), "[4, ∞)");
     assert_eq!(ast(&doc, "e1"), r#"["set",5]"#);
     assert_eq!(ast(&doc, "e2"), r#""emptyset""#);
     assert_eq!(ast(&doc, "e4"), BLANK);
-    assert_eq!(text(&doc, "ne"), "(-∞, 6) ∪ (6, ∞)");
-    assert_eq!(text(&doc, "sb"), "(2, ∞)");
-    assert_eq!(text(&doc, "in"), "(4, 5) ∪ (5, 6]");
-}
-
-#[test]
-fn unions_intersections_and_complements_merge() {
-    let cases = [
-        ("(4,5] union [5,6]", "(4, 6]"),
-        ("(4,6) union {4}", "[4, 6)"),
-        ("(4,6) union {7}", "(4, 6) ∪ {7}"),
-        ("(4,5) union (5,6) union {5}", "(4, 6)"),
-        ("(-infinity,5) union (9,infinity) union (4,10)", "R"),
-        ("(4,5] intersect [5,6]", "{5}"),
-        ("(4,8) intersect (5,7)", "(5, 7)"),
-        ("(-infinity,5] intersect [2,infinity)", "[2, 5]"),
-        ("[-4,-2) intersect {-4}", "{-4}"),
-        ("(4 < x <= 5) or (5 <= x <= 6)", "(4, 6]"),
-        ("(x != 5) and (4 < x < 10)", "(4, 5) ∪ (5, 10)"),
-        ("(4,5]^c", "(-∞, 4] ∪ (5, ∞)"),
-        ("((4,5) union (5,6))^c", "(-∞, 4] ∪ {5} ∪ [6, ∞)"),
-        ("(4,6)^c or (5,7)^c", "(-∞, 5] ∪ [6, ∞)"),
-    ];
-    for (k, (src, want)) in cases.iter().enumerate() {
-        let doc = loads(&format!(
-            r#"<subsetOfReals name="s{k}">{src}</subsetOfReals>"#
-        ));
-        assert_eq!(text(&doc, &format!("s{k}")), *want, "{src}");
-    }
 }
 
 #[test]
@@ -129,102 +99,21 @@ fn displayed_as_inequalities_in_its_variable() {
     assert_eq!(text(&doc, "u"), "(1 < x < 3) or (x > 6)");
 }
 
-/// The JavaScript core's "dynamic subsets", with a literal display mode:
-/// the subset and its variable follow inputs.
+/// The JavaScript core's "dynamic subsets", shown as inequalities: the
+/// subset and its variable follow inputs. The subset itself is in the
+/// spec.
 #[test]
-fn a_subset_follows_its_math_and_its_variable() {
+fn displayed_as_inequalities_it_follows_its_variable() {
     let mut doc = loads(
         r#"<mathInput name="variable" prefill="x" />
            <mathInput name="input" prefill="x > 1" />
-           <subsetOfReals name="result" variable="$variable">$input</subsetOfReals>
            <subsetOfReals name="ineq" variable="$variable" displayMode="inequalities">$input</subsetOfReals>"#,
     );
-    assert_eq!(text(&doc, "result"), "(1, ∞)");
     assert_eq!(text(&doc, "ineq"), "x > 1");
     type_into(&mut doc, "variable", "y");
-    assert_eq!(text(&doc, "result"), "\u{ff3f}");
     type_into(&mut doc, "input", "y>1");
-    assert_eq!(text(&doc, "result"), "(1, ∞)");
     assert_eq!(text(&doc, "ineq"), "y > 1");
-    type_into(&mut doc, "input", "y != 1");
-    assert_eq!(text(&doc, "result"), "(-∞, 1) ∪ (1, ∞)");
     type_into(&mut doc, "input", "(y>1) and (y<3) or (y>6)");
-    assert_eq!(text(&doc, "result"), "(1, 3) ∪ (6, ∞)");
     assert_eq!(text(&doc, "ineq"), "(1 < y < 3) or (y > 6)");
     assert_eq!(reference::check(&doc), None);
-}
-
-/// The JavaScript core's "modifying copies of subsets": a write to any
-/// copy writes the subset, merged, to the math input every copy reads.
-#[test]
-fn a_write_to_any_copy_reaches_the_input() {
-    let mut doc = loads(
-        r#"<mathInput name="input0" prefill="(0,1)" />
-           <subsetOfReals name="s1">$input0</subsetOfReals>
-           <subsetOfReals extend="$s1" name="s2" />
-           <subsetOfReals extend="$s1.value" name="s3"/>
-           <subsetOfReals extend="$s3" name="s6" />
-           <subsetOfReals name="s8">$s1</subsetOfReals>
-           <mathInput name="input1" bindValueTo="$s1" />
-           <mathInput name="input2" bindValueTo="$s2" />
-           <mathInput name="input3" bindValueTo="$s3" />
-           <mathInput name="input6" bindValueTo="$s6" />
-           <mathInput name="input8" bindValueTo="$s8" />"#,
-    );
-    let all = ["s1", "s2", "s3", "s6", "s8", "input1", "input3", "input8"];
-    let check = |doc: &Document, want: &str| {
-        for name in all {
-            assert_eq!(text(doc, name), want, "{name}");
-        }
-    };
-    check(&doc, "(0, 1)");
-    type_into(&mut doc, "input0", "x >= 3");
-    check(&doc, "[3, ∞)");
-    assert_eq!(text(&doc, "input0"), "x ≥ 3");
-    type_into(&mut doc, "input1", "{q | q = 5}");
-    check(&doc, "{5}");
-    assert_eq!(text(&doc, "input0"), "{5}");
-    type_into(&mut doc, "input2", "(-infinity, infinity)");
-    check(&doc, "R");
-    type_into(&mut doc, "input3", "x notelementof [9, infinity)");
-    check(&doc, "(-∞, 9)");
-    type_into(&mut doc, "input6", "{1}^c intersect {v | v >= 1}");
-    check(&doc, "(1, ∞)");
-    type_into(&mut doc, "input8", "x != -6");
-    check(&doc, "(-∞, -6) ∪ (-6, ∞)");
-    assert_eq!(text(&doc, "input0"), "(-∞, -6) ∪ (-6, ∞)");
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn a_union_with_numbers_closes_the_ends() {
-    let doc = loads(
-        r#"<number name="x1">-9</number><number name="x2">-6</number>
-           <number name="x3">-1</number><number name="x4">8</number>
-           <subsetOfReals name="S">($x1,$x2) union ($x3,$x4)</subsetOfReals>
-           <subsetOfReals name="Sclosed">$S union $x1 union $x2 union $x3 union $x4</subsetOfReals>"#,
-    );
-    assert_eq!(text(&doc, "S"), "(-9, -6) ∪ (-1, 8)");
-    assert_eq!(text(&doc, "Sclosed"), "[-9, -6] ∪ [-1, 8]");
-}
-
-#[test]
-fn points_and_intervals() {
-    let doc = loads(
-        r#"<subsetOfReals name="empty">emptyset</subsetOfReals>
-           <subsetOfReals name="interval">[-1,2)</subsetOfReals>
-           <subsetOfReals name="is">(-1,2] union {-5}</subsetOfReals>
-           <subsetOfReals name="miss">(-infinity,3) union (3,infinity)</subsetOfReals>
-           <subsetOfReals name="R">R</subsetOfReals>
-           <p name="p1">$empty.points|$empty.intervals|$empty.isolatedPoints</p>
-           <p name="p2">$interval.points|$interval.pointsClosed|$interval.intervals</p>
-           <p name="p3">$is.points|$is.pointsClosed|$is.intervals|$is.isolatedPoints</p>
-           <p name="p4">$miss.points|$miss.pointsClosed|$miss.intervals</p>
-           <p name="p5">$R.points|$R.intervals</p>"#,
-    );
-    assert_eq!(text(&doc, "p1"), "||");
-    assert_eq!(text(&doc, "p2"), "-1, 2|true, false|[-1, 2)");
-    assert_eq!(text(&doc, "p3"), "-5, -1, 2|true, false, true|(-1, 2]|-5");
-    assert_eq!(text(&doc, "p4"), "3|false|(-∞, 3), (3, ∞)");
-    assert_eq!(text(&doc, "p5"), "|(-∞, ∞)");
 }

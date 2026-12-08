@@ -72,4 +72,18 @@ spec! {
                   </graph>"#;
         expect { "f.expr" = "piecewise((t, t > 0), (2 - t, true))" }
     }
+
+    case "math reads its formula, and a copy is one" {
+        doenet r#"<piecewiseFunction name="f">
+                    <function domain="(0,Infinity)">x</function>
+                    <function>0</function>
+                  </piecewiseFunction>
+                  <math name="m">$f</math>
+                  <piecewiseFunction name="g" extend="$f"/>"#;
+        expect {
+            "f.expr" = "piecewise((x, x > 0), (0, true))",
+            "m.expr" = "piecewise((x, x > 0), (0, true))",
+            "g.expr" = "piecewise((x, x > 0), (0, true))",
+        }
+    }
 }

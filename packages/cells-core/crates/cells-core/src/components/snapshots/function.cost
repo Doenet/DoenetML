@@ -24,3 +24,4 @@ a function of two variables: inputs a list, a vector or one by one (ADR 0081): c
 a function returning a tuple returns a vector: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 a function of two variables on a domain in each: cells 27 · essential 0 · constant 27 · instrs 0 · components 6
 a function of four variables: x_1 to x_4 by default: cells 19 · essential 0 · constant 19 · instrs 0 · components 4
+a point constrained to an interpolated function rides it: cells 83 · essential 5 · constant 76 · instrs 2 · components 5

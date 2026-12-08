@@ -1,6 +1,8 @@
 //! `<list>`: settled at load as the typed list of its entry type (D46
-//! part 1); what each typed list does is in its own spec, and the
-//! diagnostics in `tests/list.rs`.
+//! part 1); what each typed list does is in its own spec. A list of
+//! objects or content holds those components as its items (D46 part 2).
+//! A list of its own pieces set as a whole is a list over a value, in its
+//! own spec.
 
 use crate::spec;
 
@@ -20,5 +22,111 @@ spec! {
     case "points written in it make a list of points" {
         doenet r#"<point name="P">(1,2)</point><list name="l">$P <point>(3,4)</point></list>"#;
         expect { "l.numItems" = 2, "l.x2" = 3 }
+    }
+
+    case "a type in another letter case is applied, with a warning" {
+        doenet r#"<list name="l" type="Text">a, b</list><text name="t">$l[2]</text>"#;
+        diagnostics["doenet-w0197"]
+        expect { "l.numItems" = 2, "t.value" = "b" }
+    }
+
+    case "a type naming no list is an error, ignored" {
+        doenet r#"<list name="l" type="foo">1, 2</list>"#;
+        diagnostics["doenet-e0099"]
+        expect { "l.numItems" = 2, "l.math2" = "2" }
+    }
+
+    case "items of more than one type are an error" {
+        doenet r#"<list name="l"><point>(1,2)</point><text>b</text></list>"#;
+        diagnostics["doenet-e0076"]
+    }
+
+    // D46 part 1, item 5: a list of maths written as text alone that reads
+    // unlike it looks gets a hint, an info.
+    case "words written as a list of maths get a hint" {
+        doenet r#"<list name="l">red, green, blue</list>"#;
+        diagnostics["doenet-i0062"]
+    }
+
+    case "symbols, and words in a list of texts, get none" {
+        doenet r#"<list name="l">x, y, z</list><list name="t" type="text">red green</list>
+                  <list name="p">(1,2) (3,4)</list>"#;
+        expect { "l.numItems" = 3, "t.numItems" = 2 }
+    }
+
+    case "tuples written as a list of maths in a graph get a hint" {
+        doenet r#"<graph><list name="l">(1,2) (3,4)</list></graph>"#;
+        diagnostics["doenet-i0063"]
+    }
+
+    // D46 part 1, item 11: what a `<tupleList>` was.
+    case "a list of tuples is a list of maths" {
+        doenet r#"<list name="l">(1,2) (3,4)</list><math name="m">$l[2]</math>"#;
+        expect { "l.numItems" = 2, "l.math1" = "(1, 2)", "m.expr" = "(3, 4)" }
+    }
+
+    // D46 part 2, the list plan, step 4.
+    case "a list of components holds them as items, a group kept whole" {
+        doenet r#"<graph><list name="l"><line through="(0,0) (1,1)"/><line through="(0,1) (1,3)"/></list></graph>
+                  <number name="s">$l[2].slope</number>
+                  <div><list name="c"><group><p>a</p><p>b</p></group><p>c</p></list></div>"#;
+        expect { "s.value" = 2, "l.numItems" = 2, "c.numItems" = 2 }
+    }
+
+    case "a group kept whole is one item, so there is no third" {
+        doenet r#"<list name="l"><group><p>a</p><p>b</p></group><p>c</p></list><p>$l[3]</p>"#;
+        diagnostics["cells-no-entry"]
+    }
+
+    case "content beside a value is an error" {
+        doenet r#"<list name="l"><p>a</p><math>b</math></list>"#;
+        diagnostics["doenet-e0076"]
+    }
+
+    // D46 part 1, item 4: it belongs in a `<ul>` or `<ol>`.
+    case "an li written in it is left out, with a warning" {
+        doenet r#"<list name="l">1 <li>x</li> 2</list>"#;
+        diagnostics["doenet-w0212"]
+        expect { "l.numItems" = 2, "l.math2" = "2" }
+    }
+
+    case "an li in a list of components is left out" {
+        doenet r#"<div><list name="c"><p>a</p><li>x</li></list></div>"#;
+        diagnostics["doenet-w0212"]
+        expect { "c.numItems" = 1 }
+    }
+
+    // COLL-4, D83.
+    case "a list of components takes references, nesting and an index that changes" {
+        doenet r#"<graph>
+                    <circle name="c1" center="(0,0)" radius="1"/><circle name="c2" center="(2,0)" radius="3"/>
+                    <list name="refs">$c1 $c2</list>
+                    <list name="l"><line through="(0,0) (1,1)"/>
+                      <list><line through="(0,1) (1,3)"/><line through="(0,1) (1,4)"/></list></list>
+                    <list name="flat"><line through="(0,0) (1,1)"/><line through="(0,1) (1,3)"/></list>
+                  </graph>
+                  <number name="r2">$refs[2].radius</number>
+                  <number name="s3">$l[3].slope</number>
+                  <numberInput name="k" value="2"><label>k</label></numberInput>
+                  <number name="sk">$flat[$k].slope</number>
+                  <list name="empty" type="line"/>"#;
+        expect {
+            "r2.value" = 3, "refs.numItems" = 2, "s3.value" = 3, "l.numItems" = 3,
+            "sk.value" = 2, "empty.numItems" = 0,
+        }
+        request { "k.value" = 1 }
+        expect { "sk.value" = 1 }
+        request { "k.value" = 5 }
+        expect { "sk.value" = crate::program::MISSING }
+    }
+
+    case "a type naming no object or content is an error, ignored" {
+        doenet r#"<list name="l" type="group"/>"#;
+        diagnostics["doenet-e0099"]
+    }
+
+    case "items not of the type named are an error" {
+        doenet r#"<list name="l" type="line"><p>a</p></list>"#;
+        diagnostics["doenet-e0076"]
     }
 }

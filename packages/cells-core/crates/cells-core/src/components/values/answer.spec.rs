@@ -619,4 +619,142 @@ spec! {
                   <answer><award referencesAreResponses="$g[1]"><when>$mi = 1</when></award></answer>"#;
         diagnostics["cells-not-indexable", "cells-unsupported"]
     }
+
+    // ADR 0095: `numbers`, `numbersPreserveOrder` and `normalizeOrder`.
+    case "simplifyOnCompare simplifies each side to its level" {
+        doenet r#"<mathInput name="resp"/>
+                  <math name="m">1x^2+2-0x^2+3+x^2+3x^2+7+4</math>
+                  <answer name="a"><award symbolicEquality simplifyOnCompare="numbersPreserveOrder"><when>$resp=$m</when></award></answer>
+                  <answer name="f"><award symbolicEquality simplifyOnCompare><when>$resp=$m</when></award></answer>"#;
+        request { "resp.expr" = "x^2+5+x^2+3x^2+11" }
+        act("a", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "a.credit" = 1, "f.credit" = 1 }
+        // Reordered: the same by a full simplify, not by numbers in place.
+        request { "resp.expr" = "x^2+x^2+3x^2+16" }
+        act("a", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "a.credit" = 0, "f.credit" = 1 }
+    }
+
+    case "refused: a simplifyOnCompare the current core does not name" {
+        doenet r#"<mathInput name="mi"/><answer><award symbolicEquality simplifyOnCompare="lots"><when>$mi = x</when></award></answer>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // ADR 0098: a literal `splitSymbols="false"` keeps what a student types
+    // whole, and the math the answer compares it with.
+    case "splitSymbols false reads its content and its input with symbols whole" {
+        doenet r#"<answer name="whole" splitSymbols="false">xyz</answer>
+                  <answer name="split">xyz</answer>"#;
+        request { "split[1].expr" = "xyz" }
+        act("split", "submitAnswer")
+        expect { "split.creditAchieved" = 1 }
+        request { "split[1].expr" = "x y z" }
+        act("split", "submitAnswer")
+        expect { "split.creditAchieved" = 1 }
+        request { "whole[1].expr" = "x y z" }
+        act("whole", "submitAnswer")
+        expect { "whole.creditAchieved" = 0 }
+    }
+
+    case "refused: splitSymbols written with a reference" {
+        doenet r#"<booleanInput name="b"/><answer name="a" splitSymbols="$b">xyz</answer>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // ADR 0098: where an answer has no response else, every value its whens
+    // read is one, and credit follows the submitted copies.
+    case "the values a when reads are responses where nothing else is" {
+        doenet r#"<graph><point name="P">(-3.9,4.5)</point></graph>
+                  <answer name="ans"><award><when>$P.x > 0 and $P.y > 0</when></award></answer>"#;
+        expect { "ans.creditAchieved" = 0 }
+        request { "P.coords" = (5.9, 3.5) }
+        // Not yet submitted: the credit is what was submitted.
+        expect { "ans.creditAchieved" = 0, "ans.justSubmitted" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1, "ans.justSubmitted" = 1 }
+        request { "P.coords" = (-1, 3.5) }
+        expect { "ans.creditAchieved" = 1, "ans.justSubmitted" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 0 }
+    }
+
+    case "points named as responses are recorded as tuples" {
+        doenet r#"<point name="goal1">(-4.1, 7.4)</point>
+                  <point name="goal2">(6.8, 9.1)</point>
+                  <graph>
+                    <point name="A" x="4.9" y="-1.1"/>
+                    <point name="B" x="-2.3" y="-3.4"/>
+                  </graph>
+                  <answer name="ans">
+                    <award matchPartial unorderedCompare referencesAreResponses="$A $B">
+                      <when>($A, $B) = ($goal1, $goal2)</when>
+                    </award>
+                  </answer>"#;
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 0 }
+        request { "A.coords" = (-4.1, 7.4) }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 0.5 }
+        request { "B.coords" = (6.8, 9.1) }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
+        // Order does not matter.
+        request { "A.coords" = (6.8, 9.1) }
+        request { "B.coords" = (-4.1, 7.4) }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
+    }
+
+    case "considerAsResponses records a point, and the when reads live values" {
+        doenet r#"<point name="goal">(-4.1, 7.4)</point>
+                  <number name="d2">($A.x - $goal.x)^2 + ($A.y - $goal.y)^2</number>
+                  <graph><point name="A">(4.9, -1.1)</point></graph>
+                  <answer name="ans">
+                    <award><when>$d2 < 4</when></award>
+                    <considerAsResponses>$A</considerAsResponses>
+                  </answer>"#;
+        request { "A.coords" = (-4, 7) }
+        expect { "ans.justSubmitted" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1, "ans.justSubmitted" = 1 }
+        // Moving the point it records makes it no longer just submitted.
+        request { "A.coords" = (4, 7) }
+        expect { "ans.justSubmitted" = 0 }
+    }
+
+    case "considerAsResponses names inputs" {
+        doenet r#"<mathInput name="P"/><mathInput name="Q"/>
+                  <answer name="a">
+                    <considerAsResponses>$P $Q</considerAsResponses>
+                    <award><when>$Q > $P</when></award>
+                  </answer>"#;
+        request { "P.expr" = "2", "Q.expr" = "3" }
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 1 }
+    }
+
+    case "a value considered a response beside an input" {
+        doenet r#"<number name="n">3</number><mathInput name="mi"/>
+                  <answer name="a"><considerAsResponses>$n</considerAsResponses>
+                    <award><when>$mi = $n</when></award></answer>"#;
+        request { "mi.expr" = "3" }
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 1 }
+    }
+
+    case "refused: considerAsResponses naming an entry" {
+        doenet r#"<number name="n">3</number><list type="number" name="l">5 6</list>
+                  <answer><considerAsResponses>$n $l[2]</considerAsResponses>
+                    <award><when>$n = 3</when></award></answer>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "refused: considerAsResponses naming a text" {
+        doenet r#"<number name="n">3</number><text name="t">hi</text>
+                  <answer><considerAsResponses>$t</considerAsResponses>
+                    <award><when>$n = 3</when></award></answer>"#;
+        diagnostics["cells-unsupported"]
+    }
 }

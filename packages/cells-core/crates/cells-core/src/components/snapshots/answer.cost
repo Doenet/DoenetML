@@ -50,3 +50,14 @@ refused: an award extending one with a when: cells 9 · essential 2 · constant 
 refused: an award extending another with content of its own: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 referencesAreResponses may name a point: cells 36 · essential 7 · constant 11 · instrs 17 · components 8
 refused: referencesAreResponses naming an index into a group: cells 12 · essential 4 · constant 7 · instrs 1 · components 5
+simplifyOnCompare simplifies each side to its level: cells 48 · essential 6 · constant 17 · instrs 23 · components 11
+refused: a simplifyOnCompare the current core does not name: cells 9 · essential 2 · constant 6 · instrs 1 · components 3
+splitSymbols false reads its content and its input with symbols whole: cells 44 · essential 8 · constant 15 · instrs 19 · components 5
+refused: splitSymbols written with a reference: cells 8 · essential 2 · constant 6 · instrs 0 · components 3
+the values a when reads are responses where nothing else is: cells 41 · essential 10 · constant 12 · instrs 18 · components 8
+points named as responses are recorded as tuples: cells 49 · essential 16 · constant 12 · instrs 20 · components 11
+considerAsResponses records a point, and the when reads live values: cells 44 · essential 11 · constant 14 · instrs 18 · components 10
+considerAsResponses names inputs: cells 37 · essential 7 · constant 11 · instrs 18 · components 9
+a value considered a response beside an input: cells 34 · essential 5 · constant 13 · instrs 15 · components 9
+refused: considerAsResponses naming an entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 6
+refused: considerAsResponses naming a text: cells 8 · essential 0 · constant 8 · instrs 0 · components 4

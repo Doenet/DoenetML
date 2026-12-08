@@ -1,8 +1,9 @@
 //! A literal `splitSymbols="false"` on a `<mathInput>` or an `<answer>`
 //! (ADR 0098): what a student types keeps its multi-letter symbols whole,
-//! and so does the math an answer compares it with.
-
-mod common;
+//! parsed for the input it is typed into, which a spec's request is not
+//! (it parses with the document's defaults). The rest is in
+//! `src/components/values/answer.spec.rs` and
+//! `src/components/inputs/math_input.spec.rs`.
 
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error};
@@ -21,17 +22,14 @@ fn submit(doc: &mut Document, name: &str, s: &str) -> f64 {
 }
 
 #[test]
-fn an_answer_that_keeps_symbols_whole_reads_its_content_and_its_input_so() {
+fn an_answer_that_keeps_symbols_whole_reads_what_is_typed_so() {
     let mut doc = load(
         r#"<answer name="whole" splitSymbols="false">xyz</answer>
-           <answer name="split">xyz</answer>
            <answer name="award" splitSymbols="false"><award>xyz</award></answer>"#,
     )
     .unwrap();
     assert_eq!(submit(&mut doc, "whole", "xyz"), 1.0);
     assert_eq!(submit(&mut doc, "whole", "x y z"), 0.0);
-    assert_eq!(submit(&mut doc, "split", "xyz"), 1.0);
-    assert_eq!(submit(&mut doc, "split", "x y z"), 1.0);
     assert_eq!(submit(&mut doc, "award", "xyz"), 1.0);
     assert_eq!(submit(&mut doc, "award", "x y z"), 0.0);
 }
@@ -54,14 +52,14 @@ fn a_math_input_that_keeps_symbols_whole() {
     assert_eq!(text(&doc, "ps"), "x y");
 }
 
+/// The refusal's message names the attribute; its code is in the specs.
 #[test]
-fn split_symbols_written_with_a_reference_is_refused() {
+fn split_symbols_written_with_a_reference_is_refused_naming_it() {
     for src in [
         r#"<booleanInput name="b"/><mathInput name="mi" splitSymbols="$b"/>"#,
         r#"<booleanInput name="b"/><answer name="a" splitSymbols="$b">xyz</answer>"#,
     ] {
-        let (code, message) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{src}");
+        let (_, message) = load_error(src);
         assert!(message.contains("splitSymbols"), "{src}: {message}");
     }
 }

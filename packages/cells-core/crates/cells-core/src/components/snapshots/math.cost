@@ -16,3 +16,21 @@ text the compile does not read is the engine's: cells 15 · essential 0 · const
 an evaluation in math is the function's formula at its input: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 an evaluation in math follows its input and the numbers its formula reads: cells 13 · essential 2 · constant 7 · instrs 4 · components 7
 a math holding one reference to an unordered math is unordered: cells 20 · essential 0 · constant 20 · instrs 0 · components 10
+constant math text is kept as written, its value the number: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+simplify takes the current core's levels short of full: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
+a simplify the current core does not name is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+parseScientificNotation reads numbers in scientific notation: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
+it simplifies under its assumptions: cells 25 · essential 0 · constant 25 · instrs 0 · components 9
+a point is a tuple that follows the point: cells 21 · essential 6 · constant 7 · instrs 8 · components 7
+a vector and a tuple are tuples: cells 26 · essential 8 · constant 12 · instrs 3 · components 6
+a list is a list of its entries: cells 41 · essential 5 · constant 28 · instrs 8 · components 25
+a list of one is its value, and a list of none the blank: cells 19 · essential 0 · constant 13 · instrs 6 · components 9
+a copy of a list whose count only a build knows: cells 27 · essential 2 · constant 23 · instrs 2 · components 20
+a point in each iteration, and a collected point: cells 33 · essential 6 · constant 21 · instrs 6 · components 15
+a list of texts in a math is refused: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+a tuple holds its entries: cells 19 · essential 0 · constant 19 · instrs 0 · components 5
+an entry follows what it reads: cells 13 · essential 1 · constant 8 · instrs 4 · components 5
+a tuple writes each entry it changes: cells 21 · essential 9 · constant 6 · instrs 6 · components 12
+an index or an entry's name is that entry: cells 27 · essential 3 · constant 19 · instrs 5 · components 14
+a literal index past its entries names none: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
+a point's coordinates from a math are its entries, which a drag writes: cells 34 · essential 12 · constant 14 · instrs 4 · components 12

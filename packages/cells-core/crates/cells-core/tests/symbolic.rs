@@ -1,7 +1,8 @@
-//! Symbolic instructions in the tick: simplify on leaf
-//! changes, mathInputs as essential math cells, answers, function curves,
-//! gating, and equal handles for equal expressions: the cutoff, and an
-//! engine that does not grow with expressions made again.
+//! Symbolic instructions in the tick: mathInputs as essential math cells,
+//! a submit's one check, function curves resampled, gating, and equal
+//! handles for equal expressions: the cutoff, and an engine that does not
+//! grow with expressions made again. What a math, an evaluation or an
+//! answer holds is in its spec (`src/components/values/`).
 
 mod common;
 
@@ -19,17 +20,6 @@ fn runs(doc: &Document) -> u64 {
     doc.sym.runs
 }
 
-#[test]
-fn simplify_reruns_when_a_numeric_leaf_changes() {
-    let mut doc =
-        load(r#"<numberInput name="n" value="2"/><math name="m" simplify>$n x + 2x</math>"#)
-            .unwrap();
-    assert_eq!(text(&doc, "m"), "4 x");
-    doc.request(&[req(&doc, "n", "value", 3.0)]);
-    assert_eq!(text(&doc, "m"), "5 x");
-    assert_eq!(reference::check(&doc), None);
-}
-
 /// What a student types in an unbound math input is state; what it holds
 /// is in the math input's spec.
 #[test]
@@ -38,32 +28,23 @@ fn unbound_math_input_is_an_essential_math_cell() {
     assert!(doc.is_essential(doc.cell("mi", "expr").unwrap()));
 }
 
+/// A submit runs the one check it asks for, and nothing else reruns. That
+/// typing does not check, and what a check credits, is in the answer's
+/// spec.
 #[test]
-fn answers_check_only_on_submit() {
+fn a_submit_runs_one_check() {
     let mut doc = load(
         r#"<mathInput name="mi"/><answer name="a" response="$mi">x^2+1</answer>
            <mathInput name="mi2"/><answer name="b" response="$mi2" symbolicEquality>x^2+1</answer>"#,
     )
     .unwrap();
-    assert_eq!(doc.value("a", "credit"), Some(0.0));
     type_into(&mut doc, "mi", "1+x^2");
     type_into(&mut doc, "mi2", "1+x^2");
-    assert_eq!(doc.value("a", "credit"), Some(0.0), "typing does not check");
     let before = runs(&doc);
     let a = doc.resolve_path("a").unwrap();
     doc.submit(a);
     assert_eq!(doc.value("a", "credit"), Some(1.0));
     assert_eq!(runs(&doc) - before, 1, "one check, nothing else reruns");
-    let b = doc.resolve_path("b").unwrap();
-    doc.submit(b);
-    assert_eq!(
-        doc.value("b", "credit"),
-        Some(0.0),
-        "as written, 1+x^2 is not x^2+1"
-    );
-    type_into(&mut doc, "mi2", "x^2+1");
-    doc.submit(b);
-    assert_eq!(doc.value("b", "credit"), Some(1.0));
 }
 
 #[test]
@@ -231,55 +212,4 @@ fn a_lookahead_writes_no_cell_and_the_tick_after_it_agrees() {
     fresh.request(&[req(&fresh, "p", "x", 5.0)]);
     assert_eq!(runs(&doc) - ran - looked, runs(&fresh) - ran_fresh);
     assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn an_evaluate_simplifies_or_expands_its_value_as_written() {
-    // ADR 0104: a `<function simplify="none">`'s value, simplified or
-    // expanded by its `<evaluate>`, as the current core's (a math).
-    let doc = load_unpruned(
-        r#"<function name="f" simplify="none">(x+1)^2 + 0 x</function>
-           <evaluate name="plain" function="$f" input="y" forceSymbolic/>
-           <evaluate name="s" function="$f" input="y" forceSymbolic simplify/>
-           <evaluate name="e" function="$f" input="y" forceSymbolic expand/>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "plain"), "(y + 1)^2 + 0 y");
-    assert_eq!(text(&doc, "s"), "(y + 1)^2");
-    assert_eq!(text(&doc, "e"), "y^2 + 2 y + 1");
-}
-
-#[test]
-fn a_math_may_read_numbers_in_scientific_notation() {
-    // ADR 0104: `math.test.ts`, "display small numbers as zero by default".
-    let doc = load(
-        r#"<math name="s" parseScientificNotation>2x + (1E-15)y</math>
-           <math name="p">2x + (1E-15)y</math>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "s"), "2 x + 1 * 10^(-15) y");
-    assert_eq!(text(&doc, "p"), "2 x + (1 E - 15) y");
-}
-
-#[test]
-fn a_math_simplifies_under_its_assumptions() {
-    // "simplify sqrt root of powers" (`math.test.ts`).
-    let doc = load_unpruned(
-        r#"<math name="m1">sqrt(x^2)</math>
-           <math name="m1a" simplify extend="$m1" />
-           <math name="m1b" simplify extend="$m1" assumptions="x > 0" />
-           <math name="m1c" simplify extend="$m1" assumptions="x elementof R" />
-           <math name="m1d" simplify extend="$m1" assumptions="x ∈ R" />
-           <math name="m3">sqrt(32 x^2 y^5)</math>
-           <math name="m3b" simplify extend="$m3" assumptions="x > 0 and y > 0" />
-           <math name="m3c" simplify extend="$m3" assumptions="x > 0, y > 0" />"#,
-    )
-    .unwrap();
-    let text = |name: &str| doc.math_text(doc.cell(name, "expr").expect(name));
-    assert_eq!(text("m1a"), "sqrt(x^2)");
-    assert_eq!(text("m1b"), "x");
-    assert_eq!(text("m1c"), "|x|");
-    assert_eq!(text("m1d"), "|x|");
-    assert_eq!(text("m3b"), text("m3c"));
-    assert_ne!(text("m3b"), text("m3"));
 }

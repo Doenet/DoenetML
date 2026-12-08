@@ -181,4 +181,29 @@ spec! {
         doenet r#"<point name="A">(1,2)</point><sort name="s">$A 3</sort>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // D46 part 2: a sort of components holds them themselves, in its
+    // order; `$s[k]` is the one it shows `k`-th.
+    case "components sort by the prop sortByProp names" {
+        doenet r#"<graph><sort name="s" sortByProp="slope">
+                    <line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
+                  </sort></graph>
+                  <number name="first">$s[1].slope</number><number name="second">$s[2].slope</number>"#;
+        expect { "first.value" = 1, "second.value" = 3, "s.numItems" = 2 }
+    }
+
+    // COLL-4: a list of components given so, its items.
+    case "components given by reference, and a list of them, sort as written ones do" {
+        doenet r#"<graph><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
+                    <sort name="s" sortByProp="slope">$steep $flat</sort>
+                    <list name="l"><line through="(0,0) (1,5)"/><line through="(0,0) (1,2)"/></list>
+                    <sort name="sl" sortByProp="slope">$l</sort></graph>
+                  <number name="s1">$s[1].slope</number><number name="sl1">$sl[1].slope</number>"#;
+        expect { "s1.value" = 1, "sl1.value" = 2, "sl.numItems" = 2 }
+    }
+
+    case "a sort of components must name sortByProp" {
+        doenet r#"<sort name="s"><p>a</p><p>b</p></sort>"#;
+        diagnostics["cells-unsupported"]
+    }
 }
