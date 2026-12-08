@@ -78,6 +78,11 @@ import {
 } from "../../utils/copySnapshot";
 import { gatherVariantComponents } from "../../utils/variants";
 import {
+    PROPERTY_CHAIN,
+    propertyChainOf,
+    propertyChainReplacements,
+} from "../../utils/propertyChain";
+import {
     holdAttributeComponentAt,
     listTypeAsWritten,
     holdUnresolvedAttributeAt,
@@ -331,6 +336,12 @@ export default class Copy extends CompositeComponent {
                         indexDependencyValues:
                             stateValues.refResolutionIndexDependencyValues,
                     },
+                    // A step of a deep property chain is reported as the
+                    // reference the author wrote (`propertyChain.js`)
+                    chainWrittenPath: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "propertyChainWrittenPath",
+                    },
                 };
             },
             definition: ({ dependencyValues }) => {
@@ -340,6 +351,7 @@ export default class Copy extends CompositeComponent {
                         unresolvedPath:
                             dependencyValues.refResolution.unresolvedPath,
                         originalPath:
+                            dependencyValues.chainWrittenPath ??
                             dependencyValues.refResolution.originalPath,
                     },
                 };
@@ -790,7 +802,7 @@ export default class Copy extends CompositeComponent {
                 "usedReplacements",
                 "extendedComponent",
             ],
-            additionalStateVariablesDefined: ["effectivePropNameBySource"],
+            additionalStateVariablesDefined: ["propNameFoundBySource"],
             returnDependencies: function ({
                 stateValues,
                 componentInfoObjects,
@@ -910,11 +922,11 @@ export default class Copy extends CompositeComponent {
             },
             definition({ dependencyValues }) {
                 let replacementSources = null;
-                let effectivePropNameBySource = null;
+                let propNameFoundBySource = null;
 
                 if (dependencyValues.replacementSourceIdentities !== null) {
                     replacementSources = [];
-                    effectivePropNameBySource = [];
+                    propNameFoundBySource = [];
 
                     for (let ind in dependencyValues.replacementSourceIdentities) {
                         let targetDep = dependencyValues["target" + ind];
@@ -934,7 +946,7 @@ export default class Copy extends CompositeComponent {
                                 // a propName was specified, but it just wasn't found
                                 propName = "__prop_name_not_found";
                             }
-                            effectivePropNameBySource.push(propName);
+                            propNameFoundBySource.push(propName);
                         } else {
                             const replSource =
                                 dependencyValues.replacementSourceIdentities[
@@ -944,24 +956,128 @@ export default class Copy extends CompositeComponent {
                             if (typeof replSource === "string") {
                                 if (dependencyValues["unresolvedPath" + ind]) {
                                     const propName = "__prop_name_not_found";
-                                    effectivePropNameBySource.push(propName);
+                                    propNameFoundBySource.push(propName);
                                 } else {
                                     replacementSources.push(replSource);
-                                    effectivePropNameBySource.push(undefined);
+                                    propNameFoundBySource.push(undefined);
                                 }
                             } else {
                                 // Target not found. Create an invalid effective prop name so that get no replacement
                                 replacementSources.push(undefined);
-                                effectivePropNameBySource.push(
-                                    "__no_target_found",
-                                );
+                                propNameFoundBySource.push("__no_target_found");
                             }
                         }
                     }
                 }
 
                 return {
-                    setValue: { replacementSources, effectivePropNameBySource },
+                    setValue: { replacementSources, propNameFoundBySource },
+                };
+            },
+        };
+
+        // A deep property chain (`$Q.x.latex`, `$l.points[1].coords`, D19):
+        // for a source on which the whole path is not one property, the
+        // first step read alone (`chainPrefix`), and the chain read a step
+        // at a time when it names something (`propertyChainOf`). Only then:
+        // reading the first step alone where the path is one property
+        // (`$r[1].x` of a list of points) would depend on more than the path
+        // reads.
+        stateVariableDefinitions.propertyChainBySource = {
+            stateVariablesDeterminingDependencies: [
+                "propNameFoundBySource",
+                "replacementSourceIdentities",
+                "unresolvedPath",
+                "implicitProp",
+            ],
+            returnDependencies({ stateValues }) {
+                const dependencies = {};
+                const path = stateValues.unresolvedPath;
+                if (
+                    stateValues.implicitProp ||
+                    !(path?.length > 1) ||
+                    !path[0].name ||
+                    stateValues.propNameFoundBySource === null
+                ) {
+                    return dependencies;
+                }
+                dependencies.unresolvedPath = {
+                    dependencyType: "value",
+                    value: [...path],
+                };
+                for (const [
+                    ind,
+                    propName,
+                ] of stateValues.propNameFoundBySource.entries()) {
+                    const source =
+                        stateValues.replacementSourceIdentities?.[ind];
+                    if (
+                        typeof source !== "object" ||
+                        source === null ||
+                        source.componentType === "_error" ||
+                        (propName !== "__no_target_found" &&
+                            propName !== "__prop_name_not_found")
+                    ) {
+                        continue;
+                    }
+                    dependencies["chainPrefix" + ind] = {
+                        dependencyType: "stateVariableFromUnresolvedPath",
+                        componentIdx: source.componentIdx,
+                        unresolvedPath: [path[0]],
+                        returnAsComponentObject: true,
+                        variablesOptional: true,
+                        publicStateVariablesOnly: true,
+                        useMappedVariableNames: true,
+                        withheldValuesNotRead: true,
+                    };
+                }
+                return dependencies;
+            },
+            definition({ dependencyValues, componentInfoObjects }) {
+                const propertyChainBySource = [];
+                for (const key in dependencyValues) {
+                    if (!key.startsWith("chainPrefix")) {
+                        continue;
+                    }
+                    const chain = propertyChainOf({
+                        prefix: dependencyValues[key],
+                        unresolvedPath: dependencyValues.unresolvedPath,
+                        componentInfoObjects,
+                    });
+                    if (chain) {
+                        propertyChainBySource[
+                            Number(key.slice("chainPrefix".length))
+                        ] = chain;
+                    }
+                }
+                return { setValue: { propertyChainBySource } };
+            },
+        };
+
+        // The property each source is read by (`propNameFoundBySource`), or
+        // `PROPERTY_CHAIN` for one read as a deep property chain.
+        stateVariableDefinitions.effectivePropNameBySource = {
+            returnDependencies: () => ({
+                propNameFoundBySource: {
+                    dependencyType: "stateVariable",
+                    variableName: "propNameFoundBySource",
+                },
+                propertyChainBySource: {
+                    dependencyType: "stateVariable",
+                    variableName: "propertyChainBySource",
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        effectivePropNameBySource:
+                            dependencyValues.propNameFoundBySource?.map(
+                                (propName, ind) =>
+                                    dependencyValues.propertyChainBySource[ind]
+                                        ? PROPERTY_CHAIN
+                                        : propName,
+                            ) ?? null,
+                    },
                 };
             },
         };
@@ -2665,6 +2781,65 @@ export default class Copy extends CompositeComponent {
               ];
         let link = await component.stateValues.link;
         const withState = !link && (await component.stateValues.copyWithState);
+
+        // A deep property chain (`$Q.x.latex`, D19) is read a step at a
+        // time, by references this copy makes (`propertyChainReplacements`)
+        if (!heldCase && propName === PROPERTY_CHAIN) {
+            const results = propertyChainReplacements({
+                component,
+                sourceIdx: replacementSource.componentIdx,
+                chain: (await component.stateValues.propertyChainBySource)[
+                    sourceNum
+                ],
+                originalPath: await component.stateValues.originalPath,
+                nComponents,
+                stateIdInfo,
+            });
+            nComponents = results.nComponents;
+            // The copy's attributes, what it is written as and its name pass
+            // to the reference to the rest, which passes them to what it
+            // makes, as to any replacement of a copy.
+            const restStep = results.serializedReplacements[1];
+            const res = convertUnresolvedAttributesForComponentType({
+                attributes: component.attributes,
+                componentType: "_copy",
+                componentInfoObjects,
+                compositeAttributesObj,
+                dontSkipAttributes: ["asList"],
+                nComponents,
+                stateIdInfo,
+            });
+            nComponents = res.nComponents;
+            Object.assign(restStep.attributes, res.attributes);
+            for (const attrName of [
+                "_createComponentOfType",
+                "_createComponentIdx",
+                "_createComponentName",
+            ]) {
+                if (component.attributes[attrName]?.primitive) {
+                    restStep.attributes[attrName] = {
+                        type: "primitive",
+                        name: attrName,
+                        primitive: {
+                            ...component.attributes[attrName].primitive,
+                        },
+                    };
+                }
+            }
+            return {
+                serializedReplacements: results.serializedReplacements,
+                // compared with those made before
+                // (`calculateReplacementChanges`): a chain whose steps
+                // change (an index from a value) is made again
+                propVariablesCopiedByReplacement:
+                    results.serializedReplacements.map(() => [
+                        results.chainKey,
+                    ]),
+                diagnostics,
+                nComponents,
+            };
+        }
+
         if (
             !heldCase &&
             (!link ||
@@ -4906,6 +5081,70 @@ export async function replacementFromProp({
             });
             if (itemPropertyDiagnostic) {
                 diagnostics.push(itemPropertyDiagnostic);
+                return {
+                    serializedReplacements: [],
+                    propVariablesCopiedByReplacement: [],
+                    diagnostics,
+                    nComponents,
+                };
+            }
+
+            // A deep property chain whose first step is a property the
+            // source has, but names nothing now (`$l.points[3].coords` of a
+            // line through two points), names nothing as that step alone
+            // does (`$l.points[3]`): silent, as an index past an end that
+            // can change is (NAME-2). One whose first step names something
+            // is read a step at a time (`propertyChainReplacements`, D19).
+            if (
+                unresolvedPath.length > 1 &&
+                unresolvedPath[0].name &&
+                typeHasProperty({
+                    componentType: replacementSource.componentType,
+                    propName: unresolvedPath[0].name,
+                    componentInfoObjects,
+                })
+            ) {
+                return {
+                    serializedReplacements: [],
+                    propVariablesCopiedByReplacement: [],
+                    diagnostics,
+                    nComponents,
+                };
+            }
+
+            // A step of a chain that names nothing (`$Q.bad.x`, and `bad` of
+            // `$Q.x.bad.y`, read on the math `$Q.x` gives) gets the warning
+            // and suggestion a single property gets (`$Q.bad`,
+            // `reportMissingProperty`; D19, D75), naming the reference as
+            // written. What follows a composite may be a name it does not
+            // hold now (`pathStartsWithProperty` unset), reported as before.
+            if (
+                unresolvedPath.length > 1 &&
+                component.doenetAttributes?.pathStartsWithProperty
+            ) {
+                const reference = doenetMLReferenceAsWritten(
+                    await component.stateValues.originalPath,
+                    allDoenetMLs,
+                );
+                diagnostics.push(
+                    codedDiagnostic({
+                        type: "warning",
+                        code: "doenet-w0104",
+                        args: {
+                            reference,
+                            ...suggestionArgs(
+                                referenceWithPropertyCase({
+                                    reference,
+                                    propName: unresolvedPath[0].name,
+                                    componentTypes: [
+                                        replacementSource.componentType,
+                                    ],
+                                    componentInfoObjects,
+                                }),
+                            ),
+                        },
+                    }),
+                );
                 return {
                     serializedReplacements: [],
                     propVariablesCopiedByReplacement: [],
