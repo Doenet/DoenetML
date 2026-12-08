@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { movePoint, movePolygon, updateMathInputValue } from "../utils/actions";
 import { principle } from "../principles/principle";
+import { PublicDoenetMLCore as RustCore } from "lib-doenetml-worker";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -15,6 +16,43 @@ vi.mock("hyperformula");
  * step that names nothing gets the warning a single property gets (D75).
  */
 describe("Deep property chains @group4", async () => {
+    /**
+     * Throw, rather than hang, when the resolver is given a node that is its
+     * own ancestor: its search up from that node (`search_parents`) would
+     * never end, and a test timeout cannot stop a search that never yields.
+     */
+    function failOnResolverParentCycle() {
+        const parents = new Map<number, number>();
+        const addNodes = RustCore.prototype.add_nodes_to_resolver;
+        return vi
+            .spyOn(RustCore.prototype, "add_nodes_to_resolver")
+            .mockImplementation(function (
+                this: RustCore,
+                fragment: any,
+                indexResolution: any,
+            ) {
+                for (const node of fragment.nodes) {
+                    const parent = node.parent ?? fragment.parentIdx;
+                    if (parent != null) {
+                        parents.set(node.idx, parent);
+                    }
+                }
+                for (const node of fragment.nodes) {
+                    const seen = new Set<number>();
+                    for (let idx = node.idx; parents.has(idx);) {
+                        if (seen.has(idx)) {
+                            throw Error(
+                                `node ${node.idx} is its own ancestor in the resolver`,
+                            );
+                        }
+                        seen.add(idx);
+                        idx = parents.get(idx)!;
+                    }
+                }
+                return addNodes.call(this, fragment, indexResolution);
+            });
+    }
+
     async function load(doenetML: string, initialState?: string) {
         const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
             { doenetML, initialState },
@@ -140,6 +178,21 @@ describe("Deep property chains @group4", async () => {
                 "warning doenet-w0200",
                 "warning doenet-w0200",
                 "warning doenet-w0200",
+            ]);
+        },
+    );
+
+    it(
+        "a property after a property's list that the load cannot see is not a chain, and is still reported (D59, COLL-2, DIAG-1)",
+        { tags: principle("COLL-2", "DIAG-1") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    <repeat name="r" for="1"><point name="P">(1,2)</point></repeat>
+    <p name="p">$r[1].P.xs.text</p>
+    `);
+            expect(await text("p")).eq("＿");
+            expect(diagnostics().map((d) => d.split(":")[0])).eqls([
+                "info doenet-i0018",
             ]);
         },
     );
@@ -287,6 +340,50 @@ describe("Deep property chains @group4", async () => {
             expect(await text("q")).eq("＿");
             await type("pn", "1");
             expect(await text("p")).eq("8");
+        },
+    );
+
+    it(
+        "a chain written as a tag follows a run-time index (NAME-2)",
+        // The reference to the rest of a chain written as a tag was once
+        // made a child of itself in the resolver, which then hung on an
+        // index change (`failOnResolverParentCycle`)
+        { tags: [...principle("NAME-2"), "internal"] },
+        async () => {
+            const guard = failOnResolverParentCycle();
+            onTestFinished(() => guard.mockRestore());
+            const { text, type, diagnostics } = await load(`
+    ${SHAPES}
+    <mathInput name="pn" prefill="1"/>
+    <p name="pm"><math name="m" extend="$l.points[$pn].coords"/> $m.x</p>
+    <p name="px"><math name="x" extend="$l.points[2].xs[$pn]"/></p>
+    <p name="pc"><math name="mc" copy="$l.points[$pn].coords"/></p>
+    <p name="pt"><text name="t" extend="$l.points[$pn].coords.latex"/></p>
+    `);
+            async function expectPoint(n: number) {
+                const [x, y] = [
+                    [7, 8],
+                    [9, 10],
+                ][n - 1];
+                expect(await text("pm")).eq(`(${x}, ${y}) ${x}`);
+                // a copy keeps what it read, as `<point copy="$l.points[$pn]"/>`
+                expect(await text("pc")).eq("(7, 8)");
+                expect(await text("pt")).eq(`\\left( ${x}, ${y} \\right)`);
+            }
+            await expectPoint(1);
+            expect(await text("px")).eq("9");
+            await type("pn", "2");
+            await expectPoint(2);
+            expect(await text("px")).eq("10");
+            await type("pn", "3");
+            expect(await text("m")).eq("＿");
+            expect(await text("x")).eq("＿");
+            expect(await text("mc")).eq("(7, 8)");
+            expect(await text("t")).eq("");
+            await type("pn", "1");
+            await expectPoint(1);
+            expect(await text("px")).eq("9");
+            expect(diagnostics()).eqls([]);
         },
     );
 

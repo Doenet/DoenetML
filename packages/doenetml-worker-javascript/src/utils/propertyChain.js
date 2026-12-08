@@ -50,20 +50,14 @@ export function propertyChainOf({
     if (!first.name) {
         return undefined;
     }
-    if (first.index.length === 0) {
-        const description =
-            componentInfoObjects.publicStateVariableInfo[prefix.componentType]
-                ?.stateVariableDescriptions[first.name];
-        // An array is one component when each of its dimensions is
-        // wrapped (a vector's `head`, a point), and otherwise a list of
-        // its entries (`xs`, a line's `points`).
-        if (
-            description?.isArray &&
-            (description.wrappingComponents?.length ?? 0) <
-                (description.numDimensions ?? 1)
-        ) {
-            return undefined;
-        }
+    if (
+        stepGivesList({
+            componentType: prefix.componentType,
+            step: first,
+            componentInfoObjects,
+        })
+    ) {
+        return undefined;
     }
     // An index of the rest is its value now (`$l.points[$pn].xs[$cn]`): a
     // copy whose index changes reads its path again, and so makes the chain
@@ -106,6 +100,27 @@ export function propertyChainOf({
         ],
         rest: restAsValues,
     };
+}
+
+/**
+ * Whether the step `step` (`{ name, index }`) of a path, read on a component
+ * of type `componentType`, gives a list: an array with no index, unless
+ * each of its dimensions is wrapped (a vector's `head` is one point; `xs`
+ * and a line's `points` are lists of their entries). A name after a list is
+ * the list's own (D59), so such a path is not a chain.
+ */
+export function stepGivesList({ componentType, step, componentInfoObjects }) {
+    if (step.index?.length > 0) {
+        return false;
+    }
+    const description =
+        componentInfoObjects.publicStateVariableInfo[componentType]
+            ?.stateVariableDescriptions[step.name];
+    return Boolean(
+        description?.isArray &&
+        (description.wrappingComponents?.length ?? 0) <
+            (description.numDimensions ?? 1),
+    );
 }
 
 /**
