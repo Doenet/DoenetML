@@ -81,6 +81,7 @@ import {
     PROPERTY_CHAIN,
     propertyChainOf,
     propertyChainReplacements,
+    stepGivesList,
 } from "../../utils/propertyChain";
 import {
     holdAttributeComponentAt,
@@ -5095,12 +5096,20 @@ export async function replacementFromProp({
             // does (`$l.points[3]`): silent, as an index past an end that
             // can change is (NAME-2). One whose first step names something
             // is read a step at a time (`propertyChainReplacements`, D19).
+            // One whose first step is a list (`$r[1].P.xs.text`, a list the
+            // load could not see, D59) is not a chain, and is reported as
+            // before.
             if (
                 unresolvedPath.length > 1 &&
                 unresolvedPath[0].name &&
                 typeHasProperty({
                     componentType: replacementSource.componentType,
                     propName: unresolvedPath[0].name,
+                    componentInfoObjects,
+                }) &&
+                !stepGivesList({
+                    componentType: replacementSource.componentType,
+                    step: unresolvedPath[0],
                     componentInfoObjects,
                 })
             ) {
