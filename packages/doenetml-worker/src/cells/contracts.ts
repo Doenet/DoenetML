@@ -445,7 +445,13 @@ export function labelValue(table: CellsTable, c: number): string {
             if (hiddenByHide(table, k)) return "";
             const type = table.componentType(k);
             if (type === "label") return labelValue(table, k);
-            if (type === "m" || type === "me" || type === "md") {
+            if (
+                type === "m" ||
+                type === "me" ||
+                type === "md" ||
+                type === "men" ||
+                type === "mdn"
+            ) {
                 return `\\(${mdLatex(r, k)}\\)`;
             }
             if (type === "math") return `\\(${r.mathLatex(k)}\\)`;
@@ -776,13 +782,22 @@ export function childrenLatex(r: Reads, c: number, separator = " "): string {
         .join(separator);
 }
 
-/** The LaTeX of an `<md>`: each row's, after `\\notag `, joined by `\\\\`,
- * as the current core composes the rows of an unnumbered display. One
- * with no `<mrow>` (an `<me>`) is its children's, as an `<m>`'s. */
+/** The LaTeX of an `<md>` or an `<mdn>`: each row's, after `\\tag{n}`
+ * when it is numbered (its `equationTag`, ADR 0044, amended) and
+ * `\\notag ` when not, joined by `\\\\`, as the current core composes
+ * the rows of a display. One with no `<mrow>` (an `<me>`, a `<men>`) is
+ * its children's, as an `<m>`'s. */
 export function mdLatex(r: Reads, c: number): string {
     const rows = childrenOfType(r.table, c, "mrow");
     if (rows.length === 0) return childrenLatex(r, c);
-    return rows.map((row) => `\\notag ${childrenLatex(r, row)}`).join("\\\\");
+    return rows
+        .map(
+            (row) =>
+                (r.num(row, "numbered") === 1
+                    ? `\\tag{${r.text(row, "equationTag")}}`
+                    : "\\notag ") + childrenLatex(r, row),
+        )
+        .join("\\\\");
 }
 
 /** The child components of `c` with this type, in order. */
@@ -1135,8 +1150,11 @@ export const CONTRACTS: Record<string, Contract> = {
     document: {},
     p: {},
     title: {},
+    // An element inside a text is a component of it, read by its value
+    // alone (ADR 0053): the text draws no children.
     text: {
         props: (r, c) => ({ value: r.text(c, "value") }),
+        noChildren: true,
     },
     number: {
         props: (r, c) => ({ text: r.numberText(c) }),
@@ -1164,6 +1182,20 @@ export const CONTRACTS: Record<string, Contract> = {
                 renderMode: rows.length > 1 ? "align" : "display",
             };
         },
+        noChildren: true,
+    },
+    // A numbered equation (ADR 0044, amended): `<men>` is drawn numbered
+    // by its tag; `<mdn>` as an `<md>`, its rows tagged.
+    men: {
+        props: (r, c) => ({
+            latex: childrenLatex(r, c),
+            renderMode: "numbered",
+            equationTag: r.text(c, "equationTag"),
+        }),
+        noChildren: true,
+    },
+    mdn: {
+        props: (r, c) => ({ latex: mdLatex(r, c), renderMode: "align" }),
         noChildren: true,
     },
     clampNumber: MATH_VALUE,
@@ -2249,6 +2281,8 @@ export const BLOCKS = new Set([
     "aside",
     "hint",
     "md",
+    "men",
+    "mdn",
     "div",
     "pre",
     "blockQuote",

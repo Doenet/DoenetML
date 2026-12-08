@@ -429,6 +429,13 @@ component_types! {
     ExtractMath => operators::extract_math::DEFINITION,
     /// `<extractMathOperator>`: a math's top operator, a text (ADR 0104).
     ExtractMathOperator => operators::extract_math_operator::DEFINITION,
+    /// A `<repeatForSequence>` of letters or math, its values counted
+    /// when compiled (ADR 0074).
+    RepeatForTypedSequence => structure::repeat_for_typed_sequence::DEFINITION,
+    /// `<men>`: a displayed equation, numbered (ADR 0044, amended).
+    NumberedEquation => containers::numbered_equation::DEFINITION,
+    /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
+    NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1157,7 +1164,7 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor => VariantDecl::Repeat,
+            RepeatFor | RepeatForTypedSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted,
             SampleRandomNumbers => VariantDecl::Sampler,
@@ -1616,9 +1623,11 @@ mod tests {
         // own ports (a parabola's equation over its coefficients).
         // ADR 0104 added `lenient_math`, an attribute's math read as a
         // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
-        // 62: `parent_record`, a choice reading whether its input
-        // selects several (ADR 0077, amended).
-        const PLAN_CTX_METHODS: usize = 62;
+        // ADR 0044 (amended) added `enclosing_type`, the type an element
+        // sits in through the structure (an `<mrow>`'s display).
+        // ADR 0077 (amended) added `parent_record`, a choice reading
+        // whether its input selects several.
+        const PLAN_CTX_METHODS: usize = 63;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -479,7 +479,7 @@ impl ComponentType {
 
             // Typed from what is written in it.
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
-            | RepeatForSequence | FunctionIterates | Sequence | SelectFromSequence | Sort
+            | RepeatForSequence | RepeatForTypedSequence | FunctionIterates | Sequence | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
@@ -511,6 +511,8 @@ impl ComponentType {
             | InlineMath
             | DisplayMath
             | MathRow
+            | NumberedEquation
+            | NumberedDisplayMath
             | Aside
             | SideBySide
             | Stack

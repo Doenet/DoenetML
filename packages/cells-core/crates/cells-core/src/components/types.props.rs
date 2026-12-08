@@ -219,7 +219,7 @@ impl ComponentType {
             | ListItem
             | InlineMath
             | DisplayMath
-            | MathRow
+            | NumberedDisplayMath
             | SideBySide
             | Stack
             | Tabular
@@ -274,6 +274,7 @@ impl ComponentType {
             | Group
             | Select
             | RepeatFor
+            | RepeatForTypedSequence
             | Collect
             | Point
             | Endpoint
@@ -732,6 +733,14 @@ impl ComponentType {
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],
             SortIndices | BinCounts => &[],
+            // Its number among the document's equations, as text (ADR
+            // 0044, amended), and whether a row is numbered.
+            NumberedEquation => &[("equationNumber", Is(Integer)), ("equationTag", Is(Text))],
+            MathRow => &[
+                ("numbered", Is(Boolean)),
+                ("equationNumber", Is(Integer)),
+                ("equationTag", Is(Text)),
+            ],
             // How many items it holds (D46 part 2).
             ItemList => &[("numItems", Is(Integer))],
             // What it counts into, of its `type` (ADR 0078).

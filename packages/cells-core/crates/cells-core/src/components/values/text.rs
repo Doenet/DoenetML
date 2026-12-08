@@ -10,7 +10,7 @@ component! {
     /// `<text>` with literal content: `value` is a given value holding the
     /// string id of its text. A text value never reaches a numeric one.
     tags: ["text"],
-    flags: [copyable],
+    flags: [copyable, joins_elements],
     roles: [TextValue],
     value: Text,
     props {
@@ -33,17 +33,17 @@ component! {
 pub const VALUE: usize = Props::AT.value;
 
 /// Literal text (or nothing) is a given value holding its string id; a
-/// lone reference aliases another text's value; text and references are
-/// joined in the tick. An element among the children is refused.
+/// lone reference aliases another text's value; text, references and
+/// elements are joined in the tick, each element built as a component of
+/// the text and read as it shows in text (ADR 0053, amended).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = Attrs::of(ctx.record()).children;
     let value = match children.value {
-        _ if children.element.is_some() => return Err(mixed()),
         ChildValue::Blank => Wire::given_text(GivenId::Children(0), ctx.intern("")),
         ChildValue::Text { id: Some(id), .. } => Wire::given_text(GivenId::Children(0), id),
         ChildValue::Reference(p) => return Ok(of_reference(ctx, p)),
-        // Text and references: their concatenation (ADR 0053), as a text
-        // answer's content and a label's children are joined.
+        // Text, references and elements: their concatenation (ADR 0053),
+        // as a text answer's content and a label's children are joined.
         ChildValue::Text { id: None, .. } | ChildValue::Math => {
             let mut wiring = ElemWiring::of(ComponentType::Text);
             let value = ctx
@@ -147,7 +147,7 @@ pub(crate) fn shown(
 }
 
 fn mixed() -> Error {
-    Error::Unsupported("<text> whose content holds an element".into())
+    Error::Unsupported("<text> whose content holds an element that shows no text".into())
 }
 
 #[cfg(all(test, feature = "testing"))]

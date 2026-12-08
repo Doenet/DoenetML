@@ -50,7 +50,13 @@ import {
     vertexCells,
 } from "../../../../doenetml-worker/src/cells/contracts";
 import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
-import { latexToMathFactory, latexToText } from "../../utils/math";
+import {
+    latexToAst,
+    latexToMathFactory,
+    latexToText,
+    stripAlignmentMarkers,
+    superSubscriptsToUnicode,
+} from "../../utils/math";
 import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
 import { CellsDiagnostics } from "./cells-diagnostics";
 import { printDoenetMLrange, type DiagnosticRecord } from "@doenet/utils";
@@ -413,6 +419,32 @@ function hasRows(x: Ctx): boolean {
                 "component" in c &&
                 x.cells.table.componentType(c.component) === "mrow",
         );
+}
+
+/** The text of a display with rows, from its LaTeX as the bridge writes
+ * it, as the current core's `MdMdnMrow.js` makes it: each row read as
+ * math, a numbered row's tag after it in parentheses (ADR 0044, amended),
+ * the rows joined by `\\\\` and a line break; the LaTeX itself when a
+ * row is not math. */
+function rowsText(latex: string): string {
+    let text;
+    try {
+        text = convertLatexWithBlanks(latex, (l: string) =>
+            stripAlignmentMarkers(l.replaceAll("\\notag", ""))
+                .split("\\\\")
+                .map((x) => {
+                    const tagged = x.match(/\\tag\{(\w+)\}(.*)/);
+                    const row = me
+                        .fromAst(latexToAst.convert(tagged ? tagged[2] : x))
+                        .toString();
+                    return tagged ? `${row} (${tagged[1]})` : row;
+                })
+                .join("\\\\\n"),
+        );
+    } catch {
+        return latex;
+    }
+    return superSubscriptsToUnicode(text.toString());
 }
 
 /** A math's `latex`: its value rounded and written by its number-display
@@ -1703,15 +1735,32 @@ const STATE: Record<string, Record<string, Reader>> = {
     md: {
         latex: (_g, x) => mdLatex(reads(x), x.idx),
         renderMode: (_g, x) => (hasRows(x) ? "align" : "display"),
-        text: (_g, x) => {
-            if (hasRows(x)) {
-                throw new CellsCoreGap("state variable `md.text` of rows");
-            }
-            return convertLatexWithBlanks(
-                mdLatex(reads(x), x.idx),
-                latexToText,
-            );
-        },
+        text: (_g, x) =>
+            hasRows(x)
+                ? rowsText(mdLatex(reads(x), x.idx))
+                : convertLatexWithBlanks(mdLatex(reads(x), x.idx), latexToText),
+    },
+    // Numbered equations (ADR 0044, amended): a `<men>` is an `<me>`
+    // drawn numbered by its tag, an `<mdn>` an `<md>` whose rows are
+    // tagged, and a row's tag is none when it is not numbered.
+    men: {
+        latex: (_g, x) => childrenLatex(reads(x), x.idx),
+        text: (_g, x) =>
+            convertLatexWithBlanks(childrenLatex(reads(x), x.idx), latexToText),
+        renderMode: () => "numbered",
+        equationTag: (_g, x) => x.cells.text(x.cell("equationTag")!),
+    },
+    mdn: {
+        latex: (_g, x) => mdLatex(reads(x), x.idx),
+        renderMode: () => "align",
+        text: (_g, x) => rowsText(mdLatex(reads(x), x.idx)),
+    },
+    mrow: {
+        // A row's own LaTeX, without its tag: its display writes that.
+        latex: (_g, x) => childrenLatex(reads(x), x.idx),
+        numbered: (g) => g("numbered") === 1,
+        equationTag: (g, x) =>
+            g("numbered") === 1 ? x.cells.text(x.cell("equationTag")!) : null,
     },
     // A proof: a sectioning component that takes no number (ADR 0054).
     proof: {
