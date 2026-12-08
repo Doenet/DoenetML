@@ -1958,6 +1958,15 @@ STATE.graph = {
             (p): [string, Reader] => [p, settingReader(p)],
         ),
     ),
+    // A grid of two spacings (ADR 0100): its two number props, while
+    // both are numbers; else the text setting.
+    grid: (g, x) => {
+        const dx = g("xGridSpacing");
+        const dy = g("yGridSpacing");
+        return Number.isFinite(dx) && Number.isFinite(dy)
+            ? [dx, dy]
+            : settingReader("grid")(g, x);
+    },
 };
 // Where a list item's number lines up (ADR 0084): the core's reading of
 // the lead each list item, section, wrapper, answer and panel row picks

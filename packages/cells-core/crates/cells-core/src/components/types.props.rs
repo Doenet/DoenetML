@@ -327,6 +327,9 @@ impl ComponentType {
                 ("showNavigation", Is(Boolean)),
                 ("showBorder", Is(Boolean)),
                 ("fixAxes", Is(Boolean)),
+                // A grid's two spacings (ADR 0100).
+                ("xGridSpacing", Is(Number)),
+                ("yGridSpacing", Is(Number)),
             ],
             StickyGroup => &[
                 ("threshold", Is(Number)),
