@@ -1610,7 +1610,9 @@ mod tests {
         // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
         // ADR 0044 (amended) added `enclosing_type`, the type an element
         // sits in through the structure (an `<mrow>`'s display).
-        const PLAN_CTX_METHODS: usize = 62;
+        // D86 (amended) removed `is_step`: a cascade's step aggregates only
+        // when its author says so.
+        const PLAN_CTX_METHODS: usize = 61;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
