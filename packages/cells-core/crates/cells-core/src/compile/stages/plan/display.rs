@@ -25,16 +25,40 @@ impl Planning<'_> {
             name_scope: scope,
             ..
         } = *self.rd.own_row(t, e);
+        let d = self.rd.dast;
+        // A presentation setting written as a text (ADR 0089); one no
+        // element writes (an input an answer makes) its default.
+        for (pi, def) in component_type.prop_defs().iter().enumerate() {
+            let Some(choices) = def.choices else {
+                continue;
+            };
+            let plan = &self.tables[t.index()].plans[e.index()];
+            if !plan.props.get(pi).is_some_and(is_absent) {
+                continue;
+            }
+            let written = if node == NodeId::NONE {
+                None
+            } else {
+                d.attr(node, def.name)
+            };
+            let source = match written {
+                Some(a) => self.plan_setting(t, e, a, def.name, choices)?,
+                None => self.choice_text(choice_value(choices[0])),
+            };
+            self.tables[t.index()].plans[e.index()].props[pi] = source;
+        }
         if node == NodeId::NONE {
             return Ok(());
         }
-        let d = self.rd.dast;
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             if def.from != PropFrom::Display {
                 continue;
             }
             let plan = &self.tables[t.index()].plans[e.index()];
             if !plan.props.get(pi).is_some_and(is_absent) {
+                continue;
+            }
+            if def.choices.is_some() {
                 continue;
             }
             let Some(a) = d.attr(node, def.name) else {
@@ -204,4 +228,135 @@ fn literal_setting(name: &str, text: &str) -> f64 {
 /// leaves a prop for planning after it.
 fn is_absent(source: &Source) -> bool {
     matches!(source, Source::Leaf(Leaf::Const(v)) if v.is_nan())
+}
+
+/// Planning, presentation settings written as a text (ADR 0089).
+impl Planning<'_> {
+    /// `source` as a hidden port of element `e`'s plan, after its own.
+    fn hide(&mut self, t: TemplateId, e: ElemId, source: Source) -> Port {
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        props.push(source);
+        Port::table(props.len() - 1)
+    }
+
+    /// A given text cell holding `text`.
+    fn choice_text(&mut self, text: &str) -> Source {
+        let id = self.ar.intern_literal(self.rd.dast, text);
+        Source::Leaf(Leaf::GivenText(Some(id)))
+    }
+
+    /// A presentation setting written as a text among `choices` (ADR
+    /// 0089), as the current core reads an attribute with valid values:
+    /// trimmed and lower-cased, a value it does not take its default (the
+    /// first), with a warning when written literally. A reference to a
+    /// text is read in the tick (`SymKind::TextChoice`), its inputs
+    /// hidden ports after the plan's; a reference to anything else is
+    /// refused.
+    fn plan_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        name: &str,
+        choices: &'static [&'static str],
+    ) -> Result<Source> {
+        let Elem {
+            node,
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let default = choice_value(choices[0]);
+        if let Some(text) = self.rd.attr_text(a) {
+            let written = text.trim().to_ascii_lowercase();
+            let picked = choices
+                .iter()
+                .filter(|&&c| c != NUMBERS_REFUSED)
+                .find_map(|&c| match c.split_once('=') {
+                    Some((k, v)) => (k == written).then_some(v),
+                    None => (c == written).then_some(c),
+                });
+            let value = match picked {
+                Some(v) => v,
+                // A grid of two spacings (ADR 0100): not modelled.
+                None if choices.contains(&NUMBERS_REFUSED)
+                    && written.chars().any(|c| c.is_ascii_digit()) =>
+                {
+                    return Err(Error::Unsupported(format!(
+                        "{name}=\"{}\": a value of numbers is not modelled",
+                        text.trim()
+                    )));
+                }
+                None => {
+                    let tag = component_type.tag();
+                    self.ar.warn(
+                        node,
+                        INVALID_VALUE,
+                        &format!(
+                            "Invalid {name} {} for <{tag}>: using {default}",
+                            text.trim()
+                        ),
+                    );
+                    default
+                }
+            };
+            return Ok(self.choice_text(value));
+        }
+        let Some(m) = self.rd.single_macro(a) else {
+            return Err(Error::BadValue {
+                attr: name.into(),
+                text: String::new(),
+            });
+        };
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let written = match self.rd.ref_value_kind(&self.ar, t, p) {
+            Some(ValueKind::Text) => Source::reference(p),
+            // A boolean is the text `true` or `false`.
+            Some(ValueKind::Boolean) => {
+                let at = self.hide(t, e, Source::reference(p));
+                let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, at, 1.0));
+                let no = self.choice_text("false");
+                let no = self.hide(t, e, no);
+                let yes = self.choice_text("true");
+                let yes = self.hide(t, e, yes);
+                Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
+            }
+            _ => {
+                return Err(Error::Unsupported(format!(
+                    "{name}=\"{}\": only a literal or a reference to a text or a boolean is modelled",
+                    self.rd.dast.macro_display(m)
+                )));
+            }
+        };
+        let mut inputs = vec![written, self.choice_text(default)];
+        let mut n = 0;
+        for &c in choices {
+            let (k, v) = c.split_once('=').unwrap_or((c, c));
+            // What the attribute is written bare is no text a reference
+            // holds; the marker is no value.
+            if k.is_empty() || c == NUMBERS_REFUSED {
+                continue;
+            }
+            inputs.push(self.choice_text(k));
+            inputs.push(self.choice_text(v));
+            n += 1;
+        }
+        let ports = inputs.into_iter().map(|s| self.hide(t, e, s)).collect();
+        Ok(Source::computed(
+            crate::program::OpSpec::Sym(crate::program::SymKind::TextChoice { n: byte(n) }),
+            ports,
+        ))
+    }
+}
+
+/// A choice entry saying a value of numbers is refused, not read as an
+/// invalid one (`grid="1 2"`, ADR 0100).
+pub(crate) const NUMBERS_REFUSED: &str = "#numbers";
+
+/// An attribute's value outside the ones it takes.
+const INVALID_VALUE: &str = "cells-invalid-attribute-value";
+
+/// The value a choice entry gives (`true=medium` gives `medium`).
+fn choice_value(entry: &'static str) -> &'static str {
+    entry.split_once('=').map_or(entry, |(_, v)| v)
 }

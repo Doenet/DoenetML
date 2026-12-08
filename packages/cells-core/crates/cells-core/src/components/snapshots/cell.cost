@@ -1,4 +1,4 @@
 its layout attributes are presentation: cells 9 · essential 0 · constant 9 · instrs 0 · components 10
-an input in a cell: cells 11 · essential 2 · constant 6 · instrs 3 · components 8
+an input in a cell: cells 12 · essential 2 · constant 7 · instrs 3 · components 8
 a reference in a layout attribute is refused: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
 an attribute nothing reads is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 5

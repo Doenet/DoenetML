@@ -123,4 +123,34 @@ spec! {
         request { "ti.value" = "snow" }
         expect { "b1.value" = 0, "b2.value" = 0, "b3.value" = 1 }
     }
+
+    case "a lone reference is its referent, and a write through a copy writes the input" {
+        doenet r#"<booleanInput name="bi"/>
+                  <boolean name="b1">$bi</boolean>
+                  <boolean name="b2" extend="$bi"/>
+                  <boolean name="b3" extend="$b2"/>"#;
+        expect { "b1.value" = 0, "b3.value" = 0 }
+        request { "b3.value" = 1 }
+        expect { "bi.value" = 1, "b1.value" = 1, "b2.value" = 1 }
+    }
+
+    // A text reading a list is its entries joined (ADR 0053).
+    case "equal joined texts compare equal" {
+        doenet r#"<textInput name="ti" prefill="b"><label>t</label></textInput>
+                  <list type="text" name="l1">a $ti</list>
+                  <list type="text" name="l2">a b</list>
+                  <text name="t1">$l1</text>
+                  <text name="t2">$l2</text>
+                  <boolean name="same">$t1 = $t2</boolean>"#;
+        expect { "same.value" = 1 }
+        request { "ti.value" = "c" }
+        expect { "same.value" = 0 }
+    }
+
+    // Ordered, a text can never hold (D58): missing, with a warning.
+    case "a text never compares as a number" {
+        doenet r#"<textInput name="ti"/><boolean name="b">$ti < 3</boolean>"#;
+        expect { "b.value" = crate::program::MISSING }
+        diagnostics["doenet-w0204"]
+    }
 }

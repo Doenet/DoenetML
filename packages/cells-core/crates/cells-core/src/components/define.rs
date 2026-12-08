@@ -65,6 +65,7 @@ const BLANK: PropDef = PropDef {
     span_when: None,
     infinite: false,
     expr: None,
+    choices: None,
 };
 
 const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> Prop {
@@ -83,6 +84,15 @@ const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> 
 /// Given by the attribute of the same name, else `default`.
 pub(super) const fn attr(name: &'static str, default: f64) -> Prop {
     prop_from(name, default, DeclaredSource::Attribute)
+}
+
+/// A presentation setting given by the attribute of the same name as a
+/// text among `choices` ([`PropDef::choices`]), else the first.
+pub(super) const fn choice(name: &'static str, choices: &'static [&'static str]) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
+    p.def.text = true;
+    p.def.choices = Some(choices);
+    p
 }
 
 /// Given by the attribute of the same name, else an alias of the prop `or`.
@@ -873,18 +883,23 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// table lacks fails to compile. The sections come in the order below;
 /// only `tags`, `props` and `planner` are required.
 ///
-/// `tags { "abs" => OneInput(..), "sign" => OneInput(..), .. }`, in place
-/// of `tags: [..]`, makes one component type per row from the one block:
-/// everything the block declares is shared, and a row gives its tag and
-/// the argument the planner takes, `fn plan(ctx, op: &OneInput)`, by which
-/// it tells the types apart without matching on one. A row after the
-/// first may also change a field the block declares, as the builder of
-/// that name does: `"differences" => Scan::Differences =>
-/// .with_entries_less(1)`. The block makes `DEFINITION`, the first row's,
-/// and `TAGS`, by which the type list names each row's type
-/// (`Sign => operators::abs::TAGS["sign"]`). Every row's argument is of
-/// the type the planner takes, and the type list names only tags the table
-/// has, or it fails to compile. The planner must be `Plan(f)`.
+/// `tags { "em", "alert", "q" => .text(..), .. }`, in place of
+/// `tags: [..]`, makes one component type per row from the one block:
+/// everything the block declares is shared, and a row gives its tag and,
+/// after `=>`, how it changes a declared field, by the builder of that
+/// name (`"q" => .text(TextKind::Delimited("\"", "\""))`). What differs
+/// about a type is on its row. Rows may instead each give the argument the
+/// planner takes, `fn plan(ctx, op: &OneInput)`, by which it tells the
+/// types apart without matching on one: `tags { "abs" => OneInput(..),
+/// "sign" => OneInput(..) }`, a change after a second `=>`
+/// (`"differences" => Scan::Differences => .with_entries_less(1)`). Every
+/// row's argument is of the type the planner takes, or it fails to
+/// compile, and the planner must then be `Plan(f)`. The block makes
+/// `DEFINITION`, the block as declared under its first tag, and `TAGS`, by
+/// which the type list names each row's type
+/// (`Sign => operators::abs::TAGS["sign"]`); a tag the table lacks fails to
+/// compile. Several tags of one type, with nothing to tell them apart, are
+/// still `tags: ["xLabel", "yLabel"]`.
 ///
 /// `reads_as: T` says a bare reference to a component of this type is a
 /// `T` holding its value, not a copy (`$mi` of a `<mathInput>` is a
@@ -965,7 +980,8 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// misspelling does not compile.
 ///
 /// A prop is `name: source`, the source one of `by_planner`, `children`,
-/// `attr(default)`, `attr_or(other)`, `computed(op, [args])`,
+/// `attr(default)`, `attr_or(other)`, `choice(choices)` (a presentation
+/// setting, ADR 0089), `computed(op, [args])`,
 /// `aggregate(op, collection)`, `anchor(coord)` or `list_len` (how many
 /// entries its list holds), where an arg is a prop or a literal in
 /// parentheses (`[radius, (2.0)]`), optionally followed by `{ attribute:
@@ -1008,12 +1024,36 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// }
 /// ```
 macro_rules! component {
-    // A `tags { .. }` table: the block under its first tag, with the
-    // planner handed each tag's argument, and `TAGS`, every tag's type.
+    // A `tags { .. }` table with no planner argument: the block under its
+    // first tag, and `TAGS`, every row's type.
+    (
+        $(#[$doc:meta])*
+        tags {
+            $(#[$doc0:meta])* $tag0:literal $(=> $(.$change0:ident($($carg0:tt)*))+)?
+            $(, $(#[$tdoc:meta])* $tag:literal
+                $(=> $(.$change:ident($($carg:tt)*))+)?)* $(,)?
+        }
+        $($rest:tt)*
+    ) => {
+        $crate::components::define::component! {
+            $(#[$doc])*
+            tags: [$tag0],
+            $($rest)*
+        }
+
+        $crate::components::define::component!(@table
+            [$tag0] [$($(.$change0($($carg0)*))+)?];
+            $([$tag] [$($(.$change($($carg)*))+)?];)*
+        );
+    };
+    // A `tags { .. }` table whose rows hand the planner an argument: the
+    // block under its first tag, its planner handed each row's argument,
+    // and `TAGS`, every row's type.
     (
         $(#[$doc:meta])*
         tags {
             $(#[$doc0:meta])* $tag0:literal => $arg0:expr
+                $(=> $(.$change0:ident($($carg0:tt)*))+)?
             $(, $(#[$tdoc:meta])* $tag:literal => $arg:expr
                 $(=> $(.$change:ident($($carg:tt)*))+)?)* $(,)?
         }
@@ -1026,30 +1066,22 @@ macro_rules! component {
             $($rest)*
         }
 
-        /// The block's types, one per row of its `tags { .. }` table:
-        /// `TAGS.get("tag")`, as the type list names them.
-        pub(crate) struct TagTable;
-
-        impl TagTable {
-            /// The type of the row of `tag`. A tag the table lacks fails to
-            /// compile, as the type list is a `const`.
-            pub(crate) const fn get(self, tag: &str) -> $crate::components::ComponentDef {
-                if $crate::components::define::str_eq(tag, $tag0) {
-                    return DEFINITION;
-                }
-                $(if $crate::components::define::str_eq(tag, $tag) {
+        $crate::components::define::component!(@table
+            [$tag0] [
+                .planner_argument({
+                    const ARGUMENT: &$crate::components::PlannerArgument = &$arg0;
+                    ARGUMENT
+                })
+                $($(.$change0($($carg0)*))+)?
+            ];
+            $([$tag] [
+                .planner_argument({
                     const ARGUMENT: &$crate::components::PlannerArgument = &$arg;
-                    return DEFINITION
-                        .with_tags(&[$tag])
-                        .planner_argument(ARGUMENT)
-                        $($(.$change($($carg)*))+)?;
-                })*
-                panic!("a tag its `tags {{ .. }}` table does not list")
-            }
-        }
-
-        /// The block's types by tag ([`TagTable::get`]).
-        pub(crate) const TAGS: TagTable = TagTable;
+                    ARGUMENT
+                })
+                $($(.$change($($carg)*))+)?
+            ];)*
+        );
 
         // Every row's argument is of one type: the first's, which the
         // planner takes (`@planner`).
@@ -1059,6 +1091,27 @@ macro_rules! component {
                 let _ = [&$arg0 $(, &$arg)*];
             }
         };
+    };
+    // A table's `TAGS`: each row's type, the block's definition under the
+    // row's tag with the row's argument and changes.
+    (@table $([$tag:literal] [$($set:tt)*];)*) => {
+        /// The block's types, one per row of its `tags { .. }` table:
+        /// `TAGS.get("tag")`, as the type list names them.
+        pub(crate) struct TagTable;
+
+        impl TagTable {
+            /// The type of the row of `tag`. A tag the table lacks fails to
+            /// compile, as the type list is a `const`.
+            pub(crate) const fn get(self, tag: &str) -> $crate::components::ComponentDef {
+                $(if $crate::components::define::str_eq(tag, $tag) {
+                    return DEFINITION.with_tags(&[$tag]) $($set)*;
+                })*
+                panic!("a tag its `tags {{ .. }}` table does not list")
+            }
+        }
+
+        /// The block's types by tag ([`TagTable::get`]).
+        pub(crate) const TAGS: TagTable = TagTable;
     };
     // A type with no props of its own.
     (
@@ -1504,6 +1557,9 @@ macro_rules! component {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
     (@planned [$($acc:ident)*] display $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
+    (@planned [$($acc:ident)*] choice $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
     (@planned [$($acc:ident)*] list_len $name:ident $($rest:ident)*) => {
@@ -1979,6 +2035,9 @@ macro_rules! component {
     (@prop attr $name:ident ($default:expr)) => {
         $crate::components::define::attr(stringify!($name), $default)
     };
+    (@prop choice $name:ident ($choices:expr)) => {
+        $crate::components::define::choice(stringify!($name), $choices)
+    };
     (@prop anchor $name:ident ($coord:expr)) => {
         $crate::components::define::anchor(stringify!($name), $coord)
     };
@@ -2015,7 +2074,7 @@ macro_rules! component {
     (@prop $other:ident $name:ident $($rest:tt)*) => {
         compile_error!(concat!(
             "component!: prop `", stringify!($name), "` has source `", stringify!($other),
-            "`; a source is by_planner, children, attr(default), attr_or(other), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
+            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
         ))
     };
 }

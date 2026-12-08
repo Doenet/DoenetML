@@ -36,6 +36,8 @@ component! {
         // drag of one end asks for the other where it is, as the current
         // core's moveLineSegment does.
         basedOnSlopeOrMidpoint: by_planner { rendered },
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
     }
     combined_props {
         midpoint: [mx, my],

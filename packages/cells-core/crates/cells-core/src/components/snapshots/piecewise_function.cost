@@ -1,6 +1,9 @@
-a step: each piece on its domain, the last everywhere else: cells 222 · essential 4 · constant 16 · instrs 2 · components 5
-its domain is its pieces' hull, closed where one closes it: cells 223 · essential 4 · constant 17 · instrs 2 · components 6
-a piece whose domain is no number is left out: cells 226 · essential 4 · constant 20 · instrs 2 · components 5
-its own domain cuts its pieces: cells 217 · essential 4 · constant 11 · instrs 2 · components 4
-pieces in variables of their own: cells 224 · essential 4 · constant 18 · instrs 2 · components 5
-its formula is its pieces as cases, in its variable (ADR 0104): cells 223 · essential 4 · constant 17 · instrs 2 · components 5
+a step: each piece on its domain, the last everywhere else: cells 226 · essential 4 · constant 20 · instrs 2 · components 5
+its domain is its pieces' hull, closed where one closes it: cells 227 · essential 4 · constant 21 · instrs 2 · components 6
+a piece whose domain is no number is left out: cells 230 · essential 4 · constant 24 · instrs 2 · components 5
+its own domain cuts its pieces: cells 221 · essential 4 · constant 15 · instrs 2 · components 4
+pieces in variables of their own: cells 228 · essential 4 · constant 22 · instrs 2 · components 5
+its formula is its pieces as cases, in its variable (ADR 0104): cells 227 · essential 4 · constant 21 · instrs 2 · components 5
+a math reads its formula: cells 226 · essential 4 · constant 20 · instrs 2 · components 5
+its extrema: its pieces' and its corners' (ADR 0061): cells 6 · essential 0 · constant 6 · instrs 0 · components 5
+math reads its formula, and a copy is one: cells 11 · essential 0 · constant 11 · instrs 0 · components 6

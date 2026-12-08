@@ -39,6 +39,8 @@ component! {
         draggable: by_planner { rendered },
         headDraggable: by_planner { rendered },
         tailDraggable: by_planner { rendered },
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
     }
     combined_props {
         tail: [tailX, tailY],

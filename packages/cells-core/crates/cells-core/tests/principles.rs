@@ -992,10 +992,22 @@ fn adr_0064_the_conversion_table() {
     assert_eq!(text(&doc, "eq"), "0 = -x + y");
     assert_eq!(text(&doc, "eq2"), "0 = 2 t - 2");
     for (src, code) in [
-        (r#"<point name="P">(1,2)</point><angle name="a" extend="$P"/>"#, "doenet-e0065"),
-        (r#"<line name="l" through="(0,0) (1,1)"/><number name="n" extend="$l"/>"#, "doenet-e0065"),
-        (r#"<number name="n">3</number><mathInput name="mi" extend="$n"/>"#, "doenet-e0062"),
-        (r#"<p name="p">hi</p><math name="m" extend="$p"/>"#, "doenet-e0063"),
+        (
+            r#"<point name="P">(1,2)</point><angle name="a" extend="$P"/>"#,
+            "doenet-e0065",
+        ),
+        (
+            r#"<line name="l" through="(0,0) (1,1)"/><number name="n" extend="$l"/>"#,
+            "doenet-e0065",
+        ),
+        (
+            r#"<number name="n">3</number><mathInput name="mi" extend="$n"/>"#,
+            "doenet-e0062",
+        ),
+        (
+            r#"<p name="p">hi</p><math name="m" extend="$p"/>"#,
+            "doenet-e0063",
+        ),
     ] {
         assert_eq!(load_error(src).0, code, "{src}");
     }

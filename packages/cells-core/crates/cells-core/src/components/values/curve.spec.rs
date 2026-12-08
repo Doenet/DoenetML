@@ -132,7 +132,9 @@ spec! {
                   <math name="m2" extend="$f.minima[2][1]"/>
                   <math name="mv" extend="$f.maxima[1][2]"/>
                   <math name="gl" extend="$f.globalMinimum[1]"/>
-                  <math name="gm" extend="$f.globalMaximum[1]"/>"#;
+                  <math name="gm" extend="$f.globalMaximum[1]"/>
+                  <math name="a" extend="$f.minima[2]"/>
+                  <math name="d" extend="$f.globalMinimum[2]"/>"#;
         expect {
             "f.minima" = "(-2, -8), (2, -8)",
             "f.maxima" = "(0, 8)",
@@ -141,6 +143,7 @@ spec! {
             "f.globalSupremum" = "(-100, 99920008)",
             "nmin.value" = 2, "nmax.value" = 1, "next.value" = 3,
             "m2.expr" = "2", "mv.expr" = "8", "gl.expr" = "-2", "gm.expr" = "＿",
+            "a.expr" = "(2, -8)", "d.expr" = "-8",
         }
     }
 
@@ -251,5 +254,15 @@ spec! {
                   <evaluate name="a" function="$f" input="1 2 3 4"/>
                   <evaluate name="b" function="$f" input="1 2 3 4" forceNumeric/>"#;
         expect { "f.variablesExpr" = "(x_1, x_2, x_3, x_4)", "a.expr" = "11/2", "b.expr" = "5.5" }
+    }
+
+    // ADR 0095.
+    case "a point constrained to an interpolated function rides it" {
+        doenet r#"<function maxima="(5,6)" through="(0,5) (8,4)" name="f" />
+                  <graph><point x="1" y="2" name="P"><constrainTo>$f</constrainTo></point></graph>
+                  <evaluate name="v" function="$f" input="1"/>"#;
+        expect { "v.value" = 5.36, "P.y" = 5.36 }
+        request { "P.x" = 5 }
+        expect { "P.y" = 6 }
     }
 }

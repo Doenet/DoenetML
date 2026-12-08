@@ -1,3 +1,6 @@
-unchecked at first, checked by a student: cells 8 · essential 2 · constant 6 · instrs 0 · components 3
-prefill checks it at first; a bound input ignores it: cells 12 · essential 6 · constant 6 · instrs 0 · components 8
-bindValueTo writes the boolean it names: cells 8 · essential 2 · constant 6 · instrs 0 · components 4
+unchecked at first, checked by a student: cells 9 · essential 2 · constant 7 · instrs 0 · components 3
+prefill checks it at first; a bound input ignores it: cells 13 · essential 6 · constant 7 · instrs 0 · components 8
+bindValueTo writes the boolean it names: cells 9 · essential 2 · constant 7 · instrs 0 · components 4
+a reference child binds it, and wins over bindValueTo and prefill: cells 10 · essential 3 · constant 7 · instrs 0 · components 6
+an element child binds nothing: cells 9 · essential 2 · constant 7 · instrs 0 · components 2
+valueChanged is the input's own: cells 10 · essential 3 · constant 7 · instrs 0 · components 5

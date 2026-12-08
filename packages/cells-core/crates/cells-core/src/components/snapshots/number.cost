@@ -1,11 +1,16 @@
 its content is math text, evaluated: cells 16 · essential 1 · constant 10 · instrs 5 · components 6
 a function of a literal is its value: cells 14 · essential 0 · constant 14 · instrs 0 · components 14
-a function of a number follows it: cells 12 · essential 2 · constant 7 · instrs 3 · components 6
+a function of a number follows it: cells 13 · essential 2 · constant 8 · instrs 3 · components 6
 named constants and division by zero are numbers: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
 an indeterminate form is NaN: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
-a number reading a math cell holds the number its expression is: cells 30 · essential 4 · constant 21 · instrs 5 · components 16
-an input bound to a literal number writes it: cells 10 · essential 2 · constant 7 · instrs 1 · components 5
+a number reading a math cell holds the number its expression is: cells 31 · essential 4 · constant 22 · instrs 5 · components 16
+an input bound to a literal number writes it: cells 11 · essential 2 · constant 8 · instrs 1 · components 5
 an updateValue targeting a literal number sets it: cells 9 · essential 1 · constant 8 · instrs 0 · components 5
-dragging a point whose coordinate is a literal number writes it: cells 13 · essential 6 · constant 7 · instrs 0 · components 4
-a request through a lowered expression lands on the number it reads: cells 12 · essential 2 · constant 8 · instrs 2 · components 5
+dragging a point whose coordinate is a literal number writes it: cells 18 · essential 6 · constant 12 · instrs 0 · components 4
+a request through a lowered expression lands on the number it reads: cells 13 · essential 2 · constant 9 · instrs 2 · components 5
 a text inside its math is the number it writes: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+display settings are values: cells 12 · essential 2 · constant 9 · instrs 1 · components 4
+a copy shares its referent's anchor unless it gives its own: cells 19 · essential 8 · constant 11 · instrs 0 · components 5
+a negative base to a power with an odd denominator is the real root: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
+calls over numbers are their operators: cells 22 · essential 2 · constant 11 · instrs 9 · components 11
+a point in its math is refused: cells 10 · essential 2 · constant 8 · instrs 0 · components 3

@@ -52,9 +52,12 @@ fn a_curve_is_drawn_by_its_functions_in_its_childrens_variable() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// A text an `<updateValue>` waits on a click of is a click target, for a
+/// renderer; one it waits on with `triggerWhen` given is not. What a
+/// click presses is the update value's spec.
 #[test]
-fn a_click_on_a_text_presses_what_waits_on_it() {
-    let mut doc = load(
+fn a_text_waited_on_for_a_click_is_a_click_target() {
+    let doc = load(
         r#"<p><text name="t">here</text> <text name="u">there</text> <text name="v">other</text></p>
            <number name="n">0</number>
            <updateValue name="uv" target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t" />
@@ -65,13 +68,4 @@ fn a_click_on_a_text_presses_what_waits_on_it() {
     assert!(doc.click_target(c(&doc, "t")));
     assert!(!doc.click_target(c(&doc, "u")));
     assert!(!doc.click_target(c(&doc, "v")));
-    let (t, u, v) = (c(&doc, "t"), c(&doc, "u"), c(&doc, "v"));
-    doc.act(t, "textClicked", &[]);
-    assert_eq!(text(&doc, "n"), "1");
-    doc.act(u, "textClicked", &[]);
-    assert_eq!(text(&doc, "n"), "1");
-    doc.act(v, "textClicked", &[]);
-    assert_eq!(text(&doc, "n"), "1");
-    doc.act(t, "textClicked", &[]);
-    assert_eq!(text(&doc, "n"), "2");
 }

@@ -83,4 +83,30 @@ spec! {
                   <sequence name="t" type="letters" from="Y" to="f" step="-4"/>"#;
         expect { "s.numComponents" = 4, "t.numComponents" = 5 }
     }
+
+    case "letters as the current core counts them (ADR 0074)" {
+        doenet r#"<sequence name="a" type="letters" from="c" to="Q" length="5"/>
+                  <sequence name="b" type="letters" from="Y" to="f" step="-4"/>
+                  <sequence name="c" type="letters" from="aZ" step="3" length="4"/>
+                  <sequence name="d" type="letters" to="q" step="3" length="10"/>
+                  <sequence name="e" type="letters"/>
+                  <sequence name="f" type="letters" length="6" exclude="b  f"/>
+                  <sequence name="s" type="letters" from="x" to="z"/>
+                  <text name="t">$s[2]</text>"#;
+        expect {
+            "a.numComponents" = 5, "a.number1" = "c", "a.number2" = "f", "a.number5" = "o",
+            "b.numComponents" = 5, "b.number2" = "U", "b.number5" = "I",
+            "c.numComponents" = 4, "c.number1" = "az", "c.number2" = "bc", "c.number4" = "bi",
+            "d.numComponents" = 6, "d.number1" = "b", "d.number6" = "q",
+            "e.numComponents" = 10, "e.number10" = "j",
+            "f.numComponents" = 4, "f.number2" = "c", "f.number4" = "e",
+            "s.numComponents" = 3, "t.value" = "y",
+        }
+    }
+
+    case "math from numbers steps as math" {
+        doenet r#"<sequence name="r" type="math" from="1" to="(0.1+0.7)*10"/>
+                  <sequence name="q" type="math" from=".1" to=".8" step=".1" exclude=".3 .6 .7"/>"#;
+        expect { "r.numComponents" = 8, "r.number8" = "8", "q.numComponents" = 5 }
+    }
 }

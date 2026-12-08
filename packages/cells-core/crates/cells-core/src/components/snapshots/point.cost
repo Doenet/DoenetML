@@ -1,24 +1,26 @@
-no attributes: the origin, free to drag: cells 13 · essential 6 · constant 7 · instrs 0 · components 3
-children, coords, xs, and x and y: cells 21 · essential 14 · constant 7 · instrs 0 · components 7
-x and y override coords and children: cells 15 · essential 8 · constant 7 · instrs 0 · components 4
-coordinates from references: a drag moves what they name: cells 13 · essential 6 · constant 7 · instrs 0 · components 4
-hide and draggable are flags: cells 15 · essential 8 · constant 7 · instrs 0 · components 4
-a point of vector arithmetic has its value and drags: cells 24 · essential 6 · constant 14 · instrs 4 · components 5
-the midpoint of two points: cells 20 · essential 8 · constant 8 · instrs 4 · components 5
-a grid, then a line: cells 22 · essential 6 · constant 13 · instrs 1 · components 4
-an attraction to a grid is used only when near: cells 18 · essential 6 · constant 9 · instrs 1 · components 3
-with grid lines, each coordinate near its own line snaps: cells 18 · essential 6 · constant 9 · instrs 1 · components 3
-a grid's parameters may be bound: cells 19 · essential 8 · constant 7 · instrs 2 · components 4
-a point is held inside its graph: cells 18 · essential 6 · constant 9 · instrs 1 · components 3
-outside a graph, constrainToGraph holds nothing: cells 12 · essential 2 · constant 7 · instrs 1 · components 2
-the nearest of several targets: cells 33 · essential 12 · constant 10 · instrs 3 · components 5
-a vector is a segment, and a ray a half line: cells 34 · essential 16 · constant 10 · instrs 4 · components 6
-an interior holds the point inside: cells 22 · essential 8 · constant 11 · instrs 1 · components 4
-a polygon's edges and interior, and a polyline's edges: cells 49 · essential 24 · constant 12 · instrs 5 · components 7
-constrained to a function, a point rides its graph: cells 217 · essential 5 · constant 10 · instrs 3 · components 4
-a curve that is a function's graph is ridden as the function's: cells 426 · essential 6 · constant 12 · instrs 8 · components 6
-riding a curve, a point stays in its function's domain: cells 220 · essential 5 · constant 11 · instrs 4 · components 4
-refused: constrained to a parametric curve: cells 417 · essential 4 · constant 413 · instrs 0 · components 4
-refused: constrained to a parametric curve given by a function: cells 417 · essential 4 · constant 413 · instrs 0 · components 4
-refused: constrained to a curve through points: cells 433 · essential 8 · constant 9 · instrs 12 · components 4
-refused: three coordinates: cells 10 · essential 4 · constant 6 · instrs 0 · components 3
+no attributes: the origin, free to drag: cells 18 · essential 6 · constant 12 · instrs 0 · components 3
+children, coords, xs, and x and y: cells 26 · essential 14 · constant 12 · instrs 0 · components 7
+x and y override coords and children: cells 20 · essential 8 · constant 12 · instrs 0 · components 4
+coordinates from references: a drag moves what they name: cells 18 · essential 6 · constant 12 · instrs 0 · components 4
+hide and draggable are flags: cells 20 · essential 8 · constant 12 · instrs 0 · components 4
+a point of vector arithmetic has its value and drags: cells 29 · essential 6 · constant 19 · instrs 4 · components 5
+the midpoint of two points: cells 25 · essential 8 · constant 13 · instrs 4 · components 5
+a grid, then a line: cells 28 · essential 6 · constant 19 · instrs 1 · components 4
+an attraction to a grid is used only when near: cells 23 · essential 6 · constant 14 · instrs 1 · components 3
+with grid lines, each coordinate near its own line snaps: cells 23 · essential 6 · constant 14 · instrs 1 · components 3
+a grid's parameters may be bound: cells 25 · essential 8 · constant 13 · instrs 2 · components 4
+a point is held inside its graph: cells 23 · essential 6 · constant 14 · instrs 1 · components 3
+outside a graph, constrainToGraph holds nothing: cells 13 · essential 2 · constant 8 · instrs 1 · components 2
+the nearest of several targets: cells 39 · essential 12 · constant 16 · instrs 3 · components 5
+a vector is a segment, and a ray a half line: cells 40 · essential 16 · constant 16 · instrs 4 · components 6
+an interior holds the point inside: cells 27 · essential 8 · constant 16 · instrs 1 · components 4
+a polygon's edges and interior, and a polyline's edges: cells 54 · essential 24 · constant 17 · instrs 5 · components 7
+constrained to a function, a point rides its graph: cells 222 · essential 5 · constant 15 · instrs 3 · components 4
+a curve that is a function's graph is ridden as the function's: cells 431 · essential 6 · constant 17 · instrs 8 · components 6
+riding a curve, a point stays in its function's domain: cells 225 · essential 5 · constant 16 · instrs 4 · components 4
+refused: constrained to a parametric curve: cells 422 · essential 4 · constant 418 · instrs 0 · components 4
+refused: constrained to a parametric curve given by a function: cells 422 · essential 4 · constant 418 · instrs 0 · components 4
+refused: constrained to a curve through points: cells 438 · essential 8 · constant 14 · instrs 12 · components 4
+refused: three coordinates: cells 14 · essential 4 · constant 10 · instrs 0 · components 3
+attracted to a line: projected onto it only when near it: cells 35 · essential 12 · constant 17 · instrs 2 · components 5
+attracted to a point: lands on it only when near it: cells 26 · essential 8 · constant 15 · instrs 1 · components 4

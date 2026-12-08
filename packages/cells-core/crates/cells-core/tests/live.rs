@@ -239,14 +239,15 @@ fn census() {
     // (ADR 0084): 7 more, all dead. Every type has the flags that hold it
     // (ADR 0087), which a choice's interface stand-in chooses among the
     // cases' as it does every port: `choices.doenet`'s three have 6 more,
-    // all dead. An answer's `justSubmitted` (ADR 0097) compares each live
-    // response with its submitted copy, the missing value equal to itself,
-    // once it was submitted: 5 more per answer, all live, 55 in all. An
+    // all dead. An answer's `justSubmitted` (ADR 0097) is an essential cell
+    // its submit sets and a tick clears, no instruction; whether it was
+    // ever submitted is one more per answer, dead unless a cascade or a
+    // reader reads it. An
     // answer's `responded` (ADR 0098), whether what it last submitted is
     // not blank, which a cascade reads only of a hand-graded answer: 12
     // more, all dead. A line's equation (D69), which it stands in as for a
     // math: `lines.doenet`'s two lines have 2 more, live.
-    assert!(golden[0] <= 198 && golden[1] == 347, "{golden:?}");
+    assert!(golden[0] <= 198 && golden[1] == 323, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

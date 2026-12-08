@@ -39,18 +39,24 @@ names a document's variant (ADR 0085).
    `fn plan(ctx, &OneInput(op, post): &OneInput)`, so it tells the types
    apart without matching on one. Rows of different types, or a planner
    taking another, fail to compile.
-3. **A row after the first may change a field the block declares**, by
-   the builder of that name, written on the row:
+3. **A row may change a field the block declares**, by the builder of
+   that name, written on the row:
    `"differences" => Scan::Differences => .with_entries_less(1)`. What
    differs about a type is on its row.
-4. **The block makes `DEFINITION`, its first row's, and `TAGS`**, by which
+4. **A table may have no planner argument**: its rows are tags and their
+   changes, `tags { "em", "alert", "q" => .text(TextKind::Delimited(..)) }`.
+   This replaces the copies of a definition under another tag
+   (`inline::DEFINITION.with_tags(&["q"]).text(..)`), so every type that
+   shares a definition is a row of it.
+5. **The block makes `DEFINITION`, the block as declared under its first
+   tag, and `TAGS`**, by which
    the type list names each row's type: `Sign => operators::abs::TAGS["sign"]`.
    A tag the table lacks fails to compile. A row's spec may be named after
    its tag (`operators/sign.spec.rs`).
 
-A type that differs in what it declares, not in its planner's argument,
-is not a row: the sequence of letters, which swaps its item for a `<text>`,
-stays a copy of the sequence's definition with that item.
+The sequence of letters, which swaps its item for a `<text>` under the same
+tag as the sequence of numbers, is not a row (a table's tags are distinct);
+it stays a copy of the sequence's definition with that item.
 
 ## Considered options
 
@@ -66,6 +72,9 @@ stays a copy of the sequence's definition with that item.
 - `ComponentDef::variant` is `planner_argument`, written only by a table,
   and `ComponentType::planner_argument` is read only by the planner the
   table wraps.
-- Copies under another tag with no planner argument (`markup`'s
-  `<alert>`, `<q>`, ..., `layout`'s `<asList>`, `<derivative>`) are left
-  as `with_tags` copies for now.
+- No definition is copied under another tag outside a table: the markup
+  tags, the check-work containers (`<div>`, `<span>`, the lists), the
+  PreTeXt wrappers, `<asList>` (a row of `<group>`) and `<derivative>` (a
+  row of `<function>`, whose planner no longer matches on the type) are
+  rows. Several tags of one type with nothing to tell them apart
+  (`<xLabel>`, `<yLabel>`) stay `tags: [..]`.

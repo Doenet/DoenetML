@@ -42,6 +42,30 @@ spec! {
         }
     }
 
+    case "an answer is not just submitted after a change of what its credit depends on" {
+        doenet r#"<mathInput name="m"/><mathInput name="c" prefill="2"/>
+                  <answer name="a"><award><when>$m = $c</when></award></answer>
+                  <mathInput name="other"/>"#;
+        request { "m.value" = 2 }
+        act("a", "submitAnswer")
+        expect { "a.justSubmitted" = 1, "a.creditAchieved" = 1 }
+        // Something else changing leaves it just submitted.
+        request { "other.value" = 7 }
+        expect { "a.justSubmitted" = 1 }
+        // What the credit compares with, not a response, clears it.
+        request { "c.value" = 3 }
+        expect { "a.justSubmitted" = 0 }
+        // Changed back, it stays cleared until the next submit, as the
+        // current core's does.
+        request { "c.value" = 2 }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.justSubmitted" = 1 }
+        request { "m.value" = 4 }
+        request { "m.value" = 2 }
+        expect { "a.justSubmitted" = 0 }
+    }
+
     case "the attempts of a section-wide check work are its answers'" {
         doenet r#"<section name="sec" sectionWideCheckWork maxNumAttempts="2">
                     <mathInput name="m1"/><answer name="a1" response="$m1" maxNumAttempts="1">1</answer>

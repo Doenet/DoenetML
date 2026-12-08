@@ -110,4 +110,26 @@ spec! {
                   <select name="t"><option><number>1</number></option></select>"#;
         expect { "s.hide" = 1, "t.hide" = 0 }
     }
+
+    case "with one option, a name through it is that option's, with no warning" {
+        doenet r#"<select name="s"><option><number name="v">7</number></option></select>
+                  <number name="c">$s.v + 1</number>"#;
+        expect { "c.value" = 8 }
+    }
+
+    // A select's interface takes a path too.
+    case "a path inside a pick" {
+        doenet r#"<select name="s"><option><group name="h"><number name="k">4</number></group></option><option><group name="h"><number name="k">4</number></group></option></select>
+                  <number name="x">$s.h.k</number>"#;
+        expect { "x.value" = 4 }
+    }
+
+    // Only the picked options' answers count toward the document's credit.
+    case "only picked options are scored" {
+        doenet r#"<document name="d"><select name="s"><option><mathInput name="m"/><answer name="a" response="$m">1</answer></option><option><mathInput name="m"/><answer name="a" response="$m">1</answer></option></select></document>"#;
+        expect { "d.creditAchieved" = 0 }
+        request { "s[1].m.expr" = "1" }
+        act("s[1].a", "submitAnswer")
+        expect { "d.creditAchieved" = 1 }
+    }
 }

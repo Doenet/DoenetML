@@ -154,4 +154,62 @@ spec! {
                   <max name="x"><sequence from="-1" to="-100" step="-1"/></max>"#;
         expect { "m.value" = 50.5, "s.value" = 20100, "x.value" = -1 }
     }
+
+    // A count is numeric only, as in the current core.
+    case "over math: a product, a min, a gcd and an lcm, and a count" {
+        doenet r#"<product name="p">x y 3</product>
+                  <min name="lo">x 3</min>
+                  <gcd name="g">x 12</gcd>
+                  <lcm name="l">x 12</lcm>
+                  <count name="c">x 3</count>"#;
+        expect {
+            "p.expr" = "x y * 3", "lo.expr" = "min(x, 3)", "g.expr" = "gcd(x, 12)",
+            "l.expr" = "lcm(x, 12)", "c.value" = 2,
+        }
+    }
+
+    // ADR 0043: constant math text that is no number as written (`6/2`)
+    // is symbolic, a `<math>` and an operand alike; a number literal stays
+    // numeric.
+    case "a reference to constant math text keeps it as written" {
+        doenet r#"<math name="q">6/2</math><math name="three">3</math>
+                  <sum name="s">$q 1</sum><sum name="t">$three 1</sum>"#;
+        expect { "s.expr" = "6/2 + 1", "s.value" = 4, "t.expr" = "", "t.value" = 4 }
+    }
+
+    case "a copy is its kind" {
+        doenet r#"<sum name="s">x y</sum><sum name="c" extend="$s"/>"#;
+        expect { "c.expr" = "x + y" }
+    }
+
+    case "a reference to a symbolic one is an expression, and follows it" {
+        doenet r#"<mathInput name="mi" prefill="x"><label>m</label></mathInput>
+                  <number name="n">2</number>
+                  <sum name="s" simplify>$mi $mi $n</sum>
+                  <sum name="t">$s 1</sum>
+                  <math name="m" simplify>3$s</math>"#;
+        expect { "t.expr" = "2 x + 2 + 1", "m.expr" = "3 (2 x + 2)" }
+        request { "mi.value" = 4 }
+        expect { "s.value" = 10, "t.value" = 11 }
+    }
+
+    // ADR 0095: even where the type pass typed it symbolic for a reference
+    // that could hold an expression; `forceSymbolic` keeps the expression.
+    case "over operands that are numbers as it runs, the number" {
+        doenet r#"<mathInput name="mi" prefill="5"><label>m</label></mathInput>
+                  <sum name="s">1 $mi 2</sum>
+                  <product name="p">2 $mi</product>
+                  <mean name="me">1 $mi</mean>
+                  <sum name="fs" forceSymbolic>1 $mi 2</sum>
+                  <sum name="w"><math>6/2</math> $mi</sum>"#;
+        expect {
+            "s.expr" = "8", "s.value" = 8, "p.expr" = "10", "me.expr" = "3",
+            "fs.expr" = "1 + 5 + 2", "w.expr" = "6/2 + 5", "w.value" = 8,
+        }
+        // An operand that becomes an expression makes it one.
+        request { "mi.expr" = "x" }
+        expect { "s.expr" = "1 + x + 2", "s.value" = f64::NAN, "p.expr" = "2 x" }
+        request { "mi.expr" = "-3" }
+        expect { "s.expr" = "0", "p.expr" = "-6" }
+    }
 }

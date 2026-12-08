@@ -1,13 +1,15 @@
 //! `<cascade>` and `<cascadeMessage>` (ADR 0062), in the scenarios of the
-//! current core's `cascade.test.ts`: a gate per step, read as cells for
-//! scoring and when asked for what is shown.
+//! current core's `cascade.test.ts`: what `Document::revealed` shows of
+//! each step and message. What a cascade completes and scores, and the
+//! numbers through it, are its spec,
+//! `src/components/containers/cascade.spec.rs`.
 
 mod common;
 
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
 use cells_core::{Document, Revealed};
-use common::{close, set, type_into};
+use common::{set, type_into};
 
 /// Type `s` into `input` and submit `answer`.
 fn answer(doc: &mut Document, input: &str, answer: &str, s: &str) {
@@ -42,10 +44,6 @@ fn hidden(doc: &Document, name: &str) -> bool {
         }
         c = p;
     }
-}
-
-fn credit(doc: &Document, name: &str) -> f64 {
-    doc.value(name, "creditAchieved").unwrap()
 }
 
 const BASIC: &str = r#"
@@ -122,37 +120,6 @@ fn hide_future_sections_hides_the_steps_held_back() {
 }
 
 #[test]
-fn a_step_held_back_is_not_scored() {
-    // What the current core differs on: it scores a held-back step.
-    let mut doc = load(
-        r#"
-<section name="outer" aggregateScores>
-  <cascade name="c">
-    <section name="s1">
-      <p><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></p>
-      <p><mathInput name="m2"/><answer name="a2" response="$m2">2</answer></p>
-    </section>
-    <section name="s2"><p><mathInput name="m3"/><answer name="a3" response="$m3">3</answer></p></section>
-  </cascade>
-  <p><mathInput name="m4"/><answer name="a4" response="$m4">4</answer></p>
-</section>"#,
-    )
-    .unwrap();
-    assert!(close(credit(&doc, "outer"), 0.0));
-    answer(&mut doc, "m1", "a1", "1");
-    // s2 is held back: s1 and the answer after the cascade are scored.
-    assert!(close(credit(&doc, "outer"), 0.25));
-    assert_eq!(credit(&doc, "s1"), 0.5);
-    answer(&mut doc, "m2", "a2", "2");
-    assert!(close(credit(&doc, "outer"), 1.0 / 3.0));
-    answer(&mut doc, "m3", "a3", "3");
-    assert!(close(credit(&doc, "outer"), 2.0 / 3.0));
-    assert_eq!(completed(&doc, "c"), 2.0);
-    answer(&mut doc, "m4", "a4", "4");
-    assert!(close(credit(&doc, "outer"), 1.0));
-}
-
-#[test]
 fn a_cascade_in_a_cascade_is_held_back_as_a_step() {
     let mut doc = load(
         r#"
@@ -167,25 +134,15 @@ fn a_cascade_in_a_cascade_is_held_back_as_a_step() {
 </section>"#,
     )
     .unwrap();
-    assert_eq!(completed(&doc, "c"), 0.0);
     assert_eq!(revealed(&doc, "inner"), Revealed::Heading);
     // Every step of a held-back cascade is hidden.
     assert_eq!(revealed(&doc, "x"), Revealed::Hidden);
     assert_eq!(revealed(&doc, "y"), Revealed::Hidden);
     answer(&mut doc, "m1", "a1", "1");
-    assert_eq!(completed(&doc, "c"), 1.0);
     assert_eq!(revealed(&doc, "inner"), Revealed::Shown);
     assert_eq!(revealed(&doc, "x"), Revealed::Shown);
     assert_eq!(revealed(&doc, "y"), Revealed::Heading);
     assert!(hidden(&doc, "yp"));
-    // The first answer and the inner cascade's first step are scored.
-    assert!(close(credit(&doc, "s"), 0.5));
-    answer(&mut doc, "m2", "a2", "2");
-    assert_eq!(completed(&doc, "inner"), 1.0);
-    assert!(close(credit(&doc, "s"), 2.0 / 3.0));
-    answer(&mut doc, "m3", "a3", "3");
-    assert_eq!(completed(&doc, "c"), 2.0);
-    assert!(close(credit(&doc, "s"), 1.0));
 }
 
 #[test]
@@ -288,7 +245,7 @@ fn a_step_with_a_message_of_its_own_speaks_for_the_gap() {
 }
 
 #[test]
-fn numbers_stay_put_as_steps_reveal() {
+fn a_step_keeps_its_heading_until_reached() {
     let mut doc = load(
         r#"
 <section name="s"><title>S</title>
@@ -304,12 +261,6 @@ fn numbers_stay_put_as_steps_reveal() {
 <p name="copied">$d.sectionNumber</p>"#,
     )
     .unwrap();
-    let numbers = |doc: &Document| -> Vec<String> {
-        ["a", "b", "d", "x", "e"]
-            .iter()
-            .map(|n| doc.section_number(doc.resolve_path(n).unwrap()).unwrap())
-            .collect()
-    };
     let copied = |doc: &Document| doc.rendered_text(doc.resolve_path("copied").unwrap());
     for (input, ans, typed, n) in [
         (None, None, None, 0.0),
@@ -319,7 +270,6 @@ fn numbers_stay_put_as_steps_reveal() {
         if let (Some(i), Some(a), Some(t)) = (input, ans, typed) {
             answer(&mut doc, i, a, t);
         }
-        assert_eq!(numbers(&doc), ["1.1", "1.2", "1.3", "4", "1.5"]);
         assert_eq!(completed(&doc, "c"), n);
         assert_eq!(revealed(&doc, "d") == Revealed::Heading, n < 1.0);
         assert_eq!(copied(&doc), "1.3");
@@ -327,7 +277,7 @@ fn numbers_stay_put_as_steps_reveal() {
 }
 
 #[test]
-fn steps_in_a_repeat_follow_its_count() {
+fn steps_in_a_repeat_are_revealed_in_turn() {
     let mut doc = load(
         r#"
 <mathInput name="n" prefill="2"/>
@@ -340,28 +290,18 @@ fn steps_in_a_repeat_follow_its_count() {
 <section name="d"/>"#,
     )
     .unwrap();
-    let number =
-        |doc: &Document, name: &str| doc.section_number(doc.resolve_path(name).unwrap()).unwrap();
-    assert_eq!(completed(&doc, "c"), 1.0);
     assert_eq!(revealed(&doc, "r[1].p"), Revealed::Shown);
     assert_eq!(revealed(&doc, "r[2].p"), Revealed::Heading);
     for k in [4, 0, 1] {
         type_into(&mut doc, "n", &k.to_string());
-        assert_eq!(number(&doc, "b"), "2");
-        assert_eq!(number(&doc, "last"), (3 + k).to_string());
-        assert_eq!(number(&doc, "d"), (4 + k).to_string());
-        // The step after the repeat is reached once every step in it is.
-        let expected = if k == 0 { 2.0 } else { 1.0 };
-        assert_eq!(completed(&doc, "c"), expected, "at {k}");
         assert_eq!(reference::check(&doc), None);
     }
     answer(&mut doc, "r[1].p.m", "r[1].p.ans", "1");
-    assert_eq!(completed(&doc, "c"), 3.0);
     assert_eq!(revealed(&doc, "last"), Revealed::Shown);
 }
 
 #[test]
-fn a_step_in_an_inactive_case_is_no_step() {
+fn a_step_in_an_inactive_case_holds_nothing_back() {
     let mut doc = load(
         r#"
 <booleanInput name="on"/>
@@ -374,37 +314,8 @@ fn a_step_in_an_inactive_case_is_no_step() {
     .unwrap();
     answer(&mut doc, "m1", "a1", "1");
     // Without b, z is the step after a.
-    assert_eq!(completed(&doc, "c"), 2.0);
     assert_eq!(revealed(&doc, "z"), Revealed::Shown);
     set(&mut doc, "on", "value", 1.0);
-    assert_eq!(completed(&doc, "c"), 1.0);
     assert_eq!(revealed(&doc, "z"), Revealed::Heading);
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn a_title_in_a_cascade_is_warned_of_and_is_no_step() {
-    let doc = load(
-        r#"<cascade name="c">
-  <title>Steps</title>
-  <section name="s1"><p>a</p></section>
-  <section name="s2"><p>b</p></section>
-</cascade>"#,
-    )
-    .unwrap();
-    assert_eq!(completed(&doc, "c"), 2.0);
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-    assert_eq!(codes, ["cells-cascade-title"]);
-}
-
-#[test]
-fn a_copy_of_a_cascade_shares_its_count() {
-    let doc = load(
-        r#"<cascade name="c"><section name="a"><p><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></p></section><section name="b"/></cascade>
-<p name="p">$c</p><cascade name="d" extend="$c"/>"#,
-    )
-    .unwrap();
-    assert_eq!(completed(&doc, "c"), 0.0);
-    assert_eq!(completed(&doc, "d"), 0.0);
     assert_eq!(reference::check(&doc), None);
 }
