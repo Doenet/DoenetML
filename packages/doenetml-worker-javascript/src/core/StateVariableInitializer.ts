@@ -2482,18 +2482,6 @@ export async function arrayEntryNamesFromPropIndex({
             `Cannot get propIndex from ${varName} of ${component.componentIdx}${detail}`,
         );
         if (reference) {
-            (process as any)
-                .getBuiltinModule("fs")
-                .appendFileSync(
-                    "/tmp/claude-0/s/457254836069/scratchpad/stack.txt",
-                    reference.text +
-                        " " +
-                        indexIntoMathPropertyIsChain +
-                        " " +
-                        varName +
-                        new Error().stack +
-                        "\n\n",
-                );
             core.addDiagnostic(
                 codedDiagnostic({
                     type: "warning",
@@ -2507,11 +2495,16 @@ export async function arrayEntryNamesFromPropIndex({
     }
 
     /**
-     * Whether the values of `stateVarObj` are made as a `<math>` or a type
-     * that is one (a point's `coords`), by its declared type (TYPE-3).
+     * Whether the values of `stateVarObj` (named `varName`) are made as a
+     * `<math>` or a type that is one, by its declared type (a point's
+     * `coords`) or, for a property with none, the type decided when the
+     * document loaded (an answer's `submittedResponse`,
+     * `propertyTypesAtLoad.ts`; TYPE-1, TYPE-3).
      */
-    function holdsMath(stateVarObj: any) {
-        const type = stateVarObj.shadowingInstructions?.createComponentOfType;
+    function holdsMath(stateVarObj: any, varName: string) {
+        const atLoad = component.doenetAttributes?.propertyTypes?.[varName];
+        const type =
+            stateVarObj.shadowingInstructions?.createComponentOfType ?? atLoad;
         return (
             typeof type === "string" &&
             core.componentInfoObjects.isInheritedComponentType({
@@ -2663,7 +2656,10 @@ export async function arrayEntryNamesFromPropIndex({
                 propIndex,
                 varName,
             );
-        } else if (indexIntoMathPropertyIsChain && holdsMath(stateVarObj)) {
+        } else if (
+            indexIntoMathPropertyIsChain &&
+            holdsMath(stateVarObj, varName)
+        ) {
             // An index after a property whose value is a math selects the
             // entries of that value (D80): `$P.coords[1]` is entry 1 of the
             // math `$P.coords` gives, read by the copy a step at a time.
