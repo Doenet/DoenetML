@@ -496,7 +496,7 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a write through a chain whose last step is invertible moves the source; its latex is read only (INT-2, VAL-2)",
+        "a write through a chain whose last step is invertible moves the source (INT-2, VAL-2)",
         { tags: principle("INT-2", "VAL-2") },
         async () => {
             const { text, sv, type } = await load(`
