@@ -209,6 +209,38 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
+        "a chain written as a tag follows its source as it moves (VAL-1)",
+        { tags: principle("VAL-1") },
+        async () => {
+            const { core, resolvePathToNodeIdx, text, diagnostics } =
+                await load(`
+    ${SHAPES}
+    <p name="pt"><text name="t" extend="$Q.x.latex"/></p>
+    <p name="pa"><math name="a" extend="$pg.vertices[2].coords"/></p>
+    `);
+            for (const [x, y] of [
+                [3, 4],
+                [5, 6],
+            ]) {
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx("Q"),
+                    x,
+                    y,
+                    core,
+                });
+                await movePolygon({
+                    componentIdx: await resolvePathToNodeIdx("pg"),
+                    pointCoords: { 1: [-x, -y] },
+                    core,
+                });
+                expect(await text("t")).eq(String(x));
+                expect(await text("a")).eq(`(${-x}, ${-y})`);
+            }
+            expect(diagnostics()).eqls([]);
+        },
+    );
+
+    it(
         "a chain read in an attribute, and written as a tag (VAL-1, NAME-2)",
         { tags: principle("VAL-1", "NAME-2") },
         async () => {
