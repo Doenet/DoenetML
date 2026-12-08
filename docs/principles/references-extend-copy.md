@@ -273,11 +273,12 @@ component per reference (#2431).
 
 Limits:
 - **Deep property chains** (`$l.points[1].coords`, `$l.points[1].xs[1]` of a `<line>` `l`,
-  `$Q.x.latex`). **Decided (D19, December 2026): they are a guarantee.** Each step after a
-  property is a property of the value so far (VAL-1); a step that names nothing gets a single
-  property's warning (`w0104`, naming the whole reference). A list's own properties come first
-  (D59): `$l.points.x` is still `w0200`. Was `＿` with info `i0018` for anything past a
-  coordinate after a property. **Done by #2834** (closing #2810): the `XXX: restore` assertions
+  `$Q.x.latex`, and after an entry of a list, `$pl[2].coords.latex`). **Decided (D19, December
+  2026): they are a guarantee.** Each step after a property is a property of the value so far
+  (VAL-1); a step that names nothing gets a single property's warning (`w0104`, naming the
+  whole reference). A list's own properties come first (D59): `$l.points.x` is still `w0200`.
+  Was `＿` with info `i0018` for anything past a coordinate after a property, and `＿` with
+  `w0180` after an entry of a list. **Done by #2834** (closing #2810): the `XXX: restore` assertions
   in `T/copying/extend_references.test.ts` are back, and
   `T/tagSpecific/deepPropertyChains.test.ts` checks each case.
 

@@ -2,7 +2,8 @@
  * Deep property chains (D19, VAL-1, NAME-2): each step after a property is a
  * property of the value so far. `$Q.x.latex` is `.latex` of the math `$Q.x`
  * gives, as `$m.latex` is; `$l.points[1].coords` is `.coords` of the point
- * `$l.points[1]` gives.
+ * `$l.points[1]` gives; `$pl[2].coords.latex` is `.latex` of the math
+ * `$pl[2].coords` gives.
  *
  * A reference reads a path of one property, with an index and a coordinate
  * name after it (`$pg.vertices[3].x`), on its referent
@@ -25,10 +26,12 @@ export const PROPERTY_CHAIN = "__property_chain";
  * nothing (reported as it was).
  *
  * `prefix` is what the first step alone read on the source (the dependency
- * `chainPrefix`): a component object with the state variable it reads. A
- * first step that gives a list (`$l.points.x`, `$P.xs.text`, no index) is
- * not a chain: a name or property after a list is the list's own (D59,
- * COLL-2), decided at load (`namesAfterCollectionsAtLoad.ts`).
+ * `chainPrefix`): a component object with the state variable it reads. The
+ * first step is a property, or an index into a list and a property of that
+ * entry (`chainPrefixLength`). A first step that gives a list
+ * (`$l.points.x`, `$P.xs.text`, no index) is not a chain: a name or property
+ * after a list is the list's own (D59, COLL-2), decided at load
+ * (`namesAfterCollectionsAtLoad.ts`) where it can be.
  */
 export function propertyChainOf({
     prefix,
@@ -46,16 +49,23 @@ export function propertyChainOf({
     ) {
         return undefined;
     }
-    const [first, ...rest] = unresolvedPath;
-    if (!first.name) {
+    const prefixLength = chainPrefixLength(unresolvedPath);
+    if (!prefixLength) {
         return undefined;
     }
+    const first = unresolvedPath.slice(0, prefixLength);
+    const rest = unresolvedPath.slice(prefixLength);
+    // A step read on an entry of a list (`$pl[2].xs.text`) gives a list
+    // when its value is one: the type of the entries of a `<collect>` is
+    // not its class's.
     if (
-        stepGivesList({
-            componentType: prefix.componentType,
-            step: first,
-            componentInfoObjects,
-        })
+        prefixLength === 1
+            ? stepGivesList({
+                  componentType: prefix.componentType,
+                  step: first[0],
+                  componentInfoObjects,
+              })
+            : Array.isArray(prefixValues[0])
     ) {
         return undefined;
     }
@@ -86,20 +96,38 @@ export function propertyChainOf({
         });
     }
     return {
-        prefix: [
-            {
-                name: first.name,
-                index: first.index.map((indexPart) => ({
-                    value: indexPart.value.map(String),
-                    position: indexPart.position,
-                    sourceDoc: indexPart.sourceDoc,
-                })),
-                position: first.position,
-                sourceDoc: first.sourceDoc,
-            },
-        ],
+        prefix: first.map((part) => ({
+            name: part.name,
+            index: (part.index ?? []).map((indexPart) => ({
+                value: indexPart.value.map(String),
+                position: indexPart.position,
+                sourceDoc: indexPart.sourceDoc,
+            })),
+            position: part.position,
+            sourceDoc: part.sourceDoc,
+        })),
         rest: restAsValues,
     };
+}
+
+/**
+ * How many parts of `unresolvedPath` are the first step of a chain read on
+ * a source, or 0 when the path is not a chain: a property (`x` of
+ * `$Q.x.latex`), or an index into a list and a property of that entry
+ * (`[2].coords` of `$pl[2].coords.latex`), with more after it.
+ */
+export function chainPrefixLength(unresolvedPath) {
+    const [first, second] = unresolvedPath ?? [];
+    if (!(unresolvedPath?.length > 1)) {
+        return 0;
+    }
+    if (first.name) {
+        return 1;
+    }
+    if (first.index?.length > 0 && second.name && unresolvedPath.length > 2) {
+        return 2;
+    }
+    return 0;
 }
 
 /**

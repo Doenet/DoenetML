@@ -79,6 +79,7 @@ import {
 import { gatherVariantComponents } from "../../utils/variants";
 import {
     PROPERTY_CHAIN,
+    chainPrefixLength,
     propertyChainOf,
     propertyChainReplacements,
     stepGivesList,
@@ -994,10 +995,10 @@ export default class Copy extends CompositeComponent {
             returnDependencies({ stateValues }) {
                 const dependencies = {};
                 const path = stateValues.unresolvedPath;
+                const prefixLength = chainPrefixLength(path);
                 if (
                     stateValues.implicitProp ||
-                    !(path?.length > 1) ||
-                    !path[0].name ||
+                    !prefixLength ||
                     stateValues.propNameFoundBySource === null
                 ) {
                     return dependencies;
@@ -1024,7 +1025,7 @@ export default class Copy extends CompositeComponent {
                     dependencies["chainPrefix" + ind] = {
                         dependencyType: "stateVariableFromUnresolvedPath",
                         componentIdx: source.componentIdx,
-                        unresolvedPath: [path[0]],
+                        unresolvedPath: path.slice(0, prefixLength),
                         returnAsComponentObject: true,
                         variablesOptional: true,
                         publicStateVariablesOnly: true,
@@ -4765,13 +4766,14 @@ async function diagnosticForUnusedIndex({
     // have (`$g[2].xs` of a `<mathList>`) names nothing, as the same property
     // of a component of that type does (`$w.xs` of a `<math>`,
     // `doenet-w0104`), not an index left over (D59, Doenet/DoenetML#2699
-    // item 6).
+    // item 6); so does one with more steps after it (`$pl[2].bad.latex`,
+    // D19).
     const entryType = sourceClass?.listEntryComponentType;
     const unresolvedPath = await component.stateValues.unresolvedPath;
     const propName = unresolvedPath?.[1]?.name;
     if (
         entryType !== undefined &&
-        unresolvedPath.length === 2 &&
+        unresolvedPath.length >= 2 &&
         unresolvedPath[0].name === "" &&
         unresolvedPath[0].index?.length === 1 &&
         propName &&
@@ -5048,6 +5050,33 @@ export async function replacementFromProp({
             }
 
             if (unresolvedPath[0].name === "") {
+                // A deep property chain after an entry of a list
+                // (`$pl[5].coords.latex`) whose entry is past the end names
+                // nothing, silently, as `$pl[5].coords` does (#1499, D19).
+                const entryType =
+                    components[replacementSource.componentIdx]?.constructor
+                        .listEntryComponentType;
+                if (
+                    entryType !== undefined &&
+                    chainPrefixLength(unresolvedPath) === 2 &&
+                    typeHasProperty({
+                        componentType: entryType,
+                        propName: unresolvedPath[1].name,
+                        componentInfoObjects,
+                    }) &&
+                    !stepGivesList({
+                        componentType: entryType,
+                        step: unresolvedPath[1],
+                        componentInfoObjects,
+                    })
+                ) {
+                    return {
+                        serializedReplacements: [],
+                        propVariablesCopiedByReplacement: [],
+                        diagnostics,
+                        nComponents,
+                    };
+                }
                 // An index was left over: what the reference reached produces
                 // nothing an index selects, or a composite has no instance at
                 // that index.
