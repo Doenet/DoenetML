@@ -67,15 +67,9 @@ no planner could write an equation over its own props.
 
 ## Left
 
-- A presentation setting given by a reference that is a text
-  (`labelPosition="$pos"`, a graph's `xLabelPosition`, a legend's
-  `position`, `grid="$ti"`): the current core maps the text to one of
-  its valid values, case-insensitively, each change. This core has no
-  instruction for that; a decision is needed between making them props
-  (as decision 2, with a text-to-choice instruction) and refusing a
-  reference (as ADR 0089 does for layout).
-- A graph's `grid`, which is a text (`none`, `medium`, `dense`) or two
-  numbers: one prop cannot be both.
+- A graph's `grid` of two numbers (`grid="1 2"`, `grid="1 pi/2"`,
+  `grid="$gx $gy"`): refused (`cells-unsupported`), see Migration. A
+  legend's `position`.
 - A legend's elements (its graph's styles, grouped, with swatches) and
   `displayClosedSwatches`, `layer`; `graphicalDescendants` and
   `addControls`.
@@ -84,4 +78,16 @@ no planner could write an equation over its own props.
 
 ## Migration
 
-None.
+2026-12-03 (sweep 6, the user's decision): a graph's `xLabelPosition`
+(`right`, `left`), `yLabelPosition` (`top`, `bottom`),
+`yLabelAlignment` (`left`, `right`) and `grid` (`none`, `medium`,
+`dense`; `true` and the bare attribute `medium`, `false` `none`) are
+text props, given by a literal or a reference to a text or a boolean,
+mapped as the current core maps them (ADR 0089, amended:
+`SymKind::TextChoice`). A literal `grid` with a digit in it, two
+spacings, is refused (`cells-unsupported`): one text prop cannot hold
+two numbers, and whether it becomes two number props (and how a
+reference to a math, or a text that reads as numbers, is read) is a
+decision still to make. The bridge sends none of them yet: the
+prototype's graph renderer reads none; the parity adapter reads them.
+Tested by `tests/settings.rs`.

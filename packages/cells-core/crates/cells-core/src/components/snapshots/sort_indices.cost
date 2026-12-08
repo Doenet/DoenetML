@@ -1,7 +1,7 @@
 the positions of numbers in increasing order: cells 20 · essential 0 · constant 20 · instrs 0 · components 9
 texts are ordered alphabetically: cells 20 · essential 0 · constant 20 · instrs 0 · components 9
 booleans order false before true: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
-points order by a prop: cells 21 · essential 6 · constant 12 · instrs 1 · components 8
+points order by a prop: cells 22 · essential 6 · constant 13 · instrs 1 · components 8
 an operand from an input moves the positions: cells 17 · essential 1 · constant 13 · instrs 1 · components 7
 an index from it picks an entry of another list: cells 33 · essential 0 · constant 33 · instrs 0 · components 17
 an invalid type is reported and dropped: cells 17 · essential 0 · constant 17 · instrs 0 · components 5

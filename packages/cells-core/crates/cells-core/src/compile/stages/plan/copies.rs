@@ -192,6 +192,16 @@ impl<'a> Planning<'a> {
         let extend = self.tables[t.index()].plans[e.index()]
             .extend
             .expect("a bare copy extends");
+        // A copy of a prop (`$p.vertex2`), no element, holds no
+        // presentation setting written as a text: its own is its default
+        // (ADR 0089).
+        let of_prop = self.ar.refs[extend.index()].prop.is_some()
+            || match self.extend_referent(t, extend) {
+                None => true,
+                // An extend of itself, which holds nothing either.
+                Some(Referent::Here(r)) => r == e,
+                Some(_) => false,
+            };
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -199,6 +209,7 @@ impl<'a> Planning<'a> {
             .enumerate()
             .map(|(i, d)| match d.from {
                 PropFrom::Hold => Source::absent(),
+                PropFrom::Display if d.choices.is_some() && of_prop => Source::absent(),
                 _ => Source::port_of(extend, i),
             })
             .collect();

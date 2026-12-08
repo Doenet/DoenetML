@@ -404,6 +404,29 @@ impl Core {
         raw_comps(self.doc.answer_inputs(CompIdx::new(answer)))
     }
 
+    /// The answer whose credit input `input` shows (its own, or one its
+    /// `forAnswer` names), if any.
+    pub fn input_answer(&self, input: u32) -> Option<u32> {
+        if (input as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.input_answer(CompIdx::new(input)).map(CompIdx::get)
+    }
+
+    /// The cell of input `input`'s own credit under `answer`, which holds
+    /// one when the answer colors its inputs separately (ADR 0077) and is
+    /// NaN where the input shows the answer's credit; none when no
+    /// response of the answer reads the input.
+    pub fn answer_input_credit(&self, answer: u32, input: u32) -> Option<u32> {
+        let n = self.doc.n_components();
+        if (answer as usize) >= n || (input as usize) >= n {
+            return None;
+        }
+        self.doc
+            .answer_input_credit(CompIdx::new(answer), CompIdx::new(input))
+            .map(|c| c.get())
+    }
+
     /// The name of each input an answer's responses read, in the order of
     /// `answer_inputs`, as a field of its responses reaches it (D84): ""
     /// for one with no name.

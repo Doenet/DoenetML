@@ -1,4 +1,4 @@
-a math input in a list is one entry: cells 10 · essential 2 · constant 7 · instrs 1 · components 6
+a math input in a list is one entry: cells 11 · essential 2 · constant 8 · instrs 1 · components 6
 a math in a list is one entry: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 a point list over a function's minima: cells 38 · essential 0 · constant 38 · instrs 0 · components 9
 a list over another list stays a static list: cells 10 · essential 0 · constant 10 · instrs 0 · components 9

@@ -52,6 +52,36 @@ pub const PRESENTATION_ATTRS: &[&str] = &[
     // a label (ADR 0080).
     "labelIsName",
 ];
+/// Where a point, a curve or a function puts its label (ADR 0089), its
+/// default first: the current core's `labelPosition` valid values.
+pub(crate) const POINT_LABEL_POSITIONS: &[&str] = &[
+    "upperright",
+    "upperleft",
+    "lowerright",
+    "lowerleft",
+    "top",
+    "bottom",
+    "left",
+    "right",
+];
+/// Where a line, a segment, a ray or a vector puts its label (ADR 0089).
+pub(crate) const LINE_LABEL_POSITIONS: &[&str] = &[
+    "center",
+    "upperright",
+    "upperleft",
+    "lowerright",
+    "lowerleft",
+    "top",
+    "bottom",
+    "left",
+    "right",
+];
+/// Where an input puts its label (ADR 0089): before it by default; the
+/// physical values the current core migrates read as the logical ones.
+pub(crate) const INPUT_LABEL_POSITIONS: &[&str] = &["start", "end", "left=start", "right=end"];
+/// Where a boolean input puts its label: after it by default.
+pub(crate) const BOOLEAN_INPUT_LABEL_POSITIONS: &[&str] =
+    &["end", "start", "left=start", "right=end"];
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any type with an anchor ([`PropFrom::Anchor`]): where the value sits
 /// against its anchor, and whether a drag moves it.
@@ -968,6 +998,16 @@ impl ComponentType {
     /// Whether prop `pi` is one an action reads.
     pub fn is_read_by_action_prop(self, pi: usize) -> bool {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
+    }
+
+    /// The positions of its presentation settings written as a text
+    /// ([`PropDef::choices`], ADR 0089).
+    pub fn setting_props(self) -> impl Iterator<Item = usize> {
+        self.prop_defs()
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.choices.is_some())
+            .map(|(i, _)| i)
     }
 
     /// Whether prop `pi` is one the core reads whether or not the

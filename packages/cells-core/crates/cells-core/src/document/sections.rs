@@ -25,36 +25,87 @@ impl Document {
             Some((cells[submit.response], cells[submit.submitted]))
         };
         let mut out: Vec<(CellIdx, CellIdx)> = pair(answer).into_iter().collect();
-        // Its responses: its own children, and those in the iterations of
-        // a `<repeat>` in it (D84 item 8).
-        let mut todo: Vec<CompIdx> = self
-            .children(answer)
-            .filter_map(|ch| match ch {
-                Child::Component(k) => Some(k),
-                Child::Text(_) => None,
-            })
-            .collect();
-        todo.reverse();
-        while let Some(r) = todo.pop() {
-            if self.component_type(r).plays(Role::Response) {
-                if let Some(pair) = pair(r)
-                    && !out.contains(&pair)
-                {
-                    out.push(pair);
-                }
-                continue;
+        for r in self.response_components(answer) {
+            if let Some(pair) = pair(r)
+                && !out.contains(&pair)
+            {
+                out.push(pair);
             }
+        }
+        out
+    }
+
+    /// An answer's `response` components, in order: its own children,
+    /// and those in the iterations of a `<repeat>` in it (D84 item 8).
+    fn response_components(&self, answer: CompIdx) -> Vec<CompIdx> {
+        let kids = |c: CompIdx| {
             let mut kids: Vec<CompIdx> = self
-                .children(r)
+                .children(c)
                 .filter_map(|ch| match ch {
                     Child::Component(k) => Some(k),
                     Child::Text(_) => None,
                 })
                 .collect();
             kids.reverse();
-            todo.extend(kids);
+            kids
+        };
+        let mut out = Vec::new();
+        let mut todo = kids(answer);
+        while let Some(r) = todo.pop() {
+            if self.component_type(r).plays(Role::Response) {
+                out.push(r);
+                continue;
+            }
+            todo.extend(kids(r));
         }
         out
+    }
+
+    /// The answer whose credit input `input` shows: the first, in
+    /// document order, of those that read it (its own answer, or one its
+    /// `forAnswer` names, ADR 0094); none when no answer reads it.
+    pub fn input_answer(&self, input: CompIdx) -> Option<CompIdx> {
+        let by_input = self.built.input_answers.get_or_init(|| {
+            let mut by_input = vec![None; self.n_components()];
+            let mut todo = vec![self.root];
+            while let Some(c) = todo.pop() {
+                let ty = self.component_type(c);
+                if ty.def().submit.is_some() && ty.scored().is_some() {
+                    for i in self.answer_inputs(c) {
+                        by_input[i.index()].get_or_insert(c);
+                    }
+                }
+                let mut kids: Vec<CompIdx> = self
+                    .children(c)
+                    .filter_map(|ch| match ch {
+                        Child::Component(k) => Some(k),
+                        Child::Text(_) => None,
+                    })
+                    .collect();
+                kids.reverse();
+                todo.extend(kids);
+            }
+            by_input
+        });
+        by_input.get(input.index()).copied().flatten()
+    }
+
+    /// The cell holding input `input`'s own credit under `answer`: the
+    /// `creditAchieved` of the answer's response reading it, which holds
+    /// one when the answer colors its inputs separately
+    /// (`colorInputsSeparately`, ADR 0077) and an award of it reads the
+    /// input and gives anything; NaN otherwise, and the input then shows
+    /// the answer's credit. None when no response of the answer reads
+    /// the input.
+    pub fn answer_input_credit(&self, answer: CompIdx, input: CompIdx) -> Option<CellIdx> {
+        let live = self.comp_cells(input)[self.component_type(input).response()?.prop()];
+        self.response_components(answer).into_iter().find_map(|r| {
+            let ty = self.component_type(r);
+            let cells = self.comp_cells(r);
+            (cells[ty.def().submit?.response] == live)
+                .then(|| ty.prop_index("creditAchieved").map(|k| cells[k]))
+                .flatten()
+        })
     }
 
     /// The inputs an answer's responses read, one per response: the input

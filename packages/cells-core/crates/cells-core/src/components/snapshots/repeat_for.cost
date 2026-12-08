@@ -2,12 +2,12 @@ a written list is math by default, one iteration per piece: cells 17 · essentia
 a written list of numbers, texts or booleans, by type: cells 30 · essential 0 · constant 30 · instrs 0 · components 16
 the index counts from 1: cells 21 · essential 0 · constant 21 · instrs 0 · components 11
 without a valueName, one iteration per piece still: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
-a written piece may be a reference, and follows it: cells 18 · essential 2 · constant 11 · instrs 5 · components 8
+a written piece may be a reference, and follows it: cells 19 · essential 2 · constant 12 · instrs 5 · components 8
 a reference to a list among the pieces is its entries: cells 54 · essential 0 · constant 54 · instrs 0 · components 28
 its iterations are addressed by index: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 over a value list, a static sequence and one whose count follows an input: cells 49 · essential 1 · constant 34 · instrs 12 · components 40
-a write through the item lands on the list's entry: cells 23 · essential 6 · constant 14 · instrs 3 · components 15
-over a math input, one iteration per entry it holds: cells 22 · essential 2 · constant 9 · instrs 11 · components 12
-over a sequence whose count follows an input, its numbers: cells 18 · essential 2 · constant 9 · instrs 5 · components 12
+a write through the item lands on the list's entry: cells 24 · essential 6 · constant 15 · instrs 3 · components 15
+over a math input, one iteration per entry it holds: cells 23 · essential 2 · constant 10 · instrs 11 · components 12
+over a sequence whose count follows an input, its numbers: cells 19 · essential 2 · constant 10 · instrs 5 · components 12
 over a repeatForSequence with a body of its own is refused: cells 41 · essential 0 · constant 41 · instrs 0 · components 13
 hide hides it: cells 9 · essential 0 · constant 9 · instrs 0 · components 7

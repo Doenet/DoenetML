@@ -1285,7 +1285,11 @@ pub enum PropFrom {
     /// the compile for every type that has one, whatever its planner, after
     /// the planner runs (ADR 0058). Without the attribute, not given (NaN):
     /// the reader takes it from the nearest referent that gives it. A
-    /// value's `hide` is planned the same way (ADR 0071).
+    /// value's `hide` is planned the same way (ADR 0071). A presentation
+    /// setting written as a text ([`PropDef::choices`]: a `labelPosition`,
+    /// a graph's axis-label positions and grid) is planned the same way,
+    /// read as the current core reads it, its default without the
+    /// attribute (ADR 0089, amended).
     Display,
     /// A flag that holds the element, `fixed` or `fixLocation`
     /// ([`HOLD_PROPS`]), which every type has, last in its table: planned
@@ -1465,6 +1469,11 @@ pub struct PropDef {
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.
     pub expr: Option<ExprOf>,
+    /// For a presentation setting written as a text (ADR 0089), the
+    /// values it takes, lower-cased, the first its default; an entry
+    /// `written=value` reads `written` as `value` (`true=medium`), and
+    /// `=value` is what the attribute written bare is.
+    pub choices: Option<&'static [&'static str]>,
 }
 
 /// Where the expression a prop stands for is ([`PropDef::expr`]): a

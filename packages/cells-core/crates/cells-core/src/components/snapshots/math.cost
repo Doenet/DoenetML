@@ -1,4 +1,4 @@
-a numeric math is its number, and a request through it lands on what it reads: cells 13 · essential 2 · constant 8 · instrs 3 · components 6
+a numeric math is its number, and a request through it lands on what it reads: cells 14 · essential 2 · constant 9 · instrs 3 · components 6
 a symbolic math is its expression, which follows the numbers it reads: cells 9 · essential 1 · constant 6 · instrs 2 · components 5
 a math of a numeric math reads its number: cells 15 · essential 1 · constant 8 · instrs 6 · components 6
 a call over numbers is a number; a constant call or one over a symbol stays as written: cells 19 · essential 1 · constant 10 · instrs 8 · components 7
@@ -11,7 +11,7 @@ format=latex reads LaTeX: cells 11 · essential 0 · constant 11 · instrs 0 · 
 LaTeX holding a reference is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 symbols split unless splitSymbols is false: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
 functionSymbols are applied: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
-a reading attribute bound to a reference is refused: cells 8 · essential 2 · constant 6 · instrs 0 · components 4
+a reading attribute bound to a reference is refused: cells 9 · essential 2 · constant 7 · instrs 0 · components 4
 text the compile does not read is the engine's: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
 an evaluation in math is the function's formula at its input: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 an evaluation in math follows its input and the numbers its formula reads: cells 13 · essential 2 · constant 7 · instrs 4 · components 7

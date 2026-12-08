@@ -108,3 +108,23 @@ math named by `referencesAreResponses` or `<considerAsResponses>`, or
 read by a when of an answer that has no response else, is recorded at
 submit. From "Left": a literal `splitSymbols="false"` is read; one
 bound to a value stays refused.
+
+2026-12-03 (sweep 6), from "Left": `<answer colorInputsSeparately>`, as
+the current core's `creditAchievedPerInput`. A literal flag (a reference
+is refused), and the answer's prop `colorInputsSeparately` (0/1). Each
+award has `fractionSatisfied` (how far its `<when>` holds), and `awarded`
+is `credit` times it. Each `response` has a `creditAchieved`, a score:
+with the flag, over the awards whose `<when>` reads its input, the most
+that the answer's credited ones earn (`Reduction::AwardCredited`: an award's
+`awarded` when it is satisfied and fewer than `numAwardsCredited`
+satisfied awards rank above it, by `awarded` then document order, as
+`awardsUsedIfSubmit` picks them) over the most their clamped `credit`s
+give; NaN when no award reads the input or they give nothing, and
+without the flag. An input shows that credit where it is a number, else
+its answer's (`Document::input_answer`, `Document::answer_input_credit`;
+the bridge's input `creditAchieved`). Also, with `matchPartial` an
+`and` in a `<when>` holds as far as its operands do on average, as the
+current core's `evaluateLogic` (an `or`, the most, was already the
+`Max`). Left: an award `credit` that is not a number (an error, as every
+invalid attribute value), a `<math>` inside a `<when>`, and a
+`<choiceInput forAnswer>`.

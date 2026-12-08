@@ -119,7 +119,8 @@ fn a_text_answer_compares_with_a_text_child_that_extends() {
 
 #[test]
 fn a_hand_graded_choice_is_answered_once_one_is_chosen_and_a_box_at_once() {
-    let mut doc = load(
+    // Unpruned: `responseHasBeenSubmitted` is read by nothing in it.
+    let mut doc = load_unpruned(
         r#"<cascade name="w">
   <section name="s1"><p name="p"><answer handGraded name="ans">
     <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>

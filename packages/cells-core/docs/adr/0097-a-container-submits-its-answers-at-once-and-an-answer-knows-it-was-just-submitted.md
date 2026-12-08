@@ -121,4 +121,21 @@ parity adapter kept one beside the core), no `maxNumAttempts`, and scored
 
 ## Migration
 
-None yet.
+2026-12-03 (sweep 6, the user's decision to follow the current core):
+decision 5 is amended. An answer's `justSubmitted` is no longer derived
+from comparing its live responses with their submitted copies; it is an
+essential cell, as the current core's is: its `submitAnswer` sets it to
+1, and a tick clears it when it changes an essential cell the answer's
+credit depends on (`Document::clear_just_submitted`,
+`document/just_submitted.rs`): one its credit reads, through any
+computation, or one its live responses read, not the copies its submit
+takes (the current core's `creditAchievedDependencies`, the essential
+values `creditAchievedIfSubmit` reads). So a change of what an award
+compares with (`pointLocation.test.ts`' criterion) clears it, and a
+response changed and changed back leaves it cleared until the next
+submit. The cells it depends on are found once per build, by walking the
+program back from the credit and the live responses
+(`Program::needs`). A tick that sets it (the submit) keeps it.
+Containers' `justSubmitted` (`AggOp::JustSubmitted`), `submitAllAnswers`
+and the cascade read it as before. Each answer carries no instructions
+for it now, where it carried five and more.

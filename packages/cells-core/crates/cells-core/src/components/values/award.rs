@@ -3,9 +3,10 @@
 use crate::components::define::*;
 
 component! {
-    /// `<award credit="0.5">` inside an `<answer>`: `awarded` is `credit` when
-    /// its `<when>` holds (or its content equals the submitted response), else
-    /// 0. Planned with its answer.
+    /// `<award credit="0.5">` inside an `<answer>`: `fractionSatisfied` is
+    /// how far its `<when>` holds (1 or 0, a fraction with `matchPartial`;
+    /// whether its content equals the submitted response), and `awarded`
+    /// is `credit` times that. Planned with its answer.
     tags: ["award"],
     flags: [owned],
     renders: Never,
@@ -13,12 +14,15 @@ component! {
     default_prop: awarded,
     props {
         credit: attr(1.0),
-        awarded: by_planner,
+        fractionSatisfied: by_planner,
+        awarded: computed(OpSpec::Mul, [credit, fractionSatisfied]),
     }
     owner: Answer,
 }
 
 /// The position of `credit`: what the award gives when it holds.
 pub const CREDIT: usize = Props::AT.credit;
+/// The position of `fractionSatisfied`: how far the award holds.
+pub const FRACTION_SATISFIED: usize = Props::AT.fractionSatisfied;
 /// The position of `awarded`: `credit` when the award holds, else 0.
 pub const AWARDED: usize = Props::AT.awarded;
