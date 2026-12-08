@@ -184,11 +184,18 @@ pub mod choice {
         props {
             credit: attr(0.0),
             text: by_planner { text },
+            // Whether it is chosen: of a `selectMultiple` input, its
+            // `selectedFlag`; else whether its input's one choice is it.
             selected: by_planner { boolean },
+            // Of a choice of a `selectMultiple` input, whether it is
+            // chosen: an essential flag its input's `updateSelectedIndices`
+            // writes (ADR 0077, amended); else 0.
+            selectedFlag: by_planner { boolean, written_by_action },
         }
         attributes {
             credit: Value,
         }
+        params { SELECTED }
         planner: Plan(plan),
     }
 
@@ -196,11 +203,16 @@ pub mod choice {
     pub const CREDIT: usize = Props::AT.credit;
     /// The position of `text`: its children's text.
     pub const TEXT: usize = Props::AT.text;
+    /// The position of `selectedFlag`: whether it is chosen, what a
+    /// choice input's `updateSelectedIndices` writes of one that selects
+    /// several.
+    pub const SELECTED_FLAG: usize = Props::AT.selectedFlag;
 
     /// Its credit as given; its text, its children's joined
     /// ([`PlanCtx::children_joined`]); selected while the input it is a
     /// choice of has its place among the input's choices chosen
-    /// (`selectedChoice`), never outside one.
+    /// (`selectedChoice`), or, of an input that selects several, while
+    /// its own flag is set; never outside one.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::Choice);
@@ -208,11 +220,20 @@ pub mod choice {
             Some(source) => Wire::from(source),
             None => Wire::absent(),
         };
+        // A choice of an input that selects several holds its own flag.
+        let multiple = ctx
+            .parent_record()
+            .is_some_and(super::choice_input::selects_multiple);
         let chosen = ctx.ancestor_prop(
             |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
             "selectedChoice",
         );
+        let mut flag = Wire::constant(0.0);
         let selected = match (chosen, ctx.place_among(Role::Choice)) {
+            (Some(Some(_)), Some(_)) if multiple => {
+                flag = Wire::param(param::SELECTED, 0.0);
+                Wire::own(Props::PORTS.selectedFlag)
+            }
             (Some(Some(chosen)), Some(k)) => {
                 let chosen = wiring.hidden(chosen);
                 let place = wiring.hidden(Source::constant(k as f64));
@@ -232,6 +253,7 @@ pub mod choice {
             credit: credit.into(),
             text,
             selected,
+            selectedFlag: flag,
         });
         Ok(wiring)
     }

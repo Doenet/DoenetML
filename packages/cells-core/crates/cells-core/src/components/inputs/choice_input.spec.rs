@@ -4,6 +4,9 @@
 
 use crate::spec;
 
+/// The missing value (ADR 0046).
+const M: f64 = crate::program::MISSING;
+
 spec! {
     choice_input;
 
@@ -79,8 +82,55 @@ spec! {
         expect { "ci.selectedChoice" = 2, "ci.selectedValue" = "b" }
     }
 
-    case "selectMultiple is refused" {
-        doenet r#"<choiceInput name="ci" selectMultiple><label>c</label><choice>a</choice><choice>b</choice></choiceInput>"#;
+    case "a bare reference is the text of its choice" {
+        doenet r#"<choiceInput name="ci" selectedIndex="2"><label>c</label><choice>cat</choice><choice>dog</choice></choiceInput>
+                  <text name="t" extend="$ci"/><text name="u">$ci</text><boolean name="b">$ci = dog</boolean>"#;
+        expect { "t.value" = "dog", "u.value" = "dog", "b.value" = 1 }
+        request { "ci.selectedIndex" = 1 }
+        expect { "t.value" = "cat", "b.value" = 0 }
+    }
+
+    case "one chosen: the lists of what is chosen have one live entry" {
+        doenet r#"<choiceInput name="ci"><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
+        expect { "ci.numSelectedIndices" = 0, "ci.selectMultiple" = 0, "ci.selectedPlaces" = 0,
+                 "ci.selectedIndices" = [M, M, M] }
+        request { "ci.selectedIndex" = 3 }
+        expect { "ci.numSelectedIndices" = 1, "ci.selectedPlaces" = 4,
+                 "ci.selectedIndices" = [3.0, M, M], "ci.selectedValue" = "c" }
+    }
+
+    case "selectMultiple: each choice holds whether it is chosen" {
+        doenet r#"<choiceInput name="ci" selectMultiple><label>c</label><choice name="a">cat</choice><choice name="b">dog</choice><choice name="c">monkey</choice></choiceInput>"#;
+        expect { "ci.selectMultiple" = 1, "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M,
+                 "ci.selectedValue" = "", "ci.selectedIndices" = [M, M, M] }
+        act("ci", "updateSelectedIndices", [3, 1])
+        expect { "ci.numSelectedIndices" = 2, "ci.selectedIndices" = [1.0, 3.0, M],
+                 "ci.selectedIndex" = 1, "ci.selectedValue" = "cat", "ci.selectedChoice" = 1,
+                 "ci.selectedPlaces" = 5, "a.selected" = 1, "b.selected" = 0,
+                 "c.selected" = 1, "ci.valueChanged" = 1 }
+        act("ci", "updateSelectedIndices", [3, 7])
+        expect { "ci.numSelectedIndices" = 1, "ci.selectedIndices" = [3.0, M, M],
+                 "ci.selectedValue" = "monkey", "a.selected" = 0 }
+        act("ci", "updateSelectedIndices", [])
+        expect { "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M, "ci.selectedValue" = "" }
+    }
+
+    case "selectMultiple shuffled: the places chosen are as shown" {
+        doenet r#"<choiceInput name="ci" selectMultiple shuffleOrder><label>c</label><choice name="a">cat</choice><choice name="b">dog</choice><choice name="c">monkey</choice></choiceInput><p name="v">$ci</p>"#;
+        act("ci", "updateSelectedIndices", [2])
+        expect { "ci.numSelectedIndices" = 1, "ci.selectedIndices" = [2.0, M, M] }
+    }
+
+    case "the selection action of an input that selects one" {
+        doenet r#"<choiceInput name="ci"><label>c</label><choice>cat</choice><choice>dog</choice></choiceInput>"#;
+        act("ci", "updateSelectedIndices", [2])
+        expect { "ci.selectedIndex" = 2, "ci.selectedValue" = "dog", "ci.valueChanged" = 1 }
+        act("ci", "updateSelectedIndices", [])
+        expect { "ci.selectedIndex" = M }
+    }
+
+    case "selectMultiple with a selectedIndex is refused" {
+        doenet r#"<choiceInput name="ci" selectMultiple selectedIndex="1"><label>c</label><choice>a</choice><choice>b</choice></choiceInput>"#;
         diagnostics["cells-unsupported"]
     }
 }

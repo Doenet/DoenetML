@@ -1016,6 +1016,10 @@ pub struct ListProp {
     /// entry after the named sequences, 1 past the live length, ADR 0086),
     /// a path (`$int[3]`) names no entry past it, and its text stops at it.
     pub live: Option<&'static str>,
+    /// Named sequences a renderer does not read, though it reads the
+    /// rest of a rendered list: a choice input's `selectedValues`, which
+    /// only a reference reads.
+    pub quiet: &'static [&'static str],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer

@@ -98,11 +98,11 @@ impl Document {
     /// the answer's credit. None when no response of the answer reads
     /// the input.
     pub fn answer_input_credit(&self, answer: CompIdx, input: CompIdx) -> Option<CellIdx> {
-        let live = self.comp_cells(input)[self.component_type(input).response()?.prop()];
+        self.component_type(input).response()?;
         self.response_components(answer).into_iter().find_map(|r| {
             let ty = self.component_type(r);
             let cells = self.comp_cells(r);
-            (cells[ty.def().submit?.response] == live)
+            self.is_response_cell(input, cells[ty.def().submit?.response])
                 .then(|| ty.prop_index("creditAchieved").map(|k| cells[k]))
                 .flatten()
         })
@@ -119,16 +119,23 @@ impl Document {
             .collect()
     }
 
+    /// Whether `cell` is what an answer reads of input `c`: its response
+    /// prop's cell, or a choice input's `selectedPlaces`, what an answer
+    /// reads of one that selects several (ADR 0077, amended).
+    fn is_response_cell(&self, c: CompIdx, cell: CellIdx) -> bool {
+        let ty = self.component_type(c);
+        let cells = self.comp_cells(c);
+        ty.response().is_some_and(|r| cells[r.prop()] == cell)
+            || (ty == crate::components::ComponentType::ChoiceInput
+                && cells[crate::components::inputs::choice_input::SELECTED_PLACES] == cell)
+    }
+
     /// What an answer records at submit, one entry per response: its
     /// submitted cell and the input it reads, none for a value it
     /// records (ADR 0098). Its own response is left out when it reads no
     /// input (a blank `response=`).
     pub fn answer_recorded(&self, answer: CompIdx) -> Vec<(CellIdx, Option<CompIdx>)> {
-        let reads = |c: CompIdx, cell: CellIdx| {
-            self.component_type(c)
-                .response()
-                .is_some_and(|r| self.comp_cells(c)[r.prop()] == cell)
-        };
+        let reads = |c: CompIdx, cell: CellIdx| self.is_response_cell(c, cell);
         let own = self.component_type(answer).def().submit.is_some();
         self.answer_responses(answer)
             .into_iter()

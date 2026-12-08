@@ -519,6 +519,44 @@ impl<'a> Planning<'a> {
             .parsed
             .record_ref(t, ci)
             .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
+        let multiple = self
+            .parsed
+            .record_ref(t, ci)
+            .is_some_and(choice_input::selects_multiple);
+        if multiple {
+            // `matchPartial` its own, or the answer's (the current core's
+            // `fallBackToParentStateVariable`).
+            let partial = self
+                .parsed
+                .record_ref(t, ci)
+                .is_some_and(choice_input::matches_partial)
+                | self.rd.attr_on(el, "matchPartial");
+            // `choiceOrder`, its first sequence, after its table's props.
+            let first = self.rd.owned_row(t, e, ci).component_type.prop_defs().len();
+            let credit =
+                Self::multiple_choice_credit(&mut wiring, ci, first, &choices, shuffled, partial);
+            let props = self.answer_props(
+                t,
+                e,
+                el,
+                &mut wiring,
+                Formed {
+                    response: Source::alias(Arg::Elem(
+                        ci,
+                        choice_input::Props::PORTS.selectedPlaces,
+                    )),
+                    correct: Source::absent(),
+                    submitted: Source::given(0.0),
+                    credit,
+                    weight,
+                    kind: Kind::Choice,
+                },
+                true,
+            )?;
+            wiring.set_public_sources(props);
+            self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+            return Ok(());
+        }
         let submitted = if shuffled {
             let first = self.rd.owned_row(t, e, ci).component_type.prop_defs().len();
             let mut order = vec![Arg::Own(ports.submitted)];
@@ -562,6 +600,81 @@ impl<'a> Planning<'a> {
         wiring.set_public_sources(props);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
+    }
+
+    /// The credit a `selectMultiple` choice input's submitted places earn
+    /// (`submitted`, the sum of `2^(k-1)` over each place `k` chosen, as
+    /// shown), by the current core's `ChoiceInput.js`: a choice is correct
+    /// when its credit is 1; with `partial` the correct ones chosen over
+    /// those chosen and the correct ones not chosen (1 when there are
+    /// none), else 1 when the chosen are exactly the correct ones. Nothing
+    /// until submitted. `first` is the position of the input's
+    /// `choiceOrder`.
+    fn multiple_choice_credit(
+        wiring: &mut ElemWiring,
+        ci: ElemId,
+        first: usize,
+        choices: &[ElemId],
+        shuffled: bool,
+        partial: bool,
+    ) -> Source {
+        let ports = answer::Props::PORTS;
+        let n = choices.len();
+        let mut bits = Vec::with_capacity(n);
+        let mut correct = Vec::with_capacity(n);
+        let mut both = Vec::with_capacity(n);
+        for j in 0..n {
+            // Whether place `j + 1` was chosen: that bit of the submitted.
+            let shifted = wiring.hidden(Source::op(
+                OpSpec::Div,
+                vec![Arg::Own(ports.submitted), Arg::Const(2f64.powi(j as i32))],
+            ));
+            let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![shifted]));
+            let bit = wiring.hidden(Source::computed_k(OpSpec::Mod, whole, 2.0));
+            // The credit of the choice shown there.
+            let credit = if shuffled {
+                let mut args = vec![Arg::Elem(ci, Port::table(first + j))];
+                args.extend(
+                    choices
+                        .iter()
+                        .map(|&c| Arg::Elem(c, choice::Props::PORTS.credit)),
+                );
+                wiring.hidden(Source::op(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args))
+            } else {
+                wiring.hidden(Source::alias(Arg::Elem(
+                    choices[j],
+                    choice::Props::PORTS.credit,
+                )))
+            };
+            let right = wiring.hidden(Source::computed_k(OpSpec::Eq, credit, 1.0));
+            both.push(wiring.hidden(Source::computed(OpSpec::Mul, vec![bit, right])));
+            bits.push(bit);
+            correct.push(right);
+        }
+        let sum = |wiring: &mut ElemWiring, ports: Vec<Port>| {
+            wiring.hidden(Source::vector(
+                VecOp::Reduce {
+                    op: crate::program::Reduction::Sum,
+                    n: byte(n),
+                },
+                ports,
+            ))
+        };
+        let chosen = sum(wiring, bits);
+        let right = sum(wiring, correct);
+        let right_chosen = sum(wiring, both);
+        // Chosen or correct: right chosen, wrong chosen, right not chosen.
+        let all = wiring.hidden(Source::computed(OpSpec::Add, vec![chosen, right]));
+        let earned = if partial {
+            let counted = wiring.hidden(Source::computed(OpSpec::Sub, vec![all, right_chosen]));
+            let ratio = wiring.hidden(Source::computed(OpSpec::Div, vec![right_chosen, counted]));
+            wiring.hidden(Source::computed_k(OpSpec::NanTo, ratio, 1.0))
+        } else {
+            let twice = wiring.hidden(Source::computed_k(OpSpec::Mul, right_chosen, 2.0));
+            let wrong = wiring.hidden(Source::computed(OpSpec::Sub, vec![all, twice]));
+            wiring.hidden(Source::computed_k(OpSpec::Eq, wrong, 0.0))
+        };
+        Source::computed(OpSpec::Mul, vec![earned, ports.responseHasBeenSubmitted])
     }
 
     /// `<answer type="text">`: a `<textInput>` child's value is the

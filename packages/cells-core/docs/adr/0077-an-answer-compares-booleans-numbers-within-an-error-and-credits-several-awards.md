@@ -128,3 +128,63 @@ current core's `evaluateLogic` (an `or`, the most, was already the
 `Max`). Left: an award `credit` that is not a number (an error, as every
 invalid attribute value), a `<math>` inside a `<when>`, and a
 `<choiceInput forAnswer>`.
+
+2026-12-08 (sweep 6, the user's decisions), from "Left":
+`<choiceInput selectMultiple>`, and a bare reference to a choice input
+is the text of its choice.
+
+- **Several chosen.** With `selectMultiple` (its own, or for the input
+  an answer makes of its `<choice>`s the answer's), each `<choice>`
+  holds an essential flag, `selectedFlag` (`written_by_action`; 0 for a
+  choice of an input that selects one), and `selected` is it. The
+  input's action `updateSelectedIndices` (arguments: the places chosen,
+  as shown) requests each choice child's flag
+  (`ActionView::request_of`) and marks the input changed; of an input
+  that selects one it requests `selectedIndex` (the first place, 0 for
+  none). The bridge's `updateSelectedIndices` calls the action (an
+  `act` effect with arguments, `act_with` in the wasm API) for an input
+  that selects several, and the contract sends `selectMultiple` and
+  the chosen places.
+- **What is chosen.** `selectedIndices` and `selectedValues` are two
+  more named sequences of the choice input (after `choiceOrder`, ADR
+  0053; `sequence: [..]` names several), one cell a choice: a capped
+  list (ADR 0041 decision 2) of the chosen places as shown, in display
+  order (increasing, after any shuffle), and their texts, the first
+  `numSelectedIndices` live (alternate name `numValues`) and the rest
+  missing. `selectedIndex` and `selectedValue` are the first. Without
+  `selectMultiple` the lists hold the one `selectedIndex` names.
+  `selectedValues` is a quiet sequence (`ListProp::quiet`): no renderer
+  reads it, so a pruned load keeps it only where a reference does.
+  `selectMultiple` (0/1) and `selectedPlaces` (the places chosen as
+  one number, the sum of `2^(k-1)` over each place `k`) are props;
+  `selectMultiple` with `selectedIndex` is refused.
+- **Credit.** An answer of an input that selects several records
+  `selectedPlaces` (`Document::answer_recorded` reads it as the
+  input's response). Each place's choice is right when its credit is 1
+  (credit is held from 0 to 1, so a credit above 1 is right). With
+  `matchPartial` (the input's or the answer's) the credit is those
+  chosen and right over those chosen and right, chosen and wrong, and
+  right and not chosen (1 when that is 0 over 0); without it, 1 only
+  when the chosen ones are exactly the right ones, as the current
+  core's `ChoiceInput` grades.
+- **A bare `$ci`** reads as a text (`reads_as: Text`), its default prop
+  `selectedValue`: in a text, a `<text>`, a condition (`$ci = dog`), an
+  attribute (`labelPosition="$ci"`) and an answer, a reference is the
+  chosen choice's text. A reference's alias of its referent's prop goes
+  default prop to default prop (`ComponentType::value_alias`), so a
+  text's `value` is a choice input's `selectedValue`.
+  `$ci.selectedIndex` is the index as before.
+- **Deviations, questions for the user.** The current core keeps the
+  places as the action sent them (`[2, 1]` stays `[2, 1]`), and its
+  answer tests expect that order back; here they are in display order,
+  as the user decided, so those tests fail at that step. Keeping the
+  action's order would need a rank in each choice's flag (0 for
+  unchosen) sorted by. With `selectMultiple`, a bare `$ci` is the first
+  chosen text, where the current core's is all of them; a choice of
+  math reads as its text, where the current core's is a math. A
+  `$ci.selectedValues` in a text shows its first entry (a named
+  sequence's reference, as `choiceOrder`'s). Left: `<answer
+  selectMultiple>` over an explicit `<choiceInput>` (the answer's
+  attribute is read only for the input it makes), `bindValueTo`,
+  `preselectChoice`, and a copy of an input that selects several
+  (whose choices are its referent's: missing).
