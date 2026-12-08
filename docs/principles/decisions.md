@@ -4786,3 +4786,7 @@ should offer, so none of this could be audited.
 Issues: #2838 (the core's resolution in the language server, measured first), #2839 (an answer's
 response fields), #2840 (help for every chain, a module copy's tag), #2841 (a conformance test),
 #2842 (typing). Tracking: #2836. Related: #2786, #1555.
+
+**Decided December 2026:** a list has no property giving its item type. The type is literal and
+fixed at load (TYPE-5, D83), so no DoenetML acts on it; help on a list names it instead, written
+or inferred (EDIT-3, #2840).

@@ -48,10 +48,15 @@ module-attribute allowlist (#1154) and alias tables; it doesn't read the load-ti
   property (its type and description), or the field (the input it comes from).
 - On a name that resolves to nothing, help gives the reason the diagnostic gives.
 - "Not supported" is never the answer for valid DoenetML.
+- On a list (a list tag, `<sort>`, `<shuffle>`, `<collect>`, a `<repeat>`'s items), help names
+  its item type, written or inferred: "a list of points". There is no property for it: the type
+  is literal and fixed at load (TYPE-5, D83), so it isn't a value DoenetML reads (decided
+  December 2026).
 
 Known violations: a chain of more than two parts the resolver can't walk, such as one through a
 property whose value has members (`$a.submittedResponses.x`), says "Help for multi-part
-references like $a.b.c is not yet supported" (#2840, #2839).
+references like $a.b.c is not yet supported" (#2840, #2839); help on a list doesn't name its
+item type (#2840).
 
 ### EDIT-4: help on something with members lists them (Tier 2)
 
