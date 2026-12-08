@@ -1192,6 +1192,12 @@ impl Engine {
         )
     }
 
+    /// Whether `h` is the blank expression itself, not one holding a blank
+    /// part (D88 item 8).
+    pub fn is_wholly_blank(&self, h: Handle) -> bool {
+        matches!(&self.exprs[h.index()], Expr::Blank)
+    }
+
     /// Whether `a` stands in relation `rel` to `b` (D89).
     pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel) -> bool {
         super::compare::set_relation(

@@ -514,7 +514,7 @@ struct Operand {
     numeric: Option<Source>,
 }
 
-impl CondParser<'_> {
+impl<'t> CondParser<'t> {
     /// What reference `p` reads, where the templates tell, and its node.
     fn kind_of(&self, p: RefId) -> Option<RefKind> {
         self.kinds.iter().find(|k| k.p == p).copied()
@@ -748,6 +748,12 @@ impl CondParser<'_> {
             _ => None,
         };
         let Some((rel, width)) = rel else {
+            // `isblank(v)`: whether `v` is wholly blank (D88 items 5, 8),
+            // never blank itself.
+            if let Some(inner) = self.is_blank_call(&a) {
+                let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
+                return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
+            }
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (D47 decision 4, D68).
             if let Some(mix) = self.not_boolean(&a) {
@@ -950,6 +956,22 @@ impl CondParser<'_> {
         post: Post,
     ) -> Port {
         cp.sym_operand(wiring, render_tokens(&self.toks[a.span.clone()]), post)
+    }
+
+    /// The argument of an operand that is one call `isblank(...)`.
+    fn is_blank_call(&self, a: &Operand) -> Option<&'t [Token]> {
+        let toks: &'t [Token] = self.toks;
+        let span = a.span.clone();
+        match &toks[span.clone()] {
+            [Token::Ident(w), Token::LParen, .., Token::RParen]
+                if w.eq_ignore_ascii_case("isblank")
+                    && self.matching(span.start + 1).ok() == Some(span.end - 1)
+                    && span.end - span.start > 3 =>
+            {
+                Some(&toks[span.start + 2..span.end - 1])
+            }
+            _ => None,
+        }
     }
 
     fn matching(&self, open: usize) -> Result<usize> {

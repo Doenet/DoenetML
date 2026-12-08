@@ -12,3 +12,4 @@ equal joined texts compare equal: cells 20 · essential 2 · constant 16 · inst
 a text never compares as a number: cells 11 · essential 2 · constant 9 · instrs 0 · components 3
 logic over a blank is two-valued (D88): cells 32 · essential 2 · constant 21 · instrs 9 · components 11
 set relations (D89): cells 29 · essential 2 · constant 23 · instrs 4 · components 13
+isblank (D88): cells 22 · essential 2 · constant 14 · instrs 6 · components 10

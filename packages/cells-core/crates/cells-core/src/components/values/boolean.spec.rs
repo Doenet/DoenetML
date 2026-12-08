@@ -196,4 +196,18 @@ spec! {
             "blank.value" = 0, "notblank.value" = 1,
         }
     }
+
+    // D88 items 5 and 8: `isblank()` is true for a value that is wholly
+    // blank, false for one holding a blank part, and never blank itself.
+    case "isblank (D88)" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <list type="number" name="l">1 2</list>
+                  <boolean name="b">isblank($mi)</boolean>
+                  <boolean name="n">isblank(2)</boolean>
+                  <boolean name="past">isblank($l[5])</boolean>
+                  <boolean name="not">not isblank($mi)</boolean>"#;
+        expect { "b.value" = 1, "n.value" = 0, "past.value" = 1, "not.value" = 0 }
+        request { "mi.expr" = "x+" }
+        expect { "b.value" = 0, "not.value" = 1 }
+    }
 }
