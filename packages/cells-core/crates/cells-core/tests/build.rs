@@ -239,7 +239,7 @@ fn error_cases() {
     );
     assert_eq!(
         code(r#"<point name="p"/><number extend="$p"/>"#),
-        "cells-extend-type-mismatch"
+        "doenet-e0065"
     );
     assert_eq!(warning(r#"<point name="p"/>$p.x.y"#), "cells-path-too-deep");
     // A bare reference to a composite is refused; to a container it is a

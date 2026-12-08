@@ -502,9 +502,9 @@ Each step leaves the tests passing.
    point of vector arithmetic and the drag tests rely on, so a math
    held as one cell needs the entry instruction, tuple leaves inside
    math and an inverse through a tuple first (about twenty tests fail
-   with `settled_type` returning a math, 2026-11-30). Also open: a text
-   parsed as a number and a number shown as a text over an extend (no
-   value type has a `text` prop to read); a math of three entries as a
+   with `settled_type` returning a math, 2026-11-30). Also open, then: a
+   text parsed as a number and a number shown as a text over an extend
+   (both done since, ADR 0064 §3, 2026-12-08); a math of three entries as a
    point (`doenet-i0053`) is done by the math entries plan. Found on the way and fixed (2026-11-30): a
    `$ref` child of several cells (`<p>$P.coords</p>`) showed only the
    first; one that is its referent's own value now shows as the referent

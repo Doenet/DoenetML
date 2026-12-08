@@ -223,9 +223,19 @@ impl Error {
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
             UncopyableType(_) => "cells-uncopyable-type",
-            ExtendTypeMismatch { .. } | ExtendNotA { .. } => "cells-extend-type-mismatch",
-            // The principles' e0062, not in this branch's registry yet.
-            InputFromValue { .. } => "cells-input-from-value",
+            // A container made into another tag (`type-change-from-container`),
+            // else two types no chain relates (`type-change-unrelated`): ADR
+            // 0064 §3 and §5.
+            ExtendTypeMismatch { referent_type, .. } | ExtendNotA { referent_type, .. }
+                if crate::components::ComponentType::from_tag(referent_type)
+                    .and_then(|t| t.typing())
+                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content) =>
+            {
+                "doenet-e0063"
+            }
+            ExtendTypeMismatch { .. } | ExtendNotA { .. } => "doenet-e0065",
+            // The principles' code (`type-change-input-from-value`).
+            InputFromValue { .. } => "doenet-e0062",
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",

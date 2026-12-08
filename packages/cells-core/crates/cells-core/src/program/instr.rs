@@ -280,6 +280,11 @@ pub enum SymKind {
         /// How many items it keeps; `u32::MAX` for no limit.
         max: u32,
     },
+    /// A line's equation from its two points, inputs 0 to 3 (`x1`, `y1`,
+    /// `x2`, `y2`), in the variables the math cells inputs 4 and 5 hold
+    /// (D69): `0 = a x + b y + c`, as the current core writes it, the
+    /// blank where the points are not two. One-way.
+    LineEquation,
     // A text answer (ADR 0067).
     /// 1 when the texts of inputs 0 and 1 (string ids) are equal as the
     /// current core compares an answer's texts, else 0: each trimmed and
@@ -879,6 +884,7 @@ impl SymKind {
                 | SymKind::Entry
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
+                | SymKind::LineEquation
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
@@ -1015,6 +1021,7 @@ impl OpSpec {
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. },
             ) => 1,
+            OpSpec::Sym(SymKind::LineEquation) => 6,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
             OpSpec::Sym(
                 SymKind::Sample | SymKind::ClampFunction | SymKind::WrapFunctionPeriodic,
@@ -1434,6 +1441,7 @@ mod arity {
                     SymKind::TextAsMath => 57,
                     SymKind::ListOf { .. } => 58,
                     SymKind::ListAtMost { .. } => 59,
+                    SymKind::LineEquation => 60,
                     // 60 and 61 would be vector tags 88 and 89.
                     SymKind::PiecewiseCases => 62,
                     SymKind::LettersLowercase => 63,

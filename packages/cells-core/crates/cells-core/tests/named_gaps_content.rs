@@ -143,8 +143,5 @@ fn an_extend_of_a_boxed_entry_of_a_repeat_loads() {
         .iter()
         .map(|d| d.code.to_string())
         .collect();
-    assert!(
-        found.iter().any(|c| c == "cells-extend-type-mismatch"),
-        "{found:?}"
-    );
+    assert!(found.iter().any(|c| c == "doenet-e0065"), "{found:?}");
 }

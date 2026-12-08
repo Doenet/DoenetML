@@ -263,10 +263,23 @@ its own, one per principle code, so the switch is a rename
    (`<mathInput extend="$m"/>`) is refused, `cells-input-from-value`
    (`e0062`), suggesting `bindValueTo` and `prefill`
    (`ComponentType::input_from_value`; `extends_as` no longer relates an
-   input to a value it would hold). Open: the rest of §3's table in
-   `ComponentType::conversion`, replacing
-   `extends_as` and `extend_reads`, with the text parse and show
-   instructions, and §5's codes.
+   input to a value it would hold).
+   **Done** (2026-12-08). The table is ADR 0076's relations (`fit`,
+   `extend_as`; `extends_as` and `extend_reads` are gone), each row
+   built: math, number and text among each other (a text parsed by
+   `SymKind::TextAsNumber`/`TextAsMath`); a text from a math, a number or
+   a boolean, the value shown (a boolean as the word), planned as a
+   `<text>` with the value written in it; points, vectors and maths, entry
+   to entry; an input as its value; an angle as its measure, and made
+   from a math, a number or a text (D69 decision 3), planned as an
+   `<angle>` with the value written in it; a line as its equation, the
+   prop `equation` (`SymKind::LineEquation`, `0 = a x + b y + c` as the
+   current core writes it), and nothing further (D69 decision 1), the
+   refusal naming `$line.equation`. §5's codes are the principles':
+   `doenet-e0065` (an unrelated pair), `e0062` (an input from a value),
+   `e0063` (a container), `w0203` (a boolean or number mix in content),
+   `w0204` (a text ordered against a number). Test:
+   `adr_0064_the_conversion_table`.
 4. Done (2026-12-01, ADR 0076 step 8, `docs/math-entries-plan.md`): §1
    and §2: `<math>` is always `Math`, values with entries, the entry
    instruction, tuple leaves inside math, and indexes.

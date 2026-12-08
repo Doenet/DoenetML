@@ -77,7 +77,7 @@ pub enum Error {
     /// one of the element's type (ADR 0076 §3): which relation is missing,
     /// and the form that works (DIAG-3).
     #[error(
-        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, stands in as none, and converts to none{hint}"
+        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, and nothing it stands in as or converts to is one{hint}"
     )]
     ExtendNotA {
         /// The `extend` reference.

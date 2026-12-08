@@ -244,8 +244,9 @@ fn census() {
     // once it was submitted: 5 more per answer, all live, 55 in all. An
     // answer's `responded` (ADR 0098), whether what it last submitted is
     // not blank, which a cascade reads only of a hand-graded answer: 12
-    // more, all dead.
-    assert!(golden[0] <= 198 && golden[1] == 345, "{golden:?}");
+    // more, all dead. A line's equation (D69), which it stands in as for a
+    // math: `lines.doenet`'s two lines have 2 more, live.
+    assert!(golden[0] <= 198 && golden[1] == 347, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

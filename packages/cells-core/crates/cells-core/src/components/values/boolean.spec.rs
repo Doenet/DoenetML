@@ -21,7 +21,7 @@ spec! {
         // A type mix (D47 decision 4): missing, with a warning that says to
         // write `true` or `false`.
         doenet r#"<boolean name="one">1</boolean><boolean name="ten">10</boolean>"#;
-        diagnostics["cells-type-mix", "cells-type-mix"]
+        diagnostics["doenet-w0203", "doenet-w0203"]
         expect { "one.value" = crate::program::MISSING, "ten.value" = crate::program::MISSING }
     }
 

@@ -239,7 +239,7 @@ impl Arenas {
     /// A type mix at `node` (D47, D68; ADR 0064, decision 4): warned where
     /// it is written, and planned as the missing value in its place.
     pub(in crate::compile) fn type_mix(&mut self, node: NodeId, message: &str) -> Source {
-        self.warn(node, "cells-type-mix", message);
+        self.warn(node, "doenet-w0203", message);
         Source::constant(crate::program::MISSING)
     }
 
@@ -247,7 +247,7 @@ impl Arenas {
     /// math text, read as the missing value wherever it stands.
     pub(in crate::compile) fn mix_ref(&mut self, p: RefId, message: &str) -> RefId {
         let node = self.refs[p.index()].node;
-        self.warn(node, "cells-type-mix", message);
+        self.warn(node, "doenet-w0203", message);
         self.push_ref(RefPlan {
             hops: 0,
             steps: vec![Step::Nothing],

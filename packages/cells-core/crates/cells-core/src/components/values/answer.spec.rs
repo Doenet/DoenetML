@@ -544,7 +544,7 @@ spec! {
                   <number name="n">$a.response + 1</number>
                   <boolean name="b">$a.response > 3</boolean>"#;
         expect { "n.value" = crate::program::MISSING, "b.value" = crate::program::MISSING }
-        diagnostics["cells-type-mix-order"]
+        diagnostics["doenet-w0204"]
     }
 
     case "refused: a type it does not have" {

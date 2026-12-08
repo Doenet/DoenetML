@@ -389,11 +389,19 @@ impl Record {
     /// (`List`) or as a value (`Value`) reads one: an extend of a prop
     /// read as the children (ADR 0073). None for a type that reads them
     /// otherwise.
-    pub(crate) fn given_child_reference(mut self, p: RefId, kind: ChildrenKind) -> Option<Record> {
+    pub(crate) fn given_child_reference(
+        mut self,
+        p: RefId,
+        node: NodeId,
+        kind: ChildrenKind,
+    ) -> Option<Record> {
         if !matches!(self.children.content, Content::Absent) {
             return Some(self);
         }
         self.children.content = match kind {
+            // Math read from source nodes (an `<angle>`'s measure, D69):
+            // the `$x` the extend wrote, as if written in it.
+            ChildrenKind::Math if node != NodeId::NONE => Content::Math(Box::new([node])),
             ChildrenKind::List => Content::List(vec![ListPiece::Reference(p)]),
             ChildrenKind::Value => Content::Value(ValueChildren {
                 nodes: Box::new([]),

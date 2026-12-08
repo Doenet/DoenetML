@@ -208,7 +208,7 @@ impl<'a> Planning<'a> {
                     "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
                     d.macro_display(m)
                 );
-                self.ar.warn(m, "cells-type-mix-order", &message);
+                self.ar.warn(m, "doenet-w0204", &message);
                 let missing = Source::constant(crate::program::MISSING);
                 return Ok(Some(wiring.hidden(missing)));
             }
@@ -727,7 +727,7 @@ impl CondParser<'_> {
                     "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
                     self.dast.macro_display(m)
                 );
-                cp.ar.warn(m, "cells-type-mix-order", &message);
+                cp.ar.warn(m, "doenet-w0204", &message);
                 return Ok(wiring.hidden(Source::constant(crate::program::MISSING)));
             }
             return Err(self.text_refused(m));

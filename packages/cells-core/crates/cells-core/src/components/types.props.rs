@@ -532,6 +532,8 @@ impl ComponentType {
             BestFitLine => &[("points", ListOf(Point))],
             Line | EquilibriumLine => &[
                 ("basedOnDirection", Is(Boolean)),
+                // Its equation (D69).
+                ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
             ],

@@ -126,11 +126,7 @@ fn interned_ids_survive_a_rebuild() {
 fn text_never_compares_as_a_number() {
     // Ordered, it can never hold (D58): missing, with a warning.
     let doc = load(r#"<textInput name="ti"/><boolean name="b">$ti < 3</boolean>"#).unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-type-mix-order")
-    );
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0204"));
     assert!(cells_core::program::is_missing(
         doc.value("b", "value").unwrap()
     ));
