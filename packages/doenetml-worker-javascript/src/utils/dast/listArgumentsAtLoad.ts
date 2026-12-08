@@ -148,7 +148,7 @@ export function spreadListArgumentsAtLoad({
      * alone to a point, a vector or a math (`$$f($P)`), whether its entries
      * can be named (`argumentNamesEntries`: `$P.x`, `$P[1]`), and the
      * property listing them, if it has one (`argumentListProperty`: `xs` of
-     * a point, `list` of a math), so that a message about an argument count
+     * a point or a vector, `list` of a math), so that a message about an argument count
      * the function doesn't take can suggest them (`$$f($P.x, $P.y)`,
      * `$$f($P.xs)`, `Evaluate.js`). A property (`$P.coords`) names no
      * component, and `$P.coords.x` names nothing, so it is not marked.
@@ -186,13 +186,14 @@ export function spreadListArgumentsAtLoad({
         if (!isOfType("point") && !isOfType("vector") && !isOfType("math")) {
             return;
         }
-        // (a vector has no such property: `$v.xs` names nothing, and
+        // (a vector's is `xs`, its displacement's entries, D65 item 10:
         // `$v.displacement` is one value)
-        const property = isOfType("point")
-            ? "xs"
-            : type === "math"
-              ? "list"
-              : undefined;
+        const property =
+            isOfType("point") || isOfType("vector")
+                ? "xs"
+                : type === "math"
+                  ? "list"
+                  : undefined;
         evaluate.doenetAttributes = {
             ...evaluate.doenetAttributes,
             argumentNamesEntries: true,
