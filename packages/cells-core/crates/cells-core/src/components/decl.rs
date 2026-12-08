@@ -1232,6 +1232,10 @@ pub struct Flags {
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, D85): an `<updateValue>`.
     pub warns_when_dropped: bool,
+    /// An element among the children it reads as a value is built, a
+    /// component of it, and shows in its value as it shows in text, joined
+    /// with the rest (ADR 0053, amended for `<text>`).
+    pub joins_elements: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
@@ -1338,6 +1342,13 @@ pub enum Collection {
     /// The steps of a type with a [`StepGate`], in document order (ADR
     /// 0062).
     Steps,
+    /// The numbered equations of the document up to and including the
+    /// element, in document order, through every container, repeat and
+    /// choice (ADR 0044, amended): a `<men>`, and an `<mrow>` its own
+    /// `number` or its display's numbers. Its number counts them, as a
+    /// section's counts its siblings; one that is not numbered takes no
+    /// number.
+    Equations,
 }
 
 /// An operator over a collection's ports.

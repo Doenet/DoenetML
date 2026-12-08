@@ -241,7 +241,9 @@ impl<'c> Builder<'c> {
     }
 
     /// Where the interface name with name-table id `id` of choice `cid`
-    /// lands from `cur`.
+    /// lands from `cur`. From the missing value (a choice that is a box,
+    /// read as undefined, ADR 0027) it is the missing value: a boxed
+    /// choice has no interface to look the name up in.
     pub(in crate::build) fn resolve_iface(
         &self,
         cid: ChoiceId,
@@ -250,23 +252,20 @@ impl<'c> Builder<'c> {
     ) -> (Resolved, ScopeId) {
         let def = &self.compiled.plans.choices[cid.index()];
         let u = def.used_at[id];
-        let elems = &def.iface[&def.used[u.index()]].1;
-        let in_branch = |inst: &ChoiceInst, j: usize| {
-            let s = inst.scopes[j];
-            (
-                Resolved::Comp(self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()]),
-                s,
-            )
-        };
         match cur {
             Resolved::Iter(c, s) => {
+                let elems = &def.iface[&def.used[u.index()]].1;
                 let inst = &self.choice_insts[self.comp_choice[&c]];
                 let j = inst
                     .scopes
                     .iter()
                     .position(|&x| x == s)
                     .expect("a pick of this select");
-                in_branch(inst, j)
+                let s = inst.scopes[j];
+                (
+                    Resolved::Comp(self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()]),
+                    s,
+                )
             }
             Resolved::Comp(c) => {
                 let inst = &self.choice_insts[self.comp_choice[&c]];

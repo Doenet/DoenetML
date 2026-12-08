@@ -68,4 +68,27 @@ spec! {
         request { "r[2].p.y" = 4 }
         expect { "r[2].p.y" = 4, "r[1].p.y" = 1 }
     }
+
+    // `type="letters"` and `type="math"` read from, to and step as letters
+    // or math, the values counted when compiled (ADR 0074).
+    case "a sequence of letters, less what it excludes" {
+        doenet r#"<repeatForSequence type="letters" from="f" to="l" step="3" exclude="i" valueName="l" name="r"><text name="t">We have $l.</text></repeatForSequence>"#;
+        expect { "r.count" = 2, "r[1].t.value" = "We have f.", "r[2].t.value" = "We have l." }
+    }
+
+    case "a sequence of math steps symbolically" {
+        doenet r#"<repeatForSequence type="math" from="x" step="h" length="3" valueName="v" name="r"><text name="t">$v</text></repeatForSequence>"#;
+        expect { "r.count" = 3, "r[1].t.value" = "x", "r[2].t.value" = "h + x", "r[3].t.value" = "2 h + x" }
+    }
+
+    case "a sequence of letters or math whose parameter follows a value is refused" {
+        doenet r#"<text name="f">c</text><repeatForSequence type="letters" from="$f" to="e" name="r"/>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "type number, or one it does not allow, is numbers" {
+        doenet r#"<repeatForSequence type="number" to="2" valueName="v" name="r"><number name="m">$v</number></repeatForSequence>
+                  <repeatForSequence type="bogus" to="2" valueName="v" name="q"><number name="m">$v</number></repeatForSequence>"#;
+        expect { "r.count" = 2, "r[2].m.value" = 2, "q.count" = 2, "q[2].m.value" = 2 }
+    }
 }

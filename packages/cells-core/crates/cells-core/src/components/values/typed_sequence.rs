@@ -69,11 +69,13 @@ impl crate::components::ComponentType {
 
     /// The type an element laid out as this type is when its `type` is
     /// `kind` (ADR 0074): a structural sequence of letters is one whose
-    /// items are texts.
+    /// items are texts; a `<repeatForSequence>` of letters or math repeats
+    /// over values counted when compiled.
     pub(crate) fn typed(self, kind: SeqKind) -> crate::components::ComponentType {
         use crate::components::ComponentType as T;
         match (self, kind) {
             (T::StructuralSequence, SeqKind::Letters) => T::StructuralLetterSequence,
+            (T::RepeatForSequence, SeqKind::Letters | SeqKind::Math) => T::RepeatForTypedSequence,
             _ => self,
         }
     }

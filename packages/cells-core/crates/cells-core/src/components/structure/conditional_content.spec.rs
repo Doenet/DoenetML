@@ -261,4 +261,33 @@ spec! {
         request { "n.value" = 3 }
         expect { "cc.choice" = 1 }
     }
+
+    // A case's condition reading another choice's interface, which a
+    // reference outside reads too, built without a panic (factoring).
+    case "a condition reads another choice's interface read outside too" {
+        doenet r#"<mathInput name="resp"/><textInput name="t"/><text name="div">/</text>
+                  <conditionalContent name="cc1">
+                    <case condition="$t = q"><math name="respNoMinus">x</math><text name="op">a</text></case>
+                    <else><math name="respNoMinus" extend="$resp" /><text name="op">b</text></else>
+                  </conditionalContent>
+                  <conditionalContent name="cc2">
+                    <case condition="$cc1.op=$div"><math name="numerator">3</math></case>
+                    <else><math name="numerator">1</math></else></conditionalContent>
+                  <math name="m">$cc2.numerator</math>"#;
+        expect { "cc1.choice" = 2, "cc2.choice" = 2, "m.value" = 1 }
+        request { "t.value" = "q" }
+        expect { "cc1.choice" = 1, "cc2.choice" = 2, "m.value" = 1 }
+    }
+
+    // A reference through the interface of a choice that is a box reads
+    // as undefined (ADR 0027), as one to any box: no panic at the build.
+    case "a name through a boxed choice is the missing value" {
+        doenet r#"<textInput name="t"/><number name="one">1</number>
+                  <conditionalContent name="cc">
+                    <case condition="$t=$one"><math name="x">3</math></case>
+                    <else><math name="x">1</math></else>
+                  </conditionalContent>
+                  <math name="m">$cc.x</math>"#;
+        diagnostics["cells-unsupported"]
+    }
 }
