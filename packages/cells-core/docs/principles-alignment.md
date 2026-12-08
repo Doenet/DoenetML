@@ -1,8 +1,9 @@
 # Aligning the cells core with the DoenetML principles
 
-A review of the cells core (`packages/cells-core`, branch `cells` at
-`a3aec1b`) against `docs/principles/` on Doenet/DoenetML's branch
-`claude/wizardly-cray-9tas6j` at `7deb68b` (D1 to D85). The principles
+A review of the cells core (`packages/cells-core`, branch `cells`)
+against `docs/principles/` on Doenet/DoenetML's branch
+`claude/wizardly-cray-9tas6j`: at `7deb68b` (D1 to D85) for §2 to §4, and
+at `1bd0d9662` (D1 to D91) for §6, which reviews what changed since. The principles
 distill DoenetML's behavior into tiered rules: Tier 1 are author
 guarantees a new core must hold before it ships, Tier 2 consistency
 invariants it should hold, Tier 3 incidental behavior it may drop.
@@ -41,6 +42,11 @@ bare reference to a container as a copy of it (ADR 0093, REF-1 for `$p`
 and `$g`), `<list>` settled at load as a typed list, and a math as one
 entry (the list plan, steps 1 and 2; D46 part 1, D81). The type rows of
 §2 were probed again and are fixed (§2).
+
+§6 adds the principles from `7deb68b` to `1bd0d9662`: D86 to D91, DIAG-8,
+and the amendments to D65 (item 10), D76 (item 5) and D89. It was probed
+at `ade3cc06`. D88 reverses D70, so §2's row 12 and §3's D70 row now
+conform; §6 says which other rows it changes.
 
 ## 1. The short version
 
@@ -93,7 +99,7 @@ and a plain `<mathInput>` refuses one typed (D81 items 1 and 3).
 | 9 | `<math>1,2</math>`; `<number>1,000</number>`; `<mathInput prefill="1,2"/>` | `1, 2`; `NaN`; accepted | an error suggesting a `<list>`, or the number without the comma (D81.1); the input refuses the comma (`i0066`) | math text reading |
 | 10 | `<mathList>x+1, y, z</mathList>`; `<numberList>1, 2, 3</numberList>` | `x + 1, ＿, y, ＿, z`; `NaN, NaN, 3` | commas split (VAL-12) | ADR 0041 decision 9 (§4) |
 | 11 | `$l[0]`, `$l[5]` of `<numberList>1 2 3</numberList>` | `＿` with **no diagnostic**. **New** | an error at the reference (D75); ADR 0046 itself says a warning | the literal-index path reports nothing |
-| 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | `＿`, `＿`; a condition reading it is false (D70) | ADR 0046 follows D40; pinned by `val_5_missing_propagates_and_is_not_nan` |
+| 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | **Conforms since D88** (reverses D70): `false`, `true` | ADR 0046 follows D40, which D88.3 restores; pinned by `val_5_missing_propagates_and_is_not_nan` |
 | 13 | `<mathList><mathInput prefill="3"/> 4</mathList>`; `<sum><mathInput prefill="3"/> 4</sum>`; `<ref to="$s">go <mathInput/></ref>` | `3, 4`; `3 + 4`; accepted | `e0100` at the input (REF-1a, D46 part 2 item 1) | `<math>`, `<boolean>` and `<point>` already refuse one |
 
 Still open from the earlier review, probed again:
@@ -119,7 +125,7 @@ answer. "Departs" means a different answer.
 |---|---|
 | D68 | `<boolean extend="$t"/>` is refused (holds). The content form is silent (§2.4). Text from a boolean is refused (`<text extend="$b"/>`, `cells-extend-type-mismatch`) and wrong in content (§2.1) |
 | D69 | Holds where D69 wants `e0065`: a number from a line, an angle from a point. Refused where it allows: `<math extend="$line"/>` (its equation), `<number extend="$t"/>` (missing with `i0053` when not a number), `<angle extend="$t"/>` (D78.3). `<label extend="$m"/>` is refused with two errors that name a `<group>` |
-| D70 | **Departs** (§2.12) |
+| D70 | Reversed by D88: **holds** (§2.12, §6) |
 | D71 | **Departs** for values and objects (§2.8). For containers, `<p extend="$p"> there</p>` appends, and a section extend's `<title>` is a second title, which the bridge reads last-wins (REF-4a) |
 | D72 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as D72.2 says |
 | D73 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REF-1's gap. `<math extend="$cc"/>` is refused |
@@ -132,9 +138,9 @@ answer. "Departs" means a different answer.
 | D80 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` names nothing (`cells-unknown-prop`), and `$n.value[1]` is `cells-path-too-deep` (D80.2: `w0100`) |
 | D81 | **Departs** (§2.9). `<math>$l + 1</math>` is refused as `cells-bad-math` (D81.5 wants a blank with `w0203`), with a message that doesn't say it is a list. `<point>1, 2</point>` is refused (holds). `<evaluate input="$l">` is refused (arity) and `$$f($l)` is silent (§2.6) |
 | D82 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
-| D46 part 1 | `<list>` is `e0002`. `mergeMathLists` is supported, where D46.9 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems` (item 10). An empty `<numberList>` inside a `<textList>` is no `e0076` (item 16) |
-| D84 | N/A: `$a.submittedResponse` names nothing, and `$a.submittedResponses.mi` is "too deep" |
-| D85 | Refused: `<updateValue target="$l">` is `cells-arity-mismatch`; an entry target `$l[2]` loads. D85.6 is N/A, since a `<mathInput>` bound to a point is refused |
+| D46 part 1 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where D46.9 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems` (item 10). An empty `<numberList>` inside a `<textList>` is no `e0076` (item 16) |
+| D84 | **Since loads** (§6.4): the record is reached by name. At `a3aec1b`: N/A, `$a.submittedResponse` names nothing, and `$a.submittedResponses.mi` is "too deep" |
+| D85 | **Since loads** (§6.4), not probed further. At `a3aec1b`: refused, `<updateValue target="$l">` is `cells-arity-mismatch`; an entry target `$l[2]` loads. D85.6 is N/A, since a `<mathInput>` bound to a point is refused |
 | REF-1a | **Partial** (§2.13). Holds in a `<setup>`: `$mi` is the value |
 | COMP-2 | **Holds** in `<m>`: `<m>$l</m>` is `1, 2, 3`, and `<m>$l + 1</m>` is `1, 2, 3 + 1` |
 | VAL-12 | **Departs**: `<mathList>3 / 4</mathList>` is `3, ＿/＿, 4` and `<numberList>3 / 4</numberList>` is `3, NaN, 4`, with no warning. The JavaScript core has the same known violation |
@@ -241,3 +247,103 @@ expression, extends of a select or a conditionalContent).
   comparison's own value differs. So D70 is a small change here.
 - **D17, VAR-3 and D7** stand as the earlier review wrote them: seeding
   from (seed, stable key) is implemented, and D7 cannot arise.
+
+## 6. Since D85: D86 to D91 and DIAG-8
+
+Probed at `ade3cc06` against the principles at `1bd0d9662`, the same way
+(**[probe]** throughout). D88 is the decision with most reach here: `＿`
+is one value, "no usable value"; logic over it is two-valued, and a
+boolean is never blank; an answer with nothing entered earns no credit.
+
+### 6.1 Silent wrong answers
+
+| # | Written | Shows | The principles want | Where |
+|---|---|---|---|---|
+| 14 | `<answer><award><when>$mi != 1</when></award></answer>` submitted with `mi` empty; so `not ($mi = 1)`, and `$ti != hello` with an empty `<textInput>` | credit 1 | credit 0: an answer with nothing entered earns none unless `matchBlanks` (D88.2) | the answer has no `nothingEntered` guard |
+| 15 | `<boolean>$mi and true</boolean>`, `$mi or true`, `<boolean>$mi</boolean>`, `not $mi`, `<boolean>not 1</boolean>`, `mi` empty | `＿` each | `false`, `true`, `false`, `true`, `true`: a blank operand is not true, and a boolean is never blank (D88.3) | logic over a type mix or a blank keeps the blank |
+| 16 | `<boolean>isblank($mi)</boolean>`, `mi` empty | `＿`, no diagnostic; `<math>isblank(2)</math>` is `i s b l a n k * 2` | `true` (D88.5) | `isblank` is not a function here, so it parses as a product |
+| 17 | `x = {x}`; an award `$mi = {HT}` with `HT` typed, and `$mi = HT` with `{HT}`; `<answer>{HT}</answer>` with `HT` | `true`; credit 1 each | `false`, no credit: a lone value never matches a set (D89.1) | math equality reads a lone value as a set of one |
+| 18 | `{HT, TH, TH} = {HT, TH}` under `symbolicEquality`, in a `<boolean>` and in an answer | `true`; credit 1 | `false`: each element counts as often as written (D89.2) | sets drop repeats in every mode |
+| 19 | `<boolean>2 elementof {1,2}</boolean>`, `3 notin {1,2}`, `{1} subset {1,2}` | `false` each; with `mi` empty, `$mi notin {1,2}` is `＿` | `true`, `true`, `true`; a negated relation with a blank is `true` (D88.9, D89 amended) | the relations parse (`<math>` shows `2 ∈ {1, 2}`) but a boolean does not evaluate them. `x elementof x` and `x subset x` show `false`, as D89 asks, likely for this reason |
+| 20 | A `<cascade revealAll>` in an `aggregateScores` section: step A with two answers, step B with one, only B's correct | `0.5` | `1/3`: a cascade tracks its steps' progress and does not change scoring; a step aggregates only when its author says so (D86, amended by #2808) | `components/containers/cascade.rs`: "each step aggregates its own scores, as the current core's `childrenAggregateScores` makes it" |
+
+### 6.2 Departures with a diagnostic, or in presentation
+
+- **D87, style 0.** No style 0: `Document::style_number`
+  (`document/styles.rs`) falls back to 1 for every component, and the
+  style tables number from 1 (`style/mod.rs` `whole`). Style 1's text
+  color is still black (`style/palettes.rs`), where D87.4 gives it one
+  matching its graphics. `$t.styleNumber` and `$P.styleNumber` name nothing
+  (`cells-unknown-prop`); D87.1 wants `0` for a text and `1` for a
+  graphical object.
+- **DIAG-8 and D76.5, error boxes.** An attribute in error still makes the
+  element `_error` (ADR 0021): `<math foo="1">x</math>` shows nothing, and
+  `<point foo="1">` makes `$P` blank. DIAG-8 wants the tag made without
+  the attribute and a box after it (§4.3's ADR 0021 item, now amended by
+  DIAG-8). An error in a `<setup>` (`renders: Never`) or in a case not
+  shown is an `_error` that is never rendered; DIAG-8 wants a box at the
+  setup's or the conditional's place.
+- **D88.4.** `<math>@</math>` is the error `cells-bad-math`, boxed; D88.4
+  wants a warning and the math showing `＿`.
+- **D75**, restated by D88.4: a reference that names nothing (`$zz`,
+  `extend="$zz"`) is still `w0104` (§4.3, ADR 0046).
+
+### 6.3 Coverage, refused today
+
+Each is located: `<isBlank>` (`e0002`); `valueOnBlank` on `<math>`,
+`<number>` and `<text>` (`cells-unsupported-attribute`); `matchBlanks`;
+a `<text/>` inside a `<boolean>`; `hide` as an expression
+(`hide="not $sel"`, so D88's motivating door activity can't be written);
+`<list type="vector">`, so D90's vector lists from points; `$v.xs` and
+`$P.xs` (D65 item 10, `cells-unknown-prop` and a blank); `∈` and `∉`
+written as symbols (`cells-bad-math`).
+
+### 6.4 What holds
+
+- D88.6: `$a`, `$a.submittedResponse` and `$a.submittedResponses.mi` are
+  `＿` before the first submission (§3's D84 row: the record now loads).
+- D88.3 for comparisons: with `mi` empty, `$mi = 1` and `$mi < 1` are
+  `false`, `$mi != 1` and `not ($mi > 1)` `true`. D88.9 and D88.10 for a
+  blank text: `$t != $t` is `true`, `$t = $t` `false`. A `<number>` or
+  `<math>` of an empty `<textInput>` is `＿`.
+- D89.2's default: `{HT, TH, TH} = {HT, TH}` is `true`, and credits.
+- D90 for point lists: `<list type="point">` takes a vector, by
+  reference or as a child, at its displacement (`$V` with tail `(1,1)`
+  and head `(3,4)` is `(2, 3)`), and `<point>$V</point>` too. D90.2: a
+  `<list>` without `type` of points and vectors is `e0076`.
+- D46 part 1: the typed tags are `e0002`, "no longer a tag: write
+  `<list type=…>`" (§3's D46 row). `<updateValue target="$l">` of a whole
+  list loads (§3's D85 row; what it sets was not probed).
+
+Not probed: D86.2 (a section's `colorCorrectness="false"` on its title
+color is the renderer's), and D91's EDIT family, which governs the editor.
+
+### 6.5 What to do
+
+No decision needed:
+
+1. **The answer's guard (S; row 14).** No credit while every response is
+   wholly blank, an empty text included, unless `matchBlanks`; `credit="0"`
+   awards still fire.
+2. **Two-valued logic (S to M; rows 15, 19).** A boolean is never blank;
+   `not`, `and`, `or` read a blank as not true; evaluate `∈`, `∉`, `⊂`,
+   `⊆`, `⊃`, `⊇` in a boolean, each negation `not` of its relation.
+3. **Sets (S to M; rows 17, 18).** A lone value never equals a set;
+   under `symbolicEquality` repeated elements count.
+4. **The cascade (S; row 20).** Drop the steps' own aggregation; a step's
+   progress gates the cascade, and scoring is as if the cascade were not
+   there.
+5. **D88's tags (M).** `<isBlank>`, `isblank()` (or refuse the function
+   until then, row 16), `valueOnBlank`, `matchBlanks`.
+6. **D87 (M).** Style 0 as the default of every non-graphical component,
+   a `styleNumber` property, style 1's text color, and a palette that
+   restyles from 1.
+7. **DIAG-8 (M).** An attribute in error drops the attribute and keeps the
+   tag, with a box after it; an error in unrendered content gets a box at
+   the nearest rendered place.
+8. **Coverage:** `<list type="vector">` (D90), `xs` on a vector and a
+   point (D65 item 10).
+
+Decisions first: D88.4 and D75 make an unparsable math a warning and a
+reference naming nothing an error, both against ADR 0046 and ADR 0013;
+they belong with §4.3's first item.
