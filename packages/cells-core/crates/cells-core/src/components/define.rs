@@ -65,6 +65,7 @@ const BLANK: PropDef = PropDef {
     span_when: None,
     infinite: false,
     expr: None,
+    choices: None,
 };
 
 const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> Prop {
@@ -83,6 +84,15 @@ const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> 
 /// Given by the attribute of the same name, else `default`.
 pub(super) const fn attr(name: &'static str, default: f64) -> Prop {
     prop_from(name, default, DeclaredSource::Attribute)
+}
+
+/// A presentation setting given by the attribute of the same name as a
+/// text among `choices` ([`PropDef::choices`]), else the first.
+pub(super) const fn choice(name: &'static str, choices: &'static [&'static str]) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
+    p.def.text = true;
+    p.def.choices = Some(choices);
+    p
 }
 
 /// Given by the attribute of the same name, else an alias of the prop `or`.
@@ -970,7 +980,8 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// misspelling does not compile.
 ///
 /// A prop is `name: source`, the source one of `by_planner`, `children`,
-/// `attr(default)`, `attr_or(other)`, `computed(op, [args])`,
+/// `attr(default)`, `attr_or(other)`, `choice(choices)` (a presentation
+/// setting, ADR 0089), `computed(op, [args])`,
 /// `aggregate(op, collection)`, `anchor(coord)` or `list_len` (how many
 /// entries its list holds), where an arg is a prop or a literal in
 /// parentheses (`[radius, (2.0)]`), optionally followed by `{ attribute:
@@ -1548,6 +1559,9 @@ macro_rules! component {
     (@planned [$($acc:ident)*] display $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
+    (@planned [$($acc:ident)*] choice $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
     (@planned [$($acc:ident)*] list_len $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
@@ -2021,6 +2035,9 @@ macro_rules! component {
     (@prop attr $name:ident ($default:expr)) => {
         $crate::components::define::attr(stringify!($name), $default)
     };
+    (@prop choice $name:ident ($choices:expr)) => {
+        $crate::components::define::choice(stringify!($name), $choices)
+    };
     (@prop anchor $name:ident ($coord:expr)) => {
         $crate::components::define::anchor(stringify!($name), $coord)
     };
@@ -2057,7 +2074,7 @@ macro_rules! component {
     (@prop $other:ident $name:ident $($rest:tt)*) => {
         compile_error!(concat!(
             "component!: prop `", stringify!($name), "` has source `", stringify!($other),
-            "`; a source is by_planner, children, attr(default), attr_or(other), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
+            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
         ))
     };
 }

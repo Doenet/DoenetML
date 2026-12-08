@@ -216,6 +216,28 @@ impl SourceReader<'_> {
         }
     }
 
+    /// Whether answer `el` colors each input by its own credit
+    /// (`colorInputsSeparately`, ADR 0077): a literal flag, false
+    /// without one.
+    pub(in crate::compile) fn color_inputs_separately(&self, el: NodeId) -> Result<bool> {
+        let Some(a) = self.dast.attr(el, "colorInputsSeparately") else {
+            return Ok(false);
+        };
+        let Some(text) = self.attr_text(a) else {
+            return Err(Error::Unsupported(
+                "<answer colorInputsSeparately> written with a reference: only a literal is modelled"
+                    .into(),
+            ));
+        };
+        match text.trim().to_ascii_lowercase().as_str() {
+            "" | "true" => Ok(true),
+            "false" => Ok(false),
+            other => Err(Error::Unsupported(format!(
+                "<answer colorInputsSeparately=\"{other}\">: only true or false is modelled"
+            ))),
+        }
+    }
+
     /// How many of answer `el`'s awards are credited (`numAwardsCredited`,
     /// 1 without one): a literal positive integer (ADR 0077).
     pub(in crate::compile) fn num_awards_credited(&self, el: NodeId) -> Result<u8> {

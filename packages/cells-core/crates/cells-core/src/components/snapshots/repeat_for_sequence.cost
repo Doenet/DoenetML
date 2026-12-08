@@ -3,6 +3,6 @@ from 1 by 1 by default: cells 30 · essential 0 · constant 30 · instrs 0 · co
 a length counts the iterations from from by step: cells 30 · essential 0 · constant 30 · instrs 0 · components 10
 no to and no length: a NaN count, no iterations: cells 16 · essential 0 · constant 16 · instrs 0 · components 2
 the index counts from 1, whatever the values: cells 29 · essential 0 · constant 29 · instrs 0 · components 14
-the length is floored, at least zero, and at most maxNumber: cells 16 · essential 5 · constant 8 · instrs 3 · components 5
-the count follows its inputs, a new iteration from the template: cells 32 · essential 8 · constant 21 · instrs 3 · components 10
-a coordinate that is the value reads only constants: a drag of it is dropped: cells 32 · essential 7 · constant 25 · instrs 0 · components 9
+the length is floored, at least zero, and at most maxNumber: cells 17 · essential 5 · constant 9 · instrs 3 · components 5
+the count follows its inputs, a new iteration from the template: cells 37 · essential 8 · constant 26 · instrs 3 · components 10
+a coordinate that is the value reads only constants: a drag of it is dropped: cells 37 · essential 7 · constant 30 · instrs 0 · components 9

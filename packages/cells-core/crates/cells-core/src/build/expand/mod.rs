@@ -1284,6 +1284,11 @@ impl<'c> Builder<'c> {
                         self.sources[s.index()] = BuiltSource::Const(v);
                     }
                 }
+                // Its presentation settings written as a text: none (ADR 0089).
+                for i in ty.setting_props() {
+                    let s = self.slot(idx, i);
+                    self.sources[s.index()] = BuiltSource::Const(crate::program::MISSING);
+                }
             }
             (target, Some(prop)) => {
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
@@ -1453,6 +1458,11 @@ impl<'c> Builder<'c> {
                             let s = self.slot(pt, i);
                             self.sources[s.index()] = BuiltSource::Const(v);
                         }
+                    }
+                    // Its presentation settings written as a text: none (ADR 0089).
+                    for i in ty.setting_props() {
+                        let s = self.slot(pt, i);
+                        self.sources[s.index()] = BuiltSource::Const(crate::program::MISSING);
                     }
                     kids.push(ChildEntry::comp(pt));
                 }

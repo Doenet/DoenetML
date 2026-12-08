@@ -22,6 +22,8 @@ component! {
         throughY: by_planner { interactive, rendered },
         directionX: by_planner,
         directionY: by_planner,
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
     }
     combined_props {
         endpoint: [endpointX, endpointY],

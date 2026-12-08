@@ -1,9 +1,9 @@
-literal content is its value, which an input bound to it writes: cells 11 · essential 4 · constant 7 · instrs 0 · components 9
+literal content is its value, which an input bound to it writes: cells 12 · essential 4 · constant 8 · instrs 0 · components 9
 a number is not true or false: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
-conditions over numbers: cells 37 · essential 5 · constant 22 · instrs 10 · components 15
+conditions over numbers: cells 38 · essential 5 · constant 23 · instrs 10 · components 15
 functions the lowering does not know are evaluated by the engine: cells 14 · essential 1 · constant 8 · instrs 5 · components 5
 a condition over a function compares its value, symbolically as written: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
-a condition comparing calls over a math input: cells 16 · essential 2 · constant 7 · instrs 7 · components 5
+a condition comparing calls over a math input: cells 17 · essential 2 · constant 8 · instrs 7 · components 5
 equality of expressions under the compare attributes: cells 36 · essential 0 · constant 36 · instrs 0 · components 16
-equality with a math input follows what is typed: cells 13 · essential 2 · constant 8 · instrs 3 · components 5
-texts compare as text: cells 15 · essential 2 · constant 9 · instrs 4 · components 7
+equality with a math input follows what is typed: cells 14 · essential 2 · constant 9 · instrs 3 · components 5
+texts compare as text: cells 16 · essential 2 · constant 10 · instrs 4 · components 7

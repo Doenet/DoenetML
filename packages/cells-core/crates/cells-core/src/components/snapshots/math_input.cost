@@ -1,8 +1,8 @@
-unbound: what is typed, its value the number it is: cells 11 · essential 2 · constant 6 · instrs 3 · components 4
-a numeric prefill is its value: cells 9 · essential 2 · constant 6 · instrs 1 · components 3
-a prefill reference seeds it without binding it: cells 11 · essential 2 · constant 8 · instrs 1 · components 7
-bound to a number it stays numeric: cells 10 · essential 4 · constant 6 · instrs 0 · components 8
-a reference child binds it as bindValueTo does: cells 8 · essential 2 · constant 6 · instrs 0 · components 4
-bound to a math list's entry, typing writes an expression there: cells 11 · essential 4 · constant 7 · instrs 0 · components 8
-bound to a symbolic math, it shows and writes its expression: cells 14 · essential 5 · constant 6 · instrs 3 · components 9
-bound to a point, typing a pair writes its coordinates: cells 26 · essential 12 · constant 9 · instrs 5 · components 8
+unbound: what is typed, its value the number it is: cells 12 · essential 2 · constant 7 · instrs 3 · components 4
+a numeric prefill is its value: cells 10 · essential 2 · constant 7 · instrs 1 · components 3
+a prefill reference seeds it without binding it: cells 12 · essential 2 · constant 9 · instrs 1 · components 7
+bound to a number it stays numeric: cells 11 · essential 4 · constant 7 · instrs 0 · components 8
+a reference child binds it as bindValueTo does: cells 9 · essential 2 · constant 7 · instrs 0 · components 4
+bound to a math list's entry, typing writes an expression there: cells 12 · essential 4 · constant 8 · instrs 0 · components 8
+bound to a symbolic math, it shows and writes its expression: cells 15 · essential 5 · constant 7 · instrs 3 · components 9
+bound to a point, typing a pair writes its coordinates: cells 32 · essential 12 · constant 15 · instrs 5 · components 8

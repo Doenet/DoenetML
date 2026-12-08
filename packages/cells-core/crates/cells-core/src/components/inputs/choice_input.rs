@@ -40,6 +40,8 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive },
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
     }
     alternate_names {
         immediateValueChanged: valueChanged,

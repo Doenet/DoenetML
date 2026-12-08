@@ -290,6 +290,17 @@ pub enum SymKind {
         /// Compare without regard to case.
         case_insensitive: bool,
     },
+    /// A presentation setting written as a text (ADR 0089): of the `n`
+    /// pairs after input 1, the second text of the first pair whose first
+    /// is the text of input 0 trimmed and lower-cased, else input 1 (the
+    /// default), as the current core reads an attribute with valid values
+    /// (`toLowerCase`, an invalid one its default). Every input is a
+    /// string id; a missing or NaN input 0 reads as the empty text. Reads
+    /// the strings and makes none.
+    TextChoice {
+        /// How many (written, value) pairs follow the default.
+        n: u8,
+    },
     /// The number the text of input 0 (a string id) writes, trimmed (`88`
     /// is 88), else NaN: a text among a `<summaryStatistics>`' operands,
     /// data only when it reads as a number (ADR 0067). Reads the strings
@@ -796,6 +807,7 @@ impl SymKind {
                 | SymKind::JoinWith { .. }
                 | SymKind::Letters
                 | SymKind::MathOperator
+                | SymKind::TextChoice { .. }
         )
     }
 
@@ -816,6 +828,7 @@ impl SymKind {
                 | SymKind::Tally { .. }
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextEquals { .. }
+                | SymKind::TextChoice { .. }
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
                 | SymKind::TextAsMath
@@ -1043,6 +1056,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
+            OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
@@ -1294,6 +1308,7 @@ mod arity {
                 case_insensitive: false,
             }),
             OpSpec::Sym(SymKind::TextNumber),
+            OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::Letters),
@@ -1440,12 +1455,13 @@ mod arity {
                     SymKind::ExtractMath { .. } => 64,
                     SymKind::MathOperator => 65,
                     SymKind::SimplifyAssuming { .. } => 66,
+                    SymKind::TextChoice { .. } => 67,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 95;
+    const N_TAGS: usize = 96;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
