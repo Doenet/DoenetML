@@ -398,6 +398,7 @@ pub(super) const fn definition(
         structure_kind: None,
         gate: None,
         response: None,
+        response_also: None,
         text: None,
         encloses: None,
         needs: None,
@@ -464,6 +465,12 @@ impl ComponentDef {
     /// ([`super::ResponseKind`]).
     pub(super) const fn response(mut self, response: super::ResponseKind) -> Self {
         self.response = Some(response);
+        self
+    }
+    /// Another prop an answer may read as the response
+    /// ([`super::ComponentDef::response_also`]).
+    pub(super) const fn response_also(mut self, prop: usize) -> Self {
+        self.response_also = Some(prop);
         self
     }
     /// How a component of the type shows in text ([`super::TextKind`]).
@@ -1212,7 +1219,7 @@ macro_rules! component {
         },)?
         $(item: $itty:ident ($itfn:path),)?
         $(items_named { names: [$($inname:ident),+ $(,)?], one: $inone:ident $(,)? })?
-        $(response: $rkind:ident ($rprop:ident),)?
+        $(response: $rkind:ident ($rprop:ident) $(or $ralso:ident)?,)?
         $(value: $vkind:ident $(($($vprop:ident),+ $(,)?))?,)?
         $(text: $tkind:ident ($($tprop:ident),+ $(,)?),)?
         $(encloses: $ekind:ident $(($($eprop:ident),+ $(,)?))?,)?
@@ -1322,6 +1329,7 @@ macro_rules! component {
                 $(.response($crate::components::ResponseKind::$rkind(
                     $crate::components::define::at(PROPS, stringify!($rprop)),
                 )))?
+                $($(.response_also($crate::components::define::at(PROPS, stringify!($ralso))))?)?
                 $(
                     .text($crate::components::TextKind::$vkind(
                         $($($crate::components::define::at(PROPS, stringify!($vprop)),)+)?

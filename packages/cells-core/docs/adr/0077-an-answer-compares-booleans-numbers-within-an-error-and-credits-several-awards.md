@@ -159,8 +159,10 @@ is the text of its choice.
   one number, the sum of `2^(k-1)` over each place `k`) are props;
   `selectMultiple` with `selectedIndex` is refused.
 - **Credit.** An answer of an input that selects several records
-  `selectedPlaces` (`Document::answer_recorded` reads it as the
-  input's response). Each place's choice is right when its credit is 1
+  `selectedPlaces`, which the type declares a response too
+  (`response: Index(selectedIndex) or selectedPlaces`,
+  `ComponentDef::response_also`), so `Document::answer_recorded` finds
+  the input. Each place's choice is right when its credit is 1
   (credit is held from 0 to 1, so a credit above 1 is right). With
   `matchPartial` (the input's or the answer's) the credit is those
   chosen and right over those chosen and right, chosen and wrong, and

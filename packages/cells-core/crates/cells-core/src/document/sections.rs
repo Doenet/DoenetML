@@ -126,8 +126,7 @@ impl Document {
         let ty = self.component_type(c);
         let cells = self.comp_cells(c);
         ty.response().is_some_and(|r| cells[r.prop()] == cell)
-            || (ty == crate::components::ComponentType::ChoiceInput
-                && cells[crate::components::inputs::choice_input::SELECTED_PLACES] == cell)
+            || ty.response_also().is_some_and(|pi| cells[pi] == cell)
     }
 
     /// What an answer records at submit, one entry per response: its

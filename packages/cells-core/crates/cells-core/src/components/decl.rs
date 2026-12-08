@@ -119,6 +119,10 @@ pub struct ComponentDef {
     /// What an answer's response reads of an input of this type, and what
     /// kind of value it is; `Some` marks the type as an answer's input.
     pub response: Option<ResponseKind>,
+    /// Another prop an answer may read as the response of an input of
+    /// this type: a choice input's `selectedPlaces`, what an answer reads
+    /// of one that selects several (ADR 0077, amended).
+    pub response_also: Option<usize>,
     /// How a component of the type shows in text; `None` for its
     /// children's text.
     pub text: Option<TextKind>,

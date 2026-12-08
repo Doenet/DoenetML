@@ -36,7 +36,7 @@ component! {
     flags: [copyable],
     reads_as: Text,
     roles: [ImplicitChoiceInput],
-    response: Index(selectedIndex),
+    response: Index(selectedIndex) or selectedPlaces,
     needs: Label,
     list_item: Choices,
     default_prop: selectedValue,
@@ -92,9 +92,6 @@ component! {
 /// The position of `selectedIndex`: the 1-based position of the chosen
 /// `<choice>` as shown, missing for none.
 pub const SELECTED_INDEX: usize = Props::AT.selectedIndex;
-/// The position of `selectedPlaces`: the places chosen as one number,
-/// what an answer reads of an input that selects several.
-pub const SELECTED_PLACES: usize = Props::AT.selectedPlaces;
 
 /// `updateSelectedIndices`: a student's choice of the places `args` (as
 /// shown, from 1), which marks the input changed (ADR 0094). Of an input

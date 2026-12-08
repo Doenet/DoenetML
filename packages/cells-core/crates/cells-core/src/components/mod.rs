@@ -1230,6 +1230,12 @@ impl ComponentType {
         self.def().response
     }
 
+    /// Another prop an answer may read as the response of an input of
+    /// the type ([`ComponentDef::response_also`]).
+    pub fn response_also(self) -> Option<usize> {
+        self.def().response_also
+    }
+
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
     pub fn inner(self) -> &'static [InnerInput] {
         self.def().inner
