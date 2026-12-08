@@ -173,4 +173,27 @@ spec! {
             "and.value" = 0, "or.value" = 1, "not.value" = 1, "lone.value" = 0,
         }
     }
+
+    // D89 (amended) and D88 item 9: membership and containment compare
+    // elements as sets do; a lone value where a set is needed is false;
+    // a negated relation is the negation of its relation, so true with a
+    // blank operand.
+    case "set relations (D89)" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <boolean name="in">2 elementof {1, 2}</boolean>
+                  <boolean name="sym">2 ∈ {1, 2}</boolean>
+                  <boolean name="notin">3 notelementof {1, 2}</boolean>
+                  <boolean name="lone">x elementof x</boolean>
+                  <boolean name="nested">1 elementof {{1}, 2}</boolean>
+                  <boolean name="sub">{1} subset {1, 2}</boolean>
+                  <boolean name="nosub">x subset x</boolean>
+                  <boolean name="sup">{1, 2} ⊇ {2}</boolean>
+                  <boolean name="blank">$mi elementof {1, 2}</boolean>
+                  <boolean name="notblank">$mi ∉ {1, 2}</boolean>"#;
+        expect {
+            "in.value" = 1, "sym.value" = 1, "notin.value" = 1, "lone.value" = 0,
+            "nested.value" = 0, "sub.value" = 1, "nosub.value" = 0, "sup.value" = 1,
+            "blank.value" = 0, "notblank.value" = 1,
+        }
+    }
 }

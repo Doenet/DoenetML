@@ -710,6 +710,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => 0.0,
             }
         }
+        SymKind::SetRelation { rel } => {
+            out[0] = match (handle(v(0)), handle(v(1))) {
+                (Some(a), Some(b)) if engine.set_relation(a, b, rel) => 1.0,
+                _ => 0.0,
+            }
+        }
         SymKind::ClampFunction | SymKind::WrapFunctionPeriodic => {
             out[0] = match handle(v(0)) {
                 Some(h) if v(1).is_finite() && v(2).is_finite() => {

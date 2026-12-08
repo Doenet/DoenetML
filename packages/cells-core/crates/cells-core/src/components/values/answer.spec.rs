@@ -352,9 +352,28 @@ spec! {
         request { "resp.expr" = "{3,2,3,1,1}" }
         act("ansP", "submitAnswer")
         expect { "ansP.credit" = 1 }
+        // A lone value never matches a set, partly either (D89 item 1).
         request { "resp.expr" = "3" }
         act("ansP", "submitAnswer")
-        expect { "ansP.credit" = 1.0 / 3.0 }
+        expect { "ansP.credit" = 0 }
+    }
+
+    // D89: a set of one is no lone value, and under symbolicEquality each
+    // element counts as often as it is written.
+    case "a set answer compares as a set (D89)" {
+        doenet r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = {HT}</when></award></answer>
+                  <answer name="b"><mathInput name="mj"/><award><when>$mj = HT</when></award></answer>
+                  <answer name="c"><mathInput name="mk"/><award><when>$mk = {HT, TH}</when></award></answer>
+                  <answer name="d" symbolicEquality><mathInput name="ml"/><award><when>$ml = {HT, TH}</when></award></answer>"#;
+        request { "mi.expr" = "HT", "mj.expr" = "{HT}", "mk.expr" = "{TH, HT, TH}", "ml.expr" = "{TH, HT, TH}" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 0, "c.credit" = 1, "d.credit" = 0 }
+        request { "ml.expr" = "{TH, HT}" }
+        act("d", "submitAnswer")
+        expect { "d.credit" = 1 }
     }
 
     case "a label is the answer's, shown on the input it makes" {

@@ -711,6 +711,32 @@ impl CondParser<'_> {
             }
         }
         let a = self.operand(cp)?;
+        // `a ∈ b`, `a ⊂ b` and their negations, compared in the engine as
+        // sets (D89), a blank operand false and its negation true.
+        if let Some(Token::Ident(w)) = self.peek(0)
+            && let Some((rel, negated)) = set_relation(w)
+        {
+            self.pos += 1;
+            let b = self.operand(cp)?;
+            for o in [&a, &b] {
+                if let Some((m, _)) = self.text_in(o) {
+                    return Err(self.text_refused(m));
+                }
+            }
+            let (a, b) = (
+                self.symbolic(cp, wiring, &a, Post::None),
+                self.symbolic(cp, wiring, &b, Post::None),
+            );
+            let holds = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::SetRelation { rel }),
+                vec![a, b],
+            ));
+            return Ok(if negated {
+                wiring.hidden(Source::computed(OpSpec::Not, vec![holds]))
+            } else {
+                holds
+            });
+        }
         let rel = match (self.peek(0), self.peek(1)) {
             (Some(Token::Op('<')), Some(Token::Eq)) => Some(("<=", 2)),
             (Some(Token::Op('>')), Some(Token::Eq)) => Some((">=", 2)),
@@ -993,9 +1019,27 @@ fn is_condition_token(t: &Token) -> bool {
     match t {
         Token::Eq => true,
         Token::Op(c) => matches!(c, '<' | '>' | '!' | '&' | '|'),
-        Token::Ident(w) => matches!(w.as_str(), "and" | "or" | "not"),
+        Token::Ident(w) => matches!(w.as_str(), "and" | "or" | "not") || set_relation(w).is_some(),
         _ => false,
     }
+}
+
+/// A set relation written as a word (or a symbol the tokenizer spells as
+/// one): the relation, and whether it is negated (D89; D88 item 9: a
+/// negated relation is the negation of its relation).
+fn set_relation(w: &str) -> Option<(crate::sym::SetRel, bool)> {
+    use crate::sym::SetRel::*;
+    Some(match w {
+        "elementof" => (ElementOf, false),
+        "notelementof" | "notin" => (ElementOf, true),
+        "containselement" => (Contains, false),
+        "notcontainselement" => (Contains, true),
+        "subset" | "subseteq" => (Subset, false),
+        "notsubset" | "notsubseteq" => (Subset, true),
+        "superset" | "supseteq" | "superseteq" => (Superset, false),
+        "notsuperset" | "notsupseteq" | "notsuperseteq" => (Superset, true),
+        _ => return None,
+    })
 }
 
 /// Tokens back as math text for the engine, each `$ref` as its

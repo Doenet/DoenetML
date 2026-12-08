@@ -19,7 +19,7 @@ pub(crate) mod tape;
 pub(crate) mod tree;
 pub(crate) mod workarounds;
 
-pub use compare::CompareOpts;
+pub use compare::{CompareOpts, SetRel};
 pub use display::Display;
 pub use engine::Engine;
 pub use extract::Extract;
