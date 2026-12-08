@@ -15,7 +15,7 @@
 //! wrappers are looked through: a section inside one is numbered among the
 //! sections around it.
 
-use crate::components::{ComponentDef, ComponentType, TextKind};
+use crate::components::{ComponentDef, ComponentType};
 use crate::dast::{Dast, NodeId, NodeKind};
 use crate::diagnostics::Diagnostic;
 
@@ -86,13 +86,20 @@ mod latex {
     }
 }
 
-/// The definition every PreTeXt wrapper is.
-mod wrapper {
+/// The PreTeXt wrappers.
+pub(crate) mod wrapper {
     use crate::components::define::*;
 
     component! {
         /// A PreTeXt wrapper around a document's content, looked through.
-        tags: ["pretext"],
+        tags {
+            /// `<pretext>`: the root of a PreTeXt document.
+            "pretext",
+            /// `<article>`: a PreTeXt article.
+            "article",
+            /// `<book>`: a PreTeXt book.
+            "book",
+        }
         flags: [container],
         structure: Transparent,
         planner: Props,
@@ -135,20 +142,8 @@ pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool 
         .iter()
         .any(|p| p.eq_ignore_ascii_case(attr))
 }
-/// `<asList>`: a `<group asList>`, its children shown separated by commas;
-/// its text is theirs, so separated; no repeat is over its items.
-pub(crate) const AS_LIST: ComponentDef = super::group::DEFINITION
-    .with_tags(&["asList"])
-    .roles(&[])
-    .text(TextKind::Separated(", "));
 /// `<latex>`.
 pub(crate) const LATEX: ComponentDef = latex::DEFINITION;
-/// `<pretext>`: the root of a PreTeXt document.
-pub(crate) const PRETEXT: ComponentDef = wrapper::DEFINITION;
-/// `<article>`: a PreTeXt article.
-pub(crate) const ARTICLE: ComponentDef = wrapper::DEFINITION.with_tags(&["article"]);
-/// `<book>`: a PreTeXt book.
-pub(crate) const BOOK: ComponentDef = wrapper::DEFINITION.with_tags(&["book"]);
 /// `<xLabel>` and `<yLabel>`.
 pub(crate) const AXIS_LABEL: ComponentDef = axis_label::DEFINITION;
 

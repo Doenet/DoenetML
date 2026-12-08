@@ -9,7 +9,7 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::prop::answer;
-use crate::components::{AggOp, Aggregate, Collection, ComponentDef, ListItemRole};
+use crate::components::{AggOp, Aggregate, Collection, ListItemRole};
 use crate::document::ActionView;
 use crate::error::{Error, Result};
 use crate::program::{OpSpec, VecOp};
@@ -214,13 +214,13 @@ const PRESENTATION: [&str; 5] = [
 
 /// A paragraph, block or list's own: its scoring and check work.
 macro_rules! scored_container {
-    ($(#[$doc:meta])* $module:ident: $tag:literal $({ $($props:tt)* })?) => {
+    ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })?) => {
         pub(crate) mod $module {
             use super::*;
 
             component! {
                 $(#[$doc])*
-                tags: [$tag],
+                tags { $($rows)* }
                 flags: [container],
                 scored: Aggregates(weight, aggregateScores),
                 props {
@@ -279,7 +279,7 @@ macro_rules! scored_container {
                     attrs.sectionWideCheckWork,
                     attrs.maxNumAttempts,
                 );
-                let aggregate = aggregates($tag, attrs.aggregateScores, false, w.literal)?;
+                let aggregate = aggregates(ctx.component_type().tag(), attrs.aggregateScores, false, w.literal)?;
                 wiring.set_planned(Planned {
                     weight: attrs.weight.map_or(Wire::constant(1.0), Wire::from),
                     aggregateScores: Wire::constant(f64::from(aggregate)),
@@ -301,30 +301,14 @@ scored_container! {
     /// `<p>`: a rendered container; `hide` is planned as a display setting
     /// is (ADR 0071). It holds the credit of what is in it, and a
     /// section-wide check work, as a section does (ADR 0097).
-    p: "p" {
+    p: {
+        /// `<p>`, in its line of a list item (ADR 0084).
+        "p" => .list_item(ListItemRole::Baseline),
+    } {
         hide: display,
     }
 }
 
-scored_container! {
-    /// A block, inline container or list that may hold section-wide check
-    /// work (ADR 0097): `<div>`, and with other tags `<span>`, `<ul>`,
-    /// `<ol>` and `<li>`. Its `hide` is planned as a `<p>`'s.
-    block: "div" {
-        hide: display,
-    }
-}
-
-/// `<p>`, in its line of a list item (ADR 0084).
-pub(crate) const P: ComponentDef = p::DEFINITION.list_item(ListItemRole::Baseline);
-/// `<div>`: a block with no look of its own. The divisions inside it are
-/// numbered among the divisions around it, as the current core's `<div>`
-/// passes their sequence through (ADR 0054); a list item's lead is in it.
-pub(crate) const DIV: ComponentDef = block::DEFINITION
-    .list_item(ListItemRole::Wrapper)
-    .passes_divisions();
-/// `<span>`: an inline container with no look of its own.
-pub(crate) const SPAN: ComponentDef = block::DEFINITION.with_tags(&["span"]);
 /// What a renderer reads of a list: its marker, and its check work's.
 const LIST_PRESENTATION: [&str; 6] = [
     "marker",
@@ -334,17 +318,29 @@ const LIST_PRESENTATION: [&str; 6] = [
     PRESENTATION[3],
     PRESENTATION[4],
 ];
-/// `<ul>`: the marker the renderer draws (`<ol>` shares the definition).
-pub(crate) const UL: ComponentDef = ComponentDef {
-    presentation: &LIST_PRESENTATION,
-    ..block::DEFINITION.with_tags(&["ul"])
-};
-/// `<ol>`: an `<ul>` whose items are numbered, which is the renderer's.
-pub(crate) const OL: ComponentDef = UL.with_tags(&["ol"]);
-/// `<li>`: an item of its list (ADR 0084).
-pub(crate) const LI: ComponentDef = block::DEFINITION
-    .with_tags(&["li"])
-    .list_item(ListItemRole::Item);
+
+scored_container! {
+    /// A block, inline container or list that may hold section-wide check
+    /// work (ADR 0097). Its `hide` is planned as a `<p>`'s.
+    block: {
+        /// `<div>`: a block with no look of its own. The divisions inside
+        /// it are numbered among the divisions around it, as the current
+        /// core's `<div>` passes their sequence through (ADR 0054); a list
+        /// item's lead is in it.
+        "div" => .list_item(ListItemRole::Wrapper).passes_divisions(),
+        /// `<span>`: an inline container with no look of its own.
+        "span",
+        /// `<ul>`: the marker the renderer draws.
+        "ul" => .presentation(&LIST_PRESENTATION),
+        /// `<ol>`: an `<ul>` whose items are numbered, which is the
+        /// renderer's.
+        "ol" => .presentation(&LIST_PRESENTATION),
+        /// `<li>`: an item of its list (ADR 0084).
+        "li" => .list_item(ListItemRole::Item),
+    } {
+        hide: display,
+    }
+}
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "check_work.spec.rs"]

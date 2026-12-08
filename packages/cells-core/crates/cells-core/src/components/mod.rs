@@ -148,26 +148,26 @@ component_types! {
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
-    P => containers::check_work::P,
+    P => containers::check_work::p::TAGS["p"],
     ShortDescription => containers::short_description::DEFINITION,
     Error => containers::error::DEFINITION,
     Hint => containers::hint::DEFINITION,
     Setup => containers::setup::DEFINITION,
     StickyGroup => containers::sticky_group::DEFINITION,
-    Function => values::curve::DEFINITION,
-    Derivative => values::curve::DERIVATIVE,
+    Function => values::curve::TAGS["function"],
+    Derivative => values::curve::TAGS["derivative"],
     Answer => values::answer::DEFINITION,
     Text => values::text::DEFINITION,
     ConditionalContent => structure::conditional_content::DEFINITION,
     Case => structure::case::DEFINITION,
     Select => structure::select::DEFINITION,
     SelectFromSequence => structure::select_from_sequence::DEFINITION,
-    Group => containers::group::DEFINITION,
+    Group => containers::group::TAGS["group"],
     Section => containers::section::DEFINITION,
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
-    List => containers::check_work::UL,
-    ListItem => containers::check_work::LI,
+    List => containers::check_work::block::TAGS["ul"],
+    ListItem => containers::check_work::block::TAGS["li"],
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
@@ -194,31 +194,31 @@ component_types! {
     Triangle => geometry::triangle::DEFINITION,
     ConstrainTo => geometry::constrain_to::DEFINITION,
     ConstrainToGrid => geometry::constrain_to_grid::DEFINITION,
-    Em => containers::markup::EM,
-    Alert => containers::markup::ALERT,
-    Term => containers::markup::TERM,
-    Q => containers::markup::Q,
-    Sq => containers::markup::SQ,
-    C => containers::markup::C,
-    Attr => containers::markup::ATTR,
-    Span => containers::check_work::SPAN,
-    Tag => containers::markup::TAG,
-    Tagc => containers::markup::TAGC,
-    Tage => containers::markup::TAGE,
-    Ndash => containers::markup::NDASH,
-    Mdash => containers::markup::MDASH,
-    Nbsp => containers::markup::NBSP,
-    Ellipsis => containers::markup::ELLIPSIS,
-    Lq => containers::markup::LQ,
-    Rq => containers::markup::RQ,
-    Lsq => containers::markup::LSQ,
-    Rsq => containers::markup::RSQ,
-    Br => containers::markup::BR,
-    Hr => containers::markup::HR,
-    Div => containers::check_work::DIV,
-    Pre => containers::markup::PRE,
-    BlockQuote => containers::markup::BLOCK_QUOTE,
-    Ol => containers::check_work::OL,
+    Em => containers::markup::inline::TAGS["em"],
+    Alert => containers::markup::inline::TAGS["alert"],
+    Term => containers::markup::inline::TAGS["term"],
+    Q => containers::markup::inline::TAGS["q"],
+    Sq => containers::markup::inline::TAGS["sq"],
+    C => containers::markup::inline::TAGS["c"],
+    Attr => containers::markup::inline::TAGS["attr"],
+    Span => containers::check_work::block::TAGS["span"],
+    Tag => containers::markup::inline::TAGS["tag"],
+    Tagc => containers::markup::inline::TAGS["tagc"],
+    Tage => containers::markup::inline::TAGS["tage"],
+    Ndash => containers::markup::character::TAGS["ndash"],
+    Mdash => containers::markup::character::TAGS["mdash"],
+    Nbsp => containers::markup::character::TAGS["nbsp"],
+    Ellipsis => containers::markup::character::TAGS["ellipsis"],
+    Lq => containers::markup::character::TAGS["lq"],
+    Rq => containers::markup::character::TAGS["rq"],
+    Lsq => containers::markup::character::TAGS["lsq"],
+    Rsq => containers::markup::character::TAGS["rsq"],
+    Br => containers::markup::character::TAGS["br"],
+    Hr => containers::markup::character::TAGS["hr"],
+    Div => containers::check_work::block::TAGS["div"],
+    Pre => containers::markup::block::TAGS["pre"],
+    BlockQuote => containers::markup::block::TAGS["blockQuote"],
+    Ol => containers::check_work::block::TAGS["ol"],
     Proof => containers::blocks::proof::DEFINITION,
     Solution => containers::blocks::solution::DEFINITION,
     Introduction => containers::blocks::introduction::DEFINITION,
@@ -266,11 +266,11 @@ component_types! {
     Pluralize => values::pluralize::DEFINITION,
     Table => containers::layout::TABLE,
     SbsGroup => containers::layout::SBS_GROUP,
-    AsList => containers::layout::AS_LIST,
+    AsList => containers::group::TAGS["asList"],
     Latex => containers::layout::LATEX,
-    Pretext => containers::layout::PRETEXT,
-    Article => containers::layout::ARTICLE,
-    Book => containers::layout::BOOK,
+    Pretext => containers::layout::wrapper::TAGS["pretext"],
+    Article => containers::layout::wrapper::TAGS["article"],
+    Book => containers::layout::wrapper::TAGS["book"],
     AxisLabel => containers::layout::AXIS_LABEL,
     CumulativeSum => operators::scan::TAGS["cumulativeSum"],
     CumulativeProduct => operators::scan::TAGS["cumulativeProduct"],
@@ -1697,20 +1697,26 @@ mod tests {
                 continue;
             }
             // `geometry::circle::DEFINITION` is `geometry/circle.rs`, its
-            // spec `geometry/circle.spec.rs`; a type in an inline module of
-            // its family's `mod.rs` (`inputs::slider`) has its spec beside
-            // that `mod.rs`, which includes it.
+            // spec `geometry/circle.spec.rs`. A type in an inline module is
+            // defined by the file of the nearest module that has one
+            // (`inputs::slider` by `inputs/mod.rs`, `containers::markup::inline`
+            // by `containers/markup.rs`), and its spec sits beside that file,
+            // named after the file, an inline module on the way, or the row's
+            // tag (`operators/sign.spec.rs`).
             let (module, _) = defined_in.rsplit_once("::").unwrap();
-            let stem = module.replace("::", "/");
-            let spec_file = format!("{stem}.spec.rs");
-            let (family, name) = stem.rsplit_once('/').unwrap_or(("", &stem));
-            let defining = components.join(format!("{stem}.rs"));
-            let defining = if defining.is_file() {
-                defining
-            } else {
-                components.join(family).join("mod.rs")
-            };
-            // The spec named after the file, or after the row's tag.
+            let segments: Vec<&str> = module.split("::").collect();
+            let (defining, depth) = (1..=segments.len())
+                .rev()
+                .find_map(|n| {
+                    let stem = segments[..n].join("/");
+                    [format!("{stem}.rs"), format!("{stem}/mod.rs")]
+                        .into_iter()
+                        .map(|f| components.join(f))
+                        .find(|f| f.is_file())
+                        .map(|f| (f, n))
+                })
+                .unwrap_or_else(|| panic!("no file defines {defined_in}"));
+            let dir = defining.parent().unwrap().to_path_buf();
             let snake: String = tag
                 .chars()
                 .flat_map(|c| {
@@ -1718,16 +1724,15 @@ mod tests {
                     (c.is_ascii_uppercase().then_some('_').into_iter()).chain([lower])
                 })
                 .collect();
+            let mut names: Vec<&str> = segments[depth.saturating_sub(1)..].to_vec();
+            names.push(&snake);
             let source = std::fs::read_to_string(&defining).unwrap_or_default();
-            let has_spec = [name, snake.as_str()].into_iter().any(|name| {
-                let spec = match family {
-                    "" => format!("{name}.spec.rs"),
-                    family => format!("{family}/{name}.spec.rs"),
-                };
+            let has_spec = names.iter().any(|name| {
                 !name.is_empty()
-                    && components.join(spec).is_file()
+                    && dir.join(format!("{name}.spec.rs")).is_file()
                     && source.contains(&format!("#[path = \"{name}.spec.rs\"]"))
             });
+            let spec_file = format!("{}/{}.spec.rs", segments[..depth].join("/"), names[0]);
             let listed = WITHOUT_SPEC.contains(&component_type);
             if !has_spec && !listed {
                 missing.push(format!(
