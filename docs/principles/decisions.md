@@ -626,7 +626,7 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
   December 2026) a coordinate after a property works (`$pg.vertices[3].x`, `$v.head[1]`) and any
   other property after a property is `＿` with `i0018`. The 20 assertions in
   `copying/extend_references.test.ts` (`XXX: restore`) come back, rewritten where D59 changed
-  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C); **done by #TBD**.
+  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C); **done by #2834**.
 - **`asList` defaults.** State "groups are not lists". Decide whether a conditionalContent
   whose active case yields several items is a list. **Decided by D41:** the case is a wrapper,
   not a list.
