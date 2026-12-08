@@ -237,6 +237,69 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
+        "a chain after an entry of a list is a property of that entry's value (VAL-1, NAME-2, DIAG-1)",
+        { tags: principle("VAL-1", "NAME-2", "DIAG-1") },
+        async () => {
+            const { text, type, diagnostics } = await load(`
+    <graph name="gr"><point>(3,2)</point><point>(5,4)</point></graph>
+    <collect name="c" from="$gr" componentType="point"/>
+    <pointList name="pl">(1,2) (3,4) (5,6)</pointList>
+    <mathList name="ml">x y</mathList>
+    <sequence name="s" from="1" to="3"/>
+    <mathInput name="n" prefill="1"/>
+    <p name="p1">$pl[2].coords.latex</p>
+    <p name="p2">$pl[2].x.latex</p>
+    <p name="p3">$pl[2].xs[2].latex</p>
+    <p name="p4">$c[2].coords.latex</p>
+    <p name="p5">$c[2].x.latex</p>
+    <p name="p6">$ml[2].latex.text</p>
+    <p name="p7">$s[2].value.latex</p>
+    <p name="p8">$pl[$n].coords.latex</p>
+    <p name="p9"><text name="t" extend="$pl[$n].x.latex"/></p>
+    <p name="past">$pl[5].x.latex $c[5].coords.latex $s[7].value.latex</p>
+    <p name="bad">$pl[2].bad.latex</p>
+    <p name="list">$c[2].xs.text</p>
+    <mathInput name="w" bindValueTo="$pl[3].coords.x"/>
+    <p name="plp">$pl</p>
+    `);
+            for (const [name, shows] of [
+                ["p1", "\\left( 3, 4 \\right)"],
+                ["p2", "3"],
+                ["p3", "4"],
+                ["p4", "\\left( 5, 4 \\right)"],
+                ["p5", "5"],
+                ["p6", "y"],
+                ["p7", "2"],
+                ["p8", "\\left( 1, 2 \\right)"],
+                ["p9", "1"],
+                ["past", "＿ ＿ ＿"],
+                ["bad", "＿"],
+                ["list", "＿"],
+            ]) {
+                expect(await text(name), name).eq(shows);
+            }
+            // was `w0180`, an index that selects nothing, for each
+            expect(diagnostics()).eqls([
+                "warning doenet-w0104: No referent found for reference: `$pl[2].bad.latex`",
+                "warning doenet-w0104: No referent found for reference: `$c[2].xs.text`",
+            ]);
+
+            await type("n", "3");
+            expect(await text("p8")).eq("\\left( 5, 6 \\right)");
+            expect(await text("p9")).eq("5");
+            await type("n", "5");
+            expect(await text("p8")).eq("＿");
+            await type("n", "2");
+            expect(await text("p8")).eq("\\left( 3, 4 \\right)");
+            expect(await text("p9")).eq("3");
+
+            await type("w", "9");
+            expect(await text("plp")).eq("(1, 2), (3, 4), (9, 6)");
+            expect(diagnostics()).toHaveLength(2);
+        },
+    );
+
+    it(
         "a chain follows its source as it moves (VAL-1)",
         { tags: principle("VAL-1") },
         async () => {
