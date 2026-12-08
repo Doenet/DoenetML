@@ -267,6 +267,14 @@ boolean is never blank; an answer with nothing entered earns no credit.
 | 19 | `<boolean>2 elementof {1,2}</boolean>`, `3 notin {1,2}`, `{1} subset {1,2}` | `false` each; with `mi` empty, `$mi notin {1,2}` is `＿` | `true`, `true`, `true`; a negated relation with a blank is `true` (D88.9, D89 amended) | the relations parse (`<math>` shows `2 ∈ {1, 2}`) but a boolean does not evaluate them. `x elementof x` and `x subset x` show `false`, as D89 asks, likely for this reason |
 | 20 | A `<cascade revealAll>` in an `aggregateScores` section: step A with two answers, step B with one, only B's correct | `0.5` | `1/3`: a cascade tracks its steps' progress and does not change scoring; a step aggregates only when its author says so (D86, amended by #2808) | `components/containers/cascade.rs`: "each step aggregates its own scores, as the current core's `childrenAggregateScores` makes it" |
 
+Since fixed, each with spec cases: row 14 in `cfcaf46af` (an award
+over a response credits only once a response holds something; an
+outside `<textInput>` read in a math answer's `<when>` is not a response
+and still credits before a submission), row 15 in `a1c4a46c3`, rows 17
+to 19 in `30a25bdf5` (`∈`, `∉`, `⊂`, `⊆`, `⊃`, `⊇` and their word forms;
+text operands refused), row 16 in `f031e2221` (`isblank(...)` in a
+condition; on a text it is still refused), row 20 in `e35409866`.
+
 ### 6.2 Departures with a diagnostic, or in presentation
 
 - **D87, style 0.** No style 0: `Document::style_number`
@@ -295,8 +303,9 @@ Each is located: `<isBlank>` (`e0002`); `valueOnBlank` on `<math>`,
 a `<text/>` inside a `<boolean>`; `hide` as an expression
 (`hide="not $sel"`, so D88's motivating door activity can't be written);
 `<list type="vector">`, so D90's vector lists from points; `$v.xs` and
-`$P.xs` (D65 item 10, `cells-unknown-prop` and a blank); `∈` and `∉`
-written as symbols (`cells-bad-math`).
+`$P.xs` (D65 item 10, `cells-unknown-prop` and a blank; a combined
+prop is a tuple, so a list-valued one needs new plumbing). `∈` and `∉`
+as symbols now parse.
 
 ### 6.4 What holds
 
@@ -322,19 +331,19 @@ color is the renderer's), and D91's EDIT family, which governs the editor.
 
 No decision needed:
 
-1. **The answer's guard (S; row 14).** No credit while every response is
+1. **Done.** ~~The answer's guard (S; row 14).~~ No credit while every response is
    wholly blank, an empty text included, unless `matchBlanks`; `credit="0"`
    awards still fire.
-2. **Two-valued logic (S to M; rows 15, 19).** A boolean is never blank;
+2. **Done.** ~~Two-valued logic (S to M; rows 15, 19).~~ A boolean is never blank;
    `not`, `and`, `or` read a blank as not true; evaluate `∈`, `∉`, `⊂`,
    `⊆`, `⊃`, `⊇` in a boolean, each negation `not` of its relation.
-3. **Sets (S to M; rows 17, 18).** A lone value never equals a set;
+3. **Done.** ~~Sets (S to M; rows 17, 18).~~ A lone value never equals a set;
    under `symbolicEquality` repeated elements count.
-4. **The cascade (S; row 20).** Drop the steps' own aggregation; a step's
+4. **Done.** ~~The cascade (S; row 20).~~ Drop the steps' own aggregation; a step's
    progress gates the cascade, and scoring is as if the cascade were not
    there.
-5. **D88's tags (M).** `<isBlank>`, `isblank()` (or refuse the function
-   until then, row 16), `valueOnBlank`, `matchBlanks`.
+5. **D88's tags (M).** `<isBlank>`, `isblank()` on a text (in a
+   condition over math, done), `valueOnBlank`, `matchBlanks`.
 6. **D87 (M).** Style 0 as the default of every non-graphical component,
    a `styleNumber` property, style 1's text color, and a palette that
    restyles from 1.
