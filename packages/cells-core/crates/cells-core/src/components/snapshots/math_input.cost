@@ -6,3 +6,4 @@ a reference child binds it as bindValueTo does: cells 8 · essential 2 · consta
 bound to a math list's entry, typing writes an expression there: cells 11 · essential 4 · constant 7 · instrs 0 · components 8
 bound to a symbolic math, it shows and writes its expression: cells 14 · essential 5 · constant 6 · instrs 3 · components 9
 bound to a point, typing a pair writes its coordinates: cells 26 · essential 12 · constant 9 · instrs 5 · components 8
+splitSymbols written with a reference is refused: cells 8 · essential 2 · constant 6 · instrs 0 · components 3

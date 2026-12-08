@@ -38,4 +38,64 @@ spec! {
                   <list name="l">$ml2</list>"#;
         expect { "l.numComponents" = 3 }
     }
+
+    // D85: a list target is set as a whole, each entry through its own
+    // inverse when the counts agree (to what an entry reads, too), none
+    // when they don't; one entry is one target. A list of its own pieces
+    // so set is a list over its value, any count (item 2).
+    case "an updateValue sets a list as a whole" {
+        doenet r#"<number name="a">1</number>
+                  <list name="l" type="number">$a 2 3</list>
+                  <list name="m">x, y</list>
+                  <list name="src">u+1 v</list>
+                  <updateValue name="u1" target="$l" newValue="4 5 6"/>
+                  <updateValue name="u2" target="$l" newValue="7 8"/>
+                  <updateValue name="u3" target="$m" newValue="$src"/>
+                  <updateValue name="u4" target="$l[2]" newValue="9"/>"#;
+        act("u1", "trigger")
+        expect { "l.numbers" = [4, 5, 6], "a.value" = 4 }
+        act("u2", "trigger")
+        expect { "l.numbers" = [4, 5, 6] }
+        act("u3", "trigger")
+        expect { "m.expr" = "u + 1, v", "m.numItems" = 2 }
+        act("u4", "trigger")
+        expect { "l.numbers" = [4, 9, 6] }
+    }
+
+    // D85 items 2 and 3: one whose entries come from elsewhere keeps its
+    // count.
+    case "a list of its own pieces set as a whole takes any count" {
+        doenet r#"<list name="l" type="number">1 2 3</list>
+                  <updateValue name="u" target="$l" newValue="4 5"/>
+                  <number name="a">1</number><list name="fromA" type="number">$a 2</list>
+                  <updateValue name="ua" target="$fromA" newValue="7 8 9"/>"#;
+        expect { "l.expr" = "1, 2, 3", "l.numItems" = 3, "l[2].value" = 2 }
+        act("u", "trigger")
+        expect { "l.expr" = "4, 5", "l.numItems" = 2, "l[2].value" = 5 }
+        act("ua", "trigger")
+        expect { "a.value" = 1, "fromA.numbers" = [1, 2] }
+    }
+
+    // D81 item 3.
+    case "a list takes the items of a list math input" {
+        doenet r#"<mathInput name="src" list prefill="1, x, 3"><label>s</label></mathInput>
+                  <list name="ov">$src</list>
+                  <math name="second">$src[2]</math>
+                  <updateValue name="uo" target="$ov" newValue="c d"/>"#;
+        expect { "ov.numItems" = 3, "ov.expr" = "1, x, 3", "second.expr" = "x" }
+        act("uo", "trigger")
+        expect { "ov.numItems" = 2, "ov.expr" = "c, d" }
+    }
+
+    // D85 item 8: written with more pieces, it shows `maxNumber` of them.
+    case "a whole write past maxNumber snaps back" {
+        doenet r#"<list name="l" type="number" maxNumber="3">1 2 3 4</list>
+                  <updateValue name="two" target="$l" newValue="5 6"/>
+                  <updateValue name="four" target="$l" newValue="7 8 9 10"/>"#;
+        expect { "l.expr" = "1, 2, 3", "l.numItems" = 3 }
+        act("two", "trigger")
+        expect { "l.expr" = "5, 6", "l.numItems" = 2 }
+        act("four", "trigger")
+        expect { "l.expr" = "5, 6", "l.numItems" = 2 }
+    }
 }

@@ -137,4 +137,21 @@ spec! {
                   <list type="number" name="l">$ml 5</list>"#;
         expect { "l.numbers" = [10.0, 20.0, f64::NAN, 5.0] }
     }
+
+    case "a list of no entries is the missing value where one value is read" {
+        doenet r#"<list type="number" name="l"/>
+                  <number name="n">$l</number>
+                  <sum name="s">$l 2</sum>"#;
+        expect { "n.value" = crate::program::MISSING, "s.value" = 2 }
+    }
+
+    case "a list operator's entries are spliced as a list's" {
+        doenet r#"<list type="number" name="nl">5 3 8 1</list>
+                  <count name="c"><differences>30 75 87 147</differences></count>
+                  <differences name="undo"><cumulativeSum>$nl</cumulativeSum></differences>
+                  <list type="number" name="sorted"><sort>$nl</sort> 9</list>"#;
+        expect {
+            "c.value" = 3, "undo.numbers" = [3, 8, 1], "sorted.numbers" = [1, 3, 5, 8, 9],
+        }
+    }
 }

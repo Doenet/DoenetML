@@ -14,3 +14,5 @@ an entry past the end of a list is a blank entry: cells 17 · essential 0 · con
 a reference inside brackets is part of its piece's math: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
 an extend of a prop is the list of that prop's entries: cells 26 · essential 2 · constant 24 · instrs 0 · components 17
 a math list's entries are the numbers they hold: cells 20 · essential 0 · constant 20 · instrs 0 · components 10
+a list of no entries is the missing value where one value is read: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
+a list operator's entries are spliced as a list's: cells 48 · essential 0 · constant 48 · instrs 0 · components 31

@@ -88,4 +88,18 @@ spec! {
         // At 0 it falls through, from the left and to the right: no maximum.
         expect { "f.minima" = "(1, -1)", "f.maxima" = "", "f.globalMinimum" = "(1, -1)" }
     }
+
+    case "math reads its formula, and a copy is one" {
+        doenet r#"<piecewiseFunction name="f">
+                    <function domain="(0,Infinity)">x</function>
+                    <function>0</function>
+                  </piecewiseFunction>
+                  <math name="m">$f</math>
+                  <piecewiseFunction name="g" extend="$f"/>"#;
+        expect {
+            "f.expr" = "piecewise((x, x > 0), (0, true))",
+            "m.expr" = "piecewise((x, x > 0), (0, true))",
+            "g.expr" = "piecewise((x, x > 0), (0, true))",
+        }
+    }
 }

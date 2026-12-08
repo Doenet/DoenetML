@@ -11,3 +11,6 @@ a request through a lowered expression lands on the number it reads: cells 12 ·
 a text inside its math is the number it writes: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 display settings are values: cells 11 · essential 2 · constant 8 · instrs 1 · components 4
 a copy shares its referent's anchor unless it gives its own: cells 15 · essential 8 · constant 7 · instrs 0 · components 5
+a negative base to a power with an odd denominator is the real root: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
+calls over numbers are their operators: cells 22 · essential 2 · constant 11 · instrs 9 · components 11
+a point in its math is refused: cells 9 · essential 2 · constant 7 · instrs 0 · components 3

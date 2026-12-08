@@ -52,4 +52,17 @@ spec! {
                   <number name="n">$a</number>"#;
         expect { "b.value" = 2, "n.value" = 2 }
     }
+
+    // ADR 0043.
+    case "over a constant it evaluates; over a number literal it stays numeric" {
+        doenet r#"<abs name="a">-pi</abs><abs name="b">-2</abs>"#;
+        expect { "a.value" = std::f64::consts::PI, "b.expr" = "", "b.value" = 2 }
+    }
+
+    case "a math reading it over an expression reads its expression" {
+        doenet r#"<mathInput name="mi" prefill="x"><label>m</label></mathInput>
+                  <abs name="a">$mi</abs>
+                  <math name="m">2$a</math>"#;
+        expect { "m.expr" = "2 |x|" }
+    }
 }

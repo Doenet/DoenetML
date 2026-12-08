@@ -63,3 +63,14 @@ refused: an index after the responses: cells 39 · essential 7 · constant 11 ·
 every input written in the answer is a response: cells 37 · essential 7 · constant 11 · instrs 18 · components 9
 a field may pass through a named element outside the answer: cells 34 · essential 5 · constant 15 · instrs 13 · components 8
 inputs inside composites in an answer are its responses: cells 83 · essential 16 · constant 26 · instrs 39 · components 24
+simplifyOnCompare simplifies each side to its level: cells 48 · essential 6 · constant 17 · instrs 23 · components 11
+refused: a simplifyOnCompare the current core does not name: cells 9 · essential 2 · constant 6 · instrs 1 · components 3
+splitSymbols false reads its content and its input with symbols whole: cells 44 · essential 8 · constant 15 · instrs 19 · components 5
+refused: splitSymbols written with a reference: cells 8 · essential 2 · constant 6 · instrs 0 · components 3
+the values a when reads are responses where nothing else is: cells 41 · essential 10 · constant 12 · instrs 18 · components 8
+points named as responses are recorded as tuples: cells 49 · essential 16 · constant 12 · instrs 20 · components 11
+considerAsResponses records a point, and the when reads live values: cells 44 · essential 11 · constant 14 · instrs 18 · components 10
+considerAsResponses names inputs: cells 37 · essential 7 · constant 11 · instrs 18 · components 9
+a value considered a response beside an input: cells 34 · essential 5 · constant 13 · instrs 15 · components 9
+refused: considerAsResponses naming an entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 6
+refused: considerAsResponses naming a text: cells 8 · essential 0 · constant 8 · instrs 0 · components 4

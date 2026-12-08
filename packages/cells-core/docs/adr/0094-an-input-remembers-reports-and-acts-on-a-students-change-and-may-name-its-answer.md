@@ -84,8 +84,8 @@ cells core, each a gap in the parity tests:
 
 ## Migration
 
-Done 2026-12-02: decision 1 is tested in `tests/matrix_input.rs`
-(`bound_it_remembers_its_largest_grid`), decision 2 in
+Done 2026-12-02: decision 1 is tested in `matrix_input.spec.rs`
+("bound, it remembers its largest grid"), decision 2 in
 `update_value.spec.rs`, decision 3 in `boolean_input.spec.rs`,
 `tests/boolean.rs` and the bridge's `withValueChanged`, and decision 4 in
 `answer.spec.rs` and `tests/answer.rs`
