@@ -981,7 +981,8 @@ function openingTagOf(doenetML) {
  * copy, `<derivative copy="$d" variable="b"/>`, that sets its own).
  */
 function writesVariables(doenetML) {
-    return /\svariables?\s*=/.test(openingTagOf(doenetML));
+    // attribute names are case-insensitive, as `Variable="b"` is applied
+    return /\svariables?\s*=/i.test(openingTagOf(doenetML));
 }
 
 /**
@@ -991,8 +992,9 @@ function writesVariables(doenetML) {
  */
 function attributeAsWritten(doenetML, name, value) {
     const openingTag = openingTagOf(doenetML);
-    const found = new RegExp(`\\s${name}\\s*=\\s*("[^"]*"|'[^']*')`).exec(
-        openingTag,
-    );
-    return found ? `${name}=${found[1]}` : `${name}="${value}"`;
+    const found = new RegExp(
+        `\\s(${name})\\s*=\\s*("[^"]*"|'[^']*')`,
+        "i",
+    ).exec(openingTag);
+    return found ? `${found[1]}=${found[2]}` : `${name}="${value}"`;
 }

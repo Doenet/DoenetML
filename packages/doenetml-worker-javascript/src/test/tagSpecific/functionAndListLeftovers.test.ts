@@ -676,4 +676,24 @@ describe("Functions, lists and their leftovers @group4", async () => {
             ).toEqual([4, 5]);
         },
     );
+
+    it(
+        "a copy or extend that writes its variables in another letter case is warned too (DIAG-1, DIAG-3)",
+        { tags: principle("DIAG-1", "DIAG-3") },
+        async () => {
+            const { sv, diagnostics } = await load(`
+    <function name="f" variables="a b">a^2 b</function>
+    <derivative name="d">$f</derivative>
+    <derivative name="e" copy="$d" Variable="b"/>
+    <derivative name="g" extend="$d" VARIABLES="a"/>
+    `);
+            expect((await sv("e")).numInputs).eq(1);
+            expect((await sv("g")).numInputs).eq(1);
+            // the message quotes the attribute as written
+            expect(diagnostics("doenet-w0251")).toEqual([
+                'warning: `Variable="b"` makes this derivative a function of `b` alone, dropping `a`. To differentiate with respect to `b` and keep `a`, write `derivVariable="b"` instead.',
+                'warning: `VARIABLES="a"` makes this derivative a function of `a` alone, dropping `b`. To differentiate with respect to `a` and keep `b`, write `derivVariable="a"` instead.',
+            ]);
+        },
+    );
 });
