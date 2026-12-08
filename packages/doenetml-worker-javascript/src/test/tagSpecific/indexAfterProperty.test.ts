@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { movePoint, updateMathInputValue } from "../utils/actions";
+import {
+    movePoint,
+    submitAnswer,
+    updateBooleanInputValue,
+    updateMathInputValue,
+} from "../utils/actions";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -128,11 +133,97 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "a line has no coords, which names nothing as before (NAME-2)",
+        "a line has no coords, and a math no tuple, which name nothing as before (NAME-2)",
         { tags: principle("NAME-2") },
         async () => {
-            const { diagnostics } = await check([["$l.coords[1]", "＿"]]);
-            expect(diagnostics()).eqls(["warning doenet-w0104 $l.coords[1]"]);
+            const { diagnostics } = await check([
+                ["$l.coords[1]", "＿"],
+                ["$m.tuple[1]", "＿"],
+            ]);
+            expect(diagnostics()).eqls([
+                "warning doenet-w0104 $l.coords[1]",
+                "warning doenet-w0104 $m.tuple[1]",
+            ]);
+        },
+    );
+
+    it(
+        "selects the entry in an award, a case and a repeat (NAME-2)",
+        { tags: [...principle("NAME-2"), "changed:D80"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, text, diagnostics } =
+                await load(`
+    <point name="P">(3,4)</point>
+    <pointList name="pl">(1,2) (5,6)</pointList>
+    <answer name="a"><mathInput name="mi"/><award><when>$mi = $P.coords[1]</when></award></answer>
+    <answer name="b"><mathInput name="mi2"/><award>$pl[2].coords[1]</award></answer>
+    <booleanInput name="bi"/>
+    <p name="pc"><conditionalContent condition="$bi">$P.coords[1] $pl[2].coords[2]</conditionalContent></p>
+    <p name="r1"><repeat for="$pl" valueName="q">$q.coords[2] </repeat></p>
+    <p name="r2"><repeat for="1 2 3" valueName="i">$P.coords[$i] </repeat></p>
+    `);
+            for (const [input, answer, latex] of [
+                ["mi", "a", "3"],
+                ["mi2", "b", "5"],
+            ]) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx(input),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx(answer),
+                    core,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(answer)]
+                        .stateValues.creditAchieved,
+                    answer,
+                ).eq(1);
+            }
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            expect(await text("pc")).eq("3 6");
+            expect(await text("r1")).eq("2, 6");
+            expect(await text("r2")).eq("3, 4, ＿");
+            expect(diagnostics()).eqls([]);
+        },
+    );
+
+    it(
+        "selects the entry of a property whose type is decided at load, and warns for one with no entries (NAME-2, TYPE-1)",
+        { tags: [...principle("NAME-2", "TYPE-1"), "changed:D80"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, text, diagnostics } =
+                await load(`
+    <answer name="a"><mathInput name="mi"/><award>(1,2)</award></answer>
+    <answer name="t"><textInput name="ti"/><award><text>ab</text></award></answer>
+    <p name="pa">$a.submittedResponse[2]</p>
+    <p name="pt">$t.submittedResponse[1]</p>
+    `);
+            expect(await text("pa")).eq("＿");
+            await updateMathInputValue({
+                latex: "(1,2)",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            expect(await text("pa")).eq("2");
+            expect(await text("pt")).eq("＿");
+            // a math response's index is no warning; a text has no entries
+            expect(diagnostics()).eqls([
+                "warning doenet-w0100 $t.submittedResponse[1]",
+            ]);
         },
     );
 

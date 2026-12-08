@@ -248,8 +248,9 @@ Evidence: `T/copying/indexSelectsInstances.test.ts`, `T/copying/index_into_value
   so `$m[1][2]` of `((1,2),(3,4))` is `2`;
 - list entries are indexed the same way, and `$l.value[2]` is `$l[2]` of a `<mathList>` `l`. `$l.coords[1]` is `＿` with
   `w0100`, as `$P.coords[1]` is. **Revised by D80:** an index after any property selects the
-  entries of its value, so `$P.coords[1]` is `3` and `$l.coords[1]` an entry (done by #2844,
-  closing #2702);
+  entries of its value, so `$P.coords[1]` is `3` and `$pl[2].coords[1]` of a `<pointList>` an
+  entry (done by #2844, closing #2702). `$l.coords[1]` after a list names the list's own
+  property instead (D59, `w0200`);
 - an index never reaches the `<setup>` a repeat adds;
 - an index into a scalar entry of a `<mathList>` is missing with `w0100`, and refuses a write;
 - an index past the content of an iteration that holds something other than one list or repeat
