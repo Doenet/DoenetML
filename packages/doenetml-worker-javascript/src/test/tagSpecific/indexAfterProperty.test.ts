@@ -152,6 +152,29 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
+        "a property whose value is a subset reports the index, as a subset does (NAME-2, DIAG-1)",
+        { tags: principle("NAME-2", "DIAG-1") },
+        async () => {
+            // A subset of the reals is a math type, but a subset has no
+            // entries: `$s[1]` of a `<subsetOfReals>` is `w0100`, and so is
+            // an index after an input's subset (an info, as the reader can
+            // change it). The index was dropped silently.
+            const { text, diagnostics } = await load(`
+    <subsetOfRealsInput name="sri" prefill="(0,1)"/>
+    <subsetOfReals name="s">(0,1)</subsetOfReals>
+    <p name="p1">$sri.subsetValue[1]</p>
+    <p name="p2">$s[1]</p>
+    `);
+            expect(await text("p1")).eq("＿");
+            expect(await text("p2")).eq("＿");
+            expect(diagnostics()).eqls([
+                "info doenet-w0100 $sri.subsetValue[1]",
+                "warning doenet-w0100 $s[1]",
+            ]);
+        },
+    );
+
+    it(
         "a line has no coords, and a math no tuple, which name nothing as before (NAME-2)",
         { tags: principle("NAME-2") },
         async () => {

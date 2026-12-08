@@ -1,4 +1,3 @@
-import me from "math-expressions";
 import { typeHasEntries } from "./listEntryReference";
 
 /**
@@ -210,8 +209,11 @@ export function indexAfterPropertyChainOf({
                 componentInfoObjects,
             );
     }
-    // The value made must be one an index reads: a math, or a list
-    if (!(hasEntries && (value instanceof me.class || Array.isArray(value)))) {
+    // The value made is read by D27's rule for its type, which reports an
+    // index into a value with no entries: a subset's (`$sri.subsetValue[1]`
+    // of a `<subsetOfRealsInput>`, as `$s[1]` of a `<subsetOfReals>`). A
+    // property with no value names nothing, silently.
+    if (!hasEntries || value === null || value === undefined) {
         return undefined;
     }
     // Each index a number from 1, or it names nothing, as on any value
