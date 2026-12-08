@@ -27,7 +27,8 @@ information comes from:
 - What only a running document decides (a list's length, a value) isn't offered.
 
 Known violations: an answer's response fields are not offered after `.submittedResponses.` or
-`.currentResponses.` (#2839); a name after an index into a list (`$ml[1].a`, COLL-2's known
+`.currentResponses.`, and `$a.submittedResponse` (singular) is offered for an answer with
+several responses, where it is `e0102` (#2839); a name after an index into a list (`$ml[1].a`, COLL-2's known
 violations); the open autocomplete issues #574, #2013, #1996 and #1301, to be checked against
 this by #2841.
 
