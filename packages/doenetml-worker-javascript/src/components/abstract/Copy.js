@@ -1051,6 +1051,13 @@ export default class Copy extends CompositeComponent {
                     if (split) {
                         dependencies["indexAfterPropertyPrefix" + ind] =
                             readPrefix(split.prefix);
+                        // the types its properties were given at load (an
+                        // answer's `submittedResponse`)
+                        dependencies["indexAfterPropertyTypes" + ind] = {
+                            dependencyType: "doenetAttribute",
+                            componentIdx: source.componentIdx,
+                            attributeName: "propertyTypes",
+                        };
                     }
                 }
                 return dependencies;
@@ -1087,6 +1094,10 @@ export default class Copy extends CompositeComponent {
                                 "indexAfterPropertyPrefix" + ind
                             ],
                             split,
+                            propertyTypes:
+                                dependencyValues[
+                                    "indexAfterPropertyTypes" + ind
+                                ],
                             componentInfoObjects,
                         });
                     if (chain) {
