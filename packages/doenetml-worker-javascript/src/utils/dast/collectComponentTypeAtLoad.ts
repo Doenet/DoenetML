@@ -72,8 +72,9 @@ export function checkCollectComponentTypesAtLoad({
 
     /**
      * The tag of what `collect`'s `from` holds: the entry tag of a list it
-     * names, or the one tag of every component written in what it names,
-     * when that tag is not a composite; else `undefined`.
+     * names, or the one tag of every component written in what it names
+     * (a `<repeat>`'s template), when that tag is not a composite; else
+     * `undefined`.
      */
     function heldTag(collect: SerializedComponent): string | undefined {
         const from: any = attributeOf(collect, "from");
@@ -97,6 +98,15 @@ export function checkCollectComponentTypesAtLoad({
         }
         const tags = new Set<string>();
         for (const child of referent.children ?? []) {
+            if (
+                typeof child === "object" &&
+                (child.componentType === "_repeatSetup" ||
+                    child.componentType === "setup")
+            ) {
+                // a repeat's setup, or a `<setup>`, shows nothing: the
+                // template is the rest
+                continue;
+            }
             if (typeof child === "string") {
                 if (child.trim() !== "") {
                     return undefined;

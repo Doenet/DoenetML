@@ -1,7 +1,7 @@
 import FunctionBaseOperator from "./abstract/FunctionBaseOperator";
 import me from "math-expressions";
 import { vectorOperators, functionOperatorDefinitions } from "@doenet/utils";
-import { returnNVariables } from "../utils/math";
+import { isValidVariable, returnNVariables } from "../utils/math";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { levelFromSource } from "../utils/decidedByDoenetML";
 
@@ -369,6 +369,11 @@ export class Derivative extends FunctionBaseOperator {
                 derivVariableAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "derivVariable",
+                },
+                // a copy, linked or not (`copy="$d"`), shows its source's
+                // variables, which the source reports (DIAG-4)
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
                 },
                 // the tag as written, to quote the attribute (DIAG-3)
                 doenetML: {
@@ -872,8 +877,8 @@ export class Derivative extends FunctionBaseOperator {
  * function's, so `variable="a"` of `f(a, b)` makes a function of `a` alone,
  * and `$$d(1, 2)` a blank. It suggests `derivVariable`, which differentiates
  * with respect to a variable and keeps the function's, or, with
- * `derivVariables` written or a variable the function doesn't have, leaving
- * `variables` out. Only for a function (a `<function>`, or a reference to
+ * `derivVariables` written, leaving `variables` out. Not for a blank
+ * variable, and not on a copy, whose source reports it. Only for a function (a `<function>`, or a reference to
  * one), not a formula written in the derivative, and only when the
  * derivative has fewer variables than the function: renaming or reordering
  * them (`variables="q"` of `f(x)`) gives nothing. A warning when the DoenetML
@@ -883,6 +888,7 @@ function droppedVariablesDiagnostic(dependencyValues) {
     const functionChild = dependencyValues.functionChild?.[0];
     if (
         !functionChild ||
+        dependencyValues.unlinkedCopySource != null ||
         dependencyValues.numInputsAttr !== null ||
         (dependencyValues.variablesAttr === null &&
             dependencyValues.variableAttr === null)
@@ -911,12 +917,19 @@ function droppedVariablesDiagnostic(dependencyValues) {
     const dropped = functionVariables.filter(
         (variable) => !writtenKeys.has(key(variable)),
     );
-    if (written.length === 0 || dropped.length === 0) {
+    // A variable that is a blank (`variables="$mi"` of an empty or
+    // invalid entry) is not given yet, and is not named in a message
+    // (DIAG-3, VAL-5); the count is not the one meant, as `<evaluate>`
+    // leaves its argument count then.
+    if (
+        written.length === 0 ||
+        dropped.length === 0 ||
+        !written.every((variable) => isValidVariable(variable))
+    ) {
         return [];
     }
     const attribute =
         dependencyValues.variablesAttr !== null ? "variables" : "variable";
-    const functionKeys = new Set(functionVariables.map(key));
     const derivVariablesWritten =
         dependencyValues.derivVariablesAttr !== null ||
         dependencyValues.derivVariableAttr !== null;
@@ -938,10 +951,12 @@ function droppedVariablesDiagnostic(dependencyValues) {
                     list: dropped.map((variable) => `\`${name(variable)}\``),
                     type: "conjunction",
                 },
-                suggest:
-                    !derivVariablesWritten && functionKeys.has(key(written[0]))
-                        ? "derivVariable"
-                        : "leaveOut",
+                // with no `derivVariables` written, the derivative is with
+                // respect to the first variable written, which
+                // `derivVariable` keeps, also one the function doesn't
+                // have (leaving out `variable` would differentiate with
+                // respect to the function's first instead)
+                suggest: derivVariablesWritten ? "leaveOut" : "derivVariable",
                 first: name(written[0]),
                 name: attribute,
             },

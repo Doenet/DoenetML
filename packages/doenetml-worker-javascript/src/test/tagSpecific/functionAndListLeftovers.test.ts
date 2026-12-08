@@ -583,4 +583,68 @@ describe("Functions, lists and their leftovers @group4", async () => {
             );
         },
     );
+
+    it(
+        "a copy of such a derivative reports nothing more (DIAG-4)",
+        { tags: principle("DIAG-4") },
+        async () => {
+            const { diagnostics } = await load(`
+    <function name="f" variables="a b">a^2 b</function>
+    <derivative name="d" variable="a">$f</derivative>
+    <derivative name="e1" copy="$d"/>
+    <derivative name="e2" extend="$d"/>
+    <p>$d</p>
+    `);
+            expect(diagnostics("doenet-w0251")).toHaveLength(1);
+        },
+    );
+
+    it(
+        "a derivative's variable the function doesn't have still suggests derivVariable (DIAG-3)",
+        { tags: principle("DIAG-3") },
+        async () => {
+            // leaving out `variable` would differentiate with respect to
+            // `x`, not `z`
+            const { diagnostics } = await load(`
+    <function name="f" variables="x y">x^2 y</function>
+    <derivative name="d" variable="z">$f</derivative>
+    `);
+            expect(diagnostics("doenet-w0251")).toEqual([
+                'warning: `variable="z"` makes this derivative a function of `z` alone, dropping `x` and `y`. To differentiate with respect to `z` and keep `x` and `y`, write `derivVariable="z"` instead.',
+            ]);
+        },
+    );
+
+    it(
+        "a blank variable is not named: no message for it (DIAG-3, DIAG-4)",
+        { tags: principle("DIAG-3", "DIAG-4") },
+        async () => {
+            const { diagnostics, type } = await load(`
+    <function name="f" variables="a b">a^2 b</function>
+    <mathInput name="mi" prefill="a"/>
+    <derivative name="d" variables="$mi">$f</derivative>
+    `);
+            expect(diagnostics("doenet-w0251")).toEqual([
+                'info: `variables="$mi"` makes this derivative a function of `a` alone, dropping `b`. To differentiate with respect to `a` and keep `b`, write `derivVariable="a"` instead.',
+            ]);
+            // emptied, the variable is a blank, which `doenet-w0017` reports
+            await type("mi", "");
+            expect(diagnostics("doenet-w0251")).toEqual([]);
+            expect(diagnostics("doenet-w0017")).toHaveLength(1);
+        },
+    );
+
+    it(
+        "a collect from a repeat suggests the tag of its template (DIAG-1)",
+        { tags: principle("DIAG-1") },
+        async () => {
+            const { diagnostics } = await load(`
+    <repeat name="rr" for="1 2" valueName="v"><math>$v</math></repeat>
+    <collect name="c" from="$rr"/>
+    `);
+            expect(diagnostics("doenet-w0252")).toEqual([
+                'warning: This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.',
+            ]);
+        },
+    );
 });

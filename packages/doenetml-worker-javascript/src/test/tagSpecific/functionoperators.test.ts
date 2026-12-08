@@ -1344,8 +1344,9 @@ describe("Function Operator tag tests @group1", async () => {
                 `${message('variables="x"', "x", "`z` and `y`")} ${keep("`z` and `y`", "x")}`,
                 // d28
                 `${message('variables="z"', "z", "`y` and `x`")} ${leaveOut("`y` and `x`")}`,
-                // d32 and d38: `z` is not a variable of `f3`
-                `${message('variables="z"', "z", "`x` and `y`")} ${leaveOut("`x` and `y`")}`,
+                // d32 and d38: `z` is not a variable of `f3`; with no
+                // `derivVariables`, the derivative is with respect to `z`
+                `${message('variables="z"', "z", "`x` and `y`")} ${keep("`x` and `y`", "z")}`,
                 `${message('variables="z"', "z", "`x` and `y`")} ${leaveOut("`x` and `y`")}`,
             ]
                 .map((m) => `warning: ${m}`)
