@@ -248,6 +248,19 @@ export function propertyChainReplacements({
 }
 
 /**
+ * Whether `replacements` are those a copy makes for a deep property chain
+ * (`propertyChainReplacements`): the `<setup>` of its first step, then the
+ * reference to the rest.
+ */
+export function isPropertyChainReplacements(replacements) {
+    return (
+        replacements?.length === 2 &&
+        replacements[0]?.doenetAttributes?.propertyChainSetup === true &&
+        replacements[1]?.componentType === "_copy"
+    );
+}
+
+/**
  * The path `originalPath` with each index as the value it has now, to be kept
  * in a serialized component: what a step of a chain reports as the
  * reference the author wrote.

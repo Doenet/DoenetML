@@ -451,6 +451,51 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
+        "a chain after an entry of a vector's xs is a property of that math, and a write reaches the displacement (VAL-1, COLL-2, INT-2)",
+        { tags: principle("VAL-1", "COLL-2", "INT-2") },
+        async () => {
+            const { text, type, diagnostics } = await load(`
+    <graph><vector name="v" tail="(1,1)" head="(4,5)"/></graph>
+    <mathInput name="n" prefill="1"/>
+    <p name="p1">$v.xs[1].text</p>
+    <p name="p2"><text extend="$v.xs[1].latex"/></p>
+    <p name="p3">$v.xs[$n].latex</p>
+    <p name="p4">$v.head.xs</p>
+    <p name="p5">$v.xs</p>
+    <p name="past">$v.xs[3].text</p>
+    <mathInput name="w" bindValueTo="$v.xs[1]"/>
+    <mathInput name="w2" bindValueTo="$v.xs[2].value"/>
+    <p name="vp">$v.head $v.displacement</p>
+    `);
+            // was a blank with `i0018` "Could not find prop xs[1].text" for
+            // each chain
+            for (const [name, shows] of [
+                ["p1", "3"],
+                ["p2", "3"],
+                ["p3", "3"],
+                ["p4", "4, 5"],
+                ["p5", "3, 4"],
+                ["past", "＿"],
+            ]) {
+                expect(await text(name), name).eq(shows);
+            }
+            expect(diagnostics()).eqls([]);
+
+            await type("w", "7");
+            expect(await text("vp")).eq("(8, 5) (7, 4)");
+            expect(await text("p1")).eq("7");
+            expect(await text("p2")).eq("7");
+            await type("w2", "9");
+            expect(await text("vp")).eq("(8, 10) (7, 9)");
+            await type("n", "2");
+            expect(await text("p3")).eq("9");
+            await type("n", "3");
+            expect(await text("p3")).eq("＿");
+            expect(diagnostics()).eqls([]);
+        },
+    );
+
+    it(
         "a write through a chain whose last step is invertible moves the source; its latex is read only (INT-2, VAL-2)",
         { tags: principle("INT-2", "VAL-2") },
         async () => {
