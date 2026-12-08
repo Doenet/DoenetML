@@ -446,7 +446,7 @@ Before #2458, what it looked like depended on the parent and on the spelling (**
 
 How a missing reference is reported follows NAME-2 since #2410, #2431 and #2432:
 `$n.value[1]`, `$ms[1]` (of `<math name="ms">5</math>`) and `$pl[2].coords[1]` (of a
-`<pointList>`) name nothing (the last becomes the first coordinate under D80, #2702); since #2458 they are missing and
+`<pointList>`) name nothing (the last is the first coordinate under D80, done by #TBD); since #2458 they are missing and
 show `＿`. An index into a scalar entry of a
 list still gives `＿` (B34, #2438). A property with no value, such as `$c.maxNumber` with no
 limit, is missing (`＿`) since #2483 (closing #2416); since #2543 that holds for every variable

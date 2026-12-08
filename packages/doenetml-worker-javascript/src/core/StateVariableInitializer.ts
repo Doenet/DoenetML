@@ -2414,6 +2414,7 @@ export async function arrayEntryNamesFromPropIndex({
     reference,
     reportIndexIntoScalar = true,
     watch,
+    indexIntoMathPropertyIsChain = false,
 }: {
     core: Core;
     stateVariables: string[];
@@ -2458,6 +2459,14 @@ export async function arrayEntryNamesFromPropIndex({
      * decided once, now.
      */
     watch?: { owner: number; isCurrent: () => boolean };
+    /**
+     * Whether the reference reads an index after a property whose value is
+     * a math as an index into that value (D80): a copy does, a step at a
+     * time (`indexAfterPropertyChain` in `utils/propertyChain.js`), so such
+     * an index names no variable here and is not reported. Any other reader
+     * reports it, as before.
+     */
+    indexIntoMathPropertyIsChain?: boolean;
 }) {
     /**
      * Report that the index the author wrote cannot be applied.
@@ -2473,6 +2482,18 @@ export async function arrayEntryNamesFromPropIndex({
             `Cannot get propIndex from ${varName} of ${component.componentIdx}${detail}`,
         );
         if (reference) {
+            (process as any)
+                .getBuiltinModule("fs")
+                .appendFileSync(
+                    "/tmp/claude-0/s/457254836069/scratchpad/stack.txt",
+                    reference.text +
+                        " " +
+                        indexIntoMathPropertyIsChain +
+                        " " +
+                        varName +
+                        new Error().stack +
+                        "\n\n",
+                );
             core.addDiagnostic(
                 codedDiagnostic({
                     type: "warning",
@@ -2483,6 +2504,21 @@ export async function arrayEntryNamesFromPropIndex({
                 }),
             );
         }
+    }
+
+    /**
+     * Whether the values of `stateVarObj` are made as a `<math>` or a type
+     * that is one (a point's `coords`), by its declared type (TYPE-3).
+     */
+    function holdsMath(stateVarObj: any) {
+        const type = stateVarObj.shadowingInstructions?.createComponentOfType;
+        return (
+            typeof type === "string" &&
+            core.componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: type,
+                baseComponentType: "math",
+            })
+        );
     }
 
     // An index below 1 names nothing, whatever the variable and its length:
@@ -2627,6 +2663,12 @@ export async function arrayEntryNamesFromPropIndex({
                 propIndex,
                 varName,
             );
+        } else if (indexIntoMathPropertyIsChain && holdsMath(stateVarObj)) {
+            // An index after a property whose value is a math selects the
+            // entries of that value (D80): `$P.coords[1]` is entry 1 of the
+            // math `$P.coords` gives, read by the copy a step at a time.
+            newVarNames.push(INDEX_NAMES_NOTHING);
+            continue;
         } else {
             reportPropIndexFailure(
                 varName,

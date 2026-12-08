@@ -1,0 +1,221 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { movePoint, updateMathInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * An index after a property selects the entries of the property's value
+ * (D80, decided November 2026; Doenet/DoenetML#2702), by D27's rule for that
+ * value: entry i of a tuple or vector, row i of a matrix with `[i][j]` its
+ * entry. `$P.coords[1]` of `<point name="P">(3,4)</point>` is `3`, as `$P[1]`
+ * and `$P.xs[1]` are. A property whose value has no entries still names
+ * nothing with `doenet-w0100`, and an index past the entries names nothing,
+ * silently. A write through the index changes that entry of the property.
+ */
+describe("An index after a property @group4", async () => {
+    async function load(doenetML: string, initialState?: string) {
+        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
+            { doenetML, initialState },
+        );
+        async function text(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                .text;
+        }
+        /** Every diagnostic but accessibility ones, as level and code */
+        function diagnostics() {
+            return core
+                .core!.diagnostics.filter(
+                    (d: any) => d.type !== "accessibility",
+                )
+                .map((d: any) => `${d.type} ${d.code} ${d.args?.reference}`);
+        }
+        return { core, resolvePathToNodeIdx, scoreState, text, diagnostics };
+    }
+
+    const SHAPES = `
+    <setup>
+      <point name="P">(3,4)</point>
+      <point name="Q" extend="$P"/>
+      <vector name="v" tail="(1,1)" head="(4,3)"/>
+      <pointList name="pl">(1,2) (5,6)</pointList>
+      <line name="l" through="(7,8) (9,10)"/>
+      <math name="m">(8,9)</math>
+      <number name="n">5</number>
+      <mathInput name="xm" format="latex" prefill="\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}"/>
+    </setup>
+    `;
+
+    /** Each reference in a `<p>` of its own: what it shows, and the diagnostics */
+    async function check(cells: [string, string][], initialState?: string) {
+        const doenetML =
+            SHAPES +
+            cells.map(([ref], i) => `<p name="p${i}">${ref}</p>`).join("");
+        const loaded = await load(doenetML, initialState);
+        for (const [i, [ref, shows]] of cells.entries()) {
+            expect(await loaded.text(`p${i}`), ref).eq(shows);
+        }
+        return { ...loaded, doenetML };
+    }
+
+    // The issue's table, each row live and after a reload
+    const TABLE: [string, string][] = [
+        ["$P.coords[1]", "3"],
+        ["$P.coords[2]", "4"],
+        // through a list entry (D59) and through an extend of the point
+        ["$pl[2].coords[1]", "5"],
+        ["$l.points[1].coords[2]", "8"],
+        ["$Q.coords[1]", "3"],
+        // a vector's head and tail, and its displacement
+        ["$v.head[2]", "3"],
+        ["$v.tail[1]", "1"],
+        ["$v.displacement[1]", "3"],
+        // a math's vector
+        ["$m.vector[1]", "8"],
+        // a matrix-valued property: a row, and an entry
+        ["$xm.immediateValue[2]", "[[3, 4]]"],
+        ["$xm.immediateValue[2][1]", "3"],
+        // were already entries
+        ["$P[1]", "3"],
+        ["$P.xs[1]", "3"],
+    ];
+
+    it(
+        "selects an entry of the property's value, as of a math holding it (NAME-2, REF-1)",
+        { tags: [...principle("NAME-2", "REF-1"), "changed:D80"] },
+        async () => {
+            const { core, scoreState, diagnostics, doenetML } =
+                await check(TABLE);
+            expect(diagnostics()).eqls([]);
+
+            // and after a reload
+            await core.saveImmediately();
+            const reloaded = await load(doenetML, scoreState.state);
+            for (const [i, [ref, shows]] of TABLE.entries()) {
+                expect(await reloaded.text(`p${i}`), ref).eq(shows);
+            }
+            expect(reloaded.diagnostics()).eqls([]);
+        },
+    );
+
+    it(
+        "names nothing past the entries, silently, and in a value with no entries, with a warning (NAME-2, DIAG-1)",
+        { tags: principle("NAME-2", "DIAG-1") },
+        async () => {
+            const { diagnostics } = await check([
+                ["$P.coords[3]", "＿"],
+                ["$pl[3].coords[1]", "＿"],
+                ["$xm.immediateValue[3]", "＿"],
+                ["$n.value[1]", "＿"],
+                ["$P.coords[1][1]", "＿"],
+                ["$pl[2].coords[1][1]", "＿"],
+                ["$P.coords[0]", "＿"],
+            ]);
+            expect(diagnostics()).eqls([
+                "warning doenet-w0100 $n.value[1]",
+                "warning doenet-w0100 $P.coords[1][1]",
+                "warning doenet-w0100 $pl[2].coords[1][1]",
+                "warning doenet-w0104 $P.coords[0]",
+            ]);
+        },
+    );
+
+    it(
+        "a line has no coords, which names nothing as before (NAME-2)",
+        { tags: principle("NAME-2") },
+        async () => {
+            const { diagnostics } = await check([["$l.coords[1]", "＿"]]);
+            expect(diagnostics()).eqls(["warning doenet-w0104 $l.coords[1]"]);
+        },
+    );
+
+    it(
+        "follows an index from a value, and the point as it moves (NAME-2, VAL-1)",
+        { tags: principle("NAME-2", "VAL-1") },
+        async () => {
+            const { core, resolvePathToNodeIdx, text, diagnostics } =
+                await load(`
+    <graph><point name="P">(3,4)</point></graph>
+    <mathInput name="i" prefill="1"/>
+    <p name="p">$P.coords[$i]</p>
+    <p name="q"><math extend="$P.coords[2]" name="y"/></p>
+    `);
+            expect(await text("p")).eq("3");
+            expect(await text("q")).eq("4");
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(await text("p")).eq("4");
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -1,
+                y: -2,
+                core,
+            });
+            expect(await text("p")).eq("-2");
+            expect(await text("q")).eq("-2");
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(await text("p")).eq("＿");
+            expect(diagnostics()).eqls([]);
+        },
+    );
+
+    it(
+        "a write through the index changes that entry of the property, also through a list entry and an extend (INT-2)",
+        { tags: [...principle("INT-2"), "changed:D80"] },
+        async () => {
+            const doenetML = `
+    <point name="P">(3,4)</point>
+    <point name="Q" extend="$P"/>
+    <pointList name="pl">(1,2) (5,6)</pointList>
+    <mathInput name="wP" bindValueTo="$P.coords[1]"/>
+    <mathInput name="wQ" bindValueTo="$Q.coords[2]"/>
+    <mathInput name="wpl" bindValueTo="$pl[2].coords[2]"/>
+    <p name="pP">$P</p>
+    <p name="ppl">$pl</p>
+    `;
+            const {
+                core,
+                resolvePathToNodeIdx,
+                scoreState,
+                text,
+                diagnostics,
+            } = await load(doenetML);
+            expect(await text("pP")).eq("(3, 4)");
+            for (const [input, latex] of [
+                ["wP", "7"],
+                ["wQ", "8"],
+                ["wpl", "9"],
+            ]) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx(input),
+                    core,
+                });
+            }
+            expect(await text("pP")).eq("(7, 8)");
+            expect(await text("ppl")).eq("(1, 2), (5, 9)");
+            expect(diagnostics()).eqls([]);
+
+            // and after a reload
+            await core.saveImmediately();
+            const reloaded = await load(doenetML, scoreState.state);
+            expect(await reloaded.text("pP")).eq("(7, 8)");
+            expect(await reloaded.text("ppl")).eq("(1, 2), (5, 9)");
+            expect(reloaded.diagnostics()).eqls([]);
+        },
+    );
+});

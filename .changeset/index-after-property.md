@@ -1,0 +1,12 @@
+---
+"@doenet/doenetml": patch
+"@doenet/standalone": patch
+"@doenet/doenetml-iframe": patch
+"@doenet/doenetml-headless": patch
+"@doenet/vscode-extension": patch
+"doenet-vscode-extension": patch
+---
+
+An index after a property selects the entries of the property's value, as an index into a `<math>` holding that value does: `$P.coords[1]` of `<point name="P">(3,4)</point>` is `3` (as `$P[1]` and `$P.xs[1]` are), and `$mi.immediateValue[2][1]` of a matrix is its entry in row 2, column 1. The same holds after an entry of a list (`$pl[2].coords[1]`), after a reference to the component, with an index from a value, in an attribute and written as a tag, and a write through one (`<mathInput bindValueTo="$P.coords[1]"/>`) changes that coordinate. A property whose value has no entries (`$n.value[1]`) still names nothing with warning `w0100`; an index past the entries names nothing, silently.
+
+**Breaking:** `$P.coords[1]` and `$pl[2].coords[1]` were a blank with warning `w0100`, and now give the coordinate.

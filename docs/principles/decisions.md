@@ -4228,7 +4228,7 @@ Implementation: **done by #2696** (closing #2685). The load check counts each ch
 (`entryCountOf`); the run time reads each entry's settings one by one. Leftovers in #2699; the
 load-time cost to every list in #2697.
 
-## D80. An index after a property selects the entries of its value (decided, November 2026; generalizes D27)
+## D80. An index after a property selects the entries of its value (decided, November 2026; generalizes D27; done by #TBD)
 
 **Why.** #2696's open question. D27 ("Values with entries") decided that an index on a component
 whose value has entries selects them, "the value decides, not the tag", and that `$x.value[i]`
@@ -4250,7 +4250,7 @@ pinned that, and D59 carried it to list entries (`$pl[2].coords[1]`).
    (ACT-2, INT), as `$P.xs[1]` does.
 
 Reverses B18's `$pl[2].coords[1]` and B27's `$l.coords[1]` (`w0100`). The converter (#2457) has
-nothing to rewrite: those references showed nothing. Implementation: #2702 (PR 78).
+nothing to rewrite: those references showed nothing. Implementation: #2702 (PR 78), done by #TBD.
 
 ## D81. A math is one value; several values are a `<list>` (decided, November 2026, on review of #2708)
 
