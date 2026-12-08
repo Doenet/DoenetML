@@ -3,3 +3,4 @@ an input bound to it writes it: cells 8 · essential 2 · constant 6 · instrs 0
 a reference to a list is its entries joined: cells 28 · essential 0 · constant 28 · instrs 0 · components 21
 a reference to a number or a boolean is its text, following it: cells 11 · essential 3 · constant 6 · instrs 2 · components 7
 a text inside math is the number it writes: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
+a reference to a math is its expression, following it: cells 13 · essential 2 · constant 9 · instrs 2 · components 6

@@ -49,4 +49,13 @@ spec! {
         doenet r#"<text name="t">3</text><number name="n">$t + 1</number>"#;
         expect { "n.value" = 4 }
     }
+
+    case "a reference to a math is its expression, following it" {
+        doenet r#"<math name="m">x+1</math><text name="t">$m</text>
+                  <mathInput name="mi" prefill="y^2"><label>m</label></mathInput>
+                  <text name="u">$mi</text>"#;
+        expect { "t.value" = "x + 1", "u.value" = "y^2" }
+        request { "mi.expr" = "2z" }
+        expect { "u.value" = "2 z" }
+    }
 }
