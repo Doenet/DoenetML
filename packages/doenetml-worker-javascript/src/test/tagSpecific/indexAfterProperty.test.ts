@@ -134,6 +134,24 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
+        "a property whose value is a list, but whose type has no entries, names nothing (NAME-2, DIAG-1)",
+        { tags: principle("NAME-2", "DIAG-1") },
+        async () => {
+            // A choice's `feedbacks` holds a list, but is typed as one
+            // feedback: the index is reported, by the type, as `$n.value[1]`
+            // is, and no chain is made from the value (it stopped the load).
+            const { text, diagnostics } = await load(`
+    <choiceInput><choice name="ch">a</choice></choiceInput>
+    <p name="f">$ch.feedbacks[1]</p>
+    `);
+            expect(await text("f")).eq("＿");
+            expect(diagnostics()).eqls([
+                "warning doenet-w0100 $ch.feedbacks[1]",
+            ]);
+        },
+    );
+
+    it(
         "a line has no coords, and a math no tuple, which name nothing as before (NAME-2)",
         { tags: principle("NAME-2") },
         async () => {

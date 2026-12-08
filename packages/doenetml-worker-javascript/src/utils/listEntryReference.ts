@@ -759,10 +759,6 @@ function isArrayProperty(
 }
 
 /**
- * The type of a component holding the value of `entryProperty` of an entry
- * of a list of class `listClass`.
- */
-/**
  * Whether a value made as a component of type `componentType` has entries an
  * index selects (D80, by D27's rule for that value): a `<math>` or a type
  * that is one (entry i of a tuple or vector, row i of a matrix), or a list
@@ -785,6 +781,10 @@ export function typeHasEntries(
     );
 }
 
+/**
+ * The type of a component holding the value of `entryProperty` of an entry
+ * of a list of class `listClass`.
+ */
 export function listEntryPropertyType(
     listClass: any,
     entryProperty: string,

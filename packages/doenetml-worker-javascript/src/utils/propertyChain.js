@@ -1,4 +1,5 @@
 import me from "math-expressions";
+import { typeHasEntries } from "./listEntryReference";
 
 /**
  * Deep property chains (D19, VAL-1, NAME-2): each step after a property is a
@@ -164,36 +165,53 @@ export function indexAfterPropertySplit(unresolvedPath) {
 /**
  * The chain a copy reads on one source for the path split by
  * `indexAfterPropertySplit`, given what its prefix alone read (`prefix`, a
- * component object with the state variable it reads), or `undefined`. It is
- * a chain when the property's value is a math or a list, whose entries the
- * index selects (D80, D27 "Values with entries"): the reference names no
- * variable for such a property, by its type (`typeHasEntries` in
- * `listEntryReference.ts`). A value with no entries is reported where the
- * value made reads the index (`doenet-w0100`). An index below
- * 1, or one that is not a number, was reported where the whole path was read
- * (`doenet-w0104`, `doenet-i0018`), and names nothing.
+ * component object with the state variable it reads) and the types the
+ * source's properties were given at load (`propertyTypes`), or `undefined`.
+ * It is a chain when the property's value has entries the index selects (a
+ * math or a list, D80, D27 "Values with entries"), decided by the type, never
+ * the value, as `arrayEntryNamesFromPropIndex` (`holdsEntries`) and
+ * `listEntryPropertyPath` decide that the whole path names no variable: a
+ * property that is not an array, whose type has entries (`typeHasEntries`),
+ * declared or given at load, or a property of a list's entry that
+ * `listEntryPropertyPath` leaves to be read so. An index past an array's
+ * dimensions (`$P.xs[1][1]`, `$ss.row1[1][1]`) and an index into a value
+ * with no entries (`$ch.feedbacks[1]`, a list typed as one feedback) were
+ * reported where the whole path was read (`doenet-w0100`), and make no
+ * chain. So were an index below 1, and one that is not a number
+ * (`doenet-w0104`, `doenet-i0018`).
  */
 export function indexAfterPropertyChainOf({
     prefix,
     split,
+    propertyTypes,
     componentInfoObjects,
 }) {
     const [varName, value] = Object.entries(prefix?.stateValues ?? {})[0] ?? [];
-    if (!split) {
+    if (!split || !prefix || !componentInfoObjects) {
         return undefined;
     }
-    // A list is the value of a property that is not an array
-    // (`$a.submittedResponse` of a list response, `$img.licenseNames`), or of
-    // an entry's property (`$ml[1].functionSymbols`, read from a variable of
-    // the list that is no property). An index past the dimensions of an
-    // array (`$P.xs[1][1]`, or an entry of one, `$ss.row1[1][1]`) was
-    // reported where the whole path was read, so it is not read again here.
-    const listValue =
-        Array.isArray(value) &&
-        (split.prefix.length === 2 ||
-            componentInfoObjects?.publicStateVariableInfo[prefix.componentType]
-                ?.stateVariableDescriptions[varName]?.isArray === false);
-    if (!(value instanceof me.class || listValue)) {
+    let hasEntries;
+    if (split.prefix.length === 2) {
+        // A property of a list's entry (`[2].coords`, read from a variable of
+        // the list that is no property): `listEntryPropertyPath` decided it,
+        // by the class of the list itself, which `prefix.componentType` does
+        // not name for every list (a `_collectList` is one per entry type).
+        hasEntries = true;
+    } else {
+        const info =
+            componentInfoObjects.publicStateVariableInfo[prefix.componentType];
+        const description =
+            info?.stateVariableDescriptions[varName] ??
+            info?.stateVariableDescriptions[info?.aliases?.[varName]?.target];
+        hasEntries =
+            description?.isArray === false &&
+            typeHasEntries(
+                description.createComponentOfType ?? propertyTypes?.[varName],
+                componentInfoObjects,
+            );
+    }
+    // The value made must be one an index reads: a math, or a list
+    if (!(hasEntries && (value instanceof me.class || Array.isArray(value)))) {
         return undefined;
     }
     // Each index a number from 1, or it names nothing, as on any value
