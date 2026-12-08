@@ -163,7 +163,11 @@ impl Planning<'_> {
                 Some(text) => Ok(Some(text)),
                 None => Err(Error::Unsupported(format!(
                     "<repeatForSequence type=\"{}\"> whose `{name}` follows a value",
-                    if kind == EntryKind::Text { "letters" } else { "math" }
+                    if kind == EntryKind::Text {
+                        "letters"
+                    } else {
+                        "math"
+                    }
                 ))),
             }
         };

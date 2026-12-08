@@ -31,7 +31,7 @@ impl<'a> SourceReader<'a> {
         let elem = &self.outlined(cur_t).elems[e.index()];
         // An interface name of a choice (`$cc.op`): what its branch
         // element reads.
-        if let (Body::Choice(cid), [_, name]) = (&elem.body, &names[..])
+        if let (Body::Choice(cid), [_, name]) = (&elem.body, names)
             && let Some(id) = self.names().id_of(d, *name)
             && let Some((bt, be)) = self.iface_path_target(*cid, &[id])
         {
