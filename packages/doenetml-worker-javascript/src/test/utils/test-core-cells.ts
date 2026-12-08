@@ -259,16 +259,45 @@ function choiceInputFlag(x: { cells: Cells; idx: number }, name: string) {
         : false;
 }
 
+/** The places a choice input has chosen, as shown and in the order
+ * shown: with `selectMultiple` the first `numSelectedIndices` of its
+ * `selectedIndices` (ADR 0077, amended), else its `selectedIndex` when it
+ * names a choice. */
+function selectedPlacesOf(cells: Cells, ci: number): number[] {
+    const value = (name: string) => cells.value(cells.propCells(ci, name)[0]);
+    if (value("selectMultiple") === 1) {
+        const count = value("numSelectedIndices");
+        return Array.from(cells.propCells(ci, "selectedIndices"))
+            .slice(0, Number.isInteger(count) ? count : 0)
+            .map((c) => cells.value(c));
+    }
+    const k = value("selectedIndex");
+    return Number.isInteger(k) && k >= 1 ? [k] : [];
+}
+
+/** The texts at the places a submitted `selectedPlaces` holds, the sum
+ * of `2^(k-1)` over each place `k` chosen (ADR 0077, amended), in the
+ * order shown. */
+function placesResponses(cells: Cells, ci: number, places: number): string[] {
+    const out: string[] = [];
+    if (!Number.isInteger(places)) return out;
+    for (let k = 1; places > 0; k++, places = Math.floor(places / 2)) {
+        if (places % 2 === 1) {
+            const text = choiceTextAt(cells, ci, k);
+            if (text !== null) out.push(text);
+        }
+    }
+    return out;
+}
+
 /** An answer's current responses: each input's, a choice input's the
- * chosen choice's text, or none. */
+ * chosen choices' texts, or none. */
 function currentResponsesOf(cells: Cells, answer: number): unknown[] {
     return Array.from(cells.core.answer_inputs(answer) as Uint32Array).flatMap(
         (i) =>
             cells.table.tag(i) === "choiceInput"
-                ? choiceResponses(
-                      cells,
-                      i,
-                      cells.value(cells.propCells(i, "selectedIndex")[0]),
+                ? selectedPlacesOf(cells, i).flatMap((k) =>
+                      choiceResponses(cells, i, k),
                   )
                 : [responseOf(cells, i)],
     );
@@ -327,7 +356,11 @@ const answerReaders: Record<string, Reader> = {
                           : x.cells.value(cell),
                   ]
                 : x.cells.table.tag(inputs[k]) === "choiceInput"
-                  ? choiceResponses(x.cells, inputs[k], x.cells.value(cell))
+                  ? x.cells.value(
+                        x.cells.propCells(inputs[k], "selectMultiple")[0],
+                    ) === 1
+                      ? placesResponses(x.cells, inputs[k], x.cells.value(cell))
+                      : choiceResponses(x.cells, inputs[k], x.cells.value(cell))
                   : [
                         x.cells.table.tag(inputs[k]) === "booleanInput"
                             ? x.cells.value(cell) !== 0
@@ -1706,10 +1739,10 @@ const STATE: Record<string, Record<string, Reader>> = {
     // after its table's.
     choiceInput: {
         selectedIndex: (g) => g("selectedIndex"),
-        selectedIndices: (g) => {
-            const k = g("selectedIndex");
-            return Number.isInteger(k) && k >= 1 ? [k] : [];
-        },
+        selectedIndices: (_g, x) => selectedPlacesOf(x.cells, x.idx),
+        // Whether several may be chosen (ADR 0077, amended).
+        selectMultiple: (g) => g("selectMultiple") === 1,
+        numSelectedIndices: (_g, x) => selectedPlacesOf(x.cells, x.idx).length,
         choiceOrder: (_g, x) => choiceOrderOf(x),
         // The chosen choice's text (ADR 0077), or none.
         selectedValue: (g, x) =>
@@ -1751,12 +1784,12 @@ const STATE: Record<string, Record<string, Reader>> = {
                 x.cells.core.component_text(choices[k - 1]).trim(),
             );
         },
-        // The text of the choice selected, by its place as shown.
+        // The texts of the choices selected, by their places as shown.
         selectedValues: (g, x) => {
-            const k = g("selectedIndex");
-            if (!(Number.isInteger(k) && k >= 1)) return [];
             const texts = STATE.choiceInput.choiceTexts(g, x) as string[];
-            return k <= texts.length ? [texts[k - 1]] : [];
+            return selectedPlacesOf(x.cells, x.idx)
+                .filter((k) => k <= texts.length)
+                .map((k) => texts[k - 1]);
         },
     },
     intervalList: valueListReaders("intervals", (x, c) => heldMath(x.cells, c)),
@@ -3093,6 +3126,10 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
         "switchCurve",
     ],
     matrixInput: ["updateNumRows", "updateNumColumns"],
+    // A place as shown (ADR 0053), none choosing none; of an input that
+    // selects several, the core's action setting its choices' flags (ADR
+    // 0077, amended).
+    choiceInput: ["updateSelectedIndices"],
     // Drags the bridge gates by what they may move (ADR 0070), and a
     // segment's end that holds the other when a slope or midpoint places it.
     polygon: ["movePolygon"],
@@ -3591,7 +3628,13 @@ export async function createTestCoreCells({
                 else if (effect?.kind === "act") {
                     // A core action by name (ADR 0040), as the bridge
                     // carries it out.
-                    core.act_by_name(effect.component, effect.action);
+                    if (effect.args)
+                        core.act_with(
+                            effect.component,
+                            effect.action,
+                            new Float64Array(effect.args),
+                        );
+                    else core.act_by_name(effect.component, effect.action);
                     table.reload();
                 }
                 return;
@@ -3847,15 +3890,6 @@ export async function createTestCoreCells({
                         [
                             propCells(componentIdx, "value")[0],
                             args.boolean ? 1 : 0,
-                        ],
-                    ]);
-                    return;
-                case "updateSelectedIndices":
-                    // A place as shown (ADR 0053); none chooses none.
-                    inputRequest([
-                        [
-                            propCells(componentIdx, "selectedIndex")[0],
-                            Number(args.selectedIndices?.[0] ?? 0),
                         ],
                     ]);
                     return;
