@@ -49,4 +49,49 @@ spec! {
         doenet r#"<text name="t">3</text><number name="n">$t + 1</number>"#;
         expect { "n.value" = 4 }
     }
+
+    case "a reference to a math is its expression, following it" {
+        doenet r#"<math name="m">x+1</math><text name="t">$m</text>
+                  <mathInput name="mi" prefill="y^2"><label>m</label></mathInput>
+                  <text name="u">$mi</text>"#;
+        expect { "t.value" = "x + 1", "u.value" = "y^2" }
+        request { "mi.expr" = "2z" }
+        expect { "u.value" = "2 z" }
+    }
+
+    // A text of text and references joins them, each as it shows.
+    case "a text of text and references joins them" {
+        doenet r#"<mathInput name="mi" prefill="x+1"><label>m</label></mathInput>
+                  <textInput name="ti" prefill="there"><label>t</label></textInput>
+                  <number name="n">3</number>
+                  <boolean name="b">true</boolean>
+                  <text name="t">Hello $ti, $n is $mi or $b.</text>
+                  <text name="t2">$n$n</text>
+                  <setup><list name="tl">a b</list><list name="nl">1 2</list></setup>
+                  <text name="t3">[$tl] [$nl]</text>
+                  <text name="verb">is</text><text name="animal">fox</text>
+                  <text name="t4">$verb $animal</text>
+                  <booleanInput name="bi"><label>b</label></booleanInput>
+                  <text name="t5">You are hungry. $bi</text>"#;
+        expect {
+            "t.value" = "Hello there, 3 is x + 1 or true.", "t2.value" = "33",
+            "t3.value" = "[a, b] [1, 2]", "t4.value" = "is fox",
+            "t5.value" = "You are hungry. false",
+        }
+        request { "ti.value" = "you" }
+        expect { "t.value" = "Hello you, 3 is x + 1 or true." }
+    }
+
+    case "a text of a list follows its entries, and of a number its value" {
+        doenet r#"<textInput name="ti" prefill="kiwi"><label>t</label></textInput>
+                  <numberInput name="ni" value="2"><label>n</label></numberInput>
+                  <list type="text" name="tl">apple $ti</list>
+                  <text name="t">$tl</text>
+                  <text name="n">$ni</text>"#;
+        expect { "t.value" = "apple, kiwi", "n.value" = "2" }
+        request { "ti.value" = "fig" }
+        expect { "t.value" = "apple, fig" }
+        request { "ni.value" = 7 }
+        expect { "n.value" = "7" }
+    }
 }

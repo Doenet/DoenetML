@@ -1,6 +1,9 @@
 //! Functions of one variable read at any `x` (ADR 0049): a `<function>`
 //! on its domain and a `<piecewiseFunction>` of its pieces, as a reader
-//! that samples a function itself asks for them (`Document::function_value`).
+//! that samples a function itself asks for them (`Document::function_value`);
+//! and a spline's samples, read from its sample cells. What the components
+//! show as props is their specs': `src/components/values/curve.spec.rs`,
+//! `src/components/values/piecewise_function.spec.rs`.
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
@@ -56,19 +59,6 @@ fn what_is_no_function_of_one_variable_has_no_value() {
             .unwrap();
     assert_eq!(at(&mut doc, "g", 1.0), None);
     assert_eq!(at(&mut doc, "m", 1.0), None);
-}
-
-#[test]
-fn math_reads_a_piecewise_functions_cases() {
-    // ADR 0104 (amending ADR 0049): its formula is its pieces as cases,
-    // which math reads.
-    let doc = load(
-        r#"<graph><piecewiseFunction name="f"><function>x</function></piecewiseFunction></graph>
-           <math name="m">$f + 1</math>"#,
-    )
-    .unwrap();
-    let m = doc.cell("m", "expr").unwrap();
-    assert_eq!(doc.math_text(m), "x + 1");
 }
 
 /// A spline's segment is the cubic Bezier from each point to the next

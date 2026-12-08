@@ -10,3 +10,4 @@ a rigid polygon's center translates it: cells 31 · essential 10 · constant 13 
 past 32 vertices the center is not supported, and says so: cells 82 · essential 70 · constant 12 · instrs 0 · components 3
 a rigid polygon drags as one shape: cells 31 · essential 10 · constant 13 · instrs 2 · components 3
 a rigid polygon has at most 31 vertices: cells 14 · essential 4 · constant 10 · instrs 0 · components 3
+a rigid polygon turns about its centroid when one vertex is dragged: cells 52 · essential 16 · constant 26 · instrs 2 · components 21

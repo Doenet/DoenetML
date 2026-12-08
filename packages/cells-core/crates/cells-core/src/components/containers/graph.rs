@@ -267,11 +267,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (false, None) if x1 => op(w, OpSpec::Sub, p1, twenty),
         (false, None) => p0,
     };
+    // Every range given: the larger scale wins, `xmin + max(xmax - xmin,
+    // adj)` as `Graph.js` has it, written `max(xmax, xmin + adj)` so that a
+    // request on `xmax` lands on the `xmax` given, as the current core's
+    // does, and not on `xmin` too (which would refuse it, and make a pan
+    // zoom).
     let xmax = match y_scale {
         Some(adj) if x0 && x1 => {
-            let s = op(w, OpSpec::Sub, p1, p0);
-            let m = op(w, OpSpec::Max, s, adj);
-            op(w, OpSpec::Add, p0, m)
+            let m = op(w, OpSpec::Add, p0, adj);
+            op(w, OpSpec::Max, p1, m)
         }
         Some(adj) if x0 => op(w, OpSpec::Add, p0, adj),
         Some(_) if x1 => p1,
@@ -294,9 +298,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let ymax = match x_scale {
         Some(adj) if y0 && y1 => {
-            let s = op(w, OpSpec::Sub, p3, p2);
-            let m = op(w, OpSpec::Max, s, adj);
-            op(w, OpSpec::Add, p2, m)
+            let m = op(w, OpSpec::Add, p2, adj);
+            op(w, OpSpec::Max, p3, m)
         }
         Some(adj) if y0 => op(w, OpSpec::Add, p2, adj),
         Some(_) if y1 => p3,

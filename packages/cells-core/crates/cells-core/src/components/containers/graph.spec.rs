@@ -51,9 +51,17 @@ spec! {
     case "identical scales: every range given, the larger scale wins" {
         doenet r#"<mathInput name="ar" prefill="2" />
                   <graph name="g" identicalAxisScales aspectRatio="$ar" xmin="-50" xmax="30" ymin="-20" ymax="40" />"#;
-        // A request on a range that follows from two given ones is refused.
-        diagnostics["cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice"]
         expect { "g.xmin" = -50, "g.xmax" = 70, "g.ymin" = -20, "g.ymax" = 40 }
+        // A pan moves all four and keeps the scales.
+        request { "g.xmin" = -40, "g.xmax" = 80, "g.ymin" = -15, "g.ymax" = 45 }
+        expect { "g.xmin" = -40, "g.xmax" = 80, "g.ymin" = -15, "g.ymax" = 45 }
+        // The ranges panned to are given now: a new ratio's larger scale
+        // wins over them.
+        request { "ar.expr" = "1" }
+        expect { "g.xmin" = -40, "g.xmax" = 80, "g.ymin" = -15, "g.ymax" = 105 }
+        // A range asked short of what the other scale gives is that scale's.
+        request { "g.xmax" = 10 }
+        expect { "g.xmin" = -40, "g.xmax" = 20 }
     }
 
     case "identical scales: the ratio follows the scales, and a range is written as given" {
@@ -127,5 +135,14 @@ spec! {
         doenet r#"<graph name="g" /><graph name="h" fixAxes />
                   <graph name="k" fixed />"#;
         expect { "g.fixAxes" = 0, "h.fixAxes" = 1, "k.fixAxes" = 1 }
+    }
+
+    case "its size, alignment and display mode, as given or by default" {
+        doenet r#"<graph name="g" />
+                  <graph name="s" size="small" horizontalAlign="left" displayMode="inline" />"#;
+        expect {
+            "g.size" = "medium", "g.horizontalAlign" = "center", "g.displayMode" = "block",
+            "s.size" = "small", "s.horizontalAlign" = "left", "s.displayMode" = "inline",
+        }
     }
 }

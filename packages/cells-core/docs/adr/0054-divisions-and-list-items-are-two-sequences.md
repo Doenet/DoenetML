@@ -102,8 +102,9 @@ was numbered among its sibling divisions.
 ## Consequences
 
 - Sections inside a `<div>` continue the sequence around them, through
-  cases and repeats at runtime (`tests/numbering.rs`); parts are numbered
-  as in the current core beside a proof, an aside or a div.
+  cases and repeats at runtime (`components/containers/section.spec.rs`);
+  parts are numbered as in the current core beside a proof, an aside or a
+  div.
 - `<cascade>` and `<page>` are pass-throughs of both sequences in the
   current core; the cells core has neither component yet. Each would
   declare it: `passes_divisions` does not cover the list items, so a

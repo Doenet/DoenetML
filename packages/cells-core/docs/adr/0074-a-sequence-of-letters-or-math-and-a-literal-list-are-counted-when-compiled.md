@@ -142,7 +142,7 @@ an extend of an index of another type, a group among the pieces).
 
 Tests: `sequence.spec.rs`, `select_from_sequence.spec.rs`,
 `structural_sequence.spec.rs`, `point_list_entry.spec.rs`,
-`typed_sequence.rs`'s unit tests, `tests/typed_sequences.rs`,
+`typed_sequence.rs`'s unit tests, `tests/typed_sequences.rs` (draws over seeds),
 `repeat_for.spec.rs` and the bridge tests.
 
 ## Migration

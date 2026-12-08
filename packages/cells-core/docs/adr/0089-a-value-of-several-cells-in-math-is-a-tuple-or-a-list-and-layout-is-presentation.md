@@ -139,8 +139,9 @@ none of their 38 tests.
 
 ## Migration
 
-Done 2026-11-26. Decisions 1 to 3 tested by `tests/math_multi_cell.rs`
-and `tests/principles.rs`, decision 4 by `tests/math_functions.rs`,
+Done 2026-11-26. Decisions 1 to 3 tested by `math.spec.rs`,
+`number.spec.rs`, `tests/math_multi_cell.rs` and `tests/principles.rs`,
+decision 4 by `tests/math_functions.rs`,
 decision 5 by `components/containers/layout.rs`'s tests and the bridge's
 (`bridge.test.ts`).
 

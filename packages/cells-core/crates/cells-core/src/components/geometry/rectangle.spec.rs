@@ -111,4 +111,16 @@ spec! {
         request { "w.value" = 3 }
         expect { "r.width" = 3 }
     }
+
+    case "a whole drag keeps the corners together against a constrained one" {
+        doenet r#"<graph>
+                    <point name="P">(1,3)<constrainToGrid dx="3" dy="2"/></point>
+                    <point name="Q">(6,5)</point>
+                    <rectangle vertices="$P $Q" name="r"/>
+                  </graph>"#;
+        expect { "r.vertex1" = (0, 4) }
+        // P snaps to (-9, -8), and Q moves by the same shift.
+        request { "r.vertex1" = (-8, -9), "r.vertex2" = (-2, -9), "r.vertex3" = (-2, -8), "r.vertex4" = (-8, -8) }
+        expect { "r.vertex1" = (-9, -8), "r.vertex3" = (-3, -7) }
+    }
 }

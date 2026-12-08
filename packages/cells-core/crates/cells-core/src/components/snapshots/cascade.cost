@@ -4,3 +4,12 @@ a step whose answers weigh nothing does not hold the next back: cells 80 · esse
 a held-back step is not scored: cells 96 · essential 13 · constant 20 · instrs 52 · components 9
 revealAll shows every step: cells 96 · essential 13 · constant 20 · instrs 52 · components 9
 sections are numbered through a cascade: cells 40 · essential 4 · constant 36 · instrs 0 · components 7
+a held-back step is not scored, and an answer after the cascade is: cells 133 · essential 23 · constant 36 · instrs 62 · components 17
+a cascade in a cascade is held back as a step: cells 136 · essential 18 · constant 30 · instrs 75 · components 15
+sections keep their numbers as steps reveal: cells 140 · essential 21 · constant 59 · instrs 51 · components 23
+steps in a repeat follow its count: cells 130 · essential 18 · constant 45 · instrs 59 · components 16
+a step in an inactive case is no step: cells 108 · essential 15 · constant 29 · instrs 56 · components 15
+a title in a cascade is warned of and is no step: cells 36 · essential 2 · constant 34 · instrs 0 · components 7
+a copy of a cascade shares its count: cells 93 · essential 7 · constant 34 · instrs 44 · components 20
+a hand-graded step is complete once answered: cells 121 · essential 18 · constant 43 · instrs 51 · components 14
+a hand-graded choice is answered once one is chosen, and a box at once: cells 124 · essential 18 · constant 58 · instrs 41 · components 18

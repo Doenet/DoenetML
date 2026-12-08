@@ -15,3 +15,6 @@ a drag of a shuffled point lands on the point it shows: cells 35 · essential 12
 a drag of a sorted point is dropped: it would move the point: cells 38 · essential 12 · constant 16 · instrs 9 · components 8
 booleans sort false before true, each entry a boolean: cells 32 · essential 0 · constant 32 · instrs 0 · components 10
 a point among other values is refused: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
+components sort by the prop sortByProp names: cells 35 · essential 12 · constant 13 · instrs 9 · components 7
+components given by reference, and a list of them, sort as written ones do: cells 51 · essential 20 · constant 13 · instrs 16 · components 16
+a sort of components must name sortByProp: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

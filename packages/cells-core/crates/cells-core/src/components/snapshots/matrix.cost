@@ -6,4 +6,5 @@ an entry that reads a value, and children that are one entry: cells 16 · essent
 a copy of its value, by a child or extend, reads its size from the value: cells 22 · essential 0 · constant 22 · instrs 0 · components 13
 an entry by row then column: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
 an entry by cells, the missing value past the end: cells 22 · essential 0 · constant 22 · instrs 0 · components 12
+an entry by inputs follows them, and an input bound to one writes it: cells 29 · essential 9 · constant 9 · instrs 11 · components 12
 a size that follows a value is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3

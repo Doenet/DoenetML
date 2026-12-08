@@ -212,4 +212,32 @@ spec! {
         doenet r#"<graph><point name="P" xs="1 2 3"/></graph>"#;
         diagnostics["cells-unsupported"]
     }
+
+    case "attracted to a line: projected onto it only when near it" {
+        doenet r#"<graph>
+                    <line name="l" through="(0,0) (1,0)"/>
+                    <point name="p" x="3" y="2"><attractTo>$l</attractTo></point>
+                    <point name="q" x="3" y="2"><attractTo threshold="3">$l</attractTo></point>
+                  </graph>"#;
+        expect { "p.coords" = (3, 2), "q.coords" = (3, 0) }
+        request { "p.x" = 4, "p.y" = 0.3 }
+        expect { "p.coords" = (4, 0) }
+        request { "p.x" = 4, "p.y" = -0.6 }
+        expect { "p.coords" = (4, -0.6) }
+        // Dragged back near the line, attracted again.
+        request { "p.x" = -1, "p.y" = 0.4 }
+        expect { "p.coords" = (-1, 0) }
+    }
+
+    case "attracted to a point: lands on it only when near it" {
+        doenet r#"<graph>
+                    <point name="goal">(-4.1, 7.4)</point>
+                    <point name="a" x="4.9" y="-1.1"><attractTo>$goal</attractTo></point>
+                  </graph>"#;
+        expect { "a.coords" = (4.9, -1.1) }
+        request { "a.x" = -4, "a.y" = 7.6 }
+        expect { "a.coords" = (-4.1, 7.4) }
+        request { "a.x" = -3.7, "a.y" = 7 }
+        expect { "a.coords" = (-3.7, 7) }
+    }
 }

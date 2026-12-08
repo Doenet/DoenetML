@@ -218,4 +218,47 @@ spec! {
         request { "h.value" = 0 }
         expect { "cc.hide" = 0 }
     }
+
+    // The current core names a case (`$pos.conditionSatisfied`); here its
+    // name only keys its saved state, and says so.
+    case "a case's name names no component, and says so" {
+        doenet r#"<numberInput name="n" value="5"/>
+                  <conditionalContent name="cc">
+                    <case name="pos" condition="$n > 0"><number name="x">1</number></case>
+                    <else name="other"><number name="x">0</number></else>
+                  </conditionalContent>
+                  <boolean name="b">$pos.active</boolean>"#;
+        diagnostics["cells-unsupported", "cells-unsupported", "doenet-w0104"]
+        expect { "cc.choice" = 1, "cc.x.value" = 1, "b.value" = crate::program::MISSING }
+    }
+
+    // A name inside an interface name, `$cc.h.P`, names it inside `h` in
+    // whichever branch is chosen, a prop may follow it, and a write
+    // through the path lands on the chosen branch's point.
+    case "a path inside an interface name follows the branch" {
+        doenet r#"<numberInput name="n" value="5"><label>n</label></numberInput>
+                  <conditionalContent name="cc">
+                    <case condition="$n > 0"><group name="h"><graph><point name="P" x="1" y="2"/></graph><number name="k">10</number></group></case>
+                    <else><group name="h"><graph><point name="P" x="3" y="4"/></graph><number name="k">30</number></group></else>
+                  </conditionalContent>
+                  <number name="px">$cc.h.P.x</number>
+                  <number name="k">$cc.h.k</number>
+                  <mathInput name="w" bindValueTo="$px"><label>w</label></mathInput>"#;
+        expect { "px.value" = 1, "k.value" = 10 }
+        request { "n.value" = -1 }
+        expect { "px.value" = 3, "k.value" = 30 }
+        request { "w.value" = 7 }
+        expect { "px.value" = 7, "cc.h.P.x" = 7 }
+        request { "n.value" = 1 }
+        expect { "px.value" = 1 }
+    }
+
+    case "a boolean drives its choice" {
+        doenet r#"<numberInput name="n" value="1"><label>n</label></numberInput>
+                  <boolean name="big">$n > 2</boolean>
+                  <conditionalContent name="cc" condition="$big"><number name="x">7</number></conditionalContent>"#;
+        expect { "cc.choice" = 0 }
+        request { "n.value" = 3 }
+        expect { "cc.choice" = 1 }
+    }
 }

@@ -104,4 +104,10 @@ spec! {
         request { "mm.expr" = "y^2" }
         expect { "m.expr" = "y^2" }
     }
+
+    // ADR 0098: only a literal `splitSymbols`.
+    case "splitSymbols written with a reference is refused" {
+        doenet r#"<booleanInput name="b"/><mathInput name="mi" splitSymbols="$b"/>"#;
+        diagnostics["cells-unsupported"]
+    }
 }
