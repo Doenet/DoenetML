@@ -2,22 +2,31 @@
 //! definitions and their planner.
 
 use crate::compile::api::*;
+use crate::components::ConstrainTarget;
 use crate::components::define::*;
 use crate::components::prop::graph;
-use crate::components::{ComponentDef, ComponentType, ConstrainTarget};
 use crate::error::Result;
 use crate::program::{Post, SymKind, VecOp};
 use crate::sym::extrema::Pieces;
 use crate::sym::interpolate::{self, Kind};
 
 component! {
-    /// `<function>`: a math cell `expr` in its variable (`x`, or the one
-    /// `variables` names), its domain (ADR 0049) and, as a curve, the
-    /// `SAMPLES` cells from `samples` on, filled by a `Sample` instruction
-    /// over the enclosing graph's x-range cut to the domain. Drawn in a
-    /// graph, as its curve through the samples when `curve` is 1; in text
-    /// it has no view yet.
-    tags: ["function"],
+    /// A function of its variable on its domain, and a derivative, d/dx of
+    /// one, sampled as one.
+    tags {
+        /// `<function>`: a math cell `expr` in its variable (`x`, or the one
+        /// `variables` names), its domain (ADR 0049) and, as a curve, the
+        /// `SAMPLES` cells from `samples` on, filled by a `Sample`
+        /// instruction over the enclosing graph's x-range cut to the
+        /// domain. Drawn in a graph, as its curve through the samples when
+        /// `curve` is 1; in text it has no view yet.
+        "function" => Differentiated::No,
+        /// `<derivative>$f</derivative>`: d/dx of a function or math,
+        /// sampled like a function. Of a function, it is in the function's
+        /// variable and has its domain. No function a `<functionIterates>`
+        /// iterates (no role).
+        "derivative" => Differentiated::Yes => .roles(&[]),
+    }
     flags: [copyable, symbolic],
     renders: InGraph,
     roles: [Function],
@@ -97,6 +106,8 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }
     // `$f.formula`: its expression, as the current core names it.
     alternate_names {
@@ -129,11 +140,15 @@ component! {
     planner: Plan(plan),
 }
 
-/// `<derivative>$f</derivative>`: d/dx of a function or math, sampled
-/// like a function; a function's definition under its own tag. Of a
-/// function, it is in the function's variable and has its domain.
-// A derivative is no function a `<functionIterates>` iterates.
-pub(crate) const DERIVATIVE: ComponentDef = DEFINITION.with_tags(&["derivative"]).roles(&[]);
+/// What a function's planner is handed by its tag: whether it is a
+/// derivative of what it is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Differentiated {
+    /// A `<function>`: its formula, through points, or a reference's.
+    No,
+    /// A `<derivative>`: d/dx of what it is given.
+    Yes,
+}
 
 /// The position of `expr`: the function's expression, a math cell.
 pub const EXPR: usize = Props::AT.expr;
@@ -644,10 +659,10 @@ fn num_outputs(attrs: &Attrs, mt: &MathText) -> Result<usize> {
 /// the graph it sits in, else [-10, 10], cut to its domain. Its formula
 /// binds its variables: an evaluation inlined in it brings no free symbol
 /// they would capture (ADR 0088).
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<ElemWiring> {
     let binds = formula_binds(&Attrs::of(ctx.record()));
     let was = ctx.set_formula_binds(Some(binds));
-    let planned = plan_formula(ctx);
+    let planned = plan_formula(ctx, differentiated);
     ctx.set_formula_binds(was);
     planned
 }
@@ -679,14 +694,14 @@ pub(crate) fn formula_binds(attrs: &Attrs) -> Option<Vec<String>> {
 }
 
 /// [`plan`], once its formula's bindings are said.
-fn plan_formula(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Result<ElemWiring> {
     let component_type = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
     let nodes = attrs.children.clone().unwrap_or_default();
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(component_type);
     let mt = ctx.math_text(&nodes)?;
-    let is_function = component_type == ComponentType::Function;
+    let is_function = differentiated == Differentiated::No;
     let xscale =
         Wire::attr(attr::xscale, attrs.xscale.clone()).unwrap_or_else(|| Wire::constant(1.0));
     let yscale =

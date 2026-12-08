@@ -213,16 +213,32 @@ containers! {
         renders: Never,
         scored: Skip,
     };
+}
 
-    /// `<group>`: a rendered container with no props of its own. The
-    /// prototype renders `<label>` (`label.rs`) the same way.
-    group: ["group"] {
+/// `<group>` and `<asList>`.
+pub(crate) mod group {
+    use crate::components::TextKind;
+    use crate::components::define::*;
+
+    component! {
+        /// A rendered container with no props of its own, looked through.
+        tags {
+            /// `<group>`: what a repeat is over the items of (its role). The
+            /// prototype renders `<label>` (`label.rs`) the same way.
+            "group",
+            /// `<asList>`: a `<group asList>`, its children shown separated
+            /// by commas; its text is theirs, so separated; no repeat is over
+            /// its items.
+            "asList" => .roles(&[]).text(TextKind::Separated(", ")),
+        }
+        flags: [container],
         roles: [Group],
         structure: Transparent,
         // `<group rendered="c">` is a conditional content with one case.
         rewrite { rendered: ConditionalContent }
         presentation { asList }
-    };
+        planner: Props,
+    }
 }
 
 // The specs of the inline modules here sit beside this file.

@@ -1,6 +1,6 @@
-with no vertices, the current core's three: cells 20 · essential 10 · constant 8 · instrs 1 · components 3
-a vertex not given is its default, and drags: cells 20 · essential 10 · constant 8 · instrs 1 · components 3
-three vertices, and nothing past them: cells 21 · essential 10 · constant 9 · instrs 1 · components 4
-a copy giving one vertex shares the others its referent defaulted: cells 24 · essential 12 · constant 8 · instrs 2 · components 4
-a rigid triangle with a vertex defaulted drags as one shape: cells 27 · essential 10 · constant 9 · instrs 2 · components 3
-its center translates it, defaulted vertices too: cells 20 · essential 10 · constant 8 · instrs 1 · components 3
+with no vertices, the current core's three: cells 24 · essential 10 · constant 12 · instrs 1 · components 3
+a vertex not given is its default, and drags: cells 24 · essential 10 · constant 12 · instrs 1 · components 3
+three vertices, and nothing past them: cells 25 · essential 10 · constant 13 · instrs 1 · components 4
+a copy giving one vertex shares the others its referent defaulted: cells 28 · essential 12 · constant 12 · instrs 2 · components 4
+a rigid triangle with a vertex defaulted drags as one shape: cells 31 · essential 10 · constant 13 · instrs 2 · components 3
+its center translates it, defaulted vertices too: cells 24 · essential 10 · constant 12 · instrs 1 · components 3

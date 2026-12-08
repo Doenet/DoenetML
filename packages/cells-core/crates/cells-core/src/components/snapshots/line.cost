@@ -1,37 +1,37 @@
-no attributes: through (1, 0) and (0, 0), both free: cells 14 · essential 8 · constant 6 · instrs 0 · components 3
-two points: slope, intercepts and coefficients follow: cells 14 · essential 8 · constant 6 · instrs 0 · components 3
-one point: the other at the origin: cells 14 · essential 8 · constant 6 · instrs 0 · components 3
-points from points: a drag moves them: cells 15 · essential 8 · constant 7 · instrs 0 · components 5
-a point and a slope: the second point a unit along it: cells 17 · essential 8 · constant 7 · instrs 1 · components 3
-a slope alone: through the origin: cells 17 · essential 8 · constant 7 · instrs 1 · components 3
-a slope from a number: cells 17 · essential 8 · constant 7 · instrs 1 · components 4
-parallel to another line, following it: cells 22 · essential 11 · constant 7 · instrs 3 · components 4
-parallel to a segment: cells 22 · essential 11 · constant 7 · instrs 3 · components 4
-perpendicular to a vector: cells 18 · essential 9 · constant 7 · instrs 1 · components 3
-perpendicular to a point's coordinates: cells 18 · essential 9 · constant 7 · instrs 1 · components 4
-an equation attribute: coefficients are the state: cells 18 · essential 8 · constant 6 · instrs 1 · components 4
-an equation as the line's text: cells 17 · essential 7 · constant 6 · instrs 1 · components 3
-an equation in other variables: cells 17 · essential 7 · constant 6 · instrs 1 · components 3
-variables that are not two are x and y: cells 17 · essential 7 · constant 6 · instrs 1 · components 3
-an equation over a number: cells 18 · essential 7 · constant 6 · instrs 2 · components 4
-a nonlinear equation is not a line: cells 14 · essential 4 · constant 10 · instrs 0 · components 3
-an equation without one '=' is refused: cells 10 · essential 4 · constant 6 · instrs 0 · components 3
-more than two points are refused: cells 10 · essential 4 · constant 6 · instrs 0 · components 3
-a bare copy shares the line: cells 14 · essential 8 · constant 6 · instrs 0 · components 4
-a copy of an equation line takes its equation: cells 24 · essential 10 · constant 6 · instrs 2 · components 4
-a copy given points is a two-point line: cells 21 · essential 11 · constant 6 · instrs 1 · components 4
-a copy overriding the slope shares the point: cells 20 · essential 9 · constant 7 · instrs 2 · components 4
-a copy of a defaulted line shares both points: cells 14 · essential 8 · constant 6 · instrs 0 · components 4
-fixed: drags are refused: cells 14 · essential 4 · constant 10 · instrs 0 · components 3
-two points from points, and a point list of them: an entry's drag moves its point: cells 19 · essential 8 · constant 11 · instrs 0 · components 8
-a point and a slope from an input: a drag of the second point writes the slope: cells 19 · essential 9 · constant 7 · instrs 2 · components 5
-a point and a slope, the second point dragged onto the first: the slope undefined: cells 19 · essential 9 · constant 7 · instrs 2 · components 5
-two points, one on a grid: a whole drag moves both by the snapped shift: cells 20 · essential 8 · constant 9 · instrs 1 · components 5
-a second point from the line's own first: cells 13 · essential 6 · constant 7 · instrs 0 · components 4
-an equation: its coefficients, and a translation moves only the constant: cells 17 · essential 7 · constant 6 · instrs 1 · components 3
-an equation over inputs: a translation writes the intercept's input: cells 23 · essential 9 · constant 6 · instrs 5 · components 5
-an equation reads the source of maths it names, with free symbols: cells 22 · essential 7 · constant 8 · instrs 4 · components 6
-an equation from a math: cells 21 · essential 4 · constant 17 · instrs 0 · components 4
-an equation typed into a math input: cells 22 · essential 6 · constant 8 · instrs 3 · components 4
-an equation attribute from an input, in the line's own variables: cells 22 · essential 6 · constant 8 · instrs 3 · components 4
-a drag of a line of a math value is dropped: cells 22 · essential 6 · constant 8 · instrs 3 · components 4
+no attributes: through (1, 0) and (0, 0), both free: cells 19 · essential 8 · constant 11 · instrs 0 · components 3
+two points: slope, intercepts and coefficients follow: cells 19 · essential 8 · constant 11 · instrs 0 · components 3
+one point: the other at the origin: cells 19 · essential 8 · constant 11 · instrs 0 · components 3
+points from points: a drag moves them: cells 21 · essential 8 · constant 13 · instrs 0 · components 5
+a point and a slope: the second point a unit along it: cells 22 · essential 8 · constant 12 · instrs 1 · components 3
+a slope alone: through the origin: cells 22 · essential 8 · constant 12 · instrs 1 · components 3
+a slope from a number: cells 22 · essential 8 · constant 12 · instrs 1 · components 4
+parallel to another line, following it: cells 27 · essential 11 · constant 12 · instrs 3 · components 4
+parallel to a segment: cells 27 · essential 11 · constant 12 · instrs 3 · components 4
+perpendicular to a vector: cells 23 · essential 9 · constant 12 · instrs 1 · components 3
+perpendicular to a point's coordinates: cells 24 · essential 9 · constant 13 · instrs 1 · components 4
+an equation attribute: coefficients are the state: cells 24 · essential 8 · constant 12 · instrs 1 · components 4
+an equation as the line's text: cells 22 · essential 7 · constant 11 · instrs 1 · components 3
+an equation in other variables: cells 22 · essential 7 · constant 11 · instrs 1 · components 3
+variables that are not two are x and y: cells 22 · essential 7 · constant 11 · instrs 1 · components 3
+an equation over a number: cells 23 · essential 7 · constant 11 · instrs 2 · components 4
+a nonlinear equation is not a line: cells 19 · essential 4 · constant 15 · instrs 0 · components 3
+an equation without one '=' is refused: cells 14 · essential 4 · constant 10 · instrs 0 · components 3
+more than two points are refused: cells 14 · essential 4 · constant 10 · instrs 0 · components 3
+a bare copy shares the line: cells 19 · essential 8 · constant 11 · instrs 0 · components 4
+a copy of an equation line takes its equation: cells 29 · essential 10 · constant 11 · instrs 2 · components 4
+a copy given points is a two-point line: cells 26 · essential 11 · constant 11 · instrs 1 · components 4
+a copy overriding the slope shares the point: cells 25 · essential 9 · constant 12 · instrs 2 · components 4
+a copy of a defaulted line shares both points: cells 19 · essential 8 · constant 11 · instrs 0 · components 4
+fixed: drags are refused: cells 19 · essential 4 · constant 15 · instrs 0 · components 3
+two points from points, and a point list of them: an entry's drag moves its point: cells 27 · essential 8 · constant 19 · instrs 0 · components 8
+a point and a slope from an input: a drag of the second point writes the slope: cells 26 · essential 9 · constant 14 · instrs 2 · components 5
+a point and a slope, the second point dragged onto the first: the slope undefined: cells 26 · essential 9 · constant 14 · instrs 2 · components 5
+two points, one on a grid: a whole drag moves both by the snapped shift: cells 26 · essential 8 · constant 15 · instrs 1 · components 5
+a second point from the line's own first: cells 19 · essential 6 · constant 13 · instrs 0 · components 4
+an equation: its coefficients, and a translation moves only the constant: cells 22 · essential 7 · constant 11 · instrs 1 · components 3
+an equation over inputs: a translation writes the intercept's input: cells 29 · essential 9 · constant 12 · instrs 5 · components 5
+an equation reads the source of maths it names, with free symbols: cells 27 · essential 7 · constant 13 · instrs 4 · components 6
+an equation from a math: cells 26 · essential 4 · constant 22 · instrs 0 · components 4
+an equation typed into a math input: cells 28 · essential 6 · constant 14 · instrs 3 · components 4
+an equation attribute from an input, in the line's own variables: cells 28 · essential 6 · constant 14 · instrs 3 · components 4
+a drag of a line of a math value is dropped: cells 28 · essential 6 · constant 14 · instrs 3 · components 4

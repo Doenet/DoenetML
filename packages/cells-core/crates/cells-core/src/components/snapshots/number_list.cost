@@ -2,17 +2,17 @@ text pieces are the entries, by every name: cells 13 · essential 0 · constant 
 no children: no entries: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a piece that is no number is the missing value: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 an entry by a literal, past the end, between two, and by a cell: cells 15 · essential 1 · constant 13 · instrs 1 · components 12
-a write through an entry lands on the list's own text piece: cells 14 · essential 2 · constant 12 · instrs 0 · components 7
-a reference is an entry, and a write through it goes to its source: cells 13 · essential 2 · constant 11 · instrs 0 · components 8
+a write through an entry lands on the list's own text piece: cells 15 · essential 2 · constant 13 · instrs 0 · components 7
+a reference is an entry, and a write through it goes to its source: cells 14 · essential 2 · constant 12 · instrs 0 · components 8
 a list of one reads as its entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
 a bare copy has the referent's entries: cells 16 · essential 0 · constant 16 · instrs 0 · components 10
 a piece that is math reads as the number it is: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 an element child is an entry: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
-a nested list's entries are spliced, and a write through one goes to its source: cells 21 · essential 2 · constant 19 · instrs 0 · components 15
+a nested list's entries are spliced, and a write through one goes to its source: cells 22 · essential 2 · constant 20 · instrs 0 · components 15
 maxNumber keeps the whole entries below it: cells 16 · essential 0 · constant 16 · instrs 0 · components 9
 an entry past the end of a list is a blank entry: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
 a reference inside brackets is part of its piece's math: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
-an extend of a prop is the list of that prop's entries: cells 26 · essential 2 · constant 24 · instrs 0 · components 17
+an extend of a prop is the list of that prop's entries: cells 27 · essential 2 · constant 25 · instrs 0 · components 17
 a math list's entries are the numbers they hold: cells 20 · essential 0 · constant 20 · instrs 0 · components 10
 a list of no entries is the missing value where one value is read: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
 a list operator's entries are spliced as a list's: cells 48 · essential 0 · constant 48 · instrs 0 · components 31

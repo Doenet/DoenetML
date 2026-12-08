@@ -1,13 +1,13 @@
-three points: the angle at the second, following them: cells 20 · essential 10 · constant 8 · instrs 2 · components 7
+three points: the angle at the second, following them: cells 25 · essential 10 · constant 13 · instrs 2 · components 7
 the reflex choice: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 a measure in radians, in degrees, or as children: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
-degrees from a number follow it, and an input on them writes it: cells 11 · essential 2 · constant 8 · instrs 1 · components 4
+degrees from a number follow it, and an input on them writes it: cells 12 · essential 2 · constant 9 · instrs 1 · components 4
 fewer than three points and no measure: a right angle: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
-between two lines: at where they meet, a step along each (ADR 0080): cells 28 · essential 8 · constant 7 · instrs 11 · components 4
-along one line: at its point nearest the origin, turned by the measure: cells 33 · essential 4 · constant 9 · instrs 19 · components 3
-between three lines: no angle, an info: cells 21 · essential 12 · constant 9 · instrs 0 · components 5
+between two lines: at where they meet, a step along each (ADR 0080): cells 29 · essential 8 · constant 8 · instrs 11 · components 4
+along one line: at its point nearest the origin, turned by the measure: cells 34 · essential 4 · constant 10 · instrs 19 · components 3
+between three lines: no angle, an info: cells 22 · essential 12 · constant 10 · instrs 0 · components 5
 a measure written as math is an expression, kept as written (ADR 0043): cells 22 · essential 0 · constant 22 · instrs 0 · components 6
 a number, or points: no expression: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
-a reference to an expression: one, following it: cells 13 · essential 2 · constant 7 · instrs 4 · components 4
+a reference to an expression: one, following it: cells 14 · essential 2 · constant 8 · instrs 4 · components 4
 its three points: through points, else the third a unit from the vertex at the measure: cells 19 · essential 0 · constant 19 · instrs 0 · components 4
-along one line of a math value: at its point nearest the origin, following it: cells 40 · essential 6 · constant 11 · instrs 17 · components 5
+along one line of a math value: at its point nearest the origin, following it: cells 46 · essential 6 · constant 17 · instrs 17 · components 5

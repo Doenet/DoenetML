@@ -1,5 +1,5 @@
 numToSelect options, none twice: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
-with replacement, an option may be drawn again: cells 12 · essential 2 · constant 6 · instrs 4 · components 6
+with replacement, an option may be drawn again: cells 13 · essential 2 · constant 7 · instrs 4 · components 6
 numToSelect may read a number: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
 more picks than options is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 options all of weight 0 are refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
@@ -14,4 +14,4 @@ pieces of no type load: cells 8 · essential 0 · constant 8 · instrs 0 · comp
 hide hides its picks: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
 with one option, a name through it is that option's, with no warning: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
 a path inside a pick: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
-only picked options are scored: cells 25 · essential 4 · constant 11 · instrs 9 · components 4
+only picked options are scored: cells 21 · essential 5 · constant 11 · instrs 4 · components 4

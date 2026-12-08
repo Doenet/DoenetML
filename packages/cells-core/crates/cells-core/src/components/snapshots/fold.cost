@@ -1,13 +1,13 @@
 text pieces: cells 21 · essential 0 · constant 21 · instrs 0 · components 9
-references, written apart or together, follow their sources: cells 17 · essential 2 · constant 8 · instrs 7 · components 8
+references, written apart or together, follow their sources: cells 18 · essential 2 · constant 9 · instrs 7 · components 8
 mod, gcd and lcm: cells 25 · essential 0 · constant 25 · instrs 0 · components 9
 no operands: no value, and a count of none: cells 6 · essential 0 · constant 6 · instrs 0 · components 4
 a count counts any piece: cells 7 · essential 0 · constant 7 · instrs 0 · components 2
-a min or max of one operand writes it: cells 8 · essential 2 · constant 6 · instrs 0 · components 5
-of several operands, and a sum, a request cannot change it: cells 12 · essential 2 · constant 10 · instrs 0 · components 8
+a min or max of one operand writes it: cells 9 · essential 2 · constant 7 · instrs 0 · components 5
+of several operands, and a sum, a request cannot change it: cells 13 · essential 2 · constant 11 · instrs 0 · components 8
 a copy has its value: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
 over math, the engine's operator over the operands (ADR 0043): cells 20 · essential 0 · constant 20 · instrs 0 · components 8
-an operand that is an expression makes it symbolic, and it follows: cells 14 · essential 2 · constant 9 · instrs 3 · components 6
+an operand that is an expression makes it symbolic, and it follows: cells 15 · essential 2 · constant 10 · instrs 3 · components 6
 forced: symbolic over numbers, numeric over math; math text as written: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 one operand per entry of a list, and per element child: cells 21 · essential 0 · constant 20 · instrs 1 · components 13
 an element child or a list's entry that is math makes it symbolic (ADR 0043): cells 17 · essential 0 · constant 17 · instrs 0 · components 12
@@ -15,5 +15,5 @@ of more operands than one instruction reads: in chunks: cells 719 · essential 0
 over math: a product, a min, a gcd and an lcm, and a count: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
 a reference to constant math text keeps it as written: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
 a copy is its kind: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
-a reference to a symbolic one is an expression, and follows it: cells 16 · essential 2 · constant 7 · instrs 7 · components 7
-over operands that are numbers as it runs, the number: cells 21 · essential 2 · constant 8 · instrs 11 · components 9
+a reference to a symbolic one is an expression, and follows it: cells 17 · essential 2 · constant 8 · instrs 7 · components 7
+over operands that are numbers as it runs, the number: cells 22 · essential 2 · constant 9 · instrs 11 · components 9

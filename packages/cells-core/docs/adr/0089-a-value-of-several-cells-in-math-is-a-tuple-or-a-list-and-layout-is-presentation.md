@@ -156,3 +156,44 @@ refusal analysis (`program/refuse.rs`): a point whose two coordinates
 come from one vector operator's shared inputs (a ray's `through`),
 where the tuple counts each shared source twice
 (`tests/bound_math_input.rs`).
+
+2026-12-03 (sweep 6, the user's decision): **a presentation setting
+written as a text is a prop**, not presentation the bridge resolves
+alone, because the current core reads it from a reference too
+(`labelPosition="$pos"`) and changes it each tick. A point's, a line's,
+a segment's, a ray's, a vector's, a curve's, a function's and an
+input's `labelPosition`, and a graph's `xLabelPosition`,
+`yLabelPosition`, `yLabelAlignment` and `grid` are text props declared
+`choice(name, choices)` (`PropDef::choices`), planned as the display
+settings are (`PropFrom::Display`, `plan/display.rs`), whatever the
+type's planner:
+
+- Read as the current core reads an attribute with valid values: the
+  text trimmed and lower-cased; a synonym mapped (`left=start`,
+  `right=end` for an input, the physical sides it takes as the logical
+  ones, which the shared deprecation pass warns of; `true=medium`, `false=none` and the bare attribute for a grid);
+  a value it does not take is its default (the first choice). A literal
+  is mapped when compiled, a value it does not take warned
+  (`cells-invalid-attribute-value`, the current core's message).
+- A reference to a text is mapped each tick by a new instruction,
+  `SymKind::TextChoice { n }` (inputs: the text, the default, and `n`
+  pairs of a written text and the value it gives), whose output is a
+  text cell; a reference to a boolean is the text `true` or `false`
+  (`Choose` over two given texts) mapped the same way; a reference to
+  anything else is refused (`cells-unsupported`).
+- Without the attribute it is its default, a given text: an author's
+  value, which the writable census counts. A copy of a prop
+  (`$p.vertex2`), a point a point list makes and an extend of itself
+  hold none: its default (the missing value for a made point).
+- The bridge sends a point's and an input's `labelPosition` from the
+  prop (`pointLabelPosition`, `inputPresentation`); the parity adapter
+  reads every one from its prop.
+
+Left: a legend's
+`position` (a `<legend>` has no props yet); `labelPosition="$ci"` over a
+choice input (a `$choiceInput` reads its selected index, a number, where
+the current core reads its selected value, a text: refused); and a
+cycle of two or more text-valued extends (`<text name="P"
+extend="$Q"/><text name="Q" extend="$P"/>`), which trips the seal's
+type assertion, as it did before this change. Tested by
+`tests/settings.rs`.

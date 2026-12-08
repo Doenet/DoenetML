@@ -65,6 +65,8 @@ component! {
         domainMax2: by_planner,
         domainMinClosed2: by_planner,
         domainMaxClosed2: by_planner,
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }
     list {
         names: [throughPoints, through],
@@ -756,7 +758,9 @@ pub(crate) fn plan_curve(
 /// Plans a curve.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (mut wiring, wires) = plan_curve(ctx, ComponentType::Curve)?;
-    wires.finish(&mut wiring, []);
+    // Its label position after its table's start, planned after
+    // (`plan_display`).
+    wires.finish(&mut wiring, [Wire::absent()]);
     Ok(wiring)
 }
 

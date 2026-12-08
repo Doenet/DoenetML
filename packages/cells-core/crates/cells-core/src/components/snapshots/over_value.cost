@@ -1,8 +1,8 @@
-a math input in a list is one entry: cells 10 · essential 2 · constant 7 · instrs 1 · components 6
+a math input in a list is one entry: cells 11 · essential 2 · constant 8 · instrs 1 · components 6
 a math in a list is one entry: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 a point list over a function's minima: cells 38 · essential 0 · constant 38 · instrs 0 · components 9
 a list over another list stays a static list: cells 10 · essential 0 · constant 10 · instrs 0 · components 9
 an updateValue sets a list as a whole: cells 33 · essential 4 · constant 25 · instrs 4 · components 16
 a list of its own pieces set as a whole takes any count: cells 31 · essential 3 · constant 20 · instrs 8 · components 11
-a list takes the items of a list math input: cells 22 · essential 2 · constant 13 · instrs 7 · components 9
+a list takes the items of a list math input: cells 23 · essential 2 · constant 14 · instrs 7 · components 9
 a whole write past maxNumber snaps back: cells 26 · essential 1 · constant 17 · instrs 8 · components 7

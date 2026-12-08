@@ -114,6 +114,11 @@ impl<'c> Stamp<'c> {
                         self.set(s, Def::Const(Some(v)));
                     }
                 }
+                // Its presentation settings written as a text: none (ADR 0089).
+                for i in ty.setting_props() {
+                    let s = self.slot(Comp::Made(m), i);
+                    self.set(s, Def::Const(Some(crate::program::MISSING)));
+                }
             }
             (at, Some(prop)) => {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
@@ -362,6 +367,10 @@ impl<'c> Stamp<'c> {
                             let s = self.slot(Comp::Made(pt), i);
                             self.set(s, Def::Const(Some(v)));
                         }
+                    }
+                    for i in ty.setting_props() {
+                        let s = self.slot(Comp::Made(pt), i);
+                        self.set(s, Def::Const(Some(crate::program::MISSING)));
                     }
                     kids.push(Comp::Made(pt));
                 }

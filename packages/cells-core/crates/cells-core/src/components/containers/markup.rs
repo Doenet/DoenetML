@@ -3,117 +3,104 @@
 //! the rule, and the plain blocks (`<pre>`, `<blockQuote>`). None has
 //! props: what each looks like is its renderer's. (`<div>`, `<span>` and
 //! the lists hold check work, ADR 0097: `check_work.rs`.)
-//! Each tag is a type of its own, built from one of three definitions, so
-//! a renderer is told which tag it draws.
+//! Each tag is a type of its own, a row of one of three definitions'
+//! tables, so a renderer is told which tag it draws.
 //!
 //! What each shows in text is the current core's `text`: an inline tag
 //! its children's, a `<q>`, `<sq>` or `<tag>` between its delimiters, a
 //! character the character, a break or a rule nothing.
 
-use crate::components::{ComponentDef, TextKind};
-
-/// The definition every inline tag is: a container around its children.
-mod inline {
+/// The inline tags: each a container around its children.
+pub(crate) mod inline {
+    use crate::components::TextKind;
     use crate::components::define::*;
 
     component! {
         /// An inline tag around text.
-        tags: ["em"],
+        tags {
+            /// `<em>`: emphasized text.
+            "em",
+            /// `<alert>`: bold text.
+            "alert",
+            /// `<term>`: a term being defined, drawn as an `<alert>`.
+            "term",
+            /// `<q>`: double-quoted text; its text is between straight
+            /// quotes, as the current core's.
+            "q" => .text(TextKind::Delimited("\"", "\"")),
+            /// `<sq>`: single-quoted text.
+            "sq" => .text(TextKind::Delimited("'", "'")),
+            /// `<c>`: inline code.
+            "c",
+            /// `<attr>`: an attribute name, drawn as code.
+            "attr",
+            /// `<tag>`: its text as an opening tag, `<text>`.
+            "tag" => .text(TextKind::Delimited("<", ">")),
+            /// `<tagc>`: its text as a closing tag, `</text>`.
+            "tagc" => .text(TextKind::Delimited("</", ">")),
+            /// `<tage>`: its text as a self-closing tag, `<text/>`.
+            "tage" => .text(TextKind::Delimited("<", "/>")),
+        }
         flags: [container],
         planner: Props,
     }
 }
 
-/// The definition every character, break and rule is: no children, no
-/// props.
-mod character {
+/// The characters, the break and the rule: no children, no props.
+pub(crate) mod character {
+    use crate::components::TextKind;
     use crate::components::define::*;
+
+    /// What a character shows in text: itself.
+    const fn shows(character: &'static str) -> TextKind {
+        TextKind::Delimited(character, "")
+    }
 
     component! {
         /// An empty element: a character, a break or a rule.
-        tags: ["ndash"],
+        tags {
+            /// `<ndash/>`: an en dash.
+            "ndash" => .text(shows("–")),
+            /// `<mdash/>`: an em dash.
+            "mdash" => .text(shows("—")),
+            /// `<nbsp/>`: a non-breaking space.
+            "nbsp" => .text(shows("\u{a0}")),
+            /// `<ellipsis/>`: a horizontal ellipsis.
+            "ellipsis" => .text(shows("…")),
+            /// `<lq/>`: a left double quotation mark.
+            "lq" => .text(shows("“")),
+            /// `<rq/>`: a right double quotation mark.
+            "rq" => .text(shows("”")),
+            /// `<lsq/>`: a left single quotation mark.
+            "lsq" => .text(shows("‘")),
+            /// `<rsq/>`: a right single quotation mark.
+            "rsq" => .text(shows("’")),
+            /// `<br/>`: a line break; no text.
+            "br",
+            /// `<hr/>`: a horizontal rule, a block; no text.
+            "hr",
+        }
         children: None,
         planner: Props,
     }
 }
 
-/// The definition every plain block is: a container around its children.
-mod block {
+/// The plain blocks: each a container around its children.
+pub(crate) mod block {
     use crate::components::define::*;
 
     component! {
         /// A block around its children.
-        tags: ["pre"],
+        tags {
+            /// `<pre>`: preformatted text, its whitespace kept.
+            "pre",
+            /// `<blockQuote>`: a quotation set off as a block.
+            "blockQuote",
+        }
         flags: [container],
         list_item: Wrapper,
         planner: Props,
     }
 }
-
-/// `<em>`: emphasized text.
-pub(crate) const EM: ComponentDef = inline::DEFINITION;
-/// `<alert>`: bold text.
-pub(crate) const ALERT: ComponentDef = inline::DEFINITION.with_tags(&["alert"]);
-/// `<term>`: a term being defined, drawn as an `<alert>`.
-pub(crate) const TERM: ComponentDef = inline::DEFINITION.with_tags(&["term"]);
-/// `<q>`: double-quoted text; its text is between straight quotes, as the
-/// current core's.
-pub(crate) const Q: ComponentDef = inline::DEFINITION
-    .with_tags(&["q"])
-    .text(TextKind::Delimited("\"", "\""));
-/// `<sq>`: single-quoted text.
-pub(crate) const SQ: ComponentDef = inline::DEFINITION
-    .with_tags(&["sq"])
-    .text(TextKind::Delimited("'", "'"));
-/// `<c>`: inline code.
-pub(crate) const C: ComponentDef = inline::DEFINITION.with_tags(&["c"]);
-/// `<attr>`: an attribute name, drawn as code.
-pub(crate) const ATTR: ComponentDef = inline::DEFINITION.with_tags(&["attr"]);
-/// `<tag>`: its text as an opening tag, `<text>`.
-pub(crate) const TAG: ComponentDef = inline::DEFINITION
-    .with_tags(&["tag"])
-    .text(TextKind::Delimited("<", ">"));
-/// `<tagc>`: its text as a closing tag, `</text>`.
-pub(crate) const TAGC: ComponentDef = inline::DEFINITION
-    .with_tags(&["tagc"])
-    .text(TextKind::Delimited("</", ">"));
-/// `<tage>`: its text as a self-closing tag, `<text/>`.
-pub(crate) const TAGE: ComponentDef = inline::DEFINITION
-    .with_tags(&["tage"])
-    .text(TextKind::Delimited("<", "/>"));
-
-/// The definition of the character `tag` stands for.
-const fn character(tag: &'static [&'static str], text: &'static str) -> ComponentDef {
-    character::DEFINITION
-        .with_tags(tag)
-        .text(TextKind::Delimited(text, ""))
-}
-
-/// `<ndash/>`: an en dash.
-pub(crate) const NDASH: ComponentDef = character(&["ndash"], "–");
-/// `<mdash/>`: an em dash.
-pub(crate) const MDASH: ComponentDef = character(&["mdash"], "—");
-/// `<nbsp/>`: a non-breaking space.
-pub(crate) const NBSP: ComponentDef = character(&["nbsp"], "\u{a0}");
-/// `<ellipsis/>`: a horizontal ellipsis.
-pub(crate) const ELLIPSIS: ComponentDef = character(&["ellipsis"], "…");
-/// `<lq/>`: a left double quotation mark.
-pub(crate) const LQ: ComponentDef = character(&["lq"], "“");
-/// `<rq/>`: a right double quotation mark.
-pub(crate) const RQ: ComponentDef = character(&["rq"], "”");
-/// `<lsq/>`: a left single quotation mark.
-pub(crate) const LSQ: ComponentDef = character(&["lsq"], "‘");
-/// `<rsq/>`: a right single quotation mark.
-pub(crate) const RSQ: ComponentDef = character(&["rsq"], "’");
-/// `<br/>`: a line break; no text.
-pub(crate) const BR: ComponentDef = character::DEFINITION.with_tags(&["br"]);
-/// `<hr/>`: a horizontal rule, a block; no text.
-pub(crate) const HR: ComponentDef = character::DEFINITION.with_tags(&["hr"]);
-
-/// `<pre>`: preformatted text, its whitespace kept.
-pub(crate) const PRE: ComponentDef = block::DEFINITION.with_tags(&["pre"]);
-/// `<blockQuote>`: a quotation set off as a block.
-pub(crate) const BLOCK_QUOTE: ComponentDef = block::DEFINITION.with_tags(&["blockQuote"]);
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "markup.spec.rs"]

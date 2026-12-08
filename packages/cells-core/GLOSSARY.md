@@ -118,9 +118,10 @@ _Avoid_: kind (the current core and DoenetML's docs say component type)
 
 **Tags table** — One `component!` block that makes several component
 types, one per row of its `tags { .. }`: everything the block declares is
-shared, and a row gives its tag and the argument its planner takes (the
-`<floor>` row hands the planner `OneInput(SnapFloor, Floor)`), and may
-change a declared field (`<differences>`'s entries) (ADR 0102).
+shared, and a row gives its tag, any declared field it changes (`<q>`'s
+text, `<differences>`'s entries) and, in a table that has one, the
+argument its planner takes (the `<floor>` row hands the planner
+`OneInput(SnapFloor, Floor)`) (ADR 0102).
 _Avoid_: variant (a document's variant is what a load chose, ADR 0085)
 
 **Author type** — What a component, an entry or a reference *is*, in words an

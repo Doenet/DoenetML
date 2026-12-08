@@ -1,8 +1,8 @@
 literal text is its value, no text the empty one: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
-an input bound to it writes it: cells 8 · essential 2 · constant 6 · instrs 0 · components 4
+an input bound to it writes it: cells 9 · essential 2 · constant 7 · instrs 0 · components 4
 a reference to a list is its entries joined: cells 28 · essential 0 · constant 28 · instrs 0 · components 21
-a reference to a number or a boolean is its text, following it: cells 11 · essential 3 · constant 6 · instrs 2 · components 7
+a reference to a number or a boolean is its text, following it: cells 12 · essential 3 · constant 7 · instrs 2 · components 7
 a text inside math is the number it writes: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
-a reference to a math is its expression, following it: cells 13 · essential 2 · constant 9 · instrs 2 · components 6
-a text of text and references joins them: cells 42 · essential 6 · constant 31 · instrs 5 · components 23
-a text of a list follows its entries, and of a number its value: cells 16 · essential 3 · constant 11 · instrs 2 · components 10
+a reference to a math is its expression, following it: cells 14 · essential 2 · constant 10 · instrs 2 · components 6
+a text of text and references joins them: cells 44 · essential 6 · constant 33 · instrs 5 · components 23
+a text of a list follows its entries, and of a number its value: cells 17 · essential 3 · constant 12 · instrs 2 · components 10

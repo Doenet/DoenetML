@@ -1,5 +1,5 @@
-hide is a flag, and follows a reference: cells 12 · essential 2 · constant 10 · instrs 0 · components 7
-in a graph, its anchor is given or the origin, and a drag moves it: cells 14 · essential 8 · constant 6 · instrs 0 · components 4
-an anchor given by a point follows it: cells 13 · essential 6 · constant 7 · instrs 0 · components 4
+hide is a flag, and follows a reference: cells 13 · essential 2 · constant 11 · instrs 0 · components 7
+in a graph, its anchor is given or the origin, and a drag moves it: cells 18 · essential 8 · constant 10 · instrs 0 · components 4
+an anchor given by a point follows it: cells 18 · essential 6 · constant 12 · instrs 0 · components 4
 outside a graph it has no anchor: cells 9 · essential 0 · constant 9 · instrs 0 · components 3
 an attribute nothing reads is refused: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
