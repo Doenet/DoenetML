@@ -79,6 +79,18 @@ export type MessageKey =
     | "saved-state-from-older-version"
     | "saved-state-held"
     | "saved-state-replace"
+    | "parsons-source-heading"
+    | "parsons-solution-heading"
+    | "parsons-reset"
+    | "parsons-instructions"
+    | "parsons-instructions-indent"
+    | "parsons-moved-to-solution"
+    | "parsons-moved-to-solution-indent"
+    | "parsons-moved-to-source"
+    | "parsons-block-indent"
+    | "parsons-reset-done"
+    | "parsons-remove-empty-row"
+    | "parsons-empty-row-removed"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -694,6 +706,17 @@ export type MessageKey =
     | "reference-index-into-select-of-no-options"
     | "reference-index-into-branches"
     | "weight-ignored-without-aggregate-scores"
+    | "parsons-no-solution-blocks"
+    | "parsons-distractor-in-any-order"
+    | "parsons-indent-out-of-range"
+    | "parsons-nested-any-order"
+    | "parsons-block-outside-parsons"
+    | "parsons-horizontal-ignores-indent"
+    | "parsons-horizontal-block-too-long"
+    | "parsons-any-order-too-few"
+    | "parsons-single-solution-block"
+    | "parsons-empty-block"
+    | "parsons-duplicate-blocks"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -839,6 +862,18 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "saved-state-from-older-version",
     "saved-state-held",
     "saved-state-replace",
+    "parsons-source-heading",
+    "parsons-solution-heading",
+    "parsons-reset",
+    "parsons-instructions",
+    "parsons-instructions-indent",
+    "parsons-moved-to-solution",
+    "parsons-moved-to-solution-indent",
+    "parsons-moved-to-source",
+    "parsons-block-indent",
+    "parsons-reset-done",
+    "parsons-remove-empty-row",
+    "parsons-empty-row-removed",
     "color.black",
     "color.white",
     "color.gray",
@@ -1454,6 +1489,17 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "reference-index-into-select-of-no-options",
     "reference-index-into-branches",
     "weight-ignored-without-aggregate-scores",
+    "parsons-no-solution-blocks",
+    "parsons-distractor-in-any-order",
+    "parsons-indent-out-of-range",
+    "parsons-nested-any-order",
+    "parsons-block-outside-parsons",
+    "parsons-horizontal-ignores-indent",
+    "parsons-horizontal-block-too-long",
+    "parsons-any-order-too-few",
+    "parsons-single-solution-block",
+    "parsons-empty-block",
+    "parsons-duplicate-blocks",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

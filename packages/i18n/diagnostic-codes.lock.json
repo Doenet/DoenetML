@@ -384,5 +384,16 @@
     "doenet-w0223": "update-value-list-not-set",
     "doenet-w0224": "reference-name-item-type-unreadable",
     "doenet-w0225": "interval-endpoints-too-many",
-    "doenet-w0254": "weight-ignored-without-aggregate-scores"
+    "doenet-w0254": "weight-ignored-without-aggregate-scores",
+    "doenet-w0255": "parsons-no-solution-blocks",
+    "doenet-w0256": "parsons-distractor-in-any-order",
+    "doenet-w0257": "parsons-indent-out-of-range",
+    "doenet-w0258": "parsons-nested-any-order",
+    "doenet-w0259": "parsons-block-outside-parsons",
+    "doenet-w0260": "parsons-horizontal-ignores-indent",
+    "doenet-w0261": "parsons-horizontal-block-too-long",
+    "doenet-w0262": "parsons-any-order-too-few",
+    "doenet-w0263": "parsons-single-solution-block",
+    "doenet-w0264": "parsons-empty-block",
+    "doenet-w0265": "parsons-duplicate-blocks"
 }
