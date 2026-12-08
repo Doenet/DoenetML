@@ -804,18 +804,6 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
     ) {
         return "D75: past the end is not an error";
     }
-    // COLL-2, D46.3: a property of one item of a list-valued property is
-    // that item's. `$P.xs[1].text` is `i0018` ("could not find prop") and a
-    // blank: the property of one entry of a component's array is read only
-    // by a name an array entry has (`$poly.vertices[1].x`).
-    if (
-        source.isProperty &&
-        column.kind === "source" &&
-        row === "an item's property after an index" &&
-        source.type === "math"
-    ) {
-        return "COLL-2: a property of one entry of a list-valued property";
-    }
     return null;
 }
 

@@ -273,12 +273,13 @@ component per reference (#2431).
 
 Limits:
 - **Deep property chains** (`$l.points[1].coords`, `$l.points[1].xs[1]` of a `<line>` `l`,
-  `$Q.x.latex`) are not supported today: a coordinate after a property works
-  (`$pg.vertices[3].x`, `$v.head[1]`), any other property after a property is `＿` with info
-  `i0018`. About 20 assertions are commented out with `XXX: restore` in
-  `T/copying/extend_references.test.ts`. **Decided (D19, December 2026): they are a guarantee.**
-  Each step after a property is a property of the value so far (VAL-1); a step that names
-  nothing gets a single property's warning. **Known violation** until #2810 (PR 117).
+  `$Q.x.latex`). **Decided (D19, December 2026): they are a guarantee.** Each step after a
+  property is a property of the value so far (VAL-1); a step that names nothing gets a single
+  property's warning (`w0104`, naming the whole reference). A list's own properties come first
+  (D59): `$l.points.x` is still `w0200`. Was `＿` with info `i0018` for anything past a
+  coordinate after a property. **Done by #TBD** (closing #2810): the `XXX: restore` assertions
+  in `T/copying/extend_references.test.ts` are back, and
+  `T/tagSpecific/deepPropertyChains.test.ts` checks each case.
 
 ### NAME-3: names inside a copy or a repeat iteration are private (Tier 1)
 A copy brings its content's names into existence only beneath the copy's own name:
