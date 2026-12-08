@@ -136,4 +136,13 @@ spec! {
                   <graph name="k" fixed />"#;
         expect { "g.fixAxes" = 0, "h.fixAxes" = 1, "k.fixAxes" = 1 }
     }
+
+    case "its size, alignment and display mode, as given or by default" {
+        doenet r#"<graph name="g" />
+                  <graph name="s" size="small" horizontalAlign="left" displayMode="inline" />"#;
+        expect {
+            "g.size" = "medium", "g.horizontalAlign" = "center", "g.displayMode" = "block",
+            "s.size" = "small", "s.horizontalAlign" = "left", "s.displayMode" = "inline",
+        }
+    }
 }

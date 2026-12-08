@@ -5,8 +5,7 @@
 mod common;
 
 use cells_core::Document;
-use cells_core::testing::reference;
-use cells_core::testing::test_utils::{dast_json, load, load_error};
+use cells_core::testing::test_utils::{dast_json, load_error};
 use common::{set, v};
 
 /// The value of the `<number>` named `probe`, which the document defines to
@@ -88,39 +87,6 @@ fn a_select_inside_a_repeat_draws_per_iteration_and_keeps_its_draw_across_rebuil
     set(&mut doc, "n", "value", 8.0);
     assert_eq!(&draws(&doc, 8)[..6], &before[..]);
 }
-const NESTED: &str = r#"
-<numberInput name="n" value="5"/>
-<conditionalContent name="cc">
-  <case condition="$n > 0"><group name="h"><graph><point name="P" x="1" y="2"/></graph><number name="k">10</number></group></case>
-  <else><group name="h"><graph><point name="P" x="3" y="4"/></graph><number name="k">30</number></group></else>
-</conditionalContent>
-<number name="px">$cc.h.P.x</number>
-<number name="k">$cc.h.k</number>
-"#;
-
-/// A name inside an interface name, `$cc.h.P`, names it inside `h` in
-/// whichever branch is chosen, and a prop may follow it.
-#[test]
-fn a_path_inside_an_interface_name_follows_the_branch() {
-    let mut doc = load(NESTED).unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
-        "{:?}",
-        doc.diagnostics()
-    );
-    assert_eq!((num(&doc, "px"), num(&doc, "k")), (1.0, 10.0));
-    set(&mut doc, "n", "value", -1.0);
-    assert_eq!((num(&doc, "px"), num(&doc, "k")), (3.0, 30.0));
-    // A write through the path lands on the chosen branch's point.
-    set(&mut doc, "px", "value", 7.0);
-    assert_eq!(v(&doc, "cc.h.P", "x"), 7.0);
-    set(&mut doc, "n", "value", 1.0);
-    assert_eq!(num(&doc, "px"), 1.0);
-    assert_eq!(reference::check(&doc), None);
-}
-
 /// A path whose element is of another type in some branch is no
 /// interface name, said of the path.
 #[test]
@@ -135,15 +101,4 @@ fn a_path_of_two_types_is_not_in_the_interface() {
     );
     assert_eq!(code, "cells-not-in-interface");
     assert!(message.contains("'h.k'"), "{message}");
-}
-
-/// A select's interface takes a path too.
-#[test]
-fn a_path_inside_a_select_pick() {
-    let doc = load(
-        r#"<select name="s"><option><group name="h"><number name="k">4</number></group></option><option><group name="h"><number name="k">4</number></group></option></select>
-<number name="x">$s.h.k</number>"#,
-    )
-    .unwrap();
-    assert_eq!(num(&doc, "x"), 4.0);
 }

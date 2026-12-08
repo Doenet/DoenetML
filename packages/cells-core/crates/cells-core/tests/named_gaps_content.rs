@@ -43,41 +43,6 @@ fn a_reference_boxed_on_a_later_compile_loads() {
     );
 }
 
-/// A `<text>` of text and references is their concatenation, joined in
-/// the tick (ADR 0053): a number as shown, a math as it prints, a text
-/// as itself; it follows what it reads.
-#[test]
-fn a_text_of_text_and_references_joins_them() {
-    let mut doc = load(
-        r#"
-<mathInput name="mi" prefill="x+1" />
-<textInput name="ti" prefill="there" />
-<number name="n">3</number>
-<boolean name="b">true</boolean>
-<text name="t">Hello $ti, $n is $mi or $b.</text>
-<text name="t2">$n$n</text>
-<setup><list name="tl">a b</list><list name="nl">1 2</list></setup>
-<text name="t3">[$tl] [$nl]</text>
-<text name="verb">is</text><text name="animal">fox</text>
-<text name="t4">$verb $animal</text>
-<booleanInput name="bi" />
-<text name="t5">You are hungry. $bi</text>
-"#,
-    )
-    .unwrap();
-    assert_eq!(doc.warnings(), Vec::<String>::new());
-    assert_eq!(text(&doc, "t"), "Hello there, 3 is x + 1 or true.");
-    assert_eq!(text(&doc, "t2"), "33");
-    assert_eq!(text(&doc, "t3"), "[a, b] [1, 2]");
-    assert_eq!(text(&doc, "t4"), "is fox");
-    assert_eq!(text(&doc, "t5"), "You are hungry. false");
-    let id = doc.intern("you");
-    let c = doc.resolve_path("ti").unwrap();
-    let cell = doc.prop_cells(c, "value").unwrap()[0];
-    doc.request(&[cells_core::Request { cell, value: id }]);
-    assert_eq!(text(&doc, "t"), "Hello you, 3 is x + 1 or true.");
-}
-
 /// An element among a `<text>`'s children stays refused.
 #[test]
 fn a_text_holding_an_element_is_refused() {

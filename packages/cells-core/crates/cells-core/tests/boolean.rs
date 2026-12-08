@@ -9,7 +9,7 @@ mod common;
 
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error};
-use common::{req, set};
+use common::set;
 
 /// What a student can write is state: a prefilled input, a literal an
 /// input is bound to; a condition is not.
@@ -62,21 +62,6 @@ fn a_lone_reference_aliases_the_referent() {
     assert_eq!(doc.cell("b3", "value"), Some(bi));
     assert_eq!(doc.cell("bound", "value"), doc.cell("lit", "value"));
     assert_eq!(reference::check(&doc), None);
-}
-
-/// A boolean drives a conditional content's choice. (A spec of
-/// `<conditionalContent>`, whose spec another change holds for now.)
-#[test]
-fn a_boolean_drives_a_choice() {
-    let mut doc = load(
-        r#"<numberInput name="n" value="1"/>
-        <boolean name="big">$n > 2</boolean>
-        <conditionalContent name="cc" condition="$big"><number name="x">7</number></conditionalContent>"#,
-    )
-    .unwrap();
-    assert_eq!(doc.rendered_text(doc.resolve_path("cc").unwrap()), "");
-    doc.request(&[req(&doc, "n", "value", 3.0)]);
-    assert_eq!(doc.rendered_text(doc.resolve_path("cc").unwrap()), "7");
 }
 
 #[test]

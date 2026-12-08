@@ -16,32 +16,28 @@ fn text(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
+/// A text joined in the tick interns its string; going back to a text
+/// the document made before adds no string. (What the text shows is the
+/// text's spec.)
 #[test]
-fn a_joined_text_follows_its_entries() {
+fn a_joined_text_reuses_a_string_it_made_before() {
     let mut doc = load(
         r#"<textInput name="ti" prefill="kiwi"><label>t</label></textInput>
-           <numberInput name="ni" value="2"><label>n</label></numberInput>
            <list type="text" name="tl">apple $ti</list>
-           <text name="t">$tl</text>
-           <text name="n">$ni</text>"#,
+           <text name="t">$tl</text>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "t"), "apple, kiwi");
-    assert_eq!(text(&doc, "n"), "2");
     let before = doc.strings.len();
     let fig = doc.intern("fig");
     set(&mut doc, "ti", "value", fig);
     assert_eq!(text(&doc, "t"), "apple, fig");
-    set(&mut doc, "ni", "value", 7.0);
-    assert_eq!(text(&doc, "n"), "7");
-    assert_eq!(reference::check(&doc), None);
-    // Back to a text the document made before: no string is added for it.
     let kiwi = doc.intern("kiwi");
     let grown = doc.strings.len();
     set(&mut doc, "ti", "value", kiwi);
     assert_eq!(text(&doc, "t"), "apple, kiwi");
     assert_eq!(doc.strings.len(), grown);
     assert!(grown > before);
+    assert_eq!(reference::check(&doc), None);
 }
 
 #[test]

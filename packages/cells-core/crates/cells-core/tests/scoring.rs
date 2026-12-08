@@ -67,19 +67,6 @@ fn a_case_that_flips_is_no_rebuild() {
     assert!(!tick.rebuilt, "a flip changes numbers on an ordinary tick");
 }
 
-/// Only the options a select picked are scored. (A spec of `<select>`,
-/// whose spec another change holds for now.)
-#[test]
-fn only_picked_options_of_a_select_are_scored() {
-    let mut doc = load(
-        r#"<select name="s"><option><mathInput name="m"/><answer name="a" response="$m">1</answer></option><option><mathInput name="m"/><answer name="a" response="$m">1</answer></option></select>"#,
-    )
-    .unwrap();
-    assert_credit!(doc_credit(&doc), 0.0);
-    answer(&mut doc, "s[1].m", "s[1].a", "1");
-    assert_credit!(doc_credit(&doc), 1.0);
-}
-
 #[test]
 fn many_answers_combine_through_a_tree_of_means() {
     // More than one `WeightedMean` holds: 70 answers, the last 7 of weight 2.
