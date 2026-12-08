@@ -12,3 +12,4 @@ pieces written in it are options of math: cells 9 · essential 0 · constant 8 �
 pieces are options of its type: cells 9 · essential 0 · constant 9 · instrs 0 · components 13
 pieces of no type load: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
 hide hides its picks: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
+with one option, a name through it is that option's, with no warning: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
