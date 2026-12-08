@@ -4,6 +4,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
+import { useInputCreditClass } from "./_input-credit";
 import "./matrix-input.css";
 
 type MatrixInputData = {
@@ -32,7 +33,9 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         numRows,
         numColumns,
         showSizeControls,
+        creditAchieved,
     } = node.data.props;
+    const creditClass = useInputCreditClass(creditAchieved);
     const labelId = htmlId ? `${htmlId}-label` : undefined;
     const hasLabel = !!label?.trim();
     const labelElement = hasLabel ? (
@@ -95,7 +98,10 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         </span>
     );
     return (
-        <span className="matrix-input" id={htmlId}>
+        <span
+            className={`matrix-input${creditClass ? ` ${creditClass}` : ""}`}
+            id={htmlId}
+        >
             {labelPosition === "end" ? null : labelElement}
             {grid}
             {labelPosition === "end" ? labelElement : null}

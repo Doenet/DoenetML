@@ -2,6 +2,7 @@ import React from "react";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { _ServerSafeMath } from "./_server-safe-math";
+import { useInputCreditClass } from "./_input-credit";
 import "./text-input.css";
 
 /** The fields every input renderer takes for its label and Aria state. */
@@ -11,6 +12,8 @@ export type InputLabelProps = {
     labelPosition: "start" | "end";
     /** Description used for Aria state. */
     shortDescription?: string;
+    /** The credit it shows once its answer is submitted (ADR 0077). */
+    creditAchieved?: number;
 };
 
 /** The Aria attributes of a control with these label props: the
@@ -40,6 +43,7 @@ export function LabeledInput({
     server: React.ReactNode;
 }>) {
     const onServer = useAppSelector(renderingOnServerSelector);
+    const creditClass = useInputCreditClass(labelProps.creditAchieved);
     if (onServer) {
         return (
             <span className={className} id={htmlId}>
@@ -48,7 +52,10 @@ export function LabeledInput({
         );
     }
     return (
-        <span className={`${className} input`} id={htmlId}>
+        <span
+            className={`${className} input${creditClass ? ` ${creditClass}` : ""}`}
+            id={htmlId}
+        >
             <label className={`input-label-${labelProps.labelPosition}`}>
                 <span className="input-label">
                     {processLabelWithMath(
