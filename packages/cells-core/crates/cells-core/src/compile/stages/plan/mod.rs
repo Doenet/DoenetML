@@ -59,6 +59,10 @@ struct Planning<'a> {
     flags_named: [bool; 2],
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
+    /// What each answer response planned reads of its input, by template
+    /// and element: whether it is blank decides whether anything was
+    /// entered (D88 item 2).
+    response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -133,6 +137,7 @@ impl<'a> Planning<'a> {
                 ..Default::default()
             },
             clones: Clones::default(),
+            response_kinds: Vec::new(),
         }
     }
 

@@ -19,6 +19,27 @@ spec! {
         expect { "a.credit" = 1, "a.numSubmissions" = 1 }
     }
 
+    // D88 item 2: an answer with nothing entered earns no credit, though
+    // its condition holds of a blank; a response partly entered is the
+    // author's logic's.
+    case "nothing entered earns no credit (D88)" {
+        doenet r#"<mathInput name="mi"/><mathInput name="mj"/>
+                  <answer name="a"><award><when>$mi != 1</when></award></answer>
+                  <answer name="b"><award><when>not ($mi = $mj)</when></award></answer>
+                  <answer name="t" type="text"><textInput name="ti"/><award><when>$ti != hello</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("t", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 0, "t.credit" = 0 }
+        request { "mi.expr" = "2" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1 }
+        request { "ti.value" = "bye" }
+        act("t", "submitAnswer")
+        expect { "t.credit" = 1 }
+    }
+
     case "a bare answer makes the math input it reads" {
         doenet r#"<answer name="a">2x</answer>"#;
         request { "a[1].expr" = "x*2" }
