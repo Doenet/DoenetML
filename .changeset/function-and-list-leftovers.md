@@ -16,6 +16,8 @@ Functions and lists: wrong argument counts, lists read as one value, and a few l
 - `$$f($g)` of a `<group>` holding one list spreads its items, as `$$f($l)` does.
 - `<interval extend="$f.domain"/>` of a function of two inputs, `<point extend="$t.vertices"/>` of a triangle, and `<point extend="$poly.vertices"/>` of a polygon with no vertices are `doenet-e0064` at load.
 - A `<function numOutputs="1">` (written) of an `<evaluate>` of a vector-valued function gives the first entry, as `<function numOutputs="1">(2x,2)</function>` does.
+- A `<derivative>` whose `variables` (or `variable`) leaves out some of the variables of the function it differentiates (`variable="a"` of a function of `a` and `b`) is still a function of the variables written, and now says so with the new `doenet-w0251`, suggesting `derivVariable="a"` (an info when a value decides it). The reference page now says that `variables` replaces the function's variables.
+- A `<collect>` with no `componentType` collects nothing, and now says so with the new `doenet-w0252`, suggesting a `componentType`. A list, a case or an answer holding what it collects no longer reports a second diagnostic for it (`doenet-w0213`, `doenet-w0224`, `doenet-w0221`).
 - A `<sort extend="$s"/>` in a case is compared by the items of `$s`; a `<repeat for="">` in one case is `doenet-e0072` alone; an attribute a tag doesn't have holding a reference is `doenet-e0004` alone.
 
 Closes #2794.

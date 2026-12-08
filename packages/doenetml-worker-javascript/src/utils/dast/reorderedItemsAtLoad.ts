@@ -56,6 +56,7 @@
  * error in place of its iterations. The same reading gives the type of the
  * repeat's `valueName` (`repeatValueType`, read by `documentReferents`).
  */
+import { collectsNoComponentType } from "./collectComponentTypeAtLoad";
 import type { SerializedComponent } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
 import { codedDiagnostic } from "../diagnostics";
@@ -127,12 +128,21 @@ type Items = {
     unknown: boolean;
     placesKnown?: number;
     error?: boolean;
+    /**
+     * What is not known is only what a `<collect>` with no
+     * `componentType` holds, reported at it (`doenet-w0252`,
+     * `collectComponentTypeAtLoad.ts`), so the checks that would say they
+     * can't read it say nothing (DIAG-4).
+     */
+    uncollected?: boolean;
 };
 
 const NONE: Items = { items: [], unknown: false };
 const UNKNOWN: Items = { items: [], unknown: true };
 /** An error reported already, of no type known (`Items.error`). */
 const ERROR: Items = { items: [], unknown: true, error: true };
+/** What a `<collect>` with no `componentType` holds (`Items.uncollected`). */
+const UNCOLLECTED: Items = { items: [], unknown: true, uncollected: true };
 
 /**
  * The lists an author fills with what is written in them (others, a
@@ -1301,8 +1311,16 @@ export function itemReader({
     }
 
     function merge(into: Items, more: Items) {
+        const onlyUncollected =
+            (!into.unknown || into.uncollected === true) &&
+            (!more.unknown || more.uncollected === true);
         into.items.push(...more.items);
         into.unknown ||= more.unknown;
+        if (into.unknown && onlyUncollected) {
+            into.uncollected = true;
+        } else {
+            delete into.uncollected;
+        }
         if (more.error) {
             into.error = true;
         }
@@ -1553,6 +1571,9 @@ export function itemReader({
             return result;
         }
         if (type === "collect") {
+            if (collectsNoComponentType(component)) {
+                return UNCOLLECTED;
+            }
             const attribute = attributeOf(component, "componentType");
             const written = canonical(
                 attribute === undefined ? undefined : literalText(attribute),

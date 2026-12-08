@@ -71,6 +71,7 @@
  * Runs after sugar (which makes an `<else>` a `<case>`) and before the list
  * forms and value references, so that it sees the tags the author wrote.
  */
+import { collectsNoComponentType } from "./collectComponentTypeAtLoad";
 import { isShownIndex } from "./oneShownIndexAtLoad";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
 import type { SerializedComponent, SerializedAttribute } from "./types";
@@ -3710,8 +3711,9 @@ export function checkTypeChangesAtLoad({
             const collectionsAlike = allCollections && readableAlike;
             // (a nested branch container's too, `unreadableBelow`, whose
             // `itemType` is that of the ones it read)
-            // (one whose `for` is not an error, reported already, if any:
-            // `forInError`)
+            // (one whose `for` is not an error and that is not a `<collect>`
+            // with no `componentType`, each reported already, if any:
+            // `reportedAtCollection`)
             const isUnreadable = ({
                 itemType,
                 unreadableBelow,
@@ -3720,7 +3722,7 @@ export function checkTypeChangesAtLoad({
             const unreadableFirst = declarations.findIndex(
                 (declaration) =>
                     isUnreadable(declaration) &&
-                    !forInError(declaration.unreadable),
+                    !reportedAtCollection(declaration.unreadable),
             );
             const unreadableAt = !collectionsAlike
                 ? -1
@@ -4387,6 +4389,16 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * Whether that the items of `collection` can't be read is reported at
+     * it already, so not again (DIAG-4): a `<repeat>` whose `for` is an
+     * error (`forInError`), or a `<collect>` with no `componentType`, which
+     * collects nothing (`doenet-w0252`, `collectsNoComponentType`).
+     */
+    function reportedAtCollection(collection: SerializedComponent | undefined) {
+        return forInError(collection) || collectsNoComponentType(collection);
+    }
+
+    /**
      * Whether `collection` is a `<repeat>` whose `for` is an error
      * (`doenet-e0081`), shown in place of its iterations: that its items
      * can't be read is not reported again (DIAG-4).
@@ -4817,7 +4829,7 @@ export function checkTypeChangesAtLoad({
         if (
             declared.status === "ok" &&
             declared.itemTypeUnreadable &&
-            !forInError(declared.itemTypeUnreadable.collection)
+            !reportedAtCollection(declared.itemTypeUnreadable.collection)
         ) {
             // Collections, the item type of one of which can't be read: not
             // checked, a warning, and the reference shows the one shown

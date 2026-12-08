@@ -326,6 +326,8 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0224": "reference-name-item-type-unreadable",
     "doenet-w0225": "interval-endpoints-too-many",
     "doenet-w0249": "function-argument-count",
+    "doenet-w0251": "derivative-variables-drop-inputs",
+    "doenet-w0252": "collect-component-type-missing",
     "doenet-w0254": "weight-ignored-without-aggregate-scores",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",

@@ -373,6 +373,8 @@ export type MessageKey =
     | "function-domain-insufficient-dimensions"
     | "function-domain-invalid-format"
     | "function-argument-count"
+    | "derivative-variables-drop-inputs"
+    | "collect-component-type-missing"
     | "function-ignoring-non-numerical"
     | "function-ignoring-empty"
     | "function-points-too-close"
@@ -1134,6 +1136,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "function-domain-insufficient-dimensions",
     "function-domain-invalid-format",
     "function-argument-count",
+    "derivative-variables-drop-inputs",
+    "collect-component-type-missing",
     "function-ignoring-non-numerical",
     "function-ignoring-empty",
     "function-points-too-close",

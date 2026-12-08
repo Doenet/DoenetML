@@ -222,8 +222,12 @@ differentiation (or a list of variables to differentiate with respect to) for mu
 
 
 
-The `variables` attribute can be used to specify the 
-function variable if not specified by `<function>{:dn}` definition.
+The `variables` attribute sets the variables of the derivative. 
+Unless `derivVariables` is written, it differentiates with respect to the first. 
+Of a `<function>{:dn}`, they replace the function's variables, 
+so a derivative with `variables="a"` of a function of $a$ and $b$ is a function of $a$ alone. 
+To differentiate with respect to a variable and keep the function's variables, 
+write `derivVariables` instead.
 
 
 

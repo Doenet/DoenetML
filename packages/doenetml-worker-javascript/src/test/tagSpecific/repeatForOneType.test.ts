@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
 import { getDiagnosticsByType } from "../utils/diagnostics";
@@ -7,6 +8,9 @@ import { updateMathInputValue } from "../utils/actions";
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
+
+/** A `<collect>` with no `componentType` says it collects nothing. */
+const DIAG1 = { tags: principle("DIAG-1") };
 
 /**
  * A repeat's `for` holds one type, decided at load (COLL-5, D44, #2567):
@@ -368,21 +372,29 @@ describe("a repeat's for holds one type @group4", () => {
         }
     });
 
-    it("a written type types every item when the load can't read the `for` (#2781)", async () => {
-        // D44 decision 4: `type`, when written, types every item, so `$v`
-        // has that type for every pass at load, not only the type check
-        const { texts, errors, warnings } = await bothBuilds(
-            `<group name="g"><boolean>true</boolean></group><collect name="c" from="$g"/>
+    it(
+        "a written type types every item when the load can't read the `for` (#2781)",
+        DIAG1,
+        async () => {
+            // D44 decision 4: `type`, when written, types every item, so `$v`
+            // has that type for every pass at load, not only the type check
+            const { texts, errors, warnings } = await bothBuilds(
+                `<group name="g"><boolean>true</boolean></group><collect name="c" from="$g"/>
 <repeat for="$c" type="boolean" valueName="v"><p name="p1"><number>$v+1</number></p></repeat>
 <repeat for="$c" type="math" valueName="v"><sort>$v <text>hi</text></sort></repeat>`,
-            [],
-        );
-        expect(texts).eqls({});
-        expect(warnings.map((w) => w.split(":")[0])).eqls(["doenet-w0203"]);
-        expect(errors).eqls([
-            "doenet-e0076: `<sort>` takes items of one type, but it has a `<math>` and a `<text>`. Give each type a `<sort>` of its own.",
-        ]);
-    });
+                [],
+            );
+            expect(texts).eqls({});
+            // (and the collect's own `w0252`: it has no `componentType`)
+            expect(warnings.map((w) => w.split(":")[0])).eqls([
+                "doenet-w0252",
+                "doenet-w0203",
+            ]);
+            expect(errors).eqls([
+                "doenet-e0076: `<sort>` takes items of one type, but it has a `<math>` and a `<text>`. Give each type a `<sort>` of its own.",
+            ]);
+        },
+    );
 
     it("a written type types the entries of a sequence, collect or sort too", async () => {
         // their entries are of the type their class is made for
