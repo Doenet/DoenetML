@@ -274,6 +274,7 @@ impl ComponentType {
             | Group
             | Select
             | RepeatFor
+            | RepeatForTypedSequence
             | Collect
             | Point
             | Endpoint

@@ -6,3 +6,7 @@ the index counts from 1, whatever the values: cells 29 · essential 0 · constan
 the length is floored, at least zero, and at most maxNumber: cells 17 · essential 5 · constant 9 · instrs 3 · components 5
 the count follows its inputs, a new iteration from the template: cells 37 · essential 8 · constant 26 · instrs 3 · components 10
 a coordinate that is the value reads only constants: a drag of it is dropped: cells 37 · essential 7 · constant 30 · instrs 0 · components 9
+a sequence of letters, less what it excludes: cells 17 · essential 0 · constant 17 · instrs 0 · components 6
+a sequence of math steps symbolically: cells 19 · essential 0 · constant 19 · instrs 0 · components 8
+a sequence of letters or math whose parameter follows a value is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+type number, or one it does not allow, is numbers: cells 41 · essential 0 · constant 41 · instrs 0 · components 11

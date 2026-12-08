@@ -429,6 +429,9 @@ component_types! {
     ExtractMath => operators::extract_math::DEFINITION,
     /// `<extractMathOperator>`: a math's top operator, a text (ADR 0104).
     ExtractMathOperator => operators::extract_math_operator::DEFINITION,
+    /// A `<repeatForSequence>` of letters or math, its values counted
+    /// when compiled (ADR 0074).
+    RepeatForTypedSequence => structure::repeat_for_typed_sequence::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1131,7 +1134,7 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor => VariantDecl::Repeat,
+            RepeatFor | RepeatForTypedSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted,
             SampleRandomNumbers => VariantDecl::Sampler,

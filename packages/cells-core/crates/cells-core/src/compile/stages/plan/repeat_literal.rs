@@ -17,6 +17,9 @@ use crate::components::EntryKind;
 /// absent. Reads `type`, so the attribute is not refused as unread.
 pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Option<EntryKind> {
     let d = rd.dast;
+    if let Some(kind) = typed_sequence(rd, el) {
+        return Some(kind);
+    }
     let a = d.attr_peek(el, "for")?;
     // Pieces the normalizer made elements; a lone reference, or references
     // alone, it leaves as written.
@@ -37,6 +40,22 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Opti
             None => kind(written.as_deref().unwrap_or("math").trim()),
         },
     )
+}
+
+/// The kind of value a `<repeatForSequence type="letters">` or
+/// `type="math"` iterates over (ADR 0074): a text or a math; None for
+/// any other element.
+fn typed_sequence(rd: &SourceReader<'_>, el: NodeId) -> Option<EntryKind> {
+    use crate::components::values::typed_sequence::SeqKind;
+    let d = rd.dast;
+    if d.str(el) != "repeatForSequence" {
+        return None;
+    }
+    let written = d.attr_peek(el, "type").and_then(|a| rd.attr_text(a));
+    match SeqKind::of(written.as_deref()) {
+        SeqKind::Number => None,
+        kind => Some(kind.entry()),
+    }
 }
 
 /// The number an element piece's text is, when it is a plain one.
@@ -81,6 +100,10 @@ impl Planning<'_> {
             ..
         } = *self.rd.own_row(t, e);
         let d = self.rd.dast;
+        if typed_sequence(&self.rd, el).is_some() {
+            let pieces = self.typed_sequence_pieces(el, kind)?;
+            return self.plan_repeat_over_pieces(t, e, kind, pieces);
+        }
         let a = d.attr(el, "for").expect("a literal `for`");
         let mut pieces = Vec::new();
         // Plain numbers stay numbers, of any type (ADR 0043): a math list
@@ -120,6 +143,63 @@ impl Planning<'_> {
             }
         }
         self.plan_repeat_over_pieces(t, e, kind, pieces)
+    }
+
+    /// The values of a `<repeatForSequence>` of letters (`kind` a text)
+    /// or math, counted from its literal parameters as a `<sequence>` of
+    /// that type counts them (ADR 0074): each letters' string interned, a
+    /// text; each expression a given math. A parameter that is no literal
+    /// is refused, as for a static sequence of that type.
+    fn typed_sequence_pieces(&mut self, el: NodeId, kind: EntryKind) -> Result<Vec<Source>> {
+        use crate::components::values::typed_sequence::{TypedParams, letter_run, math_values};
+        let d = self.rd.dast;
+        // Read, so none is refused as unread.
+        d.attr(el, "type");
+        let text = |name: &str| -> Result<Option<String>> {
+            let Some(a) = d.attr(el, name) else {
+                return Ok(None);
+            };
+            match self.rd.attr_text(a) {
+                Some(text) => Ok(Some(text)),
+                None => Err(Error::Unsupported(format!(
+                    "<repeatForSequence type=\"{}\"> whose `{name}` follows a value",
+                    if kind == EntryKind::Text { "letters" } else { "math" }
+                ))),
+            }
+        };
+        let (from, to, step) = (text("from")?, text("to")?, text("step")?);
+        let length = match text("length")? {
+            None => None,
+            Some(l) => Some(l.trim().parse::<f64>().map_err(|_| Error::BadValue {
+                attr: "length".into(),
+                text: l.trim().into(),
+            })?),
+        };
+        let exclude = text("exclude")?
+            .map(|x| x.split_whitespace().map(str::to_string).collect())
+            .unwrap_or_default();
+        let params = TypedParams {
+            from,
+            to,
+            step,
+            length,
+            exclude,
+        };
+        Ok(if kind == EntryKind::Text {
+            let run = letter_run(&params)?;
+            run.numbers()?
+                .into_iter()
+                .map(|v| {
+                    let letters = crate::program::texts::letters(v as u64, run.lowercase);
+                    Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &letters))))
+                })
+                .collect()
+        } else {
+            math_values(&params)?
+                .into_iter()
+                .map(|tree| Source::Leaf(Leaf::GivenMath(Some(tree))))
+                .collect()
+        })
     }
 
     /// A repeat over `pieces`, values of `kind` each planned where the
