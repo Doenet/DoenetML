@@ -20,13 +20,13 @@ fn choice_order(doc: &cells_core::Document, name: &str) -> Vec<f64> {
         .collect()
 }
 
+/// Its order is in its spec; what it shows as text is its choices.
 #[test]
-fn choices_are_shown_in_document_order_unless_shuffled() {
+fn a_choice_inputs_text_is_its_choices() {
     let doc = load(&format!(
         r#"<choiceInput name="ci">{ANIMALS}</choiceInput>"#
     ))
     .unwrap();
-    assert_eq!(choice_order(&doc, "ci"), [1.0, 2.0, 3.0, 4.0]);
     // A second sequence over its own ports: no rows, and no text.
     let ci = doc.resolve_path("ci").unwrap();
     assert_eq!(doc.rendered_text(ci), "catdogmonkeymouse");

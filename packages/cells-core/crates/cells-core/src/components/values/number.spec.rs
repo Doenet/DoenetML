@@ -134,4 +134,26 @@ spec! {
                   <text name="u">2</text><number name="p">-$u</number>"#;
         expect { "o.value" = crate::program::MISSING, "p.value" = -2 }
     }
+
+    // ADR 0058: a literal is the number it means, a reference follows
+    // what it names.
+    case "display settings are values" {
+        doenet r#"<mathInput name="k" prefill="3"><label>k</label></mathInput>
+                  <number name="n" displayDecimals="$k" displaySmallAsZero>1.23456</number>"#;
+        expect { "n.displayDecimals" = 3, "n.displaySmallAsZero" = 1e-14 }
+        request { "k.expr" = "5" }
+        expect { "n.displayDecimals" = 5 }
+    }
+
+    // Where it is drawn in a graph, its anchor.
+    case "a copy shares its referent's anchor unless it gives its own" {
+        doenet r#"<graph>
+                    <number name="n" anchor="(1,2)">3</number>
+                    <number name="same" extend="$n" />
+                    <number name="own" extend="$n" anchor="(5,6)" />
+                  </graph>"#;
+        expect { "same.anchorX" = 1, "own.anchorX" = 5 }
+        request { "n.anchorX" = 4 }
+        expect { "same.anchorX" = 4, "own.anchorX" = 5 }
+    }
 }

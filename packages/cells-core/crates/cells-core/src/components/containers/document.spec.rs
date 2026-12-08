@@ -66,4 +66,34 @@ spec! {
         expect { "n.value" = 3, "d.creditAchieved" = 0 }
         diagnostics["cells-unsupported-attribute"]
     }
+
+    case "an answer counts only while every case around it is active" {
+        doenet r#"<document name="d">
+                    <booleanInput name="b1" prefill="true"/><booleanInput name="b2" prefill="true"/>
+                    <mathInput name="m0"/><answer name="a0" response="$m0">0</answer>
+                    <conditionalContent condition="$b1">
+                      <conditionalContent condition="$b2"><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></conditionalContent>
+                    </conditionalContent>
+                  </document>"#;
+        request { "m0.expr" = "0" }
+        act("a0", "submitAnswer")
+        expect { "d.creditAchieved" = 0.5 }
+        request { "b2.value" = 0 }
+        expect { "d.creditAchieved" = 1 }
+        request { "b2.value" = 1 }
+        request { "b1.value" = 0 }
+        expect { "d.creditAchieved" = 1 }
+    }
+
+    // The current core's `scoredDescendants` ignores `hidden`.
+    case "hidden answers still count" {
+        doenet r#"<document name="d">
+                    <booleanInput name="h" prefill="true"/><mathInput name="m1"/><answer name="a1" response="$m1">1</answer>
+                    <conditionalContent name="cc" hide="$h"><case condition="true"><mathInput name="m2"/><answer name="a2" response="$m2">2</answer></case></conditionalContent>
+                  </document>"#;
+        expect { "d.creditAchieved" = 0 }
+        request { "m1.expr" = "1" }
+        act("a1", "submitAnswer")
+        expect { "d.creditAchieved" = 0.5 }
+    }
 }

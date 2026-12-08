@@ -50,3 +50,16 @@ refused: an award extending one with a when: cells 9 · essential 2 · constant 
 refused: an award extending another with content of its own: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 referencesAreResponses may name a point: cells 36 · essential 7 · constant 11 · instrs 17 · components 8
 refused: referencesAreResponses naming an index into a group: cells 12 · essential 4 · constant 7 · instrs 1 · components 5
+a hand-graded answer types into an input and earns nothing: cells 52 · essential 12 · constant 20 · instrs 19 · components 7
+refused: a text answer with nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
+a text answer compares with a text child that extends: cells 25 · essential 4 · constant 12 · instrs 8 · components 5
+inputs naming the answer by forAnswer are its responses: cells 99 · essential 20 · constant 23 · instrs 54 · components 21
+inputs of several types give the awards no one type to compare: cells 39 · essential 7 · constant 12 · instrs 19 · components 10
+an answer's responses are a record reached by name: cells 64 · essential 11 · constant 17 · instrs 34 · components 15
+refused: the singular response of an answer with several: cells 39 · essential 7 · constant 11 · instrs 20 · components 9
+refused: a field of the responses naming no input: cells 39 · essential 7 · constant 11 · instrs 20 · components 10
+refused: an index after the responses: cells 39 · essential 7 · constant 11 · instrs 20 · components 9
+every input written in the answer is a response: cells 37 · essential 7 · constant 11 · instrs 18 · components 9
+a field may pass through a named element outside the answer: cells 34 · essential 5 · constant 15 · instrs 13 · components 8
+inputs inside composites in an answer are its responses: cells 83 · essential 16 · constant 26 · instrs 39 · components 24

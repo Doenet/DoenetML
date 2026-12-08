@@ -3,3 +3,5 @@ an empty problem counts as one item of full credit: cells 36 · essential 5 · c
 answers and problems of weight 0 count for nothing: cells 142 · essential 23 · constant 32 · instrs 76 · components 14
 the document's credit as a value: cells 27 · essential 4 · constant 12 · instrs 10 · components 4
 an attribute nothing reads warns, and the document loads: cells 27 · essential 4 · constant 13 · instrs 9 · components 4
+an answer counts only while every case around it is active: cells 58 · essential 12 · constant 16 · instrs 28 · components 11
+hidden answers still count: cells 51 · essential 10 · constant 20 · instrs 19 · components 8

@@ -16,3 +16,5 @@ text the compile does not read is the engine's: cells 15 · essential 0 · const
 an evaluation in math is the function's formula at its input: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 an evaluation in math follows its input and the numbers its formula reads: cells 13 · essential 2 · constant 7 · instrs 4 · components 7
 a math holding one reference to an unordered math is unordered: cells 20 · essential 0 · constant 20 · instrs 0 · components 10
+a tuple's entries are read by index and follow what they read: cells 16 · essential 2 · constant 8 · instrs 6 · components 9
+display settings are values: cells 16 · essential 4 · constant 11 · instrs 1 · components 8

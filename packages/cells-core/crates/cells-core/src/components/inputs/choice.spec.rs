@@ -33,4 +33,10 @@ spec! {
         request { "ci.selectedIndex" = 1 }
         expect { "ci.selectedValue" = "lion" }
     }
+
+    case "its selected read inside it is no cycle" {
+        doenet r#"<choiceInput name="ci"><choice name="c1">cat $c1.selected</choice><choice>dog</choice></choiceInput>"#;
+        request { "ci.selectedIndex" = 1 }
+        expect { "c1.selected" = 1 }
+    }
 }

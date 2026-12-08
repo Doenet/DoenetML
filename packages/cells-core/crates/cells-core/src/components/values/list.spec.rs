@@ -21,4 +21,13 @@ spec! {
         doenet r#"<point name="P">(1,2)</point><list name="l">$P <point>(3,4)</point></list>"#;
         expect { "l.numItems" = 2, "l.x2" = 3 }
     }
+
+    // ADR 0041 decision 5: a string made in the tick (ADR 0053).
+    case "its text is its entries joined" {
+        doenet r#"<list type="text" name="tl">apple banana</list>
+                  <list type="number" name="nl">1 2.5 3</list>
+                  <p>Text: $tl.text</p>
+                  <p>$nl.text</p>"#;
+        expect { "tl.text" = "apple, banana", "nl.text" = "1, 2.5, 3" }
+    }
 }
