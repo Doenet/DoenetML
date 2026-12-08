@@ -267,3 +267,25 @@ saved-state-held = Your saved work is being kept, so nothing you do here is save
 # Label of the button beside `saved-state-held`. Pressing it gives up the saved
 # work for good: the document on screen is saved in its place from then on.
 saved-state-replace = Replace saved work with this
+
+## Binary trees — `<binaryTree>`.
+
+# Read by a screen reader for each node. $parent is the parent node's own
+# value, which is never translated.
+binary-tree-root = Root
+binary-tree-left-child = Left child of { $parent }
+binary-tree-right-child = Right child of { $parent }
+
+# Button that puts the tree back the way the activity started it.
+binary-tree-reset = Reset tree
+
+# The small × on a node with no children, and what is announced after it.
+# $value is the node's own value, which is never translated.
+binary-tree-delete = Delete { $value }
+binary-tree-deleted = Deleted { $value }
+binary-tree-has-children = { $value } has children, so it can't be deleted. Delete its children first.
+
+# Zoom controls under the tree.
+binary-tree-zoom-in = Zoom in
+binary-tree-zoom-out = Zoom out
+binary-tree-zoom-fit = Fit

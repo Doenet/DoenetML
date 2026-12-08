@@ -79,6 +79,16 @@ export type MessageKey =
     | "saved-state-from-older-version"
     | "saved-state-held"
     | "saved-state-replace"
+    | "binary-tree-root"
+    | "binary-tree-left-child"
+    | "binary-tree-right-child"
+    | "binary-tree-reset"
+    | "binary-tree-delete"
+    | "binary-tree-deleted"
+    | "binary-tree-has-children"
+    | "binary-tree-zoom-in"
+    | "binary-tree-zoom-out"
+    | "binary-tree-zoom-fit"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -694,6 +704,7 @@ export type MessageKey =
     | "reference-index-into-select-of-no-options"
     | "reference-index-into-branches"
     | "weight-ignored-without-aggregate-scores"
+    | "binary-tree-disconnected"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -839,6 +850,16 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "saved-state-from-older-version",
     "saved-state-held",
     "saved-state-replace",
+    "binary-tree-root",
+    "binary-tree-left-child",
+    "binary-tree-right-child",
+    "binary-tree-reset",
+    "binary-tree-delete",
+    "binary-tree-deleted",
+    "binary-tree-has-children",
+    "binary-tree-zoom-in",
+    "binary-tree-zoom-out",
+    "binary-tree-zoom-fit",
     "color.black",
     "color.white",
     "color.gray",
@@ -1454,6 +1475,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "reference-index-into-select-of-no-options",
     "reference-index-into-branches",
     "weight-ignored-without-aggregate-scores",
+    "binary-tree-disconnected",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

@@ -326,6 +326,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0224": "reference-name-item-type-unreadable",
     "doenet-w0225": "interval-endpoints-too-many",
     "doenet-w0254": "weight-ignored-without-aggregate-scores",
+    "doenet-w0266": "binary-tree-disconnected",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
