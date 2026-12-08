@@ -647,4 +647,33 @@ describe("Functions, lists and their leftovers @group4", async () => {
             ]);
         },
     );
+
+    it(
+        "a copy or extend that writes its own variables is warned at its tag (DIAG-1, DIAG-4)",
+        { tags: principle("DIAG-1", "DIAG-4") },
+        async () => {
+            const { sv, core, diagnostics } = await load(`
+    <function name="f" variables="a b">a^2 b</function>
+    <derivative name="d">$f</derivative>
+    <derivative name="e" copy="$d" variable="b"/>
+    <derivative name="g" extend="$d" variable="a"/>
+    <p>$e $g</p>
+    `);
+            expect((await sv("e")).numInputs).eq(1);
+            expect((await sv("g")).numInputs).eq(1);
+            // once each, at the copy's and the extend's tags (lines 4, 5),
+            // not at `d`, which writes none, nor at `$e`, `$g`
+            expect(diagnostics("doenet-w0251")).toEqual([
+                'warning: `variable="b"` makes this derivative a function of `b` alone, dropping `a`. To differentiate with respect to `b` and keep `a`, write `derivVariable="b"` instead.',
+                'warning: `variable="a"` makes this derivative a function of `a` alone, dropping `b`. To differentiate with respect to `a` and keep `b`, write `derivVariable="a"` instead.',
+            ]);
+            expect(
+                core
+                    .core!.diagnostics.filter(
+                        (d: any) => d.code === "doenet-w0251",
+                    )
+                    .map((d: any) => d.position?.start.line),
+            ).toEqual([4, 5]);
+        },
+    );
 });

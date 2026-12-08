@@ -335,11 +335,10 @@ export class Derivative extends FunctionBaseOperator {
         };
 
         // The warning that `variables` drops some of the function's
-        // variables (`droppedVariablesDiagnostic`), decided where the
-        // derivative is written: a copy of it (`$d`, `$$d(1, 2)`'s function)
-        // shadows it, and reports nothing more (DIAG-4).
+        // variables (`droppedVariablesDiagnostic`), decided where they are
+        // written: a copy (`$d`, `extend`, `copy`, `$$d(1, 2)`'s function)
+        // reports nothing more unless its own tag writes them (DIAG-4).
         stateVariableDefinitions.variablesDropInputs = {
-            shadowVariable: true,
             returnDependencies: () => ({
                 numInputsAttr: {
                     dependencyType: "attributeComponent",
@@ -370,8 +369,12 @@ export class Derivative extends FunctionBaseOperator {
                     dependencyType: "attributeComponent",
                     attributeName: "derivVariable",
                 },
-                // a copy, linked or not (`copy="$d"`), shows its source's
-                // variables, which the source reports (DIAG-4)
+                // a copy, linked or not (`$d`, `copy="$d"`), shows its
+                // source's variables, which the source reports (DIAG-4),
+                // unless its tag writes its own
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                },
                 unlinkedCopySource: {
                     dependencyType: "unlinkedCopySource",
                 },
@@ -878,7 +881,8 @@ export class Derivative extends FunctionBaseOperator {
  * and `$$d(1, 2)` a blank. It suggests `derivVariable`, which differentiates
  * with respect to a variable and keeps the function's, or, with
  * `derivVariables` written, leaving `variables` out. Not for a blank
- * variable, and not on a copy, whose source reports it. Only for a function (a `<function>`, or a reference to
+ * variable, and not on a copy whose tag writes no variables of its own,
+ * whose source reports them. Only for a function (a `<function>`, or a reference to
  * one), not a formula written in the derivative, and only when the
  * derivative has fewer variables than the function: renaming or reordering
  * them (`variables="q"` of `f(x)`) gives nothing. A warning when the DoenetML
@@ -888,7 +892,9 @@ function droppedVariablesDiagnostic(dependencyValues) {
     const functionChild = dependencyValues.functionChild?.[0];
     if (
         !functionChild ||
-        dependencyValues.unlinkedCopySource != null ||
+        ((dependencyValues.shadowSource != null ||
+            dependencyValues.unlinkedCopySource != null) &&
+            !writesVariables(dependencyValues.doenetML)) ||
         dependencyValues.numInputsAttr !== null ||
         (dependencyValues.variablesAttr === null &&
             dependencyValues.variableAttr === null)
@@ -964,14 +970,27 @@ function droppedVariablesDiagnostic(dependencyValues) {
     ];
 }
 
+/** The opening tag `doenetML` is written with, if it is a tag. */
+function openingTagOf(doenetML) {
+    const text = typeof doenetML === "string" ? doenetML : "";
+    return /^\s*<[^>]*>/.exec(text)?.[0] ?? "";
+}
+
+/**
+ * Whether the tag `doenetML` writes `variables` or `variable` itself (a
+ * copy, `<derivative copy="$d" variable="b"/>`, that sets its own).
+ */
+function writesVariables(doenetML) {
+    return /\svariables?\s*=/.test(openingTagOf(doenetML));
+}
+
 /**
  * The attribute `name` as written in the opening tag of `doenetML`
  * (`variable="$v"`), so the message quotes what the author wrote (DIAG-3),
  * else `name="value"`.
  */
 function attributeAsWritten(doenetML, name, value) {
-    const text = typeof doenetML === "string" ? doenetML : "";
-    const openingTag = /^\s*<[^>]*>/.exec(text)?.[0] ?? "";
+    const openingTag = openingTagOf(doenetML);
     const found = new RegExp(`\\s${name}\\s*=\\s*("[^"]*"|'[^']*')`).exec(
         openingTag,
     );
