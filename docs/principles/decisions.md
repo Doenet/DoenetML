@@ -4791,3 +4791,39 @@ response fields), #2840 (help for every chain, a module copy's tag), #2841 (a co
 **Decided December 2026:** a list has no property giving its item type. The type is literal and
 fixed at load (TYPE-5, D83), so no DoenetML acts on it; help on a list names it instead, written
 or inferred (EDIT-3, #2840).
+
+## D92. `asList` becomes `displayWithCommas`, a display setting only (decided, December 2026)
+
+**Why.** Since `<list>` exists, "list" in DoenetML should mean one thing: a `<list>`, whose items
+have one type (D46). `asList` predates it and sounds like it makes one. What it decides is already
+display everywhere but one place: in brackets a list is its items whatever `asList` says (D82), and
+alone in a `<math>` a list is a blank with `w0203` either way (D81). The one place is a bug:
+`<math><group asList><math>x</math><text>t</text></group></math>` is the math list `x, t`, and
+`(<group asList>…</group>)` the tuple `(x, t)`, where D46 item 7 says a `<group asList>` stays a
+wrapper, so they are `x·t` and `(x·t)`, as without `asList` (COMP-1).
+
+**Decided:**
+1. **`asList` is renamed `displayWithCommas`,** on every tag that has it (the list-like
+   composites, `<group>`, the value lists, the sectioning tags, `<split>`, `<intersection>`, the
+   prime-number samplers), with the same defaults (on, except `<group>`), and so is the property
+   that echoes it (D65 item 10). It decides commas in text, on screen and in `<m>` (COMP-2), never
+   a value. The name follows `displayDigits`, `displaySmallAsZero` and `displayWithAngleBrackets`.
+2. **No attribute changes a value in its place.** A `<group>`'s value is its content, with or
+   without commas (COMP-1). Items of one type used as a list are a `<list>`; named items of
+   different types that act as separate values are the open question of how `submittedResponses`
+   is modelled (D84), not an attribute on `<group>`.
+3. **Deprecation:** until the cells core, `asList` is read as `displayWithCommas` with the
+   deprecation warning `doenet-w0108` (the parser's attribute renames,
+   `packages/parser/src/dast-normalize/deprecations.ts`), and both written is `w0109`. The
+   converter (#2457) rewrites it to `displayWithCommas`, or a `<group asList>` sorted, shuffled or
+   indexed as a list to a `<list>` (D46 item 7). The cells core needs no shim of its own: if it
+   has a general path for renamed attributes, `asList` goes through it; if not, `asList` is an
+   attribute the tag doesn't have (`e0004`), as for other changes without a deprecation period.
+4. **The bug** (`asList` changing a group's value in a math and in brackets) is fixed beside
+   #2747 item 9, the same rule in reverse (`(<select numToSelect="2" asList="false">…)` is a
+   product where it is a tuple).
+
+Open, decided in the issue: the `<asList>` tag (content shown with commas) has the same naming
+problem; renaming it is proposed there.
+
+Issues: #2845 (the rename and the shim), #2747 (the bug).

@@ -66,7 +66,12 @@ the value lists are separated by commas. That applies in text, on screen, and in
   (D82, decided December 2026; TYPE-1): in a math, `(<sequence asList="false"/>)` is the tuple of
   its items, as with commas, not their product; outside brackets a list is the same type mismatch
   either way (D81).
-- `<group>` and `<module>` are not lists unless `asList`.
+- `<group>` and `<module>` are never lists: `asList` puts commas between their items when shown,
+  and their value is their content either way (D46 item 7, COMP-1). **Known violation** (#2747):
+  `<math><group asList><math>x</math><text>t</text></group></math>` is the math list `x, t`, and
+  in brackets the tuple `(x, t)`, where they are `x·t` and `(x·t)`.
+- **`asList` is to be renamed `displayWithCommas`** (D92), a display setting only; until the cells
+  core, `asList` is read as it with a deprecation warning.
 - **In `<m>`, `<me>` and `<md>` (an `<mrow>`), a list shows its items separated by commas**
   (decided December 2026): `<m>$l</m>` of `1 2 3` is `1, 2, 3`, of a number, text or sequence
   likewise, and `<m>($l)</m>` is `(1, 2, 3)`. An `<m>` shows LaTeX and computes nothing (D46),
