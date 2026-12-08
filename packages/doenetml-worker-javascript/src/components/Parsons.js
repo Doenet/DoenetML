@@ -53,6 +53,11 @@ export default class Parsons extends Input {
 
     static componentType = "parsons";
 
+    // An input, but not one that stands for a value: `$p` is the problem
+    // itself, read through its properties (`$p.correct`, …), so it is an
+    // object (D46).
+    static isValue = false;
+
     static componentDocs = {
         summary:
             "A Parsons problem: arrange shuffled blocks into the correct order and indentation.",

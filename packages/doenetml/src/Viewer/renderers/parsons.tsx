@@ -3,6 +3,7 @@ import useDoenetRenderer, {
     UseDoenetRendererProps,
 } from "../useDoenetRenderer";
 import { Button } from "@doenet/ui-components";
+import { MathJax } from "better-react-mathjax";
 import {
     calculateValidationState,
     createCheckWorkComponent,
@@ -34,6 +35,8 @@ interface ParsonsSVs {
     hidden: boolean;
     disabled: boolean;
     label: string;
+    labelHasLatex?: boolean;
+    shortDescription?: string;
     blocks: { text: string }[];
     initialOrder: number[];
     allSolutionOrder: number[];
@@ -408,6 +411,19 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
 
     const instructionsId = `${id}-instructions`;
 
+    // The problem is named by its label, if it has one, else by its short
+    // description; with both, the short description describes it.
+    const hasLabel = typeof SVs.label === "string" && SVs.label.trim() !== "";
+    const labelId = `${id}-label`;
+    const shortDescription = SVs.shortDescription || undefined;
+    const label = SVs.labelHasLatex ? (
+        <MathJax hideUntilTypeset={"first"} inline dynamic>
+            {SVs.label}
+        </MathJax>
+    ) : (
+        SVs.label
+    );
+
     function renderBlock(blockIdx: number, indent: number) {
         const dragging =
             dragOffset !== null && dragOffset.blockIdx === blockIdx;
@@ -490,8 +506,19 @@ export default React.memo(function Parsons(props: UseDoenetRendererProps) {
     } as React.CSSProperties;
 
     return (
-        <div id={id} className="parsons-container">
-            {SVs.label ? <p className="parsons-heading">{SVs.label}</p> : null}
+        <div
+            id={id}
+            className="parsons-container"
+            role="group"
+            aria-labelledby={hasLabel ? labelId : undefined}
+            aria-label={!hasLabel ? shortDescription : undefined}
+            aria-description={hasLabel ? shortDescription : undefined}
+        >
+            {hasLabel ? (
+                <p id={labelId} className="parsons-heading">
+                    {label}
+                </p>
+            ) : null}
             {description}
             <p id={instructionsId} className="parsons-sr-only">
                 {t(
