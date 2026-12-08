@@ -3667,6 +3667,11 @@ Each follows the recommendation in #2509, except where noted.
     `categories` and a sampler's `mean`, `variance`, … stay as the collection's own properties
     (since D59 they can't collide with an item's).
 
+    **Applied (December 2026, #2833):** `<vector>`'s `xs` attribute had no property: `$v.xs` named
+    nothing, though `$P.xs` lists a point's coordinates. `$v.xs` is the displacement's entries as
+    a list, what the attribute sets and what `$v.x`, `$v.y` and `$v.z` read one at a time (the
+    head's are `$v.head.xs`, D19). A write through it goes to the displacement.
+
 Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 (`$slider.items` of a `from`/`to`/`step` slider).
 
