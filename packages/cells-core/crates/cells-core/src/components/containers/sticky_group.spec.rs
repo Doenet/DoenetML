@@ -135,7 +135,7 @@ spec! {
     }
 
     case "a threshold relative to the graph's scales" {
-        doenet r#"<graph xmin="-10" xmax="10" ymin="-10" ymax="10"><stickyGroup threshold="0.1" relativeToGraphScales="1">
+        doenet r#"<graph xmin="-10" xmax="10" ymin="-10" ymax="10"><stickyGroup threshold="0.1" relativeToGraphScales>
                     <point name="A">(-5,-5)</point><point name="B">(0,0)</point>
                   </stickyGroup></graph>"#;
         request { "A.x" = 1.5, "A.y" = 1 }
