@@ -4,6 +4,8 @@ Status: proposed 2026-11-25. From sweep 4 (styles and layout props). Decides
 how the cells core reads `<styleDefinition>`, `<stylePalette>`,
 `styleNumber` and `selectedStyle`, a division's heading colors and open
 state, where a list item's number lines up, and a `<graph>`'s scales.
+Amended 2026-12-08: with every range given, a request on the range the
+larger scale moves lands on that range as given (see item 7).
 
 ## Context
 
@@ -94,6 +96,16 @@ says where the item's number sits. It follows each child's own `hide`.
    known when planning); without an `aspectRatio`, the ratio is
    `xScale / yScale`. A graph inside a graph has its parent's ranges. The
    ranges also answer to the current core's names (`$g.yMax`).
+   (Amended 2026-12-08.) With every range given, `Graph.js`' `xmin +
+   max(xmax - xmin, adj)` is wired `max(xmax, xmin + adj)`, the same value,
+   so that a request on `xmax` lands on the `xmax` given, as the current
+   core's does: written the first way it reached `xmin` along two paths
+   and was refused, and a pan, which `ymax` did not follow, zoomed. Still
+   open: a range that follows from another axis's (`ymin` and `ymax`
+   given, `xmin` not) has no state a request can land on. The current
+   core counts such a range as given once a request writes it; this core
+   lands the request on the ranges it follows from, so a pan does not
+   hold.
 
 ## Consequences
 
