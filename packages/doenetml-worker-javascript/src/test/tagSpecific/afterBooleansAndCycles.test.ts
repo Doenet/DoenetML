@@ -1,0 +1,500 @@
+import { describe, expect, it, vi } from "vitest";
+import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
+import { updateBooleanInputValue } from "../utils/actions";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+
+const Mock = vi.fn();
+vi.stubGlobal("postMessage", Mock);
+vi.mock("hyperformula");
+
+/**
+ * Leftovers of the boolean and cycle work (Doenet/DoenetML#2669).
+ */
+
+/** The text of each of `names`, and each diagnostic but accessibility. */
+async function shown(
+    doenetML: string,
+    names: string[],
+    requestedVariantIndex = 1,
+) {
+    const { core, resolvePathToNodeIdx } = await createTestCore({
+        doenetML,
+        requestedVariantIndex,
+    });
+    const stateVariables = await core.returnAllStateVariables(false, true);
+    const texts: string[] = [];
+    for (const name of names) {
+        texts.push(
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.text,
+        );
+    }
+    return {
+        core,
+        resolvePathToNodeIdx,
+        texts,
+        diagnostics: (core.core!.diagnostics as any[])
+            .filter((d) => d.type !== "accessibility")
+            .map((d) => `${d.type} ${d.code}`),
+    };
+}
+describe("A reference resolved again when what it names is made anew @group4", async () => {
+    it(
+        "takes its trigger away with it (COMP-6)",
+        { tags: [...principle("COMP-6"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<booleanInput name="bi"/>
+<conditionalContent name="cc"><case condition="$bi"><math name="x">(1,2,3)</math></case><else><math name="x">(4,5)</math></else></conditionalContent>
+<repeat name="r" for="1" valueName="v">$cc.x</repeat>
+<math name="e2" extend="$r[1]"/>
+<p name="p">$e2 $e2[2]</p>`,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            const triggers = (core.core as any).dependencies.updateTriggers
+                .dependenciesMissingComponentBySpecifiedName as Record<
+                string,
+                any[]
+            >;
+            const e2 = await resolvePathToNodeIdx("e2");
+            const waiting = [...(triggers[e2] ?? [])];
+            // `$e2` and `$e2[2]` wait for `e2` to be made anew
+            expect(waiting.length).greaterThan(0);
+
+            // A dependency that is deleted takes away the triggers it set,
+            // so a reader deleted while `e2` stays is not resolved again
+            // when `e2` is made anew.
+            for (const dependency of waiting) {
+                dependency.deleteFromUpdateTriggers();
+            }
+            expect(triggers[e2] ?? []).eqls([]);
+        },
+    );
+});
+
+/**
+ * An index after a `<select>` some of whose options hold nothing and others
+ * something names nothing only in the variants picking an empty one: which
+ * is picked is random, so it is an info, as after a `<conditionalContent>`
+ * whose `<else>` is empty. When every option holds nothing, the DoenetML
+ * decides it: a warning in every variant.
+ */
+describe("An index after a pick that may hold nothing @group4", async () => {
+    it(
+        "is an info in the variants picking an empty option (DIAG-2)",
+        { tags: principle("DIAG-2", "DIAG-7") },
+        async () => {
+            for (const option of [`<group/>`, ``]) {
+                const doenetML = `<select name="s"><option>${option}</option><option><math>(1,2)</math></option></select>
+<p name="p">$s[1][1]</p><p name="p1">$s[1]</p>`;
+                const seen = new Set<string>();
+                for (const variant of [1, 2, 3, 4]) {
+                    const { texts, diagnostics } = await shown(
+                        doenetML,
+                        ["p1"],
+                        variant,
+                    );
+                    seen.add(texts[0]);
+                    if (texts[0] === "＿") {
+                        expect(diagnostics).eqls([
+                            "info doenet-w0188",
+                            "info doenet-w0188",
+                        ]);
+                    } else {
+                        expect(texts).eqls(["1"]);
+                        expect(diagnostics).eqls(["info doenet-w0100"]);
+                    }
+                }
+                expect([...seen].sort()).eqls(["1", "＿"]);
+            }
+        },
+    );
+
+    it(
+        "is a warning when every option holds nothing (DIAG-2)",
+        { tags: principle("DIAG-2") },
+        async () => {
+            for (const variant of [1, 2]) {
+                const { texts, diagnostics } = await shown(
+                    `<select name="s"><option><group/></option><option><group/></option></select>
+<p name="p">$s[1][1]</p>`,
+                    ["p"],
+                    variant,
+                );
+                expect(texts).eqls(["＿"]);
+                expect(diagnostics).eqls(["warning doenet-w0188"]);
+            }
+        },
+    );
+});
+
+/**
+ * An index into a pick of a `<group>` made from a reference (`$g`,
+ * `<group extend="$g"/>`, `<group copy="$g"/>`) holding several is an error
+ * at load (`doenet-e0095`, D74). A name given inside `g` is the copy's own
+ * (NAME-3), so `$s.P` would not find it: the advice is to name the group in
+ * each option and write both names, `$s.h.P`, which works.
+ */
+describe("An index into a pick of a group made from a reference @group4", async () => {
+    const setup = `<setup><group name="g"><math name="P">1</math><math>2</math></group></setup>`;
+    it(
+        "advises naming the group in each option (DIAG-3)",
+        { tags: principle("DIAG-3") },
+        async () => {
+            for (const written of [
+                `$g`,
+                `<group extend="$g"/>`,
+                `<group copy="$g"/>`,
+            ]) {
+                const { core } = await shown(
+                    `${setup}<select name="s"><option>${written}</option><option><math>4</math></option></select>
+<p name="p">$s[1][2]</p>`,
+                    ["p"],
+                );
+                const [error] = getDiagnosticsByType(core).errors;
+                expect(error.code).eq("doenet-e0095");
+                expect(error.message).eq(
+                    '`$s[1][2]` can\'t be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 1 holds several. To use a component inside, write the group as `<group name="h" extend="$g"/>` in each, and refer to the component by both names, such as `$s.h.P`: a name inside `$g` is the copy\'s own, and isn\'t found from `s` alone.',
+                );
+            }
+            // what it advises works
+            for (const variant of [1, 2]) {
+                const { texts, diagnostics } = await shown(
+                    `${setup}<select name="s"><option><group name="h" extend="$g"/></option><option><group name="h"><math name="P">3</math><math>4</math></group></option></select>
+<p name="p">$s.h.P</p>`,
+                    ["p"],
+                    variant,
+                );
+                expect(["1", "3"]).toContain(texts[0]);
+                expect(diagnostics).eqls([]);
+            }
+        },
+    );
+
+    it(
+        "advises naming the group for a property after the pick, too (DIAG-3)",
+        { tags: principle("DIAG-3") },
+        async () => {
+            const points = `<setup><group name="g"><point name="P">(1,2)</point><point>(3,4)</point></group></setup>`;
+            for (const written of [`$g`, `<group extend="$g"/>`]) {
+                const { core } = await shown(
+                    `${points}<select name="s"><option>${written}</option><option><point>(5,6)</point></option></select>
+<p name="p">$s.x</p>`,
+                    ["p"],
+                );
+                const [warning] = getDiagnosticsByType(core).warnings;
+                expect(warning.code).eq("doenet-w0191");
+                expect(warning.message).eq(
+                    '`$s.x`: a property after a pick of `s` passes into it only when it holds one component, and option 1 holds several. A name inside `$g` is the copy\'s own, so write the group as `<group name="h" extend="$g"/>` in each, give the component you mean a name, such as `name="P"`, and write `$s.h.P.x`.',
+                );
+            }
+            // what it advises works
+            for (const variant of [1, 2]) {
+                const { texts, diagnostics } = await shown(
+                    `${points}<select name="s"><option><group name="h" extend="$g"/></option><option><group name="h"><point name="P">(5,6)</point></group></option></select>
+<p name="p">$s.h.P.x</p>`,
+                    ["p"],
+                    variant,
+                );
+                expect(["1", "5"]).toContain(texts[0]);
+                expect(diagnostics).eqls([]);
+            }
+        },
+    );
+
+    it(
+        "keeps the advice to name a component written in place (DIAG-3)",
+        { tags: principle("DIAG-3") },
+        async () => {
+            const { core } = await shown(
+                `<select name="s"><option><group><math>1</math><math>2</math></group></option><option><math>4</math></option></select>
+<p name="p">$s[1][2]</p>`,
+                ["p"],
+            );
+            const [error] = getDiagnosticsByType(core).errors;
+            expect(error.message).toMatch(
+                /To use a component inside, give it a name in each and refer to it by that name\.$/,
+            );
+        },
+    );
+});
+
+/**
+ * `<number>` whose child is a `<boolean>`: a boolean is not a number
+ * (D47 decision 3), so the number has no value from it, which is missing
+ * and shows as `＿` (D40), as one from a reference to nothing does, in
+ * whatever reads it.
+ */
+describe("A number made from a boolean @group4", async () => {
+    it(
+        "shows a blank, not NaN (VAL-5)",
+        { tags: principle("VAL-5") },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts } = await shown(
+                `<number name="n1"><boolean>true</boolean></number>
+<p name="p">$n1</p><p name="p2">$n1.text</p><text name="t">$n1</text><math name="m">$n1</math>`,
+                ["p", "p2", "t", "m"],
+            );
+            expect(texts).eqls(["＿", "＿", "＿", "＿"]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n1")].stateValues
+                    .valueMissing,
+            ).eq(true);
+        },
+    );
+});
+
+/**
+ * `elementof` and `notelementof` (and `∈`, `∉`) are relations, so a
+ * `<number convertBoolean>` counts what they give as 1 or 0, as it does a
+ * comparison (D67 decision 1). `in` is not one: it is `i` times `n`.
+ */
+describe("Membership counted as a number @group4", async () => {
+    it(
+        "counts elementof and notelementof as 1 or 0 (VAL-3)",
+        { tags: principle("VAL-3") },
+        async () => {
+            const { texts } = await shown(
+                `<boolean name="b">true</boolean><number name="k">3</number>
+<number name="n1" convertBoolean>$b elementof {1,2}</number>
+<number name="n2" convertBoolean>$b notelementof {1,2}</number>
+<number name="n3" convertBoolean>($k elementof {1,2}) + 1</number>
+<number name="n4" convertBoolean>($k ∉ {1,2}) + 1</number>`,
+                ["n1", "n2", "n3", "n4"],
+            );
+            expect(texts).eqls(["1", "0", "1", "2"]);
+        },
+    );
+});
+
+/**
+ * A warning about a number or a math where true or false is wanted names
+ * what the author wrote (DIAG-3): a math is called a math, and an operator
+ * is spelled as the author spelled it (`!=`, `not`, `<=`), not as the
+ * symbol math-expressions writes for it (`≠`, `¬`, `≤`), unless the author
+ * wrote the symbol.
+ */
+describe("A warning about a boolean and a number names what is written @group4", async () => {
+    const values = `<math name="m">x</math><number name="n">2</number><boolean name="b0">true</boolean>`;
+    async function messages(doenetML: string) {
+        const { core } = await shown(`${values}${doenetML}`, []);
+        return getDiagnosticsByType(core).warnings.map(
+            (warning) => warning.message,
+        );
+    }
+
+    it(
+        "calls a math a math (DIAG-3)",
+        { tags: principle("DIAG-3") },
+        async () => {
+            expect(await messages(`<boolean>$m</boolean>`)).eqls([
+                "`$m` is a math, not true or false, so it is a blank here. To test it, write a comparison such as `$m != 0`.",
+            ]);
+            expect(await messages(`<boolean>$m + 1 = true</boolean>`)).eqls([
+                "`$m + 1` is a math, not true or false, so comparing it with `true` is a blank. To test it, write a comparison such as `$m + 1 != 0`.",
+            ]);
+            expect(await messages(`<booleanInput bindValueTo="$m"/>`)).eqls([
+                "A `<booleanInput>` can't edit `$m`, which is a math, not true or false, so it is bound to a blank. To edit it, write `<mathInput>$m</mathInput>`.",
+            ]);
+            // and a number a number
+            expect(await messages(`<boolean>$n + 1</boolean>`)).eqls([
+                "`$n + 1` is a number, not true or false, so it is a blank here. To test it, write a comparison such as `$n + 1 != 0`.",
+            ]);
+        },
+    );
+
+    it(
+        "spells an operator as written (DIAG-3)",
+        { tags: principle("DIAG-3") },
+        async () => {
+            for (const [written, quoted] of [
+                [`not $b0`, `(not $b0)`],
+                [`$n != 1`, `($n != 1)`],
+                [`$n <= 1`, `($n <= 1)`],
+                [`$n >= 1`, `($n >= 1)`],
+                [`$n ≠ 1`, `($n ≠ 1)`],
+            ]) {
+                expect(
+                    await messages(
+                        `<number convertBoolean>(${written}) = 1</number>`,
+                    ),
+                ).eqls([
+                    `Here \`${quoted}\` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, write \`${quoted}\` or \`${quoted} = true\`.`,
+                ]);
+            }
+        },
+    );
+});
+
+/**
+ * The errors of `doenetML`, as `code line:column-endColumn` (on line 1),
+ * and the text of a `<p name="rest">` after it.
+ */
+async function errorsAndRest(doenetML: string) {
+    const { core, resolvePathToNodeIdx } = await createTestCore({
+        doenetML: `${doenetML}<p name="rest">rest</p>`,
+    });
+    const stateVariables = await core.returnAllStateVariables(false, true);
+    return {
+        core,
+        resolvePathToNodeIdx,
+        errors: errorsOf(core),
+        rest: stateVariables[await resolvePathToNodeIdx("rest")].stateValues
+            .text,
+    };
+}
+
+function errorsOf(core: any) {
+    return getDiagnosticsByType(core).errors.map(
+        (error) =>
+            `${error.code} ${error.position?.start.line}:${error.position?.start.column}-${error.position?.end.column}`,
+    );
+}
+
+/** `doenet-e0005` at each of `written` in `doenetML`, as `errorsOf` gives it. */
+function cyclesAt(doenetML: string, written: string[]) {
+    return written.map((text) => {
+        const start = doenetML.indexOf(text) + 1;
+        return `doenet-e0005 1:${start}-${start + text.length}`;
+    });
+}
+
+/**
+ * A container whose content is its children (a `<p>`, a `<graph>`, a
+ * `<caption>`) holds what a reference to it copies, so `$q` in the label
+ * of a point that `q` holds, itself or through an extend in a `<group>` or
+ * a `<conditionalContent>`, is a copy of `q` inside `q`: a cycle. It is
+ * found when the document loads, from the DoenetML alone, an error at
+ * each reference on it, also in a case not shown, and the rest renders
+ * (NAME-7, DIAG-7). `$q.text`, a value, holds no copy, and is no cycle.
+ */
+describe("A container referenced in the label of a point it holds @group2", async () => {
+    const pointInP = `<p name="q"><point name="a">(1,2)<label>$q</label></point></p>`;
+    for (const doenetML of [
+        pointInP,
+        `<graph name="q"><point name="a">(1,2)<label>$q</label></point></graph>`,
+        `<figure><caption name="q"><point name="a">(1,2)<label>$q</label></point></caption></figure>`,
+    ]) {
+        it(
+            `is a cycle at load: ${doenetML} (NAME-7)`,
+            { tags: principle("NAME-7", "DIAG-7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls(cyclesAt(doenetML, ["$q"]));
+                expect(rest).eq("rest");
+            },
+        );
+    }
+
+    const extendInGroup = `<p name="q"><group><point name="b" extend="$a"/></group></p><graph><point name="a">(1,2)<label>$q</label></point></graph>`;
+    it(
+        "is a cycle at load through a group holding an extend of the point (NAME-7)",
+        { tags: principle("NAME-7", "DIAG-7") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(extendInGroup);
+            expect(errors).eqls(
+                cyclesAt(extendInGroup, [
+                    `<point name="b" extend="$a"/>`,
+                    "$q",
+                ]),
+            );
+            expect(rest).eq("rest");
+        },
+    );
+
+    for (const inCase of [
+        `<p name="q"><point name="a">(1,2)<label>$q</label></point></p>`,
+        `<p name="q"><group><point name="b" extend="$a"/></group></p>`,
+    ]) {
+        it(
+            `is a cycle at load in a case not shown: ${inCase} (DIAG-7)`,
+            { tags: principle("NAME-7", "DIAG-7") },
+            async () => {
+                const graph = inCase.includes("$a")
+                    ? `<graph><point name="a">(1,2)<label>$q</label></point></graph>`
+                    : "";
+                const doenetML = `<booleanInput name="bi"/><conditionalContent><case condition="$bi">${inCase}</case></conditionalContent>${graph}`;
+                const { core, resolvePathToNodeIdx, errors, rest } =
+                    await errorsAndRest(doenetML);
+                const expected = cyclesAt(
+                    doenetML,
+                    inCase.includes("$a")
+                        ? [`<point name="b" extend="$a"/>`, "$q"]
+                        : ["$q"],
+                );
+                expect(errors).eqls(expected);
+                expect(rest).eq("rest");
+
+                // shown, it reports nothing more
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx("bi"),
+                    core,
+                });
+                await core.returnAllStateVariables(false, true);
+                expect(errorsOf(core)).eqls(expected);
+            },
+        );
+    }
+
+    it(
+        "is a cycle with the reference in a text in the label, but not through .text (NAME-7)",
+        { tags: principle("NAME-7") },
+        async () => {
+            const inText = `<p name="q">B: <point name="b" extend="$a"/></p><graph><point name="a">(1,2)<label><text>$q</text></label></point></graph>`;
+            const { errors } = await errorsAndRest(inText);
+            expect(errors).eqls(
+                cyclesAt(inText, [`<point name="b" extend="$a"/>`, "$q"]),
+            );
+
+            const { errors: viaText, rest } = await errorsAndRest(
+                `<p name="q"><point name="a">(1,2)<label>$q.text</label></point></p>`,
+            );
+            expect(viaText).eqls([]);
+            expect(rest).eq("rest");
+        },
+    );
+});
+
+/**
+ * Children written on a `<group extend="$g2">` are the extend's own (D71
+ * decision 3). In an option of a `<select>` or the template of a
+ * `<repeat>`, they were copied from components that are never made, and
+ * waited for them: a circular dependency where there is none. They shadow
+ * nothing, and the group holds `g2`'s content and then its own.
+ */
+describe("Children written on an extend in an option or a template @group2", async () => {
+    const g2 = `<group name="g2"><math>1</math></group>`;
+    for (const [where, doenetML] of [
+        [
+            "an option",
+            `${g2}<select name="s"><option><group extend="$g2"><math>5</math></group></option></select><p name="p">$s</p>`,
+        ],
+        [
+            "a repeat's template",
+            `${g2}<repeat name="s" for="1"><group extend="$g2"><math>5</math></group></repeat><p name="p">$s</p>`,
+        ],
+        [
+            "an option, nested",
+            `${g2}<select name="s"><option><group><group extend="$g2"><number>5</number></group></group></option></select><p name="p">$s</p>`,
+        ],
+    ]) {
+        it(
+            `are no cycle in ${where} (NAME-7)`,
+            { tags: principle("NAME-7") },
+            async () => {
+                const { texts, diagnostics } = await shown(doenetML, ["p"]);
+                expect(diagnostics).eqls([]);
+                expect(texts).eqls(["15"]);
+            },
+        );
+    }
+});

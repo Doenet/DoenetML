@@ -108,6 +108,19 @@ const ORDERINGS = new Set(["<", ">", "le", "ge", "lts", "gts"]);
 /** The relations between two values, which compare them. */
 const RELATIONS = new Set([...ORDERINGS, "=", "ne"]);
 
+/**
+ * The symbols math-expressions writes for operators DoenetML spells in
+ * words or ASCII, with those spellings.
+ */
+const SPELLINGS: [symbol: string, spelling: string][] = [
+    ["¬", "not "],
+    ["≠", "!="],
+    ["≤", "<="],
+    ["≥", ">="],
+    ["∉", "notelementof"],
+    ["∈", "elementof"],
+];
+
 /** The operators of logic, whose operands are each true or false. */
 const LOGIC = new Set(["and", "or", "not"]);
 
@@ -150,6 +163,17 @@ export function checkBooleanNumberMixAtLoad({
             inheritedComponentType: componentType,
             baseComponentType: base,
         });
+    }
+
+    /**
+     * What a number or a math of a component with tag `tag` is called in a
+     * message: a math, or a number (`<number>`, `<integer>`, a
+     * `<numberInput>`).
+     */
+    function kindOfTag(tag: string): "number" | "math" {
+        return inherits(tag, "math") || inherits(tag, "mathInput")
+            ? "math"
+            : "number";
     }
 
     /**
@@ -1004,6 +1028,7 @@ export function checkBooleanNumberMixAtLoad({
         sourceDoc,
         inAttribute,
         standsIn,
+        valueKind,
     }: {
         reason: MixReason;
         source: string;
@@ -1014,6 +1039,8 @@ export function checkBooleanNumberMixAtLoad({
         inAttribute: boolean;
         /** for `standsInAs`, what the component is and is read as (D69) */
         standsIn?: StandsIn & { componentType: string };
+        /** what a number or a math is called (`a number`, `a math`) */
+        valueKind?: "number" | "math";
     }) {
         if (quiet > 0) {
             return;
@@ -1028,6 +1055,7 @@ export function checkBooleanNumberMixAtLoad({
                     form,
                     place: inAttribute ? "attribute" : "content",
                     literal: literal ?? "",
+                    valueKind: valueKind ?? "number",
                     ...(standsIn && {
                         sourceType: standsIn.type,
                         componentType: standsIn.componentType,
@@ -1177,6 +1205,7 @@ export function checkBooleanNumberMixAtLoad({
              */
             children: SerializedComponent[];
             standsIn?: StandsIn & { componentType: string };
+            valueKind?: "number" | "math";
         }[] = [];
         const orderings: {
             source: string;
@@ -1190,6 +1219,50 @@ export function checkBooleanNumberMixAtLoad({
             literal?: string;
             rewritten?: string;
         }[] = [];
+
+        /**
+         * What a number or a math in `tree` is called: `"math"` when it is
+         * a `<math>` (or a math input), or holds one or a variable (`x`,
+         * `$m + 1`), else `"number"` (`$n`, `2`, `$n + 1`).
+         */
+        function kindOfTree(tree: any): "number" | "math" {
+            const child = childOfCode(tree);
+            if (child) {
+                const tag = valueOf(child)?.tag;
+                return tag === undefined ? "number" : kindOfTag(tag);
+            }
+            if (typeof tree === "string") {
+                return "math";
+            }
+            if (!Array.isArray(tree)) {
+                return "number";
+            }
+            // the operands, not the operator (`["apply", "f", x]` names a
+            // function)
+            const operands =
+                tree[0] === "apply" ? tree.slice(2) : tree.slice(1);
+            return operands.some((x: any) => kindOfTree(x) === "math")
+                ? "math"
+                : "number";
+        }
+
+        /**
+         * `text`, an expression as math-expressions writes it, with each
+         * operator it writes as a symbol (`¬`, `≠`, `≤`, `≥`, `∈`, `∉`)
+         * spelled as DoenetML spells it (`not `, `!=`, `<=`, `>=`,
+         * `elementof`, `notelementof`), unless the author wrote the symbol
+         * (DIAG-3).
+         */
+        function asSpelled(text: string) {
+            const written = strings.join(" ");
+            let spelled = text;
+            for (const [symbol, spelling] of SPELLINGS) {
+                if (!written.includes(symbol)) {
+                    spelled = spelled.split(symbol).join(spelling);
+                }
+            }
+            return spelled;
+        }
 
         function describe(
             tree: any,
@@ -1213,7 +1286,7 @@ export function checkBooleanNumberMixAtLoad({
             // an expression, with each child it holds as written (`$n + 1`)
             let source: string;
             try {
-                source = me.fromAst(tree).toString();
+                source = asSpelled(me.fromAst(tree).toString());
             } catch (e) {
                 source = String(tree);
             }
@@ -1315,6 +1388,7 @@ export function checkBooleanNumberMixAtLoad({
                     form,
                     written: child ? fullyAsWritten(child) : source,
                     children: child ? [child] : mathChildrenIn(tree),
+                    valueKind: kindOfTree(tree),
                 });
             }
         }
@@ -1453,6 +1527,7 @@ export function checkBooleanNumberMixAtLoad({
                         children: number.child
                             ? [number.child]
                             : mathChildrenIn(number.tree),
+                        valueKind: kindOfTree(number.tree),
                     });
                 }
                 if (orders && text && number && text.child) {
@@ -1515,7 +1590,14 @@ export function checkBooleanNumberMixAtLoad({
 
         atPlaceOfLogic(parsed.tree);
 
-        for (const { reason, source, form, literal, standsIn } of found) {
+        for (const {
+            reason,
+            source,
+            form,
+            literal,
+            standsIn,
+            valueKind,
+        } of found) {
             warn({
                 reason,
                 source,
@@ -1525,6 +1607,7 @@ export function checkBooleanNumberMixAtLoad({
                 sourceDoc,
                 inAttribute,
                 standsIn,
+                valueKind,
             });
         }
         for (const { source, operator, sectionOf } of orderings) {
@@ -1769,6 +1852,7 @@ export function checkBooleanNumberMixAtLoad({
                             position: child.position ?? fallback,
                             sourceDoc: child.sourceDoc ?? component.sourceDoc,
                             inAttribute,
+                            valueKind: kindOfTag(value.tag),
                         });
                         blankPlace(holder, child);
                     }

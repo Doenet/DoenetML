@@ -795,7 +795,10 @@ reference-name-types-differ-in-branches = `{ $reference }` names nothing: `{ $na
 # `.P` after the container and its first index; when $hasSuggestion is
 # `named`, it is the reference with the index replaced by the name the
 # component it would select has in every option or case (`$s[1].q` for
-# `$s[1][1]`). Tags, names and references stay as written.
+# `$s[1][1]`). When $hasSuggestion is `reference`, an option or case holding
+# several is a `<group>` made from the reference $source (`$g`), and
+# $suggestion names the group `h` and the component `P` in it (`$s.h.P.x`).
+# Tags, names and references stay as written.
 
 reference-branches-hold-several = `{ $reference }`: { $what ->
         [index] an index
@@ -825,6 +828,7 @@ reference-branches-hold-several = `{ $reference }`: { $what ->
     } several. { $hasSuggestion ->
         [named] The component it would select has the same name in each: write `{ $suggestion }`.
         [true] Give the component you mean a name in each, such as `name="P"`, and write `{ $suggestion }`.
+        [reference] A name inside `{ $source }` is the copy's own, so write the group as `<group name="h" extend="{ $source }"/>` in each, give the component you mean a name, such as `name="P"`, and write `{ $suggestion }`.
        *[other] Give the component you mean a name in each, and write that name after a `.`.
     }
 
@@ -1369,6 +1373,8 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   $form and $source as for `listInMath`. The coordinates are one value (a
 #   tuple); in brackets a list is its items (D82), and `xs` takes a list
 #   (#2794).
+# $valueKind is `math` when what is not true or false is a math (a `<math>`,
+# or an expression holding one or a variable), else `number`.
 # The words `true`, `false`, `convertBoolean`, `bindValueTo` and the tags are
 # DoenetML, so they stay in English.
 boolean-number-mix = { $reason ->
@@ -1393,12 +1399,21 @@ boolean-number-mix = { $reason ->
             }
         }
         [numberComparedWithBoolean] { $form ->
-            [tag] This `{ $source }` is a number, not true or false, so comparing it with `{ $literal }` is a blank. To test it, write a comparison, such as one with `!= 0`.
+            [tag] This `{ $source }` is { $valueKind ->
+                [math] a math
+               *[other] a number
+            }, not true or false, so comparing it with `{ $literal }` is a blank. To test it, write a comparison, such as one with `!= 0`.
             [literal] `{ $source }` is a number, not true or false, so comparing it with `{ $literal }` is a blank. Write `true` or `false` instead.
-           *[other] `{ $source }` is a number, not true or false, so comparing it with `{ $literal }` is a blank. To test it, write a comparison such as `{ $source } != 0`.
+           *[other] `{ $source }` is { $valueKind ->
+                [math] a math
+               *[other] a number
+            }, not true or false, so comparing it with `{ $literal }` is a blank. To test it, write a comparison such as `{ $source } != 0`.
         }
         [mathInputBoundToBoolean] A `<mathInput>` can't edit `{ $source }`, which is true or false, not a number, so it is bound to a blank. To edit it, write `<booleanInput>{ $source }</booleanInput>`.
-        [booleanInputBoundToNumber] A `<booleanInput>` can't edit `{ $source }`, which is a number, not true or false, so it is bound to a blank. To edit it, write `<mathInput>{ $source }</mathInput>`.
+        [booleanInputBoundToNumber] A `<booleanInput>` can't edit `{ $source }`, which is { $valueKind ->
+            [math] a math
+           *[other] a number
+        }, not true or false, so it is bound to a blank. To edit it, write `<mathInput>{ $source }</mathInput>`.
         [booleanInputBoundToText] A `<booleanInput>` can't edit `{ $source }`, which is a text, not true or false, so it is bound to a blank. To edit it, write `<textInput>{ $source }</textInput>`.
         [textAsBoolean] { $form ->
             [tag] This `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison, such as one with `= true`.
@@ -1455,9 +1470,15 @@ boolean-number-mix = { $reason ->
             }
         }
        *[numberAsBoolean] { $form ->
-            [tag] This `{ $source }` is a number, not true or false, so it is a blank here. To test it, write a comparison, such as one with `!= 0`.
+            [tag] This `{ $source }` is { $valueKind ->
+                [math] a math
+               *[other] a number
+            }, not true or false, so it is a blank here. To test it, write a comparison, such as one with `!= 0`.
             [list] `{ $source }` holds numbers, not values that are true or false, so it is a blank here. To test one, write a comparison such as `{ $source }[1] != 0`.
-           *[other] `{ $source }` is a number, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } != 0`.
+           *[other] `{ $source }` is { $valueKind ->
+                [math] a math
+               *[other] a number
+            }, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } != 0`.
         }
     }
 
@@ -3541,7 +3562,9 @@ reference-index-into-select-of-no-options = `{ $reference }` can't be used: { $h
 # components of different tags, $firstType and $secondType, which stay in
 # English. $reference is the reference as written, with its `$`.
 # $container is the container's name when $hasName is `true`, else its tag
-# name. $branch is `option` or `case`.
+# name. $branch is `option` or `case`. $byReference is `true` when one that
+# holds several is a `<group>` made from a reference, $source, as written
+# (`$g`); `h` and `P` are example names.
 
 reference-index-into-branches = `{ $reference }` can't be used: an index after { $hasName ->
         [true] `{ $container }`
@@ -3573,7 +3596,16 @@ reference-index-into-branches = `{ $reference }` can't be used: an index after {
         } several
     }. { $reason ->
         [types] Hold one type in each.
-       *[several] To use a component inside, give it a name in each and refer to it by that name.
+       *[several] { $byReference ->
+            [true] To use a component inside, write the group as `<group name="h" extend="{ $source }"/>` in each, and refer to the component by both names, such as { $hasName ->
+                [true] `${ $container }.h.P`
+               *[other] `.h.P` after the `<{ $container }>`
+            }: a name inside `{ $source }` is the copy's own, and isn't found from { $hasName ->
+                [true] `{ $container }`
+               *[other] the `<{ $container }>`
+            } alone.
+           *[other] To use a component inside, give it a name in each and refer to it by that name.
+        }
     }
 
 # A `weight` written on a section, paragraph, list or other container that

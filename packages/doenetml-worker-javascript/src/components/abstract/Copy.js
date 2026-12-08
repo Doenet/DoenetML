@@ -11547,6 +11547,7 @@ export function addChildrenFromComposite({
         repl.children = [];
     }
     let newChildren = deepClone(children);
+    markAsShadowingNothing(newChildren);
     let componentClass =
         componentInfoObjects.allComponentClasses[repl.componentType];
 
@@ -11816,6 +11817,41 @@ export function addChildrenFromComposite({
     repl.children.push(...newChildren);
 
     return nComponents;
+}
+
+/**
+ * Mark `components`, the children written on a copy or extend, and what is
+ * in them, as shadowing nothing (`dontShadowOriginalIndex`), so that
+ * `postProcessCopy` gives none of them a `referenceShadow` of the component
+ * it was copied from (`originalIdx`). They are the copy's own (D71 decision
+ * 3), not a copy of its source's. Where the copy is written in what a
+ * `<select>` or a `<repeat>` makes, they were copied from what is written
+ * in an option or a template (`createNewComponentIndices` gives each an
+ * `originalIdx`), which is never made, so such a shadow waited for a
+ * component that never came, and the load stopped on a circular dependency
+ * (`<option><group extend="$g"><math>5</math></group></option>`).
+ */
+function markAsShadowingNothing(components) {
+    for (const component of components ?? []) {
+        if (typeof component !== "object" || component === null) {
+            continue;
+        }
+        if (component.originalIdx !== undefined) {
+            component.dontShadowOriginalIndex = true;
+        }
+        markAsShadowingNothing(component.children);
+        for (const attribute of Object.values(component.attributes ?? {})) {
+            markAsShadowingNothing([attribute?.component]);
+        }
+        if (component.extending) {
+            for (const part of unwrapSource(component.extending).originalPath ??
+                []) {
+                for (const index of part.index ?? []) {
+                    markAsShadowingNothing(index.value);
+                }
+            }
+        }
+    }
 }
 
 /**

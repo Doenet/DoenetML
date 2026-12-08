@@ -1329,8 +1329,10 @@ export async function normalizedDastToSerializedComponents(
         if (code === "doenet-w0191") {
             // the component the index would select, when it has the same
             // name in each (`$s[1].q` for `$s[1][1]`), else a name to give it
+            // through a group made from a reference, the group's name too
+            const source = (args as any).source ?? "";
             const naming =
-                childName !== undefined
+                childName !== undefined && source === ""
                     ? referenceNamingTheChild(
                           ref,
                           childName,
@@ -1345,6 +1347,7 @@ export async function normalizedDastToSerializedComponents(
                     kind,
                     reference,
                     normalized_root.sources,
+                    source === "" ? "P" : "h.P",
                 );
             extra.suggestion = suggestion ?? "";
             extra.hasSuggestion =
@@ -1352,7 +1355,9 @@ export async function normalizedDastToSerializedComponents(
                     ? "named"
                     : suggestion === undefined
                       ? "false"
-                      : "true";
+                      : source === ""
+                        ? "true"
+                        : "reference";
         }
         diagnostics.push(
             codedDiagnostic({

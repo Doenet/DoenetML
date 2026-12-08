@@ -6725,6 +6725,28 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * The reference a `<group>` written with `extend` or `copy`, or a bare
+     * `$g`, is made from, as written (`$g`, `$sec.g`), when it is only
+     * names; otherwise `undefined`.
+     */
+    function writtenReference(item: SerializedComponent) {
+        const path: any[] | undefined = refOf(item)?.originalPath;
+        if (
+            !path ||
+            path.length === 0 ||
+            path.some(
+                (part) =>
+                    typeof part.name !== "string" ||
+                    part.name === "" ||
+                    (part.index ?? []).length > 0,
+            )
+        ) {
+            return undefined;
+        }
+        return "$" + path.map((part) => part.name).join(".");
+    }
+
+    /**
      * What one option or case of a `<select>` or `<conditionalContent>`
      * holds, for `checkCollectionItems`: nothing, one component (its tag,
      * `undefined` when the DoenetML does not give it or it is itself a
@@ -6737,7 +6759,7 @@ export function checkTypeChangesAtLoad({
     ):
         | { kind: "none" }
         | { kind: "one"; type?: string; component?: SerializedComponent }
-        | { kind: "several"; count: number }
+        | { kind: "several"; count: number; byReference?: string }
         | null {
         const items = heldItems(part);
         if (
@@ -6771,7 +6793,11 @@ export function checkTypeChangesAtLoad({
                 return { kind: "none" };
             }
             if (count !== undefined && count > 1) {
-                return { kind: "several", count };
+                return {
+                    kind: "several",
+                    count,
+                    byReference: writtenReference(item),
+                };
             }
             const [type] = holding.types;
             return {
@@ -6823,6 +6849,52 @@ export function checkTypeChangesAtLoad({
      * `<select>`). A property the container has itself (`$s.hide`), or the
      * pick has (`$s[1].hide`), is its own, and not checked.
      */
+    /**
+     * An index after a `<select>` or `<conditionalContent>` (`$s[1]`,
+     * `$s[1][2]`) when some options or cases hold nothing and others hold
+     * something: it names nothing in the ones holding nothing, and what is
+     * reported there (`doenet-w0188`, `doenet-w0100`, by
+     * `reportChildIndex` in `refResolutionDependencies.ts`) is which is
+     * picked or shown now, a value or a random pick: an info, as after a
+     * `<conditionalContent>` with an empty `<else>` (`emptyInSome`, DIAG-2,
+     * DIAG-7). When every one holds nothing, or only text, it names nothing
+     * in every variant, which the DoenetML decides: a warning, as before.
+     */
+    function checkEmptyParts(copy: SerializedComponent) {
+        const ref = refOf(copy);
+        if (!ref || ref.nodeIdx < 0) {
+            return;
+        }
+        const [first] = ref.unresolvedPath ?? [];
+        if (!first || first.name !== "" || !(first.index?.length >= 1)) {
+            return;
+        }
+        const container = branchContainerAt(ref.nodeIdx, true);
+        if (!container) {
+            return;
+        }
+        const parts = partsOf(container, branchKind(container, true)!);
+        if (!parts || parts.length === 0) {
+            return;
+        }
+        const held = parts.map(({ part }) => partItems(part));
+        if (held.some((h) => h === null)) {
+            return;
+        }
+        const someEmpty = held.some((h) => h!.kind === "none");
+        const someHolding = held.some(
+            (h) =>
+                h!.kind === "several" ||
+                (h!.kind === "one" && h!.type !== "text"),
+        );
+        if (someEmpty && someHolding) {
+            copy.doenetAttributes = {
+                ...copy.doenetAttributes,
+                emptyInSome: true,
+            };
+        }
+    }
+
     function checkCollectionItems(copy: SerializedComponent) {
         const ref = refOf(copy);
         if (!ref || ref.nodeIdx < 0) {
@@ -6930,6 +7002,9 @@ export function checkTypeChangesAtLoad({
                 severalAtLoad: anyOne ? "some" : "every",
             };
             const withElse = several.some((s) => s.isElse);
+            const byReference = held.find(
+                (h) => h!.kind === "several" && h!.byReference !== undefined,
+            ) as { byReference: string } | undefined;
             // The suggestion names `P` after the select or conditional
             // (`$s.P.x`), or after its index (`$s[1].P.x`, the only form
             // after a select that picks several, D59).
@@ -6950,6 +7025,11 @@ export function checkTypeChangesAtLoad({
                     withElse: withElse ? "true" : "false",
                     container: containerText,
                     hasName: hasName ? "true" : "false",
+                    // A group holding several made from a reference
+                    // (`<group extend="$g"/>`, `$g`): a name inside `g` is
+                    // the copy's own (NAME-3), so the advice names the group
+                    // too (`$s.h.P.x`)
+                    source: byReference?.byReference ?? "",
                 },
             });
             return;
@@ -7233,6 +7313,9 @@ export function checkTypeChangesAtLoad({
         // names, with its cases or options that hold several
         let severalIn: SerializedComponent | undefined;
         let several: { ordinal: number; isElse: boolean }[] = [];
+        // the reference a group holding several is made from, in an option
+        // or case of `severalIn` (`$g` of `<group extend="$g"/>`)
+        let byReference: string | undefined;
         const types: string[] = [];
         for (const container of containers) {
             if (branchKind(container) !== branch) {
@@ -7253,6 +7336,7 @@ export function checkTypeChangesAtLoad({
                 return false;
             }
             const severalHere: { ordinal: number; isElse: boolean }[] = [];
+            let byReferenceHere: string | undefined;
             let caseOrdinal = 0;
             for (const [ind, h] of held.entries()) {
                 const isElse = branch === "case" && parts[ind].isElse;
@@ -7261,6 +7345,7 @@ export function checkTypeChangesAtLoad({
                 }
                 if (h!.kind === "several") {
                     severalHere.push({ ordinal: caseOrdinal, isElse });
+                    byReferenceHere ??= h!.byReference;
                 } else if (h!.kind === "one" && !types.includes(h!.type!)) {
                     types.push(h!.type!);
                 }
@@ -7268,6 +7353,7 @@ export function checkTypeChangesAtLoad({
             if (!severalIn && severalHere.length > 0) {
                 severalIn = container;
                 several = severalHere;
+                byReference = byReferenceHere;
             }
         }
         const container = severalIn ?? containers[0];
@@ -7292,6 +7378,11 @@ export function checkTypeChangesAtLoad({
                         .filter((s) => !s.isElse)
                         .map((s) => String(s.ordinal)) as any,
                     withElse: several.some((s) => s.isElse) ? "true" : "false",
+                    // A name given inside the group it is made from is
+                    // private to the copy (NAME-3), so the advice is to
+                    // name the group in each (`$s.h.P`)
+                    byReference: byReference === undefined ? "false" : "true",
+                    source: byReference ?? "",
                 },
             };
         } else if (typesAs(new Set(types), undefined).length > 1) {
@@ -7454,6 +7545,7 @@ export function checkTypeChangesAtLoad({
                 const mark = component.doenetAttributes?.typeChangeAtLoad;
                 if (mark === undefined || mark === "allowed") {
                     checkCollectionItems(component);
+                    checkEmptyParts(component);
                 }
             }
             for (const attribute of Object.values(component.attributes ?? {})) {
