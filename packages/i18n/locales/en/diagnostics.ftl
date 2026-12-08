@@ -358,10 +358,11 @@ function-domain-invalid-format = Invalid format for domain for function.
 # `call` for a function call, quoted whole as $reference (`$$f((2, 3))`), and
 # `tag` for an `<evaluate>`, given its arguments in `input`. $kind is `tuple`
 # when the one argument is a tuple of $count entries, which is one argument
-# (`$$f((2, 3))`, or `$$f($P)` of a point): $separate is the call with the
-# entries written as separate arguments (`$$f(2, 3)`, `$$f($P.x, $P.y)`), and
-# $list, unless it is `none`, the call with a list of them (`$$f($P.xs)`),
-# which also tells authors whose `$$f($P)` used to spread. Function calls,
+# (`$$f((2, 3))`, or `$$f($P)` of a point or a vector): $separate is the call
+# with the entries written as separate arguments (`$$f(2, 3)`,
+# `$$f($P.x, $P.y)`), and $list, unless it is `none`, the call with a list of
+# them (`$$f($P.xs)`, `$$f($v.xs)`), which also tells authors whose `$$f($P)`
+# used to spread. Function calls,
 # `input` and `<evaluate>` are DoenetML, which stays in English.
 function-argument-count =
     { $form ->

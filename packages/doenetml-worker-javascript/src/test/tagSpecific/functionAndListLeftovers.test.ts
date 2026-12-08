@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { updateMathInputValue, updateValue } from "../utils/actions";
+import { movePoint, updateMathInputValue, updateValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -58,7 +58,16 @@ describe("Functions, lists and their leftovers @group4", async () => {
                 core,
             });
         }
-        return { core, sv, text, diagnostics, codes, type, click };
+        return {
+            core,
+            sv,
+            text,
+            diagnostics,
+            codes,
+            type,
+            click,
+            resolvePathToNodeIdx,
+        };
     }
 
     const F2 = `<function name="f" variables="x y">x+y</function>`;
@@ -272,21 +281,21 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a vector of four entries to a function of four variables suggests its entries, not a list (DIAG-1)",
-        { tags: principle("DIAG-1") },
+        "a vector given as one argument suggests its entries and the list of them, `$v.xs`, as for a point (DIAG-1, VAL-1)",
+        { tags: principle("DIAG-1", "VAL-1") },
         async () => {
             const { diagnostics } = await load(`
-    <function name="f" variables="a b c d">a+b+c+d</function>
-    <vector name="v">(1,2,3,4)</vector>
+    ${F2}
+    <function name="f4" variables="a b c d">a+b+c+d</function>
+    <vector name="v">(1,2)</vector>
+    <vector name="v4">(1,2,3,4)</vector>
     <math name="a">$$f($v)</math>
+    <math name="b">$$f4($v4)</math>
     `);
-            expect(diagnostics("doenet-w0249")[0]).toContain(
-                "`$$f($v[1], $v[2], $v[3], $v[4])`",
-            );
-            // a vector has no property listing its entries (`$v.xs` names
-            // nothing), so no list is suggested
-            expect(diagnostics("doenet-w0249")[0]).not.toContain("$v.xs");
-            expect(diagnostics("doenet-w0249")[0]).not.toContain("a list");
+            expect(diagnostics("doenet-w0249")).toEqual([
+                "warning: `$$f($v)` gives the function 1 argument, and it takes 2, so it is a blank. A tuple is one argument. To give its entries as the arguments, write them separately, as in `$$f($v.x, $v.y)`, or give a list of them, as in `$$f($v.xs)`.",
+                "warning: `$$f4($v4)` gives the function 1 argument, and it takes 4, so it is a blank. A tuple is one argument. To give its entries as the arguments, write them separately, as in `$$f4($v4[1], $v4[2], $v4[3], $v4[4])`, or give a list of them, as in `$$f4($v4.xs)`.",
+            ]);
         },
     );
 
@@ -696,4 +705,115 @@ describe("Functions, lists and their leftovers @group4", async () => {
             ]);
         },
     );
+
+    describe("a vector's `xs`: its displacement's entries as a list (D65 item 10)", () => {
+        it(
+            "`$v.xs` of a vector given by displacement, head and tail, xs, and in 3D is its displacement's entries (VAL-1, COLL-2)",
+            { tags: principle("VAL-1", "COLL-2") },
+            async () => {
+                const { text, codes } = await load(`
+    <vector name="vd" displacement="(3,4)"/>
+    <vector name="vh" head="(5,7)" tail="(1,2)"/>
+    <vector name="vx" xs="6 -1"/>
+    <vector name="v3">(1,2,3)</vector>
+    <p name="pd">$vd.xs</p>
+    <p name="ph">$vh.xs</p>
+    <p name="px">$vx.xs</p>
+    <p name="p3">$v3.xs</p>
+    <p name="unchanged">$vh.x, $vh.x1, $vh.y, $vh.displacement, $vh[1]</p>
+    `);
+                expect(await text("pd")).eq("3, 4");
+                expect(await text("ph")).eq("4, 5");
+                expect(await text("px")).eq("6, -1");
+                expect(await text("p3")).eq("1, 2, 3");
+                expect(await text("unchanged")).eq("4, 4, 5, (4, 5), 4");
+                expect(codes()).toEqual([]);
+            },
+        );
+
+        it(
+            "`$v.xs` is a list of maths: `$$f($v.xs)` gives a function its entries, a mathList extends it, and `$v.xs[2]` is one (VAL-1, COLL-2)",
+            { tags: principle("VAL-1", "COLL-2") },
+            async () => {
+                const { core, text, sv, codes } = await load(`
+    ${F2}
+    <vector name="v" head="(5,7)" tail="(1,2)"/>
+    <math name="a">$$f($v.xs)</math>
+    <mathList name="ml" extend="$v.xs"/>
+    <math name="second">$v.xs[2]</math>
+    <math name="d" extend="$v.xs[1]" displayDigits="2"/>
+    `);
+                expect(await text("a")).eq("9");
+                expect((await sv("ml")).maths.map((m: any) => m.tree)).toEqual([
+                    4, 5,
+                ]);
+                expect(await text("second")).eq("5");
+                expect(await text("d")).eq("4");
+                expect(codes()).toEqual([]);
+                expect(core.core!.diagnostics).toHaveLength(0);
+            },
+        );
+
+        it(
+            "a write to `$v.xs` goes to the displacement: an updateValue, a mathInput through a mathList, a drag of a point made from its items (VAL-1, COLL-2)",
+            { tags: principle("VAL-1", "COLL-2") },
+            async () => {
+                const {
+                    core,
+                    sv,
+                    text,
+                    click,
+                    type,
+                    diagnostics,
+                    resolvePathToNodeIdx,
+                } = await load(`
+    <graph>
+      <vector name="v" displacement="(1,2)"/>
+      <vector name="w" head="(5,7)" tail="(1,2)"/>
+      <point name="P" x="$w.xs[1]" y="$w.xs[2]"/>
+    </graph>
+    <updateValue name="u" target="$v.xs" newValue="(3,4)"/>
+    <updateValue name="u2" target="$v.xs" newValue="3 4"/>
+    <mathList name="ml" extend="$v.xs"/>
+    <mathInput name="mi" bindValueTo="$ml[2]"/>
+    <p name="vx">$v.xs</p>
+    `);
+                await click("u");
+                expect(await text("vx")).eq("3, 4");
+                expect(
+                    (await sv("v")).displacement.map((m: any) => m.tree),
+                ).toEqual([3, 4]);
+                // as for a point's `xs`, `newValue` is one math: `3 4` is
+                // one coordinate, which the action refuses (`$P.xs` too)
+                await click("u2");
+                expect(await text("vx")).eq("3, 4");
+                expect(diagnostics("doenet-w0223")).toEqual([
+                    "warning: This `<updateValue>` can't set `$v.xs`: it has 2 coordinates, and the new value has 1. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.",
+                ]);
+
+                await type("mi", "9");
+                expect(await text("vx")).eq("3, 9");
+                expect(
+                    (await sv("v")).displacement.map((m: any) => m.tree),
+                ).toEqual([3, 9]);
+
+                // a vector from head and tail moves its head, as for `$w.x`
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx("P"),
+                    x: 6,
+                    y: 1,
+                    core,
+                });
+                expect(
+                    (await sv("w")).displacement.map((m: any) => m.tree),
+                ).toEqual([6, 1]);
+                expect((await sv("w")).head.map((m: any) => m.tree)).toEqual([
+                    7, 3,
+                ]);
+                expect((await sv("w")).tail.map((m: any) => m.tree)).toEqual([
+                    1, 2,
+                ]);
+            },
+        );
+    });
 });

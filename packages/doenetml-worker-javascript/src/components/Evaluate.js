@@ -633,7 +633,7 @@ function domainIsUnbounded(domain) {
  * load found to name a point, a vector or a math (`namesEntries`), its
  * entries by name (`$$f($P.x, $P.y)`, or `$$f($P[1], …)` past three), and,
  * when the load found the property listing them (`listProperty`: `xs` of a
- * point, `list` of a math), a list (`$$f($P.xs)`). Otherwise (`$$f($P.coords)`,
+ * point or a vector, `list` of a math), a list (`$$f($P.xs)`, `$$f($v.xs)`). Otherwise (`$$f($P.coords)`,
  * whose `$P.coords.x` names nothing) it says how many arguments to give.
  */
 function argumentCountDiagnostic({
