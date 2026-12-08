@@ -8,6 +8,7 @@ import { isWrapperOfSeveral } from "./wrappers";
 import { CONTEXT_ATTRIBUTES } from "./contextAttribute";
 import { COMPOSITE_COLLECTIONS } from "./dast/collectionsAtLoad";
 import { compositesParametersOf } from "./math";
+import { isPropertyChainReplacements } from "./propertyChain";
 
 /**
  * Whether the names inside what `composite` makes are reached through its
@@ -535,19 +536,6 @@ async function referencesCollection(copy, components, seen = new Set()) {
               (await referencesCollection(target, components, seen));
 }
 
-/**
- * Whether `replacements` are those of a copy reading a deep property chain
- * (`propertyChainReplacements`): the `<setup>` of its first step and the
- * reference to the rest.
- */
-function isPropertyChain(replacements) {
-    return (
-        replacements?.length === 2 &&
-        replacements[0]?.doenetAttributes?.propertyChainSetup === true &&
-        replacements[1]?.componentType === "_copy"
-    );
-}
-
 export async function verifyReplacementsMatchSpecifiedType({
     component,
     replacements,
@@ -603,7 +591,7 @@ export async function verifyReplacementsMatchSpecifiedType({
     // replacements a chain keeps, or makes again a step at a time, as its
     // source or an index changes.
     if (
-        isPropertyChain(
+        isPropertyChainReplacements(
             replacementChanges
                 ? calculateReplacementTypesFromChanges(
                       component,

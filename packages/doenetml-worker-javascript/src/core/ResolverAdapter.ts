@@ -7,6 +7,7 @@ import {
     getEffectiveComponentIdx,
 } from "../utils/resolver";
 import { holderReference, referenceContentOf } from "../utils/indexInstances";
+import { isPropertyChainReplacements } from "../utils/propertyChain";
 
 /**
  * Adapter to the external (Rust) name resolver. Translates Core's
@@ -310,10 +311,9 @@ function replacementActingAsFragmentParent(
     if (
         takingIndex.length !== 1 ||
         (serializedReplacements.length !== 1 &&
-            !serializedReplacements.every(
-                (replacement) =>
-                    replacement === takingIndex[0] ||
-                    replacement?.doenetAttributes?.propertyChainSetup === true,
+            !(
+                isPropertyChainReplacements(serializedReplacements) &&
+                takingIndex[0] === serializedReplacements[1]
             ))
     ) {
         return null;
