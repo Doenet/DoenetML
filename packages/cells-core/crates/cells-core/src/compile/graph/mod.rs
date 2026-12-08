@@ -718,12 +718,13 @@ impl<'c> Stamp<'c> {
 
     /// What reads `inputs` in template `t` without its value mattering (a
     /// stand-in for every option, a count over its repeats' counts), read
-    /// as such: one input through `Truthy`, more through
-    /// a chain of `Max`.
+    /// as such: one input through `Copy`, more through a chain of `Max`.
+    /// Both land a request on an input, as the build's pick does, so the
+    /// refuse analysis does not drop a request on a stand-in for one option.
     pub(super) fn reading(&mut self, inputs: &[GraphNode], t: TemplateId) -> Def {
         match inputs {
             [] => unreachable!("a stand-in reads something"),
-            [x] => Def::Op(GraphOp::Spec(OpSpec::Truthy), vec![*x]),
+            [x] => Def::Op(GraphOp::Spec(OpSpec::Copy), vec![*x]),
             [rest @ .., last] => {
                 let acc = rest[1..]
                     .iter()

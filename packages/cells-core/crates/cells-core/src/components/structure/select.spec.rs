@@ -110,4 +110,10 @@ spec! {
                   <select name="t"><option><number>1</number></option></select>"#;
         expect { "s.hide" = 1, "t.hide" = 0 }
     }
+
+    case "with one option, a name through it is that option's, with no warning" {
+        doenet r#"<select name="s"><option><number name="v">7</number></option></select>
+                  <number name="c">$s.v + 1</number>"#;
+        expect { "c.value" = 8 }
+    }
 }
