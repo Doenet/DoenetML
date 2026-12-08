@@ -496,6 +496,8 @@ impl ComponentType {
             | InlineMath
             | DisplayMath
             | MathRow
+            | NumberedEquation
+            | NumberedDisplayMath
             | Aside
             | SideBySide
             | Stack

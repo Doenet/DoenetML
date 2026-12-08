@@ -650,8 +650,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The type of the element reference `p` names by a path of names
-    /// alone (no prop, no entry), as the records tell: None for any
-    /// other reference.
+    /// alone (no prop, no entry), as the records tell, or by a path
+    /// through a repeat's iteration to an element of it (`$r[2].eq`), as
+    /// outlining made it: None for any other reference.
     fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
@@ -661,6 +662,14 @@ impl<'a> PlanCtx<'_, 'a> {
         for step in &r.steps {
             match step {
                 Step::Elem(e) => last = Some(*e),
+                Step::Iter(_) if matches!(r.steps.last(), Some(Step::Elem(_))) => {
+                    return self
+                        .p
+                        .rd
+                        .ref_target_type(&self.p.ar, self.t, p)
+                        .ok()
+                        .flatten();
+                }
                 _ => return None,
             }
         }
@@ -1118,15 +1127,24 @@ impl PlanCtx<'_, '_> {
     /// 0062): its nearest ancestor that is no structure (a group, a case,
     /// a repeat) declares one. A dependency in the tree (ADR 0050).
     pub(crate) fn is_step(&self) -> bool {
+        self.enclosing_type()
+            .is_some_and(|ty| ty.step_gate().is_some())
+    }
+
+    /// The type of the element's nearest ancestor that is no structure (a
+    /// group, a case, a repeat): the parent the current core expands it
+    /// into (an `<mrow>`'s display). None at the root. A dependency in the
+    /// tree (ADR 0050).
+    pub(crate) fn enclosing_type(&self) -> Option<ComponentType> {
         let (mut t, mut e) = (self.t, self.e);
         while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
             let ty = row.component_type;
             if ty.structure_kind().is_none() {
-                return ty.step_gate().is_some();
+                return Some(ty);
             }
             (t, e) = (at, ae);
         }
-        false
+        None
     }
 
     /// The text of the element's last child of type `ty` (a section's

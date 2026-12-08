@@ -1342,6 +1342,13 @@ pub enum Collection {
     /// The steps of a type with a [`StepGate`], in document order (ADR
     /// 0062).
     Steps,
+    /// The numbered equations of the document up to and including the
+    /// element, in document order, through every container, repeat and
+    /// choice (ADR 0044, amended): a `<men>`, and an `<mrow>` its own
+    /// `number` or its display's numbers. Its number counts them, as a
+    /// section's counts its siblings; one that is not numbered takes no
+    /// number.
+    Equations,
 }
 
 /// An operator over a collection's ports.
