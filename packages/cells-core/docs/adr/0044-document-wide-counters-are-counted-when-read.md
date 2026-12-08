@@ -192,8 +192,11 @@ equation adds one constant, or one add over the gates before it, per
 equation; a document's equations are few.
 
 Tested by `numbered_equation.spec.rs`, `numbered_display_math.spec.rs`,
-`math_row.spec.rs` and `reference.spec.rs`. `mathdisplay.test.ts` 1 → 4
-("math inside", "align equations", "align equations with a literal
-ampersand"); "numbered equations" and the dynamic ones hold a `<lorem>`,
-which this core does not have, and the dynamic aligned ones a `number`
-that is an expression.
+`math_row.spec.rs` and `reference.spec.rs`. `mathdisplay.test.ts` 1 → 6
+("numbered equations", "math inside", "align equations", "align
+equations with a literal ampersand", "separate with spaces when
+concatenate children"); `ref.test.ts` stays 7/7. Left: "dynamic numbered
+equations" and "dynamic numbered aligned equations" read an iteration the
+repeat does not have, which shows the missing value (`＿`, "(＿)") where
+the current core shows "" and "???"; "... numbering swapped" gives a row a
+`number` that is an expression, refused above.
