@@ -4823,7 +4823,10 @@ wrapper, so they are `x·t` and `(x·t)`, as without `asList` (COMP-1).
    #2747 item 9, the same rule in reverse (`(<select numToSelect="2" asList="false">…)` is a
    product where it is a tuple).
 
-Open, decided in the issue: the `<asList>` tag (content shown with commas) has the same naming
-problem; renaming it is proposed there.
+5. **The `<asList>` tag is removed** (decided December 2026), with no shim. It predates the
+   attribute and is superseded by it: around one thing that is already a list it is redundant
+   (COMP-2), and `<group displayWithCommas>` joins separately named components. In 0.8 it is a tag
+   that doesn't exist (`e0002`), whose message points to `<group displayWithCommas>`; the converter
+   drops the wrapper around a single list or rewrites it to that group.
 
 Issues: #2845 (the rename and the shim), #2747 (the bug).
