@@ -167,4 +167,39 @@ spec! {
             "plain.unordered" = f64::NAN,
         }
     }
+
+    // ADR 0064 §1: a tuple is a math holding its entries.
+    case "a tuple's entries are read by index and follow what they read" {
+        doenet r#"<clampNumber name="c" lowerValue="0" upperValue="Infinity">5</clampNumber>
+                  <math name="t">($c, 2, $c + 1)</math>
+                  <number name="second">$t[2]</number>
+                  <number name="n">$t.numDimensions</number>
+                  <number name="first">$t[1]</number>
+                  <number name="third">$t.x3</number>
+                  <mathInput name="ci" bindValueTo="$c"><label>c</label></mathInput>"#;
+        expect { "n.value" = 3, "third.value" = 6, "second.value" = 2 }
+        // Clamped below at 0, through the projection inverse.
+        request { "ci.value" = -4 }
+        expect { "c.value" = 0, "first.value" = 0 }
+        request { "ci.value" = 1e9 }
+        expect { "third.value" = 1e9 + 1.0 }
+    }
+
+    // ADR 0058: a literal is the number it means, a reference follows
+    // what it names, and one not written is not given.
+    case "display settings are values" {
+        doenet r#"<mathInput name="k" prefill="3"><label>k</label></mathInput>
+                  <booleanInput name="pz"><label>pz</label></booleanInput>
+                  <math name="m" displayDigits="$k" padZeros="$pz">3.123456x</math>
+                  <math name="lit" displayDigits="5" displayDecimals="1" padZeros avoidScientificNotation="false">2</math>
+                  <math name="none">2</math>"#;
+        expect {
+            "m.displayDigits" = 3, "m.padZeros" = 0,
+            "lit.displayDigits" = 5, "lit.displayDecimals" = 1, "lit.padZeros" = 1,
+            "lit.avoidScientificNotation" = 0,
+            "none.displayDigits" = f64::NAN, "lit.displayBlanks" = f64::NAN,
+        }
+        request { "k.expr" = "5", "pz.value" = 1 }
+        expect { "m.displayDigits" = 5, "m.padZeros" = 1 }
+    }
 }

@@ -1,4 +1,7 @@
-//! Sweep 6's content and display gaps: what each one builds.
+//! Sweep 6's content and display gaps: what each one builds, where that is
+//! a load that once failed, rendered text or a diagnostic's wording. A
+//! `<ref>`'s address and text are its spec,
+//! `src/components/containers/reference.spec.rs`.
 
 use cells_core::Document;
 use cells_core::testing::test_utils::{load, load_unpruned};
@@ -88,15 +91,11 @@ fn a_text_holding_an_element_is_refused() {
     );
 }
 
-fn text_prop(doc: &Document, name: &str, prop: &str) -> String {
-    doc.text_value(doc.cell(name, prop).unwrap())
-}
-
-/// A `<ref>`'s address and text, as the current core's: `#` and the
-/// name of the component it names, else `to` as written; its children's
-/// text, else what it names' title, else its address.
+/// A `<ref>` shows its text, and a reference to its address or text shows
+/// it; what its address and text are is its spec
+/// (`src/components/containers/reference.spec.rs`).
 #[test]
-fn a_ref_has_an_address_and_a_text() {
+fn a_ref_renders_its_text() {
     let doc = load_unpruned(
         r#"
 <section name="sec"><p name="p">A paragraph</p></section>
@@ -110,13 +109,6 @@ fn a_ref_has_an_address_and_a_text() {
     )
     .unwrap();
     assert_eq!(doc.warnings(), Vec::<String>::new());
-    assert_eq!(text_prop(&doc, "r1", "url"), "#p");
-    assert_eq!(text_prop(&doc, "r1", "linkText"), "See paragraph");
-    assert_eq!(text_prop(&doc, "r2", "url"), "#sec");
-    assert_eq!(text_prop(&doc, "r2", "linkText"), "Section 1");
-    assert_eq!(text_prop(&doc, "r3", "linkText"), "https://doenet.org");
-    assert_eq!(text_prop(&doc, "r4", "activityId"), "abc");
-    assert_eq!(text_prop(&doc, "r4", "activityUrlPostfix"), "?cid=def");
     assert_eq!(text(&doc, "p3"), "A ref to https://doenet.org.");
     assert_eq!(text(&doc, "p5"), "https://doenet.org and See paragraph");
     assert_eq!(text(&doc, "p6"), "https://doenet.org");

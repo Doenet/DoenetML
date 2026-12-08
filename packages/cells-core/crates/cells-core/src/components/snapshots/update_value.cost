@@ -10,3 +10,5 @@ a condition given, it waits on nothing else: cells 11 · essential 2 · constant
 a click on what it names presses it; a focus does not: cells 19 · essential 10 · constant 7 · instrs 2 · components 10
 two waiting on each other stop after the cap on follow-ups: cells 9 · essential 1 · constant 7 · instrs 1 · components 5
 inside a trigger set, only the set presses it: cells 11 · essential 3 · constant 7 · instrs 1 · components 8
+a new value of text joins its text and references: cells 12 · essential 2 · constant 9 · instrs 1 · components 6
+a click on a text presses what waits on it: cells 17 · essential 1 · constant 14 · instrs 2 · components 8

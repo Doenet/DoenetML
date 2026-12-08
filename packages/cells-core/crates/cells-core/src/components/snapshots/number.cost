@@ -9,3 +9,5 @@ an updateValue targeting a literal number sets it: cells 9 · essential 1 · con
 dragging a point whose coordinate is a literal number writes it: cells 13 · essential 6 · constant 7 · instrs 0 · components 4
 a request through a lowered expression lands on the number it reads: cells 12 · essential 2 · constant 8 · instrs 2 · components 5
 a text inside its math is the number it writes: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+display settings are values: cells 11 · essential 2 · constant 8 · instrs 1 · components 4
+a copy shares its referent's anchor unless it gives its own: cells 15 · essential 8 · constant 7 · instrs 0 · components 5

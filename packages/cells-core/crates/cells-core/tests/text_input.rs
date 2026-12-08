@@ -1,12 +1,15 @@
-//! `<textInput>` and text that changes at tick time: essential text cells,
-//! interning, binding to a `<text>`, rendered text, rebuilds and text
-//! comparisons.
+//! `<textInput>` and text that changes at tick time, in the core's
+//! machinery: essential text cells, interning, a bound input as the cell it
+//! names, rendered text, rebuilds, and text refused in arithmetic by what
+//! it is. What a text input holds is its spec,
+//! `src/components/inputs/text_input.spec.rs`; a text compared in a
+//! condition, the boolean's.
 
 mod common;
 
 use cells_core::testing::test_utils::{load, load_error};
 use cells_core::{Document, Request};
-use common::{set, v};
+use common::set;
 
 fn text(doc: &Document, name: &str) -> String {
     doc.text_value(doc.cell(name, "value").unwrap())
@@ -52,7 +55,7 @@ fn a_bound_input_is_the_cell_it_names() {
 }
 
 #[test]
-fn text_inside_math_is_what_it_writes() {
+fn text_inside_math_renders_as_what_it_writes() {
     let mut doc = load(
         r#"<textInput name="ti" prefill="x"/><p name="m"><math>$ti + 1</math></p>
            <text name="t">3</text><number name="n">$t + 1</number>"#,
@@ -62,7 +65,6 @@ fn text_inside_math_is_what_it_writes() {
     assert_eq!(doc.rendered_text(m), "x + 1");
     type_text(&mut doc, "ti", "y^2");
     assert_eq!(doc.rendered_text(m), "y² + 1");
-    assert_eq!(v(&doc, "n", "value"), 4.0);
 }
 
 #[test]
@@ -123,17 +125,7 @@ fn interned_ids_survive_a_rebuild() {
 }
 
 #[test]
-fn text_never_compares_as_a_number() {
-    // Ordered, it can never hold (D58): missing, with a warning.
-    let doc = load(r#"<textInput name="ti"/><boolean name="b">$ti < 3</boolean>"#).unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-type-mix-order")
-    );
-    assert!(cells_core::program::is_missing(
-        doc.value("b", "value").unwrap()
-    ));
+fn text_in_arithmetic_or_beside_a_number_is_refused_by_what_it_is() {
     for src in [
         r#"<textInput name="ti"/><boolean>$ti + 1 = 2</boolean>"#,
         r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti = $n</boolean>"#,
@@ -144,16 +136,6 @@ fn text_never_compares_as_a_number() {
             "{src}: {code} {what}"
         );
     }
-}
-
-// Numeric math reads a text as the number it writes, never its string
-// id: none for `hi`.
-#[test]
-fn math_reads_a_text_as_the_number_it_writes() {
-    let doc = load(r#"<text name="t">hi</text><number name="o">-$t</number>"#).unwrap();
-    assert!(cells_core::program::is_missing(v(&doc, "o", "value")));
-    let doc = load(r#"<text name="t">2</text><number name="o">-$t</number>"#).unwrap();
-    assert_eq!(v(&doc, "o", "value"), -2.0);
 }
 
 // A choice's interface name holds what its branches hold: the value of a

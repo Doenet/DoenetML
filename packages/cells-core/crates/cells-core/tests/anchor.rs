@@ -1,7 +1,9 @@
 //! Where a value is drawn in a graph, its anchor (`anchorX`, `anchorY`):
 //! given by `anchor`, the origin without it, written by a drag, and an
-//! input and an output only with a graph above it. And an angle's first
-//! point and vertex, which a graph draws its arc from.
+//! input and an output only with a graph above it, across the types that
+//! take one. And an angle's first point and vertex, which a graph draws
+//! its arc from. A copy's anchor is the number's spec,
+//! `src/components/values/number.spec.rs`.
 
 mod common;
 
@@ -108,23 +110,6 @@ fn a_drag_moves_the_anchor_or_the_point_it_names() {
     assert_eq!((value(&doc, "P.x"), value(&doc, "P.y")), (1.0, 1.0));
     request(&mut doc, "P.x", 6.0);
     assert_eq!(value(&doc, "a.anchorX"), 6.0);
-}
-
-#[test]
-fn a_copy_shares_its_referents_anchor_unless_it_gives_its_own() {
-    let mut doc = load(
-        r#"<graph>
-  <number name="n" anchor="(1,2)">3</number>
-  <number name="same" extend="$n" />
-  <number name="own" extend="$n" anchor="(5,6)" />
-</graph>"#,
-    )
-    .unwrap();
-    assert_eq!(value(&doc, "same.anchorX"), 1.0);
-    assert_eq!(value(&doc, "own.anchorX"), 5.0);
-    request(&mut doc, "n.anchorX", 4.0);
-    assert_eq!(value(&doc, "same.anchorX"), 4.0);
-    assert_eq!(value(&doc, "own.anchorX"), 5.0);
 }
 
 #[test]

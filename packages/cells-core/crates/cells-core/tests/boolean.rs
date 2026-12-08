@@ -1,20 +1,18 @@
-//! `<boolean>`: literal content as an essential 0/1 cell, a lone reference
-//! as an alias, conditions over numeric math, and `=` between
-//! expressions compared in the engine under the compare attributes.
+//! `<boolean>` and `<booleanInput>` in the core's machinery: which values
+//! are state, a lone reference as an alias of the referent's cell, the
+//! words a boolean shows, and child elements refused by name. What a
+//! boolean and a boolean input hold is in their specs,
+//! `src/components/values/boolean.spec.rs` and
+//! `src/components/inputs/boolean_input.spec.rs`.
 
 mod common;
 
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error};
-use common::{req, set, v};
-
-fn b(doc: &cells_core::Document, name: &str) -> f64 {
-    v(doc, name, "value")
-}
+use common::{req, set};
 
 /// What a student can write is state: a prefilled input, a literal an
-/// input is bound to; a condition is not. What each holds is in the
-/// boolean's and the boolean input's specs.
+/// input is bound to; a condition is not.
 #[test]
 fn a_written_value_is_state_and_a_condition_is_not() {
     let doc = load(
@@ -28,81 +26,28 @@ fn a_written_value_is_state_and_a_condition_is_not() {
     assert!(!doc.is_essential(doc.cell("gt", "value").unwrap()));
 }
 
-/// A `$ref` child binds an input as `bindValueTo` does, and wins over it
-/// and over `prefill`, as the current core reads them.
+/// An input's `valueChanged` (ADR 0094) is state of its own.
 #[test]
-fn a_reference_child_binds_an_input() {
-    let mut doc = load(
-        r#"<boolean name="b1">true</boolean><boolean name="ignored">false</boolean>
-        <booleanInput name="bi" prefill="false">$b1</booleanInput>
-        <booleanInput name="bj" bindValueTo="$ignored">$b1<label>j</label></booleanInput>"#,
-    )
-    .unwrap();
-    assert_eq!((b(&doc, "bi"), b(&doc, "bj")), (1.0, 1.0));
-    set(&mut doc, "bj", "value", 0.0);
-    assert_eq!(
-        (b(&doc, "b1"), b(&doc, "bi"), b(&doc, "ignored")),
-        (0.0, 0.0, 0.0)
-    );
-    set(&mut doc, "bi", "value", 1.0);
-    assert_eq!((b(&doc, "b1"), b(&doc, "bj")), (1.0, 1.0));
-    assert_eq!(reference::check(&doc), None);
-    // An element child binds nothing.
-    let doc = load(
-        r#"<booleanInput name="bd" prefill="true"><description>about</description></booleanInput>"#,
-    )
-    .unwrap();
-    assert_eq!(b(&doc, "bd"), 1.0);
-}
-
-/// An input's `valueChanged` (ADR 0094) is its own state, 0 until the
-/// bridge writes 1 with a student's write; a bound input has its own.
-#[test]
-fn value_changed_is_an_inputs_own_state() {
-    let mut doc = load(
-        r#"<booleanInput name="a"/><booleanInput name="b" bindValueTo="$a"/>
-        <boolean extend="$a.valueChanged" name="ac"/>
-        <boolean extend="$b.immediateValueChanged" name="bc"/>"#,
-    )
-    .unwrap();
-    assert_eq!((b(&doc, "ac"), b(&doc, "bc")), (0.0, 0.0));
+fn value_changed_is_state() {
+    let doc = load(r#"<booleanInput name="a"/><booleanInput name="b" bindValueTo="$a"/>"#).unwrap();
     assert!(doc.is_essential(doc.cell("a", "valueChanged").unwrap()));
-    doc.request(&[
-        req(&doc, "a", "value", 1.0),
-        req(&doc, "a", "valueChanged", 1.0),
-    ]);
-    assert_eq!((b(&doc, "ac"), b(&doc, "bc")), (1.0, 0.0));
 }
 
-/// An empty boolean is false; an input bound to it makes it state.
+/// An empty boolean is false; an input bound to it makes it state, and it
+/// shows its word.
 #[test]
-fn empty_boolean_is_false_and_state_an_input_writes() {
+fn an_empty_boolean_an_input_writes_is_state_and_shows_its_word() {
     let mut doc = load(r#"<boolean name="b"/><booleanInput name="bi" bindValueTo="$b"/>"#).unwrap();
-    assert_eq!(b(&doc, "b"), 0.0);
     assert!(doc.is_essential(doc.cell("b", "value").unwrap()));
     assert_eq!(doc.rendered_text(doc.resolve_path("b").unwrap()), "false");
     let t = set(&mut doc, "bi", "value", 1.0);
     assert!(t.dropped.is_empty());
-    assert_eq!(b(&doc, "b"), 1.0);
     assert_eq!(doc.rendered_text(doc.resolve_path("b").unwrap()), "true");
 }
 
 #[test]
-fn update_value_writes_an_empty_boolean() {
-    let mut doc = load(
-        r#"<boolean name="b"/>
-        <updateValue name="uv" target="$b" newValue="true"/>"#,
-    )
-    .unwrap();
-    assert_eq!(b(&doc, "b"), 0.0);
-    doc.trigger(doc.resolve_path("uv").unwrap());
-    assert_eq!(b(&doc, "b"), 1.0);
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
 fn a_lone_reference_aliases_the_referent() {
-    let mut doc = load(
+    let doc = load(
         r#"<booleanInput name="bi"/>
         <boolean name="b1">$bi</boolean>
         <boolean name="b2" extend="$bi"/>
@@ -116,14 +61,13 @@ fn a_lone_reference_aliases_the_referent() {
     assert_eq!(doc.cell("b2", "value"), Some(bi));
     assert_eq!(doc.cell("b3", "value"), Some(bi));
     assert_eq!(doc.cell("bound", "value"), doc.cell("lit", "value"));
-    // Writing through a copy writes the input.
-    set(&mut doc, "b3", "value", 1.0);
-    assert_eq!(b(&doc, "bi"), 1.0);
     assert_eq!(reference::check(&doc), None);
 }
 
+/// A boolean drives a conditional content's choice. (A spec of
+/// `<conditionalContent>`, whose spec another change holds for now.)
 #[test]
-fn a_boolean_drives_a_choice_and_an_answer_does_not_change() {
+fn a_boolean_drives_a_choice() {
     let mut doc = load(
         r#"<numberInput name="n" value="1"/>
         <boolean name="big">$n > 2</boolean>

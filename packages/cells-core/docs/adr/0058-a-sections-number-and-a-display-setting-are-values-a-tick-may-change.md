@@ -118,12 +118,14 @@ gave nothing it took from its own referent.
 
 - `<text extend="$sec.title"/>`, `$sec.sectionNumber` and the
   auto-naming cases read as the current core's, through cases and
-  repeats at runtime (`tests/section_text.rs`).
+  repeats at runtime (`components/containers/section.spec.rs`;
+  `tests/section_text.rs` checks the number agrees with
+  `Document::section_number`).
 - Problems each on a page in a `<problems>` are its items, and sections
   on pages are numbered as written beside each other (`tests/page.rs`,
   `page.spec.rs`).
 - `displayDigits="$n"`, `padZeros="$b"` follow what they name
-  (`tests/display_settings.rs`, the bridge tests). The golden census
+  (`math.spec.rs`, `number.spec.rs`, the bridge tests). The golden census
   counts 6 more instructions, dead: the choices' interface number
   chooses its display settings among the cases'. With every author's
   value essential (`tests/writable.rs`), the golden set counts 7 more,

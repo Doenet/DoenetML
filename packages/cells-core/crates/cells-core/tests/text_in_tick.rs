@@ -1,6 +1,10 @@
-//! Text in the tick (ADR 0053): a text reading a sequence is its entries
-//! joined (ADR 0041 decision 5), a string made in the tick and interned;
-//! a sort compares texts, and numbers or expressions as values.
+//! Text in the tick (ADR 0053), as a renderer shows it: a text reading a
+//! sequence is its entries joined (ADR 0041 decision 5), a string made in
+//! the tick and interned, so a text the document made before adds none;
+//! a sort shows texts compared as text, and numbers or expressions as
+//! values. A list's text, a comparison of joined texts and an
+//! `<updateValue type="text">` are the specs of `<list>`, `<boolean>` and
+//! `<updateValue>`.
 
 mod common;
 use cells_core::Document;
@@ -10,22 +14,6 @@ use common::*;
 
 fn text(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).unwrap())
-}
-
-/// A list's `text` is its entries joined; a `<text>` of a list is the
-/// same, in the text's spec.
-#[test]
-fn a_lists_text_is_its_entries_joined() {
-    let doc = load(
-        r#"<list type="text" name="tl">apple banana</list>
-           <list type="number" name="nl">1 2.5 3</list>
-           <p name="pt">Text: $tl.text</p>
-           <p name="pn">$nl.text</p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "pt"), "Text: apple, banana");
-    assert_eq!(text(&doc, "pn"), "1, 2.5, 3");
-    assert_eq!(reference::check(&doc), None);
 }
 
 #[test]
@@ -54,23 +42,6 @@ fn a_joined_text_follows_its_entries() {
     assert_eq!(text(&doc, "t"), "apple, kiwi");
     assert_eq!(doc.strings.len(), grown);
     assert!(grown > before);
-}
-
-#[test]
-fn equal_joined_texts_compare_equal() {
-    let mut doc = load(
-        r#"<textInput name="ti" prefill="b"><label>t</label></textInput>
-           <list type="text" name="l1">a $ti</list>
-           <list type="text" name="l2">a b</list>
-           <text name="t1">$l1</text>
-           <text name="t2">$l2</text>
-           <boolean name="same">$t1 = $t2</boolean>"#,
-    )
-    .unwrap();
-    assert_eq!(v(&doc, "same", "value"), 1.0);
-    let c = doc.intern("c");
-    set(&mut doc, "ti", "value", c);
-    assert_eq!(v(&doc, "same", "value"), 0.0);
 }
 
 #[test]
@@ -174,30 +145,4 @@ fn as_list_false_shows_no_separator() {
     .unwrap();
     assert_eq!(text(&doc, "a"), "a, b, z");
     assert_eq!(text(&doc, "b"), "abz");
-}
-
-/// An `<updateValue type="text">`'s new value of text and references is
-/// them joined in the tick (ADR 0053), as a label's text is; a literal is
-/// that text, and blank is the empty text.
-#[test]
-fn an_update_value_of_text_joins_its_new_value() {
-    let mut doc = load(
-        r#"<text name="hello"></text><text name="t">x</text>
-           <updateValue name="uv" target="$hello" newValue="$hello hello" type="text"/>
-           <updateValue name="bye" target="$t" newValue="bye" type="text"/>
-           <updateValue name="blank" target="$t" newValue="" type="text"/>"#,
-    )
-    .unwrap();
-    let press = |doc: &mut Document, name: &str| {
-        let c = doc.resolve_path(name).unwrap();
-        doc.act(c, "trigger", &[]);
-    };
-    press(&mut doc, "uv");
-    press(&mut doc, "uv");
-    assert_eq!(text(&doc, "hello"), " hello hello");
-    press(&mut doc, "bye");
-    assert_eq!(text(&doc, "t"), "bye");
-    press(&mut doc, "blank");
-    assert_eq!(text(&doc, "t"), "");
-    assert_eq!(reference::check(&doc), None);
 }
