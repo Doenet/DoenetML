@@ -95754,6 +95754,11 @@
                     ]
                 },
                 {
+                    "name": "currentResponse",
+                    "isArray": false,
+                    "description": "The current (unsubmitted) response, of an answer that has one response."
+                },
+                {
                     "name": "numSubmittedResponses",
                     "type": "number",
                     "isArray": false,
@@ -95795,11 +95800,6 @@
                             "numDimensions": 1
                         }
                     ]
-                },
-                {
-                    "name": "currentResponse",
-                    "isArray": false,
-                    "description": "The current (unsubmitted) response, of an answer that has one response."
                 }
             ],
             "top": true,

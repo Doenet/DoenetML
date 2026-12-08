@@ -94,7 +94,7 @@ describe("An index after a property @group4", async () => {
 
     it(
         "selects an entry of the property's value, as of a math holding it (NAME-2, REF-1)",
-        { tags: [...principle("NAME-2", "REF-1"), "changed:D80"] },
+        { tags: [...principle("NAME-2"), "changed:D80"] },
         async () => {
             const { core, scoreState, diagnostics, doenetML } =
                 await check(TABLE);
@@ -223,6 +223,48 @@ describe("An index after a property @group4", async () => {
             // a math response's index is no warning; a text has no entries
             expect(diagnostics()).eqls([
                 "warning doenet-w0100 $t.submittedResponse[1]",
+            ]);
+        },
+    );
+
+    it(
+        "selects the entry of an answer's current response, as of its submitted one, not a response by position (NAME-2)",
+        { tags: [...principle("NAME-2"), "changed:D80"] },
+        async () => {
+            // `currentResponse` names the one response (D84), so an index
+            // after it selects the entries of its value (D80), as after
+            // `submittedResponse`. It used to select a response by position:
+            // `[1]` the whole response and `[2]` a blank.
+            const { core, resolvePathToNodeIdx, text, diagnostics } =
+                await load(`
+    <answer name="a"><mathInput name="mi"/><award>(1,2)</award></answer>
+    <answer name="t"><textInput name="ti"/><award><text>ab</text></award></answer>
+    <p name="c1">$a.currentResponse[1]</p>
+    <p name="c2">$a.currentResponse[2]</p>
+    <p name="c3">$a.currentResponse[3]</p>
+    <p name="s1">$a.submittedResponse[1]</p>
+    <p name="c">$a.currentResponse</p>
+    <p name="ct">$t.currentResponse[1]</p>
+    `);
+            await updateMathInputValue({
+                latex: "(1,2)",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await text("c1")).eq("1");
+            expect(await text("c2")).eq("2");
+            // past the end, silently
+            expect(await text("c3")).eq("＿");
+            expect(await text("c")).eq("(1, 2)");
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            expect(await text("s1")).eq(await text("c1"));
+            expect(await text("ct")).eq("＿");
+            // a text has no entries
+            expect(diagnostics()).eqls([
+                "warning doenet-w0100 $t.currentResponse[1]",
             ]);
         },
     );
