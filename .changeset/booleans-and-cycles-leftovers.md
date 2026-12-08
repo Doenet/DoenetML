@@ -1,0 +1,12 @@
+---
+"@doenet/doenetml": patch
+"@doenet/standalone": patch
+"@doenet/doenetml-iframe": patch
+"@doenet/doenetml-headless": patch
+"@doenet/vscode-extension": patch
+"doenet-vscode-extension": patch
+---
+
+Leftovers of the boolean and cycle work. A `<group extend="$g">` with children of its own, in an option of a `<select>` or the template of a `<repeat>`, loads, holding `g`'s content and then its own, where it stopped with a false circular dependency. `$q` in the label of a point that `<p name="q">` (or a `<graph>`, a `<caption>`) holds, also through a `<group>` or a `<conditionalContent>` between them, is a circular dependency (`e0005`) found when the document loads, also in a case not shown, where before it was found only when shown. An index after a `<select>` some of whose options hold nothing and others something is an info, not a warning, in the variants picking an empty one. The advice of `w0191` and `e0095` through a group made from a reference (`$g`, `<group extend="$g"/>`) now works: name the group in each option (`<group name="h" extend="$g"/>`) and write `$s.h.P`. `w0203` calls a math a math, and a warning quotes an operator as written (`!=`, `not`, `<=`), not as `≠`, `¬`, `≤`.
+
+**Breaking:** an index after a pick that may be empty reports an info, not a warning, in those variants.
