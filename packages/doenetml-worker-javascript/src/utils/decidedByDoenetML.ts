@@ -90,8 +90,8 @@ export function dimensionChangeContext(ctx: ChangeContext): ChangeContext {
 
 /**
  * Whether the live `component` is a graphical object with a dimension (a
- * point, a vector, a polygon), or a function, whose number of inputs is its
- * dimension, which no edit changes (INT-1): asked by
+ * point, a vector, a polygon, a circle), or a function, whose number of
+ * inputs is its dimension, which no edit changes (INT-1): asked by
  * {@link dimensionChangeContext}.
  */
 function keepsItsDimension(component: any, componentInfoObjects: any): boolean {
@@ -102,6 +102,9 @@ function keepsItsDimension(component: any, componentInfoObjects: any): boolean {
         });
     return (
         (Boolean(component.state?.numDimensions) && isOfType("_graphical")) ||
+        // a circle lies in the plane (its `center` has two coordinates),
+        // though it has no `numDimensions` to say so
+        isOfType("circle") ||
         isOfType("function")
     );
 }

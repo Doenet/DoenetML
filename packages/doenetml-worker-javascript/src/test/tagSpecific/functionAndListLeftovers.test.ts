@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { updateMathInputValue } from "../utils/actions";
+import { updateMathInputValue, updateValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -52,7 +52,13 @@ describe("Functions, lists and their leftovers @group4", async () => {
                 core,
             });
         }
-        return { core, sv, text, diagnostics, codes, type };
+        async function click(name: string) {
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx(name),
+                core,
+            });
+        }
+        return { core, sv, text, diagnostics, codes, type, click };
     }
 
     const F2 = `<function name="f" variables="x y">x+y</function>`;
@@ -189,6 +195,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
       <point name="A">(1,2)</point>
       <point name="B">(3,4)</point>
       <function name="g" through="$A $B"/>
+      <circle name="ci" center="(1,2)"/>
+      <circle name="cm" center="$mc"/>
     </graph>
     <math name="a">$$f($P)</math>
     <math name="b">$$f($P.x)</math>
@@ -196,10 +204,47 @@ describe("Functions, lists and their leftovers @group4", async () => {
     <mathInput name="n" prefill="2"/>
     <function name="h" numInputs="$n">x+y</function>
     <math name="d">$$h(1)</math>
+    <math name="e">$$f($ci.center)</math>
+    <mathInput name="mc" prefill="(1,2)"/>
+    <math name="k">$$f($cm.center)</math>
     `);
+            // a circle's center has two coordinates however it is dragged;
+            // one from a mathInput can be given another number
             expect(
                 diagnostics("doenet-w0249").map((m) => m.split(":")[0]),
-            ).toEqual(["warning", "warning", "warning", "warning", "info"]);
+            ).toEqual([
+                "warning",
+                "warning",
+                "warning",
+                "warning",
+                "info",
+                "warning",
+                "info",
+            ]);
+        },
+    );
+
+    it(
+        "an updateValue giving a point from a circle's center another dimension is a warning: a drag moves the center, not its dimension (DIAG-2)",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { sv, diagnostics, click } = await load(`
+    <mathInput name="mc" prefill="(1,2)"/>
+    <graph>
+      <circle name="ci" center="(1,2)"/>
+      <circle name="cm" center="$mc"/>
+    </graph>
+    <point name="Q" coords="$ci.center"/>
+    <point name="R" coords="$cm.center"/>
+    <updateValue name="uQ" target="$Q" newValue="(4,5,6)"/>
+    <updateValue name="uR" target="$R" newValue="(4,5,6)"/>
+    `);
+            await click("uQ");
+            await click("uR");
+            expect((await sv("Q")).numDimensions).eq(2);
+            expect(
+                diagnostics("doenet-w0223").map((m) => m.split(":")[0]),
+            ).toEqual(["warning", "info"]);
         },
     );
 

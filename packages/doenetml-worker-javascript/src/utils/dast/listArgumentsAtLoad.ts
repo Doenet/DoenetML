@@ -61,6 +61,7 @@ import { kindOfComponentType } from "../componentKinds";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { literalText } from "./choiceErrorsAtLoad";
 import { valueTypeKey } from "./typeChangeAtLoad";
+import { namesGroupOfList } from "./listsInMathAtLoad";
 
 /**
  * Give each argument of a function call in `serializedComponents` that is
@@ -136,38 +137,10 @@ export function spreadListArgumentsAtLoad({
                 (namesList(reference) ||
                     namedListsInBranches(reference) !== undefined ||
                     namedListInIteration(reference) !== undefined ||
-                    standsForList(reference))
+                    namesGroupOfList(reference, collections))
                 ? reference
                 : child;
         });
-    }
-
-    /**
-     * Whether `copy` names a `<group>` that stands for one list (COLL-3):
-     * a group of one component, a collection (`<group><mathList>1
-     * 2</mathList></group>`) or a reference to one (`<group>$ml</group>`),
-     * also through a group inside. It is given as the list is, so
-     * `$$f($g)` is `$$f($ml)` (#2794).
-     */
-    function standsForList(copy: SerializedComponent): boolean {
-        const ref: any = copy.extending
-            ? unwrapSource(copy.extending as any)
-            : undefined;
-        if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length > 0) {
-            return false;
-        }
-        const group = collections.componentAt(ref.nodeIdx);
-        if (group?.componentType !== "group") {
-            return false;
-        }
-        const standsFor = collections.standsFor(group);
-        if (standsFor?.length !== 1 || !("componentType" in standsFor[0])) {
-            return false;
-        }
-        const only = standsFor[0] as SerializedComponent;
-        return only.componentType === "_copy"
-            ? namesList(only, false)
-            : collections.isCollection(only);
     }
 
     /**
