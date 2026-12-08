@@ -347,6 +347,22 @@ impl Outlining<'_> {
         {
             *last = one;
         }
+        // A reactive choice whose cases each hold one component, of types
+        // that join (`<math extend="$cc"/>` of a number and a math), is
+        // extended as that component of the case chosen (ADR 0076 §5): its
+        // interface entry under the empty path.
+        if !component_type.container()
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
+            && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
+            && self.one_component_cases(cid)
+        {
+            self.ar
+                .ref_mut(p)
+                .steps
+                .push(Step::Iface(cid, Box::new([])));
+        }
         // What extends a repeat's points as a type over them settles once
         // names resolve (ADR 0075, ADR 0091), not by type.
         let over_points = |this: &Self| -> bool {
@@ -425,6 +441,18 @@ impl Outlining<'_> {
         }
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         Ok(Some(p))
+    }
+
+    /// Whether choice `cid` is a reactive one whose every case, an else
+    /// among them, holds one element, the elements' types joining.
+    fn one_component_cases(&self, cid: ChoiceId) -> bool {
+        let rd = self.rd();
+        let def = rd.choice(cid);
+        def.reactive
+            && !def.branches.is_empty()
+            && def.conditions.last().is_some_and(|c| c.is_none())
+            && def.branches.iter().all(|&b| rd.one_elem(b).is_some())
+            && rd.branches_type(&def.branches).is_some()
     }
 
     /// Make each bare `$ref` child that names a container element of its

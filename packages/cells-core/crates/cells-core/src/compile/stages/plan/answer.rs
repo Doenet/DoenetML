@@ -664,26 +664,35 @@ impl<'a> Planning<'a> {
         let mut planned: Vec<ElemId> = Vec::new();
         for &a in awards {
             let form = self.rd.award_form(&self.ar, t, a)?;
-            if form.when.is_some() {
-                return Err(Error::Unsupported(
-                    "a <when> in an <award> of a text answer".into(),
-                ));
-            }
             if form.boolean.is_some() {
                 return Err(Error::Unsupported("a <boolean> inside an <award>".into()));
             }
             let mut award_wiring = ElemWiring::of(Role::Award.ty());
-            let scope = self.rd.own_row(t, e).name_scope;
-            let correct = self.plan_text_content(t, scope, &mut award_wiring, form.content_el)?;
             let credit = self.award_credit(t, a, &form.attr_els())?;
             let credit = clamp_credit(&mut award_wiring, credit);
-            let holds = award_wiring.hidden(Source::op(
-                equals,
-                vec![
-                    Arg::Elem(e, answer::Props::PORTS.submitted),
-                    Arg::Own(correct),
-                ],
-            ));
+            let holds = match form.when {
+                // A condition, its `$ti` the submitted text (outlining's
+                // `text_reads`).
+                Some((w, w_el)) => {
+                    let mut els = form.attr_els();
+                    els.push(el);
+                    let compare = self.compare_attrs(&els)?;
+                    self.plan_when(t, w, w_el, compare)?;
+                    award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                }
+                None => {
+                    let scope = self.rd.own_row(t, e).name_scope;
+                    let correct =
+                        self.plan_text_content(t, scope, &mut award_wiring, form.content_el)?;
+                    award_wiring.hidden(Source::op(
+                        equals,
+                        vec![
+                            Arg::Elem(e, answer::Props::PORTS.submitted),
+                            Arg::Own(correct),
+                        ],
+                    ))
+                }
+            };
             award_wiring.set_public_sources(award::Props {
                 credit,
                 fractionSatisfied: Source::own(holds),
@@ -854,6 +863,35 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// `<when>` `w` (at `w_el`): its condition, its value.
+    fn plan_when(
+        &mut self,
+        t: TemplateId,
+        w: ElemId,
+        w_el: NodeId,
+        compare: super::condition::Compare,
+    ) -> Result<()> {
+        let d = self.rd.dast;
+        if let Some(&n) = d
+            .children(w_el)
+            .iter()
+            .find(|&&n| d.kind(n) == NodeKind::Element)
+        {
+            return Err(Error::Unsupported(format!(
+                "a <{}> inside a <when>",
+                d.str(n)
+            )));
+        }
+        let nodes = self.rd.content_nodes(w_el);
+        let mut when_wiring = ElemWiring::of(Role::When.ty());
+        let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
+        when_wiring.set_public_sources(when::Props {
+            value: Source::own(port),
+        });
+        self.tables[t.index()].plans[w.index()].props = when_wiring.finish().0;
+        Ok(())
+    }
+
     /// `awarded` of one award: its `credit` times whether it holds.
     fn plan_award(
         &mut self,
@@ -908,12 +946,7 @@ impl<'a> Planning<'a> {
                 }
                 // Each such `$mi` is planned as its response when the
                 // condition plans it (`Settled::submitted`).
-                let mut when_wiring = ElemWiring::of(Role::When.ty());
-                let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
-                when_wiring.set_public_sources(when::Props {
-                    value: Source::own(port),
-                });
-                self.tables[t.index()].plans[w.index()].props = when_wiring.finish().0;
+                self.plan_when(t, w, w_el, compare)?;
                 wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
             }
             None if form.from_text => {

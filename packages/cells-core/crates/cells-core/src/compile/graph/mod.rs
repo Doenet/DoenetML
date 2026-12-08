@@ -1019,11 +1019,20 @@ impl<'c> Stamp<'c> {
         members: Vec<Comp>,
         owner: Comp,
     ) -> u32 {
-        let n = members
+        // Members of other types (a choice's cases joined, ADR 0076 §5)
+        // are read by prop name, so the stand-in has its type's props.
+        let n = if members
             .iter()
-            .map(|&m| self.n_public(m))
-            .max()
-            .unwrap_or(component_type.prop_defs().len());
+            .all(|&m| self.component_type(m) == component_type)
+        {
+            members
+                .iter()
+                .map(|&m| self.n_public(m))
+                .max()
+                .unwrap_or(component_type.prop_defs().len())
+        } else {
+            component_type.prop_defs().len()
+        };
         let first = members.first().copied();
         let w = self.make(component_type, t, n, MadeKind::StandIn { members });
         self.g.made[w as usize].owner = Some(owner);
@@ -1042,14 +1051,34 @@ impl<'c> Stamp<'c> {
             unreachable!("a stand-in")
         };
         let t = self.g.made[w as usize].template;
+        let ty = self.g.made[w as usize].component_type;
+        let symbolic = members.iter().any(|&m| self.is_symbolic(m));
+        let expr = ty.prop_index("expr");
         for port in 0..self.g.made[w as usize].n_public {
             let branch: Vec<GraphNode> = members
                 .iter()
                 .map(|&m| {
-                    if port < self.n_public(m) {
-                        self.slot(m, port)
-                    } else {
-                        self.missing()
+                    // A symbolic stand-in's expression, from a member whose
+                    // value is a number (a lowered math, or a number): that
+                    // number as an expression, so a math leaf reading it
+                    // has the number.
+                    if symbolic && Some(port) == expr && !self.is_symbolic(m) {
+                        let mt = self.component_type(m);
+                        return match mt
+                            .default_prop()
+                            .and_then(|dp| mt.prop_index(dp))
+                            .filter(|&q| q < self.n_public(m))
+                        {
+                            Some(q) => {
+                                let value = self.slot(m, q);
+                                self.op(t, OpSpec::Sym(SymKind::NumberAsMath), vec![value])
+                            }
+                            None => self.missing(),
+                        };
+                    }
+                    match self.member_port(ty, m, port) {
+                        Some(q) => self.slot(m, q),
+                        None => self.missing(),
                     }
                 })
                 .collect();
@@ -1639,9 +1668,10 @@ impl<'c> Stamp<'c> {
             Some((Comp::Made(m), pi)) => match &self.g.made[m as usize].kind {
                 MadeKind::StandIn { members } => {
                     let mut kind = PortType::Num;
+                    let ty = self.g.made[m as usize].component_type;
                     for &member in members {
-                        if pi < self.n_public(member) {
-                            match self.value_type_within(self.slot(member, pi), depth - 1) {
+                        if let Some(q) = self.member_port(ty, member, pi) {
+                            match self.value_type_within(self.slot(member, q), depth - 1) {
                                 PortType::Num => {}
                                 k => kind = k,
                             }
@@ -1669,6 +1699,13 @@ impl<'c> Stamp<'c> {
                 _ => PortType::Num,
             },
         }
+    }
+
+    /// The port of `member` a stand-in of type `ty` reads at its port
+    /// `pi` ([`ComponentType::stand_in_prop`]), if the member has it.
+    fn member_port(&self, ty: ComponentType, member: Comp, pi: usize) -> Option<usize> {
+        ty.stand_in_prop(self.component_type(member), pi)
+            .filter(|&q| q < self.n_public(member))
     }
 
     /// Whether component `c`'s `expr` is a math cell.

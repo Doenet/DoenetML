@@ -583,6 +583,17 @@ impl ComponentType {
         self.def().props
     }
 
+    /// The prop of `member` a stand-in of this type reads at its prop `pi`
+    /// (a choice's case of another type whose type joins at this one, ADR
+    /// 0076 §5): the same position for a member of this type, else the
+    /// prop of the same name, if it has one.
+    pub fn stand_in_prop(self, member: ComponentType, pi: usize) -> Option<usize> {
+        if member == self {
+            return Some(pi);
+        }
+        member.prop_index(self.prop_defs().get(pi)?.name)
+    }
+
     /// The table position of the single-cell prop `name`, current core spellings
     /// accepted.
     pub fn prop_index(self, name: &str) -> Option<usize> {

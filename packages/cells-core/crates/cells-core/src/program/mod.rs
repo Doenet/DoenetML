@@ -631,6 +631,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
                 .to_value();
         }
+        SymKind::NumberAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                engine.num(v(0)).to_value()
+            };
+        }
         SymKind::ListAtMost { max } => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.list_at_most(h, max as usize).to_value(),

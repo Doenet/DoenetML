@@ -285,6 +285,11 @@ pub enum SymKind {
     /// (D69): `0 = a x + b y + c`, as the current core writes it, the
     /// blank where the points are not two. One-way.
     LineEquation,
+    /// The number in input 0 as an expression: what a choice's stand-in
+    /// for a math reads from a case whose math is lowered, or a number
+    /// (ADR 0076 §5), so a math leaf reading it has the number; the
+    /// missing value stays missing. One-way.
+    NumberAsMath,
     // A text answer (ADR 0067).
     /// 1 when the texts of inputs 0 and 1 (string ids) are equal as the
     /// current core compares an answer's texts, else 0: each trimmed and
@@ -898,6 +903,7 @@ impl SymKind {
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation
+                | SymKind::NumberAsMath
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
@@ -1032,7 +1038,8 @@ impl OpSpec {
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::ListCount
-                | SymKind::ListAtMost { .. },
+                | SymKind::ListAtMost { .. }
+                | SymKind::NumberAsMath,
             ) => 1,
             OpSpec::Sym(SymKind::LineEquation) => 6,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
@@ -1318,6 +1325,8 @@ mod arity {
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::LineEquation),
+            OpSpec::Sym(SymKind::NumberAsMath),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Sym(SymKind::LettersLowercase),
@@ -1456,7 +1465,6 @@ mod arity {
                     SymKind::TextAsMath => 57,
                     SymKind::ListOf { .. } => 58,
                     SymKind::ListAtMost { .. } => 59,
-                    SymKind::LineEquation => 60,
                     // 60 and 61 would be vector tags 88 and 89.
                     SymKind::PiecewiseCases => 62,
                     SymKind::LettersLowercase => 63,
@@ -1464,12 +1472,14 @@ mod arity {
                     SymKind::MathOperator => 65,
                     SymKind::SimplifyAssuming { .. } => 66,
                     SymKind::TextChoice { .. } => 67,
+                    SymKind::LineEquation => 68,
+                    SymKind::NumberAsMath => 69,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 96;
+    const N_TAGS: usize = 98;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

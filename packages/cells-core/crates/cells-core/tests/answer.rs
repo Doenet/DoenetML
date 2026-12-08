@@ -6,6 +6,8 @@
 //! its responses reached by name, what is refused) is its spec,
 //! `src/components/values/answer.spec.rs`.
 
+mod common;
+
 use cells_core::Document;
 use cells_core::components::{ComponentType, prop};
 use cells_core::testing::reference;
@@ -221,4 +223,42 @@ fn each_response_is_named_by_its_path_from_the_answer() {
         [Some("r[1].mi".to_string()), Some("r[2].mi".to_string())]
     );
     assert_eq!(reference::check(&doc), None);
+}
+
+/// A `<when>` in a text answer's award (ADR 0076 step 6): its `$ti` is the
+/// submitted text, so its credit changes on submit alone; an answer of a
+/// `<textInput>` with no `type` is a text answer too (D55).
+#[test]
+fn a_when_in_a_text_answer_reads_the_submitted_text() {
+    for kind in [r#" type="text""#, ""] {
+        let mut doc = load(&format!(
+            r#"<answer name="a"{kind}><textInput name="ti"/><award><when>$ti = hello</when></award><award credit="0.5"><when>$ti != hello</when></award></answer>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        for (word, credit) in [("hello", 1.0), ("hi", 0.5), ("hello", 1.0)] {
+            let before = doc.value("a", "creditAchieved");
+            let id = doc.intern(word);
+            common::set(&mut doc, "ti", "value", id);
+            assert_eq!(
+                doc.value("a", "creditAchieved"),
+                before,
+                "{kind} {word}: before submit"
+            );
+            doc.submit(a);
+            assert_eq!(
+                doc.value("a", "creditAchieved"),
+                Some(credit),
+                "{kind} {word}"
+            );
+        }
+        assert_eq!(reference::check(&doc), None);
+    }
 }
