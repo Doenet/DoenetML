@@ -108,4 +108,15 @@ spec! {
         // One through point is the first, the vertex the origin.
         expect { "one.points" = [0, 3, 0, 0, -1, 0] }
     }
+
+    case "along one line of a math value: at its point nearest the origin, following it" {
+        doenet r#"<mathInput name="equation" prefill="y=2x+1"/>
+                  <graph>
+                    <line name="l">$equation</line>
+                    <angle name="a" betweenLines="$l"/>
+                  </graph>"#;
+        expect { "a.x2" = -0.4, "a.y2" = 0.2 }
+        request { "equation.expr" = "y=-1/2x+3" }
+        expect { "a.x2" = 1.2, "a.y2" = 2.4 }
+    }
 }

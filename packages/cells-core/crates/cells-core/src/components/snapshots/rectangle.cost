@@ -8,3 +8,4 @@ a whole-rectangle drag and a center request translate it: cells 22 · essential 
 the width and height, bound to inputs, keep the center: cells 24 · essential 10 · constant 8 · instrs 3 · components 5
 a width given by a number moves with it: cells 20 · essential 8 · constant 8 · instrs 2 · components 4
 what a drag may move: flags the core computes and holds nothing by: cells 32 · essential 15 · constant 8 · instrs 5 · components 6
+a whole drag keeps the corners together against a constrained one: cells 25 · essential 8 · constant 10 · instrs 2 · components 5

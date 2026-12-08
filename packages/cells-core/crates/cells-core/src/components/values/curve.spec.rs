@@ -132,7 +132,9 @@ spec! {
                   <math name="m2" extend="$f.minima[2][1]"/>
                   <math name="mv" extend="$f.maxima[1][2]"/>
                   <math name="gl" extend="$f.globalMinimum[1]"/>
-                  <math name="gm" extend="$f.globalMaximum[1]"/>"#;
+                  <math name="gm" extend="$f.globalMaximum[1]"/>
+                  <math name="a" extend="$f.minima[2]"/>
+                  <math name="d" extend="$f.globalMinimum[2]"/>"#;
         expect {
             "f.minima" = "(-2, -8), (2, -8)",
             "f.maxima" = "(0, 8)",
@@ -141,6 +143,7 @@ spec! {
             "f.globalSupremum" = "(-100, 99920008)",
             "nmin.value" = 2, "nmax.value" = 1, "next.value" = 3,
             "m2.expr" = "2", "mv.expr" = "8", "gl.expr" = "-2", "gm.expr" = "＿",
+            "a.expr" = "(2, -8)", "d.expr" = "-8",
         }
     }
 

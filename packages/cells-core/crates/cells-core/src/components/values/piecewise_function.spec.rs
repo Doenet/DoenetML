@@ -72,4 +72,20 @@ spec! {
                   </graph>"#;
         expect { "f.expr" = "piecewise((t, t > 0), (2 - t, true))" }
     }
+
+    case "a math reads its formula" {
+        doenet r#"<graph><piecewiseFunction name="f"><function>x</function></piecewiseFunction></graph>
+                  <math name="m">$f + 1</math>"#;
+        expect { "m.expr" = "x + 1" }
+    }
+
+    case "its extrema: its pieces' and its corners' (ADR 0061)" {
+        doenet r#"<piecewiseFunction name="f">
+                    <function domain="(-Infinity, 0)">-x</function>
+                    <function domain="[0, 2]">x^2-2x</function>
+                    <function domain="(2, Infinity)">x-2</function>
+                  </piecewiseFunction>"#;
+        // At 0 it falls through, from the left and to the right: no maximum.
+        expect { "f.minima" = "(1, -1)", "f.maxima" = "", "f.globalMinimum" = "(1, -1)" }
+    }
 }

@@ -206,4 +206,145 @@ spec! {
         dropped(2)
         expect { "l.point1" = (1, 2) }
     }
+
+    case "two points from points, and a point list of them: an entry's drag moves its point" {
+        doenet r#"<graph name="g">
+                    <point name="a">(1,2)</point><point name="b">(4,7)</point>
+                    <line name="l" through="$a $b"/>
+                    <list type="point" extend="$l.points" name="Ps"/>
+                  </graph>"#;
+        expect { "l.slope" = 5.0 / 3.0, "l.yintercept" = 1.0 / 3.0, "l.xintercept" = -0.2 }
+        // A drag of one of the line's own points moves that point only.
+        request { "g.Ps[2].x" = 0, "g.Ps[2].y" = 0 }
+        expect { "b.coords" = (0, 0), "a.coords" = (1, 2) }
+        // The whole line dragged: both points move.
+        request { "l.point1" = (5, 5), "l.point2" = (7, 9) }
+        expect { "a.coords" = (5, 5), "b.coords" = (7, 9) }
+    }
+
+    case "a point and a slope from an input: a drag of the second point writes the slope" {
+        doenet r#"<mathInput name="m" prefill="1"/>
+                  <graph>
+                    <point name="a">(1,2)</point>
+                    <line name="l" through="$a" slope="$m"/>
+                  </graph>"#;
+        expect {
+            "l.point2" = (1.0 + 0.5f64.sqrt(), 2.0 + 0.5f64.sqrt()),
+            "l.basedOnDirection" = 1,
+        }
+        request { "l.point2" = (1, 7) }
+        expect { "m.value" = f64::INFINITY, "l.point2" = (1, 7) }
+        request { "l.point2" = (-4, 2) }
+        expect { "m.value" = 0, "l.point2" = (-4, 2) }
+        // A new slope keeps the distance, 5, and the sign of dx.
+        request { "m.value" = 1 }
+        expect { "l.point2" = (1.0 - 5.0 * 0.5f64.sqrt(), 2.0 - 5.0 * 0.5f64.sqrt()) }
+        // Moving the first point translates the line.
+        request { "a.coords" = (3, 3) }
+        expect { "l.point2" = (3.0 - 5.0 * 0.5f64.sqrt(), 3.0 - 5.0 * 0.5f64.sqrt()) }
+    }
+
+    case "a point and a slope, the second point dragged onto the first: the slope undefined" {
+        doenet r#"<graph><line name="l" through="$p" slope="$m"/></graph>
+                  <point name="p">(1,7)</point><mathInput name="m" prefill="1"/>"#;
+        request { "l.point2" = (1, 12) }
+        expect { "l.slope" = f64::INFINITY }
+        // The points coincide, as the current core has them, not missing.
+        request { "l.point2" = (1, 7) }
+        expect { "l.point2" = (1, 7), "l.slope" = f64::NAN }
+    }
+
+    case "two points, one on a grid: a whole drag moves both by the snapped shift" {
+        doenet r#"<graph>
+                    <point name="a">(0,0)<constraints><constrainToGrid dx="2" dy="3"/></constraints></point>
+                    <point name="b">(5,5)</point>
+                    <line name="l" through="$a $b"/>
+                  </graph>"#;
+        // A shift of (0.7, 1.4): a snaps back to (0, 0), so b stays.
+        request { "l.point1" = (0.7, 1.4), "l.point2" = (5.7, 6.4) }
+        expect { "a.coords" = (0, 0), "b.coords" = (5, 5) }
+        // A shift of (1.2, 1.9): a snaps to (2, 3), and b follows by (2, 3).
+        request { "l.point1" = (1.2, 1.9), "l.point2" = (6.2, 6.9) }
+        expect { "a.coords" = (2, 3), "b.coords" = (7, 8) }
+    }
+
+    case "a second point from the line's own first" {
+        doenet r#"<graph>
+                    <point name="A">(1,2)</point>
+                    <line name="l" through="$A ($l.point1.y, $l.point1.x)"/>
+                  </graph>"#;
+        expect { "l.point2" = (2, 1) }
+    }
+
+    case "an equation: its coefficients, and a translation moves only the constant" {
+        // Its points are (11/29, -16/29), nearest the origin, and a step along it.
+        doenet r#"<graph><line name="l">5x-2y=3</line></graph>"#;
+        expect {
+            "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -3,
+            "l.slope" = 2.5, "l.xintercept" = 0.6, "l.yintercept" = -1.5,
+            "l.point1" = (11.0 / 29.0, -16.0 / 29.0), "l.point2" = (13.0 / 29.0, -11.0 / 29.0),
+        }
+        request {
+            "l.point1" = (11.0 / 29.0 + 1.0, -16.0 / 29.0 + 2.0),
+            "l.point2" = (13.0 / 29.0 + 1.0, -11.0 / 29.0 + 2.0),
+        }
+        expect { "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -4 }
+    }
+
+    case "an equation over inputs: a translation writes the intercept's input" {
+        // Its points are (-0.8, -0.6) and (-0.6, -0.2).
+        doenet r#"<mathInput name="m" prefill="2"/><mathInput name="b" prefill="1"/>
+                  <graph><line name="l">y = $m x + $b</line></graph>"#;
+        expect { "l.slope" = 2, "l.yintercept" = 1 }
+        request { "l.point1" = (-0.8, 2.4), "l.point2" = (-0.6, 2.8) }
+        expect { "b.value" = 4, "m.value" = 2 }
+    }
+
+    case "an equation reads the source of maths it names, with free symbols" {
+        doenet r#"<number name="k">1</number><math name="a">x</math>
+                  <math name="b">2$a + x - x + $k</math>
+                  <graph><line name="l">y = $b</line></graph>"#;
+        expect { "l.slope" = 2, "l.yintercept" = 1 }
+    }
+
+    case "an equation from a math" {
+        doenet r#"<math name="eq">y = 3x - 2</math>
+                  <graph><line name="l">$eq</line></graph>"#;
+        expect { "l.slope" = 3, "l.yintercept" = -2 }
+    }
+
+    // A math value's equation (ADR 0083): its coefficients read in the tick.
+    case "an equation typed into a math input" {
+        doenet r#"<mathInput name="equation" prefill="y=2x+1"/>
+                  <graph><line name="l">$equation</line></graph>"#;
+        expect { "l.slope" = 2, "l.yintercept" = 1 }
+        request { "equation.expr" = "y=-1/2x+3" }
+        expect { "l.slope" = -0.5, "l.yintercept" = 3 }
+        // Not linear: no line.
+        request { "equation.expr" = "y=x^2" }
+        expect { "l.slope" = f64::NAN }
+        request { "equation.expr" = "5x - 2y = 3" }
+        expect { "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -3 }
+    }
+
+    case "an equation attribute from an input, in the line's own variables" {
+        doenet r#"<mathInput name="equation">5u-2v=3</mathInput>
+                  <graph><line name="l" variables="u v" equation="$equation"/></graph>"#;
+        expect { "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -3 }
+        request { "equation.expr" = "u = 4" }
+        expect { "l.coeffvar1" = 1, "l.coeffvar2" = 0, "l.coeff0" = -4 }
+    }
+
+    // The coefficients have no inverse (ADR 0008): the current core writes
+    // the equation back.
+    case "a drag of a line of a math value is dropped" {
+        doenet r#"<mathInput name="equation">5x-2y=3</mathInput>
+                  <graph><line name="l" equation="$equation"/></graph>"#;
+        request {
+            "l.point1" = (11.0 / 29.0 + 1.0, -16.0 / 29.0),
+            "l.point2" = (13.0 / 29.0 + 1.0, -11.0 / 29.0),
+        }
+        dropped(1)
+        expect { "l.point1" = (11.0 / 29.0, -16.0 / 29.0), "l.coeff0" = -3 }
+    }
 }
