@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
+import { useInputCreditClass } from "./_input-credit";
 import "./fraction-input.css";
 
 type FractionInputData = { props: InputLabelProps };
@@ -13,8 +14,14 @@ type FractionInputData = { props: InputLabelProps };
 export const FractionInput: BasicComponentWithPassthroughChildren<
     FractionInputData
 > = ({ node, children, htmlId }) => {
-    const { label, labelHasLatex, labelPosition, shortDescription } =
-        node.data.props;
+    const {
+        label,
+        labelHasLatex,
+        labelPosition,
+        shortDescription,
+        creditAchieved,
+    } = node.data.props;
+    const creditClass = useInputCreditClass(creditAchieved);
     const boxes = React.Children.toArray(children);
     const labelId = htmlId ? `${htmlId}-label` : undefined;
     const hasLabel = !!label?.trim();
@@ -44,7 +51,10 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
         </table>
     );
     return (
-        <span className="fraction-input" id={htmlId}>
+        <span
+            className={`fraction-input${creditClass ? ` ${creditClass}` : ""}`}
+            id={htmlId}
+        >
             {labelPosition === "end" ? (
                 <>
                     {fraction}
