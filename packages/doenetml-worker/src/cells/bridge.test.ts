@@ -642,6 +642,39 @@ describe("renderer actions", () => {
         expect((input.data as any).props.shortDescription).toBe("Which?");
     });
 
+    // ADR 0077, amended: an input that selects several sends the places
+    // chosen, as shown and in the order shown; the core's action sets each
+    // choice's flag, and the answer grades the set.
+    it("picks several choices of an input that selects several", async () => {
+        const bridge = await load(
+            `<answer name="a" selectMultiple><choice credit="1">a</choice><choice>b</choice><choice credit="1">c</choice></answer>
+<p name="p">$a.creditAchieved</p>`,
+        );
+        const root = bridge.flatDast();
+        const [choiceInput] = byName(root, "choiceInput");
+        expect((choiceInput.data as any).props).toMatchObject({
+            selectMultiple: true,
+            selectedIndices: [],
+            choiceOrder: [1, 2, 3],
+        });
+        const send = (selectedIndices: number[]) =>
+            bridge.dispatch({
+                component: "choiceInput",
+                actionName: "updateSelectedIndices",
+                componentIdx: choiceInput.data.id,
+                args: { selectedIndices },
+            }).payload as Record<number, ElementUpdate>;
+        expect(send([3, 1])[choiceInput.data.id].changedState).toEqual({
+            selectedIndices: [1, 3],
+        });
+        expect(send([2])[choiceInput.data.id].changedState).toEqual({
+            selectedIndices: [2],
+        });
+        expect(send([])[choiceInput.data.id].changedState).toEqual({
+            selectedIndices: [],
+        });
+    });
+
     it("throws on a renderer action it does not know", async () => {
         const bridge = await load(`<text>a</text>`);
         const [text] = byName(bridge.flatDast(), "text");
