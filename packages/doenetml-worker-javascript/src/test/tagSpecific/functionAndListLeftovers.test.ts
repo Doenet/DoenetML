@@ -208,8 +208,10 @@ describe("Functions, lists and their leftovers @group4", async () => {
     <mathInput name="mc" prefill="(1,2)"/>
     <math name="k">$$f($cm.center)</math>
     `);
-            // a circle's center has two coordinates however it is dragged;
-            // one from a mathInput can be given another number
+            // a circle's center has two coordinates however it is dragged.
+            // One from a mathInput has two as well, but the level asks
+            // whether any value attribute comes from a value, so it is
+            // still an info (conservative; see the PR's "Found, not fixed")
             expect(
                 diagnostics("doenet-w0249").map((m) => m.split(":")[0]),
             ).toEqual([
