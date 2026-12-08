@@ -351,12 +351,16 @@ scalar_ops! {
     }
     /// 1 when `a` holds (nonzero, not NaN), else 0.
     Truthy(a) {
+        // Logic is two-valued (D88 item 3): a blank does not hold.
+        missing: reads,
         eval: bit(holds(a)),
         drops,
         range: Range::UNIT,
     }
     /// 1 when `a` does not hold.
     Not(a) {
+        // `not ＿` is true (D88 item 3).
+        missing: reads,
         eval: bit(!holds(a)),
         drops,
         range: Range::UNIT,

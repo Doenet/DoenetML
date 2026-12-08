@@ -194,7 +194,10 @@ impl<'a> Planning<'a> {
             if let Some(k) = lone {
                 let display = d.macro_display(refs[k]);
                 let message = not_a_boolean(&display, ValueKind::Text);
-                return Ok(Some(wiring.hidden(self.ar.type_mix(refs[k], &message))));
+                return Ok(Some(two_valued(
+                    wiring,
+                    self.ar.type_mix(refs[k], &message),
+                )));
             }
             // A text ordered against a value can never hold (D58): a type
             // mix, warned as one.
@@ -210,7 +213,7 @@ impl<'a> Planning<'a> {
                 );
                 self.ar.warn(m, "doenet-w0204", &message);
                 let missing = Source::constant(crate::program::MISSING);
-                return Ok(Some(wiring.hidden(missing)));
+                return Ok(Some(two_valued(wiring, missing)));
             }
             return Err(refuse(
                 "a text value in a condition that is not one `=` or `!=`",
@@ -659,6 +662,7 @@ impl CondParser<'_> {
         next: fn(&mut Self, &mut Planning, &mut ElemWiring) -> Result<Port>,
     ) -> Result<Port> {
         let mut lhs = next(self, cp, wiring)?;
+        let mut joined = false;
         loop {
             if self.is_word(word) {
                 self.pos += 1;
@@ -667,7 +671,14 @@ impl CondParser<'_> {
             } else {
                 return Ok(lhs);
             }
+            // A blank operand is not true (D88 item 3): `＿ or true` is
+            // true, `＿ and true` false.
+            if !joined {
+                lhs = wiring.hidden(Source::computed(OpSpec::Truthy, vec![lhs]));
+                joined = true;
+            }
             let rhs = next(self, cp, wiring)?;
+            let rhs = wiring.hidden(Source::computed(OpSpec::Truthy, vec![rhs]));
             lhs = wiring.hidden(Source::computed(op, vec![lhs, rhs]));
         }
     }
@@ -714,11 +725,11 @@ impl CondParser<'_> {
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (D47 decision 4, D68).
             if let Some(mix) = self.not_boolean(&a) {
-                return Ok(wiring.hidden(cp.ar.type_mix(mix.0, &mix.1)));
+                return Ok(two_valued(wiring, cp.ar.type_mix(mix.0, &mix.1)));
             }
             if let Some(m) = self.boolean_in_arithmetic(&a) {
                 let message = boolean_as_number(&self.dast.macro_display(m));
-                return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+                return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
             }
             if let Some((m, _)) = self.text_in(&a) {
                 return Err(self.text_refused(m));
@@ -734,7 +745,7 @@ impl CondParser<'_> {
             .or_else(|| self.boolean_in_arithmetic(&b))
         {
             let message = boolean_as_number(&self.dast.macro_display(m));
-            return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+            return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
         }
         let mix = match (self.boolean_ref(&a), self.boolean_ref(&b)) {
             (Some(m), None) if self.not_boolean(&b).is_some() => Some(m),
@@ -744,7 +755,7 @@ impl CondParser<'_> {
         if let Some(m) = mix {
             let display = self.dast.macro_display(m);
             let message = boolean_as_number(&display);
-            return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+            return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
         }
         // A text compared alone is compared as a text, never as the number
         // it writes (D58): ordered, it can never hold, a type mix; `=` and
@@ -756,7 +767,10 @@ impl CondParser<'_> {
                     self.dast.macro_display(m)
                 );
                 cp.ar.warn(m, "doenet-w0204", &message);
-                return Ok(wiring.hidden(Source::constant(crate::program::MISSING)));
+                return Ok(two_valued(
+                    wiring,
+                    Source::constant(crate::program::MISSING),
+                ));
             }
             return Err(self.text_refused(m));
         }
@@ -926,6 +940,14 @@ impl CondParser<'_> {
         }
         Err(self.err("missing ')'".into()))
     }
+}
+
+/// A condition holding a type mix (a blank) as a hidden port of `wiring`:
+/// it reports its blank, and does not hold (D88 item 3: a boolean is never
+/// blank).
+fn two_valued(wiring: &mut ElemWiring, blank: Source) -> Port {
+    let blank = wiring.hidden(blank);
+    wiring.hidden(Source::computed(OpSpec::Truthy, vec![blank]))
 }
 
 /// `lhs = rhs` or `lhs != rhs` with exactly one equality outside brackets:
