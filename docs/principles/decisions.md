@@ -3697,7 +3697,8 @@ each following the recommendation except where noted:
 7. **`<isNumber>` and `isnumber()` read the expression as written**, neither simplifying first
    (#1797).
 8. **Operator words in a `<boolean>` are keywords**, read without case (#1326; D51 decision 3):
-   `true AND true` is `true`.
+   `true AND true` is `true`. So are the tests `isblank()`, `isnumber()` and `isinteger()`
+   (decided December 2026): `isBlank($x)` is `isblank($x)`, as the tags `<isBlank>`, … suggest.
 9. **A one-value operator applies to each entry of a list and gives a list** (#1954; `<floor>`,
    `<abs>`, …), with lists of different lengths an error at load where known. A feature, after the
    type chain.
