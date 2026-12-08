@@ -2397,7 +2397,8 @@ export default class Vector extends GraphicalComponent {
         // them and `$v.x`, `$v.y`, `$v.z` read them one at a time: a public
         // attribute is read back by a property of the same name (D65 item
         // 10). Like a point's `xs`, a list of maths, not a vector. Its
-        // entries have their own prefix, since `x` names the displacement's
+        // entries have an internal prefix (no numbered names for authors:
+        // entries are `$v.xs[1]`), since `x` names the displacement's
         // (`$v.x1`), and a write goes back to the displacement.
         stateVariableDefinitions.xs = {
             public: true,
@@ -2410,7 +2411,7 @@ export default class Vector extends GraphicalComponent {
                     returnNumberDisplayAttributeComponentShadowing(),
             },
             isArray: true,
-            entryPrefixes: ["xsEntry"],
+            entryPrefixes: ["__xsEntry"],
             returnArraySizeDependencies: () => ({
                 numDimDisplacement: {
                     dependencyType: "stateVariable",

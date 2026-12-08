@@ -732,6 +732,23 @@ describe("Functions, lists and their leftovers @group4", async () => {
         );
 
         it(
+            "`$v.xs` adds no numbered names of its own: an entry is `$v.xs[1]` (NAME-2, DIAG-1)",
+            { tags: principle("NAME-2", "DIAG-1") },
+            async () => {
+                const { text, codes } = await load(`
+    <vector name="v" displacement="(3,4)"/>
+    <p name="p1">$v.xsEntry1</p>
+    <p name="p3">$v.xs[1]</p>
+    `);
+                // the entries' internal names (`__xsEntry`) are not
+                // numbered names for authors, as `$v.x1` and `$P.x1` are
+                expect(await text("p1")).eq("＿");
+                expect(await text("p3")).eq("3");
+                expect(codes()).toEqual(["doenet-w0104"]);
+            },
+        );
+
+        it(
             "`$v.xs` is a list of maths: `$$f($v.xs)` gives a function its entries, a mathList extends it, and `$v.xs[2]` is one (VAL-1, COLL-2)",
             { tags: principle("VAL-1", "COLL-2") },
             async () => {
