@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
 import {
@@ -18,6 +19,9 @@ import {
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
+
+/** A `<collect>` with no `componentType` says it collects nothing. */
+const DIAG1 = { tags: principle("DIAG-1") };
 
 /**
  * Replacement `replacementNum` of the composite `compositeIdx`, or that entry
@@ -3421,7 +3425,7 @@ describe("Collect tag tests @group4", async () => {
         ).eq("applebananacherry");
     });
 
-    it("collect warnings", async () => {
+    it("collect warnings", DIAG1, async () => {
         let { core } = await createTestCore({
             doenetML: `
     <graph name="g"><shortDescription>A graph with warnings</shortDescription></graph>
@@ -3432,32 +3436,40 @@ describe("Collect tag tests @group4", async () => {
 
         let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(3);
+        // the first `<collect>` has no `componentType` either: its own
+        // warning, at it (`doenet-w0252`)
+        const noType = diagnosticsByType.warnings.filter(
+            (w) => w.code === "doenet-w0252",
+        );
+        expect(noType.map((w) => w.position?.start.line)).eqls([3]);
+        const warnings = diagnosticsByType.warnings.filter(
+            (w) => w.code !== "doenet-w0252",
+        );
 
-        expect(diagnosticsByType.warnings[0].message).contain(
+        expect(diagnosticsByType.errors.length).eq(0);
+        expect(warnings.length).eq(3);
+
+        expect(warnings[0].message).contain(
             "No referent found for reference: `$nothing`",
         );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(20);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(28);
+        expect(warnings[0].position.start.line).eq(3);
+        expect(warnings[0].position.start.column).eq(20);
+        expect(warnings[0].position.end.line).eq(3);
+        expect(warnings[0].position.end.column).eq(28);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "No source found for collect",
-        );
-        expect(diagnosticsByType.warnings[1].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[1].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(32);
+        expect(warnings[1].message).contain("No source found for collect");
+        expect(warnings[1].position.start.line).eq(3);
+        expect(warnings[1].position.start.column).eq(5);
+        expect(warnings[1].position.end.line).eq(3);
+        expect(warnings[1].position.end.column).eq(32);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
+        expect(warnings[2].message).contain(
             "Cannot collect components of type `<abc>` as it is an invalid component type",
         );
-        expect(diagnosticsByType.warnings[2].position.start.line).eq(4);
-        expect(diagnosticsByType.warnings[2].position.start.column).eq(24);
-        expect(diagnosticsByType.warnings[2].position.end.line).eq(4);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(43);
+        expect(warnings[2].position.start.line).eq(4);
+        expect(warnings[2].position.start.column).eq(24);
+        expect(warnings[2].position.end.line).eq(4);
+        expect(warnings[2].position.end.column).eq(43);
     });
 
     it("allChildrenOrdered consistent with dynamic collect and adapters", async () => {

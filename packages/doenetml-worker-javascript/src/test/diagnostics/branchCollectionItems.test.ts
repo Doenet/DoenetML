@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
+
+/** One cause, one diagnostic: a `<collect>` with no `componentType`. */
+const DIAG4 = { tags: principle("DIAG-4") };
 
 /**
  * A name the branches of a `<conditionalContent>` or a one-pick `<select>`
@@ -67,72 +71,93 @@ function cc(first: string, second: string) {
 }
 
 describe("an item type that can't be read at load is a warning", () => {
-    it("a collect with no componentType beside a list of maths", async () => {
+    it(
+        "a collect with no componentType beside a list of maths",
+        DIAG4,
+        async () => {
+            await expectBoth(
+                group +
+                    cc(
+                        `<collect name="x" from="$g"/>`,
+                        `<mathList name="x">1 2</mathList>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+                ["p"],
+                // a `<collect>` with no `componentType` collects nothing, its
+                // own warning, which the branch check defers to (DIAG-4)
+                {
+                    texts: { p: "" },
+                    diagnostics: ["warning doenet-w0252"],
+                },
+            );
+        },
+    );
+
+    it("two collects with no componentType", DIAG4, async () => {
         await expectBoth(
             group +
                 cc(
                     `<collect name="x" from="$g"/>`,
-                    `<mathList name="x">1 2</mathList>`,
-                ) +
-                `<p name="p">$cc.x</p>`,
-            ["p"],
-            // a `<collect>` with no `componentType` collects nothing
-            {
-                texts: { p: "" },
-                diagnostics: ["warning doenet-w0224"],
-            },
-        );
-    });
-
-    it("two collects with no componentType", async () => {
-        await expectBoth(
-            group +
-                cc(
-                    `<collect name="x" from="$g"/>`,
                     `<collect name="x" from="$g"/>`,
                 ) +
                 `<p name="p">$cc.x</p>`,
             ["p"],
-            // a `<collect>` with no `componentType` collects nothing
+            // a `<collect>` with no `componentType` collects nothing: a
+            // warning at each (DIAG-4)
             {
                 texts: { p: "" },
-                diagnostics: ["warning doenet-w0224"],
+                diagnostics: ["warning doenet-w0252", "warning doenet-w0252"],
             },
         );
     });
 
-    it("a collect beside a math is still an error: one is no collection", async () => {
-        await expectBoth(
-            group +
-                cc(`<collect name="x" from="$g"/>`, `<math name="x">1</math>`) +
-                `<p name="p">$cc.x</p>`,
-            ["p"],
-            {
-                texts: { p: "" },
-                diagnostics: ["error doenet-e0094"],
-            },
-        );
-    });
+    it(
+        "a collect beside a math is still an error: one is no collection",
+        DIAG4,
+        async () => {
+            await expectBoth(
+                group +
+                    cc(
+                        `<collect name="x" from="$g"/>`,
+                        `<math name="x">1</math>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+                ["p"],
+                // (and the collect's own warning, a cause of its own)
+                {
+                    texts: { p: "" },
+                    diagnostics: ["error doenet-e0094", "warning doenet-w0252"],
+                },
+            );
+        },
+    );
 
-    it("one in a nested case does not hide items of another type", async () => {
-        // the nested `<conditionalContent>` holds repeats of an unreadable
-        // type and of maths; the maths still differ from the texts
-        const unreadable = `<repeat name="x" for="$q" valueName="v">$v</repeat>`;
-        const maths = `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`;
-        await expectBoth(
-            group +
-                `<collect name="q" from="$g"/>` +
-                cc(
-                    `<conditionalContent><case condition="true">${unreadable}</case><else>${maths}</else></conditionalContent>`,
-                    `<textList name="x">a</textList>`,
-                ) +
-                `<p name="p">$cc.x</p>`,
-            ["p"],
-            { texts: { p: "" }, diagnostics: ["error doenet-e0094"] },
-        );
-    });
+    it(
+        "one in a nested case does not hide items of another type",
+        DIAG4,
+        async () => {
+            // the nested `<conditionalContent>` holds repeats of an unreadable
+            // type and of maths; the maths still differ from the texts
+            const unreadable = `<repeat name="x" for="$q" valueName="v">$v</repeat>`;
+            const maths = `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`;
+            await expectBoth(
+                group +
+                    `<collect name="q" from="$g"/>` +
+                    cc(
+                        `<conditionalContent><case condition="true">${unreadable}</case><else>${maths}</else></conditionalContent>`,
+                        `<textList name="x">a</textList>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+                ["p"],
+                {
+                    texts: { p: "" },
+                    diagnostics: ["error doenet-e0094", "warning doenet-w0252"],
+                },
+            );
+        },
+    );
 
-    it("one two cases deep is still a warning", async () => {
+    it("one two cases deep is still a warning", DIAG4, async () => {
         const inner = (a: string, b: string) =>
             `<conditionalContent><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
         await expectBoth(
@@ -149,11 +174,12 @@ describe("an item type that can't be read at load is a warning", () => {
                 ) +
                 `<p name="p">$cc.x</p>`,
             ["p"],
-            { texts: { p: "" }, diagnostics: ["warning doenet-w0224"] },
+            // the collect's own warning (DIAG-4)
+            { texts: { p: "" }, diagnostics: ["warning doenet-w0252"] },
         );
     });
 
-    it("a property of the collection itself says nothing", async () => {
+    it("a property of the collection itself says nothing", DIAG4, async () => {
         await expectBoth(
             group +
                 cc(
@@ -162,10 +188,22 @@ describe("an item type that can't be read at load is a warning", () => {
                 ) +
                 `<p name="p">$cc.x.numItems</p>`,
             ["p"],
-            { texts: { p: "0" }, diagnostics: [] },
+            // but for the collect's own warning
+            { texts: { p: "0" }, diagnostics: ["warning doenet-w0252"] },
         );
     });
 });
+
+/**
+ * The `doenet-w0224` and `doenet-w0252` warnings `doenetML` gives, as code
+ * and message.
+ */
+async function collectMessages(doenetML: string) {
+    const { core } = await createTestCore({ doenetML });
+    return core.core.diagnostics
+        .filter((d: any) => ["doenet-w0224", "doenet-w0252"].includes(d.code))
+        .map((d: any) => `${d.code}: ${d.message}`);
+}
 
 /** The messages of the `doenet-w0224` warnings `doenetML` gives. */
 async function unreadableMessages(doenetML: string) {
@@ -182,44 +220,58 @@ describe("what the warning suggests makes the items readable", () => {
     const repeatOfValue = (type = "") =>
         `<repeat name="x" for="$q" valueName="v"${type}>$v</repeat>`;
 
-    it("a repeat's written type types its value, which clears it", async () => {
-        await expectBoth(
-            group +
-                collect +
-                cc(
-                    repeatOfValue(` type="math"`),
-                    `<mathList name="x">1 2</mathList>`,
-                ) +
-                `<p name="p">$cc.x</p>`,
-            ["p"],
-            // a `<collect>` with no `componentType` collects nothing
-            { texts: { p: "" }, diagnostics: [] },
-        );
-    });
+    it(
+        "a repeat's written type types its value, which clears it",
+        DIAG4,
+        async () => {
+            await expectBoth(
+                group +
+                    collect +
+                    cc(
+                        repeatOfValue(` type="math"`),
+                        `<mathList name="x">1 2</mathList>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+                ["p"],
+                // a `<collect>` with no `componentType` collects nothing (its
+                // own warning)
+                { texts: { p: "" }, diagnostics: ["warning doenet-w0252"] },
+            );
+        },
+    );
 
-    it("a repeat's written type that differs from another branch is an error", async () => {
-        await expectBoth(
-            group +
-                collect +
-                cc(
-                    repeatOfValue(` type="math"`),
-                    `<textList name="x">a b</textList>`,
-                ) +
-                `<p name="p">$cc.x</p>`,
-            ["p"],
-            { texts: { p: "" }, diagnostics: ["error doenet-e0094"] },
-        );
-    });
+    it(
+        "a repeat's written type that differs from another branch is an error",
+        DIAG4,
+        async () => {
+            await expectBoth(
+                group +
+                    collect +
+                    cc(
+                        repeatOfValue(` type="math"`),
+                        `<textList name="x">a b</textList>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+                ["p"],
+                {
+                    texts: { p: "" },
+                    diagnostics: ["error doenet-e0094", "warning doenet-w0252"],
+                },
+            );
+        },
+    );
 
-    it("without a type it warns, suggesting the type", async () => {
+    it("without a type it warns, suggesting the type", DIAG4, async () => {
         const doenetML =
             group +
             collect +
             cc(repeatOfValue(), `<textList name="x">a b</textList>`) +
             `<p name="p">$cc.x</p>`;
+        // (the repeat's value can be typed at the repeat, so this
+        // `w0224` stays beside the collect's own `w0252`)
         await expectBoth(doenetML, ["p"], {
             texts: { p: "" },
-            diagnostics: ["warning doenet-w0224"],
+            diagnostics: ["warning doenet-w0224", "warning doenet-w0252"],
         });
         const [message] = await unreadableMessages(doenetML);
         expect(message).toContain("Write `type` on the `<repeat>`");
@@ -342,8 +394,8 @@ describe("a bare reference to a collection in a branch", () => {
         );
     });
 
-    it("of a collect with no componentType, suggests it", async () => {
-        const [message] = await unreadableMessages(
+    it("of a collect with no componentType, suggests it", DIAG4, async () => {
+        const messages = await collectMessages(
             group +
                 `<collect name="q" from="$g"/>` +
                 cc(
@@ -352,7 +404,10 @@ describe("a bare reference to a collection in a branch", () => {
                 ) +
                 `<p name="p">$cc.x</p>`,
         );
-        expect(message).toContain("Write `componentType` on the `<collect>`");
+        // at the collect, not again at the reference (DIAG-4)
+        expect(messages).toEqual([
+            'doenet-w0252: This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.',
+        ]);
     });
 
     it("of a wrapper stands for what the wrapper stands for", async () => {
@@ -387,18 +442,25 @@ describe("a bare reference to a collection in a branch", () => {
         }
     });
 
-    it("of a wrapper of a collect with no componentType, suggests it", async () => {
-        const [message] = await unreadableMessages(
-            group +
-                `<collect name="q" from="$g"/><group name="gq">$q</group>` +
-                cc(
-                    `<group name="x">$gq</group>`,
-                    `<mathList name="x">1 2</mathList>`,
-                ) +
-                `<p name="p">$cc.x</p>`,
-        );
-        expect(message).toContain("Write `componentType` on the `<collect>`");
-    });
+    it(
+        "of a wrapper of a collect with no componentType, suggests it",
+        DIAG4,
+        async () => {
+            const messages = await collectMessages(
+                group +
+                    `<collect name="q" from="$g"/><group name="gq">$q</group>` +
+                    cc(
+                        `<group name="x">$gq</group>`,
+                        `<mathList name="x">1 2</mathList>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+            );
+            // at the collect, not again at the reference (DIAG-4)
+            expect(messages).toEqual([
+                'doenet-w0252: This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.',
+            ]);
+        },
+    );
 
     it("of a group of one math is that math", async () => {
         await expectBoth(

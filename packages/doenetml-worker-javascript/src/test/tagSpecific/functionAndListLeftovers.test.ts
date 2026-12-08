@@ -501,4 +501,86 @@ describe("Functions, lists and their leftovers @group4", async () => {
             expect(codes()).toEqual(["doenet-e0004"]);
         },
     );
+
+    it(
+        "a derivative whose variables drop some of its function's says so where it is written (DIAG-1, DIAG-2, DIAG-4)",
+        { tags: principle("DIAG-1", "DIAG-2", "DIAG-4") },
+        async () => {
+            const { sv, text, diagnostics } = await load(`
+    <function name="f" variables="a b">a^2 b</function>
+    <derivative name="d" variable="a">$f</derivative>
+    <math name="v">$$d(1,2)</math>
+    <p name="p">$d</p>
+    `);
+            // `variable` replaces the function's variables (kept, as
+            // `functionoperators.test.ts` pins), so `d` takes one input
+            expect((await sv("d")).numInputs).eq(1);
+            expect(await text("v")).eq("＿");
+            // once at the derivative, not again at its copies; the call is
+            // a cause of its own (`w0249`)
+            expect(diagnostics("doenet-w0251")).toEqual([
+                'warning: `variable="a"` makes this derivative a function of `a` alone, dropping `b`. To differentiate with respect to `a` and keep `b`, write `derivVariable="a"` instead.',
+            ]);
+            expect(diagnostics("doenet-w0249")).toHaveLength(1);
+        },
+    );
+
+    it(
+        "a derivative's variables give no warning for a formula, a renaming or a reordering, and an info from a value (DIAG-1, DIAG-2)",
+        { tags: principle("DIAG-1", "DIAG-2") },
+        async () => {
+            const { diagnostics } = await load(`
+    <function name="f" variables="x y z">x y z</function>
+    <function name="g">sin(x)</function>
+    <derivative name="formula" variables="t">x cos(t)</derivative>
+    <derivative name="renamed" variables="q">$g</derivative>
+    <derivative name="reordered" variables="z y x">$f</derivative>
+    <derivative name="more" variables="x y z w">$f</derivative>
+    <derivative name="dv" derivVariable="x">$f</derivative>
+    <derivative name="dropped" derivVariables="x y" variables="z">$f</derivative>
+    <mathInput name="mi" prefill="x"/>
+    <derivative name="fromInput" variable="$mi">$f</derivative>
+    `);
+            expect(diagnostics("doenet-w0251")).toEqual([
+                'warning: `variables="z"` makes this derivative a function of `z` alone, dropping `x` and `y`. To keep `x` and `y`, leave out `variables`.',
+                'info: `variable="$mi"` makes this derivative a function of `x` alone, dropping `y` and `z`. To differentiate with respect to `x` and keep `y` and `z`, write `derivVariable="x"` instead.',
+            ]);
+        },
+    );
+
+    it(
+        "a collect with no componentType says so at the collect, and nothing below defers to it (DIAG-1, DIAG-4)",
+        { tags: principle("DIAG-1", "DIAG-4") },
+        async () => {
+            const { text, diagnostics, codes } = await load(`
+    <group name="g"><math>1</math><math>2</math></group>
+    <collect name="c" from="$g"/>
+    <p name="p">$c</p>
+    <list name="l">$c</list>
+    <booleanInput name="b"/>
+    <conditionalContent name="cc">
+      <case condition="$b"><collect name="x" from="$g"/></case>
+      <else><mathList name="x">1</mathList></else>
+    </conditionalContent>
+    <p name="q">$cc.x</p>
+    <answer><mathInput/><award>$c</award></answer>
+    <section name="s"><p>a</p><text>b</text></section>
+    <collect name="c2" from="$s"/>
+    <collect name="c3" componentType="point" from="$s"/>
+    <collect name="c4" extend="$c"/>
+    `);
+            expect(await text("p")).eq("");
+            // the tag of what `from` holds, else an example (`point`)
+            expect(diagnostics("doenet-w0252")).toEqual([
+                'warning: This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.',
+                'warning: This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.',
+                'warning: This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="point"`.',
+            ]);
+            // not `w0213` (the list), `w0224` (the case), `w0221` (the
+            // answer)
+            expect(codes().filter((code) => code !== "doenet-w0252")).toEqual(
+                [],
+            );
+        },
+    );
 });

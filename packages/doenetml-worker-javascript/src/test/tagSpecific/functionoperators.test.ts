@@ -3,6 +3,7 @@ import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { componentOrListEntry } from "../utils/list-entries";
 import { movePoint, updateMathInputValue } from "../utils/actions";
 import me from "math-expressions";
+import { principle } from "../principles/principle";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import type { mod as ModType, round as RoundType } from "mathjs";
 const { mod, round } = me.math as { mod: ModType; round: RoundType };
@@ -12,6 +13,10 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Function Operator tag tests @group1", async () => {
+    // `variables` on a derivative replaces its function's variables, with
+    // a warning where it drops some (DIAG-1)
+    const DIAG1 = { tags: principle("DIAG-1") };
+
     async function test_function_operator({
         symbolic,
         f1Markup,
@@ -795,7 +800,7 @@ describe("Function Operator tag tests @group1", async () => {
         ).be.true;
     });
 
-    it("specifying derivative variables of a function", async () => {
+    it("specifying derivative variables of a function", DIAG1, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p><function name="f1" numInputs="3">sin(x+y^2)z</function>
@@ -1311,6 +1316,41 @@ describe("Function Operator tag tests @group1", async () => {
             ["_", "x", 2],
             ["_", "x", 3],
         ]);
+
+        // each `variables` (or `variable`) leaving out some of its
+        // function's variables is a warning at the derivative (DIAG-1),
+        // also with `derivVariables` written (d18, d28, d38); renaming or
+        // reordering them (d44) is not
+        const keep = (dropped: string, first: string) =>
+            `To differentiate with respect to \`${first}\` and keep ${dropped}, write \`derivVariable="${first}"\` instead.`;
+        const leaveOut = (dropped: string) =>
+            `To keep ${dropped}, leave out \`variables\`.`;
+        const message = (attribute: string, kept: string, dropped: string) =>
+            `\`${attribute}\` makes this derivative a function of \`${kept}\` alone, dropping ${dropped}.`;
+        expect(
+            core
+                .core!.diagnostics.filter(
+                    (d: any) => d.type !== "accessibility",
+                )
+                .map((d: any) => `${d.type}: ${d.message}`)
+                .sort(),
+        ).toEqual(
+            [
+                // d12
+                `${message('variable="z"', "z", "`x` and `y`")} ${keep("`x` and `y`", "z")}`,
+                // d18
+                `${message('variables="z"', "z", "`x` and `y`")} ${leaveOut("`x` and `y`")}`,
+                // d22
+                `${message('variables="x"', "x", "`z` and `y`")} ${keep("`z` and `y`", "x")}`,
+                // d28
+                `${message('variables="z"', "z", "`y` and `x`")} ${leaveOut("`y` and `x`")}`,
+                // d32 and d38: `z` is not a variable of `f3`
+                `${message('variables="z"', "z", "`x` and `y`")} ${leaveOut("`x` and `y`")}`,
+                `${message('variables="z"', "z", "`x` and `y`")} ${leaveOut("`x` and `y`")}`,
+            ]
+                .map((m) => `warning: ${m}`)
+                .sort(),
+        );
     });
 
     it("specifying derivative variables of an expression", async () => {

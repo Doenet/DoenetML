@@ -860,8 +860,8 @@ describe("Warning Tests @group4", async () => {
             doenetML: `
 
 
-    <collect from />
-    <collect from="$__s" />
+    <collect componentType="math" from />
+    <collect componentType="math" from="$__s" />
 
 
     `,
@@ -877,9 +877,9 @@ describe("Warning Tests @group4", async () => {
             "No referent found for reference: `$__s`",
         );
         expect(diagnosticsByType.warnings[0].position.start.line).eq(5);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(20);
+        expect(diagnosticsByType.warnings[0].position.start.column).eq(41);
         expect(diagnosticsByType.warnings[0].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(24);
+        expect(diagnosticsByType.warnings[0].position.end.column).eq(45);
 
         expect(diagnosticsByType.warnings[1].message).contain(
             "No source found for collect",
@@ -887,7 +887,7 @@ describe("Warning Tests @group4", async () => {
         expect(diagnosticsByType.warnings[1].position.start.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[1].position.end.line).eq(4);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(21);
+        expect(diagnosticsByType.warnings[1].position.end.column).eq(42);
 
         expect(diagnosticsByType.warnings[2].message).contain(
             "No source found for collect",
@@ -895,7 +895,7 @@ describe("Warning Tests @group4", async () => {
         expect(diagnosticsByType.warnings[2].position.start.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(28);
+        expect(diagnosticsByType.warnings[2].position.end.column).eq(49);
     });
 
     it("Evaluate function with invalid domain", async () => {

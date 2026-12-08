@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { submitAnswer, updateMathInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
+
+/** One cause, one diagnostic: a `<collect>` with no `componentType`. */
+const DIAG4 = { tags: principle("DIAG-4") };
 
 /**
  * An award holding a list (D81 item 4, #2710). Whether an answer compares a
@@ -648,8 +652,11 @@ describe("List awards @group2", async () => {
         expect(codes()).eqls(["doenet-w0205", "doenet-w0205"]);
     });
 
-    it("doenet-w0221 for a list written to hold maths, or whose entries aren't known", async () => {
-        const { codes } = await load(`
+    it(
+        "doenet-w0221 for a list written to hold maths, or whose entries aren't known (DIAG-4)",
+        DIAG4,
+        async () => {
+            const { codes } = await load(`
     <group name="g"><math>1</math><math>2</math></group>
     <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select>
     <answer><mathInput/><award><collect from="$g" componentType="math"/></award></answer>
@@ -662,6 +669,13 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award><select><option><mathList>1 2</mathList></option></select></award></answer>
     <answer><mathInput/><award><group><select><option><mathList>1 2</mathList></option></select></group></award></answer>
     `);
-        expect(codes()).eqls(Array(9).fill("doenet-w0221"));
-    });
+            // a `<collect>` with no `componentType` collects nothing: its own
+            // warning, `w0252`, and no `w0221` beside it (DIAG-4)
+            expect(codes()).eqls([
+                "doenet-w0252",
+                "doenet-w0252",
+                ...Array(7).fill("doenet-w0221"),
+            ]);
+        },
+    );
 });

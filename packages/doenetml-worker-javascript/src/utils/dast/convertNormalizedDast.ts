@@ -1,3 +1,4 @@
+import { checkCollectComponentTypesAtLoad } from "./collectComponentTypeAtLoad";
 import {
     FlatElement,
     FlatFragment,
@@ -997,6 +998,15 @@ export async function normalizedDastToSerializedComponents(
     convertListInputsAtLoad({
         serializedComponents: expandedRoot,
     });
+
+    // A `<collect>` with no `componentType` collects nothing: a warning at
+    // it, which the checks of what it holds below defer to (DIAG-4).
+    diagnostics.push(
+        ...checkCollectComponentTypesAtLoad({
+            serializedComponents: expandedRoot,
+            componentInfoObjects,
+        }),
+    );
 
     // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
     // it is made the typed list of that type, before anything reads it: the

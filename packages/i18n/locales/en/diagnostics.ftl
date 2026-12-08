@@ -392,6 +392,27 @@ function-argument-count =
         }
     }
 
+# `variables` (or `variable`) on a `<derivative>` of a function sets the
+# derivative's variables, replacing the function's. $attribute is it as
+# written (`variable="a"`), $kept the variables it names and $dropped the
+# function's variables it leaves out, each a list of names. $suggest is
+# `derivVariable`, suggesting `derivVariable="{ $first }"`, $first the first
+# variable written, or `leaveOut`, suggesting leaving out $name, the
+# attribute's name. Attribute names and values are DoenetML, which stays in
+# English.
+derivative-variables-drop-inputs =
+    `{ $attribute }` makes this derivative a function of { $kept } alone, dropping { $dropped }. { $suggest ->
+        [derivVariable] To differentiate with respect to `{ $first }` and keep { $dropped }, write `derivVariable="{ $first }"` instead.
+       *[leaveOut] To keep { $dropped }, leave out `{ $name }`.
+    }
+
+# A `<collect>` with no `componentType` collects nothing. $suggestion is a
+# tag to collect: the one the components it collects from are, when the
+# document says, else an example. `componentType` and the tag are DoenetML,
+# which stays in English.
+collect-component-type-missing =
+    This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="{ $suggestion }"`.
+
 # $type is what was being read off the point. It selects the wording rather
 # than being substituted into it: "maximum", "slope" and the rest are English
 # nouns, and a noun handed over as an argument would never reach a translator.
