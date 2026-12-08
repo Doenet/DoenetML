@@ -14,6 +14,24 @@ type NumericalFunction = (...args: any[]) => number;
 type SymbolicFunction = (...args: any[]) => any;
 type VariableFunction = (...args: any[]) => any;
 
+/**
+ * The numerical function of `input`, one input of an `<evaluate>` that a
+ * function reevaluates at each sample (`$$f2(x, y)` in a `<function>`), for
+ * the numeric route: numbers in, a number out.
+ *
+ * An input with no number, such as a tuple (`$$f2((x, y))`, one argument,
+ * D81 item 5), can't be compiled. It gives `NaN` at every sample, as the
+ * function has no value there, rather than throwing while the document
+ * loads (DIAG-5).
+ */
+export function numericInputFunction(input: any): (args: any) => any {
+    try {
+        return input.subscripts_to_strings().f();
+    } catch (e) {
+        return () => NaN;
+    }
+}
+
 export function createFunctionFromDefinition(
     fDefinition: any,
 ): NumericalFunction | SymbolicFunction {
@@ -34,9 +52,7 @@ export function createFunctionFromDefinition(
             // numbers in, number out — so they serve as both routes here.
             const inputFs = fDefinition.evaluateChildrenToReevaluate[
                 code
-            ].inputMaths.map((x: any) =>
-                me.fromAst(x).subscripts_to_strings().f(),
-            );
+            ].inputMaths.map((x: any) => numericInputFunction(me.fromAst(x)));
             evaluateChildrenToReevaluate[code] = {
                 fReevaluate: createFunctionFromDefinition(
                     fDefinition.evaluateChildrenToReevaluate[code]
@@ -659,6 +675,8 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
     domain = null,
     component = 0,
     numOutputs = 1,
+    numOutputsWritten = false,
+    whole = false,
 }: {
     formulaExpressionWithCodes: any;
     evaluateChildrenToReevaluate: any;
@@ -669,6 +687,10 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
     domain?: any[] | null;
     component?: number;
     numOutputs?: number;
+    /** whether `numOutputs` is written (`numOutputs="1"`), not the default */
+    numOutputsWritten?: boolean;
+    /** the formula's whole value, every output, as the wrapper below reads it */
+    whole?: boolean;
 }): SymbolicFunction {
     component = Number(component);
 
@@ -683,17 +705,22 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
         } catch (e) {
             return () => me.fromAst("\uff3f");
         }
-    } else if (numOutputs > 1) {
-        // Several outputs from a formula that isn't a tuple: an `<evaluate>`
-        // in it gives a tuple (`<function>$$f(x)</function>` of a vector-valued
-        // `f`), and `numOutputs` counts the entries of its value. The output
+    } else if (
+        !whole &&
+        (numOutputs > 1 || (numOutputs === 1 && numOutputsWritten))
+    ) {
+        // A formula that isn't a tuple can still give one: an `<evaluate>`
+        // in it (`<function>$$f(x)</function>` of a vector-valued `f`), and
+        // `numOutputs` counts the entries of its value. The output
         // `component` is that entry of the formula's value, so the formula is
         // evaluated whole and the entry taken from what it gives. As for a
         // formula without an `<evaluate>` (`returnSymbolicFunctionFromFormula`),
-        // a tuple without that entry gives a blank there, and a value that
+        // a tuple without that entry gives a blank there, a value that
         // isn't a tuple is the first output (a `numOutputs` written larger
-        // than the formula gives).
-        const whole = returnSymbolicFunctionFromReevaluatedFormula({
+        // than the formula gives), and with one output written
+        // (`numOutputs="1"`) it is the tuple's first entry, as for
+        // `<function numOutputs="1">(2x, 2)</function>` (#2794).
+        const wholeValue = returnSymbolicFunctionFromReevaluatedFormula({
             formulaExpressionWithCodes,
             evaluateChildrenToReevaluate,
             simplify,
@@ -701,9 +728,21 @@ export function returnSymbolicFunctionFromReevaluatedFormula({
             numInputs,
             variables,
             domain,
+            whole: true,
         });
+        if (numOutputs === 1) {
+            // one output written: the tuple's first entry; a value that
+            // isn't a tuple is itself
+            return function (...args: any[]): any {
+                const value = wholeValue(...args);
+                const tree = value.tree;
+                return Array.isArray(tree) && vectorOperators.includes(tree[0])
+                    ? me.fromAst(tree[1])
+                    : value;
+            };
+        }
         return function (...args: any[]): any {
-            const value = whole(...args);
+            const value = wholeValue(...args);
             const tree = value.tree;
             if (Array.isArray(tree) && vectorOperators.includes(tree[0])) {
                 return component + 1 < tree.length

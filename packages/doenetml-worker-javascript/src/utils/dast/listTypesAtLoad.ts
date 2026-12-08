@@ -654,9 +654,16 @@ export function decideListTypesAtLoad({
         const found = components.map((component) =>
             reader.itemsOf(component, seen),
         );
+        const unknown = found.some(({ unknown }) => unknown);
         return {
             items: found.flatMap(({ items }) => items),
-            unknown: found.some(({ unknown }) => unknown),
+            unknown,
+            // only what a `<collect>` with no `componentType` holds,
+            // reported at it (`doenet-w0252`)
+            ...(unknown &&
+                found.every(
+                    ({ unknown, uncollected }) => !unknown || uncollected,
+                ) && { uncollected: true }),
         };
     }
 
@@ -1455,7 +1462,8 @@ export function decideListTypesAtLoad({
                 // text alone is math, and so is a list whose items the load
                 // can't read, which it warns of. Not of an item that is its
                 // own diagnostic: an `_error` (or a wrapper or list holding
-                // one, `error`), a reference to a property
+                // one, `error`), a `<collect>` with no `componentType`
+                // (`uncollected`, `doenet-w0252`), a reference to a property
                 // that doesn't exist (`doenet-w0104`), or a name in
                 // branches that declare it with different tags
                 // (`doenet-e0094`, after the sugar). Nor of an item of a
@@ -1466,11 +1474,20 @@ export function decideListTypesAtLoad({
                 // (a function call, `$$f(2)`, is an `<evaluate>`, whose
                 // value is a math, so is known)
                 const unread = childItems.find(
-                    ({ child, items, unknown, ownError, error, waitsFor }) =>
+                    ({
+                        child,
+                        items,
+                        unknown,
+                        ownError,
+                        error,
+                        uncollected,
+                        waitsFor,
+                    }) =>
                         child.componentType !== "_error" &&
                         child.componentType !== "evaluate" &&
                         !ownError &&
                         !error &&
+                        !uncollected &&
                         waitsFor === undefined &&
                         !namesNoProperty(child) &&
                         !readsRepeatValueInError(child) &&

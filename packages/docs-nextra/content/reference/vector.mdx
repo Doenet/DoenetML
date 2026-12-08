@@ -130,14 +130,20 @@ axis when dragged.
   <vector name="v" xs="3 4" tail="(1,1)"/>
 </graph>
 
+<p><c>xs</c> = $v.xs</p>
 <p><c>v[1]</c> = $v[1]</p>  
 <p><c>v[2]</c> = $v[2]</p>   
 ```
 
 
 
-The `xs` attribute allows the vector to be specified by its displacements in list format. To 
-access or render the list information, use index notation.
+The `xs` attribute allows the vector to be specified by its displacements in list format.
+
+The `xs` property reads them back: `$v.xs` is the displacement's components as a list,
+as the attribute gives them (not the head's coordinates, which are `$v.head`). Its items
+are `$v.x`, `$v.y` and `$v.z`, or `$v.xs[1]`, `$v.xs[2]`, and so on, and it gives a
+function its components as separate arguments: `$$f($v.xs)`. Changing it, as with an
+`<updateValue>{:dn}` or a `<mathInput>{:dn}`, changes the displacement.
 
 Like `displacement`, `xs` gives the whole displacement, so the vector's content
 isn't used where `xs` is written, and gives a warning.
@@ -316,6 +322,25 @@ The uses of the following standard graphical attributes are illustrated: `hide`,
 
 
 ## Property Examples
+
+### Property Example: xs
+
+
+```doenet-example
+<vector name="v1" head="(5,7)" tail="(1,2)"/>
+<p><c>xs</c> = $v1.xs</p>
+<p><c>xs[2]</c> = $v1.xs[2]</p>
+```
+
+
+
+The `xs` property is the displacement's components as a list, as the `xs` attribute
+gives them: here `4, 5`, the head minus the tail, not the head's coordinates. A function of
+as many variables takes them as its arguments, as in `$$f($v1.xs)`.
+
+
+
+---
 
 ### Property Example: numDimensions
 
