@@ -75,10 +75,13 @@ fn a_text_of_text_and_references_joins_them() {
     assert_eq!(text(&doc, "t"), "Hello you, 3 is x + 1 or true.");
 }
 
-/// An element among a `<text>`'s children stays refused.
+/// An element among a `<text>`'s children is built and joined (ADR 0053,
+/// amended); one that shows in no text a join makes is refused.
 #[test]
-fn a_text_holding_an_element_is_refused() {
+fn a_text_holding_an_element_joins_it() {
     let doc = load(r#"<text name="t">a <number>1</number></text>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "a 1");
+    let doc = load(r#"<text name="t">a <asList>x</asList></text>"#).unwrap();
     assert!(
         doc.diagnostics()
             .iter()

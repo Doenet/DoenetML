@@ -1117,8 +1117,11 @@ export const CONTRACTS: Record<string, Contract> = {
     document: {},
     p: {},
     title: {},
+    // An element inside a text is a component of it, read by its value
+    // alone (ADR 0053): the text draws no children.
     text: {
         props: (r, c) => ({ value: r.text(c, "value") }),
+        noChildren: true,
     },
     number: {
         props: (r, c) => ({ text: r.numberText(c) }),

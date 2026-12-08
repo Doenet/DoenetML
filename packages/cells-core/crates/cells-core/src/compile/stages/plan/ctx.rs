@@ -159,7 +159,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// text piece as written, a reference read through `show` (the source
     /// of its text: as `Join` writes it for an `<updateValue type="text">`,
     /// by what its referent is for a `<text>`), in hidden ports of
-    /// `wiring`. None when an element is among them.
+    /// `wiring`. An element among them is the element child built for it
+    /// as it shows in text ([`elem_shown`](Self::elem_shown)); None when
+    /// none was built for it (an attribute's) or it shows in no text.
     pub(crate) fn content_joined(
         &mut self,
         v: &ValueChildren,
@@ -178,24 +180,123 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?;
                     show(self, wiring, p)
                 }
-                NodeKind::Element => return Ok(None),
+                // An element the type builds (a `<text>`'s, ADR 0053):
+                // as it shows in text.
+                NodeKind::Element => match self.built_child(n) {
+                    Some(k) => match self.elem_shown(k, wiring, &show)? {
+                        Some(source) => source,
+                        None => return Ok(None),
+                    },
+                    None => return Ok(None),
+                },
                 NodeKind::Other => continue,
             };
             parts.push(wiring.hidden(source));
         }
+        Ok(self.joined_parts(parts))
+    }
+
+    /// `parts`, hidden ports, joined with no separator; the empty text
+    /// for none, None for more than a join takes.
+    fn joined_parts(&mut self, parts: Vec<Port>) -> Option<Source> {
         if parts.len() > usize::from(u8::MAX) {
-            return Ok(None);
+            return None;
         }
         if parts.is_empty() {
+            let d = self.p.rd.dast;
             let id = self.p.ar.intern_literal(d, "");
-            return Ok(Some(Source::Leaf(Leaf::GivenText(Some(id)))));
+            return Some(Source::Leaf(Leaf::GivenText(Some(id))));
         }
         let join = SymKind::JoinWith {
             n: byte(parts.len()),
             kinds: 0,
             sep: crate::program::texts::Sep::Empty,
         };
-        Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
+        Some(Source::computed(OpSpec::Sym(join), parts))
+    }
+
+    /// The element child built for node `n` (a `<text>`'s element child,
+    /// [`Flags::joins_elements`](crate::components::Flags::joins_elements)).
+    fn built_child(&self, n: NodeId) -> Option<ElemId> {
+        self.elem().children.iter().find_map(|ch| match *ch {
+            Child::Elem(k) if self.p.rd.own_row(self.t, k).node == n => Some(k),
+            _ => None,
+        })
+    }
+
+    /// Element `k` of the template, under this element, as it shows in
+    /// text (the document's `rendered_text`, ADR 0053), in hidden ports of
+    /// `wiring`: a value through `show` (a number as shown, a math as its
+    /// text), a delimited one (`<q>`, `<lsq/>`) its delimiters around its
+    /// children's text, one that shows its children (`<em>`) their text.
+    /// None for one that shows in no text a join makes (a list of items,
+    /// a separated one, a value with no default prop).
+    fn elem_shown(
+        &mut self,
+        k: ElemId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Result<Option<Source>> {
+        use crate::components::TextKind;
+        let row = self.p.rd.own_row(self.t, k);
+        let ty = row.component_type;
+        let def = ty.def();
+        let (before, after) = match ty.text_kind() {
+            Some(TextKind::Delimited(before, after)) => (before, after),
+            Some(TextKind::Separated(_)) => return Ok(None),
+            None if def.default_prop.is_none() => {
+                if !def.children.built()
+                    || ty.lists_items()
+                    || def.machinery.is_some()
+                    || def.structure_kind.is_some()
+                {
+                    return Ok(None);
+                }
+                ("", "")
+            }
+            Some(_) | None => {
+                let p = self.p.ar.push_ref(RefPlan {
+                    hops: 0,
+                    steps: vec![Step::Elem(k)],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+                    node: NodeId::NONE,
+                });
+                return Ok(Some(show(self, wiring, p)));
+            }
+        };
+        let d = self.p.rd.dast;
+        let scope = self.p.rd.child_scope(self.t, k);
+        let children = row.children.clone();
+        let mut parts = Vec::with_capacity(children.len() + 2);
+        if !before.is_empty() {
+            let id = self.p.ar.intern_literal(d, before);
+            parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
+        }
+        for ch in children {
+            let source = match ch {
+                Child::Text(s) => {
+                    let id = self.p.ar.intern_literal(d, d.strings.get(s));
+                    Source::Leaf(Leaf::GivenText(Some(id)))
+                }
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(self.t)[id.index()].node;
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+                    show(self, wiring, p)
+                }
+                Child::Elem(j) => match self.elem_shown(j, wiring, show)? {
+                    Some(source) => source,
+                    None => return Ok(None),
+                },
+            };
+            parts.push(wiring.hidden(source));
+        }
+        if !after.is_empty() {
+            let id = self.p.ar.intern_literal(d, after);
+            parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
+        }
+        Ok(self.joined_parts(parts))
     }
 
     /// The element's record: every attribute its type declares and its

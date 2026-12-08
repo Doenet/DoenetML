@@ -49,4 +49,31 @@ spec! {
         doenet r#"<text name="t">3</text><number name="n">$t + 1</number>"#;
         expect { "n.value" = 4 }
     }
+
+    // An element among its children is built and joined as it shows in
+    // text (ADR 0053, amended): a value through its text, markup by its
+    // delimiters and children.
+    case "an element inside is built and joined as it shows in text" {
+        doenet r#"<text name="a">Hello</text> <text name="b">there</text>
+                  <text name="t">We <text>could</text> be $b.</text>
+                  <text name="v"><boolean>true</boolean>, <number>5-2</number>, <math>5-2</math></text>
+                  <text name="q"><q>Hello,</q> said the <em>cow</em>. <lsq/>x<rsq/><ndash/></text>"#;
+        expect {
+            "t.value" = "We could be there.", "v.value" = "true, 3, 5 - 2",
+            "q.value" = "\"Hello,\" said the cow. \u{2018}x\u{2019}\u{2013}",
+        }
+    }
+
+    case "an element inside follows its value" {
+        doenet r#"<numberInput name="ni" value="2"><label>n</label></numberInput>
+                  <text name="t">n is <number>$ni</number>, <text>$ni</text></text>"#;
+        expect { "t.value" = "n is 2, 2" }
+        request { "ni.value" = 7 }
+        expect { "t.value" = "n is 7, 7" }
+    }
+
+    case "refused: an element inside that shows in no text" {
+        doenet r#"<text name="t">a <asList>x</asList></text>"#;
+        diagnostics["cells-unsupported"]
+    }
 }
