@@ -131,7 +131,7 @@ function chainOfParts(first, rest) {
  * into a list (`[2].coords[1]` of `$pl[2].coords[1]`). `undefined` when that
  * property has no index.
  *
- * Read as a chain only when the property's value is a math
+ * Read as a chain only when the property's value is a math or a list
  * (`indexAfterPropertyChainOf`); an array property (`$P.xs[1]`) takes the
  * index itself.
  */
@@ -165,15 +165,35 @@ export function indexAfterPropertySplit(unresolvedPath) {
  * The chain a copy reads on one source for the path split by
  * `indexAfterPropertySplit`, given what its prefix alone read (`prefix`, a
  * component object with the state variable it reads), or `undefined`. It is
- * a chain when the property's value is a math, whose entries the index
- * selects (D80, D27 "Values with entries"); a value with no entries is
- * reported where the math reads the index (`doenet-w0100`). An index below
+ * a chain when the property's value is a math or a list, whose entries the
+ * index selects (D80, D27 "Values with entries"): the reference names no
+ * variable for such a property, by its type (`typeHasEntries` in
+ * `listEntryReference.ts`). A value with no entries is reported where the
+ * value made reads the index (`doenet-w0100`). An index below
  * 1, or one that is not a number, was reported where the whole path was read
  * (`doenet-w0104`, `doenet-i0018`), and names nothing.
  */
-export function indexAfterPropertyChainOf({ prefix, split }) {
-    const value = Object.values(prefix?.stateValues ?? {})[0];
-    if (!(value instanceof me.class) || !split) {
+export function indexAfterPropertyChainOf({
+    prefix,
+    split,
+    componentInfoObjects,
+}) {
+    const [varName, value] = Object.entries(prefix?.stateValues ?? {})[0] ?? [];
+    if (!split) {
+        return undefined;
+    }
+    // A list is the value of a property that is not an array
+    // (`$a.submittedResponse` of a list response, `$img.licenseNames`), or of
+    // an entry's property (`$ml[1].functionSymbols`, read from a variable of
+    // the list that is no property). An index past the dimensions of an
+    // array (`$P.xs[1][1]`, or an entry of one, `$ss.row1[1][1]`) was
+    // reported where the whole path was read, so it is not read again here.
+    const listValue =
+        Array.isArray(value) &&
+        (split.prefix.length === 2 ||
+            componentInfoObjects?.publicStateVariableInfo[prefix.componentType]
+                ?.stateVariableDescriptions[varName]?.isArray === false);
+    if (!(value instanceof me.class || listValue)) {
         return undefined;
     }
     // Each index a number from 1, or it names nothing, as on any value

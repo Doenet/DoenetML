@@ -595,8 +595,8 @@ export class Dependency {
                         isCurrent: () =>
                             this.readsComponent(downComponent.componentIdx),
                     },
-                    indexIntoMathPropertyIsChain: Boolean(
-                        this.definition.indexIntoMathPropertyIsChain,
+                    indexIntoPropertyValueIsChain: Boolean(
+                        this.definition.indexIntoPropertyValueIsChain,
                     ),
                     reference: referenceText
                         ? {

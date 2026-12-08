@@ -4,6 +4,7 @@ import {
     movePoint,
     submitAnswer,
     updateBooleanInputValue,
+    updateSelectedIndices,
     updateMathInputValue,
 } from "../utils/actions";
 import { principle } from "../principles/principle";
@@ -266,6 +267,75 @@ describe("An index after a property @group4", async () => {
             expect(diagnostics()).eqls([
                 "warning doenet-w0100 $t.currentResponse[1]",
             ]);
+        },
+    );
+
+    it(
+        "selects the entry of a property whose value is a list, live and after a reload (NAME-2, TYPE-1)",
+        { tags: [...principle("NAME-2", "TYPE-1"), "changed:D80"] },
+        async () => {
+            // D80 item 1: "the entries of a list". A response holding a list
+            // (typed at load, TYPE-1), a list-typed property
+            // (`matrixSize`), and one of a list's entry
+            // (`$ml[1].functionSymbols`). They were `w0100`.
+            const doenetML = `
+    <answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice>y</choice><choice>z</choice></choiceInput></answer>
+    <math name="m">x</math>
+    <mathList name="ml">x y</mathList>
+    <p name="s2">$a.submittedResponse[2]</p>
+    <p name="c2">$a.currentResponse[2]</p>
+    <p name="s3">$a.submittedResponse[3]</p>
+    <p name="s21">$a.submittedResponse[2][1]</p>
+    <p name="f2">$a.submittedResponses.ci[2]</p>
+    <p name="ms">$m.matrixSize[2]</p>
+    <p name="fs">$ml[1].functionSymbols[1]</p>
+    <p name="t"><text extend="$a.submittedResponse[2]" name="tz"/></p>
+    `;
+            const {
+                core,
+                resolvePathToNodeIdx,
+                scoreState,
+                text,
+                diagnostics,
+            } = await load(doenetML);
+            // nothing submitted: an empty list, so past its end, silently
+            expect(await text("s2")).eq("＿");
+            await updateSelectedIndices({
+                componentIdx: await resolvePathToNodeIdx("ci"),
+                selectedIndices: [1, 3],
+                core,
+            });
+            expect(await text("c2")).eq("z");
+            expect(await text("s2")).eq("＿");
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            const expected: [string, string][] = [
+                ["s2", "z"],
+                ["c2", "z"],
+                ["s3", "＿"],
+                ["s21", "＿"],
+                ["f2", "z"],
+                ["ms", "1"],
+                ["fs", "f"],
+                ["t", "z"],
+            ];
+            for (const [name, shows] of expected) {
+                expect(await text(name), name).eq(shows);
+            }
+            // past the end is silent; a text entry has no entries
+            const warnings = [
+                "warning doenet-w0100 $a.submittedResponse[2][1]",
+            ];
+            expect(diagnostics()).eqls(warnings);
+
+            await core.saveImmediately();
+            const reloaded = await load(doenetML, scoreState.state);
+            for (const [name, shows] of expected) {
+                expect(await reloaded.text(name), name).eq(shows);
+            }
+            expect(reloaded.diagnostics()).eqls(warnings);
         },
     );
 
