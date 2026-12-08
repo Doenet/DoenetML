@@ -429,6 +429,13 @@ component_types! {
     ExtractMath => operators::extract_math::DEFINITION,
     /// `<extractMathOperator>`: a math's top operator, a text (ADR 0104).
     ExtractMathOperator => operators::extract_math_operator::DEFINITION,
+    /// A `<repeatForSequence>` of letters or math, its values counted
+    /// when compiled (ADR 0074).
+    RepeatForTypedSequence => structure::repeat_for_typed_sequence::DEFINITION,
+    /// `<men>`: a displayed equation, numbered (ADR 0044, amended).
+    NumberedEquation => containers::numbered_equation::DEFINITION,
+    /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
+    NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -581,6 +588,17 @@ impl ComponentType {
     /// Single-cell props, in declaration order.
     pub fn prop_defs(self) -> &'static [PropDef] {
         self.def().props
+    }
+
+    /// The prop of `member` a stand-in of this type reads at its prop `pi`
+    /// (a choice's case of another type whose type joins at this one, ADR
+    /// 0076 §5): the same position for a member of this type, else the
+    /// prop of the same name, if it has one.
+    pub fn stand_in_prop(self, member: ComponentType, pi: usize) -> Option<usize> {
+        if member == self {
+            return Some(pi);
+        }
+        member.prop_index(self.prop_defs().get(pi)?.name)
     }
 
     /// The table position of the single-cell prop `name`, current core spellings
@@ -1131,7 +1149,7 @@ impl ComponentType {
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
             Section => VariantDecl::Section,
-            RepeatFor => VariantDecl::Repeat,
+            RepeatFor | RepeatForTypedSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
             SelectRandomNumbers => VariantDecl::Uncounted,
             SampleRandomNumbers => VariantDecl::Sampler,
@@ -1590,7 +1608,9 @@ mod tests {
         // own ports (a parabola's equation over its coefficients).
         // ADR 0104 added `lenient_math`, an attribute's math read as a
         // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
-        const PLAN_CTX_METHODS: usize = 61;
+        // ADR 0044 (amended) added `enclosing_type`, the type an element
+        // sits in through the structure (an `<mrow>`'s display).
+        const PLAN_CTX_METHODS: usize = 62;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

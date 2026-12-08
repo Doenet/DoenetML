@@ -74,4 +74,182 @@ spec! {
                   <section name="d"/>"#;
         expect { "a.number" = 1, "b.number" = 2, "c.number" = 3, "d.number" = 4 }
     }
+
+    // What the current core differs on: it scores a held-back step.
+    case "a held-back step is not scored, and an answer after the cascade is" {
+        doenet r#"<section name="outer" aggregateScores>
+                    <cascade name="c">
+                      <section name="s1">
+                        <p><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></p>
+                        <p><mathInput name="m2"/><answer name="a2" response="$m2">2</answer></p>
+                      </section>
+                      <section name="s2"><p><mathInput name="m3"/><answer name="a3" response="$m3">3</answer></p></section>
+                    </cascade>
+                    <p><mathInput name="m4"/><answer name="a4" response="$m4">4</answer></p>
+                  </section>"#;
+        expect { "outer.creditAchieved" = 0 }
+        // s2 is held back: s1 and the answer after the cascade are scored.
+        request { "m1.expr" = "1" }
+        act("a1", "submitAnswer")
+        expect { "outer.creditAchieved" = 0.25, "s1.creditAchieved" = 0.5 }
+        request { "m2.expr" = "2" }
+        act("a2", "submitAnswer")
+        expect { "outer.creditAchieved" = 1.0 / 3.0 }
+        request { "m3.expr" = "3" }
+        act("a3", "submitAnswer")
+        expect { "outer.creditAchieved" = 2.0 / 3.0, "c.numCompleted" = 2 }
+        request { "m4.expr" = "4" }
+        act("a4", "submitAnswer")
+        expect { "outer.creditAchieved" = 1 }
+    }
+
+    case "a cascade in a cascade is held back as a step" {
+        doenet r#"<section name="s" aggregateScores>
+                    <cascade name="c">
+                      <p name="first"><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></p>
+                      <cascade name="inner">
+                        <section name="x"><p name="xp"><mathInput name="m2"/><answer name="a2" response="$m2">2</answer></p></section>
+                        <section name="y"><p name="yp"><mathInput name="m3"/><answer name="a3" response="$m3">3</answer></p></section>
+                      </cascade>
+                    </cascade>
+                  </section>"#;
+        expect { "c.numCompleted" = 0 }
+        request { "m1.expr" = "1" }
+        act("a1", "submitAnswer")
+        // The first answer and the inner cascade's first step are scored.
+        expect { "c.numCompleted" = 1, "s.creditAchieved" = 0.5 }
+        request { "m2.expr" = "2" }
+        act("a2", "submitAnswer")
+        expect { "inner.numCompleted" = 1, "s.creditAchieved" = 2.0 / 3.0 }
+        request { "m3.expr" = "3" }
+        act("a3", "submitAnswer")
+        expect { "c.numCompleted" = 2, "s.creditAchieved" = 1 }
+    }
+
+    case "sections keep their numbers as steps reveal" {
+        doenet r#"<section name="s"><title>S</title>
+                    <subsection name="a"><p><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></p></subsection>
+                    <cascade name="c">
+                      <subsection name="b"><p><mathInput name="m2"/><answer name="a2" response="$m2">2</answer></p></subsection>
+                      <cascadeMessage>Finish the subsection above.</cascadeMessage>
+                      <subsection name="d"><p><mathInput name="m3"/><answer name="a3" response="$m3">3</answer></p></subsection>
+                      <example name="x"><p>An example</p></example>
+                    </cascade>
+                    <subsection name="e"><p>5</p></subsection>
+                  </section>
+                  <p>$d.sectionNumber</p>"#;
+        expect {
+            "a.sectionNumber" = "1.1", "b.sectionNumber" = "1.2", "d.sectionNumber" = "1.3",
+            "x.sectionNumber" = "4", "e.sectionNumber" = "1.5", "c.numCompleted" = 0,
+        }
+        request { "m2.expr" = "2" }
+        act("a2", "submitAnswer")
+        expect { "d.sectionNumber" = "1.3", "x.sectionNumber" = "4", "c.numCompleted" = 1 }
+        request { "m3.expr" = "3" }
+        act("a3", "submitAnswer")
+        expect {
+            "a.sectionNumber" = "1.1", "b.sectionNumber" = "1.2", "d.sectionNumber" = "1.3",
+            "x.sectionNumber" = "4", "e.sectionNumber" = "1.5", "c.numCompleted" = 3,
+        }
+    }
+
+    // The step after the repeat is reached once every step in it is.
+    case "steps in a repeat follow its count" {
+        doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
+                  <section name="a"/>
+                  <cascade name="c">
+                    <section name="b"/>
+                    <repeatForSequence name="r" length="$n"><section name="p"><mathInput name="m"/><answer name="ans" response="$m">1</answer></section></repeatForSequence>
+                    <cascade><section name="last"/></cascade>
+                  </cascade>
+                  <section name="d"/>"#;
+        expect { "c.numCompleted" = 1 }
+        request { "n.expr" = "4" }
+        expect { "b.sectionNumber" = "2", "last.sectionNumber" = "7", "d.sectionNumber" = "8", "c.numCompleted" = 1 }
+        request { "n.expr" = "0" }
+        expect { "b.sectionNumber" = "2", "last.sectionNumber" = "3", "d.sectionNumber" = "4", "c.numCompleted" = 2 }
+        request { "n.expr" = "1" }
+        expect { "b.sectionNumber" = "2", "last.sectionNumber" = "4", "d.sectionNumber" = "5", "c.numCompleted" = 1 }
+        request { "r[1].p.m.expr" = "1" }
+        act("r[1].p.ans", "submitAnswer")
+        expect { "c.numCompleted" = 3 }
+    }
+
+    case "a step in an inactive case is no step" {
+        doenet r#"<booleanInput name="on"><label>on</label></booleanInput>
+                  <cascade name="c">
+                    <section name="a"><p><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></p></section>
+                    <conditionalContent condition="$on"><section name="b"><p><mathInput name="m2"/><answer name="a2" response="$m2">2</answer></p></section></conditionalContent>
+                    <section name="z"/>
+                  </cascade>"#;
+        request { "m1.expr" = "1" }
+        act("a1", "submitAnswer")
+        // Without b, z is the step after a.
+        expect { "c.numCompleted" = 2 }
+        request { "on.value" = 1 }
+        expect { "c.numCompleted" = 1 }
+    }
+
+    case "a title in a cascade is warned of and is no step" {
+        doenet r#"<cascade name="c">
+                    <title>Steps</title>
+                    <section name="s1"><p>a</p></section>
+                    <section name="s2"><p>b</p></section>
+                  </cascade>"#;
+        expect { "c.numCompleted" = 2 }
+        diagnostics["cells-cascade-title"]
+    }
+
+    case "a copy of a cascade shares its count" {
+        doenet r#"<cascade name="c"><section name="a"><p><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></p></section><section name="b"/></cascade>
+                  <p>$c</p><cascade name="d" extend="$c"/>"#;
+        expect { "c.numCompleted" = 0, "d.numCompleted" = 0 }
+    }
+
+    // A hand-graded answer (ADR 0098) earns nothing, and completes its
+    // step once what it last submitted is not blank.
+    case "a hand-graded step is complete once answered" {
+        doenet r#"<cascade name="w">
+                    <section name="s1"><p name="p"><answer name="ans">2</answer></p></section>
+                    <section name="s2"><p name="p"><answer handGraded name="ans" type="text"/></p></section>
+                    <section name="s3"><p name="p"><answer name="ans">-1</answer></p></section>
+                  </cascade>"#;
+        expect { "w.numCompleted" = 0 }
+        request { "s1.p.ans[1].expr" = "2" }
+        act("s1.p.ans", "submitAnswer")
+        expect { "w.numCompleted" = 1 }
+        request { "s2.p.ans[1].value" = "   " }
+        act("s2.p.ans", "submitAnswer")
+        expect { "w.numCompleted" = 1 }
+        request { "s2.p.ans[1].value" = "because it is" }
+        act("s2.p.ans", "submitAnswer")
+        // Its score is untouched.
+        expect { "w.numCompleted" = 2, "s2.creditAchieved" = 0 }
+        request { "s3.p.ans[1].expr" = "-1" }
+        act("s3.p.ans", "submitAnswer")
+        expect { "w.numCompleted" = 3 }
+        request { "s2.p.ans[1].value" = "" }
+        act("s2.p.ans", "submitAnswer")
+        expect { "w.numCompleted" = 1 }
+    }
+
+    // A box left alone is an answer as it stands.
+    case "a hand-graded choice is answered once one is chosen, and a box at once" {
+        doenet r#"<cascade name="w">
+                    <section name="s1"><p name="p"><answer handGraded name="ans">
+                      <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+                    </answer></p></section>
+                    <section name="s2"><p name="p"><answer handGraded name="ans">
+                      <booleanInput name="bi"/><award><boolean>true</boolean></award>
+                    </answer></p></section>
+                    <section name="s3"><p name="p"><answer name="ans">2</answer></p></section>
+                  </cascade>"#;
+        act("s1.p.ans", "submitAnswer")
+        expect { "s1.p.ans.responseHasBeenSubmitted" = 1, "w.numCompleted" = 0 }
+        request { "s1.p.ans.ci.selectedIndex" = 2 }
+        act("s1.p.ans", "submitAnswer")
+        expect { "w.numCompleted" = 1 }
+        act("s2.p.ans", "submitAnswer")
+        expect { "w.numCompleted" = 2, "s2.p.ans.creditAchieved" = 0 }
+    }
 }

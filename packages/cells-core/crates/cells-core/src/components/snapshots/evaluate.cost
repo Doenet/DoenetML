@@ -4,3 +4,5 @@ a function of several variables takes its inputs in order: cells 27 · essential
 a free symbol of the formula stays free: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
 a function defined by an evaluation is one formula: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
 at a symbol, an expression: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
+a numeric function at a pole is an infinity: cells 21 · essential 0 · constant 21 · instrs 0 · components 8
+it simplifies or expands its value as written: cells 18 · essential 0 · constant 18 · instrs 0 · components 5

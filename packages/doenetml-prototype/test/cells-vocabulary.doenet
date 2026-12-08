@@ -45,6 +45,11 @@
         <mrow>y</mrow>
     </md>
     <me>x^2</me>
+    <men>a^2 + b^2 = c^2</men>
+    <mdn>
+        <mrow>x = 1</mrow>
+        <mrow numbered="false">y = 2</mrow>
+    </mdn>
     <latex>\frac{1}{2}</latex>
 </section>
 
@@ -116,6 +121,8 @@
         <coords>(1,2)</coords>
         <extractMath type="operand" operandNumber="2">a+b/c</extractMath>
         <extractMathOperator>x+y</extractMathOperator>
+    <me>x^3</me> <men>e = mc^2</men>
+    <mdn><mrow>z = 3</mrow></mdn>
         <pluralize>dog</pluralize>
     </p>
     <p>
@@ -195,6 +202,12 @@
     <answer>
         <mathInput name="mi"><label>Answer</label></mathInput>
         <award><when>$mi = x</when></award>
+    </answer>
+    <answer numAwardsCredited="2" colorInputsSeparately>
+        <mathInput name="sepA" />
+        <mathInput name="sepB" />
+        <award credit="0.5"><when>$sepA = x</when></award>
+        <award credit="0.5"><when>$sepB = y</when></award>
     </answer>
     <answer>
         <considerAsResponses>$P1</considerAsResponses>

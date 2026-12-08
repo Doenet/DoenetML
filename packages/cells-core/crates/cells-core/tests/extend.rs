@@ -269,7 +269,8 @@ fn an_extend_across_unrelated_types_is_refused() {
         .filter(|d| d.kind == DiagnosticKind::Error)
         .collect();
     assert_eq!(errors.len(), 1, "{:?}", doc.diagnostics());
-    assert_eq!(errors[0].code, "cells-extend-type-mismatch");
+    // A container made into another tag (ADR 0064 §3).
+    assert_eq!(errors[0].code, "doenet-e0063");
     assert!(
         errors[0].message.contains("<section>") && errors[0].message.contains("<math>"),
         "{}",

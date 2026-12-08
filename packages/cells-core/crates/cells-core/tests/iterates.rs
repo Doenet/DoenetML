@@ -1,6 +1,8 @@
-//! Tuples, `<clampNumber>` and `<triggerSet>`, alone and together with
-//! `<functionIterates>`, `<repeat for>` over its iterates and `<polyline>`
-//! in the SIR simulation.
+//! The SIR simulation (`fixtures/sir.doenet`): `<clampNumber>` and
+//! `<triggerSet>` together with `<functionIterates>`, `<repeat for>` over
+//! its iterates and `<polyline>`; and a tuple as a component of type
+//! math. What a tuple holds is the math's spec,
+//! `src/components/values/math.spec.rs`.
 
 use cells_core::components::ComponentType;
 use cells_core::testing::reference;
@@ -45,8 +47,8 @@ fn sir(s0: f64, i0: f64, r0: f64, a: f64, b: f64, n: usize) -> Vec<[f64; 3]> {
 }
 
 #[test]
-fn tuple_math_and_clamp_number() {
-    let mut doc = load(
+fn a_tuple_is_a_math() {
+    let doc = load(
         r#"
 <clampNumber name="c" lowerValue="0" upperValue="Infinity">5</clampNumber>
 <math name="t">($c, 2, $c + 1)</math>
@@ -61,16 +63,6 @@ fn tuple_math_and_clamp_number() {
     // A tuple is a math holding its entries (ADR 0064 §1).
     let t = doc.resolve_path("t").unwrap();
     assert_eq!(doc.component_type(t), ComponentType::Math);
-    assert_eq!(val(&doc, "n", "value"), 3.0);
-    assert_eq!(val(&doc, "third", "value"), 6.0);
-    assert_eq!(val(&doc, "second", "value"), 2.0);
-    // Clamped below at 0, through the projection inverse.
-    set(&mut doc, "ci", "value", -4.0);
-    assert_eq!(val(&doc, "c", "value"), 0.0);
-    assert_eq!(val(&doc, "first", "value"), 0.0);
-    set(&mut doc, "ci", "value", 1e9);
-    assert_eq!(val(&doc, "third", "value"), 1e9 + 1.0);
-    assert_eq!(reference::check(&doc), None);
 }
 
 fn sir_doc() -> Document {

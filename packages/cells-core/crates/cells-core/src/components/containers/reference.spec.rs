@@ -18,4 +18,37 @@ spec! {
                   <p><ref to="$sec">see <number name="n">2</number></ref></p>"#;
         expect { "n.value" = 2 }
     }
+
+    // As the current core's: its address is `#` and the name of the
+    // component it names, else `to` as written; its text its children's,
+    // else what it names' title, else its address.
+    case "its address and its text" {
+        doenet r#"<section name="sec"><p name="p">A paragraph</p></section>
+                  <p><ref name="r1" to="$p">See paragraph</ref></p>
+                  <p><ref name="r2" to="$sec" /></p>
+                  <p>A ref to <ref name="r3" to="https://doenet.org" />.</p>
+                  <p><ref name="r4" to="doenet:abc?cid=def">link</ref></p>"#;
+        expect {
+            "r1.url" = "#p", "r1.linkText" = "See paragraph",
+            "r2.url" = "#sec", "r2.linkText" = "Section 1",
+            "r3.linkText" = "https://doenet.org",
+            "r4.activityId" = "abc", "r4.activityUrlPostfix" = "?cid=def",
+        }
+    }
+
+    case "to a numbered equation, its tag in parentheses" {
+        doenet r#"<men name="e1">x</men><mdn><mrow name="r1">y</mrow><mrow name="r2" number="false">z</mrow></mdn>
+                  <p>See <ref to="$e1" name="a"/> and <ref to="$r1" name="b"/>.</p>"#;
+        expect { "a.linkText" = "(1)", "b.linkText" = "(2)" }
+    }
+
+    case "to an equation of a repeat's iteration, its tag" {
+        doenet r#"<numberInput name="n" value="2"><label>n</label></numberInput>
+                  <setup><sequence name="s" length="$n"/></setup>
+                  <men>x</men><repeat for="$s" name="r"><men name="eq">y</men></repeat>
+                  <p><ref to="$r[2].eq" name="a"/></p>"#;
+        expect { "a.linkText" = "(3)" }
+        request { "n.value" = 1 }
+        expect { "a.linkText" = "(＿)" }
+    }
 }

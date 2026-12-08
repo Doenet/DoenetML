@@ -89,4 +89,14 @@ spec! {
         act("ca", "trigger")
         expect { "n.value" = 1 }
     }
+
+    case "an extend of a repeat of points is over them: an entry's drag writes the repeat's point (ADR 0091)" {
+        doenet r#"<graph>
+                    <repeat name="r" for="1 2 3" valueName="v"><point name="P">(0, 1)</point></repeat>
+                    <list type="point" name="vs" extend="$r"/>
+                  </graph>"#;
+        expect { "vs.numPoints" = 3, "vs[3].coords" = (0, 1) }
+        request { "vs[2].x" = 5, "vs[2].y" = 4 }
+        expect { "r[2].P.coords" = (5, 4), "r[1].P.coords" = (0, 1) }
+    }
 }

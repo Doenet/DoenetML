@@ -96,6 +96,16 @@ spec! {
         expect { "c.splineTension" = 0.8, "u.splineTension" = 0.4 }
     }
 
+    // ADR 0100: centripetal unless given, a function's graph too.
+    case "its spline form, as written" {
+        doenet r#"<graph>
+                    <curve name="c" through="(1, 2) (3, 4)" />
+                    <curve name="u" splineForm="uniform" through="(1, 2) (3, 4)" />
+                    <curve name="f"><function>x^2</function></curve>
+                  </graph>"#;
+        expect { "c.splineForm" = "centripetal", "u.splineForm" = "uniform", "f.splineForm" = "centripetal" }
+    }
+
     case "control vectors written as vectors" {
         doenet r#"<graph>
                     <curve name="c" through="(1, 2) (3, 4)">

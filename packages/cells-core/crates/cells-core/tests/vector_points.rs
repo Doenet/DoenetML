@@ -10,6 +10,11 @@ use cells_core::testing::test_utils::load;
 
 /// A point list's items are the pieces between spaces outside brackets,
 /// each a point of vector arithmetic or a reference.
+///
+/// Not a polygon or polyline spec case: each fails the spec runner's
+/// round trip, a request on the shape's center (`cx`, `cy`) landing
+/// elsewhere than asked, since `$P` and `3$P` move by different shifts
+/// when `P` moves.
 #[test]
 fn a_polygon_of_vector_arithmetic() {
     let doc = load(

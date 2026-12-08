@@ -11,3 +11,5 @@ a count that follows a reference is a structural sequence: cells 19 · essential
 its entries among a list's and an operator's children: cells 19 · essential 0 · constant 19 · instrs 0 · components 11
 a sequence of math steps symbolically (ADR 0074): cells 21 · essential 0 · constant 21 · instrs 0 · components 10
 a sequence of letters counts its letters (ADR 0074): cells 34 · essential 0 · constant 34 · instrs 0 · components 12
+letters as the current core counts them (ADR 0074): cells 95 · essential 0 · constant 95 · instrs 0 · components 46
+math from numbers steps as math: cells 34 · essential 0 · constant 34 · instrs 0 · components 16

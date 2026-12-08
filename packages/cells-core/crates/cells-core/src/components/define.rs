@@ -178,7 +178,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                 Collection::ScoredItems
             ) | (
                 AggOp::Count,
-                Collection::SectionsThrough | Collection::Gathered
+                Collection::SectionsThrough | Collection::Gathered | Collection::Equations
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
@@ -365,6 +365,7 @@ pub(super) const fn definition(
             collapsible: false,
             derived_items: false,
             warns_when_dropped: false,
+            joins_elements: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -643,6 +644,12 @@ impl ComponentDef {
     /// A press whose write is dropped warns ([`super::Flags::warns_when_dropped`]).
     pub(super) const fn warns_when_dropped(mut self) -> Self {
         self.flags.warns_when_dropped = true;
+        self
+    }
+    /// An element among its value children is built and joined
+    /// ([`super::Flags::joins_elements`]).
+    pub(super) const fn joins_elements(mut self) -> Self {
+        self.flags.joins_elements = true;
         self
     }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).

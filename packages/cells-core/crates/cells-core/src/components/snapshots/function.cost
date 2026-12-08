@@ -11,7 +11,7 @@ a derivative keeps its function's domain: cells 18 · essential 0 · constant 18
 the curve is cut to the domain: cells 426 · essential 4 · constant 18 · instrs 4 · components 4
 a point constrained to it is held in a closed domain: cells 226 · essential 5 · constant 17 · instrs 4 · components 4
 a point constrained to it stays a step inside an open domain: cells 225 · essential 5 · constant 16 · instrs 4 · components 4
-its extrema, searched as the current core searches them (ADR 0061): cells 31 · essential 0 · constant 31 · instrs 0 · components 9
+its extrema, searched as the current core searches them (ADR 0061): cells 35 · essential 0 · constant 35 · instrs 0 · components 11
 extrema that follow an input, on a domain: cells 7 · essential 1 · constant 6 · instrs 0 · components 3
 an evaluation is symbolic: its input substituted, then simplified (ADR 0081): cells 19 · essential 0 · constant 19 · instrs 0 · components 5
 a symbolic evaluation: the blank outside the domain, a symbol substituted: cells 20 · essential 0 · constant 20 · instrs 0 · components 5
@@ -24,3 +24,4 @@ a function of two variables: inputs a list, a vector or one by one (ADR 0081): c
 a function returning a tuple returns a vector: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 a function of two variables on a domain in each: cells 27 · essential 0 · constant 27 · instrs 0 · components 6
 a function of four variables: x_1 to x_4 by default: cells 19 · essential 0 · constant 19 · instrs 0 · components 4
+a point constrained to an interpolated function rides it: cells 88 · essential 5 · constant 81 · instrs 2 · components 5

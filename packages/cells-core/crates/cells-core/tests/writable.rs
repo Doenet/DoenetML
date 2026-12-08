@@ -92,9 +92,11 @@ fn census() {
     // two axis-label positions, its label alignment and its grid. The
     // golden set's settings, counting each repeat's copies, are 105, and
     // `sir.doenet`'s, its repeated points among them, 621: they count
-    // only here.
+    // only here. An `<mrow>` that is not numbered has the empty text as
+    // its `equationTag` (ADR 0044, amended), a given text no student's
+    // action writes: `sir.doenet`'s six rows count one each here.
     assert_eq!(golden.0, 468, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1892, "sir.doenet as Context counted it");
+    assert_eq!(sir.0, 1898, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each.

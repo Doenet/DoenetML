@@ -1,9 +1,10 @@
-//! A `<piecewiseFunction>`'s formula (ADR 0104): its pieces combined into
-//! cases, as the current core's `latex` of one combines them
-//! (`piecewisefunction.test.ts`), a value math reads.
+//! A `<piecewiseFunction>`'s formula as LaTeX (ADR 0104): its pieces
+//! combined into cases, as the current core's `latex` of one combines them
+//! (`piecewisefunction.test.ts`). The formula as math, and math reading
+//! it, are in `src/components/values/piecewise_function.spec.rs`.
 
 use cells_core::sym::Display;
-use cells_core::testing::test_utils::{load, load_unpruned};
+use cells_core::testing::test_utils::load_unpruned;
 
 /// The LaTeX of `f`'s formula, as the bridge writes it.
 fn latex(doenet: &str) -> String {
@@ -91,29 +92,5 @@ fn its_variable_is_written_or_its_first_pieces() {
                </piecewiseFunction>"#
         ),
         "\\begin{cases}\n    q & \\text{if } q > 0\\\\\n    2 - q & \\text{if } q < 0\n\\end{cases}"
-    );
-}
-
-#[test]
-fn math_reads_its_formula_and_a_copy_is_one() {
-    let doc = load(
-        r#"<piecewiseFunction name="f">
-             <function domain="(0,Infinity)">x</function>
-             <function>0</function>
-           </piecewiseFunction>
-           <math name="m">$f</math>
-           <piecewiseFunction name="g" extend="$f"/>"#,
-    )
-    .unwrap();
-    let m = doc.cell("m", "expr").unwrap();
-    assert!(
-        doc.math_text(m).starts_with("piecewise"),
-        "{}",
-        doc.math_text(m)
-    );
-    let g = doc.cell("g", "expr").unwrap();
-    assert_eq!(
-        doc.math_text(g),
-        doc.math_text(doc.cell("f", "expr").unwrap())
     );
 }

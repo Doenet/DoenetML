@@ -640,13 +640,20 @@ impl<'a> Outlining<'a> {
             // into its record, not built: a number's value, a point's
             // constraints. Its presentational children (`<label>`) are
             // components all the same, for the renderer to read (ADR 0024),
-            // and so are the inputs it owns (ADR 0045), which it plans.
+            // and so are the inputs it owns (ADR 0045), which it plans. A
+            // type that joins its elements (a `<text>`'s, ADR 0053) builds
+            // every element child, which it reads as it shows in text.
             _ if !component_type.def().children.built() => {
+                let joins = component_type.def().flags.joins_elements;
                 let presentational: Vec<NodeId> = d
                     .children(el)
                     .iter()
                     .copied()
-                    .filter(|&n| self.rd().is_presentation_child(n) || self.rd().is_owned_input(n))
+                    .filter(|&n| {
+                        self.rd().is_presentation_child(n)
+                            || self.rd().is_owned_input(n)
+                            || (joins && d.kind(n) == NodeKind::Element)
+                    })
                     .collect();
                 if !presentational.is_empty() {
                     let kids = self.add_children(t, Some(e), child_scope, &presentational, false);

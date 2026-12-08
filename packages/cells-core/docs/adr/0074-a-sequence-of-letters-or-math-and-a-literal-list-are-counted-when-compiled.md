@@ -142,7 +142,7 @@ an extend of an index of another type, a group among the pieces).
 
 Tests: `sequence.spec.rs`, `select_from_sequence.spec.rs`,
 `structural_sequence.spec.rs`, `point_list_entry.spec.rs`,
-`typed_sequence.rs`'s unit tests, `tests/typed_sequences.rs`,
+`typed_sequence.rs`'s unit tests, `tests/typed_sequences.rs` (draws over seeds),
 `repeat_for.spec.rs` and the bridge tests.
 
 ## Migration
@@ -152,3 +152,18 @@ sequence of letters may take `from`, `to`, `step` and `length` from a value;
 the compile interns the letters of 1 to 702 (`a` to `zz`), and
 `SymKind::Letters` is a lookup, so an entry past them is missing. "Letters
 whose `from`, `to`, `step` or `length` follow a value" is no longer refused.
+
+2026-12-08: `<repeatForSequence type="letters">` and `type="math"` read
+`from`, `to`, `step`, `length` and `exclude` as their type, as `<sequence
+type>` does: the outline types such a repeat `RepeatForTypedSequence`
+(`ComponentType::typed`), and the plan makes its values from the literal
+parameters (`letter_run`, `math_values`) and plans a static repeat over
+them (`plan_repeat_over_pieces`), as a `<repeat for>` of a literal list
+of its type. A parameter that follows a value is refused, as for a
+`<sequence type="math">`. Tested by `repeat_for_sequence.spec.rs`;
+`repeatForSequence.test.ts` "math sequence", `repeatIterationValues.test.ts`
+"math and letters values" and `fixedFalseDrags.test.ts` "a math or
+letters repeat's value takes a value written to it" now pass. "letters
+sequence" builds and differs in its paragraph's text: a repeat's
+iterations, `asList="false"`, are joined trimmed ("We have f.We have
+l."), where the current core keeps a text's trailing space.

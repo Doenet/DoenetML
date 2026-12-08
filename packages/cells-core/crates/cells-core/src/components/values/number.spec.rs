@@ -134,4 +134,58 @@ spec! {
                   <text name="u">2</text><number name="p">-$u</number>"#;
         expect { "o.value" = crate::program::MISSING, "p.value" = -2 }
     }
+
+    // ADR 0058: a literal is the number it means, a reference follows
+    // what it names.
+    case "display settings are values" {
+        doenet r#"<mathInput name="k" prefill="3"><label>k</label></mathInput>
+                  <number name="n" displayDecimals="$k" displaySmallAsZero>1.23456</number>"#;
+        expect { "n.displayDecimals" = 3, "n.displaySmallAsZero" = 1e-14 }
+        request { "k.expr" = "5" }
+        expect { "n.displayDecimals" = 5 }
+    }
+
+    // Where it is drawn in a graph, its anchor.
+    case "a copy shares its referent's anchor unless it gives its own" {
+        doenet r#"<graph>
+                    <number name="n" anchor="(1,2)">3</number>
+                    <number name="same" extend="$n" />
+                    <number name="own" extend="$n" anchor="(5,6)" />
+                  </graph>"#;
+        expect { "same.anchorX" = 1, "own.anchorX" = 5 }
+        request { "n.anchorX" = 4 }
+        expect { "same.anchorX" = 4, "own.anchorX" = 5 }
+    }
+
+    // ADR 0095, as the current core computes them.
+    case "a negative base to a power with an odd denominator is the real root" {
+        doenet r#"<number name="n1">(-8)^(1/3)</number>
+                  <number name="n2">(-27)^(-2/3)</number>
+                  <number name="n3">(-32)^(3/5)</number>
+                  <number name="n4">(-4)^(1/2)</number>"#;
+        expect { "n1.value" = -2, "n2.value" = 1.0 / 9.0, "n3.value" = -8, "n4.value" = f64::NAN }
+    }
+
+    case "calls over numbers are their operators" {
+        doenet r#"<numberInput name="a" value="2.6"><label>a</label></numberInput>
+                  <numberInput name="b" value="-4"><label>b</label></numberInput>
+                  <number name="r">round($a)</number>
+                  <number name="f">floor($a) + 1</number>
+                  <number name="lo">min($a, $b, 0)</number>
+                  <number name="hi">max($a, 2$b)</number>
+                  <number name="c">clamp(3$a, -2*3, 6)</number>
+                  <number name="k">max(1, round(2.5)) + floor(-0.5)</number>"#;
+        expect {
+            "r.value" = 3, "f.value" = 3, "lo.value" = -4, "hi.value" = 2.6, "c.value" = 6,
+            "k.value" = 2,
+        }
+        request { "a.value" = 0.5 }
+        expect { "r.value" = 1, "f.value" = 1, "lo.value" = -4, "hi.value" = 0.5, "c.value" = 1.5 }
+    }
+
+    // ADR 0089: numeric math does not read a value of several cells.
+    case "a point in its math is refused" {
+        doenet r#"<point name="P">(1,2)</point><number name="n">$P + 1</number>"#;
+        diagnostics["cells-bad-math"]
+    }
 }

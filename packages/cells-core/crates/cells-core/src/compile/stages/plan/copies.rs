@@ -38,6 +38,21 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[e.index()].props = props;
             return Ok(());
         }
+        // A text made from a value that is no text (REF-5): planned as one
+        // with the value written in it, which shows it.
+        if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
+            && component_type
+                .prop_defs()
+                .get(value)
+                .is_some_and(|d| d.text)
+            && !matches!(
+                self.rd.ref_value_kind(&self.ar, t, p),
+                Some(ValueKind::Text) | None
+            )
+            && component_type.def().children.kind == ChildrenKind::Value
+        {
+            return self.plan_extend_prop_as_children(t, e, p);
+        }
         let props = match component_type.def().extend_value {
             Some(ExtendValue::Scalar(value)) => {
                 // A number reads what may be a math cell as its number.
@@ -129,7 +144,7 @@ impl<'a> Planning<'a> {
         };
         let record = self.parsed.record(t, e)?;
         let record = if parts.is_empty() {
-            record.given_child_reference(p, kind)
+            record.given_child_reference(p, self.ar.refs[p.index()].node, kind)
         } else {
             let pieces = parts
                 .into_iter()

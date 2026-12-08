@@ -73,6 +73,37 @@ impl Seal<'_> {
                 // A path a reference uses (`$cc.h.P`): the element it names
                 // in each branch, all of one type.
                 for path in self.choice_seals[cid].used_at.keys() {
+                    // The empty path: each case's one element, of the type
+                    // theirs join at (an extend of the choice, ADR 0076 §5).
+                    if path.is_empty() {
+                        let per_branch: Option<Vec<ElemId>> = def
+                            .branches
+                            .iter()
+                            .map(|&b| {
+                                let mut comps = self.templates[b.index()]
+                                    .children
+                                    .iter()
+                                    .filter(|c| !matches!(c, Child::Text(_)));
+                                match (comps.next(), comps.next()) {
+                                    (Some(&Child::Elem(x)), None) => Some(x),
+                                    _ => None,
+                                }
+                            })
+                            .collect();
+                        let joined = per_branch.as_ref().and_then(|elems| {
+                            let types: Vec<ComponentType> = def
+                                .branches
+                                .iter()
+                                .zip(elems)
+                                .map(|(&b, &x)| self.view(b).row(x).component_type)
+                                .collect();
+                            crate::components::types::join(&types)
+                        });
+                        if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
+                            iface.insert(String::new(), (ty, per_branch));
+                        }
+                        continue;
+                    }
                     if path.len() < 2 {
                         continue;
                     }

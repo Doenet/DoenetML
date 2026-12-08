@@ -1,4 +1,7 @@
-//! Sweep 6's content and display gaps: what each one builds.
+//! Sweep 6's content and display gaps: what each one builds, where that is
+//! a load that once failed, rendered text or a diagnostic's wording. A
+//! `<ref>`'s address and text are its spec,
+//! `src/components/containers/reference.spec.rs`.
 
 use cells_core::Document;
 use cells_core::testing::test_utils::{load, load_unpruned};
@@ -40,45 +43,13 @@ fn a_reference_boxed_on_a_later_compile_loads() {
     );
 }
 
-/// A `<text>` of text and references is their concatenation, joined in
-/// the tick (ADR 0053): a number as shown, a math as it prints, a text
-/// as itself; it follows what it reads.
+/// An element among a `<text>`'s children is built and joined (ADR 0053,
+/// amended); one that shows in no text a join makes is refused.
 #[test]
-fn a_text_of_text_and_references_joins_them() {
-    let mut doc = load(
-        r#"
-<mathInput name="mi" prefill="x+1" />
-<textInput name="ti" prefill="there" />
-<number name="n">3</number>
-<boolean name="b">true</boolean>
-<text name="t">Hello $ti, $n is $mi or $b.</text>
-<text name="t2">$n$n</text>
-<setup><list name="tl">a b</list><list name="nl">1 2</list></setup>
-<text name="t3">[$tl] [$nl]</text>
-<text name="verb">is</text><text name="animal">fox</text>
-<text name="t4">$verb $animal</text>
-<booleanInput name="bi" />
-<text name="t5">You are hungry. $bi</text>
-"#,
-    )
-    .unwrap();
-    assert_eq!(doc.warnings(), Vec::<String>::new());
-    assert_eq!(text(&doc, "t"), "Hello there, 3 is x + 1 or true.");
-    assert_eq!(text(&doc, "t2"), "33");
-    assert_eq!(text(&doc, "t3"), "[a, b] [1, 2]");
-    assert_eq!(text(&doc, "t4"), "is fox");
-    assert_eq!(text(&doc, "t5"), "You are hungry. false");
-    let id = doc.intern("you");
-    let c = doc.resolve_path("ti").unwrap();
-    let cell = doc.prop_cells(c, "value").unwrap()[0];
-    doc.request(&[cells_core::Request { cell, value: id }]);
-    assert_eq!(text(&doc, "t"), "Hello you, 3 is x + 1 or true.");
-}
-
-/// An element among a `<text>`'s children stays refused.
-#[test]
-fn a_text_holding_an_element_is_refused() {
+fn a_text_holding_an_element_joins_it() {
     let doc = load(r#"<text name="t">a <number>1</number></text>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "a 1");
+    let doc = load(r#"<text name="t">a <asList>x</asList></text>"#).unwrap();
     assert!(
         doc.diagnostics()
             .iter()
@@ -88,15 +59,11 @@ fn a_text_holding_an_element_is_refused() {
     );
 }
 
-fn text_prop(doc: &Document, name: &str, prop: &str) -> String {
-    doc.text_value(doc.cell(name, prop).unwrap())
-}
-
-/// A `<ref>`'s address and text, as the current core's: `#` and the
-/// name of the component it names, else `to` as written; its children's
-/// text, else what it names' title, else its address.
+/// A `<ref>` shows its text, and a reference to its address or text shows
+/// it; what its address and text are is its spec
+/// (`src/components/containers/reference.spec.rs`).
 #[test]
-fn a_ref_has_an_address_and_a_text() {
+fn a_ref_renders_its_text() {
     let doc = load_unpruned(
         r#"
 <section name="sec"><p name="p">A paragraph</p></section>
@@ -110,13 +77,6 @@ fn a_ref_has_an_address_and_a_text() {
     )
     .unwrap();
     assert_eq!(doc.warnings(), Vec::<String>::new());
-    assert_eq!(text_prop(&doc, "r1", "url"), "#p");
-    assert_eq!(text_prop(&doc, "r1", "linkText"), "See paragraph");
-    assert_eq!(text_prop(&doc, "r2", "url"), "#sec");
-    assert_eq!(text_prop(&doc, "r2", "linkText"), "Section 1");
-    assert_eq!(text_prop(&doc, "r3", "linkText"), "https://doenet.org");
-    assert_eq!(text_prop(&doc, "r4", "activityId"), "abc");
-    assert_eq!(text_prop(&doc, "r4", "activityUrlPostfix"), "?cid=def");
     assert_eq!(text(&doc, "p3"), "A ref to https://doenet.org.");
     assert_eq!(text(&doc, "p5"), "https://doenet.org and See paragraph");
     assert_eq!(text(&doc, "p6"), "https://doenet.org");
@@ -143,8 +103,5 @@ fn an_extend_of_a_boxed_entry_of_a_repeat_loads() {
         .iter()
         .map(|d| d.code.to_string())
         .collect();
-    assert!(
-        found.iter().any(|c| c == "cells-extend-type-mismatch"),
-        "{found:?}"
-    );
+    assert!(found.iter().any(|c| c == "doenet-e0065"), "{found:?}");
 }

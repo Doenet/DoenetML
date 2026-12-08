@@ -1,2 +1,4 @@
 a piece of text per entry, brackets kept together: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 a reference is an entry: cells 12 · essential 0 · constant 12 · instrs 0 · components 6
+an entry is a text, by a literal or by a cell: cells 16 · essential 1 · constant 14 · instrs 1 · components 9
+nested lists contribute their entries: cells 22 · essential 0 · constant 22 · instrs 0 · components 14

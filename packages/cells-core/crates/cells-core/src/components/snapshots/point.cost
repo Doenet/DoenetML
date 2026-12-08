@@ -22,3 +22,5 @@ refused: constrained to a parametric curve: cells 422 · essential 4 · constant
 refused: constrained to a parametric curve given by a function: cells 422 · essential 4 · constant 418 · instrs 0 · components 4
 refused: constrained to a curve through points: cells 438 · essential 8 · constant 14 · instrs 12 · components 4
 refused: three coordinates: cells 14 · essential 4 · constant 10 · instrs 0 · components 3
+attracted to a line: projected onto it only when near it: cells 35 · essential 12 · constant 17 · instrs 2 · components 5
+attracted to a point: lands on it only when near it: cells 26 · essential 8 · constant 15 · instrs 1 · components 4

@@ -115,7 +115,7 @@ and function macros, which the loader dropped.
 
 Done 2026-11-25, all four. Tested by `polyline.spec.rs`, `polygon.spec.rs`,
 `label.spec.rs`, `scan.spec.rs`, `tests/function_macros.rs`,
-`tests/label_references.rs`, `tests/symbolic_operators.rs`,
+`tests/label_references.rs`, `fold.spec.rs`, `tests/symbolic_operators.rs`,
 `tests/wire.rs`, `tests/iterates.rs` and the bridge tests.
 
 The found-and-not-done math text calling a function (`5 sin($x)`, `sin(1)`)
@@ -130,3 +130,8 @@ holding a point per iteration (`extend="$r"`, `extend="$rp.vertices"` of
 a `<regularPolygon>`) is settled by the same machinery as a point list
 over those points (`PointListOverIterations`). A shape over a repeat's
 points still names no vertices.
+
+2026-12-08 (ADR 0053, amended): a `<text>`'s element children are built
+and joined as a label's are (decision 4), each as it shows in text, a
+user decision for `<text>` alone (`joins_elements`). An element that
+shows in no text is refused there, where a label's is missing.

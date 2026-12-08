@@ -1,8 +1,10 @@
 //! What the core builds for an `<answer>`: the inputs it reads and the one
-//! it makes, a placed text response, an answer refused with its input, and
-//! its responses as a record reached by name.
+//! it makes, a placed text response, an answer refused with its input, the
+//! wording of the error for inputs of several types, and the names of its
+//! responses for a host.
 //! What an author sees of an answer (its credit after a submit, its forms,
-//! what is refused) is its spec, `src/components/values/answer.spec.rs`.
+//! its responses reached by name, what is refused) is its spec,
+//! `src/components/values/answer.spec.rs`.
 
 mod common;
 
@@ -10,16 +12,6 @@ use cells_core::Document;
 use cells_core::components::{ComponentType, prop};
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
-use common::type_into;
-
-fn submit(doc: &mut Document, answer: &str) {
-    let a = doc.resolve_path(answer).unwrap();
-    doc.submit(a);
-}
-
-fn credit(doc: &Document, answer: &str) -> f64 {
-    doc.value(answer, "credit").unwrap()
-}
 
 /// The inputs `answer` reads, by name.
 fn inputs(doc: &Document, answer: &str) -> Vec<cells_core::CompIdx> {
@@ -154,13 +146,12 @@ fn an_answer_whose_input_is_refused_is_refused() {
 }
 
 /// `forAnswer` (ADR 0094): the inputs outside an answer that name it are
-/// its inputs, a response each, in document order; a reference its whens
-/// read is a response only where `referencesAreResponses` names it; an
-/// input naming no answer is ignored; an answer with content compares its
-/// first `forAnswer` input.
+/// its inputs, in document order; a reference its whens read is an input
+/// only where `referencesAreResponses` names it; an input naming no answer
+/// is ignored. The credits are in the answer's spec.
 #[test]
 fn for_answer_inputs_are_the_answers_inputs() {
-    let mut doc = load(
+    let doc = load(
         r#"<mathInput name="mi1" forAnswer="$ans1"/><mathInput name="mi2" forAnswer="$ans1"/>
            <math name="a">x</math><math name="b">y</math>
            <answer name="ans1"><award><when>$mi1=$a and $mi2=$b</when></award></answer>
@@ -175,19 +166,11 @@ fn for_answer_inputs_are_the_answers_inputs() {
     assert_eq!(inputs(&doc, "ans1"), vec![id(&doc, "mi1"), id(&doc, "mi2")]);
     assert_eq!(inputs(&doc, "ans2"), vec![id(&doc, "mi4"), id(&doc, "mi5")]);
     assert_eq!(inputs(&doc, "ans3"), vec![id(&doc, "mi6")]);
-    type_into(&mut doc, "mi1", "x");
-    type_into(&mut doc, "mi2", "y");
-    submit(&mut doc, "ans1");
-    assert_eq!(credit(&doc, "ans1"), 1.0);
-    type_into(&mut doc, "mi6", "x+1");
-    submit(&mut doc, "ans3");
-    assert_eq!(credit(&doc, "ans3"), 1.0);
-    assert_eq!(reference::check(&doc), None);
 }
 
 /// An answer's inputs of more than one type give its awards no one type
-/// to compare (D55, ADR 0076 §4): an error at each award, naming the
-/// chain from the award to the inputs.
+/// to compare (D55, ADR 0076 §4): the error at each award names the chain
+/// from the award to the inputs.
 #[test]
 fn inputs_of_several_types_are_an_error_naming_the_chain() {
     let doc = load(
@@ -210,140 +193,72 @@ fn inputs_of_several_types_are_an_error_naming_the_chain() {
     );
 }
 
-/// An answer's responses are a record reached by name (D84): a field is
-/// the path to the input from the answer; the singular names the one
-/// response of an answer that has one; a field naming none is
-/// `doenet-e0101`, the singular of several `doenet-e0102`, and an index
-/// after the record is refused.
+/// Each response's source is named for a host (D84 item 6) as a field
+/// reaches it: the path to its input from the answer, an index included
+/// (`r[2].mi`), for every input written in the answer (item 8). What the
+/// fields hold is in the answer's spec.
 #[test]
-fn an_answers_responses_are_reached_by_name() {
-    let text = |doc: &Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
-    let mut doc = load(
-        r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
-             <award><when>$m1 = 1 and $m2 = 2</when></award></answer>
-           <answer name="b"><mathInput name="mb"/><award>x</award></answer>
-           <math name="r1">$a.submittedResponses.m1</math>
-           <math name="r2">$a.currentResponses.m2</math>
-           <math name="rb">$b.submittedResponse</math>
-           <math name="rbf">$b.submittedResponses.mb</math>"#,
-    )
-    .unwrap();
-    type_into(&mut doc, "m1", "1");
-    type_into(&mut doc, "m2", "2");
-    assert_eq!(text(&doc, "r2"), "2");
-    assert_eq!(text(&doc, "r1"), "＿");
-    submit(&mut doc, "a");
-    assert_eq!(text(&doc, "r1"), "1");
-    type_into(&mut doc, "mb", "x");
-    submit(&mut doc, "b");
-    assert_eq!(text(&doc, "rb"), "x");
-    assert_eq!(text(&doc, "rbf"), "x");
-    let codes = |src: &str| -> Vec<String> {
-        load(src)
-            .unwrap()
-            .diagnostics()
-            .iter()
-            .map(|d| d.code.to_string())
-            .collect()
-    };
-    let two = r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
-             <award><when>$m1 = 1 and $m2 = 2</when></award></answer>"#;
-    assert!(
-        codes(&format!(r#"{two}<math>$a.submittedResponse</math>"#))
-            .contains(&"doenet-e0102".to_string())
-    );
-    assert!(
-        codes(&format!(
-            r#"{two}<math name="z">1</math><math>$a.submittedResponses.z</math>"#
-        ))
-        .contains(&"doenet-e0101".to_string())
-    );
-    assert!(
-        codes(&format!(r#"{two}<math>$a.submittedResponses[1]</math>"#))
-            .contains(&"cells-banned".to_string())
-    );
-}
-
-/// A field of an answer's responses is the path to its input from the
-/// answer (`.sec.m`); every input written in an answer that makes
-/// responses is one of them, read by its awards or not (D84 item 8); and
-/// each response's source is named for a host (item 6).
-#[test]
-fn a_field_is_a_path_and_every_written_input_is_a_response() {
-    let mut doc = load(
+fn each_response_is_named_by_its_path_from_the_answer() {
+    let names = |doc: &Document, n: &str| doc.answer_response_names(doc.resolve_path(n).unwrap());
+    let doc = load(
         r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
              <award><when>$m1 = 1</when></award></answer>
            <math name="r2">$a.submittedResponses.m2</math>
            <answer name="b"><mathInput name="mb"/><award>x</award></answer>"#,
     )
     .unwrap();
-    type_into(&mut doc, "m2", "7");
-    submit(&mut doc, "a");
-    assert_eq!(doc.rendered_text(doc.resolve_path("r2").unwrap()), "7");
-    let a = doc.resolve_path("a").unwrap();
     assert_eq!(
-        doc.answer_response_names(a),
+        names(&doc, "a"),
         [Some("m1".to_string()), Some("m2".to_string())]
     );
-    let b = doc.resolve_path("b").unwrap();
-    assert_eq!(doc.answer_response_names(b), [Some("mb".to_string())]);
-    // A path through a named element outside the answer (a `forAnswer`
-    // input in a section).
+    assert_eq!(names(&doc, "b"), [Some("mb".to_string())]);
     let doc = load(
-        r#"<section name="s"><mathInput name="m" forAnswer="$a"/></section>
-           <answer name="a"><award><when>$s.m = 1</when></award></answer>
-           <math name="r">$a.currentResponses.s.m</math>"#,
-    )
-    .unwrap();
-    assert!(
-        doc.diagnostics().iter().all(|d| d.code != "doenet-e0101"),
-        "{:?}",
-        doc.diagnostics()
-    );
-}
-
-/// Inputs inside content, a group or a `<repeat>` in an answer are its
-/// inputs (D84 item 8): a `<when>` reads each one's submitted copy, an
-/// input in a repeat one per iteration, and a field reaches it by its
-/// path from the answer, an index included (`.r[2].mi`).
-#[test]
-fn inputs_inside_composites_in_an_answer_are_its_responses() {
-    let mut doc = load(
-        r#"<answer name="g"><group name="grp"><mathInput name="gi"/></group>
-             <award><when>$grp.gi = 1</when></award></answer>
-           <math name="gr">$g.submittedResponses.grp.gi</math>
-           <answer name="p"><p>Type: <mathInput name="pi"/></p><award>x</award></answer>
-           <answer name="a"><repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat>
+        r#"<answer name="a"><repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat>
              <award><when>$r[1].mi = 1 and $r[2].mi = 2</when></award></answer>
-           <math name="s2">$a.submittedResponses.r[2].mi</math>
-           <math name="c1">$a.currentResponses.r[1].mi</math>"#,
+           <math name="s2">$a.submittedResponses.r[2].mi</math>"#,
     )
     .unwrap();
-    let text = |doc: &Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
-    type_into(&mut doc, "gi", "1");
-    submit(&mut doc, "g");
-    assert_eq!(credit(&doc, "g"), 1.0);
-    assert_eq!(text(&doc, "gr"), "1");
-    type_into(&mut doc, "pi", "x");
-    submit(&mut doc, "p");
-    assert_eq!(credit(&doc, "p"), 1.0);
-    type_into(&mut doc, "r[1].mi", "1");
-    type_into(&mut doc, "r[2].mi", "2");
-    // Credit follows the submitted copies, not what is typed.
-    assert_eq!(credit(&doc, "a"), 0.0);
-    assert_eq!(text(&doc, "c1"), "1");
-    assert_eq!(text(&doc, "s2"), "＿");
-    submit(&mut doc, "a");
-    assert_eq!(credit(&doc, "a"), 1.0);
-    assert_eq!(text(&doc, "s2"), "2");
-    type_into(&mut doc, "r[2].mi", "3");
-    submit(&mut doc, "a");
-    assert_eq!(credit(&doc, "a"), 0.0);
-    // Each response's source, named as a field reaches it.
-    let a = doc.resolve_path("a").unwrap();
     assert_eq!(
-        doc.answer_response_names(a),
+        names(&doc, "a"),
         [Some("r[1].mi".to_string()), Some("r[2].mi".to_string())]
     );
     assert_eq!(reference::check(&doc), None);
+}
+
+/// A `<when>` in a text answer's award (ADR 0076 step 6): its `$ti` is the
+/// submitted text, so its credit changes on submit alone; an answer of a
+/// `<textInput>` with no `type` is a text answer too (D55).
+#[test]
+fn a_when_in_a_text_answer_reads_the_submitted_text() {
+    for kind in [r#" type="text""#, ""] {
+        let mut doc = load(&format!(
+            r#"<answer name="a"{kind}><textInput name="ti"/><award><when>$ti = hello</when></award><award credit="0.5"><when>$ti != hello</when></award></answer>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        for (word, credit) in [("hello", 1.0), ("hi", 0.5), ("hello", 1.0)] {
+            let before = doc.value("a", "creditAchieved");
+            let id = doc.intern(word);
+            common::set(&mut doc, "ti", "value", id);
+            assert_eq!(
+                doc.value("a", "creditAchieved"),
+                before,
+                "{kind} {word}: before submit"
+            );
+            doc.submit(a);
+            assert_eq!(
+                doc.value("a", "creditAchieved"),
+                Some(credit),
+                "{kind} {word}"
+            );
+        }
+        assert_eq!(reference::check(&doc), None);
+    }
 }

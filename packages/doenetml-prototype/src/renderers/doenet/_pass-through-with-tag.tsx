@@ -15,8 +15,9 @@ export const _PassThroughWithTag: BasicComponentWithPassthroughChildren<{}> = ({
     // A `<div>` or `<span>` with section-wide check work (ADR 0097) ends
     // with its button; an element that can hold nothing (`<br>`) gets no
     // children at all.
-    const checkWork = (node.data.props as { createSubmitAllButton?: boolean })
-        ?.createSubmitAllButton;
+    const checkWork = (
+        node.data as { props?: { createSubmitAllButton?: boolean } }
+    ).props?.createSubmitAllButton;
     if (!checkWork) {
         return React.createElement(node.name, { id: htmlId }, children);
     }
