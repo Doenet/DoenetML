@@ -4,6 +4,7 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
+use crate::program::{OpSpec, SymKind, texts::Sep};
 
 component! {
     /// `<ref to="$sec">See it</ref>`, `<ref to="https://doenet.org"/>`: a
@@ -13,7 +14,9 @@ component! {
     /// `activityId` and `activityUrlPostfix` split a `doenet:` address
     /// (`doenet:abc?x` is `abc` and `?x`). `linkText` is its children's
     /// text joined, else the title of the component it names, else its
-    /// address; `???` when that leaves nothing. It shows as `linkText`.
+    /// address; `???` when that leaves nothing. A numbered equation it
+    /// names has no title: its text is its `equationTag` in parentheses,
+    /// "(1)" (ADR 0044, amended). It shows as `linkText`.
     tags: ["ref"],
     flags: [container, copyable],
     text: Text(linkText),
@@ -64,7 +67,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, _) => Wire::absent(),
         (_, Some(p)) => match ctx.ref_prop(p, "title") {
             Some(title) => Source::reference(title).into(),
-            None => text(ctx, "???"),
+            None => match ctx.ref_prop(p, "equationTag") {
+                // A numbered equation's tag, in parentheses (ADR 0044,
+                // amended): "(1)".
+                Some(tag) => {
+                    let mut word = |ctx: &mut PlanCtx<'_, '_>, s: &str| {
+                        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))))
+                    };
+                    let (open, close) = (word(ctx, "("), word(ctx, ")"));
+                    let tag = wiring.hidden(Source::reference(tag));
+                    Source::computed(
+                        OpSpec::Sym(SymKind::JoinWith {
+                            n: 3,
+                            kinds: 0,
+                            sep: Sep::Empty,
+                        }),
+                        vec![open, tag, close],
+                    )
+                    .into()
+                }
+                None => text(ctx, "???"),
+            },
         },
         (_, None) if url == "#" => text(ctx, "???"),
         (_, None) => text(ctx, &url),

@@ -28,9 +28,17 @@ impl<'a> SourceReader<'a> {
             return false;
         };
         let cur_t = self.template_up(t, hops);
-        let component_type = self.outlined(cur_t).elems[e.index()].component_type;
+        let elem = &self.outlined(cur_t).elems[e.index()];
+        // An interface name of a choice (`$cc.op`): what its branch
+        // element reads.
+        if let (Body::Choice(cid), [_, name]) = (&elem.body, names)
+            && let Some(id) = self.names().id_of(d, *name)
+            && let Some((bt, be)) = self.iface_path_target(*cid, &[id])
+        {
+            return prop_is_text(self.outlined(bt).elems[be.index()].component_type, None);
+        }
         let prop = names.get(1).map(|&p| d.strings.get(p).trim());
-        prop_is_text(component_type, prop)
+        prop_is_text(elem.component_type, prop)
     }
 
     /// What planned ref `p`, planned from template `t`, reads: the typing

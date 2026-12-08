@@ -6,3 +6,6 @@ a text inside math is the number it writes: cells 10 · essential 0 · constant 
 a reference to a math is its expression, following it: cells 14 · essential 2 · constant 10 · instrs 2 · components 6
 a text of text and references joins them: cells 44 · essential 6 · constant 33 · instrs 5 · components 23
 a text of a list follows its entries, and of a number its value: cells 17 · essential 3 · constant 12 · instrs 2 · components 10
+an element inside is built and joined as it shows in text: cells 37 · essential 0 · constant 37 · instrs 0 · components 15
+an element inside follows its value: cells 12 · essential 1 · constant 8 · instrs 3 · components 6
+refused: an element inside that shows in no text: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

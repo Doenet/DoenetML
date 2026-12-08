@@ -130,3 +130,8 @@ holding a point per iteration (`extend="$r"`, `extend="$rp.vertices"` of
 a `<regularPolygon>`) is settled by the same machinery as a point list
 over those points (`PointListOverIterations`). A shape over a repeat's
 points still names no vertices.
+
+2026-12-08 (ADR 0053, amended): a `<text>`'s element children are built
+and joined as a label's are (decision 4), each as it shows in text, a
+user decision for `<text>` alone (`joins_elements`). An element that
+shows in no text is refused there, where a label's is missing.
