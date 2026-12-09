@@ -169,6 +169,10 @@ pub(crate) struct ElemPlan {
     /// What the element is a copy of, if it is wired as one (not when it
     /// is an alias of an extended prop).
     pub(crate) extend: Option<RefId>,
+    /// The prop the element is a copy of (`extend="$c.radius"`), whose
+    /// owner's display settings fill in what it does not write (ADR
+    /// 0107).
+    pub(crate) settings_from: Option<RefId>,
     /// What its `Component` and `After` attributes name (ADR 0040, 0042),
     /// each with the attribute's position among its type's declarations,
     /// in the order written: a build resolves each to a component.
@@ -200,6 +204,7 @@ impl ElemPlan {
         hold: Hold(Vec::new()),
         from: None,
         extend: None,
+        settings_from: None,
         links: Vec::new(),
         entry_elems: Vec::new(),
         keeps_children: false,

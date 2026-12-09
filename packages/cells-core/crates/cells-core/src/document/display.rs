@@ -70,7 +70,10 @@ impl Document {
     /// and its referents, then, for an entry of a list (a row, ADR 0041
     /// decision 4), the list and its referents, so a list's settings fill
     /// in what its entry does not write (as the current core's list
-    /// passes its settings to its entries).
+    /// passes its settings to its entries); then, for a copy of a prop
+    /// (`<number extend="$c.radius"/>`), the prop's owner and its
+    /// referents, as the current core's prop copies shadow their owner's
+    /// settings (ADR 0107).
     fn settings_chain(&self, c: CompIdx) -> Vec<CompIdx> {
         let mut chain = Vec::new();
         let mut k = Some(c);
@@ -78,13 +81,20 @@ impl Document {
             chain.push(at);
             k = self.components.referent(at);
         }
-        if let Some(list) = self.entry_list(c) {
-            let mut k = Some(list);
+        let from_each = |start: Option<CompIdx>, chain: &mut Vec<CompIdx>| {
+            let mut k = start;
             while let Some(at) = k {
                 chain.push(at);
                 k = self.components.referent(at);
             }
-        }
+        };
+        from_each(self.entry_list(c), &mut chain);
+        // A copy of a prop, after its own and its referents', its owner's
+        // (ADR 0107).
+        let owner = chain
+            .iter()
+            .find_map(|at| self.components.settings_from.get(at).copied());
+        from_each(owner, &mut chain);
         chain
     }
 

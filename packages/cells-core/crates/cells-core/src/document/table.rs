@@ -46,6 +46,11 @@ pub struct ComponentTable {
     /// `<sort>` or `<shuffle>` of points or booleans (ADR 0053), and of
     /// each copy of one; every other component's entries are its type's.
     pub own_entries: std::collections::HashMap<CompIdx, EntryKind>,
+    /// The component whose prop each copy of a prop extends
+    /// (`<number extend="$c.radius"/>`: `c`), whose display settings fill
+    /// in what the copy does not write, as the current core's prop copies
+    /// shadow their owner's (ADR 0107).
+    pub settings_from: std::collections::HashMap<CompIdx, CompIdx>,
 }
 
 impl ComponentTable {
@@ -187,6 +192,7 @@ impl ComponentTable {
                 + self.scope.capacity()
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
+            + self.settings_from.capacity() * 8
     }
 }
 
