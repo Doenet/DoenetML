@@ -253,9 +253,10 @@ fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
     assert_eq!(v(&doc, "P", "y"), 2.0);
 }
 
-/// VAL-5, D40: missing is not NaN. A number or a boolean made from a
-/// missing value is missing; a math holds the blank; a comparison with one
-/// is false; NaN stays for a computation that has no value.
+/// VAL-5, D40: missing is not NaN. A number made from a missing value is
+/// missing; a math holds the blank; a comparison with one is false, and
+/// a boolean is never blank (D88 item 3); NaN stays for a computation that
+/// has no value.
 #[test]
 fn val_5_missing_propagates_and_is_not_nan() {
     use cells_core::program::is_missing;
@@ -272,7 +273,7 @@ fn val_5_missing_propagates_and_is_not_nan() {
     assert!(is_missing(v(&doc, "sum", "value")));
     let nan = v(&doc, "nan", "value");
     assert!(nan.is_nan() && !is_missing(nan));
-    assert!(is_missing(v(&doc, "and", "value")));
+    assert_eq!(v(&doc, "and", "value"), 0.0);
     assert_eq!(v(&doc, "eq", "value"), 0.0);
     assert_eq!(text(&doc, "math"), "x + ＿");
     assert_eq!(text(&doc, "texts"), "＿ NaN");
@@ -401,7 +402,8 @@ fn d47_a_boolean_is_not_a_number() {
 }
 
 /// D47 decision 4, D68: a number, a math or a text is not true or false;
-/// read as one it is a type mix. A comparison decides a boolean.
+/// read as one it is a type mix, reported, and false (D88 item 3). A
+/// comparison decides a boolean.
 #[test]
 fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
     let doc = load(
@@ -414,7 +416,7 @@ fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
     )
     .unwrap();
     for name in ["bn", "lit", "bt", "b1", "arith", "and"] {
-        assert!(missing(&doc, name, "value"), "{name}");
+        assert_eq!(v(&doc, name, "value"), 0.0, "{name}");
     }
     assert_eq!(warned(&doc, "doenet-w0203"), 6);
     assert_eq!(v(&doc, "cmp", "value"), 1.0);
@@ -671,8 +673,8 @@ fn coll_4_a_sort_or_shuffle_takes_one_type() {
     assert_eq!(text(&doc, "bools"), "false, true");
 }
 
-/// D58: a text ordered against a number can never hold: missing, with a
-/// warning of its own. `=` compares texts as before.
+/// D58: a text ordered against a number can never hold: false (D88 item
+/// 3), with a warning of its own. `=` compares texts as before.
 #[test]
 fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
     let doc = load(
@@ -680,7 +682,7 @@ fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
            <boolean name="gt">$t > $n</boolean><boolean name="eq">$t = 10</boolean>"#,
     )
     .unwrap();
-    assert!(missing(&doc, "gt", "value"));
+    assert_eq!(v(&doc, "gt", "value"), 0.0);
     assert_eq!(warned(&doc, "doenet-w0204"), 1);
     assert_eq!(v(&doc, "eq", "value"), 1.0);
 }

@@ -1134,14 +1134,6 @@ impl PlanCtx<'_, '_> {
         self.p.parsed.record_ref(at, ae)
     }
 
-    /// Whether the element is a step of a type with a step gate (ADR
-    /// 0062): its nearest ancestor that is no structure (a group, a case,
-    /// a repeat) declares one. A dependency in the tree (ADR 0050).
-    pub(crate) fn is_step(&self) -> bool {
-        self.enclosing_type()
-            .is_some_and(|ty| ty.step_gate().is_some())
-    }
-
     /// The type of the element's nearest ancestor that is no structure (a
     /// group, a case, a repeat): the parent the current core expands it
     /// into (an `<mrow>`'s display). None at the root. A dependency in the

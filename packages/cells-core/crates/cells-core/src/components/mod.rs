@@ -590,6 +590,17 @@ impl ComponentType {
         self.def().props
     }
 
+    /// The prop of `member` a stand-in of this type reads at its prop `pi`
+    /// (a choice's case of another type whose type joins at this one, ADR
+    /// 0076 §5): the same position for a member of this type, else the
+    /// prop of the same name, if it has one.
+    pub fn stand_in_prop(self, member: ComponentType, pi: usize) -> Option<usize> {
+        if member == self {
+            return Some(pi);
+        }
+        member.prop_index(self.prop_defs().get(pi)?.name)
+    }
+
     /// The table position of the single-cell prop `name`, current core spellings
     /// accepted.
     pub fn prop_index(self, name: &str) -> Option<usize> {
@@ -1631,9 +1642,11 @@ mod tests {
         // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
         // ADR 0044 (amended) added `enclosing_type`, the type an element
         // sits in through the structure (an `<mrow>`'s display).
+        // D86 (amended) removed `is_step`: a cascade's step aggregates only
+        // when its author says so.
         // ADR 0077 (amended) added `parent_record`, a choice reading
         // whether its input selects several.
-        const PLAN_CTX_METHODS: usize = 63;
+        const PLAN_CTX_METHODS: usize = 62;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

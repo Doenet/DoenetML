@@ -23,6 +23,11 @@ type ValueData = {
         draggable?: boolean;
         /** Its value, as math notation (a math, an operator, an `<m>`). */
         latex?: string;
+        /** How a display is typeset: `numbered` (a `<men>`, numbered by
+         * `equationTag`), `align` (an `<mdn>`'s rows, each `\tag`ged or
+         * `\notag`ged) or `display` (an `<md>`'s). */
+        renderMode?: string;
+        equationTag?: string;
         /** Its value, as text (a number, a formatted value). */
         text?: string;
         /** Its value, as text (a `<text>`). */
@@ -50,11 +55,46 @@ const TEXT_VALUES = new Set(["text", "intComma", "pluralize", "latex"]);
 const NUMBER_VALUES = new Set(["number", "integer"]);
 
 /** What a value shows: its LaTeX, typeset, or its text. */
-function content({ latex, text, value }: ValueData["props"]): string {
+function content({
+    latex,
+    text,
+    value,
+    renderMode,
+    equationTag,
+}: ValueData["props"]): string {
     if (latex !== undefined) {
-        return `\\(${latex}\\)`;
+        return `\\(${inlineLatex(latex, renderMode, equationTag)}\\)`;
     }
     return String(text ?? value ?? "");
+}
+
+/**
+ * A display's LaTeX as inline math, which is how a graph typesets a label:
+ * a row's `\notag` dropped and its `\tag{n}` (or a numbered equation's
+ * tag) shown after it as `(n)`, since inline math takes no tags, and
+ * several rows stacked.
+ */
+export function inlineLatex(
+    latex: string,
+    renderMode?: string,
+    equationTag?: string,
+): string {
+    if (renderMode === "numbered") {
+        return equationTag ? `${latex} \\qquad (${equationTag})` : latex;
+    }
+    if (renderMode !== "display" && renderMode !== "align") {
+        return latex;
+    }
+    const rows = latex.split("\\\\").map((row) => {
+        const tagged = row.match(/^\\tag\{([^}]*)\}\s*/);
+        if (tagged) {
+            return `${row.slice(tagged[0].length)} \\qquad (${tagged[1]})`;
+        }
+        return row.replace(/^\\notag\s*/, "");
+    });
+    return rows.length > 1
+        ? `\\begin{aligned}${rows.join("\\\\")}\\end{aligned}`
+        : rows[0];
 }
 
 /**

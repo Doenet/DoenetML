@@ -263,6 +263,8 @@ impl<'a> Planning<'a> {
                     },
                     weight,
                     kind: Kind::Math,
+                    entered_by: Vec::new(),
+                    own: true,
                 },
                 one_input,
             )?;
@@ -282,6 +284,7 @@ impl<'a> Planning<'a> {
         self.plan_written_responses(t, e, &mut responses);
         self.plan_iteration_responses(t, e);
         // The values it records (ADR 0098), after its inputs.
+        let records_values = !self.rd.value_responses_of(t, e).is_empty();
         for &(p, r) in self.rd.value_responses_of(t, e) {
             self.plan_value_response(t, r, p)?;
         }
@@ -319,6 +322,13 @@ impl<'a> Planning<'a> {
                 credit: Source::own(best),
                 weight,
                 kind: Kind::Math,
+                // A recorded value is never blank: something was entered.
+                entered_by: if records_values {
+                    Vec::new()
+                } else {
+                    responses.iter().map(|&(_, r)| r).collect()
+                },
+                own: needs_input && !records_values,
             },
             one_input,
         )?;
@@ -405,6 +415,8 @@ impl<'a> Planning<'a> {
             credit,
             weight,
             kind,
+            entered_by,
+            own,
         } = formed;
         // A hand-graded answer earns nothing; it was answered once what it
         // last submitted is not blank: a math, an expression; a text, one
@@ -437,6 +449,51 @@ impl<'a> Planning<'a> {
             }
             Kind::Other => Source::own(ports.responseHasBeenSubmitted),
         };
+        // An answer with nothing entered earns no credit (D88 item 2):
+        // every response it reads wholly blank, or never submitted. Its
+        // awards still hold or not, so their feedback shows.
+        let responded_port = wiring.hidden(responded);
+        let credit = if hand || (!own && entered_by.is_empty()) {
+            credit
+        } else {
+            let mut entered = own.then_some(responded_port);
+            for r in entered_by {
+                let kind = self
+                    .response_kinds
+                    .iter()
+                    .find(|&&(tr, er, _)| tr == t && er == r)
+                    .map(|&(_, _, k)| k);
+                let one = match kind {
+                    // A text: entered when not empty (D88 item 10).
+                    Some(ResponseKind::Text(_)) => {
+                        let sub = wiring.hidden(Source::alias(Arg::Elem(
+                            r,
+                            response::Props::PORTS.submitted,
+                        )));
+                        let empty = self.ar.intern_literal(d, "");
+                        let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+                        let blank = wiring.hidden(Source::computed(
+                            OpSpec::Sym(SymKind::TextEquals {
+                                case_insensitive: false,
+                            }),
+                            vec![sub, empty],
+                        ));
+                        let not_blank = wiring.hidden(Source::computed(OpSpec::Not, vec![blank]));
+                        // Never submitted: blank too.
+                        wiring.hidden(Source::computed(OpSpec::Min, vec![not_blank, ever]))
+                    }
+                    _ => response_entered(wiring, r, kind, ever),
+                };
+                entered = Some(match entered {
+                    None => one,
+                    Some(b) => wiring.hidden(Source::computed(OpSpec::Max, vec![b, one])),
+                });
+            }
+            let credit = wiring.hidden(credit);
+            let entered = entered.expect("a guard");
+            Source::computed(OpSpec::Mul, vec![credit, entered])
+        };
+        let responded = Source::own(responded_port);
         Ok(answer::Props {
             response,
             correct,
@@ -550,6 +607,10 @@ impl<'a> Planning<'a> {
                     credit,
                     weight,
                     kind: Kind::Choice,
+                    // Nothing chosen records 0: nothing entered (D88
+                    // item 2).
+                    entered_by: Vec::new(),
+                    own: true,
                 },
                 true,
             )?;
@@ -594,6 +655,8 @@ impl<'a> Planning<'a> {
                 credit: Source::computed_k(OpSpec::NanTo, chosen, 0.0),
                 weight,
                 kind: Kind::Choice,
+                entered_by: Vec::new(),
+                own: true,
             },
             true,
         )?;
@@ -603,8 +666,9 @@ impl<'a> Planning<'a> {
     }
 
     /// The credit a `selectMultiple` choice input's submitted places earn
-    /// (`submitted`, the sum of `2^(k-1)` over each place `k` chosen, as
-    /// shown), by the current core's `ChoiceInput.js`: a choice is correct
+    /// (`submitted`, the sum of `rank * (n+1)^(k-1)` over each place `k`
+    /// as shown, its rank 0 when not chosen), by the current core's
+    /// `ChoiceInput.js`: a choice is correct
     /// when its credit is 1; with `partial` the correct ones chosen over
     /// those chosen and the correct ones not chosen (1 when there are
     /// none), else 1 when the chosen are exactly the correct ones. Nothing
@@ -774,6 +838,8 @@ impl<'a> Planning<'a> {
                     credit,
                     weight,
                     kind: Kind::Text,
+                    entered_by: Vec::new(),
+                    own: true,
                 },
                 true,
             )?;
@@ -789,26 +855,35 @@ impl<'a> Planning<'a> {
         let mut planned: Vec<ElemId> = Vec::new();
         for &a in awards {
             let form = self.rd.award_form(&self.ar, t, a)?;
-            if form.when.is_some() {
-                return Err(Error::Unsupported(
-                    "a <when> in an <award> of a text answer".into(),
-                ));
-            }
             if form.boolean.is_some() {
                 return Err(Error::Unsupported("a <boolean> inside an <award>".into()));
             }
             let mut award_wiring = ElemWiring::of(Role::Award.ty());
-            let scope = self.rd.own_row(t, e).name_scope;
-            let correct = self.plan_text_content(t, scope, &mut award_wiring, form.content_el)?;
             let credit = self.award_credit(t, a, &form.attr_els())?;
             let credit = clamp_credit(&mut award_wiring, credit);
-            let holds = award_wiring.hidden(Source::op(
-                equals,
-                vec![
-                    Arg::Elem(e, answer::Props::PORTS.submitted),
-                    Arg::Own(correct),
-                ],
-            ));
+            let holds = match form.when {
+                // A condition, its `$ti` the submitted text (outlining's
+                // `text_reads`).
+                Some((w, w_el)) => {
+                    let mut els = form.attr_els();
+                    els.push(el);
+                    let compare = self.compare_attrs(&els)?;
+                    self.plan_when(t, w, w_el, compare)?;
+                    award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                }
+                None => {
+                    let scope = self.rd.own_row(t, e).name_scope;
+                    let correct =
+                        self.plan_text_content(t, scope, &mut award_wiring, form.content_el)?;
+                    award_wiring.hidden(Source::op(
+                        equals,
+                        vec![
+                            Arg::Elem(e, answer::Props::PORTS.submitted),
+                            Arg::Own(correct),
+                        ],
+                    ))
+                }
+            };
             award_wiring.set_public_sources(award::Props {
                 credit,
                 fractionSatisfied: Source::own(holds),
@@ -830,6 +905,8 @@ impl<'a> Planning<'a> {
                 credit: Source::own(best),
                 weight,
                 kind: Kind::Text,
+                entered_by: Vec::new(),
+                own: true,
             },
             true,
         )?;
@@ -971,11 +1048,42 @@ impl<'a> Planning<'a> {
                 credit,
                 weight,
                 kind: Kind::Other,
+                entered_by: Vec::new(),
+                own: true,
             },
             true,
         )?;
         wiring.set_public_sources(props);
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+        Ok(())
+    }
+
+    /// `<when>` `w` (at `w_el`): its condition, its value.
+    fn plan_when(
+        &mut self,
+        t: TemplateId,
+        w: ElemId,
+        w_el: NodeId,
+        compare: super::condition::Compare,
+    ) -> Result<()> {
+        let d = self.rd.dast;
+        if let Some(&n) = d
+            .children(w_el)
+            .iter()
+            .find(|&&n| d.kind(n) == NodeKind::Element)
+        {
+            return Err(Error::Unsupported(format!(
+                "a <{}> inside a <when>",
+                d.str(n)
+            )));
+        }
+        let nodes = self.rd.content_nodes(w_el);
+        let mut when_wiring = ElemWiring::of(Role::When.ty());
+        let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
+        when_wiring.set_public_sources(when::Props {
+            value: Source::own(port),
+        });
+        self.tables[t.index()].plans[w.index()].props = when_wiring.finish().0;
         Ok(())
     }
 
@@ -1033,12 +1141,7 @@ impl<'a> Planning<'a> {
                 }
                 // Each such `$mi` is planned as its response when the
                 // condition plans it (`Settled::submitted`).
-                let mut when_wiring = ElemWiring::of(Role::When.ty());
-                let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
-                when_wiring.set_public_sources(when::Props {
-                    value: Source::own(port),
-                });
-                self.tables[t.index()].plans[w.index()].props = when_wiring.finish().0;
+                self.plan_when(t, w, w_el, compare)?;
                 wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
             }
             None if form.from_text => {
@@ -1381,6 +1484,7 @@ impl<'a> Planning<'a> {
     fn plan_response(&mut self, t: TemplateId, r: ElemId, p: RefId, input_type: ComponentType) {
         let mut live = self.ar.refs[p.index()].clone();
         let response = input_type.response().expect("an answer's input");
+        self.response_kinds.push((t, r, response));
         let math = matches!(response, ResponseKind::Math(_));
         live.prop = Some(RefProp::of(
             input_type,
@@ -1636,6 +1740,34 @@ fn best_award(wiring: &mut ElemWiring, awards: &[ElemId]) -> Port {
     best.expect("an award")
 }
 
+/// Whether response `r` (reading its input as `kind`) holds something
+/// entered: a math not missing, a text not empty, a choice selected; a
+/// boolean, once its answer was submitted (`ever`). As a hidden port of
+/// `wiring`.
+fn response_entered(
+    wiring: &mut ElemWiring,
+    r: ElemId,
+    kind: Option<ResponseKind>,
+    ever: Port,
+) -> Port {
+    let sub = wiring.hidden(Source::alias(Arg::Elem(
+        r,
+        response::Props::PORTS.submitted,
+    )));
+    match kind {
+        Some(ResponseKind::Math(_)) | None => {
+            let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![sub]));
+            wiring.hidden(Source::computed_k(OpSpec::NanTo, finite, 0.0))
+        }
+        Some(ResponseKind::Index(_)) => {
+            let chosen =
+                wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(sub)]));
+            wiring.hidden(Source::computed_k(OpSpec::NanTo, chosen, 0.0))
+        }
+        Some(ResponseKind::Boolean(_) | ResponseKind::Text(_)) => ever,
+    }
+}
+
 /// What an answer's form planned of it, beside what every form plans alike
 /// ([`Planning::answer_props`]).
 struct Formed {
@@ -1646,6 +1778,12 @@ struct Formed {
     weight: Source,
     /// What its submitted response is, for whether it is blank.
     kind: Kind,
+    /// The responses whose submitted values decide whether anything was
+    /// entered (D88 item 2), when its awards' `<when>`s read them; with
+    /// `own`, its own submitted response too. Neither: no guard (its
+    /// `<when>`s read no input, or read values it records, never blank).
+    entered_by: Vec<ElemId>,
+    own: bool,
 }
 
 /// What an answer's submitted response is, for whether it is blank.

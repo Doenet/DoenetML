@@ -196,6 +196,17 @@ pub enum SymKind {
         /// How they compare.
         opts: crate::sym::CompareOpts,
     },
+    /// 1 when input 0 stands in relation `rel` to input 1 (`∈`, `∋`, `⊂`,
+    /// `⊃`), sets compared as D89 says; 0 otherwise, also with a blank or
+    /// a non-math input.
+    SetRelation {
+        /// Which relation.
+        rel: crate::sym::SetRel,
+    },
+    /// 1 when input 0 is wholly blank (`isblank()`, D88 items 5 and 8):
+    /// the blank, missing or NaN, or an expression that is the blank
+    /// itself; 0 for anything else, `x + ＿` included. Never blank.
+    IsBlank,
     /// Entry `k` (input 1) of the value input 0 holds, inside the math
     /// handle (ADR 0041, decision 2: a dynamic sequence with no cap): a
     /// list's, tuple's or vector's entry, a scalar's one entry its own;
@@ -285,6 +296,11 @@ pub enum SymKind {
     /// (D69): `0 = a x + b y + c`, as the current core writes it, the
     /// blank where the points are not two. One-way.
     LineEquation,
+    /// The number in input 0 as an expression: what a choice's stand-in
+    /// for a math reads from a case whose math is lowered, or a number
+    /// (ADR 0076 §5), so a math leaf reading it has the number; the
+    /// missing value stays missing. One-way.
+    NumberAsMath,
     // A text answer (ADR 0067).
     /// 1 when the texts of inputs 0 and 1 (string ids) are equal as the
     /// current core compares an answer's texts, else 0: each trimmed and
@@ -898,6 +914,7 @@ impl SymKind {
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation
+                | SymKind::NumberAsMath
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
@@ -1028,11 +1045,13 @@ impl OpSpec {
                 | SymKind::SampleTape { .. },
             ) => usize::MAX,
             OpSpec::Sym(
-                SymKind::Evaluate
+                SymKind::IsBlank
+                | SymKind::Evaluate
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::ListCount
-                | SymKind::ListAtMost { .. },
+                | SymKind::ListAtMost { .. }
+                | SymKind::NumberAsMath,
             ) => 1,
             OpSpec::Sym(SymKind::LineEquation) => 6,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
@@ -1052,6 +1071,7 @@ impl OpSpec {
                 SymKind::DerivativeBy
                 | SymKind::Subset { .. }
                 | SymKind::Compare { .. }
+                | SymKind::SetRelation { .. }
                 | SymKind::Entry
                 | SymKind::ListItem,
             ) => 2,
@@ -1279,6 +1299,10 @@ mod arity {
             OpSpec::Sym(SymKind::Compare {
                 opts: crate::sym::CompareOpts::default(),
             }),
+            OpSpec::Sym(SymKind::SetRelation {
+                rel: crate::sym::SetRel::ElementOf,
+            }),
+            OpSpec::Sym(SymKind::IsBlank),
             OpSpec::Vec(VecOp::SequenceParams { given: 0b0110 }),
             OpSpec::Vec(VecOp::SequenceCount { n_exclude: 1 }),
             OpSpec::Vec(VecOp::SequenceEntry { n_exclude: 1 }),
@@ -1318,6 +1342,8 @@ mod arity {
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::LineEquation),
+            OpSpec::Sym(SymKind::NumberAsMath),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Sym(SymKind::LettersLowercase),
@@ -1456,7 +1482,6 @@ mod arity {
                     SymKind::TextAsMath => 57,
                     SymKind::ListOf { .. } => 58,
                     SymKind::ListAtMost { .. } => 59,
-                    SymKind::LineEquation => 60,
                     // 60 and 61 would be vector tags 88 and 89.
                     SymKind::PiecewiseCases => 62,
                     SymKind::LettersLowercase => 63,
@@ -1464,12 +1489,16 @@ mod arity {
                     SymKind::MathOperator => 65,
                     SymKind::SimplifyAssuming { .. } => 66,
                     SymKind::TextChoice { .. } => 67,
+                    SymKind::LineEquation => 68,
+                    SymKind::NumberAsMath => 69,
+                    SymKind::SetRelation { .. } => 70,
+                    SymKind::IsBlank => 71,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 96;
+    const N_TAGS: usize = 100;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

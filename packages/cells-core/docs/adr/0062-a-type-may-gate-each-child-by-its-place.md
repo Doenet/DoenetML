@@ -73,9 +73,13 @@ credit apart from `creditAchieved`.
    when its progress is 1 (`Eq`), or it holds nothing scored, and a step in
    an inactive case neither counts nor holds the next back. A step's
    progress is its own when it has one (an answer, a section, a cascade),
-   else the mean over what it holds. A section that is a step aggregates its
-   scores whatever it says (`PlanCtx::is_step`), as the current core's
-   `childrenAggregateScores` makes it.
+   else the mean over what it holds. **Amended 2026-12-08 (D86, amended by
+   #2808):** a step aggregates its scores only when its author says so
+   (`aggregateScores`, section-wide check work); a cascade tracks its
+   steps' progress and does not change how the document is scored. A
+   section that does not aggregate keeps its progress, the mean progress
+   of what it holds, for a cascade to read. (It aggregated whatever it
+   said, as the current core's `childrenAggregateScores` made it.)
 
 5. **One message per gap,** as the current core chooses it: the held-back
    next step's own messages, when it keeps its heading and has one (a
@@ -106,9 +110,9 @@ credit apart from `creditAchieved`.
   counts once revealed. `cascade.test.ts`'s "a section around a cascade is
   scored on the cascade's steps" and "a cascade nested in a cascade is
   scored on its own steps" read the current core's values at those points.
-- A `<p>` step is looked through by the document's credit, where the
-  current core's `<p>` aggregates inside a cascade: the same when it holds
-  one answer, its answers each counted when it holds several.
+- A step is looked through by the document's credit unless its author
+  makes it aggregate (D86, amended): a step of two answers counts as two
+  answers, a `<p>` step as a section step does.
 - `tests/cascade.rs`, `cascade.spec.rs`; `tests/every_count.rs` checks the
   gates and `numCompleted` against the template graph.
 

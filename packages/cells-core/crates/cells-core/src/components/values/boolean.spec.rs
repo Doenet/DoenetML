@@ -18,11 +18,11 @@ spec! {
     }
 
     case "a number is not true or false" {
-        // A type mix (D47 decision 4): missing, with a warning that says to
-        // write `true` or `false`.
+        // A type mix (D47 decision 4): false, a boolean never being blank
+        // (D88 item 3), with a warning that says to write `true` or `false`.
         doenet r#"<boolean name="one">1</boolean><boolean name="ten">10</boolean>"#;
         diagnostics["doenet-w0203", "doenet-w0203"]
-        expect { "one.value" = crate::program::MISSING, "ten.value" = crate::program::MISSING }
+        expect { "one.value" = 0, "ten.value" = 0 }
     }
 
     case "conditions over numbers" {
@@ -150,7 +150,64 @@ spec! {
     // Ordered, a text can never hold (D58): missing, with a warning.
     case "a text never compares as a number" {
         doenet r#"<textInput name="ti"/><boolean name="b">$ti < 3</boolean>"#;
-        expect { "b.value" = crate::program::MISSING }
+        expect { "b.value" = 0 }
         diagnostics["doenet-w0204"]
+    }
+
+    // D88 item 3: logic over a blank is two-valued. A comparison with a
+    // blank operand is false, `!=` its negation; a blank operand of `not`,
+    // `and`, `or` does not hold; a boolean is never blank.
+    case "logic over a blank is two-valued (D88)" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <boolean name="eq">$mi = 1</boolean>
+                  <boolean name="ne">$mi != 1</boolean>
+                  <boolean name="lt">$mi < 1</boolean>
+                  <boolean name="notlt">not ($mi < 1)</boolean>
+                  <boolean name="and">$mi and true</boolean>
+                  <boolean name="or">$mi or true</boolean>
+                  <boolean name="not">not $mi</boolean>
+                  <boolean name="lone">$mi</boolean>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect {
+            "eq.value" = 0, "ne.value" = 1, "lt.value" = 0, "notlt.value" = 1,
+            "and.value" = 0, "or.value" = 1, "not.value" = 1, "lone.value" = 0,
+        }
+    }
+
+    // D89 (amended) and D88 item 9: membership and containment compare
+    // elements as sets do; a lone value where a set is needed is false;
+    // a negated relation is the negation of its relation, so true with a
+    // blank operand.
+    case "set relations (D89)" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <boolean name="in">2 elementof {1, 2}</boolean>
+                  <boolean name="sym">2 ∈ {1, 2}</boolean>
+                  <boolean name="notin">3 notelementof {1, 2}</boolean>
+                  <boolean name="lone">x elementof x</boolean>
+                  <boolean name="nested">1 elementof {{1}, 2}</boolean>
+                  <boolean name="sub">{1} subset {1, 2}</boolean>
+                  <boolean name="nosub">x subset x</boolean>
+                  <boolean name="sup">{1, 2} ⊇ {2}</boolean>
+                  <boolean name="blank">$mi elementof {1, 2}</boolean>
+                  <boolean name="notblank">$mi ∉ {1, 2}</boolean>"#;
+        expect {
+            "in.value" = 1, "sym.value" = 1, "notin.value" = 1, "lone.value" = 0,
+            "nested.value" = 0, "sub.value" = 1, "nosub.value" = 0, "sup.value" = 1,
+            "blank.value" = 0, "notblank.value" = 1,
+        }
+    }
+
+    // D88 items 5 and 8: `isblank()` is true for a value that is wholly
+    // blank, false for one holding a blank part, and never blank itself.
+    case "isblank (D88)" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <list type="number" name="l">1 2</list>
+                  <boolean name="b">isblank($mi)</boolean>
+                  <boolean name="n">isblank(2)</boolean>
+                  <boolean name="past">isblank($l[5])</boolean>
+                  <boolean name="not">not isblank($mi)</boolean>"#;
+        expect { "b.value" = 1, "n.value" = 0, "past.value" = 1, "not.value" = 0 }
+        request { "mi.expr" = "x+" }
+        expect { "b.value" = 0, "not.value" = 1 }
     }
 }
