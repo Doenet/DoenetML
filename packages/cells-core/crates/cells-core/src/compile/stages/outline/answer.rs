@@ -169,6 +169,14 @@ impl Outlining<'_> {
     fn add_answer_children_of(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.dast;
         let el = self.outlined(t).elems[e.index()].node;
+        // Its content written as values (ADR 0113) is never drawn.
+        let values: Vec<Child> = self
+            .rd()
+            .answer_value_children(t, e)
+            .into_iter()
+            .map(Child::Elem)
+            .collect();
+        self.mark_values(t, &values);
         // An answer of `<choice>`s holds its input already (ADR 0088).
         if self.rd().elem_children(t, e).into_iter().any(|k| {
             self.outlined(t).elems[k.index()]
@@ -237,8 +245,10 @@ impl Outlining<'_> {
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
                 // Content, or a group, holding inputs: the answer's (D84
                 // item 8).
+                // Content written as a value (ADR 0113).
                 _ => match self.rd().inputs_inside(t, k) {
                     Some(inside) => inputs.extend(inside),
+                    None if self.rd().is_answer_value_child(t, k) => {}
                     None => return Ok(()),
                 },
             }
@@ -249,7 +259,7 @@ impl Outlining<'_> {
         }
         // A hand-graded answer with nothing to check types into an input
         // it makes, as one with content does (ADR 0098).
-        let needs_input = !self.rd().content_nodes(el).is_empty()
+        let needs_input = !self.rd().answer_content(t, e, el).is_empty()
             || forms.iter().any(|f| f.when.is_none())
             || (forms.is_empty() && self.rd().hand_graded(el)?);
         // Its `forAnswer` inputs (ADR 0094) are its inputs: a response
@@ -316,17 +326,12 @@ impl Outlining<'_> {
             let Some((w, w_el)) = form.when else {
                 continue;
             };
-            if d.children(w_el)
-                .iter()
-                .any(|&n| d.kind(n) == NodeKind::Element)
-            {
+            if self.rd().refuse_when_elements(t, w_el).is_err() {
                 return Ok(());
             }
-            for m in self.rd().content_nodes(w_el) {
-                if d.kind(m) != NodeKind::Macro {
-                    continue;
-                }
-                let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, w, m)?;
+            for (m, scope) in self.rd().when_macros(t, w, w_el) {
+                let p =
+                    Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
                 self.settled.when_refs.insert(m, p);
                 // An input in an iteration of a `<repeat>` in the answer:
                 // that iteration's response (D84 item 8).
@@ -418,7 +423,6 @@ impl Outlining<'_> {
     /// `<textInput>` stands for the answer's submitted text, so its credit
     /// changes only on submit (ADR 0067, ADR 0076 step 6).
     fn mark_text_reads(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
-        let d = self.dast;
         let inputs: Vec<ElemId> = self
             .rd()
             .elem_children(t, e)
@@ -445,11 +449,9 @@ impl Outlining<'_> {
             let Some((w, w_el)) = form.when else {
                 continue;
             };
-            for m in self.rd().content_nodes(w_el) {
-                if d.kind(m) != NodeKind::Macro {
-                    continue;
-                }
-                let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, w, m)?;
+            for (m, scope) in self.rd().when_macros(t, w, w_el) {
+                let p =
+                    Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
                 let r = &self.ar.refs[p.index()];
                 if r.prop.is_none()
                     && r.entries.is_empty()

@@ -82,13 +82,12 @@ fn a_ref_renders_its_text() {
     assert_eq!(text(&doc, "p6"), "https://doenet.org");
 }
 
-/// A point with an element among its coordinates, in a repeat, is boxed
-/// on a later compile; an extend of it by an entry from outside the repeat
-/// read props of the box, which has none (a wasm "unreachable" at load).
-/// It loads, and the extend is a type mismatch, as one of the whole
-/// repeat is.
+/// A point with an element among its coordinates, in a repeat, reads the
+/// element as its value (ADR 0113); an extend of it by an entry from
+/// outside the repeat is that point. It was boxed, and the extend a type
+/// mismatch, while an element there was refused.
 #[test]
-fn an_extend_of_a_boxed_entry_of_a_repeat_loads() {
+fn an_extend_of_an_entry_of_a_repeat_with_an_element_inside_loads() {
     let doc = load(
         r#"
 <repeatForSequence name="mp" length="2" valueName="i">
@@ -98,10 +97,6 @@ fn an_extend_of_a_boxed_entry_of_a_repeat_loads() {
 "#,
     )
     .unwrap();
-    let found: Vec<String> = doc
-        .diagnostics()
-        .iter()
-        .map(|d| d.code.to_string())
-        .collect();
-    assert!(found.iter().any(|c| c == "doenet-e0065"), "{found:?}");
+    assert_eq!(doc.value("P", "x"), Some(1.0));
+    assert_eq!(doc.value("P", "y"), Some(2.0));
 }

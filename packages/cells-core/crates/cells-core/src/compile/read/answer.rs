@@ -109,7 +109,8 @@ impl SourceReader<'_> {
     ) -> Result<bool> {
         Ok(self.reject_answer_attrs(el)?
             || self.answer_text_child(t, e, el).is_some()
-            || self.answer_inputs_kind(t, e, el) == Some(ValueKind::Text))
+            || self.answer_inputs_kind(t, e, el) == Some(ValueKind::Text)
+            || self.answer_value_kind(t, e, el) == Some(ValueKind::Text))
     }
 
     /// Whether answer `e` (at `el`) compares a boolean (ADR 0077): it is
@@ -131,7 +132,9 @@ impl SourceReader<'_> {
                 .eq_ignore_ascii_case("boolean");
         }
         // Its inputs are booleans (D55).
-        if self.answer_inputs_kind(t, e, el) == Some(ValueKind::Boolean) {
+        if self.answer_inputs_kind(t, e, el) == Some(ValueKind::Boolean)
+            || self.answer_value_kind(t, e, el) == Some(ValueKind::Boolean)
+        {
             return true;
         }
         let kids: Vec<(ElemId, &Elem)> = self
@@ -373,6 +376,9 @@ impl SourceReader<'_> {
         // (ADR 0067).
         let mut math_child = None;
         let mut boolean = None;
+        // Any other element written as a value in it (ADR 0113): the
+        // content is then its text, references and those elements.
+        let mut values = Vec::new();
         for k in self.elem_children(t, a) {
             let ty = self.outlined(t).elems[k.index()].component_type;
             // A `<math>`.
@@ -395,6 +401,9 @@ impl SourceReader<'_> {
                 _ if ty.plays(Role::When) => {
                     return Err(Error::Unsupported("two <when>s in an <award>".into()));
                 }
+                _ if when.is_none() && boolean.is_none() && self.is_answer_value_child(t, k) => {
+                    values.push(self.outlined(t).elems[k.index()].node)
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",
@@ -402,6 +411,31 @@ impl SourceReader<'_> {
                     )));
                 }
             }
+        }
+        // Elements written as values, the math among them: the award's
+        // own content, each element read as a reference to it.
+        if !values.is_empty() {
+            values.extend(math_child.take());
+            let d = self.dast;
+            let nodes: Vec<NodeId> = d
+                .children(el)
+                .iter()
+                .copied()
+                .filter(|&n| match d.kind(n) {
+                    NodeKind::Element => values.contains(&n),
+                    _ => !self.is_blank(n),
+                })
+                .collect();
+            return Ok(AwardForm {
+                e: a,
+                el,
+                when: None,
+                nodes,
+                content_el: el,
+                from_text: false,
+                based_on: Vec::new(),
+                boolean: None,
+            });
         }
         let content_el = math_child.unwrap_or(el);
         let from_text = math_child.is_some_and(|m| {

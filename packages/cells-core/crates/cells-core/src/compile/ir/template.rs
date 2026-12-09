@@ -119,6 +119,10 @@ pub(crate) struct Elem {
     /// A container copy whose clones are not made yet. False once
     /// outlining is done.
     pub(crate) clones_pending: bool,
+    /// Written where its parent reads a value (ADR 0113): a component of
+    /// it, read as a reference to it is, and never among the children it
+    /// draws.
+    pub(crate) value: bool,
 }
 
 impl Elem {
@@ -137,6 +141,7 @@ impl Elem {
             planned_as: self.planned_as,
             body: Body::Plain,
             clones_pending: false,
+            value: self.value,
         }
     }
 }

@@ -101,14 +101,14 @@ impl SourceReader<'_> {
                     macros.push(n);
                     toks.push(Token::Cell(RefId::NONE));
                 }
-                // Any other element would be content this text cannot hold:
-                // dropping it would give a wrong value with no diagnostic
-                // (COMP-1). Its value can be written as a reference.
+                // Any other element is its value written there, as a
+                // reference to it would be (ADR 0113, COMP-1): a
+                // placeholder, the element built for it once planned. One
+                // with no value of its own (a `<group>`) is refused when
+                // planned, rather than dropped.
                 NodeKind::Element => {
-                    return Err(Error::Unsupported(format!(
-                        "a <{}> inside math: name it and write its value as a reference",
-                        d.str(n)
-                    )));
+                    macros.push(n);
+                    toks.push(Token::Cell(RefId::NONE));
                 }
                 NodeKind::Other => {}
             }
@@ -160,13 +160,19 @@ impl SourceReader<'_> {
         let mut plans = Vec::with_capacity(macros.len());
         let mut pieces: Vec<Vec<Token>> = Vec::with_capacity(macros.len());
         for &m in macros {
-            if self.dast.kind(m) == NodeKind::Element {
+            if self.dast.kind(m) == NodeKind::Element && self.dast.str(m) == "evaluate" {
                 let (inlined, read) = self.inline_evaluation(ar, t, scope, m, depth, binds)?;
                 plans.extend(read);
                 pieces.push(inlined);
                 continue;
             }
-            let p = self.plan_ref(ar, t, scope, m)?;
+            let p = self.plan_value_ref(
+                ar,
+                t,
+                scope,
+                m,
+                "math: write its content there, or name it and write its value as a reference",
+            )?;
             // A text is the expression it writes, which the build parses in
             // the tick in symbolic math (`SymKind::TextAsMath`); the type
             // pass refuses one in math lowered to numbers, which would read
@@ -704,21 +710,34 @@ impl SourceReader<'_> {
 
 /// The warning for boolean `$display` read as a number (D47).
 pub(in crate::compile) fn boolean_as_number(display: &str) -> String {
-    format!(
-        "`${display}` is true or false, not a number. To count it as 1 or 0, write `<number convertBoolean>${display}</number>`"
-    )
+    let w = written(display);
+    let ask = if display.starts_with('<') {
+        "write it inside `<number convertBoolean>`".to_string()
+    } else {
+        format!("write `<number convertBoolean>{w}</number>`")
+    };
+    format!("`{w}` is true or false, not a number. To count it as 1 or 0, {ask}")
 }
 
 /// The warning for `$display`, a value of another type, read as true or
 /// false (D47, D68), suggesting the comparison meant.
 pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> String {
+    let w = written(display);
     let (what, test) = match kind {
-        ValueKind::Text => ("a text", format!("${display} = true")),
-        _ => ("a number", format!("${display} != 0")),
+        ValueKind::Text => ("a text", format!("{w} = true")),
+        _ => ("a number", format!("{w} != 0")),
     };
-    format!(
-        "`${display}` is {what}, not true or false. To test it, write a comparison such as `{test}`"
-    )
+    format!("`{w}` is {what}, not true or false. To test it, write a comparison such as `{test}`")
+}
+
+/// A reference's display as written: `$display`, or an element in a value
+/// position (`<boolean>`, ADR 0113) as it is.
+fn written(display: &str) -> String {
+    if display.starts_with('<') {
+        display.to_string()
+    } else {
+        format!("${display}")
+    }
 }
 
 /// Math tokens spelled as text the engine parses: a cell leaf by its leaf

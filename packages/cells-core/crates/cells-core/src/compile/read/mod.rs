@@ -12,7 +12,8 @@
 //!   scopes and a `$a.b[k].c` path;
 //! - [`rebase`]: a record read from another template, through a path;
 //! - [`answer`]: what outlining and planning read of an `<answer>`;
-//! - [`types`]: every element's and reference's author type (ADR 0076).
+//! - [`types`]: every element's and reference's author type (ADR 0076);
+//! - [`value_elems`]: an element written where a value is read (ADR 0113).
 //!
 //! An element's record, which parsing reads with them, is
 //! [`record`](super::ir::record), beside the type it makes.
@@ -26,6 +27,7 @@ mod refs;
 pub(in crate::compile) mod same_as;
 mod source;
 mod types;
+mod value_elems;
 mod values;
 mod vector_math;
 

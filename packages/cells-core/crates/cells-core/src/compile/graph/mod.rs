@@ -795,6 +795,18 @@ impl<'c> Stamp<'c> {
                 for k in self.children(c) {
                     parent.insert(k, at[&c]);
                 }
+                // Its elements written where it reads a value (ADR 0113),
+                // which it does not draw.
+                if let Comp::Elem(t, e) = c {
+                    let tpl = &self.c.plans.templates[t.index()];
+                    for k in &tpl.row(e).children {
+                        if let Child::Elem(x) = *k
+                            && tpl.row(x).value
+                        {
+                            parent.insert(Comp::Elem(t, x), at[&c]);
+                        }
+                    }
+                }
                 if let Comp::Made(m) = c
                     && let Some(owner) = self.g.made[m as usize].owner
                 {
@@ -1604,7 +1616,18 @@ impl<'c> Stamp<'c> {
             // A list's rows, once made.
             Body::Plain => match self.elem_children.get(&(t, e)) {
                 Some(rows) => rows.clone(),
-                None => self.child_comps(t, &row.children),
+                // An element written where it reads a value (ADR 0113) is
+                // never among the children it draws.
+                None => {
+                    let tpl = &self.c.plans.templates[t.index()];
+                    let drawn: Vec<Child> = row
+                        .children
+                        .iter()
+                        .cloned()
+                        .filter(|k| !matches!(*k, Child::Elem(x) if tpl.row(x).value))
+                        .collect();
+                    self.child_comps(t, &drawn)
+                }
             },
         }
     }

@@ -42,12 +42,10 @@ refused: a type it does not have: cells 6 · essential 0 · constant 6 · instrs
 refused: numAwardsCredited given by a reference: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 refused: an award's feedback: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: choices beside other content: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-refused: a math element in a when: cells 10 · essential 2 · constant 7 · instrs 1 · components 3
 refused: nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award outside an answer: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award with both a when and content: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-refused: a text in a math answer: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award extending one with a when: cells 10 · essential 2 · constant 7 · instrs 1 · components 3
 refused: an award extending another with content of its own: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 referencesAreResponses may name a point: cells 28 · essential 8 · constant 12 · instrs 7 · components 8

@@ -672,6 +672,18 @@ impl Reader<'_> {
                 }
                 continue;
             }
+            // An element in a value position is content, read as a
+            // reference to the element built for it (ADR 0113).
+            if matches!(decl.kind, ChildrenKind::Math | ChildrenKind::Value)
+                && self.value_elem(t, n).is_some()
+                && !decl
+                    .groups
+                    .iter()
+                    .any(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))
+            {
+                content.push(n);
+                continue;
+            }
             let member = self.parse_member(ar, t, scope, n, decl, None)?;
             let g = decl
                 .groups
@@ -1025,6 +1037,12 @@ impl Reader<'_> {
                     macros += 1;
                     macro_node = n;
                 }
+                // An element in a value position: a reference to the one
+                // built for it (ADR 0113).
+                NodeKind::Element if self.value_elem(t, n).is_some() => {
+                    macros += 1;
+                    macro_node = n;
+                }
                 NodeKind::Text => texts.push(n),
                 NodeKind::Element if element.is_none() && !self.is_presentation_child(n) => {
                     element = Some(d.str(n).to_string())
@@ -1040,7 +1058,7 @@ impl Reader<'_> {
             // Blank text beside one reference (kept between pieces of
             // content) is no text of its own.
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
-                ChildValue::Reference(self.plan_ref(ar, t, scope, macro_node)?)
+                ChildValue::Reference(self.plan_value_ref(ar, t, scope, macro_node, "a value")?)
             }
             (0, 1..) => ChildValue::Text {
                 text: texts.iter().map(|&n| d.str(n)).collect(),
@@ -1356,9 +1374,10 @@ mod tests {
         assert_eq!((value(&doc, "s.x"), value(&doc, "s.y")), (1.0, 3.0));
     }
 
-    /// An element child no group takes is refused.
+    /// An element child no group takes is content, read as a reference
+    /// to the element built for it (ADR 0113): `(1, 2)` times 3.
     #[test]
-    fn an_element_no_group_takes_is_refused() {
+    fn an_element_no_group_takes_is_content() {
         let doc = load(document([el("graph").child(
             el("point")
                 .name("p")
@@ -1366,13 +1385,8 @@ mod tests {
                 .child(el("number").text("3")),
         )]))
         .unwrap();
-        assert!(
-            doc.diagnostics()
-                .iter()
-                .any(|d| d.kind == crate::DiagnosticKind::Error),
-            "{:?}",
-            doc.diagnostics()
-        );
+        assert_eq!(doc.value("p", "x"), Some(3.0));
+        assert_eq!(doc.value("p", "y"), Some(6.0));
     }
 
     /// The merge, each part on its own: absent content and an empty group

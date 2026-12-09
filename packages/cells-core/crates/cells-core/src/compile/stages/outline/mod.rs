@@ -268,6 +268,7 @@ impl<'a> Outlining<'a> {
             planned_as: component_type,
             body: Body::Plain,
             clones_pending: false,
+            value: false,
         });
         if let Some(id) = name_id {
             // Two siblings with one name can never be told apart.
@@ -600,7 +601,21 @@ impl<'a> Outlining<'a> {
                 }
                 self.outlined_mut(t).elems[e.index()].children = kids;
             }
-            _ if component_type.plays(Role::When) => {}
+            // A when's content is a condition; an element in it is read
+            // as a value, a component of the when (ADR 0113).
+            _ if component_type.plays(Role::When) => {
+                let values: Vec<NodeId> = d
+                    .children(el)
+                    .iter()
+                    .copied()
+                    .filter(|&n| self.rd().is_when_value_element(n))
+                    .collect();
+                if !values.is_empty() {
+                    let kids = self.add_children(t, Some(e), child_scope, &values, false);
+                    self.mark_values(t, &kids);
+                    self.outlined_mut(t).elems[e.index()].children = kids;
+                }
+            }
             // What a `<considerAsResponses>` names its answer reads (ADR
             // 0098); it holds no component.
             _ if component_type.plays(Role::ConsiderAsResponses) => {}
@@ -642,7 +657,9 @@ impl<'a> Outlining<'a> {
             // components all the same, for the renderer to read (ADR 0024),
             // and so are the inputs it owns (ADR 0045), which it plans. A
             // type that joins its elements (a `<text>`'s, ADR 0053) builds
-            // every element child, which it reads as it shows in text.
+            // every element child, which it reads as it shows in text; an
+            // element where a value is read is built, and read as a
+            // reference to it (ADR 0113).
             _ if !component_type.def().children.built() => {
                 let joins = component_type.def().flags.joins_elements;
                 let presentational: Vec<NodeId> = d
@@ -653,10 +670,22 @@ impl<'a> Outlining<'a> {
                         self.rd().is_presentation_child(n)
                             || self.rd().is_owned_input(n)
                             || (joins && d.kind(n) == NodeKind::Element)
+                            || self.rd().is_value_element(component_type, n)
                     })
                     .collect();
                 if !presentational.is_empty() {
                     let kids = self.add_children(t, Some(e), child_scope, &presentational, false);
+                    let values: Vec<Child> = kids
+                        .iter()
+                        .cloned()
+                        .filter(|k| match *k {
+                            Child::Elem(x) => self
+                                .rd()
+                                .is_value_element(component_type, self.outlined(t).elems[x.index()].node),
+                            _ => false,
+                        })
+                        .collect();
+                    self.mark_values(t, &values);
                     self.outlined_mut(t).elems[e.index()].children = kids;
                 }
             }
@@ -668,6 +697,16 @@ impl<'a> Outlining<'a> {
         }
         self.settle_outline(t, e, el)?;
         Ok(e)
+    }
+
+    /// Mark each element among `kids` as written where its parent reads a
+    /// value (ADR 0113): never drawn among its parent's children.
+    pub(super) fn mark_values(&mut self, t: TemplateId, kids: &[Child]) {
+        for k in kids {
+            if let Child::Elem(x) = *k {
+                self.outlined_mut(t).elems[x.index()].value = true;
+            }
+        }
     }
 
     /// Settle what a reference to `e` reads that its own source settles,

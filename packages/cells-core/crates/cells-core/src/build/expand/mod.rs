@@ -1025,6 +1025,17 @@ impl<'c> Builder<'c> {
         let mut kids = Vec::with_capacity(n);
         for i in 0..n {
             let ch = &self.compiled.plans.templates[t.index()].row(e).children[i];
+            // An element written where its parent reads a value (ADR 0113)
+            // is a component of it, never among the children it draws.
+            if let Child::Elem(x) = *ch
+                && self.compiled.plans.templates[t.index()].row(x).value
+            {
+                let k = self.scope_comps[scope.index()][x.index()];
+                if k != CompIdx::NONE {
+                    self.components.parent[k.index()] = parent;
+                }
+                continue;
+            }
             kids.push(self.child_entry(t, ch, scope, parent));
         }
         kids

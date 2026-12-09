@@ -74,6 +74,8 @@ impl<'a> Planning<'a> {
                 ty if boolean_answer && ty.plays(Role::BooleanValue) => {}
                 // Content, or a group, holding inputs: its inputs the
                 // answer's (D84 item 8).
+                // Content written as a value (ADR 0113).
+                _ if self.rd.is_answer_value_child(t, k) => {}
                 other => match self.rd.inputs_inside(t, k) {
                     Some(inside) => inputs.extend(inside),
                     None => {
@@ -85,7 +87,7 @@ impl<'a> Planning<'a> {
                 },
             }
         }
-        let text_nodes = self.rd.content_nodes(el);
+        let text_nodes = self.rd.answer_content(t, e, el);
         let refuse_considered = |considered: &[ElemId]| {
             if considered.is_empty() {
                 Ok(())
@@ -659,7 +661,10 @@ impl<'a> Planning<'a> {
         });
         // A `<text>` child's content is the answer's (ADR 0067).
         let content_el = text_child.unwrap_or(el);
-        let content = self.rd.content_nodes(content_el);
+        let content = match text_child {
+            Some(_) => self.rd.content_nodes(content_el),
+            None => self.rd.answer_content(t, e, el),
+        };
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
         let weight = self.plan_weight(t, e, el)?;
         if awards.is_empty() {
@@ -846,7 +851,13 @@ impl<'a> Planning<'a> {
             let row = self.rd.owned_row(t, e, k);
             row.node != NodeId::NONE && row.component_type.plays(Role::BooleanValue)
         });
-        let content = self.rd.content_nodes(el);
+        let content = self.rd.answer_content(t, e, el);
+        // The `<boolean>` child alone, or content (ADR 0113: with it among
+        // the content as its value).
+        let boolean_child = boolean_child.filter(|&b| {
+            content.is_empty() || content == [self.rd.owned_row(t, e, b).node]
+        });
+        let content = if boolean_child.is_some() { Vec::new() } else { content };
         let credit = if awards.is_empty() {
             let correct = match boolean_child {
                 Some(b) if content.is_empty() => {
@@ -936,18 +947,8 @@ impl<'a> Planning<'a> {
         w_el: NodeId,
         compare: super::condition::Compare,
     ) -> Result<()> {
-        let d = self.rd.dast;
-        if let Some(&n) = d
-            .children(w_el)
-            .iter()
-            .find(|&&n| d.kind(n) == NodeKind::Element)
-        {
-            return Err(Error::Unsupported(format!(
-                "a <{}> inside a <when>",
-                d.str(n)
-            )));
-        }
-        let nodes = self.rd.content_nodes(w_el);
+        self.rd.refuse_when_elements(t, w_el)?;
+        let nodes = self.rd.value_content_nodes(t, w_el);
         let mut when_wiring = ElemWiring::of(Role::When.ty());
         let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
         when_wiring.set_public_sources(when::Props {
@@ -966,7 +967,6 @@ impl<'a> Planning<'a> {
         form: &AwardForm,
         responses: &mut Vec<((u32, ElemId), ElemId)>,
     ) -> Result<Vec<(u32, ElemId)>> {
-        let d = self.rd.dast;
         let mut wiring = ElemWiring::of(Role::Award.ty());
         let mut reads = Vec::new();
         let credit = self.award_credit(t, form.e, &form.attr_els())?;
@@ -976,23 +976,13 @@ impl<'a> Planning<'a> {
         let compare = self.compare_attrs(&els)?;
         let holds = match form.when {
             Some((w, w_el)) => {
-                let nodes = self.rd.content_nodes(w_el);
-                if let Some(&n) = d
-                    .children(w_el)
-                    .iter()
-                    .find(|&&n| d.kind(n) == NodeKind::Element)
-                {
-                    return Err(Error::Unsupported(format!(
-                        "a <{}> inside a <when>",
-                        d.str(n)
-                    )));
-                }
+                self.rd.refuse_when_elements(t, w_el)?;
                 // Each input a `$mi` names has a response, planned once.
-                for &m in nodes.iter().filter(|&&n| d.kind(n) == NodeKind::Macro) {
+                for (m, scope) in self.rd.when_macros(t, w, w_el) {
                     // Planned when outlining made the responses.
                     let p = match self.rd.when_ref(m) {
                         Some(p) => p,
-                        None => self.rd.plan_ref(&mut self.ar, t, w, m)?,
+                        None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
                     };
                     // With `forAnswer` inputs (ADR 0094), a reference is a
                     // response only where outlining made one.
@@ -1453,11 +1443,19 @@ impl<'a> Planning<'a> {
         el: NodeId,
     ) -> Result<Port> {
         let d = self.rd.dast;
+        // Text, references, and elements written as values (ADR 0113).
         let nodes: Vec<NodeId> = d
             .children(el)
             .iter()
             .copied()
-            .filter(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+            .filter(|&n| match d.kind(n) {
+                NodeKind::Text | NodeKind::Macro => true,
+                NodeKind::Element => self
+                    .rd
+                    .value_elem(t, n)
+                    .is_some_and(|k| self.rd.is_answer_value_child(t, k)),
+                NodeKind::Other => false,
+            })
             .collect();
         if nodes.iter().all(|&n| d.kind(n) == NodeKind::Text) {
             let text: String = nodes.iter().map(|&n| d.str(n)).collect();
@@ -1466,18 +1464,15 @@ impl<'a> Planning<'a> {
         }
         // Text around a lone reference is white space, which a comparison
         // trims: the reference alone.
+        let is_ref = |n: NodeId| d.kind(n) != NodeKind::Text;
         let lone = nodes
             .iter()
-            .all(|&n| d.kind(n) == NodeKind::Macro || d.str(n).trim().is_empty())
-            && nodes
-                .iter()
-                .filter(|&&n| d.kind(n) == NodeKind::Macro)
-                .count()
-                == 1;
+            .all(|&n| is_ref(n) || d.str(n).trim().is_empty())
+            && nodes.iter().filter(|&&n| is_ref(n)).count() == 1;
         let mut parts = Vec::new();
         for &n in &nodes {
-            let source = if d.kind(n) == NodeKind::Macro {
-                Source::reference(self.rd.plan_ref(&mut self.ar, t, scope, n)?)
+            let source = if is_ref(n) {
+                Source::reference(self.rd.plan_value_ref(&mut self.ar, t, scope, n, "a text")?)
             } else if lone {
                 continue;
             } else {

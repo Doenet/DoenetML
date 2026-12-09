@@ -130,7 +130,25 @@ impl<'a> Planning<'a> {
         let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
         let r = self.rd.math_tokens(&mut self.ar, t, scope, nodes);
         self.ar.booleans_in_math = was;
-        r
+        let (toks, src) = r?;
+        // No element-wise operation on lists: a list written in a
+        // condition stays refused, where a reference to one is read as
+        // it always was (ADR 0113).
+        for tok in &toks {
+            if let Token::Cell(p) = tok {
+                let node = self.ar.refs[p.index()].node;
+                if node != NodeId::NONE
+                    && self.rd.dast.kind(node) == NodeKind::Element
+                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::List)
+                {
+                    return Err(Error::Unsupported(format!(
+                        "a <{}> inside a condition: a condition does not compare lists entry by entry",
+                        self.rd.dast.str(node)
+                    )));
+                }
+            }
+        }
+        Ok((toks, src))
     }
 
     /// What each reference among `toks` reads, where the templates tell.
@@ -169,14 +187,15 @@ impl<'a> Planning<'a> {
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text => spelled.push_str(d.str(n)),
-                NodeKind::Macro => {
+                // A reference, or an element in a value position (ADR 0113).
+                NodeKind::Macro | NodeKind::Element => {
                     spelled.push_str(&format!("\u{0}{}\u{0}", refs.len()));
                     refs.push(n);
                 }
                 _ => {}
             }
         }
-        if !refs.iter().any(|&m| self.rd.macro_reads_text(t, scope, m)) {
+        if !refs.iter().any(|&m| self.rd.node_reads_text(t, scope, m)) {
             return Ok(None);
         }
         let refuse = |what: &str| {
@@ -205,7 +224,7 @@ impl<'a> Planning<'a> {
                 let m = refs
                     .iter()
                     .copied()
-                    .find(|&m| self.rd.macro_reads_text(t, scope, m))
+                    .find(|&m| self.rd.node_reads_text(t, scope, m))
                     .expect("a text reference among them");
                 let message = format!(
                     "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
@@ -225,8 +244,8 @@ impl<'a> Planning<'a> {
                 .and_then(|r| r.strip_suffix('\u{0}'))
                 .and_then(|k| k.parse::<usize>().ok());
             match lone {
-                Some(k) if cp.rd.macro_reads_text(t, scope, refs[k]) => {
-                    let p = cp.rd.plan_ref(&mut cp.ar, t, scope, refs[k])?;
+                Some(k) if cp.rd.node_reads_text(t, scope, refs[k]) => {
+                    let p = cp.rd.plan_value_ref(&mut cp.ar, t, scope, refs[k], "a condition")?;
                     Ok(wiring.hidden(Source::reference(p)))
                 }
                 Some(_) => Err(refuse("a text value compared with a number")),
@@ -460,8 +479,8 @@ impl<'a> Planning<'a> {
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text => sym.push_str(d.str(n)),
-                NodeKind::Macro => {
-                    let p = self.rd.plan_ref(&mut self.ar, t, scope, n)?;
+                NodeKind::Macro | NodeKind::Element => {
+                    let p = self.rd.plan_value_ref(&mut self.ar, t, scope, n, "a condition")?;
                     sym.push_str(&format!(
                         " {} ",
                         crate::sym::engine::leaf_name(p.get(), false)

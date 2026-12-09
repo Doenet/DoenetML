@@ -64,8 +64,10 @@ fn a_lone_reference_aliases_the_referent() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// A list written in a condition is refused (no element-wise operation
+/// on lists), naming it; any other element is its value (ADR 0113).
 #[test]
-fn child_elements_are_unsupported_by_name() {
+fn a_list_child_is_unsupported_by_name() {
     let unsupported = |src: &str| {
         let (code, msg) = load_error(src);
         assert_eq!(code, "cells-unsupported", "{msg}");
@@ -73,6 +75,7 @@ fn child_elements_are_unsupported_by_name() {
     };
     let msg = unsupported(r#"<boolean><list>1 2</list> = <list>1 2</list></boolean>"#);
     assert!(msg.contains("<list>"), "{msg}");
-    let msg = unsupported(r#"<boolean><text>a</text> = a</boolean>"#);
-    assert!(msg.contains("<text>"), "{msg}");
+    // A text written there is its value (ADR 0113).
+    let doc = cells_core::testing::test_utils::load(r#"<boolean name="b"><text>a</text> = a</boolean>"#).unwrap();
+    assert_eq!(doc.value("b", "value"), Some(1.0));
 }

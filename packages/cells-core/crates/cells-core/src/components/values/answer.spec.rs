@@ -607,11 +607,6 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: a math element in a when" {
-        doenet r#"<mathInput name="mi"/><answer name="a"><award><when><math>$mi</math> = x</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
-    }
-
     case "refused: nothing to check" {
         doenet r#"<answer name="a"/>"#;
         diagnostics["cells-unsupported"]
@@ -629,11 +624,6 @@ spec! {
 
     case "refused: a text in a math answer's award" {
         doenet r#"<answer name="a"><award><text>x</text></award></answer>"#;
-        diagnostics["cells-unsupported"]
-    }
-
-    case "refused: a text in a math answer" {
-        doenet r#"<answer name="a" type="math"><text>x</text></answer>"#;
         diagnostics["cells-unsupported"]
     }
 

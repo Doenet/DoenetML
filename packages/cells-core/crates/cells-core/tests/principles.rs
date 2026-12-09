@@ -12,13 +12,23 @@ fn text(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
-/// COMP-1: content inside math is read as written there, so an element
-/// child math cannot read is refused rather than dropped.
+/// COMP-1 and VAL-3 (ADR 0113): an element written inside math is its
+/// value written there, as a reference to it would be; `hide` does not
+/// pass into a value position (VAL-10). A composite has no value of its
+/// own, and is still refused rather than dropped.
 #[test]
-fn comp_1_an_element_inside_math_is_refused_not_dropped() {
+fn comp_1_an_element_inside_math_is_its_value() {
+    let doc = load(
+        r#"<math name="m">x<math>y</math></math>
+           <math name="h"><number hide>5</number>+x</math>
+           <number name="n">2<number>3</number></number>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "m"), "x y");
+    assert_eq!(text(&doc, "h"), "5 + x");
+    assert_eq!(v(&doc, "n", "value"), 6.0);
     for src in [
         r#"<math name="m">2 <group>3</group></math>"#,
-        r#"<math name="m">2<number>3</number></math>"#,
         r#"<number name="m">2 <group>3</group></number>"#,
     ] {
         let (code, message) = load_error(src);

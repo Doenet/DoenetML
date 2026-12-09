@@ -433,8 +433,12 @@ impl Dast {
     }
 
     /// A macro's path parts joined by `.`, without the `$` or indices: for
-    /// messages.
+    /// messages. An element written where a value is read (ADR 0113) is
+    /// shown as its tag, `<boolean>`.
     pub fn macro_display(&self, n: NodeId) -> String {
+        if self.kind(n) == NodeKind::Element {
+            return format!("<{}>", self.str(n));
+        }
         self.macro_path(n)
             .iter()
             .map(|&p| self.strings.get(p))
