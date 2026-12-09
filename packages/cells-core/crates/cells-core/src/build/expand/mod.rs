@@ -1260,6 +1260,11 @@ impl<'c> Builder<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // A prop shows by its owner's display settings where it writes
+        // none (ADR 0107).
+        if let (Resolved::Comp(owner), Some(_)) = (&target, &prop) {
+            self.components.settings_from.insert(idx, *owner);
+        }
         match (target, prop) {
             (Resolved::Missing, _) => {
                 let ty = Role::Value.ty();
