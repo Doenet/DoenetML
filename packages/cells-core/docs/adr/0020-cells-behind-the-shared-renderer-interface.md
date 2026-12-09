@@ -5,6 +5,12 @@ reverted (see Revised). Whether the viewer is retired is still open.
 
 ## Revised
 
+Before the merge into main (December 2026), the cells core left
+`CoreWorker`: it runs only in `cells-worker.js`, so the worker that hosts
+the other cores is as main has it, and the inlined-worker build has no
+cells core. The prototype raises an error for a cells document when no
+cells worker is configured.
+
 The prototype's renderer interface is the one DoenetML keeps, so the
 cells core uses it as it was: the shared parts of the prototype (the
 store, the point and graph renderers' redraw) are not changed for it.

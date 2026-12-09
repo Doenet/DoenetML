@@ -23,6 +23,10 @@ import {
 } from "../../../doenetml-prototype/src/state/redux-slices/core/thunks";
 import { useAppSelector } from "../../../doenetml-prototype/src/state/hooks";
 import { numberFromSerializedAst } from "../../../doenetml-prototype/src/utils/math/math-expression-utils";
+import type { Remote } from "comlink";
+import type { CellsSession } from "../../../doenetml-worker/src/cells/session";
+
+type CellsTimings = NonNullable<ReturnType<CellsSession["timings"]>>;
 
 const root = createRoot(document.getElementById("root")!);
 /** The core behind the viewer: the Rust core, the cells core, or the
@@ -30,6 +34,15 @@ const root = createRoot(document.getElementById("root")!);
 const requested = new URLSearchParams(location.search).get("core");
 const coreType =
     requested === "cells" || requested === "javascript" ? requested : "rust";
+/** The cells worker's timings (`cells-worker.js`); null for another core,
+ * whose worker does not time its work. */
+async function cellsTimings(): Promise<CellsTimings | null> {
+    if (coreType !== "cells") return null;
+    const worker = getWorker(store.getState()) as unknown as Remote<{
+        cellsTimings(): CellsTimings | null;
+    }>;
+    return worker.cellsTimings();
+}
 const flags = {
     ...defaultFlags,
     allowSaveState: false,
@@ -151,13 +164,13 @@ const rust = {
     },
     /** Where the load's time went in the worker (the cells core only). */
     async loadTimings() {
-        const t = await getWorker(store.getState())!.cellsTimings();
+        const t = await cellsTimings();
         return t?.load ?? null;
     },
     /** The ticks since the last call, each with where its time went; the
      * cells core only, since only its worker times its ticks. */
     async tickSamples(): Promise<TickSample[]> {
-        const t = await getWorker(store.getState())!.cellsTimings();
+        const t = await cellsTimings();
         const ticks = t?.ticks ?? [];
         // The worker times only the actions that ticked; they are the last
         // of the actions sent.

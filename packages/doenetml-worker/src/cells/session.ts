@@ -1,9 +1,8 @@
 /**
  * One document on the cells core, as a worker serves it (ADR 0020): the DAST
  * kept from `setSource` until the load, the bridge to the loaded core, and the
- * moves a newer one has superseded. Both the worker that hosts every core
- * (`CoreWorker`) and the cells core's own (`./worker.ts`) serve the renderer
- * through one.
+ * moves a newer one has superseded. The cells core's own worker
+ * (`./worker.ts`) serves the renderer through one.
  */
 import type { DastRoot } from "@doenet/parser";
 import type {

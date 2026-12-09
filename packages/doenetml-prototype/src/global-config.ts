@@ -10,8 +10,8 @@ export const doenetGlobalConfig = {
     doenetWorkerUrl: getWorkerUrl(),
     /**
      * The cells core's own worker, which starts without the other two cores
-     * (ADR 0020 in `packages/cells-core`); `null` runs the cells core in the
-     * worker at `doenetWorkerUrl`, which hosts every core.
+     * (ADR 0020 in `packages/cells-core`); `null` in a build that has no
+     * cells core.
      */
     doenetCellsWorkerUrl: getWorkerUrl("cells-worker.js") as string | null,
 };
