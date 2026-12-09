@@ -22,6 +22,8 @@ import {
     updateMathInputValue,
 } from "../utils/actions";
 import me from "math-expressions";
+import { componentOrListEntry } from "../utils/list-entries";
+import { childOfInstanceAt, instanceOf } from "../utils/instance-children";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -268,19 +270,19 @@ describe("Conditional content and select through interface names", async () => {
     <text name="y1">tree</text>
     <text name="y2">shrub</text>
     <text name="y3">bush</text>
-    <text extend="$cc.animal" name="animal" />
-    <text extend="$cc.plant" name="plant" />
-    <math name="p">$cc.p</math>
+    <text extend="$cc.animal" name="animalOut" />
+    <text extend="$cc.plant" name="plantOut" />
+    <math name="pOut">$cc.p</math>
     ${cc("cc2")}
     <text extend="$cc2.animal" name="animalCopy" />
     `,
         });
 
         const sv = await core.returnAllStateVariables(false, true);
-        expect(sv[await resolvePathToNodeIdx("animal")].stateValues.value).eq(
-            "mouse",
-        );
-        expect(sv[await resolvePathToNodeIdx("plant")].stateValues.value).eq(
+        expect(
+            sv[await resolvePathToNodeIdx("animalOut")].stateValues.value,
+        ).eq("mouse");
+        expect(sv[await resolvePathToNodeIdx("plantOut")].stateValues.value).eq(
             "bush",
         );
         expect(
@@ -467,12 +469,12 @@ describe("Conditional content and select through interface names", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <select name="sel" numToSelect="3">
-      <option><math>u</math></option>
-      <option><math>v</math></option>
-      <option><math>w</math></option>
-      <option><math>x</math></option>
-      <option><math>y</math></option>
-      <option><math>z</math></option>
+      <option><math name="m">u</math></option>
+      <option><math name="m">v</math></option>
+      <option><math name="m">w</math></option>
+      <option><math name="m">x</math></option>
+      <option><math name="m">y</math></option>
+      <option><math name="m">z</math></option>
     </select>`,
                 requestedVariantIndex: i,
             });
@@ -480,7 +482,7 @@ describe("Conditional content and select through interface names", async () => {
             const values = [];
             for (let k = 1; k <= 3; k++) {
                 const v =
-                    sv[await resolvePathToNodeIdx(`sel[${k}][1]`)].stateValues
+                    sv[await resolvePathToNodeIdx(`sel[${k}].m`)].stateValues
                         .value;
                 expect(valid.some((x) => x.equals(v))).eq(true);
                 values.push(v);
@@ -505,7 +507,14 @@ describe("Conditional content and select through interface names", async () => {
         const results: number[] = [];
         for (let k = 1; k <= 5; k++) {
             results.push(
-                sv[await resolvePathToNodeIdx(`s[${k}][1]`)].stateValues.value,
+                (
+                    await componentOrListEntry(
+                        core,
+                        sv,
+                        resolvePathToNodeIdx,
+                        `s[${k}][1]`,
+                    )
+                ).stateValues.value,
             );
         }
         for (const num of results) {
@@ -533,8 +542,27 @@ describe("Conditional content and select through interface names", async () => {
         const sv = await core.returnAllStateVariables(false, true);
         const v = async (p: string) =>
             sv[await resolvePathToNodeIdx(p)].stateValues.value;
-        const num1 = await v("sample1[1][1]");
-        const num2 = await v("sample2[1][1]");
+        // The one pick's number: `[1][1]` names it in the cells core; in
+        // the JavaScript core an index after a one-pick select reaches into
+        // what it shows (D72), so the pick is reached as a child.
+        const pick = async (name: string) =>
+            (
+                (await componentOrListEntry(
+                    core,
+                    sv,
+                    resolvePathToNodeIdx,
+                    `${name}[1][1]`,
+                )) ??
+                sv[
+                    childOfInstanceAt(
+                        core,
+                        await instanceOf(core, resolvePathToNodeIdx, name),
+                        1,
+                    )
+                ]
+            ).stateValues.value;
+        const num1 = await pick("sample1");
+        const num2 = await pick("sample2");
         expect(Number.isInteger(num1) && num1 >= 1 && num1 <= 7).eq(true);
         expect(Number.isInteger(num2) && num2 >= 1 && num2 <= 7).eq(true);
         expect(await v("noresample1")).eq(num1);
@@ -593,7 +621,8 @@ describe("Conditional content and select through interface names", async () => {
     });
 
     // Banned: `$s[1][1]` and `$s[1][2]`, an option's content by position.
-    // Rewrite: the two texts are named.
+    // Rewrite: the two texts are named. A one-pick select is not a
+    // collection, so its names follow it directly (`$s.q`, `select1.pqr`).
     it("correctly reference select inside another select", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -602,8 +631,8 @@ describe("Conditional content and select through interface names", async () => {
         <p name="pqr">q,r = <select name="s">
           <option><text name="q">a</text><text name="r">b</text></option>
         </select></p>
-        <p name="pq2">q2 = $s[1].q</p>
-        <p name="pr2">r2 = $s[1].r</p>
+        <p name="pq2">q2 = $s.q</p>
+        <p name="pr2">r2 = $s.r</p>
       </option>
     </select>
     `,
@@ -611,8 +640,8 @@ describe("Conditional content and select through interface names", async () => {
         const sv = await core.returnAllStateVariables(false, true);
         const t = async (p: string) =>
             sv[await resolvePathToNodeIdx(p)].stateValues.text;
-        expect(await t("select1[1].pqr")).eq(`q,r = ab`);
-        expect(await t("select1[1].pq2")).eq(`q2 = a`);
-        expect(await t("select1[1].pr2")).eq(`r2 = b`);
+        expect(await t("select1.pqr")).eq(`q,r = ab`);
+        expect(await t("select1.pq2")).eq(`q2 = a`);
+        expect(await t("select1.pr2")).eq(`r2 = b`);
     });
 });
