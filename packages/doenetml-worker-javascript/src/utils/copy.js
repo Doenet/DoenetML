@@ -8,6 +8,7 @@ import { isWrapperOfSeveral } from "./wrappers";
 import { CONTEXT_ATTRIBUTES } from "./contextAttribute";
 import { COMPOSITE_COLLECTIONS } from "./dast/collectionsAtLoad";
 import { compositesParametersOf } from "./math";
+import { isPropertyChainReplacements } from "./propertyChain";
 
 /**
  * Whether the names inside what `composite` makes are reached through its
@@ -575,6 +576,29 @@ export async function verifyReplacementsMatchSpecifiedType({
     if (
         newReplacements?.length === 1 &&
         newReplacements[0]?.doenetAttributes?.inPlaceOfExtend
+    ) {
+        return {
+            replacements,
+            replacementChanges,
+            diagnostics,
+            nComponents,
+        };
+    }
+
+    // A deep property chain (`propertyChain.js`): the reference to its rest
+    // was given what the copy is written as, its index and name, and makes
+    // the one component, beside the `<setup>` of its first step. So are the
+    // replacements a chain keeps, or makes again a step at a time, as its
+    // source or an index changes.
+    if (
+        isPropertyChainReplacements(
+            replacementChanges
+                ? calculateReplacementTypesFromChanges(
+                      component,
+                      replacementChanges,
+                  ).replacements
+                : replacements,
+        )
     ) {
         return {
             replacements,
@@ -1340,7 +1364,9 @@ export function calculateReplacementTypesFromChanges(
     replacementChanges,
 ) {
     let replacementsToWithhold = component.replacementsToWithhold;
-    let replacementTypes = component.replacements.map((x) => x.componentType);
+    // the replacements, current or serialized, once the changes are made
+    let replacements = [...component.replacements];
+    let replacementTypes = replacements.map((x) => x.componentType);
 
     // apply any replacement changes to replacementTypes and replacementsToWithhold
     for (const change of replacementChanges) {
@@ -1370,6 +1396,11 @@ export function calculateReplacementTypesFromChanges(
                     numberToDelete,
                     ...newTypes,
                 );
+                replacements.splice(
+                    firstIndex,
+                    numberToDelete,
+                    ...change.serializedReplacements,
+                );
             }
         } else if (change.changeType === "delete") {
             if (change.replacementsToWithhold !== undefined) {
@@ -1380,6 +1411,7 @@ export function calculateReplacementTypesFromChanges(
                 const firstIndex = change.firstReplacementInd;
                 const numberToDelete = change.numberReplacementsToDelete;
                 replacementTypes.splice(firstIndex, numberToDelete);
+                replacements.splice(firstIndex, numberToDelete);
             }
         } else if (change.changeType === "changeReplacementsToWithhold") {
             if (change.replacementsToWithhold !== undefined) {
@@ -1402,6 +1434,10 @@ export function calculateReplacementTypesFromChanges(
                 ...change.arrangement.map((ind) => activeTypes[ind]),
                 ...replacementTypes.slice(numActive),
             ];
+            replacements = [
+                ...change.arrangement.map((ind) => replacements[ind]),
+                ...replacements.slice(numActive),
+            ];
         }
     }
 
@@ -1411,7 +1447,7 @@ export function calculateReplacementTypesFromChanges(
             replacementTypes.length - replacementsToWithhold,
         );
     }
-    return { replacementTypes, replacementsToWithhold };
+    return { replacementTypes, replacementsToWithhold, replacements };
 }
 
 /**
