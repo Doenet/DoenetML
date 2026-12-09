@@ -1,8 +1,13 @@
-none chosen at first; a request naming a choice lands: cells 13 · essential 2 · constant 10 · instrs 1 · components 6
-a request naming no choice chooses none: cells 13 · essential 2 · constant 10 · instrs 1 · components 6
-an infinite request is dropped: cells 13 · essential 2 · constant 10 · instrs 1 · components 6
-an input bound to the index is held to the choices too: cells 14 · essential 3 · constant 10 · instrs 1 · components 8
-selectedIndex chooses at first, when it names a choice: cells 15 · essential 4 · constant 9 · instrs 2 · components 9
-the choices are shown in document order: cells 13 · essential 2 · constant 10 · instrs 1 · components 6
-shuffled, a choice is chosen where it is shown: cells 12 · essential 2 · constant 9 · instrs 1 · components 5
-selectMultiple is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+none chosen at first; a request naming a choice lands: cells 15 · essential 2 · constant 11 · instrs 2 · components 6
+a request naming no choice chooses none: cells 15 · essential 2 · constant 11 · instrs 2 · components 6
+an infinite request is dropped: cells 15 · essential 2 · constant 11 · instrs 2 · components 6
+an input bound to the index is held to the choices too: cells 16 · essential 3 · constant 11 · instrs 2 · components 8
+selectedIndex chooses at first, when it names a choice: cells 18 · essential 4 · constant 10 · instrs 4 · components 9
+the choices are shown in document order: cells 15 · essential 2 · constant 11 · instrs 2 · components 6
+shuffled, a choice is chosen where it is shown: cells 14 · essential 2 · constant 10 · instrs 2 · components 5
+a bare reference is the text of its choice: cells 25 · essential 2 · constant 16 · instrs 7 · components 8
+one chosen: the lists of what is chosen have one live entry: cells 15 · essential 2 · constant 11 · instrs 2 · components 6
+selectMultiple: each choice holds whether it is chosen: cells 39 · essential 4 · constant 13 · instrs 20 · components 6
+selectMultiple shuffled: the places chosen are as shown: cells 61 · essential 4 · constant 28 · instrs 27 · components 8
+the selection action of an input that selects one: cells 14 · essential 2 · constant 10 · instrs 2 · components 5
+selectMultiple with a selectedIndex is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

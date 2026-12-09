@@ -413,6 +413,9 @@ impl ComponentType {
             NumberInput | Slider => input("value", Number),
             BooleanInput => input("value", Boolean),
             TextInput => input("value", Text),
+            // A choice input is the text of its choice (ADR 0077, amended):
+            // the current core's `selectedValues`.
+            ChoiceInput => input("selectedValue", Text),
             MathInput | FractionInput | MatrixInput => input("value", Math),
             // An angle is its measure (D69 decision 3).
             Angle => input("radians", Math),
@@ -436,7 +439,7 @@ impl ComponentType {
                 ty: Math,
             })),
             Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
-            | Function | Answer | Award | UpdateValue | CallAction | TriggerSet | ChoiceInput
+            | Function | Answer | Award | UpdateValue | CallAction | TriggerSet
             | Choice | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
             | ConstrainToGraph | ConstrainToInterior | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell

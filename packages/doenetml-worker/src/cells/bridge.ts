@@ -219,10 +219,13 @@ export class CellsBridge {
                 changed = this.core.trigger(effect.component);
                 break;
             case "act":
-                changed = this.core.act_by_name(
-                    effect.component,
-                    effect.action,
-                );
+                changed = effect.args
+                    ? this.core.act_with(
+                          effect.component,
+                          effect.action,
+                          new Float64Array(effect.args),
+                      )
+                    : this.core.act_by_name(effect.component, effect.action);
                 break;
         }
         const ticked = performance.now();

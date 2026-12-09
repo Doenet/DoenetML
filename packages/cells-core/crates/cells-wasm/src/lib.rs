@@ -396,6 +396,17 @@ impl Core {
         self.act(|doc| doc.act(CompIdx::new(comp), name, &[]))
     }
 
+    /// Carry out a component's action by name with its arguments, as
+    /// [`Self::act_by_name`]: a choice input's `updateSelectedIndices`
+    /// with the places chosen (ADR 0077, amended). Returns the changed
+    /// cells.
+    pub fn act_with(&mut self, comp: u32, name: &str, args: Vec<f64>) -> Vec<u32> {
+        if (comp as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.act(|doc| doc.act(CompIdx::new(comp), name, &args))
+    }
+
     /// The inputs an answer's responses read.
     pub fn answer_inputs(&self, answer: u32) -> Vec<u32> {
         if (answer as usize) >= self.doc.n_components() {
