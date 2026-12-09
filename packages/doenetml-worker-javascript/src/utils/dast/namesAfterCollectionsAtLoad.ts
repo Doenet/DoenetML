@@ -45,7 +45,7 @@ import type { DiagnosticRecord } from "@doenet/utils";
 import { documentReferents } from "./valueReferences";
 import { codedDiagnostic } from "../diagnostics";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
-import { ownPropertiesOfComposite } from "../numItems";
+import { COLLECTION_OWN_SETTINGS, ownPropertiesOfComposite } from "../numItems";
 import { typeHasProperty } from "./typeChangeAtLoad";
 import {
     nameDifferingOnlyInCase,
@@ -1229,7 +1229,15 @@ export function checkNamesAfterCollectionsAtLoad({
         const countNotOnList =
             writtenAs === "list" &&
             COUNT_PROPERTIES_NOT_ON_LIST.includes(first.name);
-        if (!countNotOnList && isOwnProperty(collection, first.name)) {
+        // A list a property makes has a list's own properties, `numItems`,
+        // not its owner's settings (`$P.xs.hide` names nothing; #2794 item
+        // 2, COLL-2, D46.3).
+        if (
+            !countNotOnList &&
+            (ofProperty
+                ? first.name.toLowerCase() === "numitems"
+                : isOwnProperty(collection, first.name))
+        ) {
             return;
         }
         if (
@@ -1249,13 +1257,33 @@ export function checkNamesAfterCollectionsAtLoad({
         const itemItself =
             !ofProperty &&
             isItemItself(writtenCollection(nodeIdx), collection, first.name);
+        // a setting every component has (`hide`, `fixed`, …) after a list a
+        // property makes (`$P.xs.hide`): the component's whose property it
+        // is, written without the list (`$P.hide`)
+        const ownerType = ofProperty
+            ? referents.referentType(nodeIdx)
+            : undefined;
+        const listPart = `.${fullPath[0]?.name}.${first.name}`;
+        const ofOwner =
+            ownerType !== undefined &&
+            COLLECTION_OWN_SETTINGS.includes(first.name) &&
+            path.length === 1 &&
+            (first.index ?? []).length === 0 &&
+            reference.endsWith(listPart) &&
+            typeHasProperty({
+                componentType: ownerType,
+                propName: first.name,
+                componentInfoObjects,
+            });
         const kind = countNotOnList
             ? "count"
-            : itemItself
-              ? "item"
-              : !ofProperty && isItemName(nodeIdx, collection, first.name)
-                ? "name"
-                : "property";
+            : ofOwner
+              ? "owner"
+              : itemItself
+                ? "item"
+                : !ofProperty && isItemName(nodeIdx, collection, first.name)
+                  ? "name"
+                  : "property";
         // `$nl.text` asks for the text of the whole collection, which is
         // what a `<text>` holding it shows (#2750 item 6), not one item's
         const textOfCollection =
@@ -1269,20 +1297,23 @@ export function checkNamesAfterCollectionsAtLoad({
             // as written: `list` for a `<list>`
             component: writtenAs,
             kind: textOfCollection ? "text" : kind,
+            ...(ofOwner && { owner: ownerType }),
             suggestion: countNotOnList
                 ? numItemsInPlaceOf(reference, first.name)
-                : textOfCollection
-                  ? `<text>${reference.slice(0, -".text".length)}</text>`
-                  : (withIndex(
-                        { ...ref, unresolvedPath: path },
-                        reference,
-                        sources,
-                        itemItself
-                            ? undefined
-                            : itemNameInOtherCase(nodeIdx, first.name),
-                        index,
-                        itemItself,
-                    ) ?? reference),
+                : ofOwner
+                  ? `${reference.slice(0, -listPart.length)}.${first.name}`
+                  : textOfCollection
+                    ? `<text>${reference.slice(0, -".text".length)}</text>`
+                    : (withIndex(
+                          { ...ref, unresolvedPath: path },
+                          reference,
+                          sources,
+                          itemItself
+                              ? undefined
+                              : itemNameInOtherCase(nodeIdx, first.name),
+                          index,
+                          itemItself,
+                      ) ?? reference),
         };
         // After a `<list>`, a new tag, it is an error (D75: the DoenetML
         // proves it gives nothing); after the typed tags, and a property

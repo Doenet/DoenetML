@@ -12,6 +12,7 @@ import { Dependency } from "./Dependency";
 import { ChildDependency } from "./childDependencies";
 import {
     changeContext,
+    dimensionChangeContext,
     partsDecidedByDoenetML,
     pathHasIndexThatCanChange,
     contentCanChange,
@@ -718,6 +719,10 @@ export class ValueDependency extends Dependency {
  * definition whose diagnostic can come from either reads it to set the
  * level (DIAG-2, `levelFromSource`).
  *
+ * With `dimension: true`, it asks of their dimension, not their value
+ * (`dimensionChangeContext`): a drag or write changes a point's value or a
+ * function's, not its dimension or number of inputs.
+ *
  * It depends on what the author wrote, not on any value, so it is decided
  * once, the first time it is read. With `childGroups`, it is a child
  * dependency on those groups, so it is read only once the children are
@@ -729,6 +734,7 @@ export class DecidedByDoenetMLDependency extends ChildDependency {
     setUpParameters() {
         this.attributeNames = this.definition.attributeNames ?? [];
         this.decidingChildGroups = this.definition.childGroups ?? [];
+        this.askDimension = this.definition.dimension === true;
         this.parentIdx = this.upstreamComponentIdx;
         this.childGroups = this.decidingChildGroups;
         this.originalDownstreamVariableNames = [];
@@ -754,7 +760,11 @@ export class DecidedByDoenetMLDependency extends ChildDependency {
                       component,
                       attributeNames: this.attributeNames,
                       childGroups: this.decidingChildGroups,
-                      ctx: changeContext(this.dependencyHandler.core),
+                      ctx: this.askDimension
+                          ? dimensionChangeContext(
+                                changeContext(this.dependencyHandler.core),
+                            )
+                          : changeContext(this.dependencyHandler.core),
                   })
                 : true;
         }

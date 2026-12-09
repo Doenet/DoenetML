@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
+
+/** One cause, one diagnostic: a `<collect>` with no `componentType`. */
+const DIAG4 = { tags: principle("DIAG-4") };
 
 /**
  * The diagnostics of a `<list>` with no `type` whose type is decided at load
@@ -745,21 +749,26 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.errors).eqls([]);
     });
 
-    it("w0213 sits at the list tag made with extend, and names the items of a collect", async () => {
-        const { diagnostics } = await load(`
+    it(
+        "w0213 sits at the list tag made with extend; a collect with no componentType has its own warning",
+        DIAG4,
+        async () => {
+            const { diagnostics } = await load(`
     <repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>
     <list name="w" extend="$r[1].inner[1].a"/>
     <group name="g"><math>1</math></group>
     <list name="l">  <collect from="$g"/></list>
     `);
-        expect(codes(diagnostics.warnings)).eqls([UNREAD, UNREAD]);
-        const [atTag, ofCollect] = diagnostics.warnings;
-        expect(atTag.message).contain("`$r[1].inner[1].a`");
-        expect(atTag.position?.start.line).eq(3);
-        expect(atTag.position?.start.column).eq(5);
-        expect(ofCollect.message).contain("the items of `<collect>`");
-        expect(ofCollect.position?.start.line).eq(5);
-        expect(ofCollect.position?.start.column).eq(22);
-        expect(diagnostics.errors).eqls([]);
-    });
+            // the collect collects nothing, `w0252` at it, and no `w0213` for
+            // it (DIAG-4)
+            expect(codes(diagnostics.warnings)).eqls(["doenet-w0252", UNREAD]);
+            const [ofCollect, atTag] = diagnostics.warnings;
+            expect(atTag.message).contain("`$r[1].inner[1].a`");
+            expect(atTag.position?.start.line).eq(3);
+            expect(atTag.position?.start.column).eq(5);
+            expect(ofCollect.position?.start.line).eq(5);
+            expect(ofCollect.position?.start.column).eq(22);
+            expect(diagnostics.errors).eqls([]);
+        },
+    );
 });

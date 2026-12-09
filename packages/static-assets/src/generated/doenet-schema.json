@@ -81618,6 +81618,7 @@
                         "option",
                         "orbitalDiagram",
                         "parabola",
+                        "parsons",
                         "pegboard",
                         "periodicSet",
                         "piecewiseFunction",
@@ -94346,6 +94347,20 @@
                             "y",
                             "z"
                         ]
+                    ]
+                },
+                {
+                    "name": "xs",
+                    "type": "math",
+                    "isArray": true,
+                    "description": "The vector's displacement components as a list, as the `xs` attribute gives them.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "math",
+                            "numDimensions": 1
+                        }
                     ]
                 },
                 {

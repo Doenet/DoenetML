@@ -49,6 +49,7 @@
  * don't decide the type. A `<when>` reads its literal text by detection
  * (D45 decision 7), not by the answer's type.
  */
+import { collectsNoComponentType } from "./collectComponentTypeAtLoad";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
 import type { SerializedComponent, SerializedAttribute } from "./types";
 import { documentReferents } from "./valueReferences";
@@ -573,19 +574,19 @@ export function decideAnswerTypesAtLoad({
     }
 
     /**
-     * Whether `content`, a list (`isListContent`) written as one component
-     * or a bare reference to one, holds entries that what is written says
-     * are not maths: a `<collect componentType="text">`, a `<sequence
-     * type="letters">`, a `<select>` whose options hold a text or a boolean,
-     * a `<repeat>` whose template does, also through a `<group>` holding
-     * only it. A typed list (`<textList>`) is read by its tag (by
-     * `typedContent` when written in the content); an entry not known is
-     * not counted.
+     * The list `content` is (`isListContent`), written as one component or
+     * a bare reference to one: through references, and composites (a
+     * `<group>`) holding one thing, read as if written in place; not
+     * through a collection (the description's `isCollection`: a
+     * `<repeat>`, a `<select>` of several), nor a `<select>` of one
+     * (`showsOne`). `undefined` if it isn't one component.
      */
-    function holdsEntriesNotMath(content: (SerializedComponent | string)[]) {
+    function listOf(
+        content: (SerializedComponent | string)[],
+    ): SerializedComponent | undefined {
         const written = content.filter((c) => !isBlank(c));
         if (written.length !== 1 || typeof written[0] !== "object") {
-            return false;
+            return undefined;
         }
         let node: SerializedComponent | undefined = written[0];
         const seen = new Set<number>();
@@ -605,7 +606,7 @@ export function decideAnswerTypesAtLoad({
                     )))
         ) {
             if (seen.has(node.componentIdx)) {
-                return false;
+                return undefined;
             }
             seen.add(node.componentIdx);
             if (isBareReference(node)) {
@@ -615,11 +616,26 @@ export function decideAnswerTypesAtLoad({
                     (c) => !isBlank(c),
                 );
                 if (held.length !== 1 || typeof held[0] !== "object") {
-                    return false;
+                    return undefined;
                 }
                 node = held[0];
             }
         }
+        return node;
+    }
+
+    /**
+     * Whether `content`, a list (`isListContent`) written as one component
+     * or a bare reference to one, holds entries that what is written says
+     * are not maths: a `<collect componentType="text">`, a `<sequence
+     * type="letters">`, a `<select>` whose options hold a text or a boolean,
+     * a `<repeat>` whose template does, also through a `<group>` holding
+     * only it. A typed list (`<textList>`) is read by its tag (by
+     * `typedContent` when written in the content); an entry not known is
+     * not counted.
+     */
+    function holdsEntriesNotMath(content: (SerializedComponent | string)[]) {
+        const node = listOf(content);
         if (!node) {
             return false;
         }
@@ -1062,11 +1078,15 @@ export function decideAnswerTypesAtLoad({
                 // can never earn credit there (`doenet-w0205` says so for a
                 // typed one), so `list` would not help.
                 for (const { at, content } of listContents) {
+                    // (nor for a `<collect>` with no `componentType`, which
+                    // collects nothing, reported at it, `doenet-w0252`:
+                    // DIAG-4)
                     if (
                         typedContent(content).some(
                             ({ type }) => type !== "math",
                         ) ||
-                        holdsEntriesNotMath(content)
+                        holdsEntriesNotMath(content) ||
+                        collectsNoComponentType(listOf(content))
                     ) {
                         continue;
                     }

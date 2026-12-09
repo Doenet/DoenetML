@@ -61,6 +61,7 @@ import { kindOfComponentType } from "../componentKinds";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { literalText } from "./choiceErrorsAtLoad";
 import { valueTypeKey } from "./typeChangeAtLoad";
+import { namesGroupOfList } from "./listsInMathAtLoad";
 
 /**
  * Give each argument of a function call in `serializedComponents` that is
@@ -121,6 +122,7 @@ export function spreadListArgumentsAtLoad({
 
     for (const evaluate of marked) {
         const input = inputOf(evaluate)!;
+        noteArgumentListProperty(evaluate, input);
         input.children = input.children.map((child) => {
             if (
                 typeof child !== "object" ||
@@ -134,10 +136,69 @@ export function spreadListArgumentsAtLoad({
             return typeof reference === "object" &&
                 (namesList(reference) ||
                     namedListsInBranches(reference) !== undefined ||
-                    namedListInIteration(reference) !== undefined)
+                    namedListInIteration(reference) !== undefined ||
+                    namesGroupOfList(reference, collections))
                 ? reference
                 : child;
         });
+    }
+
+    /**
+     * For a function call of one argument that is a reference by name
+     * alone to a point, a vector or a math (`$$f($P)`), whether its entries
+     * can be named (`argumentNamesEntries`: `$P.x`, `$P[1]`), and the
+     * property listing them, if it has one (`argumentListProperty`: `xs` of
+     * a point or a vector, `list` of a math), so that a message about an argument count
+     * the function doesn't take can suggest them (`$$f($P.x, $P.y)`,
+     * `$$f($P.xs)`, `Evaluate.js`). A property (`$P.coords`) names no
+     * component, and `$P.coords.x` names nothing, so it is not marked.
+     */
+    function noteArgumentListProperty(
+        evaluate: SerializedComponent,
+        input: { children: (SerializedComponent | string)[] },
+    ) {
+        const args = input.children.filter(
+            (child) => typeof child === "object",
+        ) as SerializedComponent[];
+        if (
+            args.length !== 1 ||
+            args[0].doenetAttributes?.functionCallArgument !== true
+        ) {
+            return;
+        }
+        const references = (args[0].children ?? []).filter(
+            (grandchild) => typeof grandchild === "object",
+        ) as SerializedComponent[];
+        const ref: any =
+            references.length === 1 && references[0].extending
+                ? unwrapSource(references[0].extending as any)
+                : undefined;
+        if (!ref || ref.nodeIdx < 0 || (ref.unresolvedPath ?? []).length > 0) {
+            return;
+        }
+        const type = referents.referentType(ref.nodeIdx);
+        const isOfType = (baseComponentType: string) =>
+            type !== undefined &&
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: type,
+                baseComponentType,
+            });
+        if (!isOfType("point") && !isOfType("vector") && !isOfType("math")) {
+            return;
+        }
+        // (a vector's is `xs`, its displacement's entries, D65 item 10:
+        // `$v.displacement` is one value)
+        const property =
+            isOfType("point") || isOfType("vector")
+                ? "xs"
+                : type === "math"
+                  ? "list"
+                  : undefined;
+        evaluate.doenetAttributes = {
+            ...evaluate.doenetAttributes,
+            argumentNamesEntries: true,
+            ...(property ? { argumentListProperty: property } : {}),
+        };
     }
 
     /**
