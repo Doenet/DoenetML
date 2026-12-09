@@ -722,6 +722,13 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
             ["doenet-e0104"],
             ["doenet-w0104"],
         ],
+        [
+            "an index into such a group, after a name",
+            `<section name="s1"><group name="g1">$nothing</group></section>`,
+            `<p>$s1.g1[1]</p>`,
+            ["doenet-e0104"],
+            ["doenet-w0104"],
+        ],
     ];
     for (const [
         label,

@@ -282,8 +282,9 @@ function unresolvedReferenceError(
  * a group of one, to a reference whose tag it can't tell (`$g[1]` of `<group
  * name="g">$x</group>` while `$x` names nothing, or names `$g[1]` again):
  * the first name names something, and what the index reaches is not decided
- * here. So a reference whose first part, a name written in the document, has
- * an index is not proved to name nothing.
+ * here. So a reference whose first part is a name written in the document,
+ * and which has an index in that part or a later one (`$s.g[1]` of a section
+ * `s` holding that group), is not proved to name nothing.
  */
 function mayNameSomething(
     node: { code?: string; unresolvedPath?: any[] | null },
@@ -295,7 +296,9 @@ function mayNameSomething(
     const first = node.unresolvedPath?.[0];
     return (
         !hasIndexBelowOne(node.unresolvedPath) &&
-        (first?.index?.length ?? 0) > 0 &&
+        (node.unresolvedPath ?? []).some(
+            (part) => (part?.index?.length ?? 0) > 0,
+        ) &&
         documentNames().has(first?.name ?? "")
     );
 }
