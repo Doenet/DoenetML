@@ -81,9 +81,25 @@ fn a_setting_follows_a_text_or_a_boolean() {
 }
 
 #[test]
-fn a_grid_of_two_spacings_is_refused() {
-    let (code, m) = load_error(r#"<graph grid="1 2"/>"#);
-    assert!(code == "cells-unsupported" && m.contains("grid"), "{m}");
+fn a_grid_of_a_lone_math_reference_is_refused() {
+    // A lone reference is read as a text; one to a math is no text (two
+    // spacings are in the graph's spec).
     let (code, m) = load_error(r#"<mathInput name="m"/><graph grid="$m"/>"#);
     assert!(code == "cells-unsupported" && m.contains("grid"), "{m}");
+}
+
+/// A bare reference to a choice input is the text of its choice (ADR
+/// 0077, amended), so a setting follows what a student chooses.
+#[test]
+fn a_setting_follows_a_choice_input() {
+    let mut doc = load_unpruned(
+        r#"<graph><line name="l" through="(1,2) (3,4)" labelPosition="$pos"/></graph>
+    <choiceInput inline name="pos"><choice>upperRight</choice><choice>upperLeft</choice></choiceInput>"#,
+    )
+    .unwrap();
+    // None chosen is the empty text, which is no position: the default.
+    assert_eq!(text(&doc, "l", "labelPosition"), "center");
+    let cell = doc.cell("pos", "selectedIndex").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 2.0 }]);
+    assert_eq!(text(&doc, "l", "labelPosition"), "upperleft");
 }

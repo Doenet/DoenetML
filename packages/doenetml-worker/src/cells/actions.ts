@@ -17,7 +17,7 @@ export type Effect =
     | { kind: "trigger"; component: number }
     /** A core action by name (ADR 0040), such as a click a button waits
      * on (ADR 0042). */
-    | { kind: "act"; component: number; action: string };
+    | { kind: "act"; component: number; action: string; args?: number[] };
 
 type Resolver = (
     table: CellsTable,
@@ -290,10 +290,25 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         }),
     },
     choiceInput: {
-        updateSelectedIndices: (t, c, { selectedIndices }) => ({
-            kind: "request",
-            pairs: [[cellOf(t, c, "selectedIndex"), selectedIndices[0] ?? 0]],
-        }),
+        // Of an input that selects several, the core's action sets each
+        // choice's flag (ADR 0077, amended) and marks it changed.
+        updateSelectedIndices: (t, c, { selectedIndices }) =>
+            t.value(cellOf(t, c, "selectMultiple")) === 1
+                ? {
+                      kind: "act",
+                      component: c,
+                      action: "updateSelectedIndices",
+                      args: (selectedIndices as unknown[]).map(Number),
+                  }
+                : {
+                      kind: "request",
+                      pairs: [
+                          [
+                              cellOf(t, c, "selectedIndex"),
+                              selectedIndices[0] ?? 0,
+                          ],
+                      ],
+                  },
     },
     line: { moveLine },
     // A whole-segment drag sends both endpoints; an endpoint's drag, one.

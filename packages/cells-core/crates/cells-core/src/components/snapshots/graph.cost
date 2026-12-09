@@ -13,3 +13,6 @@ it is laid out as an image, its axes shown unless not: cells 18 · essential 8 �
 a tick label shows as its ticks unless given: cells 17 · essential 6 · constant 11 · instrs 0 · components 4
 its axes are fixed when it is: cells 17 · essential 4 · constant 13 · instrs 0 · components 4
 its size, alignment and display mode, as given or by default: cells 18 · essential 8 · constant 10 · instrs 0 · components 3
+a grid of two positive numbers is its two spacings (ADR 0100): cells 33 · essential 16 · constant 17 · instrs 0 · components 5
+a grid it cannot read is none, with the current core's warning: cells 14 · essential 4 · constant 10 · instrs 0 · components 2
+a grid of references follows them, none while one is not positive: cells 45 · essential 12 · constant 15 · instrs 18 · components 5

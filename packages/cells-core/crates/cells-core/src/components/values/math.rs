@@ -29,7 +29,7 @@ component! {
     default_prop: value,
     // A math written as a tuple keeps one cell per entry, `expr` the
     // tuple of them (ADR 0064 §1); any other has none.
-    sequence: entries,
+    sequence: [entries],
     props {
         // Both of a math's props are set by the builder from its children.
         expr: children { rendered, expr_of: expr },

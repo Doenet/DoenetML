@@ -51,11 +51,15 @@ component! {
         // planned with what holds it (`plan/fix.rs`).
         fixAxes: by_planner,
         // Where its axes' labels sit, and its grid, settings written as a
-        // text (ADR 0089, ADR 0100). A grid of two spacings is refused.
+        // text (ADR 0089, ADR 0100). A grid may instead be two spacings,
+        // held by `xGridSpacing` and `yGridSpacing` (missing otherwise).
         xLabelPosition: choice(&["right", "left"]) { rendered },
         yLabelPosition: choice(&["top", "bottom"]) { rendered },
         yLabelAlignment: choice(&["left", "right"]) { rendered },
-        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers"]) { rendered },
+        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered },
+        // A grid's spacings, when given as two positive numbers (ADR 0100).
+        xGridSpacing: by_planner { rendered },
+        yGridSpacing: by_planner { rendered },
     }
     // The current core's names of the ranges (`$g.yMax`).
     alternate_names {
@@ -203,6 +207,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             showBorder: shows.border,
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
+            xGridSpacing: Wire::absent(),
+            yGridSpacing: Wire::absent(),
         });
         return Ok(wiring);
     }
@@ -234,6 +240,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             showBorder: shows.border,
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
+            xGridSpacing: Wire::absent(),
+            yGridSpacing: Wire::absent(),
         });
         return Ok(wiring);
     };
@@ -328,6 +336,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showBorder: shows.border,
         // Planned with what holds it (`plan/fix.rs`).
         fixAxes: Wire::absent(),
+        // Planned with its grid setting (`plan/display.rs`).
+        xGridSpacing: Wire::absent(),
+        yGridSpacing: Wire::absent(),
     });
     Ok(wiring)
 }

@@ -92,6 +92,39 @@ impl ActionView<'_> {
         self.doc.cells[self.doc.comp_cells(comp)[prop].index()]
     }
 
+    /// A request for `value` on prop `prop` of another component, `comp`,
+    /// which must be one an action may write, as [`Self::request`]'s: a
+    /// choice input that selects several writes its choices' flags.
+    pub fn request_of(&self, comp: CompIdx, prop: usize, value: f64) -> Request {
+        let cells = self.doc.comp_cells(comp);
+        debug_assert!(
+            self.doc
+                .component_type(comp)
+                .is_input_prop(cells.len(), prop),
+            "an action requests only what an action or a renderer may write"
+        );
+        Request {
+            cell: cells[prop],
+            value,
+        }
+    }
+
+    /// The type of component `comp`.
+    pub fn type_of(&self, comp: CompIdx) -> crate::components::ComponentType {
+        self.doc.component_type(comp)
+    }
+
+    /// The current values of named sequence `i` of the component
+    /// ([`crate::components::ComponentType::sequence_slots`]).
+    pub fn sequence(&self, i: usize) -> Vec<f64> {
+        let cells = self.doc.comp_cells(self.comp);
+        self.doc
+            .component_type(self.comp)
+            .sequence_slots(cells.len(), i)
+            .map(|pi| self.doc.cells[cells[pi].index()])
+            .collect()
+    }
+
     /// The components under the component, in document order, whose type
     /// lists the action `name`, not looking inside one (an answer's
     /// descendants: ADR 0097).

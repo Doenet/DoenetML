@@ -993,7 +993,22 @@ impl ComponentType {
     /// a renderer reads: marked so in the table, or a point of a list
     /// marked so. An output when the component is rendered.
     pub fn is_rendered_prop(self, n_props: usize, pi: usize) -> bool {
-        self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered)
+        self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi)
+    }
+
+    /// Whether prop `pi` of an element with `n_props` public props is in
+    /// a named sequence of its list that no renderer reads
+    /// ([`ListProp::quiet`]).
+    fn is_quiet(self, n_props: usize, pi: usize) -> bool {
+        let Some(list) = self.list() else {
+            return false;
+        };
+        list.quiet.iter().any(|q| {
+            list.sequences
+                .iter()
+                .position(|s| s == q)
+                .is_some_and(|i| self.sequence_slots(n_props, i).contains(&pi))
+        })
     }
 
     /// How many consecutive cells prop `pi` is the first of: 1 but for a
@@ -1090,6 +1105,17 @@ impl ComponentType {
     /// The prop a bare `$name` reference resolves to.
     pub fn default_prop(self) -> Option<&'static str> {
         self.def().default_prop
+    }
+
+    /// The prop of this type that prop `name` of `as_type`, the type a
+    /// bare reference to it reads as, aliases (ADR 0025): this type's
+    /// default prop for `as_type`'s (a choice input's `selectedValue` for
+    /// a text's `value`, ADR 0077), else the prop of the same name.
+    pub fn value_alias(self, as_type: ComponentType, name: &'static str) -> &'static str {
+        match (as_type.default_prop(), self.default_prop()) {
+            (Some(d), Some(r)) if d == name => r,
+            _ => name,
+        }
     }
 
     /// Whether `$name` as a child may produce a copy of this component, and
@@ -1213,6 +1239,12 @@ impl ComponentType {
     /// type that is no answer's input.
     pub fn response(self) -> Option<ResponseKind> {
         self.def().response
+    }
+
+    /// Another prop an answer may read as the response of an input of
+    /// the type ([`ComponentDef::response_also`]).
+    pub fn response_also(self) -> Option<usize> {
+        self.def().response_also
     }
 
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
@@ -1612,7 +1644,9 @@ mod tests {
         // sits in through the structure (an `<mrow>`'s display).
         // D86 (amended) removed `is_step`: a cascade's step aggregates only
         // when its author says so.
-        const PLAN_CTX_METHODS: usize = 61;
+        // ADR 0077 (amended) added `parent_record`, a choice reading
+        // whether its input selects several.
+        const PLAN_CTX_METHODS: usize = 62;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

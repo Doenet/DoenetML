@@ -398,6 +398,7 @@ pub(super) const fn definition(
         structure_kind: None,
         gate: None,
         response: None,
+        response_also: None,
         text: None,
         encloses: None,
         needs: None,
@@ -464,6 +465,12 @@ impl ComponentDef {
     /// ([`super::ResponseKind`]).
     pub(super) const fn response(mut self, response: super::ResponseKind) -> Self {
         self.response = Some(response);
+        self
+    }
+    /// Another prop an answer may read as the response
+    /// ([`super::ComponentDef::response_also`]).
+    pub(super) const fn response_also(mut self, prop: usize) -> Self {
+        self.response_also = Some(prop);
         self
     }
     /// How a component of the type shows in text ([`super::TextKind`]).
@@ -827,12 +834,17 @@ pub(crate) const fn find(defs: &[PropDef], name: &str) -> Option<usize> {
 
 /// The position of the prop `name` in `defs`, for a type's named
 /// positions. A name not in the table fails to compile.
-/// A type's second public sequence over its own ports with no list of
-/// entries before it (`sequence: name`, ADR 0053): a list of no cells an
-/// entry, whose one named sequence (`names`, of one name) is one cell an
-/// entry, as many as the element's planner makes (a `<choiceInput>`'s
-/// `choiceOrder`). It has no rows and is no text of the element.
-pub(crate) const fn sequence_only(names: &'static [&'static str]) -> super::ListProp {
+/// A type's second public sequences over its own ports with no list of
+/// entries before them (`sequence: [name, ..]`, ADR 0053): a list of no
+/// cells an entry, whose named sequences (`names`) are one cell an entry
+/// each, as many as the element's planner makes (a `<choiceInput>`'s
+/// `choiceOrder`, `selectedIndices` and `selectedValues`), those in
+/// `quiet` read by no renderer. It has no rows and is no text of the
+/// element.
+pub(crate) const fn sequence_only(
+    names: &'static [&'static str],
+    quiet: &'static [&'static str],
+) -> super::ListProp {
     super::ListProp {
         names: &[],
         item: names[0],
@@ -851,6 +863,7 @@ pub(crate) const fn sequence_only(names: &'static [&'static str]) -> super::List
         point_sequences: &[],
         groups: &[],
         live: None,
+        quiet,
     }
 }
 
@@ -1206,7 +1219,7 @@ macro_rules! component {
         },)?
         $(item: $itty:ident ($itfn:path),)?
         $(items_named { names: [$($inname:ident),+ $(,)?], one: $inone:ident $(,)? })?
-        $(response: $rkind:ident ($rprop:ident),)?
+        $(response: $rkind:ident ($rprop:ident) $(or $ralso:ident)?,)?
         $(value: $vkind:ident $(($($vprop:ident),+ $(,)?))?,)?
         $(text: $tkind:ident ($($tprop:ident),+ $(,)?),)?
         $(encloses: $ekind:ident $(($($eprop:ident),+ $(,)?))?,)?
@@ -1225,7 +1238,7 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(default_prop: $default:ident,)?
-        $(sequence: $seqname:ident,)?
+        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])?,)?
         props {
             $($pname:ident : $kind:ident $(($($karg:tt)*))? $({ $($opt:ident $(: $oval:ident)?),* $(,)? })?),* $(,)?
             $(.. $anch:ident)?
@@ -1316,6 +1329,7 @@ macro_rules! component {
                 $(.response($crate::components::ResponseKind::$rkind(
                     $crate::components::define::at(PROPS, stringify!($rprop)),
                 )))?
+                $($(.response_also($crate::components::define::at(PROPS, stringify!($ralso))))?)?
                 $(
                     .text($crate::components::TextKind::$vkind(
                         $($($crate::components::define::at(PROPS, stringify!($vprop)),)+)?
@@ -1350,7 +1364,10 @@ macro_rules! component {
                 $(.counted($crate::components::define::component!(@counted $cokind [PROPS] $([$cowhen])?)))?
                 $(.submit($crate::components::define::component!(@submit $sbkind($($sbarg)+))))?
                 $(.default_prop(stringify!($default)))?
-                $(.list($crate::components::define::sequence_only(&[stringify!($seqname)])))?
+                $(.list($crate::components::define::sequence_only(
+                    &[$(stringify!($seqname)),+],
+                    &[$($(stringify!($seqquiet)),+)?],
+                )))?
                 $(.combined_props(&[$((stringify!($cname), &[$(stringify!($cpart)),+])),*]))?
                 $(.list($crate::components::ListProp {
                     names: &[$(stringify!($lname)),+],
@@ -1375,6 +1392,7 @@ macro_rules! component {
                         $($($((stringify!($lcgroup), &[$(stringify!($lcgmember)),+]),)+)?)?
                     ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
+                    quiet: &[],
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
