@@ -58,6 +58,10 @@ pub(crate) trait Graph {
     fn inputs(&self, node: Self::Node) -> impl Iterator<Item = Self::Cell> + '_;
     /// The cells `node` computes.
     fn outputs(&self, node: Self::Node) -> impl Iterator<Item = Self::Cell> + '_;
+    /// The cells `node` computes, each with the input positions it reads
+    /// as a mask ([`VecOp::output_reads`]): every input for a scalar or
+    /// symbolic node.
+    fn output_reads(&self, node: Self::Node) -> impl Iterator<Item = (Self::Cell, u64)> + '_;
     /// The input positions `node`'s inverse may write: bit `k` for input
     /// `k`.
     fn writes(&self, node: Self::Node) -> u64;
@@ -123,6 +127,18 @@ impl Graph for ProgramGraph<'_> {
     fn outputs(&self, node: InstrIdx) -> impl Iterator<Item = CellIdx> + '_ {
         let ins = &self.instrs[node.index()];
         (0..ins.op.n_out()).map(move |k| ins.out.offset(k))
+    }
+
+    fn output_reads(&self, node: InstrIdx) -> impl Iterator<Item = (CellIdx, u64)> + '_ {
+        let ins = &self.instrs[node.index()];
+        let vec = match ins.op {
+            Op::Vec(_, _, v, _) => Some(self.vecs[v.index()]),
+            _ => None,
+        };
+        (0..ins.op.n_out()).map(move |k| {
+            let mask = vec.map_or(u64::MAX, |v| v.output_reads(k));
+            (ins.out.offset(k), mask)
+        })
     }
 
     fn writes(&self, node: InstrIdx) -> u64 {
@@ -542,12 +558,26 @@ impl<G: Graph> Walker<'_, G> {
             }
         }
         while let Some(node) = ready.pop() {
-            let counts = graph.inputs(node).map(|c| scratch.count[c.index()] as u32);
-            let k = match graph.kind(node) {
-                NodeKind::Vector => counts.max().unwrap_or(0),
-                _ => counts.sum(),
-            };
-            for out in graph.outputs(node) {
+            let counts: Vec<u32> = graph
+                .inputs(node)
+                .map(|c| scratch.count[c.index()] as u32)
+                .collect();
+            let vector = graph.kind(node) == NodeKind::Vector;
+            let sum: u32 = counts.iter().sum();
+            for (out, reads) in graph.output_reads(node) {
+                // A vector node's output takes the largest count of the
+                // inputs it reads; another node's, their sum.
+                let k = if vector {
+                    counts
+                        .iter()
+                        .enumerate()
+                        .filter(|&(i, _)| i >= 64 || reads & (1 << i) != 0)
+                        .map(|(_, &c)| c)
+                        .max()
+                        .unwrap_or(0)
+                } else {
+                    sum
+                };
                 let o = out.index();
                 if scratch.count[o] == 0 {
                     scratch.touched.push(out);

@@ -592,6 +592,7 @@ impl<'c> Builder<'c> {
                 referent: Vec::with_capacity(guess),
                 links: Vec::new(),
                 own_entries: Default::default(),
+                settings_from: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
             n_public: Vec::with_capacity(guess),
@@ -1266,6 +1267,11 @@ impl<'c> Builder<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // A prop shows by its owner's display settings where it writes
+        // none (ADR 0107).
+        if let (Resolved::Comp(owner), Some(_)) = (&target, &prop) {
+            self.components.settings_from.insert(idx, *owner);
+        }
         match (target, prop) {
             (Resolved::Missing, _) => {
                 let ty = Role::Value.ty();
@@ -1635,6 +1641,16 @@ impl<'c> Builder<'c> {
         // What a renderer reads through the reference (ADR 0024).
         if let Some(referent) = extend {
             self.components.referent[comp.index()] = referent;
+        }
+        // The owner of the prop it copies, whose display settings fill in
+        // its own (ADR 0107).
+        let settings_from = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .settings_from;
+        if let Some(p) = settings_from
+            && let Ok((Resolved::Comp(owner), _)) = self.resolve(p, inst.scope)
+        {
+            self.components.settings_from.insert(comp, owner);
         }
         // A copy of a type with a list was made whole by `place_list_copy`.
         if extend.is_some()

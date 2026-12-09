@@ -1232,6 +1232,7 @@ mod arity {
             OpSpec::Vec(VecOp::AngleAt {
                 reflex: Reflex::Allowed,
             }),
+            OpSpec::Vec(VecOp::PolygonMeasures { n: 3 }),
             OpSpec::Vec(VecOp::Turn),
             OpSpec::Vec(VecOp::Attract),
             OpSpec::Vec(VecOp::SegmentPolar),
@@ -1441,6 +1442,7 @@ mod arity {
                 VecOp::RegularSizes => 87,
                 VecOp::RegularRadius { .. } => 88,
                 VecOp::BezierControl { .. } => 89,
+                VecOp::PolygonMeasures { .. } => 90,
             },
             OpSpec::Sym(k) => {
                 28 + match k {

@@ -40,6 +40,7 @@
 //! | `Span`                   | (lo, hi) → hi − lo                    | both ends about their midpoint; refused for a size not finite and    | lo, hi            |
 //! |                          |                                       | positive                                                             |                   |
 //! | `AngleAt{reflex}`        | (P1, V, P3) → the angle at V          | none: an angle through points is not set by a request                | none              |
+//! | `PolygonMeasures{n}`     | n vertices → perimeter and area       | none: a polygon's measures are not set by a request                  | none              |
 //! | `Attract`                | (P, Q, t) → Q when P is within t of   | projection: the requested point written to P, attracted when read    | P                 |
 //! |                          | it, else P                            |                                                                      |                   |
 //! | `SegmentPolar`           | (P, m, L, t) → the two ends: P at t   | an end alone translates; the second end sets m and L from the ends,  | P, m, L           |
@@ -333,6 +334,13 @@ pub enum VecOp {
     AngleAt {
         /// Which of the two angles.
         reflex: Reflex,
+    },
+    /// Inputs n points, the vertices of a closed polygon; outputs its
+    /// perimeter and the area it encloses, `|Σ y_i (x_{i+1} - x_{i-1})| /
+    /// 2`, as the current core computes them. No inverse.
+    PolygonMeasures {
+        /// How many vertices.
+        n: u8,
     },
     /// Inputs (x, y, qx, qy, t); outputs `(qx, qy)` when `(x, y)` is within
     /// `t` of it, else `(x, y)`: a point attracted to what `Q` projects it
@@ -2028,6 +2036,7 @@ impl VecOp {
             VecOp::BezierControl { .. } => 16,
             VecOp::Extent | VecOp::Span => 2,
             VecOp::AngleAt { .. } => 6,
+            VecOp::PolygonMeasures { n } => 2 * n as usize,
             VecOp::Turn => 5,
             VecOp::Attract => 5,
             VecOp::SegmentPolar | VecOp::SegmentMirror => 5,
@@ -2089,6 +2098,7 @@ impl VecOp {
             VecOp::BezierControl { .. } => 0xff00,
             VecOp::Extent | VecOp::Span => first(2),
             VecOp::AngleAt { .. }
+            | VecOp::PolygonMeasures { .. }
             | VecOp::Turn
             | VecOp::BestFitLine { .. }
             | VecOp::Intersect { .. } => 0,
@@ -2099,6 +2109,29 @@ impl VecOp {
             | VecOp::SequenceCount { .. }
             | VecOp::SequenceEntry { .. }
             | VecOp::BinCounts { .. } => 0,
+        }
+    }
+
+    /// The input positions output `k` reads, as a mask: bit `i` for input
+    /// `i`; every input for an operator that says no more. The refuse
+    /// analysis (`program/refuse.rs`) counts paths through it by output,
+    /// so a request on outputs that do not read an input reaches that
+    /// input along no path (a vector's tail does not read its
+    /// displacement, ADR 0107).
+    pub fn output_reads(&self, k: usize) -> u64 {
+        match *self {
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                let (j, b) = (k % d, k >= d);
+                let (p, q) = (1u64 << j, 1u64 << (d + j));
+                match (by, b) {
+                    (PairBy::Offset | PairBy::Mirror | PairBy::Points, false) => p,
+                    (PairBy::Back, true) => p,
+                    (PairBy::Points, true) => q,
+                    _ => p | q,
+                }
+            }
+            _ => u64::MAX,
         }
     }
 
@@ -2176,6 +2209,7 @@ impl VecOp {
             VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 2,
             VecOp::SegmentPolar | VecOp::SegmentMirror => 4,
             VecOp::SegmentMeasures => 2,
+            VecOp::PolygonMeasures { .. } => 2,
             VecOp::First { .. }
             | VecOp::Choose { .. }
             | VecOp::Clamp
@@ -2369,6 +2403,11 @@ impl VecOp {
             VecOp::Extent => out[0] = (inp[1] - inp[0]).abs(),
             VecOp::Span => out[0] = inp[1] - inp[0],
             VecOp::AngleAt { reflex } => out[0] = angle_at(inp, reflex),
+            VecOp::PolygonMeasures { n } => {
+                let [perimeter, area] = polygon_measures(inp, n as usize);
+                out[0] = perimeter;
+                out[1] = area;
+            }
             VecOp::SegmentPolar => {
                 let [x1, y1, x2, y2] = segment_polar(&inp[..5]);
                 out[0] = x1;
@@ -2892,7 +2931,7 @@ impl VecOp {
                 out.write(inputs[1], hi);
                 true
             }
-            VecOp::AngleAt { .. } | VecOp::Turn => false,
+            VecOp::AngleAt { .. } | VecOp::PolygonMeasures { .. } | VecOp::Turn => false,
             VecOp::RegularFrame { by } => {
                 let n = inp[4];
                 let ([cx, cy], [vx, vy]) = regular_center_vertex(n, by, inp);
@@ -3754,6 +3793,21 @@ fn centroid(p: &[f64], n: usize) -> (f64, f64) {
     (sx / n as f64, sy / n as f64)
 }
 
+/// The perimeter of the closed polygon of `n` points and the area it
+/// encloses, as the current core's `perimeter` and `area` compute them.
+fn polygon_measures(p: &[f64], n: usize) -> [f64; 2] {
+    let at = |i: usize| [p[2 * (i % n)], p[2 * (i % n) + 1]];
+    let (mut perimeter, mut area2) = (0.0, 0.0);
+    for i in 0..n {
+        let ([x0, y0], [x1, y1]) = (at(i), at(i + 1));
+        // As the current core sums them, to the last bit.
+        let (dx, dy) = (x1 - x0, y1 - y0);
+        perimeter += (dx * dx + dy * dy).sqrt();
+        area2 += at(i + 1)[1] * (at(i + 2)[0] - x0);
+    }
+    [perimeter, (area2 / 2.0).abs()]
+}
+
 /// Midpoint of two points, or circumcenter of three (NaN when collinear;
 /// coincident points fall back to the center of the distinct ones).
 fn center_of_points(p: &[f64], n: usize) -> (f64, f64) {
@@ -3966,6 +4020,7 @@ mod writes {
             VecOp::AngleAt {
                 reflex: Reflex::Always,
             },
+            VecOp::PolygonMeasures { n: 3 },
             VecOp::Turn,
             VecOp::Attract,
             VecOp::SegmentPolar,
@@ -4239,6 +4294,7 @@ mod writes {
             | VecOp::Extent
             | VecOp::Span
             | VecOp::AngleAt { .. }
+            | VecOp::PolygonMeasures { .. }
             | VecOp::Turn
             | VecOp::Scan { .. }
             | VecOp::Sort { .. }

@@ -506,6 +506,11 @@ impl ComponentType {
                 ("radiansExpr", Is(Math)),
                 ("degreesExpr", Is(Math)),
                 ("points", ListOf(Point)),
+                // Its arc's radius and whether a right angle shows as a
+                // square (ADR 0107).
+                ("radius", Is(Math)),
+                ("radiusExpr", Is(Math)),
+                ("emphasizeRightAngle", Is(Boolean)),
             ],
 
             // Answers and actions.
@@ -593,7 +598,10 @@ impl ComponentType {
                 ("head", Is(Point)),
                 ("displacement", Is(Vector)),
             ],
-            Polygon | Polyline | Triangle => &[("vertices", ListOf(Point))],
+            Polygon | Polyline | Triangle => &[
+                ("vertices", ListOf(Point)),
+                ("allowReflection", Is(Boolean)),
+            ],
             // Its vertices are the iterations' points (ADR 0075).
             PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
             ConsiderAsResponses => &[("numResponses", Is(Integer))],

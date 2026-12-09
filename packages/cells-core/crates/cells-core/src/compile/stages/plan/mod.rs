@@ -276,7 +276,11 @@ impl<'a> Planning<'a> {
             // The synthesized root; the other synthesized elements are
             // planned by what owns them and never reach here.
             ElemShape::Synthetic => self.plan_synthetic(t, e),
-            ElemShape::ExtendProp(p) => self.plan_extend_prop(t, e, p),
+            ElemShape::ExtendProp(p) => {
+                self.plan_extend_prop(t, e, p)?;
+                self.tables[t.index()].plans[e.index()].settings_from = Some(p);
+                Ok(())
+            }
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
             // anything plans it (ADR 0034).

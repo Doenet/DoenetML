@@ -117,3 +117,7 @@ against the missing value; `<text hide>` likewise.
   `<repeatForSequence>` declares `hide` as a display setting: hidden,
   either shows nothing of what it holds. Any other `hide` is still not
   read (ADR 0021).
+- *Sweep 7, 2026-12-09:* a copy of a prop and a reference to one in text
+  show by the prop's owner's settings after their own, and a point's and
+  a vector's text round (ADR 0107). The settings of an operator and a
+  `<mathInput>` are still open.

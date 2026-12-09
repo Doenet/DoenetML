@@ -80,9 +80,9 @@ fn a_list_s_entries_show_rounded_by_its_settings_and_their_own() {
     assert_eq!(text(src, "nl"), "3.1, 2.7, 1.4");
     // An authored entry's own setting wins; the list's fill in the rest.
     assert_eq!(text(src, "nl3"), "3.1, 2.71828, 1.0");
-    // A reference to an entry shows by the defaults: it does not reach the
-    // list's settings (the current core's shows `3.1416 1.4`).
-    assert_eq!(text(src, "index"), "3.14 1.41 1.23");
+    // A reference to an entry shows by the list's settings, as the
+    // current core's does (ADR 0107).
+    assert_eq!(text(src, "index"), "3.1416 1.4 1.23");
     assert_eq!(text(src, "cum"), "1.23, 3.58");
 }
 
