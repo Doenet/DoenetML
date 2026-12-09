@@ -771,3 +771,98 @@ describe("Children written on an extend in an option or a template @group2", asy
         );
     }
 });
+
+/**
+ * A `<collect>` copies what it collects as it is made, and an index into
+ * what a `<repeat>` or a `<collect>` makes copies an item made from what is
+ * written in it. A copy of a container so made in the label of a point it
+ * holds holds itself: the run time overflowed its stack, threw, or ran
+ * away, so it is found at load (NAME-7, DIAG-7). A `<collect>` made a list
+ * of points reads no label of a point it collects, but an extend of a point
+ * collected there is made with that label (review 4).
+ */
+describe("A copy of a container made by a collect or an index, in the label of a point it holds @group2", async () => {
+    const pointInP = (inLabel: string) =>
+        `<p name="q">Q<point name="a">(1,2)<label>${inLabel}</label></point></p>`;
+    const graph = (inLabel: string) =>
+        `<graph><point name="a">(1,2)<label>${inLabel}</label></point></graph>`;
+    for (const [how, doenetML, references] of [
+        [
+            "a collect of paragraphs holding $q",
+            `${pointInP("$c")}<collect name="c" from="$w" componentType="p"/><section name="w"><p>$q</p></section>`,
+            ["$c", `<collect name="c" from="$w" componentType="p"/>`, "$q"],
+        ],
+        [
+            "two collects, each of a paragraph holding the other",
+            `<section name="w1"><p>A<collect from="$w2" componentType="p"/></p></section><section name="w2"><p>B<collect from="$w1" componentType="p"/></p></section>`,
+            [
+                `<collect from="$w2" componentType="p"/>`,
+                `<collect from="$w1" componentType="p"/>`,
+            ],
+        ],
+        [
+            "a list of points collected, holding an extend of the point",
+            `${graph("$c")}<collect name="c" from="$w" componentType="point"/><graph name="w"><point name="b" extend="$a"/></graph>`,
+            [
+                "$c",
+                `<collect name="c" from="$w" componentType="point"/>`,
+                `<point name="b" extend="$a"/>`,
+            ],
+        ],
+        [
+            "an index into a repeat holding $q",
+            `${pointInP("$r[1]")}<repeat name="r" for="1 2"><p>$q</p></repeat>`,
+            ["$r[1]", "$q"],
+        ],
+        [
+            "a name after an index into a repeat",
+            `${pointInP("$r[1].w")}<repeat name="r" for="1 2"><p name="w">$q</p></repeat>`,
+            ["$r[1].w", "$q"],
+        ],
+        [
+            "an index into a collect",
+            `${pointInP("$c[1]")}<collect name="c" from="$w" componentType="p"/><section name="w"><p>$q</p></section>`,
+            ["$c[1]", `<collect name="c" from="$w" componentType="p"/>`, "$q"],
+        ],
+    ] as [string, string, string[]][]) {
+        it(
+            `is a cycle at load through ${how} (NAME-7, DIAG-7)`,
+            { tags: principle("NAME-7", "DIAG-7") },
+            async () => {
+                const backstopWas = setLoadCycleBackstop(false);
+                try {
+                    const { errors, rest } = await errorsAndRest(doenetML);
+                    expect(errors).eqls(cyclesAt(doenetML, references));
+                    expect(rest).eq("rest");
+                } finally {
+                    setLoadCycleBackstop(backstopWas);
+                }
+            },
+        );
+    }
+
+    for (const [what, doenetML] of [
+        [
+            "a list of points collected, holding the point",
+            `<graph name="g"><point name="a">(1,2)<label>$c</label></point><point>(3,4)</point></graph><collect name="c" from="$g" componentType="point"/>`,
+        ],
+        [
+            "a collect of texts holding $q",
+            `${pointInP("$c")}<collect name="c" from="$w" componentType="text"/><section name="w"><text>$q</text></section>`,
+        ],
+        [
+            "a list of points collected, holding a copy of the point",
+            `${graph("$c")}<collect name="c" from="$w" componentType="point"/><graph name="w"><point name="b" copy="$a"/></graph>`,
+        ],
+    ]) {
+        it(
+            `is no cycle: ${what} (NAME-7)`,
+            { tags: principle("NAME-7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+            },
+        );
+    }
+});

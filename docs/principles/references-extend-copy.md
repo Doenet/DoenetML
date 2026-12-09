@@ -538,8 +538,9 @@ Known violations:
   name="q">`), are `e0005` at load, also in a case not shown. A point extended in a `<p>` read in
   a `<text>` in a label is a true cycle (the copy of the `<p>` holds the point, label and all),
   as the run time finds it too; `$q.text` there is none. The copies a copy makes are followed
-  apart from values, through a `<group>`, a `copy` of any tag and a tag extending a container,
-  so a copy of `q` made so in that label, which ran away, is `e0005` at load; what reads the
+  apart from values, through a `<group>`, a `copy` of any tag, a tag extending a container, a
+  `<collect>` and an index into a `<repeat>` or a `<collect>` (`$r[1]`), so a copy of `q` made so
+  in that label, which ran away or overflowed the stack, is `e0005` at load; what reads the
   value of a tag reads no label in it, so `$t` of `<text name="t">$q</text>` in the label of a
   point that `q` holds or extends is no cycle, nor is `$t` in a `<text>` in `q` (a `<text>` drops
   a `<p>`);
