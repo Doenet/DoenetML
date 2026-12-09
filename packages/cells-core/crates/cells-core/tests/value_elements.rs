@@ -178,3 +178,17 @@ fn a_written_input_is_not_its_value() {
         );
     }
 }
+
+/// An award's content may hold elements, each read as a reference to it.
+#[test]
+fn an_awards_content_may_hold_elements() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"><label>m</label></mathInput>
+           <award><math>x</math>+<math>y</math></award></answer>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    type_into(&mut doc, "mi", "y+x");
+    doc.submit(a);
+    assert_eq!(doc.value("a", "creditAchieved"), Some(1.0));
+}

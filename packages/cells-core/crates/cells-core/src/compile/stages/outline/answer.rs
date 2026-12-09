@@ -255,6 +255,15 @@ impl Outlining<'_> {
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
+            // An award's content written as values (ADR 0113), read as
+            // references to them.
+            let values: Vec<Child> = self
+                .rd()
+                .answer_value_children(t, a)
+                .into_iter()
+                .map(Child::Elem)
+                .collect();
+            self.mark_values(t, &values);
             forms.push(self.rd().award_form(&self.ar, t, a)?);
         }
         // A hand-graded answer with nothing to check types into an input
