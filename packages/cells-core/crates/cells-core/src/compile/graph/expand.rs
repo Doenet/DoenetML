@@ -280,6 +280,15 @@ impl<'c> Stamp<'c> {
                 "<collect from> cannot be indexed by a cell".into(),
             )),
         }
+        // At most `maxNumber`, where no iteration decides which: a stand-in
+        // for every iteration keeps all, so every build's are among them.
+        if found
+            .iter()
+            .all(|&f| self.enclosing_repeats(self.template_of(f)).is_empty())
+        {
+            let ty = tpl.row(e).component_type;
+            found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
+        }
         let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
         self.elem_children.insert((t, e), copies.clone());
         // The count slots of the repeats whose iterations hold what it

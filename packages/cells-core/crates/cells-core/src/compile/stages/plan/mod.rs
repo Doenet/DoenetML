@@ -373,10 +373,48 @@ impl<'a> Planning<'a> {
         );
         let mut props = vec![Source::absent(); own_type.prop_defs().len()];
         mark_aggregates(own_type, &mut props);
+        if let Some(pi) = own_type.prop_index("hide") {
+            props[pi] = self.collect_hide(t, e);
+        }
+        if let Some(pi) = own_type.prop_index("maxNumber") {
+            props[pi] = Source::constant(self.collect_max(node)?);
+        }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.from = Some(p);
         plan.props = props;
         Ok(())
+    }
+
+    /// A collect's `hide`, which each copy it makes takes as its own when
+    /// written: a literal, or one reference; NaN (each copy as its
+    /// original) when not written.
+    fn collect_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
+        let el = self.rd.own_row(t, e).node;
+        if self.rd.dast.attr_peek(el, "hide").is_none() {
+            return Source::constant(crate::compile::ir::NO_VALUE);
+        }
+        self.repeat_hide(t, e)
+    }
+
+    /// A collect's `maxNumber`: a literal number, since how many it
+    /// gathers is the document's structure; NaN for no maximum.
+    fn collect_max(&mut self, el: NodeId) -> Result<f64> {
+        let d = self.rd.dast;
+        let Some(a) = d.attr(el, "maxNumber") else {
+            return Ok(crate::compile::ir::NO_VALUE);
+        };
+        let text = self.rd.attr_text(a).ok_or_else(|| {
+            Error::Banned(
+                "'maxNumber' of a <collect> must be a literal number: how many it gathers is the document's structure".into(),
+            )
+        })?;
+        match text.trim().parse::<f64>() {
+            Ok(v) if !v.is_nan() => Ok(v),
+            _ => Err(Error::BadValue {
+                attr: "maxNumber".into(),
+                text: text.trim().into(),
+            }),
+        }
     }
 
     /// What the element's own `Component` and `After` attributes name,

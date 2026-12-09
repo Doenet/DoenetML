@@ -1033,6 +1033,8 @@ impl<'c> Builder<'c> {
                 ));
             }
         }
+        let ty = tpl.row(inst.elem).component_type;
+        found.truncate(ty.gathered(&tpl.plan(inst.elem).props, found.len()));
         let mut copies = Vec::with_capacity(found.len());
         for &c in &found {
             // Created without a type, the root standing in, so `copy_into`

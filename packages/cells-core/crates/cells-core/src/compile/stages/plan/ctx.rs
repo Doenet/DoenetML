@@ -721,6 +721,28 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.ar.push_ref(plan))
     }
 
+    /// A reference to how many items the collection `p` names holds, when
+    /// it names, by a path of names alone, one that lists items (COMP-2): a
+    /// repeat's iterations (its count) or a collect's gathered components.
+    /// None for anything else.
+    pub(crate) fn items_count(&mut self, p: RefId) -> Option<RefId> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        let ty = self.ref_elem_type(p)?;
+        if !ty.lists_items() {
+            return None;
+        }
+        let pi = ty.count_prop().or_else(|| {
+            ty.aggregate_prop(
+                crate::components::AggOp::Count,
+                crate::components::Collection::Gathered,
+            )
+        })?;
+        self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
     /// Reference `p` naming the element itself, without the prop it
     /// reads: `p` when it reads none; None when it names no element by a
     /// path of names alone, or takes an entry.

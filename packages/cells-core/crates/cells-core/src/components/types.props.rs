@@ -275,7 +275,6 @@ impl ComponentType {
             | Select
             | RepeatFor
             | RepeatForTypedSequence
-            | Collect
             | Point
             | Endpoint
             | EquilibriumPoint
@@ -694,6 +693,7 @@ impl ComponentType {
 
             // Lists and structure.
             ConditionalContent => &[("choice", Is(Integer))],
+            Collect => &[("maxNumber", Is(Number))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
