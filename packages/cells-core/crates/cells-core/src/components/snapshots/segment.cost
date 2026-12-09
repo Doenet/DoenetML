@@ -13,3 +13,6 @@ a midpoint alone: a unit horizontal segment about it: cells 25 · essential 8 ·
 one endpoint and a midpoint, offset along it: cells 38 · essential 12 · constant 18 · instrs 2 · components 4
 a slope alone from the origin; the whole drag keeps its shape: cells 24 · essential 8 · constant 12 · instrs 1 · components 3
 draggable flags: cells 19 · essential 8 · constant 11 · instrs 0 · components 3
+placing attributes it does not use are an info: cells 20 · essential 8 · constant 12 · instrs 0 · components 3
+slope and length beside an endpoint and a midpoint are an info: cells 30 · essential 8 · constant 18 · instrs 1 · components 3
+a midpointOffset with no midpoint is an info: cells 20 · essential 8 · constant 12 · instrs 0 · components 3

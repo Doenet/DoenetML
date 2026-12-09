@@ -152,4 +152,19 @@ spec! {
         doenet r#"<graph><lineSegment name="s" draggable="false"/></graph>"#;
         expect { "s.draggable" = 0, "s.endpointsDraggable" = 0 }
     }
+
+    case "placing attributes it does not use are an info" {
+        doenet r#"<graph><lineSegment name="a" endpoints="(1,2) (4,5)" slope="1" length="3"/></graph>"#;
+        diagnostics["doenet-i0001"]
+    }
+
+    case "slope and length beside an endpoint and a midpoint are an info" {
+        doenet r#"<graph><lineSegment name="a" endpoints="(1,2)" midpoint="(4,5)" slope="2" length="3" midpointOffset="0.5"/></graph>"#;
+        diagnostics["doenet-i0003"]
+    }
+
+    case "a midpointOffset with no midpoint is an info" {
+        doenet r#"<graph><lineSegment name="a" midpointOffset="1"/></graph>"#;
+        diagnostics["doenet-i0002"]
+    }
 }
