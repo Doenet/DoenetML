@@ -464,7 +464,7 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "an index after an alias of an array's entry selects the entries of that entry's value (D80, NAME-2, DIAG-1)",
+        "an index after an alias of an array's entry selects the entries of that entry's value (D80, NAME-2, DIAG-1, DIAG-2)",
         { tags: [...principle("NAME-2", "DIAG-1", "DIAG-2"), "changed:D80"] },
         async () => {
             // `x` stands for `x1`, a choice input's `selectedValue` for

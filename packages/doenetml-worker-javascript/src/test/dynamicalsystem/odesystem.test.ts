@@ -997,7 +997,7 @@ describe("odeSystem Tag Tests @group4", async () => {
         expect(ode2Latex).contain("2000000000000000000000");
     });
     it(
-        "an index after numericalSolutions selects a solution; after numericalSolution it indexes that function, which has no entries (D80)",
+        "an index after numericalSolutions selects a solution; after numericalSolution it indexes that function, which has no entries (D80, NAME-2, DIAG-1)",
         { tags: [...principle("NAME-2", "DIAG-1"), "changed:D80"] },
         async () => {
             // `numericalSolution` stands for `numericalSolution1`, the first
