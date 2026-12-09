@@ -499,6 +499,72 @@ describe("A container referenced in the label of a point it holds @group2", asyn
 });
 
 /**
+ * What reads the value of a copy of a container reads no label in it: a
+ * `<text>`, a `<boolean>` or a `<math>` given `$q` of a `<p name="q">` drops
+ * the `<p>` (`doenet-w0107`), and an `<em>`'s text is that of what it
+ * holds, labels aside. So `$t` of such a tag, in the label of a point `q`
+ * holds, is no cycle, though the copy of `q` holds that label. A copy
+ * written in that label, also in a `<text>`, is one (NAME-7, DIAG-5).
+ */
+describe("A copy of a container read as a value in the label of a point it holds @group2", async () => {
+    const pointInP = `<p name="q">Q<point name="a">(1,2)<label>$t</label></point></p>`;
+    for (const reader of [
+        `<text name="t">$q</text>`,
+        `<boolean name="t">$q = 1</boolean>`,
+        `<math name="t">$q</math>`,
+    ]) {
+        it(
+            `is no cycle: ${reader} (NAME-7, DIAG-5)`,
+            { tags: principle("NAME-7", "DIAG-5") },
+            async () => {
+                const { core, errors, rest } = await errorsAndRest(
+                    `${pointInP}${reader}`,
+                );
+                expect(errors).eqls([]);
+                expect(
+                    getDiagnosticsByType(core).warnings.map(
+                        (warning) => warning.code,
+                    ),
+                ).eqls(["doenet-w0107"]);
+                expect(rest).eq("rest");
+            },
+        );
+    }
+
+    it(
+        "is no cycle through an <em>, whose text it reads (NAME-7, DIAG-5)",
+        { tags: principle("NAME-7", "DIAG-5") },
+        async () => {
+            const { core, resolvePathToNodeIdx, errors } = await errorsAndRest(
+                `<em name="q">Q<point name="a">(1,2)<label>$t</label></point></em><text name="t">$q</text>`,
+            );
+            expect(errors).eqls([]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t")].stateValues
+                    .text,
+            ).eq("Q(1, 2)");
+        },
+    );
+
+    for (const inLabel of [`<text>$q</text>`, `<math>$q</math>`]) {
+        const doenetML = `<p name="q">Q<point name="a">(1,2)<label>${inLabel}</label></point></p>`;
+        it(
+            `is a cycle with ${inLabel} in that label (NAME-7)`,
+            { tags: principle("NAME-7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls(cyclesAt(doenetML, ["$q"]));
+                expect(rest).eq("rest");
+            },
+        );
+    }
+});
+
+/**
  * Children written on a `<group extend="$g2">` are the extend's own (D71
  * decision 3). In an option of a `<select>` or the template of a
  * `<repeat>`, they were copied from components that are never made, and
