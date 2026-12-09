@@ -50,6 +50,9 @@ type ErrorElement = DastError & {
 
 type Element = FlatDastElement | ErrorElement;
 
+/** Where an error's box shows (DIAG-8, the core's `error_boxes_json`). */
+type BoxPlace = "instead" | "before" | "after";
+
 /** An update as the prototype's store applies it: the Rust core's fields,
  * changed props, and a whole element the renderer has not seen. */
 export type ElementUpdate = FlatDastElementUpdate & {
@@ -117,7 +120,7 @@ export class CellsBridge {
 
     core: Core;
     table: CellsTable;
-    diagnostics: Diagnostic[];
+    diagnostics: Diagnostic[] = [];
 
     /** Element id by stable component key, for the life of the document. */
     _idByKey = new Map<string, number>();
@@ -132,6 +135,10 @@ export class CellsBridge {
      * read it. */
     _deps = new Map<number, number[]>();
     _readers = new Map<number, Set<number>>();
+    /** The boxes of the errors no `_error` component shows (DIAG-8), by
+     * the component each goes in place of, before or after: the
+     * diagnostics' indices. Read per build, as the viewer read them. */
+    _boxes = new Map<number, Record<BoxPlace, number[]>>();
     /** The elements each element's props name (a division's title). */
     _refs = new Map<number, number[]>();
     _outputs: Set<number> | null = null;
@@ -145,8 +152,30 @@ export class CellsBridge {
     constructor(core: Core, memory: WebAssembly.Memory) {
         this.core = core;
         this.table = new CellsTable(core, memory);
-        this.diagnostics = JSON.parse(core.diagnostics_json());
+        this._readDiagnostics();
         this._assignIds();
+    }
+
+    /** Read the diagnostics and where their boxes go: they are per build,
+     * since only the elements a build stamps are in them. */
+    _readDiagnostics() {
+        this.diagnostics = JSON.parse(this.core.diagnostics_json());
+        this._boxes = new Map();
+        if (!this.diagnostics.some((d) => d.kind === "error")) return;
+        const boxes = JSON.parse(this.core.error_boxes_json()) as {
+            diagnostic: number;
+            at: number;
+            place: BoxPlace;
+        }[];
+        for (const b of boxes) {
+            if (!this.diagnostics[b.diagnostic]) continue;
+            let at = this._boxes.get(b.at);
+            if (!at) {
+                at = { instead: [], before: [], after: [] };
+                this._boxes.set(b.at, at);
+            }
+            at[b.place].push(b.diagnostic);
+        }
     }
 
     /** The document as flat DAST, every element the renderer can reach. */
@@ -278,6 +307,7 @@ export class CellsBridge {
             // Every element is recomputed: what was sent is the before.
             for (const [id, element] of this._sent) before.set(id, element);
             this.table.reload();
+            this._readDiagnostics();
             this._outputs = null;
             this._interactive = null;
             this._componentById.clear();
@@ -530,12 +560,67 @@ export class CellsBridge {
         out: FlatDastElementContent[],
         owner: number,
     ) {
-        const contract = CONTRACTS[this.table.componentType(owner)];
         if (!("component" in child)) {
             out.push(child.text);
             return;
         }
-        const k = child.component;
+        // The boxes of errors placed at this child (DIAG-8) go around what
+        // it shows, or in its place; the core has placed a box at a child
+        // shown nothing (a `<setup>`, a hidden one) before it, and none in
+        // a graph.
+        const boxes = this._boxes.get(child.component);
+        if (!boxes) {
+            this._childBody(reads, child.component, out, owner);
+            return;
+        }
+        this._pushBoxes(child.component, "before", boxes.before, out);
+        if (boxes.instead.length > 0) {
+            this._pushBoxes(child.component, "instead", boxes.instead, out);
+        } else {
+            this._childBody(reads, child.component, out, owner);
+        }
+        this._pushBoxes(child.component, "after", boxes.after, out);
+    }
+
+    /** An error element per diagnostic into `out`, by a key that keeps its
+     * id across rebuilds; sent once, and again only when it is new. */
+    _pushBoxes(
+        at: number,
+        place: BoxPlace,
+        diagnostics: number[],
+        out: FlatDastElementContent[],
+    ) {
+        for (const i of diagnostics) {
+            const d = this.diagnostics[i];
+            const key = `box:${d.code}:${d.node ?? ""}:${this.table.node(at)}:${this.table.scope(at)}:${place}:${d.message}`;
+            let id = this._idByKey.get(key);
+            if (id === undefined) {
+                id = this._idByKey.size;
+                this._idByKey.set(key, id);
+            }
+            const old = this._sent.get(id);
+            if (!(old && old.type === "error" && old.message === d.message)) {
+                if (this._before && !this._before.has(id)) {
+                    this._before.set(id, old);
+                }
+                this._sent.set(id, {
+                    type: "error",
+                    message: d.message,
+                    data: { id },
+                } as Element);
+            }
+            out.push({ id, annotation: "original" });
+        }
+    }
+
+    /** What a child component shows (see `_child`). */
+    _childBody(
+        reads: Reads,
+        k: number,
+        out: FlatDastElementContent[],
+        owner: number,
+    ) {
+        const contract = CONTRACTS[this.table.componentType(owner)];
         const type = this.table.componentType(k);
         if (OMITTED.has(type)) return;
         if (contract?.excludeChild?.(this.table, owner, k)) return;

@@ -1,8 +1,10 @@
 import React from "react";
 import type { DastError } from "@doenet/parser";
+import "./error.css";
 
-/** An error, and the children an error that keeps them shows after its
- * message; one with no message of its own shows only those. */
+/** An error as a box, inline so that it can stand in a paragraph in place
+ * of what it is about, and the children an error that keeps them shows
+ * after its message; one with no message of its own shows only those. */
 export function DastErrorComponent({
     errorNode,
     children,
@@ -11,12 +13,18 @@ export function DastErrorComponent({
     children?: React.ReactNode;
 }) {
     if (!children) {
-        return <div className="dast-error">{errorNode.message}</div>;
+        return (
+            <span className="dast-error" role="alert">
+                {errorNode.message}
+            </span>
+        );
     }
     return (
         <>
             {errorNode.message ? (
-                <div className="dast-error">{errorNode.message}</div>
+                <span className="dast-error" role="alert">
+                    {errorNode.message}
+                </span>
             ) : null}
             {children}
         </>

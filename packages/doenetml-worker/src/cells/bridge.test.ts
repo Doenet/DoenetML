@@ -453,6 +453,86 @@ describe("missing values", () => {
     });
 });
 
+describe("error boxes (DIAG-8)", () => {
+    /** The messages of the error elements the renderer reaches, in
+     * document order. */
+    function boxes(root: ReturnType<CellsBridge["flatDast"]>): string[] {
+        const out: string[] = [];
+        const walk = (id: number) => {
+            const e = root.elements[id] as any;
+            if (!e) return;
+            if (e.type === "error") out.push(e.message);
+            for (const c of e.children ?? []) {
+                if (typeof c !== "string") walk(c.id);
+            }
+        };
+        for (const c of root.children) {
+            if (typeof c !== "string") walk(c.id);
+        }
+        return out;
+    }
+
+    const SOURCE =
+        `<p name="p">a $zz b</p>` +
+        `<p>c <math foo="1">x</math> d</p>` +
+        `<setup><number bar="2">1</number></setup>` +
+        `<graph><point x="$nope"/></graph>`;
+
+    it("shows every error: in place of a reference, after a tag, where unshown content is, after a graph", async () => {
+        const root = (await load(SOURCE)).flatDast();
+        expect(boxes(root)).toEqual([
+            expect.stringMatching(/\$zz/),
+            expect.stringMatching(/'foo'/),
+            expect.stringMatching(/'bar'/),
+            expect.stringMatching(/\$nope/),
+        ]);
+        // The reference's box stands in its place in the paragraph.
+        const [p] = byName(root, "p");
+        const kids = p.children.map((c) =>
+            typeof c === "string" ? c : (root.elements[c.id] as any).type,
+        );
+        expect(kids).toEqual(["a ", "error", " b"]);
+        // The attribute's box follows the math, in the second paragraph.
+        const second = byName(root, "p")[1];
+        const names = second.children.map((c) =>
+            typeof c === "string"
+                ? c
+                : ((root.elements[c.id] as any).name ?? "error"),
+        );
+        expect(names).toEqual(["c ", "math", "error", " d"]);
+    });
+
+    it("keeps its boxes, with their ids, across a rebuild", async () => {
+        const bridge = await load(
+            `<numberInput name="n" value="1"/>` +
+                `<repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence>` +
+                `<p>a $zz b</p>`,
+        );
+        const root = bridge.flatDast();
+        const ids = root.elements
+            .filter((e: any) => e?.type === "error")
+            .map((e) => e.data.id);
+        expect(ids).toHaveLength(1);
+        let input = -1;
+        for (let k = 0; k < bridge.table.length; k++) {
+            if (bridge.table.componentType(k) === "numberInput") input = k;
+        }
+        const changed = bridge.core.request(
+            Uint32Array.of(bridge.table.cell(input, "value")!),
+            Float64Array.of(2),
+        );
+        expect(bridge.core.last_rebuilt()).toBe(true);
+        bridge._afterTick(changed);
+        const after = bridge.flatDast();
+        expect(boxes(after)).toEqual([expect.stringMatching(/\$zz/)]);
+        expect(
+            after.elements
+                .filter((e: any) => e?.type === "error")
+                .map((e) => e.data.id),
+        ).toEqual(ids);
+    });
+});
+
 describe("renderer actions", () => {
     it("moves a point and sends only what changed", async () => {
         const bridge = await load(

@@ -75,12 +75,19 @@ const NOT_PLACED = new Set([
 const unrendered = new Set<string>();
 
 async function loadDocument(path: string) {
-    const source = readFileSync(path, "utf8");
+    return loadSource(readFileSync(path, "utf8"));
+}
+
+function loadSource(source: string) {
     return loadCellsDocument(normalizeDocumentDast(lezerToDast(source)));
 }
 
 async function renderDocument(path: string) {
-    const bridge = await loadDocument(path);
+    return renderSource(readFileSync(path, "utf8"));
+}
+
+async function renderSource(source: string) {
+    const bridge = await loadSource(source);
     const root = bridge.flatDast();
     store.dispatch(_dastReducerActions._setFlatDastRoot(root as any));
     const rootId = (root.children[0] as { id: number }).id;
@@ -139,6 +146,30 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
     test("the vocabulary loads without an error", async () => {
         const html = await renderDocument(VOCABULARY);
         expect(html).not.toContain("dast-error");
+    });
+
+    test("every error shows as a box, a reference's in its place (DIAG-8)", async () => {
+        const html = await renderSource(
+            `<p>a $zz b</p>` +
+                `<p>c <math foo="1">x</math> d</p>` +
+                `<setup><number bar="2">1</number></setup>` +
+                `<graph><point x="$nope"/></graph>`,
+        );
+        const boxes = [
+            ...html.matchAll(
+                /<span class="dast-error" role="alert">(.*?)<\/span>/g,
+            ),
+        ].map((m) => m[1]);
+        expect(boxes).toEqual([
+            expect.stringMatching(/\$zz/),
+            expect.stringMatching(/&#x27;foo&#x27;|'foo'/),
+            expect.stringMatching(/&#x27;bar&#x27;|'bar'/),
+            expect.stringMatching(/\$nope/),
+        ]);
+        // The reference's box stands in its place in the paragraph.
+        expect(html).toMatch(
+            /<div class="para">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
+        );
     });
 
     // Last: every document above has been rendered.
