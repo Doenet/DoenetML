@@ -537,7 +537,12 @@ Known violations:
   the tag, and a point's own label in a container (`$q` in the label of a point in `<p
   name="q">`), are `e0005` at load, also in a case not shown. A point extended in a `<p>` read in
   a `<text>` in a label is a true cycle (the copy of the `<p>` holds the point, label and all),
-  as the run time finds it too; `$q.text` there is none;
+  as the run time finds it too; `$q.text` there is none. The copies a copy makes are followed
+  apart from values, through a `<group>`, a `copy` of any tag and a tag extending a container,
+  so a copy of `q` made so in that label, which ran away, is `e0005` at load; what reads the
+  value of a tag reads no label in it, so `$t` of `<text name="t">$q</text>` in the label of a
+  point that `q` holds or extends is no cycle, nor is `$t` in a `<text>` in `q` (a `<text>` drops
+  a `<p>`);
 - **left** (#2669): `disabled` and `styleNumber` cycles report one of two (a `<p>` in a
   `<panel>` threw; `<panel>` is removed by #2681);
 - a loop where no composite can be singled out still stops the document (#2425).

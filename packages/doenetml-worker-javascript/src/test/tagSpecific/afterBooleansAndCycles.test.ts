@@ -3,6 +3,7 @@ import { createTestCore } from "../utils/test-core";
 import { principle } from "../principles/principle";
 import { updateBooleanInputValue } from "../utils/actions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { setLoadCycleBackstop } from "../../utils/loadCycleBlame";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -558,6 +559,178 @@ describe("A copy of a container read as a value in the label of a point it holds
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls(cyclesAt(doenetML, ["$q"]));
+                expect(rest).eq("rest");
+            },
+        );
+    }
+});
+
+/**
+ * A copy makes, as it is made, a copy of each reference or tag written in
+ * what it copies, through a `<group>`, a `copy` of any tag (which pastes
+ * what is written in it), a tag that is itself a reference, and a name the
+ * options of a `<select>` declare. A copy of a container in the label of a
+ * point it holds, made so, holds itself: it ran away when the document
+ * ran, so it is found at load (NAME-7, DIAG-7). A reference to a group in
+ * the label of a point that group holds reads the point's value, and is
+ * no cycle (review).
+ */
+describe("A copy of a container made by what a copy copies, in the label of a point it holds @group2", async () => {
+    const pointInP = (inLabel: string) =>
+        `<p name="q">Q<point name="a">(1,2)<label>${inLabel}</label></point></p>`;
+    for (const [how, doenetML, references] of [
+        [
+            "a reference to a group holding $q",
+            `${pointInP("$g")}<group name="g">$q</group>`,
+            ["$g", "$q"],
+        ],
+        [
+            "an extend of a group holding $q",
+            `${pointInP(`<group extend="$g"/>`)}<group name="g">$q</group>`,
+            [`<group extend="$g"/>`, "$q"],
+        ],
+        [
+            "a copy of a text holding $q",
+            `${pointInP(`<text copy="$t"/>`)}<text name="t">$q</text>`,
+            [`<text copy="$t"/>`, "$q"],
+        ],
+        [
+            "a copy of a math holding $q",
+            `${pointInP(`<math copy="$m"/>`)}<math name="m">$q</math>`,
+            [`<math copy="$m"/>`, "$q"],
+        ],
+        [
+            "a reference to a paragraph extending one holding $q",
+            `${pointInP("$w2")}<p name="w">$q</p><p name="w2" extend="$w"/>`,
+            ["$w2", "$q", `<p name="w2" extend="$w"/>`],
+        ],
+        [
+            "a name an option declares",
+            `<select><option><p name="q">Q<point name="a">(1,2)<label>$w</label></point></p></option></select><p name="w">$q</p>`,
+            ["$w", "$q"],
+        ],
+    ] as [string, string, string[]][]) {
+        it(
+            `is a cycle at load through ${how} (NAME-7, DIAG-7)`,
+            { tags: principle("NAME-7", "DIAG-7") },
+            async () => {
+                // found by the load check: the copies run away when the
+                // document runs
+                const backstopWas = setLoadCycleBackstop(false);
+                try {
+                    const { errors, rest } = await errorsAndRest(doenetML);
+                    expect(errors).eqls(cyclesAt(doenetML, references));
+                    expect(rest).eq("rest");
+                } finally {
+                    setLoadCycleBackstop(backstopWas);
+                }
+            },
+        );
+    }
+
+    it(
+        "is no cycle: a group referenced in the label of a point it holds (NAME-7)",
+        { tags: principle("NAME-7") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<p name="q">Q<group name="g"><point name="a">(1,2)<label>$g</label></point></group></p>`,
+            );
+            expect(errors).eqls([]);
+            expect(rest).eq("rest");
+        },
+    );
+});
+
+/**
+ * What reads the value of a tag reads no label of what it holds, and a
+ * `<text>` or a `<math>` given `$q` of a `<p name="q">` drops the `<p>`
+ * (`doenet-w0107`), reading nothing of it. So `$t` of `<text
+ * name="t">$q</text>` is no cycle in the label of the point an extend in
+ * `q` is of, in a `<text>` written in `q`, or in the label of a point a
+ * reference in `<em name="q">` is of; nor is `$q.text` in that label. The
+ * copies are still found: `$q` in that label is a cycle, and so is `$t` in
+ * a `<text>` in an `<em name="q">`, whose text `t` reads (NAME-7, DIAG-5).
+ */
+describe("A value read of a tag holding a copy of a point @group2", async () => {
+    const graph = (inLabel: string) =>
+        `<graph><point name="a">(1,2)<label>${inLabel}</label></point></graph>`;
+    for (const [what, doenetML, texts] of [
+        [
+            "an extend in a paragraph",
+            `<p name="q">Q<point name="b" extend="$a"/></p>${graph("$t")}<text name="t">$q</text>`,
+            { t: "" },
+        ],
+        [
+            "an extend in an em",
+            `<em name="q">Q<point name="b" extend="$a"/></em>${graph("$t")}<text name="t">$q</text>`,
+            { t: "Q(1, 2)" },
+        ],
+        [
+            "a copy in an em",
+            `<em name="q">Q<point name="b" copy="$a"/></em>${graph("$t")}<text name="t">$q</text>`,
+            { t: "Q(1, 2)" },
+        ],
+        [
+            "a reference in an em",
+            `<em name="q">Q $a</em>${graph("$t")}<text name="t">$q</text>`,
+            { t: "Q (1, 2)" },
+        ],
+        [
+            "its text, with an extend in a paragraph",
+            `<p name="q">Q<point name="b" extend="$a"/></p>${graph("$q.text")}`,
+            { q: "Q(1, 2)" },
+        ],
+        [
+            "a text in a paragraph",
+            `<p name="q"><text name="u">$t</text></p><text name="t">$q</text>`,
+            { t: "", u: "" },
+        ],
+        [
+            "a math in a paragraph",
+            `<p name="q"><math name="u">$t</math></p><text name="t">$q</text>`,
+            { t: "" },
+        ],
+    ] as [string, string, Record<string, string>][]) {
+        it(
+            `is no cycle: ${what} (NAME-7, DIAG-5)`,
+            { tags: principle("NAME-7", "DIAG-5") },
+            async () => {
+                const { core, resolvePathToNodeIdx, errors, rest } =
+                    await errorsAndRest(doenetML);
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const [name, text] of Object.entries(texts)) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.text,
+                    ).eq(text);
+                }
+            },
+        );
+    }
+
+    for (const [what, doenetML, references] of [
+        [
+            "$q in the label of the point an extend in q is of",
+            `<p name="q">Q<point name="b" extend="$a"/></p>${graph("$q")}`,
+            [`<point name="b" extend="$a"/>`, "$q"],
+        ],
+        [
+            "a text in an em that the text it reads reads",
+            `<em name="q"><text name="u">$t</text></em><text name="t">$q</text>`,
+            ["$t", "$q"],
+        ],
+    ] as [string, string, string[]][]) {
+        it(
+            `is a cycle: ${what} (NAME-7, DIAG-7)`,
+            { tags: principle("NAME-7", "DIAG-7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls(cyclesAt(doenetML, references));
                 expect(rest).eq("rest");
             },
         );

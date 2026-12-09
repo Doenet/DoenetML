@@ -58,36 +58,37 @@
  *   `<number>` or a `<boolean>` names nothing (`doenet-w0100`), so none of
  *   these is an edge, but for a reference written as a tag that names the
  *   tag itself, whatever its path (`<group name="g" extend="$g.x"/>`);
- * - a whole reference to a graphical component (a `<point>`, a `<line>`, …)
- *   that copies the component, label and all, to its `<label>`, and those of
- *   what it extends: one written as content (in a `<p>`, a `<span>`, an
- *   `<em>`), so that `$b` in a `<p>` in the label of `a` holds itself when
- *   `b` extends or copies `a`, and a `$` reference anywhere else the
- *   value-reference pass leaves it a copy. Where a value is read (a
- *   `<label>`, a `<text>`, an `<m>`, a `<math>`, through a `<group>`), one
- *   with a math or text value is read as that value, not copied (VAL-10,
- *   Doenet/DoenetML#2643 item 1), so `<label>$b</label>` in `a` reads b's
- *   value, as `<label>$P</label>` in `P` reads P's (#1384);
- * - apart from values, the copies a copy makes as it is made: a copy of a
- *   tag whose content is its children (`copiedNode` of a `<p name="q">`, a
- *   `<graph>`, a `<caption>`) to the copy each reference or extend written
- *   in it makes in turn (`madeCopyNode`), and that to the copy of the tag
- *   it is of, or to the copies made in the labels it copies: so `$q` in
- *   the label of a point in `q`, or in a `<text>` there, holds itself
- *   (Doenet/DoenetML#2669 item 5). No value reaches these nodes, as what
- *   reads the value of a copy of `q` reads no label in it: `$t` in that
- *   label of `<text name="t">$q</text>` is no cycle (review). Each is a
- *   start of the search, and the `_copy` making it is reported;
- * - a tag whose content is its children (below) holding, as content, a
- *   graphical component written with `extend`, `copy` or `copyWithState`
- *   (`<point name="b" extend="$a"/>` in a `<p>`, also through a `<group>`,
- *   a `<conditionalContent>` or another composite between them, which
- *   passes it on, `contentHolderTypeOf`), to the labels of what it
- *   is of, as a copy of the tag copies that label (`heldNode`): so
- *   `<p name="q">` holding `b` holds itself when `$q` is in a's label. The
- *   edges are from a node apart from `b`'s own, as a reference to `b` read
- *   as a value (`$b` in a `<when>` in what a's label holds) reads no label;
- *   when that node is on a cycle, `b` is reported;
+ * - apart from values, the copies a copy makes as it is made
+ *   (`madeCopyNode`, one for each reference or tag written with `extend`,
+ *   `copy` or `copyWithState` that makes one, `madeCopyOf`):
+ *   - a copy of what is written in a tag: a whole reference to, or an
+ *     `extend` or `copy` of, a tag whose content is its children (a `<p
+ *     name="q">`, a `<graph>`, a `<caption>`) or a composite (a `<group>`,
+ *     a `<repeat>`, a `<select>`, …), and a `copy` or `copyWithState` of
+ *     any tag, which pastes what is written in it (`<text copy="$t"/>`),
+ *     to the copy of that tag (`copiedNode`), and that to the copy each
+ *     reference or tag written in it makes in turn, and, for a tag that is
+ *     itself a reference, to the copy that one makes (`<p name="w2"
+ *     extend="$w"/>`);
+ *   - a copy of a graphical component, label and all: a tag written with
+ *     `extend`, `copy` or `copyWithState` of one (`<point name="b"
+ *     extend="$a"/>`), wherever it is written, or a whole reference to one
+ *     written as content (in a `<p>`, a `<span>`, an `<em>`) or anywhere
+ *     else the value-reference pass leaves it a copy (`copiesTargetsLabel`),
+ *     to the copies made in its `<label>`, and in those of what it extends.
+ *     Where a value is read (a `<label>`, a `<text>`, an `<m>`, a `<math>`,
+ *     through a `<group>`), one with a math or text value is read as that
+ *     value, not copied (VAL-10, Doenet/DoenetML#2643 item 1), so
+ *     `<label>$b</label>` in `a` reads b's value, as `<label>$P</label>` in
+ *     `P` reads P's (#1384).
+ *
+ *   So `$q` in the label of a point in `q`, or in a `<text>` there, holds
+ *   itself (Doenet/DoenetML#2669 item 5), as does `<p name="q">` holding
+ *   `b` with `$q` in a's label, and `$b` in a `<p>` in a's label. No value
+ *   reaches these nodes, as what reads the value of a copy reads no label
+ *   in it: `$t` in a's label is no cycle with `<text name="t">$q</text>`,
+ *   or with `<em name="q">` holding `b` or `$a` (review). Each is a start of
+ *   the search, and the `_copy` making it is reported;
  * - a reference to the `hidden` of a component (`$n.hidden`), to the
  *   components in its `hide` and in the `hide` of each component it is
  *   written in, as whether it is hidden reads whether they are
@@ -296,7 +297,7 @@ const CONTENT_FROM_CHILDREN = [
     // first left out because this list also said where an `extend` holds
     // its target's label (`writtenAsContent`), which gave a false
     // `doenet-e0005` to an `extend` of a point in a graph; now only what
-    // holds the `extend` does (`copiesTargetsLabel`, `heldNode`).
+    // holds the `extend` does (`copiesTargetsLabel`).
     "caption",
     "figure",
     "table",
@@ -1183,19 +1184,99 @@ export function breakReferenceCycles({
             ) {
                 continue;
             }
-            edges.push(child.componentIdx);
-            if (
-                child.componentType === "_copy" &&
-                child.extending &&
-                !("Ref" in child.extending) &&
-                writtenAsContent(child)
-            ) {
-                // a tag written with `extend` or `copy` holds the label of
-                // what it is of, as what holds it copies it (`heldNode`)
-                edges.push(heldNode(child.componentIdx));
+            if (dropped(component, child)) {
+                continue;
             }
+            edges.push(child.componentIdx);
         }
         return edges;
+    }
+
+    /**
+     * Whether `child`, a whole `$` reference written in `component`, a tag
+     * whose value is made from its children (`valueFromChildren`: a
+     * `<text>`, a `<math>`), is copied to a component that tag takes as no
+     * child, and drops (`doenet-w0107`): `$q` of a `<p name="q">` in `<text
+     * name="t">`. The value of `t` reads nothing of it, so `$t` in `q` is no
+     * cycle. What the copy makes is still made (`madeCopyNode`).
+     */
+    function dropped(
+        component: SerializedComponent,
+        child: SerializedComponent,
+    ) {
+        const parentType = typeOf(component);
+        if (
+            child.componentType !== "_copy" ||
+            !child.extending ||
+            !("Ref" in child.extending) ||
+            writtenType(child) !== undefined ||
+            parentType === undefined ||
+            !valueFromChildren(parentType)
+        ) {
+            return false;
+        }
+        const reference = referenceOf(child);
+        if (!reference || reference.unresolvedPath?.length) {
+            return false;
+        }
+        const target = targetOf(child);
+        const targetType = target ? typeOf(target) : undefined;
+        if (
+            !target ||
+            target === child ||
+            targetType === undefined ||
+            !holdsAsContent(targetType) ||
+            staticValueReferenceTarget({
+                targetComponentType: targetType,
+                unresolvedPath: null,
+                componentInfoObjects,
+            }) !== undefined
+        ) {
+            // only a tag holding content (a `<p>`, a `<section>`), which
+            // has no value: a composite gives what it holds, a list its
+            // entries, and a component with a value may be read as it
+            return false;
+        }
+        const parentClass =
+            componentInfoObjects.allComponentClasses[parentType];
+        return (
+            parentClass !== undefined &&
+            planReferentAdapterReference({
+                parentClass,
+                targetComponentType: targetType,
+                componentInfoObjects,
+            }) === undefined &&
+            !takes(parentClass, targetType)
+        );
+    }
+
+    /**
+     * Whether a child of `componentType` is taken by a component of class
+     * `parentClass`, as `ChildMatcher`'s `findChildGroup` decides: as its
+     * own type, or as the type of one of its adapters.
+     */
+    function takes(parentClass: any, componentType: string) {
+        const takesAs = (type: string) =>
+            (parentClass.childGroups ?? []).some((group: any) =>
+                group.componentTypes.some((base: string) =>
+                    inherits(type, base),
+                ),
+            );
+        if (takesAs(componentType)) {
+            return true;
+        }
+        const childClass =
+            componentInfoObjects.allComponentClasses[componentType];
+        for (let n = 0; n < (childClass?.numAdapters ?? 0); n++) {
+            const adapterType = childClass.getAdapterComponentType(
+                n,
+                componentInfoObjects.publicStateVariableInfo,
+            );
+            if (adapterType && takesAs(adapterType)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1243,44 +1324,31 @@ export function breakReferenceCycles({
     }
 
     /**
-     * The node for the tag `idx` written with `extend` or `copy` as content
-     * (`<point name="b" extend="$a"/>` in a `<p>`), as what holds it copies
-     * it (`heldEdges`): with the label of what it is of. Apart from the tag,
-     * which a reference to it as a value (`$b` in a `<when>`) reads without
-     * that label. Negative, apart from the other nodes.
+     * The node for a copy of what is written in the tag `idx` (`$q` of a
+     * `<p name="q">`, `$g` of a `<group>`, `<text copy="$t"/>`), which
+     * copies all that is written in it, with the labels of the graphical
+     * components written with `extend` or `copy` there (`copiedEdges`). Its
+     * edges are to the copies that copy makes in turn (`madeCopyNode`), not
+     * to values: what reads the value of a copy of `q` (`<text
+     * name="t">$q</text>`, read in a label in `q` as `$t`) reads no label in
+     * it, so it is on no cycle through those labels (Doenet/DoenetML#2669
+     * item 5, review). Negative, apart from the other nodes.
      */
-    const HELD = 4 * RESPONSES;
-    function heldNode(idx: number) {
-        return -HELD - idx;
-    }
-
-    /**
-     * The node for a copy of the tag `idx` that holds what is written in it
-     * as content, made by a whole reference to it (`$q` of a `<p
-     * name="q">`), which copies all that is written in it, with the labels
-     * of the graphical components written with `extend` or `copy` there
-     * (`copiedEdges`). Its edges are to the copies that copy makes in turn
-     * (`madeCopyNode`), not to values: what reads the value of a copy of
-     * `q` (`<text name="t">$q</text>`, read in a label in `q` as `$t`) reads
-     * no label in it, so it is on no cycle through those labels
-     * (Doenet/DoenetML#2669 item 5, review). Negative, apart from the other
-     * nodes.
-     */
-    const COPIED = 5 * RESPONSES;
+    const COPIED = 4 * RESPONSES;
     function copiedNode(idx: number) {
         return -COPIED - idx;
     }
 
     /**
      * The node for the copy the `_copy` `idx` makes as it is itself copied,
-     * written in what a copy copies (`copiedEdges`): the copy of what it
-     * holds as content (`$q` of a `<p name="q">`, to `copiedNode`), or of
-     * the labels of the graphical component it is of (`<point name="b"
-     * extend="$a"/>`, `$P` written as content), whose own copies it makes
-     * (`madeCopyEdges`). On a cycle, the `_copy` is. Negative, apart from
-     * the other nodes.
+     * written in what a copy copies (`copiedEdges`): the copy of what is
+     * written in the tag it is of (`$q` of a `<p name="q">`, to
+     * `copiedNode`), or of the labels of the graphical component it is of
+     * (`<point name="b" extend="$a"/>`, `$P` written as content), whose own
+     * copies it makes (`madeCopyEdges`). On a cycle, the `_copy` is.
+     * Negative, apart from the other nodes.
      */
-    const MADE_COPY = 6 * RESPONSES;
+    const MADE_COPY = 5 * RESPONSES;
     function madeCopyNode(idx: number) {
         return -MADE_COPY - idx;
     }
@@ -1927,8 +1995,8 @@ export function breakReferenceCycles({
      * Whether `copy`, a whole reference to the component `target`, makes a
      * copy of it, label and all, rather than reading its value. A tag
      * written with `extend` or `copy` (`<point name="b" extend="$a"/>`) is
-     * not such a reference, wherever it is written (what holds it holds
-     * the label instead, `heldNode`). A `$` reference does when
+     * not such a reference, wherever it is written (it copies the label
+     * itself, `madeCopyOf`). A `$` reference does when
      * it is written as content (`writtenAsContent`: in a `<p>`, an `<em>`),
      * and wherever else the value-reference pass leaves it a copy, but not
      * where a value is read (a `<label>`, a `<text>`, an `<m>`, a `<math>`,
@@ -1947,21 +2015,15 @@ export function breakReferenceCycles({
             // holds its label as the component does, wherever it is
             // written: in a `<p>`, a `<cell>` or a `<stack>` too, where
             // `$b` in a `<when>` in what its label holds reads its value,
-            // not its label (Doenet/DoenetML#2654, review). What holds it
-            // as content holds that label (`heldNode`).
+            // not its label (Doenet/DoenetML#2654, review). It copies that
+            // label as it is made (`madeCopyOf`).
             return false;
         }
         if (writtenAsContent(copy)) {
             return true;
         }
-        for (
-            let ancestor = parentOf.get(copy.componentIdx);
-            ancestor;
-            ancestor = parentOf.get(ancestor.componentIdx)
-        ) {
-            if (ancestor === target) {
-                return false;
-            }
+        if (writtenIn(copy, target)) {
+            return false;
         }
         const parent = parentOf.get(copy.componentIdx);
         const targetType = typeOf(target);
@@ -2031,6 +2093,25 @@ export function breakReferenceCycles({
     }
 
     /**
+     * Whether `component` is written in `target`.
+     */
+    function writtenIn(
+        component: SerializedComponent,
+        target: SerializedComponent,
+    ) {
+        for (
+            let ancestor = parentOf.get(component.componentIdx);
+            ancestor;
+            ancestor = parentOf.get(ancestor.componentIdx)
+        ) {
+            if (ancestor === target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The edges to the labels `target` has: its own, and, if it is a
      * reference, those of what it is of, which a copy of it holds too.
      */
@@ -2055,42 +2136,6 @@ export function breakReferenceCycles({
                     : undefined;
         }
         return edges;
-    }
-
-    /**
-     * The edges from the tag `held`, written with `extend` or `copy` as
-     * content (`heldNode`), as what holds it copies it: to the labels of the
-     * graphical component it is of, which it holds as that component does
-     * (`<p name="q"><point name="b" extend="$a"/></p>` with `$q` in a's
-     * label holds itself). Not from the tag itself, which a reference to it
-     * as a value (`$b` in a `<when>` in what a's label holds) reads without
-     * its label (Doenet/DoenetML#2654, review).
-     */
-    function heldEdges(held: SerializedComponent): number[] {
-        if (typeof held.doenetAttributes?.typeChangeAtLoad === "object") {
-            // an error already, which holds nothing
-            return [];
-        }
-        const reference = referenceOf(held);
-        if (
-            !reference ||
-            reference.unresolvedPath?.length ||
-            branchReads.has(held) ||
-            indexThroughCopy(reference)
-        ) {
-            return [];
-        }
-        const target = targetOf(held);
-        const targetType = target ? typeOf(target) : undefined;
-        if (
-            !target ||
-            target === held ||
-            targetType === undefined ||
-            !inherits(targetType, "_graphical")
-        ) {
-            return [];
-        }
-        return labelEdges(target);
     }
 
     /**
@@ -2150,23 +2195,39 @@ export function breakReferenceCycles({
     }
 
     /**
-     * What the `_copy` `copy` copies as it is itself copied
-     * (`madeCopyNode`): `holder`, a tag holding what is written in it as
-     * content, for a whole reference to it (`$q` of a `<p name="q">`, which
-     * the copy is made of, wherever it is written: in a `<text>` in a label
-     * too); `labels`, a graphical component, for a tag written with
-     * `extend` or `copy` of one, or a whole reference to one that copies its
-     * label (`copiesTargetsLabel`), whose labels it copies.
+     * What the `_copy` `copy` copies as it is made (`madeCopyNode`):
+     * `holder`, a tag what is written in which it copies, for a whole
+     * reference to, or an `extend` or `copy` of, a tag holding what is
+     * written in it as content (`$q` of a `<p name="q">`, which the copy is
+     * made of, wherever it is written: in a `<text>` in a label too) or a
+     * composite (`$g` of a `<group>`, a `<repeat>`), and for a `copy` or
+     * `copyWithState` of any other tag, which pastes what is written in it
+     * (`<text copy="$t"/>`); `labels`, a graphical component, for a tag
+     * written with `extend` of one, or a whole reference to one that copies
+     * its label (`copiesTargetsLabel`), whose labels it copies. A whole
+     * reference to a name the branches of a `<conditionalContent>` or a
+     * `<select>` declare (`branchReads`) copies what it names in each, as
+     * any may be shown. None, for a reference that makes no such copy.
      */
     function madeCopyOf(
         copy: SerializedComponent,
-    ): { kind: "holder" | "labels"; target: SerializedComponent } | undefined {
+    ): { kind: "holder" | "labels"; target: SerializedComponent }[] {
         if (
             copy.componentType !== "_copy" ||
-            typeof copy.doenetAttributes?.typeChangeAtLoad === "object" ||
-            branchReads.has(copy)
+            typeof copy.doenetAttributes?.typeChangeAtLoad === "object"
         ) {
-            return undefined;
+            return [];
+        }
+        const branchRead = branchReads.get(copy);
+        if (branchRead) {
+            if (branchRead.rest.length > 0) {
+                return [];
+            }
+            return branchRead.named.flatMap((idx) => {
+                const named = nodeFor(idx);
+                const made = named ? madeCopyOfTarget(copy, named) : undefined;
+                return made ? [made] : [];
+            });
         }
         const reference = referenceOf(copy);
         if (
@@ -2174,14 +2235,40 @@ export function breakReferenceCycles({
             reference.unresolvedPath?.length ||
             indexThroughCopy(reference)
         ) {
-            return undefined;
+            return [];
         }
         const target = targetOf(copy);
-        const targetType = target ? typeOf(target) : undefined;
-        if (!target || target === copy || targetType === undefined) {
+        const made = target ? madeCopyOfTarget(copy, target) : undefined;
+        return made ? [made] : [];
+    }
+
+    /** What `madeCopyOf` gives for `copy`, of `target`. */
+    function madeCopyOfTarget(
+        copy: SerializedComponent,
+        target: SerializedComponent,
+    ): { kind: "holder" | "labels"; target: SerializedComponent } | undefined {
+        const targetType = typeOf(target);
+        if (target === copy || targetType === undefined) {
             return undefined;
         }
-        if (holdsAsContent(targetType)) {
+        const pastes =
+            copy.extending !== undefined &&
+            ("CopyAttribute" in copy.extending ||
+                "CopyWithStateAttribute" in copy.extending);
+        if (
+            holdsAsContent(targetType) ||
+            (targetType !== "setup" && isComposite(targetType)) ||
+            pastes
+        ) {
+            if (!holdsAsContent(targetType) && writtenIn(copy, target)) {
+                // A copy of a composite or a `copy` of a tag in what it is
+                // of meets itself as it is made, which the run time catches
+                // at once, or where a value is read reads the value instead
+                // (`$g` in the label of a point in `<group name="g">`,
+                // `Copy.js`); the values it reads are checked as for any
+                // reference.
+                return undefined;
+            }
             return { kind: "holder", target };
         }
         if (
@@ -2213,7 +2300,7 @@ export function breakReferenceCycles({
             ) {
                 continue;
             }
-            if (madeCopyOf(child)) {
+            if (madeCopyOf(child).length > 0) {
                 edges.push(madeCopyNode(child.componentIdx));
             }
             toVisit.push(...(child.children ?? []));
@@ -2222,19 +2309,24 @@ export function breakReferenceCycles({
     }
 
     /**
-     * The edges from a copy of `container`, a tag that holds what is
-     * written in it as content (`holdsAsContent`), made by a whole reference
-     * to it (`copiedNode`): to the copies it makes in turn, of each
-     * reference to such a tag and each graphical component written with
-     * `extend` or `copy` in it (`copiesMadeIn`), as it copies all that is
-     * written in it. So `<p name="q"><point name="a"><label>$q</label></point></p>`
-     * holds itself (Doenet/DoenetML#2669 item 5), as it does in a `<graph>`
-     * or a `<caption>`, and with `<text>$q</text>` in that label. To no
-     * value: `$q.text` in that label reads no label, nor does `$t` of
-     * `<text name="t">$q</text>` there.
+     * The edges from a copy of what is written in `container`
+     * (`copiedNode`): to the copies it makes in turn, of each reference or
+     * tag written in it that makes one (`copiesMadeIn`), as it copies all
+     * that is written in it, and, if `container` is itself a reference
+     * (`<p name="w2" extend="$w"/>`), to the copy that makes. So `<p
+     * name="q"><point name="a"><label>$q</label></point></p>` holds itself
+     * (Doenet/DoenetML#2669 item 5), as it does in a `<graph>` or a
+     * `<caption>`, and with `<text>$q</text>`, `$g` of `<group
+     * name="g">$q</group>` or `<text copy="$t"/>` of `<text
+     * name="t">$q</text>` in that label. To no value: `$q.text` in that
+     * label reads no label, nor does `$t` there.
      */
     function copiedEdges(container: SerializedComponent): number[] {
-        return copiesMadeIn(container.children);
+        const edges = copiesMadeIn(container.children);
+        if (madeCopyOf(container).length > 0) {
+            edges.push(madeCopyNode(container.componentIdx));
+        }
+        return edges;
     }
 
     /**
@@ -2243,15 +2335,12 @@ export function breakReferenceCycles({
      * (`copiedNode`), or to the copies made in the labels it copies.
      */
     function madeCopyEdges(copy: SerializedComponent): number[] {
-        const made = madeCopyOf(copy);
-        if (!made) {
-            return [];
-        }
-        if (made.kind === "holder") {
-            return [copiedNode(made.target.componentIdx)];
-        }
-        return labelEdges(made.target).flatMap((idx) =>
-            copiesMadeIn(componentsByIdx.get(idx)?.children),
+        return madeCopyOf(copy).flatMap((made) =>
+            made.kind === "holder"
+                ? [copiedNode(made.target.componentIdx)]
+                : labelEdges(made.target).flatMap((idx) =>
+                      copiesMadeIn(componentsByIdx.get(idx)?.children),
+                  ),
         );
     }
 
@@ -2775,20 +2864,12 @@ export function breakReferenceCycles({
                 edges.push(
                     ...readEdges(component, target, reference!.unresolvedPath),
                 );
-                const targetType = typeOf(target);
-                if (
-                    !reference!.unresolvedPath?.length &&
-                    targetType !== undefined &&
-                    inherits(targetType, "_graphical") &&
-                    copiesTargetsLabel(component, target)
-                ) {
-                    // A copy of the component, its label too: `$P` in a
-                    // `<p>` in the `<label>` of `P` holds itself, though as
-                    // the value of the label it does not (#1384). An extend
-                    // of a component holds its label too (`<point name="b"
-                    // extend="$a"/>`, `$b` in a `<p>` in a's label).
-                    edges.push(...labelEdges(target));
-                }
+                // A copy of a graphical component, its label too, makes
+                // the copies in that label apart from values
+                // (`madeCopyNode`): `$P` in a `<p>` in the `<label>` of `P`
+                // holds itself, though as the value of the label it does
+                // not (#1384), and what reads the value of the `<p>` reads
+                // no label.
             }
             const written = writtenType(component);
             if (
@@ -2990,7 +3071,7 @@ export function breakReferenceCycles({
     // a start of the search (`madeCopyNode`)
     const madeCopyStarts: number[] = [];
     for (const [idx, component] of componentsByIdx) {
-        if (madeCopyOf(component)) {
+        if (madeCopyOf(component).length > 0) {
             madeCopyStarts.push(madeCopyNode(idx));
         }
     }
@@ -3004,9 +3085,6 @@ export function breakReferenceCycles({
             } else if (idx <= -COPIED) {
                 const container = componentsByIdx.get(-idx - COPIED);
                 result = container ? copiedEdges(container) : [];
-            } else if (idx <= -HELD) {
-                const held = componentsByIdx.get(-idx - HELD);
-                result = held ? heldEdges(held) : [];
             } else if (idx <= -COUNT) {
                 const composite = componentsByIdx.get(-idx - COUNT);
                 result = composite ? countEdges(composite) : [];
@@ -3120,12 +3198,10 @@ export function breakReferenceCycles({
     if (inputStartEdges.size > 0) {
         findCycles(listIndexEdges);
     }
-    // a tag written with `extend` or `copy` is on a cycle through what it
-    // holds as what holds it copies it (`heldNode`)
+    // the reference or tag making a copy is on a cycle through the copies
+    // it makes (`madeCopyNode`)
     for (const idx of [...onCycle]) {
-        if (idx <= -HELD && idx > -COPIED) {
-            onCycle.add(-idx - HELD);
-        } else if (idx <= -MADE_COPY) {
+        if (idx <= -MADE_COPY) {
             onCycle.add(-idx - MADE_COPY);
         }
     }
