@@ -22,6 +22,9 @@ type AngleData = {
         radians: number;
         /** The arc's radius. */
         radius: number;
+        /** Whether a right angle shows as a square, not an arc (ADR
+         * 0107); a square when not sent. */
+        emphasizeRightAngle?: boolean;
     };
 };
 
@@ -44,10 +47,15 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node }) => {
             // The radius is read from `radius.current`, so a change is drawn
             // with the next redraw like any other change.
             const radius = { current: 1 };
+            const emphasize = { current: true };
             const angle: JSG.Angle = board.create(
                 "angle",
                 [first, vertex, last],
-                { ...look.angle(), radius: () => radius.current },
+                {
+                    ...look.angle(),
+                    radius: () => radius.current,
+                    orthoType: () => (emphasize.current ? "square" : "sector"),
+                },
             );
             return {
                 objects: [angle, last, vertex, first],
@@ -56,15 +64,17 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node }) => {
                 vertex,
                 last,
                 radius,
+                emphasize,
             };
         },
         update: (
-            { angle, first, vertex, last, radius },
+            { angle, first, vertex, last, radius, emphasize },
             {
                 numericalFirstPoint: [x1, y1],
                 numericalVertex: [vx, vy],
                 radians,
                 radius: r,
+                emphasizeRightAngle,
             },
         ) => {
             // The ray it turns to: the first ray turned by the measure.
@@ -74,6 +84,7 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node }) => {
             setCoords(vertex, vx, vy);
             setCoords(last, vx + c * dx - s * dy, vy + s * dx + c * dy);
             radius.current = r;
+            emphasize.current = emphasizeRightAngle !== false;
             setVisible(
                 angle,
                 finite(x1, y1, vx, vy, radians) && (dx !== 0 || dy !== 0),

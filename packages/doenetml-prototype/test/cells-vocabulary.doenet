@@ -121,7 +121,7 @@
         <coords>(1,2)</coords>
         <extractMath type="operand" operandNumber="2">a+b/c</extractMath>
         <extractMathOperator>x+y</extractMathOperator>
-    <me>x^3</me> <men>e = mc^2</men>
+    <me>x^3</me> <men>e = mc^2</men> <isBlank>x</isBlank>
     <mdn><mrow>z = 3</mrow></mdn>
         <pluralize>dog</pluralize>
     </p>
@@ -142,6 +142,7 @@
         <iff>true true</iff> <implies>true false</implies> <not>true</not>
         <isInteger>2</isInteger> <isNumber>2</isNumber>
         <isBetween limits="3 5">4</isBetween>
+        <isBlank>x</isBlank>
     </p>
     <p>
         <cumulativeSum>30 45 12</cumulativeSum>
@@ -285,6 +286,7 @@
     <ray />
     <vector />
     <angle through="$P1 $P2 $P3" />
+    <angle through="$P1 $P2 $P3" emphasizeRightAngle="false" />
     <stickyGroup>
         <point>(3,4)</point>
         <point>(5,4)</point>
