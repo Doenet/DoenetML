@@ -58,12 +58,12 @@ fn an_element_that_fails_becomes_an_error_component_and_the_rest_loads() {
 /// diagnostic of its own.
 #[test]
 fn a_reference_to_a_boxed_element_reads_undefined() {
-    let doc = load(r#"<boolean name="f">true</boolean><number name="a" hide="$f $f">1</number><number name="b">$a + 1</number><number name="c">2</number>"#).unwrap();
+    let doc = load(r#"<boolean name="f">true</boolean><number name="a" hide="$f )">1</number><number name="b">$a + 1</number><number name="c">2</number>"#).unwrap();
     assert_eq!(doc.value("c", "value"), Some(2.0));
     assert!(doc.value("b", "value").unwrap().is_nan());
     let errs = errors(doc.diagnostics());
     assert_eq!(errs.len(), 1, "{errs:?}");
-    assert!(errs[0].message.contains("'hide'"), "{}", errs[0].message);
+    assert!(errs[0].message.contains("$f )"), "{}", errs[0].message);
 }
 
 /// One wrong element is one error: what names it, through a prop or
@@ -403,7 +403,7 @@ fn stem(p: &Path) -> String {
 fn independent_errors_plan_once() {
     let dast = cells_core::dast::load(
         dast_json(
-            r#"<boolean name="f">true</boolean><point name="a" x="1" draggable="$f $f"/><number name="b" hide="$f $f">2</number>
+            r#"<boolean name="f">true</boolean><point name="a" x="1" draggable="$f $f"/><number name="b" hide="$f )">2</number>
                <bogusTag name="c"/><p><otherBogusTag/> and $b</p><number name="d">4</number>"#,
         )
         .as_bytes(),
@@ -504,7 +504,7 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
     for (src, plans_wanted, cause) in [
         // Fails while planning.
         (
-            r#"<graph name="C" extend="$X"/><graph name="A" xmin="1+"><graph name="X"><point name="p" x="1"/></graph></graph><boolean name="f">true</boolean><number name="k" hide="$f $f">2</number>"#,
+            r#"<graph name="C" extend="$X"/><graph name="A" xmin="1+"><graph name="X"><point name="p" x="1"/></graph></graph><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
             1,
             "1+",
         ),
@@ -513,7 +513,7 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
         // attribute is boxed in place, and takes no plan of its own (ADR
         // 0030).
         (
-            r#"<graph name="R"><repeatForSequence length="2"><point/></repeatForSequence></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f $f">2</number>"#,
+            r#"<graph name="R"><repeatForSequence length="2"><point/></repeatForSequence></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
             1,
             "cannot copy",
         ),
@@ -528,7 +528,7 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
         let messages: Vec<_> = errors(&list).iter().map(|d| d.message.clone()).collect();
         assert!(messages[0].contains("'$X'"), "{messages:?}");
         assert!(messages[1].contains(cause), "{messages:?}");
-        assert!(messages.last().unwrap().contains("'hide'"), "{messages:?}");
+        assert!(messages.last().unwrap().contains("$f )"), "{messages:?}");
         assert_eq!(plans, plans_wanted, "{src}");
         let doc = load(src).unwrap();
         assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()), "{src}");

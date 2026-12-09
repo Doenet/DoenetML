@@ -16,13 +16,15 @@ impl SourceReader<'_> {
     /// of it and the owner reads as a reference (ADR 0113): the owner
     /// reads its children as a value or math text, and `n` is content,
     /// none of the groups the owner reads beside it. An input's is what
-    /// it is bound to, as a reference child is.
+    /// it is bound to, as a reference child is. A type that joins its
+    /// elements (a `<text>`, ADR 0053) reads them as they show in text.
     /// An evaluation is inlined (ADR 0088), and a composite (a `<group>`,
     /// a repeat, a choice) or a type with no default prop has no value of
     /// its own.
     pub(in crate::compile) fn is_value_element(&self, owner: ComponentType, n: NodeId) -> bool {
         let def = owner.def();
         matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
+            && !def.flags.joins_elements
             && self.is_value_element_in(&def.children, n)
     }
 
@@ -72,7 +74,7 @@ impl SourceReader<'_> {
         self.outlined(t)
             .elems
             .iter()
-            .position(|el| el.node == n && !el.cloned)
+            .position(|el| el.node == n && !el.cloned && el.value)
             .map(ElemId::from_index)
     }
 

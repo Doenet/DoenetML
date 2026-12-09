@@ -315,13 +315,6 @@ impl Planning<'_> {
             return Ok(self.choice_text(value));
         }
         let Some(m) = self.rd.single_macro(a) else {
-            // Values of references (`grid="$a $b"`): a grid of two
-            // spacings, which is not modelled (ADR 0100).
-            if choices.contains(&NUMBERS_REFUSED) {
-                return Err(Error::Unsupported(format!(
-                    "{name} written with references: a value of numbers is not modelled"
-                )));
-            }
             return Err(Error::BadValue {
                 attr: name.into(),
                 text: String::new(),

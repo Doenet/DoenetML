@@ -106,8 +106,6 @@ Decided refusals that stay: no element-wise operation on lists (a
    - A value bound to an expression (`bindValueTo="$a+$b"`): each input's
      planner binds a reference, so it is refused as "written as an
      expression: write the expression in a named `<math>`".
-   - A grid of references (`grid="$a $b"`) is a grid of two spacings, not
-     modelled (ADR 0100), and says so.
    - A number attribute written as a relation (`credit="$t=cat"`) is a
      math that does not parse, as `<number>$t = cat</number>` is: see open
      questions.
