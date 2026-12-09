@@ -86,7 +86,7 @@ impl<'c> Builder<'c> {
                 if self.aggregates(c) {
                     self.set_credit(c);
                 } else {
-                    self.set_constant_credit(c, 0.0);
+                    self.set_untracked_credit(c);
                 }
             }
         }
@@ -231,15 +231,25 @@ impl<'c> Builder<'c> {
         self.fill_aggregate(s, AggOp::ProgressCredit, progress);
     }
 
-    /// Set a credit that cannot change, and its percentage (and progress
-    /// credit, when its type has one), as constants.
-    fn set_constant_credit(&mut self, c: CompIdx, credit: f64) {
+    /// A section that does not aggregate its scores: its credit 0, and its
+    /// progress the mean progress of what it holds, which a `<cascade>`
+    /// reads of it as a step (D86, amended by #2808: a cascade tracks its
+    /// steps' progress and does not make them aggregate).
+    fn set_untracked_credit(&mut self, c: CompIdx) {
         let (s, p) = self.credit_slots(c);
-        self.fill_aggregate(s, AggOp::Credit, BuiltSource::Const(credit));
-        self.fill_aggregate(p, AggOp::PercentCredit, BuiltSource::Const(100.0 * credit));
-        if let Some(s) = self.progress_slot(c) {
-            self.fill_aggregate(s, AggOp::ProgressCredit, BuiltSource::Const(credit));
-        }
+        self.fill_aggregate(s, AggOp::Credit, BuiltSource::Const(0.0));
+        self.fill_aggregate(p, AggOp::PercentCredit, BuiltSource::Const(0.0));
+        let Some(ps) = self.progress_slot(c) else {
+            return;
+        };
+        let mut items = Vec::new();
+        self.scored_items(c, None, c, &mut items);
+        let pairs = items.iter().map(|i| (i.weight, i.progress)).collect();
+        let progress = match self.mean_credit(c, pairs) {
+            Some(mean) => BuiltSource::Alias(mean),
+            None => self.counted(ps, 1.0),
+        };
+        self.fill_aggregate(ps, AggOp::ProgressCredit, progress);
     }
 
     /// Whether `section` aggregates the credit of what it holds: its flag

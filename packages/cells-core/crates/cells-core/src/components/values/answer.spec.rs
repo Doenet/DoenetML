@@ -19,6 +19,27 @@ spec! {
         expect { "a.credit" = 1, "a.numSubmissions" = 1 }
     }
 
+    // D88 item 2: an answer with nothing entered earns no credit, though
+    // its condition holds of a blank; a response partly entered is the
+    // author's logic's.
+    case "nothing entered earns no credit (D88)" {
+        doenet r#"<mathInput name="mi"/><mathInput name="mj"/>
+                  <answer name="a"><award><when>$mi != 1</when></award></answer>
+                  <answer name="b"><award><when>not ($mi = $mj)</when></award></answer>
+                  <answer name="t" type="text"><textInput name="ti"/><award><when>$ti != hello</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("t", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 0, "t.credit" = 0 }
+        request { "mi.expr" = "2" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1 }
+        request { "ti.value" = "bye" }
+        act("t", "submitAnswer")
+        expect { "t.credit" = 1 }
+    }
+
     case "a bare answer makes the math input it reads" {
         doenet r#"<answer name="a">2x</answer>"#;
         request { "a[1].expr" = "x*2" }
@@ -331,9 +352,28 @@ spec! {
         request { "resp.expr" = "{3,2,3,1,1}" }
         act("ansP", "submitAnswer")
         expect { "ansP.credit" = 1 }
+        // A lone value never matches a set, partly either (D89 item 1).
         request { "resp.expr" = "3" }
         act("ansP", "submitAnswer")
-        expect { "ansP.credit" = 1.0 / 3.0 }
+        expect { "ansP.credit" = 0 }
+    }
+
+    // D89: a set of one is no lone value, and under symbolicEquality each
+    // element counts as often as it is written.
+    case "a set answer compares as a set (D89)" {
+        doenet r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = {HT}</when></award></answer>
+                  <answer name="b"><mathInput name="mj"/><award><when>$mj = HT</when></award></answer>
+                  <answer name="c"><mathInput name="mk"/><award><when>$mk = {HT, TH}</when></award></answer>
+                  <answer name="d" symbolicEquality><mathInput name="ml"/><award><when>$ml = {HT, TH}</when></award></answer>"#;
+        request { "mi.expr" = "HT", "mj.expr" = "{HT}", "mk.expr" = "{TH, HT, TH}", "ml.expr" = "{TH, HT, TH}" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 0, "c.credit" = 1, "d.credit" = 0 }
+        request { "ml.expr" = "{TH, HT}" }
+        act("d", "submitAnswer")
+        expect { "d.credit" = 1 }
     }
 
     case "a label is the answer's, shown on the input it makes" {
@@ -543,7 +583,7 @@ spec! {
         doenet r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
                   <number name="n">$a.response + 1</number>
                   <boolean name="b">$a.response > 3</boolean>"#;
-        expect { "n.value" = crate::program::MISSING, "b.value" = crate::program::MISSING }
+        expect { "n.value" = crate::program::MISSING, "b.value" = 0 }
         diagnostics["doenet-w0204"]
     }
 

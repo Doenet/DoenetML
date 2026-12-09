@@ -46,7 +46,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             s if s.parse::<f64>().is_ok() => {
                 let message =
                     format!("`{s}` is a number, not true or false: write `true` or `false`");
-                let value = ctx.type_mix(None, &message).into();
+                // Reported, and false: a boolean is never blank (D88 item 3).
+                ctx.type_mix(None, &message);
+                let value = Source::constant(0.0).into();
                 wiring.set_planned(Planned { value });
                 return Ok(wiring);
             }
@@ -57,13 +59,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let value = match (literal, children.value) {
         (Some(v), _) => Wire::given(GivenId::Children(0), v),
         // A reference to a number, a math or a text is not true or false
-        // (D47 decision 4, D68): a type mix, suggesting the comparison.
+        // (D47 decision 4, D68): a type mix, suggesting the comparison, and
+        // false (D88 item 3).
         (None, ChildValue::Reference(p)) => match ctx.ref_kind(p) {
             Some(
                 kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
             ) => {
                 let message = ctx.not_a_boolean(p, kind);
-                ctx.type_mix(Some(p), &message).into()
+                ctx.type_mix(Some(p), &message);
+                Source::constant(0.0).into()
             }
             _ => Source::reference(p).into(),
         },

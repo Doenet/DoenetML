@@ -4,7 +4,7 @@ a request through it lands on the active case, which keeps it: cells 22 · essen
 a request cannot choose a case: cells 15 · essential 2 · constant 9 · instrs 4 · components 8
 a condition on it is one case; none holding, nothing is chosen: cells 11 · essential 1 · constant 7 · instrs 3 · components 5
 a feedback shows while its condition holds: cells 18 · essential 2 · constant 12 · instrs 4 · components 5
-conditions read connectives, parentheses and entities: cells 42 · essential 3 · constant 13 · instrs 26 · components 16
+conditions read connectives, parentheses and entities: cells 51 · essential 3 · constant 14 · instrs 34 · components 16
 a condition may read another choice's names: cells 26 · essential 1 · constant 11 · instrs 14 · components 15
 a condition reading its own names is a cycle: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 texts are chosen as numbers are: cells 20 · essential 2 · constant 11 · instrs 7 · components 9

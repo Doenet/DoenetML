@@ -196,6 +196,17 @@ pub enum SymKind {
         /// How they compare.
         opts: crate::sym::CompareOpts,
     },
+    /// 1 when input 0 stands in relation `rel` to input 1 (`∈`, `∋`, `⊂`,
+    /// `⊃`), sets compared as D89 says; 0 otherwise, also with a blank or
+    /// a non-math input.
+    SetRelation {
+        /// Which relation.
+        rel: crate::sym::SetRel,
+    },
+    /// 1 when input 0 is wholly blank (`isblank()`, D88 items 5 and 8):
+    /// the blank, missing or NaN, or an expression that is the blank
+    /// itself; 0 for anything else, `x + ＿` included. Never blank.
+    IsBlank,
     /// Entry `k` (input 1) of the value input 0 holds, inside the math
     /// handle (ADR 0041, decision 2: a dynamic sequence with no cap): a
     /// list's, tuple's or vector's entry, a scalar's one entry its own;
@@ -1034,7 +1045,8 @@ impl OpSpec {
                 | SymKind::SampleTape { .. },
             ) => usize::MAX,
             OpSpec::Sym(
-                SymKind::Evaluate
+                SymKind::IsBlank
+                | SymKind::Evaluate
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::ListCount
@@ -1059,6 +1071,7 @@ impl OpSpec {
                 SymKind::DerivativeBy
                 | SymKind::Subset { .. }
                 | SymKind::Compare { .. }
+                | SymKind::SetRelation { .. }
                 | SymKind::Entry
                 | SymKind::ListItem,
             ) => 2,
@@ -1286,6 +1299,10 @@ mod arity {
             OpSpec::Sym(SymKind::Compare {
                 opts: crate::sym::CompareOpts::default(),
             }),
+            OpSpec::Sym(SymKind::SetRelation {
+                rel: crate::sym::SetRel::ElementOf,
+            }),
+            OpSpec::Sym(SymKind::IsBlank),
             OpSpec::Vec(VecOp::SequenceParams { given: 0b0110 }),
             OpSpec::Vec(VecOp::SequenceCount { n_exclude: 1 }),
             OpSpec::Vec(VecOp::SequenceEntry { n_exclude: 1 }),
@@ -1474,12 +1491,14 @@ mod arity {
                     SymKind::TextChoice { .. } => 67,
                     SymKind::LineEquation => 68,
                     SymKind::NumberAsMath => 69,
+                    SymKind::SetRelation { .. } => 70,
+                    SymKind::IsBlank => 71,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 98;
+    const N_TAGS: usize = 100;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

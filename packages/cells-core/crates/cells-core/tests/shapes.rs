@@ -66,7 +66,8 @@ fn entries_follow_their_references() {
 
 /// The lattice: a vector equals a tuple of the same entries; a list does
 /// not equal a tuple; an interval compares by its ends and closedness; a
-/// set is unordered and counts each entry once; a tuple is no array.
+/// set is unordered and counts each entry once, and is no lone value; a
+/// tuple is no array.
 #[test]
 fn values_with_entries_compare_by_the_lattice() {
     let cases = [
@@ -83,7 +84,10 @@ fn values_with_entries_compare_by_the_lattice() {
         ("[x, 2) = [x, 2)", true),
         ("(x+x, y) = (2x, y)", true),
         ("{x, y} = {y, x}", true),
-        ("{1} = 1", true),
+        // A lone value never matches a set (D89 item 1).
+        ("{1} = 1", false),
+        ("{1} = {1}", true),
+        ("(1) = 1", true),
         ("(1, 2) + (3, 4) = (4, 6)", true),
     ];
     for (k, (cond, want)) in cases.iter().enumerate() {
