@@ -2393,6 +2393,74 @@ export default class Vector extends GraphicalComponent {
                 "The third component (z) of the vector's displacement.",
         };
 
+        // The displacement's entries as a list, as the `xs` attribute gives
+        // them and `$v.x`, `$v.y`, `$v.z` read them one at a time: a public
+        // attribute is read back by a property of the same name (D65 item
+        // 10). Like a point's `xs`, a list of maths, not a vector. Its
+        // entries have an internal prefix (no numbered names for authors:
+        // entries are `$v.xs[1]`), since `x` names the displacement's
+        // (`$v.x1`), and a write goes back to the displacement.
+        stateVariableDefinitions.xs = {
+            public: true,
+            description:
+                "The vector's displacement components as a list, as the `xs` attribute gives them.",
+            isLocation: true,
+            shadowingInstructions: {
+                createComponentOfType: "math",
+                addAttributeComponentsShadowingStateVariables:
+                    returnNumberDisplayAttributeComponentShadowing(),
+            },
+            isArray: true,
+            entryPrefixes: ["__xsEntry"],
+            returnArraySizeDependencies: () => ({
+                numDimDisplacement: {
+                    dependencyType: "stateVariable",
+                    variableName: "numDimDisplacement",
+                },
+            }),
+            returnArraySize({ dependencyValues }) {
+                return [dependencyValues.numDimDisplacement];
+            },
+            returnArrayDependenciesByKey({ arrayKeys }) {
+                const dependenciesByKey = {};
+                for (const arrayKey of arrayKeys) {
+                    dependenciesByKey[arrayKey] = {
+                        displacementEntry: {
+                            dependencyType: "stateVariable",
+                            variableName: "x" + (Number(arrayKey) + 1),
+                        },
+                    };
+                }
+                return { dependenciesByKey };
+            },
+            arrayDefinitionByKey({ dependencyValuesByKey, arrayKeys }) {
+                const xs = {};
+                for (const arrayKey of arrayKeys) {
+                    xs[arrayKey] =
+                        dependencyValuesByKey[arrayKey].displacementEntry;
+                }
+                return { setValue: { xs } };
+            },
+            inverseArrayDefinitionByKey({
+                desiredStateVariableValues,
+                dependencyValuesByKey,
+                dependencyNamesByKey,
+            }) {
+                const instructions = [];
+                for (const arrayKey in desiredStateVariableValues.xs) {
+                    if (!dependencyValuesByKey[arrayKey]) {
+                        continue;
+                    }
+                    instructions.push({
+                        setDependency:
+                            dependencyNamesByKey[arrayKey].displacementEntry,
+                        desiredValue: desiredStateVariableValues.xs[arrayKey],
+                    });
+                }
+                return { success: true, instructions };
+            },
+        };
+
         stateVariableDefinitions.head = {
             public: true,
             description: "Coordinates of the vector's head.",

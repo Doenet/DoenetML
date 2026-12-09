@@ -13,6 +13,7 @@ import {
     toNumberOrNaN,
     vectorOperators,
     convertValueToMathExpression,
+    numericInputFunction,
 } from "@doenet/utils";
 import {
     buildNumberDisplayParameters,
@@ -1671,6 +1672,10 @@ export default class Function extends InlineComponent {
                             dependencyType: "stateVariable",
                             variableName: "numOutputs",
                         },
+                        numOutputsAttr: {
+                            dependencyType: "attributeComponent",
+                            attributeName: "numOutputs",
+                        },
                         functionChild: {
                             dependencyType: "child",
                             childGroups: ["functions"],
@@ -1930,6 +1935,9 @@ export default class Function extends InlineComponent {
                                             component: arrayKey,
                                             numOutputs:
                                                 globalDependencyValues.numOutputs,
+                                            numOutputsWritten:
+                                                globalDependencyValues.numOutputsAttr !==
+                                                null,
                                         },
                                     );
                             }
@@ -2010,6 +2018,9 @@ export default class Function extends InlineComponent {
                                             component: arrayKey,
                                             numOutputs:
                                                 globalDependencyValues.numOutputs,
+                                            numOutputsWritten:
+                                                globalDependencyValues.numOutputsAttr !==
+                                                null,
                                         },
                                     );
                             }
@@ -2336,8 +2347,7 @@ export default class Function extends InlineComponent {
                                     // whole sample out of the engine.
                                     const inputFs =
                                         mathGrandChild.stateValues.inputMaths.map(
-                                            (x) =>
-                                                x.subscripts_to_strings().f(),
+                                            numericInputFunction,
                                         );
                                     evaluateChildrenToReevaluate[
                                         codePre + ind
@@ -2501,8 +2511,8 @@ export default class Function extends InlineComponent {
                             // As above: these are numeric evaluators, so the
                             // numeric route applies.
                             const inputFs =
-                                mathChild.stateValues.inputMaths.map((x) =>
-                                    x.subscripts_to_strings().f(),
+                                mathChild.stateValues.inputMaths.map(
+                                    numericInputFunction,
                                 );
                             let evaluateChildrenToReevaluate = {
                                 code: {

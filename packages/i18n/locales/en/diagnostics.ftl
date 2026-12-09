@@ -352,6 +352,68 @@ function-domain-insufficient-dimensions =
 
 function-domain-invalid-format = Invalid format for domain for function.
 
+# A warning, or an info when what decides a count can change: the function's
+# inputs or the arguments (DIAG-2; D81 item 5, #2794 item 1). A function
+# given $given arguments takes $count, so its value is a blank. $form is
+# `call` for a function call, quoted whole as $reference (`$$f((2, 3))`), and
+# `tag` for an `<evaluate>`, given its arguments in `input`. $kind is `tuple`
+# when the one argument is a tuple of $count entries, which is one argument
+# (`$$f((2, 3))`, or `$$f($P)` of a point or a vector): $separate is the call
+# with the entries written as separate arguments (`$$f(2, 3)`,
+# `$$f($P.x, $P.y)`), and $list, unless it is `none`, the call with a list of
+# them (`$$f($P.xs)`, `$$f($v.xs)`), which also tells authors whose `$$f($P)`
+# used to spread. Function calls,
+# `input` and `<evaluate>` are DoenetML, which stays in English.
+function-argument-count =
+    { $form ->
+        [call] `{ $reference }` gives the function { $given ->
+            [one] { $given } argument
+           *[other] { $given } arguments
+        }, and it takes { $count }, so it is a blank. { $kind ->
+            [tuple] A tuple is one argument. To give its entries as the arguments, write them separately, as in `{ $separate }`{ $list ->
+                [none] .
+               *[other] , or give a list of them, as in `{ $list }`.
+            }
+           *[other] { $count ->
+                [0] Give it no arguments.
+                [one] Give it { $count } argument.
+               *[other] Give it { $count } arguments, separated by commas, or a list of { $count } items.
+            }
+        }
+       *[tag] This `<evaluate>` gives the function { $given ->
+            [one] { $given } input
+           *[other] { $given } inputs
+        }, and it takes { $count }, so it is a blank. { $kind ->
+            [tuple] A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.
+           *[other] { $count ->
+                [0] Give `input` no values.
+                [one] Give `input` { $count } value.
+               *[other] Give `input` { $count } values, or a list of { $count } items.
+            }
+        }
+    }
+
+# `variables` (or `variable`) on a `<derivative>` of a function sets the
+# derivative's variables, replacing the function's. $attribute is it as
+# written (`variable="a"`), $kept the variables it names and $dropped the
+# function's variables it leaves out, each a list of names. $suggest is
+# `derivVariable`, suggesting `derivVariable="{ $first }"`, $first the first
+# variable written, or `leaveOut`, suggesting leaving out $name, the
+# attribute's name. Attribute names and values are DoenetML, which stays in
+# English.
+derivative-variables-drop-inputs =
+    `{ $attribute }` makes this derivative a function of { $kept } alone, dropping { $dropped }. { $suggest ->
+        [derivVariable] To differentiate with respect to `{ $first }` and keep { $dropped }, write `derivVariable="{ $first }"` instead.
+       *[leaveOut] To keep { $dropped }, leave out `{ $name }`.
+    }
+
+# A `<collect>` with no `componentType` collects nothing. $suggestion is a
+# tag to collect: the one the components it collects from are, when the
+# document says, else an example. `componentType` and the tag are DoenetML,
+# which stays in English.
+collect-component-type-missing =
+    This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="{ $suggestion }"`.
+
 # $type is what was being read off the point. It selects the wording rather
 # than being substituted into it: "maximum", "slope" and the rest are English
 # nouns, and a noun handed over as an argument would never reach a translator.
@@ -834,15 +896,21 @@ reference-property-after-several =
 # is the reference with an index put after the collection (`$pl[1].x`), or,
 # for `item`, an index in place of the name (`$c.A` → `$c[1]`), or, for
 # `count`, `numItems` in place of the name (`$l.numItems`), or, for `text`, a
-# `<text>` holding the collection (`<text>$nl</text>`).
+# `<text>` holding the collection (`<text>$nl</text>`). $kind is `owner` for
+# a setting every component has (`hide`, `fixed`, …) after a list a property
+# makes (`$P.xs.hide`): it is the setting of $owner, the component's tag whose
+# property it is, not the list's (#2794 item 2), and $suggestion is the
+# reference without the list (`$P.hide`).
 reference-name-after-collection = `{ $reference }` names nothing: { $kind ->
         [count] a `<{ $component }>` counts its items with `numItems`, not `{ $name }`.
+        [owner] a list a property makes has no `{ $name }` of its own; `{ $name }` is the `<{ $owner }>`'s.
         [item] `{ $name }` is an item of the `<{ $component }>`, and a name after it does not reach into its items.
         [name] a name after a `<{ $component }>` does not reach into its items.
         [text] a `<{ $component }>` has no property `text` of its own.
        *[property] a `<{ $component }>` has no property `{ $name }` of its own, and a property after it does not reach into its items.
     } { $kind ->
         [count] Write `{ $suggestion }`.
+        [owner] Write `{ $suggestion }`.
         [item] To read an item, give its index, such as `{ $suggestion }`.
         [text] For its text, write `{ $suggestion }`.
        *[other] To read it from one item, give its index, such as `{ $suggestion }`.
@@ -1296,6 +1364,11 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   its items, and a function takes them as its arguments.
 # - `mathInputBoundToList`: a plain `<mathInput>` bound to a list, which
 #   holds one math; `<mathInput list>` holds a list.
+# - `listInCoordinates`: a list as the coordinates of a `<point>` or
+#   `<vector>` (`<point>$l</point>`, `coords="$l"`), outside brackets, with
+#   $form and $source as for `listInMath`. The coordinates are one value (a
+#   tuple); in brackets a list is its items (D82), and `xs` takes a list
+#   (#2794).
 # The words `true`, `false`, `convertBoolean`, `bindValueTo` and the tags are
 # DoenetML, so they stay in English.
 boolean-number-mix = { $reason ->
@@ -1358,6 +1431,10 @@ boolean-number-mix = { $reason ->
         [listInMath] { $form ->
             [tag] This `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write it in brackets, as a tuple, or give its items to a function; to use one item, write it outside the `<math>`, give it a name, and write that name followed by `[1]`.
            *[other] `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write them in brackets, such as `({ $source })`, or give them to a function, such as `$$f({ $source })`; to use one item, write `{ $source }[1]`.
+        }
+        [listInCoordinates] { $form ->
+            [tag] This `{ $source }` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write it in brackets.
+           *[other] `{ $source }` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write them in brackets, such as `({ $source })`, or write `xs="{ $source }"`.
         }
         [mathInputBoundToList] A `<mathInput>` holds one math, and `{ $source }` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{ $source }</mathInput>`.
         [functionGivenNotValues] { $form ->
@@ -3504,3 +3581,44 @@ reference-index-into-branches = `{ $reference }` can't be used: an index after {
 # answers count individually, so its own weight has no effect. DoenetML names
 # (`weight`, `aggregateScores`, `<problem>`) stay in English.
 weight-ignored-without-aggregate-scores = This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.
+
+## `<parsons>`
+
+# Translators: `<parsons>`, `<block>` and `<anyOrder>` are DoenetML tags, and
+# `indent`, `maxIndent`, `layout` and `horizontal` are attribute names and
+# values; all stay in English.
+parsons-no-solution-blocks =
+    This `<parsons>` has no `<block>` that belongs in the solution, so it can never be marked correct. Add at least one `<block>` that is not a distractor.
+
+parsons-distractor-in-any-order =
+    A distractor `<block>` inside `<anyOrder>` is treated as an ordinary distractor; `<anyOrder>` only groups blocks that belong in the solution.
+
+# $indent is the indent the author gave a block; $maxIndent is the largest
+# indent a student can apply.
+parsons-indent-out-of-range =
+    A `<block>` has indent { $indent }, but a student can only indent from 0 to { $maxIndent }, so this problem cannot be solved. Change the block's `indent` or the `maxIndent` of the `<parsons>`.
+
+parsons-nested-any-order = An `<anyOrder>` cannot be nested inside another `<anyOrder>`.
+
+parsons-block-outside-parsons =
+    A `<block>` must be a child of `<parsons>`, or of an `<anyOrder>` inside one.
+
+parsons-horizontal-ignores-indent =
+    Indentation is not used when `layout` is `horizontal`, so the `indent` of the blocks was ignored.
+
+# $length is the number of characters in a block's text; $max is the
+# recommended limit.
+parsons-horizontal-block-too-long =
+    A `<block>` has { $length } characters. Blocks longer than { $max } characters are hard to arrange when `layout` is `horizontal`; shorten it or use the vertical layout.
+
+parsons-any-order-too-few =
+    An `<anyOrder>` needs at least two blocks that belong in the solution; with fewer it has no effect.
+
+parsons-single-solution-block =
+    This `<parsons>` has only one `<block>` that belongs in the solution, so there is nothing for a student to put in order.
+
+parsons-empty-block = A `<block>` has no content, so a student sees an empty block.
+
+# $text is the shared content of the two blocks, which is never translated.
+parsons-duplicate-blocks =
+    Two blocks have the same content ({ $text }), so a student cannot tell them apart and an answer that looks correct may be marked incorrect. Make them different, or put them next to each other inside an `<anyOrder>`.

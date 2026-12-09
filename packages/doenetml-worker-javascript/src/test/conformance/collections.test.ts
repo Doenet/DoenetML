@@ -714,14 +714,16 @@ function itemCells({
                 doenetML: `<p name="iarg2_${id}">$$f2(${ref})</p>`,
                 name: `iarg2_${id}`,
                 text: () => "＿",
-                codes: [],
+                // a wrong argument count is a warning (D81 item 5, #2794)
+                codes: ["doenet-w0249"],
             });
             cells.push({
                 row: "one argument of two, <evaluate input>",
                 doenetML: `<p name="iarg2W_${id}"><evaluate function="$f2" input="${ref}"/></p>`,
                 name: `iarg2W_${id}`,
                 text: () => "＿",
-                codes: [],
+                // a wrong argument count is a warning (D81 item 5, #2794)
+                codes: ["doenet-w0249"],
             });
         } else {
             cells.push({
@@ -801,18 +803,6 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
         row === "index past the end is an error at load"
     ) {
         return "D75: past the end is not an error";
-    }
-    // COLL-2, D46.3: a property of one item of a list-valued property is
-    // that item's. `$P.xs[1].text` is `i0018` ("could not find prop") and a
-    // blank: the property of one entry of a component's array is read only
-    // by a name an array entry has (`$poly.vertices[1].x`).
-    if (
-        source.isProperty &&
-        column.kind === "source" &&
-        row === "an item's property after an index" &&
-        source.type === "math"
-    ) {
-        return "COLL-2: a property of one entry of a list-valued property";
     }
     return null;
 }

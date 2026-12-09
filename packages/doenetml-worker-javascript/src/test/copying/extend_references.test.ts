@@ -4654,11 +4654,12 @@ describe("Extend and references tests @group2", async () => {
         ).eq("y of P: 3");
     });
 
-    it("dot and array notation, chaining, references", async () => {
-        // XXX: Many of these no longer work. Ideally, we should restore this behavior.
-        // For now, have just commented out the assertions
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "dot and array notation, chaining, references (VAL-1, NAME-2, COLL-2)",
+        { tags: [...principle("VAL-1", "NAME-2", "COLL-2"), "changed:D59"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph size="small">
       <line name="l" through="(2/3,3) (5,6)" displayDigits="2" />
     </graph>
@@ -4725,267 +4726,243 @@ describe("Extend and references tests @group2", async () => {
     <p name="p50">$l.points[3][1]</p>
     
     `,
-        });
+            });
 
-        async function check_items({
-            P11,
-            P12,
-            P21,
-            P22,
-            P11latex,
-        }: {
-            P11: string;
-            P12: string;
-            P21: string;
-            P22: string;
-            P11latex?: string;
-        }) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function check_items({
+                P11,
+                P12,
+                P21,
+                P22,
+                P11latex,
+            }: {
+                P11: string;
+                P12: string;
+                P21: string;
+                P22: string;
+                P11latex?: string;
+            }) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            // A property after the point list is the list's own (D59), so
-            // a point's property after it names nothing, a blank (it was
-            // each point's): `$pl.coords`, `$pl.x`, `$pl.y`, `$pl.xs[1]`, …
-            for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]) {
+                // A property after the point list is the list's own (D59), so
+                // a point's property after it names nothing, a blank (it was
+                // each point's): `$pl.coords`, `$pl.x`, `$pl.y`, `$pl.xs[1]`, …
+                for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.text,
+                        name,
+                    ).eq(`＿`);
+                }
+
                 expect(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    stateVariables[await resolvePathToNodeIdx("p8")].stateValues
                         .text,
-                    name,
+                ).eq(`(${P11}, ${P12})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p9")].stateValues
+                        .text,
+                ).eq(`${P11}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p10")]
+                        .stateValues.text,
+                ).eq(`${P12}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p11")]
+                        .stateValues.text,
+                ).eq(`＿`);
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p12")]
+                        .stateValues.text,
+                ).eq(`${P11}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p13")]
+                        .stateValues.text,
+                ).eq(`${P12}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p14")]
+                        .stateValues.text,
+                ).eq(`＿`);
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p15")]
+                        .stateValues.text,
+                ).eq(`(${P21}, ${P22})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p16")]
+                        .stateValues.text,
+                ).eq(`${P21}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p17")]
+                        .stateValues.text,
+                ).eq(`${P22}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p18")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p19")]
+                        .stateValues.text,
+                ).eq(`${P21}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p20")]
+                        .stateValues.text,
+                ).eq(`${P22}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p21")]
+                        .stateValues.text,
+                ).eq(`＿`);
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p22")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p23")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p24")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p25")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p26")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p27")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p28")]
+                        .stateValues.text,
+                ).eq(`＿`);
+
+                // A property after the points of `l` is the list's own (D59),
+                // so a point's property after it names nothing, as does what
+                // follows it: `$l.points.coords.latex`, `$l.points.x.latex`, …
+                for (const name of [
+                    "p29",
+                    "p30",
+                    "p31",
+                    "p32",
+                    "p33",
+                    "p34",
+                    "p35",
+                ]) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.text,
+                        name,
+                    ).eq(`＿`);
+                }
+
+                // A property after a point's property is the value's (D19)
+                expect(
+                    cleanLatex(
+                        stateVariables[await resolvePathToNodeIdx("p36")]
+                            .stateValues.text,
+                    ),
+                ).eq(`(${P11latex || P11},${P12})`);
+                expect(
+                    cleanLatex(
+                        stateVariables[await resolvePathToNodeIdx("p37")]
+                            .stateValues.text,
+                    ),
+                ).eq(`${P11latex || P11}`);
+                expect(
+                    cleanLatex(
+                        stateVariables[await resolvePathToNodeIdx("p38")]
+                            .stateValues.text,
+                    ),
+                ).eq(`${P12}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p39")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    cleanLatex(
+                        stateVariables[await resolvePathToNodeIdx("p40")]
+                            .stateValues.text,
+                    ),
+                ).eq(`${P11latex || P11}`);
+                expect(
+                    cleanLatex(
+                        stateVariables[await resolvePathToNodeIdx("p41")]
+                            .stateValues.text,
+                    ),
+                ).eq(`${P12}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p42")]
+                        .stateValues.text,
+                ).eq(`＿`);
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p43")]
+                        .stateValues.text,
+                ).eq(`${P11}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p44")]
+                        .stateValues.text,
+                ).eq(`${P12}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p45")]
+                        .stateValues.text,
+                ).eq(`${P21}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p46")]
+                        .stateValues.text,
+                ).eq(`${P22}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p47")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p48")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p49")]
+                        .stateValues.text,
+                ).eq(`＿`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p50")]
+                        .stateValues.text,
                 ).eq(`＿`);
             }
 
-            // XXX: restore this assertion
-            // expect(
-            //     stateVariables[await resolvePathToNodeIdx("p8")].stateValues.text,
-            // ).eq(`(${P11}, ${P12})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p9")].stateValues
-                    .text,
-            ).eq(`${P11}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p10")].stateValues
-                    .text,
-            ).eq(`${P12}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p11")].stateValues
-                    .text,
-            ).eq(`＿`);
+            await check_items({
+                P11: "2/3",
+                P12: "3",
+                P21: "5",
+                P22: "6",
+                P11latex: "\\frac{2}{3}",
+            });
 
-            // XXX: restore these assertions
-            // expect(
-            //     stateVariables[await resolvePathToNodeIdx("p12")].stateValues.text,
-            // ).eq(`${P11}`);
-            // expect(
-            //     stateVariables[await resolvePathToNodeIdx("p13")].stateValues.text,
-            // ).eq(`${P12}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p14")].stateValues
-                    .text,
-            ).eq(`＿`);
+            // move points
 
-            // XXX: restore this assertion
-            // expect(
-            //     stateVariables[await resolvePathToNodeIdx("p15")].stateValues.text,
-            // ).eq(`(${P21}, ${P22})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p16")].stateValues
-                    .text,
-            ).eq(`${P21}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p17")].stateValues
-                    .text,
-            ).eq(`${P22}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p18")].stateValues
-                    .text,
-            ).eq(`＿`);
-            // XXX: restore these assertions
-            // expect(
-            //     stateVariables[await resolvePathToNodeIdx("p19")].stateValues.text,
-            // ).eq(`${P21}`);
-            // expect(
-            //     stateVariables[await resolvePathToNodeIdx("p20")].stateValues.text,
-            // ).eq(`${P22}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p21")].stateValues
-                    .text,
-            ).eq(`＿`);
+            await moveLine({
+                componentIdx: await resolvePathToNodeIdx("l"),
+                point1coords: [7, 8],
+                point2coords: [9, 0],
+                core,
+            });
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p22")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p23")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p24")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p25")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p26")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p27")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p28")].stateValues
-                    .text,
-            ).eq(`＿`);
-
-            // XXX: restore these assertions
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p29")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`(${P11latex || P11},${P12}),(${P21},${P22})`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p30")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`${P11latex || P11},${P21}`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p31")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`${P12},${P22}`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p32")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(``);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p33")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`${P11latex || P11},${P21}`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p34")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`${P12},${P22}`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p35")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(``);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p36")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`(${P11latex || P11},${P12})`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p37")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`${P11latex || P11}`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p38")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`${P12}`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p39")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(``);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p40")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`${P11latex || P11}`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p41")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(`${P12}`);
-            // expect(
-            //     cleanLatex(
-            //         stateVariables[await resolvePathToNodeIdx("p42")].stateValues
-            //             .text,
-            //     ),
-            // ).eq(``);
-
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p43")].stateValues
-                    .text,
-            ).eq(`${P11}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p44")].stateValues
-                    .text,
-            ).eq(`${P12}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p45")].stateValues
-                    .text,
-            ).eq(`${P21}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p46")].stateValues
-                    .text,
-            ).eq(`${P22}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p47")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p48")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p49")].stateValues
-                    .text,
-            ).eq(`＿`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p50")].stateValues
-                    .text,
-            ).eq(`＿`);
-        }
-
-        await check_items({
-            P11: "2/3",
-            P12: "3",
-            P21: "5",
-            P22: "6",
-            P11latex: "\\frac{2}{3}",
-        });
-
-        // move points
-
-        await moveLine({
-            componentIdx: await resolvePathToNodeIdx("l"),
-            point1coords: [7, 8],
-            point2coords: [9, 0],
-            core,
-        });
-
-        await check_items({
-            P11: "7",
-            P12: "8",
-            P21: "9",
-            P22: "0",
-        });
-    });
+            await check_items({
+                P11: "7",
+                P12: "8",
+                P21: "9",
+                P22: "0",
+            });
+        },
+    );
 
     // TODO: convert this to extend?
     // Many won't work yet due, as we've lost some features as noted in the previous test
@@ -5704,9 +5681,12 @@ describe("Extend and references tests @group2", async () => {
         await check_items({ ln: 2, pn: 2, cn: 2 });
     });
 
-    it("dot and array notation, recurse to subnames of composite replacements", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "dot and array notation, recurse to subnames of composite replacements (NAME-2)",
+        { tags: principle("NAME-2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>n: <mathInput name="n" prefill="2" /></p>
 
     <repeatForSequence name="myRepeat" from="1" to="$n" valueName="v">
@@ -5724,92 +5704,25 @@ describe("Extend and references tests @group2", async () => {
     <p name="pc">Coordinate $cn from that point is $myRepeat[$tn].l.points[$pn].xs[$cn].</p>
 
     `,
-        });
+            });
 
-        let Pxs = [2, 3, 4, 5, 6];
-        let Pys = [3, 4, 5, 6, 7];
-        let Qxs = [5, 6, 7, 8, 9];
-        let Qys = [0, 1, 2, 3, 4];
+            let Pxs = [2, 3, 4, 5, 6];
+            let Pys = [3, 4, 5, 6, 7];
+            let Qxs = [5, 6, 7, 8, 9];
+            let Qys = [0, 1, 2, 3, 4];
 
-        async function check_items(n, tn, pn, cn) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-
-            if (!(n >= 1 && tn <= n)) {
-                // the index names nothing, so each reference is a blank (D37)
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("pt")].stateValues
-                        .text,
-                ).contain("are: ＿ and ＿.");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("pp")].stateValues
-                        .text,
-                ).contain("from the line in that item is: ＿.");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("pc")].stateValues
-                        .text,
-                ).contain("from that point is ＿.");
-            } else {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("pt")].stateValues
-                        .text,
-                ).contain(
-                    `are: (${Pxs[tn - 1]}, ${Pys[tn - 1]}) and (${Qxs[tn - 1]}, ${Qys[tn - 1]}).`,
+            async function check_items(n, tn, pn, cn) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
 
-                if (pn === 1) {
+                if (!(n >= 1 && tn <= n)) {
+                    // the index names nothing, so each reference is a blank (D37)
                     expect(
-                        stateVariables[await resolvePathToNodeIdx("pp")]
+                        stateVariables[await resolvePathToNodeIdx("pt")]
                             .stateValues.text,
-                    ).contain(
-                        `from the line in that item is: (${Pxs[tn - 1]}, ${Pys[tn - 1]}).`,
-                    );
-
-                    // XXX: restore these assertions
-                    // if (cn === 1) {
-                    //     expect(
-                    //         stateVariables[await resolvePathToNodeIdx("pc")]
-                    //             .stateValues.text,
-                    //     ).contain(`from that point is ${Pxs[tn - 1]}.`);
-                    // } else if (cn === 2) {
-                    //     expect(
-                    //         stateVariables[await resolvePathToNodeIdx("pc")]
-                    //             .stateValues.text,
-                    //     ).contain(`from that point is ${Pys[tn - 1]}.`);
-                    // } else {
-                    //     expect(
-                    //         stateVariables[await resolvePathToNodeIdx("pc")]
-                    //             .stateValues.text,
-                    //     ).contain("from that point is ＿.");
-                    // }
-                } else if (pn === 2) {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("pp")]
-                            .stateValues.text,
-                    ).contain(
-                        `from the line in that item is: (${Qxs[tn - 1]}, ${Qys[tn - 1]}).`,
-                    );
-
-                    // XXX: restore these assertions
-                    // if (cn === 1) {
-                    //     expect(
-                    //         stateVariables[await resolvePathToNodeIdx("pc")]
-                    //             .stateValues.text,
-                    //     ).contain(`from that point is ${Qxs[tn - 1]}.`);
-                    // } else if (cn === 2) {
-                    //     expect(
-                    //         stateVariables[await resolvePathToNodeIdx("pc")]
-                    //             .stateValues.text,
-                    //     ).contain(`from that point is ${Qys[tn - 1]}.`);
-                    // } else {
-                    //     expect(
-                    //         stateVariables[await resolvePathToNodeIdx("pc")]
-                    //             .stateValues.text,
-                    //     ).contain("from that point is ＿.");
-                    // }
-                } else {
+                    ).contain("are: ＿ and ＿.");
                     expect(
                         stateVariables[await resolvePathToNodeIdx("pp")]
                             .stateValues.text,
@@ -5818,82 +5731,148 @@ describe("Extend and references tests @group2", async () => {
                         stateVariables[await resolvePathToNodeIdx("pc")]
                             .stateValues.text,
                     ).contain("from that point is ＿.");
+                } else {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("pt")]
+                            .stateValues.text,
+                    ).contain(
+                        `are: (${Pxs[tn - 1]}, ${Pys[tn - 1]}) and (${Qxs[tn - 1]}, ${Qys[tn - 1]}).`,
+                    );
+
+                    if (pn === 1) {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx("pp")]
+                                .stateValues.text,
+                        ).contain(
+                            `from the line in that item is: (${Pxs[tn - 1]}, ${Pys[tn - 1]}).`,
+                        );
+
+                        if (cn === 1) {
+                            expect(
+                                stateVariables[await resolvePathToNodeIdx("pc")]
+                                    .stateValues.text,
+                            ).contain(`from that point is ${Pxs[tn - 1]}.`);
+                        } else if (cn === 2) {
+                            expect(
+                                stateVariables[await resolvePathToNodeIdx("pc")]
+                                    .stateValues.text,
+                            ).contain(`from that point is ${Pys[tn - 1]}.`);
+                        } else {
+                            expect(
+                                stateVariables[await resolvePathToNodeIdx("pc")]
+                                    .stateValues.text,
+                            ).contain("from that point is ＿.");
+                        }
+                    } else if (pn === 2) {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx("pp")]
+                                .stateValues.text,
+                        ).contain(
+                            `from the line in that item is: (${Qxs[tn - 1]}, ${Qys[tn - 1]}).`,
+                        );
+
+                        if (cn === 1) {
+                            expect(
+                                stateVariables[await resolvePathToNodeIdx("pc")]
+                                    .stateValues.text,
+                            ).contain(`from that point is ${Qxs[tn - 1]}.`);
+                        } else if (cn === 2) {
+                            expect(
+                                stateVariables[await resolvePathToNodeIdx("pc")]
+                                    .stateValues.text,
+                            ).contain(`from that point is ${Qys[tn - 1]}.`);
+                        } else {
+                            expect(
+                                stateVariables[await resolvePathToNodeIdx("pc")]
+                                    .stateValues.text,
+                            ).contain("from that point is ＿.");
+                        }
+                    } else {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx("pp")]
+                                .stateValues.text,
+                        ).contain("from the line in that item is: ＿.");
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx("pc")]
+                                .stateValues.text,
+                        ).contain("from that point is ＿.");
+                    }
                 }
             }
-        }
 
-        await check_items(2, 1, 1, 1);
+            await check_items(2, 1, 1, 1);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("tn"),
-            core,
-        });
-        await check_items(2, 2, 1, 1);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("tn"),
+                core,
+            });
+            await check_items(2, 2, 1, 1);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("tn"),
-            core,
-        });
-        await check_items(2, 3, 1, 1);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("tn"),
+                core,
+            });
+            await check_items(2, 3, 1, 1);
 
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(4, 3, 1, 1);
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(4, 3, 1, 1);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("pn"),
-            core,
-        });
-        await check_items(4, 3, 3, 1);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("pn"),
+                core,
+            });
+            await check_items(4, 3, 3, 1);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("pn"),
-            core,
-        });
-        await check_items(4, 3, 2, 1);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("pn"),
+                core,
+            });
+            await check_items(4, 3, 2, 1);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("cn"),
-            core,
-        });
-        await check_items(4, 3, 2, 3);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("cn"),
+                core,
+            });
+            await check_items(4, 3, 2, 3);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("cn"),
-            core,
-        });
-        await check_items(4, 3, 2, 2);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("cn"),
+                core,
+            });
+            await check_items(4, 3, 2, 2);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(3, 3, 2, 2);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(3, 3, 2, 2);
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(1, 3, 2, 2);
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(1, 3, 2, 2);
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("tn"),
-            core,
-        });
-        await check_items(1, 1, 2, 2);
-    });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("tn"),
+                core,
+            });
+            await check_items(1, 1, 2, 2);
+        },
+    );
 
     it("dot notation from group, and an index into it naming nothing", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
