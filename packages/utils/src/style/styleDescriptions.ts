@@ -55,6 +55,7 @@ export type NounKey =
     | "vector-field"
     | "parabola"
     | "polyline"
+    | "discrete-graph"
     | "polygon"
     | "triangle"
     | "rectangle"
@@ -147,6 +148,8 @@ const NOUN_WORDS: Record<NounKey, (t: Translator) => string> = {
     "vector-field": (t) => t("noun.vector-field", undefined, "vector field"),
     parabola: (t) => t("noun.parabola", undefined, "parabola"),
     polyline: (t) => t("noun.polyline", undefined, "polyline"),
+    "discrete-graph": (t) =>
+        t("noun.discrete-graph", undefined, "discrete graph"),
     polygon: (t) => t("noun.polygon", undefined, "polygon"),
     triangle: (t) => t("noun.triangle", undefined, "triangle"),
     rectangle: (t) => t("noun.rectangle", undefined, "rectangle"),

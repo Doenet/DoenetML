@@ -3581,3 +3581,10 @@ reference-index-into-branches = `{ $reference }` can't be used: an index after {
 # answers count individually, so its own weight has no effect. DoenetML names
 # (`weight`, `aggregateScores`, `<problem>`) stay in English.
 weight-ignored-without-aggregate-scores = This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.
+
+## `<discreteGraph>`
+
+# $edgeNumber counts the edges in `edges` from 1. $numVertices is how many
+# vertices the graph has.
+discrete-graph-invalid-edge =
+    Edge { $edgeNumber } of this `<discreteGraph>` is left out. An edge must join two different vertices, each given by its number (1 to { $numVertices }) or its label.
