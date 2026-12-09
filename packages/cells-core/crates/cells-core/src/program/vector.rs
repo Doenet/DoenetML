@@ -2102,6 +2102,29 @@ impl VecOp {
         }
     }
 
+    /// The input positions output `k` reads, as a mask: bit `i` for input
+    /// `i`; every input for an operator that says no more. The refuse
+    /// analysis (`program/refuse.rs`) counts paths through it by output,
+    /// so a request on outputs that do not read an input reaches that
+    /// input along no path (a vector's tail does not read its
+    /// displacement, ADR 0107).
+    pub fn output_reads(&self, k: usize) -> u64 {
+        match *self {
+            VecOp::Pair { by, dim } => {
+                let d = dim as usize;
+                let (j, b) = (k % d, k >= d);
+                let (p, q) = (1u64 << j, 1u64 << (d + j));
+                match (by, b) {
+                    (PairBy::Offset | PairBy::Mirror | PairBy::Points, false) => p,
+                    (PairBy::Back, true) => p,
+                    (PairBy::Points, true) => q,
+                    _ => p | q,
+                }
+            }
+            _ => u64::MAX,
+        }
+    }
+
     /// A range holding every value its first output can take from inputs
     /// in `inputs` (ADR 0037, `program/range.rs`): ⊤ for an operator with
     /// no rule. `First` is a position or 0; `Choose` the branch its one

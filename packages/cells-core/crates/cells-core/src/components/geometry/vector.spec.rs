@@ -105,4 +105,20 @@ spec! {
         request { "v.tail" = (0, 0), "v.head" = (1, 1) }
         expect { "d.tail" = (-4, -5), "d.head" = (-3, -4) }
     }
+
+    case "an input bound to each part of a vector given by a default" {
+        // A tail does not read the displacement (`Pair`'s outputs, ADR
+        // 0107): the tuple of the tail's two coordinates reaches it along
+        // no path, and a request on the input lands.
+        doenet r#"<vector name="v"/><vector name="v2" extend="$v"/>
+                  <mathInput name="h" bindValueTo="$v.head"/>
+                  <mathInput name="t" bindValueTo="$v.tail"/>
+                  <mathInput name="d" bindValueTo="$v.displacement"/>"#;
+        request { "h.expr" = "(6,9)" }
+        expect { "v.head" = (6, 9), "v.displacement" = (6, 9), "v2.head" = (6, 9) }
+        request { "t.expr" = "(-3,7)" }
+        expect { "v.tail" = (-3, 7), "v.head" = (3, 16), "v.displacement" = (6, 9) }
+        request { "d.expr" = "(-4,1)" }
+        expect { "v.tail" = (-3, 7), "v.head" = (-7, 8) }
+    }
 }
