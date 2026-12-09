@@ -1,9 +1,6 @@
 import { Plugin, defineConfig } from "vite";
 import dts from "vite-plugin-dts";
-import {
-    cellsWasmNotInlinedPlugin,
-    suppressLogPlugin,
-} from "../../scripts/vite-plugins";
+import { suppressLogPlugin } from "../../scripts/vite-plugins";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { version as standaloneVersion } from "../standalone/package.json";
 
@@ -32,7 +29,6 @@ export default defineConfig({
     plugins: [
         dts(),
         suppressLogPlugin(),
-        cellsWasmNotInlinedPlugin(),
         viteStaticCopy({
             targets: [
                 {

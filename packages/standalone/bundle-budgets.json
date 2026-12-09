@@ -47,10 +47,10 @@
         },
         "dist/doenetml-worker/index.js": {
             "maxBytes": 9300000,
-            "observedBytes": 8983005,
+            "observedBytes": 8893115,
             "note": "Carries one inlined math core. The Rust *document* core is not inlined here: it is served as the sibling lib_doenetml_worker_bg.wasm, which the worker fetches at run time.",
             "maxBrotliBytes": 1797000,
-            "observedBrotliBytes": 1672397
+            "observedBrotliBytes": 1654623
         }
     }
 }
