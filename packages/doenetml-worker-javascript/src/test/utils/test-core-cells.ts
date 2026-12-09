@@ -3235,12 +3235,22 @@ for (const type of CHECK_WORK_TAGS) {
 
 // Geometry found by the sweep 7 triage (ADR 0107). An angle's arc
 // radius is math as given, and whether a right angle shows as a square
-// a boolean.
+// a boolean; a polygon's, a triangle's and a polyline's reflection the
+// bridge carries out, gated by a boolean.
 STATE.angle = {
     ...STATE.angle,
     radius: measure("radiusExpr", "radius"),
     emphasizeRightAngle: (g) => g("emphasizeRightAngle") === 1,
 };
+BRIDGE_ACTIONS.polygon.push("reflectPolygon");
+BRIDGE_ACTIONS.triangle.push("reflectPolygon");
+BRIDGE_ACTIONS.polyline.push("reflectPolyline");
+for (const type of ["polygon", "triangle", "polyline"]) {
+    STATE[type] = {
+        ...STATE[type],
+        allowReflection: (g) => g("allowReflection") === 1,
+    };
+}
 
 function stripPositions(o: any): any {
     if (Array.isArray(o)) return o.map(stripPositions);
