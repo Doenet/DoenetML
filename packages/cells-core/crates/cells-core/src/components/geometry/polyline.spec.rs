@@ -66,6 +66,25 @@ spec! {
         diagnostics["cells-no-default-prop"]
     }
 
+    case "vertices of vector arithmetic; a whole drag one shift cannot make is dropped" {
+        // `$P` and `3$P` move by different shifts when `P` moves: a
+        // request on the center is dropped (ADR 0006), where the later
+        // write to `P` would land it elsewhere.
+        doenet r#"<graph>
+                    <point name="P">(2,1)</point>
+                    <polyline vertices="$P 3$P ( 1 , 2 )" name="p" />
+                  </graph>"#;
+        expect { "p.vertices" = [2, 1, 6, 3, 1, 2], "p.center" = (3, 2) }
+        request { "p.cx" = -3.7 }
+        dropped(1)
+        request { "p.center" = (100, -2) }
+        dropped(1)
+        expect { "p.vertices" = [2, 1, 6, 3, 1, 2] }
+        // A vertex drag writes the point.
+        request { "p.vertex2" = (3, 6) }
+        expect { "P.coords" = (1, 2), "p.vertices" = [1, 2, 3, 6, 1, 2] }
+    }
+
     case "a whole drag moves every vertex" {
         doenet r#"<graph><polyline name="p" vertices="(0,0) (2,0) (2,2)"/></graph>"#;
         request { "p.vertex1" = (1, 1), "p.vertex2" = (3, 1), "p.vertex3" = (3, 3) }
