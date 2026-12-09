@@ -16,12 +16,11 @@ The suite answers, in order of weight:
 - **Does a core feel fast enough in a real page?** The budgets: each core
   in the browser with its own viewer, against the product budgets below.
 - **Where does the time go?** In the core, the sub-measurements under
-  each headline number (raw tick, floor, p90, parse, heap, wasm). From
-  DoenetML text to the first render in a page, the trace layer: every
-  step the cells viewer and its core take, in order, with what the
-  browser does underneath (below). From navigation to a readable and a
-  usable document on a phone's CPU, network and screen, the load layer
-  (below).
+  each headline number (raw tick, floor, p90, parse, heap, wasm), and in
+  the browser the cells core's split of each tick (`breakdown`). Runs
+  before December 2026 also answered it from text to first render (the
+  trace layer) and on a phone (the load layer), in the cells viewer,
+  since removed (below).
 
 Two questions belong elsewhere. Whether a change made one core slower is
 `scripts/perf-diff.sh` (base against working tree, one core, nothing
@@ -188,8 +187,8 @@ values, unsupported with the adapter's reason, or the stage that timed
 out.
 
 **Budgets**: the browser layer (`browser/perf.spec.ts`): each core in a
-real page with its own viewer (the standalone viewer for JS, the prototype
-viewer for Rust, the cells viewer), on the same shapes, sizes and
+real page (the standalone viewer for JS, the prototype viewer for Rust and
+for the cells core), on the same shapes, sizes and
 timeouts. A drag is 60 real pointer moves; its latency is the time from a
 move to the first frame that shows the point moved, and its frame rate how
 many frames the page drew from the first move to the last. A shape whose
@@ -202,9 +201,12 @@ comparable. The browser layer is optional in a run; the manifest
 says whether it ran. The bundle's size (`src/bundle.mjs`) is reported
 there too.
 
-**Trace**: the trace layer, below.
+**Trace**: the trace layer, below, for the runs that have one.
 
 ## The trace layer
+
+_Removed with `packages/cells-viewer` in December 2026, which it drove; kept
+here for the runs that have one._
 
 The other layers each give one number for a load. The trace layer
 (`browser/trace.spec.ts`) explains that number: what the cells viewer does
@@ -271,6 +273,9 @@ median, and a step that runs more than once in a load (a board per graph,
 a build pass) is matched by its occurrence.
 
 ## The load layer
+
+_Removed with `packages/cells-viewer` in December 2026, which it drove; kept
+here for the runs that have one._
 
 The trace layer explains a load on this machine with its CPU slowed by a
 factor and the network not slowed at all. A student opens a document on
@@ -348,16 +353,16 @@ script runs, what the browser reports about painting: first contentful
 paint, the largest-contentful-paint candidates, layout shifts not caused
 by input, and long tasks. With them each visit records:
 
-- *first paint*: first contentful paint;
-- *readable*: when the document can be read. For the client-rendered
+- _first paint_: first contentful paint;
+- _readable_: when the document can be read. For the client-rendered
   pages, whose first paint is the page's toolbar, the end of the `render`
   step: React has committed the document and the boards have drawn;
-- *usable*: when the document responds to input, the end of the
+- _usable_: when the document responds to input, the end of the
   `interactive` step where a page records one, else of `render`;
-- *largest paint*: the last largest-contentful-paint candidate;
-- *blocking*: total blocking time from readable to usable, each long
+- _largest paint_: the last largest-contentful-paint candidate;
+- _blocking_: total blocking time from readable to usable, each long
   task's time beyond 50 ms within that span;
-- *layout shift*: the sum of the shifts until usable;
+- _layout shift_: the sum of the shifts until usable;
 - the page's top-level `cells:` steps, and every file fetched (the page
   itself included) with its bytes on the wire and when its last byte
   arrived.

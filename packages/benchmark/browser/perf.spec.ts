@@ -9,11 +9,12 @@
 // the dragged point on screen, which is not timed, has 120 s. This layer
 // answers the budgets (METHOD.md), not the comparison between cores.
 //
-//   BENCH_MACHINE=<id> BENCH_CORES=javascript,rust,cells,cells-prototype BENCH_FIXTURES=depth npm run browser
+//   BENCH_MACHINE=<id> BENCH_CORES=javascript,rust,cells-prototype BENCH_FIXTURES=depth npm run browser
 //
-// `cells` is the cells core in its own viewer (packages/cells-viewer);
 // `cells-prototype` is the cells core behind the prototype's renderers,
-// through its bridge in the worker (ADR 0020 in packages/cells-core).
+// through its bridge in its own worker (ADR 0020 in packages/cells-core).
+// Runs before December 2026 also have `cells`, the cells core in its own
+// viewer, since removed.
 import { test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -22,7 +23,7 @@ import { fixtureText, listFixtures, packageRoot } from "../src/fixtures.mjs";
 import { appendRecord, openRun } from "../src/results.mjs";
 import { quantile } from "../src/stats.mjs";
 
-const CORES = listEnv("BENCH_CORES", "javascript,cells");
+const CORES = listEnv("BENCH_CORES", "javascript,cells-prototype");
 const only = process.env.BENCH_FIXTURES ? listEnv("BENCH_FIXTURES", "") : null;
 const FIXTURES = listFixtures().filter(
     (m: any) => !only || only.includes(m.name) || only.includes(m.shape),
@@ -42,14 +43,12 @@ const PAGE: Record<string, string> = {
     javascript: "http://localhost:4174/js.html",
     rust: "http://localhost:4175/rust/",
     "cells-prototype": "http://localhost:4175/rust/?core=cells",
-    cells: "http://localhost:4173/?blank=1",
 };
 /** Each core's adapter; the prototype's page has one for both its cores. */
 const adapters: Record<string, string> = Object.fromEntries(
     [
         ["rust", "rust"],
         ["cells-prototype", "rust"],
-        ["cells", "cells"],
     ].map(([core, adapter]) => [
         core,
         readFileSync(
@@ -59,8 +58,8 @@ const adapters: Record<string, string> = Object.fromEntries(
     ]),
 );
 /** The cores whose adapters split each tick (`breakdown`): the cells core
- * in its viewer and behind the prototype's renderers (ADR 0020). */
-const BREAKDOWN = new Set(["cells", "cells-prototype"]);
+ * behind the prototype's renderers (ADR 0020). */
+const BREAKDOWN = new Set(["cells-prototype"]);
 const BREAKDOWN_PARTS = [
     "core",
     "bridge",
@@ -332,16 +331,6 @@ for (const m of FIXTURES) {
                             per_s: (d.watch.frames / d.span_ms) * 1000,
                             latency: quantiles(d.watch.latencies),
                         };
-                    if (core === "cells") {
-                        const samples: any[] = await page.evaluate(() =>
-                            (window as any).__bench.samples(),
-                        );
-                        record.drag.cells = {
-                            core: quantiles(samples.map((s) => s.core)),
-                            commit: quantiles(samples.map((s) => s.commit)),
-                            paint: quantiles(samples.map((s) => s.paint)),
-                        };
-                    }
                 } else {
                     const r = await deadline(
                         actRounds(page, m.steps, ROUNDS),

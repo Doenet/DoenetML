@@ -2,9 +2,6 @@
  * The cells core's component table and cells, read the way the bridge needs
  * them: as typed-array views over the core's wasm memory (ADR 0001), re-viewed
  * whenever memory grows or a rebuild replaces the arrays.
- *
- * The same columns `packages/cells-viewer/src/components.ts` reads; that viewer
- * is a separate renderer of the same core, kept for comparison (ADR 0020).
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 

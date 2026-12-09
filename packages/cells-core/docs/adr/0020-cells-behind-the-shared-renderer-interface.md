@@ -1,9 +1,23 @@
 # Cells behind the shared renderer interface
 
 Status: proposed 2026-10-28. Steps 1, 3, 4 and 5 are done; step 2 was
-reverted (see Revised). Whether the viewer is retired is still open.
+reverted (see Revised). The viewer was retired in December 2026 (see
+Revised).
 
 ## Revised
+
+The viewer (`packages/cells-viewer`) was retired in December 2026: the
+prototype's renderers are the cells core's only ones. Before it was
+removed, what it did that the prototype path did not was listed; the box
+of an error no `_error` component shows (DIAG-8) was the one gap in what
+a document shows, and the bridge now sends those boxes. Still only in the
+viewer when it went, and not carried over: Doenet's graph styling (style
+numbers, `layer`, legend swatch colours), a marker for a point off the
+board, keeping a dragged point inside the board, blurring a focused input
+when a drag starts, marking an unparsable mathInput, a scrolling
+spreadsheet `height`, and its load trace, per-frame tick timings and
+evaluator switch, with the benchmark's trace, load and interaction layers
+that drove them.
 
 Before the merge into main (December 2026), the cells core left
 `CoreWorker`: it runs only in `cells-worker.js`, so the worker that hosts

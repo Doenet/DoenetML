@@ -37,7 +37,7 @@ fn cells(doc: &Document, name: &str, prop: &str) -> Vec<CellIdx> {
         .unwrap_or_else(|| panic!("no {name}.{prop}"))
 }
 
-/// What the viewer's renderers request: each one's cells are interactive.
+/// What the renderers request: each one's cells are interactive.
 #[test]
 fn what_a_renderer_requests_is_interactive() {
     let doc = load(DOC).unwrap();

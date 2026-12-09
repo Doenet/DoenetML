@@ -2,9 +2,7 @@
 
 The performance suite: how the JS core, the Rust core and the cells core
 compare on tick, load and memory, what each can run, and whether each
-meets the product budgets in a real page, where the cells viewer's load
-spends its time, step by step (the trace layer), and how long a student
-waits for a document on a phone (the load layer). `METHOD.md` says what is
+meets the product budgets in a real page. `METHOD.md` says what is
 measured and why; this file says how to run it. The results are in
 `results/README.md`, one directory per run.
 
@@ -13,10 +11,10 @@ measured and why; this file says how to run it. The results are in
 - `src/`: the layers that run in Node (`run.mjs` with `measure-one.ts`,
   the comparison; `bundle.mjs`, the bundle sizes) and what every layer
   shares: the corpus (`fixtures.mjs`, `generate.mjs`), the runs
-  (`results.mjs`), the load layer's devices, the trace layer's glossary
-  (`steps.mjs`) and its reader of Chrome traces.
+  (`results.mjs`), and what the pages of past runs' trace and load layers
+  read (the devices, the steps' glossary and the reader of Chrome traces).
 - `browser/`: the layers that run in a browser, as Playwright specs
-  (`perf`, `trace`, `load`, `interaction`), the pages and adapters each
+  (`perf`), the pages and adapters each
   core is driven through, and the server that serves them (`serve.mjs`).
 - `scripts/`: what a person runs besides a layer: the pages
   (`render.mjs`, with a module per page that has one of its own), the
@@ -90,9 +88,9 @@ shapes' manifests are made by `src/generate.mjs`.
 ## The browser layer
 
 ```bash
-npm run build -w packages/standalone -w packages/cells-viewer -w packages/doenetml-prototype
+npm run build -w packages/standalone -w packages/doenetml-prototype
 npm run build:rust-viewer
-BENCH_MACHINE=<id> BENCH_CORES=javascript,rust,cells BENCH_FIXTURES=depth,homework npm run browser
+BENCH_MACHINE=<id> BENCH_CORES=javascript,rust,cells-prototype BENCH_FIXTURES=depth,homework npm run browser
 BENCH_MACHINE=<id> npm run bundle
 npm run render
 ```
@@ -101,20 +99,19 @@ npm run render
 headless Chromium, into the same day's run for the machine and commit
 (`browser.json`): the JS core through the standalone bundle on
 `browser/js.html`; the Rust core through the prototype viewer on
-`browser/rust-viewer/`, with `browser/rust-adapter.js`; the cells core
-through its viewer with `browser/cells-adapter.js`, and, as the core
-`cells-prototype`, through the same prototype viewer as the Rust core
+`browser/rust-viewer/`, with `browser/rust-adapter.js`; and the cells
+core, as the core `cells-prototype`, through the same prototype viewer
 (`rust-viewer/?core=cells`, ADR 0020 in `packages/cells-core`). All of them
 implement one `window.__bench` protocol (`load`, `locate`, `position`,
 `act`), served by `browser/serve.mjs`.
 
-| Field            | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `load_ms`        | DoenetML text to first render: for the cells viewer its own `firstRender`; for the JS core from the render call to the first frame after the core is initialized and the fixture's target is in the DOM; for the Rust core to the first frame after its first flat DAST is in the viewer's store and the target is in the DOM.                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `drag`           | 60 real pointer moves paced at 16 ms. `latency` is, for each frame in which the dragged point moved on screen, the time since the oldest pointer move it answers. `frames / moves` says how many moves got a frame. `fps` is the frames the page drew from the first move to the last, with the gaps between them (`frame_gap`). A shape whose drag moves other points (`follow`) names one to `watch`: its frames, how many a second, and its latency, measured the same way. For the cells core, `cells` adds the viewer's own per-tick core, commit and paint times. The prototype viewer lets JSXGraph move a dragged point before the core answers, so for the Rust core the point's position is the one the core last returned. |
-| `steps`          | An action that is not a drag goes through the core (`act`), timed to the next animation frame (`frame`) and to a task after it (`paint`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `breakdown`      | The cells core only (`cells`, `cells-prototype`): each tick of the drag or the steps split into `core`, `bridge`, `hop` (the worker round trip beyond the core and bridge, waiting behind earlier ticks included), `react` (to React's commit) and `redraw` (the boards), and their `total`, as quantiles. In the viewer the bridge and the hop are nil.                                                                                                                                                                                                                                                                                                                                                                              |
-| `load_breakdown` | `cells-prototype` only: the worker's share of the load, split into `encode`, `core` and `bridge`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Field            | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load_ms`        | DoenetML text to first render: for the JS core from the render call to the first frame after the core is initialized and the fixture's target is in the DOM; for the Rust core to the first frame after its first flat DAST is in the viewer's store and the target is in the DOM.                                                                                                                                                                                                                                                                                                                                                           |
+| `drag`           | 60 real pointer moves paced at 16 ms. `latency` is, for each frame in which the dragged point moved on screen, the time since the oldest pointer move it answers. `frames / moves` says how many moves got a frame. `fps` is the frames the page drew from the first move to the last, with the gaps between them (`frame_gap`). A shape whose drag moves other points (`follow`) names one to `watch`: its frames, how many a second, and its latency, measured the same way. The prototype viewer lets JSXGraph move a dragged point before the core answers, so for the Rust core the point's position is the one the core last returned. |
+| `steps`          | An action that is not a drag goes through the core (`act`), timed to the next animation frame (`frame`) and to a task after it (`paint`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `breakdown`      | The cells core only (`cells-prototype`): each tick of the drag or the steps split into `core`, `bridge`, `hop` (the worker round trip beyond the core and bridge, waiting behind earlier ticks included), `react` (to React's commit) and `redraw` (the boards), and their `total`, as quantiles.                                                                                                                                                                                                                                                                                                                                            |
+| `load_breakdown` | `cells-prototype` only: the worker's share of the load, split into `encode`, `core` and `bridge`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 If this machine's Playwright is newer than its installed browsers, set
 `BENCH_CHROMIUM` to an installed executable.
@@ -122,81 +119,21 @@ If this machine's Playwright is newer than its installed browsers, set
 `src/bundle.mjs` measures everything a page fetches to render a document,
 raw and brotli (quality 11), into the run's `bundle.json`: the JS core's
 eager set, the whole standalone dist for context, the Rust wasm alone, the
-Rust core's page, and the cells viewer build. A set whose dist is not
+Rust core's page, and the cells core's on the same page. A set whose dist is not
 built is skipped.
 
 Memory per viewer on a page is `packages/memory-benchmark`
 (`--core cells` or `--core rust` for the scenarios with an equivalent).
 
-## The trace layer
+## Past layers
 
-```bash
-npm run build -w packages/cells-viewer
-BENCH_MACHINE=<id> npm run trace
-npm run render
-```
-
-`browser/trace.spec.ts` loads `homework` in the cells viewer, by
-navigation, in every scenario `METHOD.md` describes (visits cold, warm,
-hot and edit; the editor page and the viewer alone; CPU ×1 and ×4; the
-document at several sizes), and records every step of the load with its
-timing and work, and the main thread's work by kind from a Chrome trace,
-into the run's `trace.json`. `npm run render` makes `trace.md`: the
-waterfall of each visit (`trace-*.svg`), the steps' times side by side
-across visits, pages, CPU rates and sizes, and the glossary of what every
-step does and where its code is.
-
-| Variable            | Default         | Meaning                                                    |
-| ------------------- | --------------- | ---------------------------------------------------------- |
-| `BENCH_TRACE_RUNS`  | `5`             | untraced runs per scenario; one traced run is made besides |
-| `BENCH_TRACE_CPU`   | `1,4`           | CPU throttling rates                                       |
-| `BENCH_TRACE_SIZES` | `1,4,16`        | the sizes of `homework-x<n>` on the editor page            |
-| `BENCH_TRACE_PAGES` | `editor,viewer` | the pages                                                  |
-
-The traced runs' full Chrome traces are in `results/traces/<run>/`
-(ignored by git); open one in Chrome's DevTools (Performance, Load
-profile) to see every task. The same `cells:` steps show in the
-Performance panel when recording the dev page by hand.
-
-## The load layer
-
-```bash
-npm run build -w packages/cells-viewer
-BENCH_MACHINE=<id> npm run load
-npm run render
-```
-
-`browser/load.spec.ts` loads `homework` in the cells viewer's build on each
-device of `src/devices.mjs` (a CPU class, a network and a screen), cold
-and warm, served compressed as a deployed host serves it (port 4177 of
-`browser/serve.mjs`), into the run's `load.json`. It first times a fixed
-workload on this machine to turn each CPU class into a throttling factor
-(`METHOD.md`). `npm run render` makes `load.md`: the devices as
-calibrated, the budget, first paint, readable, usable, largest paint,
-blocking time, layout shift and bytes per scenario, the page's steps, and
-every file with its bytes on the wire and when it arrived.
-
-| Variable              | Default                        | Meaning                                                                     |
-| --------------------- | ------------------------------ | --------------------------------------------------------------------------- |
-| `BENCH_LOAD_RUNS`     | `5`                            | runs per scenario, each in a new browser profile                            |
-| `BENCH_LOAD_DEVICES`  | `desktop,mid-phone,slow-phone` | the devices                                                                 |
-| `BENCH_LOAD_NETWORKS` | each device's own              | networks to load every device over (`none`, `4g`, `slow-4g`, `3g`), instead |
-| `BENCH_LOAD_PAGES`    | `viewer`                       | the pages: `viewer` (`?editor=0`) and `editor`                              |
-
-Load on a network of `none` to read a device's CPU alone, as in
-`BENCH_LOAD_NETWORKS=none,slow-4g`.
-
-## The interaction layer
-
-```bash
-npm run build -w packages/cells-viewer
-npm run interaction
-```
-
-`browser/interaction.spec.ts` drives the cells viewer's build with real
-pointer and keyboard events and checks the outcome in the core: a point
-dragged on a graph moves, with nothing focused and with a `<mathInput>`
-focused. Nothing is timed or recorded; a failure is a bug in the viewer.
+Runs before December 2026 also have a trace layer (`trace.json`: each step
+of the cells viewer's load, from Chrome traces), a load layer
+(`load.json`: the viewer's load on emulated devices), the browser layer's
+core `cells` (the cells core in its own viewer), and an interaction
+check. They drove `packages/cells-viewer`, which was removed when the
+cells core moved behind the prototype's renderers; `npm run render` still
+makes those runs' `trace.md` and `load.md`.
 
 ## Regressions
 

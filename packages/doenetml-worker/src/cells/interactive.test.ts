@@ -1,11 +1,10 @@
 /**
  * Every request the bridge sends is on a cell the core marks interactive
  * (ADR 0017, 0018), and every cell it reads is an output (ADR 0019). The
- * cells viewer checks its own renderers this way in jsdom
- * (`packages/cells-viewer/src/interactive.test.tsx`); here the renderer is the
- * prototype's, which reaches the core only through the bridge, so the check is
- * the bridge's: every renderer action it knows is carried out on every element
- * that takes it, in the viewer's test document and every golden document.
+ * renderer is the prototype's, which reaches the core only through the
+ * bridge, so the check is the bridge's: every renderer action it knows is
+ * carried out on every element that takes it, in the interactive document
+ * below and every golden document.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -152,7 +151,8 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     ),
 };
 
-/** The viewer's interactive document (`interactive.test.tsx`). */
+/** A document with an element of every interactive kind (the removed cells
+ * viewer's `interactive.test.tsx` document). */
 const DOC = `
 <graph name="g">
   <point name="p">(1,2)</point>
@@ -428,7 +428,7 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
         );
     });
 
-    it("in the viewer's interactive document", async () => {
+    it("in the interactive document", async () => {
         const { requested, read, refused } = await exercise(DOC);
         expect(refused).toEqual([]);
         expect([...requested]).toEqual(

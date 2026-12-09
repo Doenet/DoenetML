@@ -1,8 +1,9 @@
 // Bundle size per core: everything a page fetches to render a document,
 // raw and brotli (quality 11, what a CDN serves precompressed). Reads the
 // built dists; build them first:
-//   npm run build -w packages/standalone -w packages/cells-viewer
-//   npm run build:rust-viewer      (the Rust core's page, after building
+//   npm run build -w packages/standalone
+//   npm run build:rust-viewer      (the prototype's page for the Rust and
+//                                   cells cores, after building
 //                                   packages/doenetml-prototype)
 //   BENCH_MACHINE=<id> node src/bundle.mjs   (the run's bundle.json)
 // A set whose dist is not built is skipped with a warning.
@@ -13,7 +14,6 @@ import { packageRoot, repoRoot } from "./fixtures.mjs";
 import { appendRecord, openRun } from "./results.mjs";
 
 const standalone = resolve(repoRoot, "packages/standalone/dist");
-const cellsViewer = resolve(repoRoot, "packages/cells-viewer/dist");
 const rustViewer = resolve(packageRoot, "browser/rust-viewer/dist");
 const coreWorker = resolve(repoRoot, "packages/doenetml-worker/dist");
 
@@ -75,14 +75,12 @@ const SETS = {
             ...files(coreWorker, ["index.js", "lib_doenetml_worker_bg.wasm"]),
         ],
     ],
-    "cells (viewer build)": () => [
-        [cellsViewer],
-        files(cellsViewer, [
-            "index.html",
-            "assets/*.js",
-            "assets/*.wasm",
-            "assets/*.css",
-        ]),
+    "cells (prototype viewer page)": () => [
+        [rustViewer, coreWorker],
+        [
+            ...files(rustViewer, ["index.html", "assets/*.js", "assets/*.css"]),
+            ...files(coreWorker, ["cells-worker.js", "cells_wasm_bg.wasm"]),
+        ],
     ],
 };
 const cache = new Map();

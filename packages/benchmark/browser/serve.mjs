@@ -1,28 +1,20 @@
-// Static servers for the browser harness: the cells viewer build on one
-// port (its index.html uses absolute asset paths), the JS core's page with
-// the standalone build on another, and the Rust core's page (rust-viewer/,
-// with the core worker it loads from /doenetml-worker/) on a third. The
-// cells viewer is served twice: on CELLS_PORT with nothing cached, and on
-// CELLS_CACHED_PORT as a host would serve a build, its hashed assets
-// cached for good and its page revalidated, which is what lets a repeat
-// visit reuse the browser's caches (the trace layer's warm and hot visits).
-// Both serve the benchmark's documents as text under /fixtures/. The load
-// layer's port, CELLS_COMPRESSED_PORT, serves the same as deployed and
-// compressed too, brotli or gzip as the browser accepts, as a host or CDN
-// would: under a throttled network the bytes on the wire are what cost.
+// Static servers for the browser harness: the JS core's page with the
+// standalone build on one port, and the prototype's page for the Rust and
+// cells cores (rust-viewer/, with the core workers it loads from
+// /doenetml-worker/) on another. `serve` can also serve a build as a host
+// would (`DEPLOYED`: hashed assets cached for good, the page revalidated)
+// and compressed, which the cells viewer's trace and load layers used
+// before it was removed.
 // Started by Playwright (see playwright.config.ts) or by hand:
 // `node browser/serve.mjs`.
 import { createServer } from "node:http";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
-import { fixturesDir, generatedDir, repoRoot } from "../src/fixtures.mjs";
+import { repoRoot } from "../src/fixtures.mjs";
 
-export const CELLS_PORT = 4173;
 export const JS_PORT = 4174;
 export const RUST_PORT = 4175;
-export const CELLS_CACHED_PORT = 4176;
-export const CELLS_COMPRESSED_PORT = 4177;
 const TYPES = {
     ".html": "text/html",
     ".js": "text/javascript",
@@ -133,14 +125,6 @@ function serve(port, roots, cache = NO_STORE, compress = false) {
 }
 
 const here = resolve(new URL(".", import.meta.url).pathname);
-const cellsRoots = [
-    ["/fixtures/generated/", generatedDir],
-    ["/fixtures/", fixturesDir],
-    ["/", resolve(repoRoot, "packages/cells-viewer/dist")],
-];
-serve(CELLS_PORT, cellsRoots);
-serve(CELLS_CACHED_PORT, cellsRoots, DEPLOYED);
-serve(CELLS_COMPRESSED_PORT, cellsRoots, DEPLOYED, true);
 serve(JS_PORT, [
     ["/standalone/", resolve(repoRoot, "packages/standalone/dist")],
     ["/", here],
@@ -150,5 +134,5 @@ serve(RUST_PORT, [
     ["/rust/", resolve(here, "rust-viewer/dist")],
 ]);
 console.log(
-    `cells viewer on :${CELLS_PORT} (cached as deployed on :${CELLS_CACHED_PORT}, and compressed too on :${CELLS_COMPRESSED_PORT}), JS core page on :${JS_PORT}, Rust core page on :${RUST_PORT}`,
+    `JS core page on :${JS_PORT}, Rust and cells core page on :${RUST_PORT}`,
 );

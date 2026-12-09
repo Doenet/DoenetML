@@ -7,9 +7,10 @@
     <body>
         <script>
             // The cells core's counterpart of iframes.html: N same-origin
-            // iframes of the cells viewer's own page (served at /cells/),
-            // each given the document through the viewer's window hook.
-            // ?doc= selects the document from /doenetml-source.
+            // iframes of the prototype viewer's page on the cells core
+            // (/rust/?core=cells), each given the document through the
+            // page's window hook. ?doc= selects the document from
+            // /doenetml-source.
             const params = new URLSearchParams(location.search);
             const n = parseInt(params.get("n") ?? "1", 10);
             const doc = params.get("doc") ?? "default";
@@ -23,24 +24,18 @@
                     const iframe = document.createElement("iframe");
                     iframe.style =
                         "width: 600px; height: 400px; display: block;";
-                    iframe.src = "/cells/?blank=1";
+                    iframe.src = "/rust/?core=cells";
                     document.body.appendChild(iframe);
                     (async () => {
                         const w = iframe.contentWindow;
-                        while (!w.__cells) {
+                        while (!w.__rust) {
                             await new Promise((ok) => setTimeout(ok, 20));
                         }
-                        await w.__cells.loadSource(source);
-                        while (!w.__cells.ready) {
-                            const err = w.document.querySelector(".error");
-                            if (err) {
-                                window.__loadError = err.textContent.slice(
-                                    0,
-                                    300,
-                                );
-                                return;
-                            }
-                            await new Promise((ok) => setTimeout(ok, 20));
+                        try {
+                            await w.__rust.loadSource(source);
+                        } catch (e) {
+                            window.__loadError = String(e).slice(0, 300);
+                            return;
                         }
                         window.__initializedCount++;
                     })();

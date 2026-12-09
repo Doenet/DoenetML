@@ -223,9 +223,10 @@ requests, and whether the document was rebuilt.
 **Renderer** — The view layer as a whole: it draws the document from
 components' props and turns user actions into renderer actions. It is
 DoenetML's prototype renderer, shared with the other cores, and sees the
-document in their vocabulary, never cells, through the bridge. The viewer in
-`packages/cells-viewer` is a second renderer that reads cells and the
-component table directly (ADR 0001), kept to compare the two. The code that draws one
+document in their vocabulary, never cells, through the bridge. A second
+renderer that read cells and the component table directly (ADR 0001),
+`packages/cells-viewer`, was kept to compare the two and removed in
+December 2026 (ADR 0020). The code that draws one
 component type is a **component renderer**.
 _Avoid_: renderer for a single component type's view (say component renderer)
 

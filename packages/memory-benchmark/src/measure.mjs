@@ -38,10 +38,8 @@ import { chromium } from "playwright";
 const HERE = import.meta.dirname;
 const require = createRequire(import.meta.url);
 const STANDALONE_DIST = path.resolve(HERE, "../../standalone/dist");
-// The cells core's viewer build, for `--core cells` (packages/benchmark).
-const CELLS_VIEWER_DIST = path.resolve(HERE, "../../cells-viewer/dist");
-// The Rust core's page (the prototype viewer on the Rust core), for
-// `--core rust`; it loads the core worker from /doenetml-worker/.
+// The prototype viewer's page, for `--core rust` and `--core cells`; it
+// loads the core workers from /doenetml-worker/.
 const RUST_VIEWER_DIST = path.resolve(
     HERE,
     "../../benchmark/browser/rust-viewer/dist",
@@ -117,8 +115,8 @@ function parseArgs() {
         doenetML: DEFAULT_DOENETML,
         only: null,
         // Which core's viewer the scenarios embed: the JS core through the
-        // standalone bundle, the Rust core through the prototype viewer, or
-        // the cells core through its viewer build.
+        // standalone bundle, or the Rust or the cells core through the
+        // prototype viewer.
         core: "javascript",
     };
     for (let i = 0; i < args.length; i++) {
@@ -213,13 +211,6 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
         } else if (url.pathname.startsWith("/rust/")) {
             root = RUST_VIEWER_DIST;
             rel = url.pathname.slice("/rust/".length) || "index.html";
-        } else if (url.pathname.startsWith("/cells/")) {
-            // The cells viewer's page; its index.html loads /assets/*.
-            root = CELLS_VIEWER_DIST;
-            rel = url.pathname.slice("/cells/".length) || "index.html";
-        } else if (url.pathname.startsWith("/assets/")) {
-            root = path.join(CELLS_VIEWER_DIST, "assets");
-            rel = url.pathname.slice("/assets/".length);
         } else if (url.pathname === "/comlink.mjs") {
             root = path.dirname(COMLINK_ESM);
             rel = path.basename(COMLINK_ESM);
@@ -402,21 +393,11 @@ if (
     process.exit(1);
 }
 if (
-    opts.core === "cells" &&
-    !fs.existsSync(path.join(CELLS_VIEWER_DIST, "index.html"))
-) {
-    console.error(
-        `Built cells viewer not found at ${CELLS_VIEWER_DIST}.\n` +
-            "Run: npm run build -w packages/cells-viewer",
-    );
-    process.exit(1);
-}
-if (
-    opts.core === "rust" &&
+    (opts.core === "rust" || opts.core === "cells") &&
     !fs.existsSync(path.join(RUST_VIEWER_DIST, "index.html"))
 ) {
     console.error(
-        `Built Rust core page not found at ${RUST_VIEWER_DIST}.\n` +
+        `Built prototype viewer page not found at ${RUST_VIEWER_DIST}.\n` +
             "Run: npm run build:rust-viewer -w @doenet/benchmark",
     );
     process.exit(1);

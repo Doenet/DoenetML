@@ -4,8 +4,7 @@
  * renders on a server: loaded in Node through the cells bridge (ADR 0020 in
  * `packages/cells-core`), its flat DAST put in the viewer's store, and the
  * viewer rendered with `renderToString`. What a prerendered page shows before
- * its scripts arrive. The cells viewer's own version of this test is
- * `packages/cells-viewer/src/prerender/render-to-html.test.tsx`.
+ * its scripts arrive.
  *
  * In jsdom only so that JSXGraph, which the graph renderers import, can
  * load; `renderToString` runs no effect, so no board is made.
@@ -42,13 +41,13 @@ function doenetFiles(dir: string) {
 const VOCABULARY = resolve(__dirname, "cells-vocabulary.doenet");
 
 /** The cells core's golden documents, the benchmark's real documents, the
- * SIR model and the cells viewer's dev page: the documents the cells
- * viewer's prerender test renders; and the vocabulary. */
+ * SIR model, the document the cells viewer's dev page opened with (kept
+ * here when the viewer was removed), and the vocabulary. */
 const documents = [
     ...doenetFiles(resolve(packages, "cells-core/crates/cells-bench/golden")),
     ...doenetFiles(resolve(packages, "benchmark/fixtures")),
     resolve(packages, "cells-core/fixtures/sir.doenet"),
-    resolve(packages, "cells-viewer/dev/testCode.doenet"),
+    resolve(__dirname, "cells-test-code.doenet"),
     VOCABULARY,
 ].map((path) => [basename(path, ".doenet"), path] as const);
 

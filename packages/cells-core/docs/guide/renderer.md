@@ -88,11 +88,13 @@ a freshly loaded document. Only a core with the same
 ## Changing what a renderer reads
 
 The wasm binding is `crates/cells-wasm/src/lib.rs`; it exposes zero-copy
-views of the cells and the component table (ADR 0001). The React side is
-`packages/cells-viewer/src/`, and the core runs on the main thread. Graphs
-are JSXGraph boards (`renderers/jsxgraph/`, ADR 0010) whose elements read
-cells directly and redraw once per tick; Doenet's styling is copied into
-`jsxgraph/doenet.ts`. A renderer reads only outputs: a prop it starts
-reading is marked `rendered` in its type's block in the same change, or
-the core does not compute it, and the viewer's test, which checks every
-`CellStore.get` and `subscribe`, fails first (ADR 0019).
+views of the cells and the component table (ADR 0001). The renderers are
+the prototype's (`packages/doenetml-prototype/src/renderers/`), and they
+reach the core only through the bridge in
+`packages/doenetml-worker/src/cells/`, which runs in its own worker (ADR
+0020): a type's contract in `contracts.ts` says which props it reads and
+what element it sends, and `actions.ts` turns a renderer action into a
+request. A contract reads only outputs: a prop it starts reading is marked
+`rendered` in its type's block in the same change, or the core does not
+compute it, and the bridge's tests, which check every read and request
+(`CellsBridge.strict`), fail first (ADR 0019).

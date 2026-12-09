@@ -4,10 +4,12 @@
 // `core/new Core` (`cells_core::trace`), and those named in `CORE_STEPS`
 // appear under several parents (a build's stages run inside the compile's
 // check as well as in a later build pass), so they are explained by their
-// last segment. Names here must match the ones the viewer
-// (`packages/cells-viewer/src/trace.ts` and its callers) and the core
+// last segment. Names here are the ones the cells viewer
+// (`packages/cells-viewer/src/trace.ts` and its callers, removed in
+// December 2026) and the core
 // (`packages/cells-core/crates/cells-core/src/trace.rs` and its callers)
-// record; `npm run render` lists any step it finds without an entry.
+// recorded; `npm run render` lists any step it finds without an entry. The
+// viewer's paths are as they were, for the runs that have a trace layer.
 
 const V = "packages/cells-viewer";
 const C = "packages/cells-core/crates/cells-core/src";

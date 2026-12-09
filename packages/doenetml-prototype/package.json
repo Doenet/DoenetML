@@ -98,6 +98,7 @@
         "cypress-parallel": "^0.15.0",
         "cypress-plugin-tab": "^1.0.5",
         "cypress-wait-until": "^3.0.2",
+        "jsdom": "^30.1.2",
         "prettier": "^3.5.3",
         "rollup-plugin-polyfill-node": "^0.13.0",
         "vite": "^7.0.0"

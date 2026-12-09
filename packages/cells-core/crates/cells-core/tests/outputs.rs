@@ -22,7 +22,7 @@ fn is_output(doc: &Document, cell: CellIdx) -> bool {
     doc.output_cells().binary_search(&cell).is_ok()
 }
 
-/// What the viewer's renderers read: each one's cells are outputs.
+/// What the renderers read: each one's cells are outputs.
 #[test]
 fn what_a_renderer_reads_is_an_output() {
     let doc = load(
