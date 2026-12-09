@@ -462,4 +462,123 @@ describe("An index after a property @group4", async () => {
             expect(reloaded.diagnostics()).eqls([]);
         },
     );
+
+    it(
+        "an index after an alias of an array's entry selects the entries of that entry's value (D80, NAME-2, DIAG-1)",
+        { tags: [...principle("NAME-2", "DIAG-1", "DIAG-2"), "changed:D80"] },
+        async () => {
+            // `x` stands for `x1`, a choice input's `selectedValue` for
+            // `selectedValue1`. An index after either reads that entry's
+            // value by D27, never the array's other entries, by the
+            // maintainer's decision on #2844 (D80 supersedes #2518's record
+            // that `$P.x[2]` is `x2`). A scalar has no entries: `w0100`, an
+            // info where the reader can change the value (DIAG-2).
+            const doenetML = `
+    <point name="P">(3,4)</point>
+    <graph><point name="G">(3,4)</point></graph>
+    <pointList name="pl">(1,2) (5,6)</pointList>
+    <choiceInput name="ci" preselectChoice="1">
+      <choice><math>(7,8)</math></choice>
+      <choice><math>9</math></choice>
+    </choiceInput>
+    <choiceInput name="ct" preselectChoice="1"><choice>a</choice><choice>b</choice></choiceInput>
+    <mathInput name="i" prefill="2"/>
+    <p name="Px1">$P.x[1]</p>
+    <p name="Px2">$P.x[2]</p>
+    <p name="Px12">$P.x1[2]</p>
+    <p name="Py1">$P.y[1]</p>
+    <p name="Px11">$P.x[1][1]</p>
+    <p name="Pxi">$P.x[$i]</p>
+    <p name="Gx2">$G.x[2]</p>
+    <p name="plx2">$pl[2].x[2]</p>
+    <p name="ci1">$ci.selectedValue[1]</p>
+    <p name="ci2">$ci.selectedValue[2]</p>
+    <p name="ci3">$ci.selectedValue[3]</p>
+    <p name="ci12">$ci.selectedValue[1][2]</p>
+    <p name="ci2m"><math extend="$ci.selectedValue[2]"/></p>
+    <p name="ct1">$ct.selectedValue[1]</p>
+    `;
+            const {
+                core,
+                resolvePathToNodeIdx,
+                scoreState,
+                text,
+                diagnostics,
+            } = await load(doenetML);
+            const shown: [string, string][] = [
+                ["Px1", "＿"],
+                ["Px2", "＿"],
+                ["Px12", "＿"],
+                ["Py1", "＿"],
+                ["Px11", "＿"],
+                ["Pxi", "＿"],
+                ["Gx2", "＿"],
+                ["plx2", "＿"],
+                ["ci1", "7"],
+                ["ci2", "8"],
+                ["ci3", "＿"],
+                ["ci12", "＿"],
+                ["ci2m", "8"],
+                ["ct1", "＿"],
+            ];
+            for (const [name, shows] of shown) {
+                expect(await text(name), name).eq(shows);
+            }
+            const reported = [
+                "warning doenet-w0100 $P.x[1]",
+                "warning doenet-w0100 $P.x[2]",
+                "warning doenet-w0100 $P.x1[2]",
+                "warning doenet-w0100 $P.y[1]",
+                "warning doenet-w0100 $P.x[1][1]",
+                // the index comes from an input, so it can change (DIAG-2)
+                "info doenet-w0100 $P.x[$i]",
+                "info doenet-w0100 $G.x[2]",
+                "warning doenet-w0100 $pl[2].x[2]",
+                "info doenet-w0100 $ci.selectedValue[1][2]",
+                "warning doenet-w0100 $ct.selectedValue[1]",
+            ];
+            expect(diagnostics().sort()).eqls([...reported].sort());
+
+            // the second choice holds a scalar: its index names nothing
+            await updateSelectedIndices({
+                componentIdx: await resolvePathToNodeIdx("ci"),
+                selectedIndices: [2],
+                core,
+            });
+            expect(await text("ci1")).eq("＿");
+            expect(await text("ci2")).eq("＿");
+            expect(diagnostics()).toContain(
+                "info doenet-w0100 $ci.selectedValue[2]",
+            );
+
+            // and after a reload
+            await core.saveImmediately();
+            const reloaded = await load(doenetML, scoreState.state);
+            expect(await reloaded.text("ci1")).eq("＿");
+            await updateSelectedIndices({
+                componentIdx: await reloaded.resolvePathToNodeIdx("ci"),
+                selectedIndices: [1],
+                core: reloaded.core,
+            });
+            expect(await reloaded.text("ci1")).eq("7");
+            expect(await reloaded.text("ci2")).eq("8");
+
+            // A write through the alias's index names nothing, so the point
+            // keeps its coordinates. The input bound to the point makes its
+            // value one the reader changes, so the index is an info (DIAG-2).
+            const written = await load(`
+    <point name="P">(3,4)</point>
+    <mathInput name="w" bindValueTo="$P.x[1]"/>
+    <p name="pP">$P</p>
+    `);
+            await updateMathInputValue({
+                latex: "9",
+                componentIdx: await written.resolvePathToNodeIdx("w"),
+                core: written.core,
+            });
+            expect(await written.text("pP")).eq("(3, 4)");
+            expect(await written.text("w")).eq("9");
+            expect(written.diagnostics()).eqls(["info doenet-w0100 $P.x[1]"]);
+        },
+    );
 });
