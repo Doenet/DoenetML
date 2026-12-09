@@ -6822,6 +6822,97 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * An index after a `<select>` or `<conditionalContent>` (`$s[1]`,
+     * `$s[1][2]`) when some options or cases hold nothing and others hold
+     * something: it names nothing in the ones holding nothing, and what is
+     * reported there (`doenet-w0188`, `doenet-w0100`, by
+     * `reportChildIndex` in `refResolutionDependencies.ts`) is which is
+     * picked or shown now, a value or a random pick: an info, as after a
+     * `<conditionalContent>` with an empty `<else>` (`emptyInSome`, DIAG-2,
+     * DIAG-7). An option or case holding a `<select>` (of one) or a
+     * `<conditionalContent>` written in it holds what that one's options or
+     * cases hold (`mayHold`). When every one holds nothing, or only text, it
+     * names nothing in every variant, which the DoenetML decides: a warning,
+     * as before.
+     */
+    function checkEmptyParts(copy: SerializedComponent) {
+        const ref = refOf(copy);
+        if (!ref || ref.nodeIdx < 0) {
+            return;
+        }
+        const [first] = ref.unresolvedPath ?? [];
+        if (!first || first.name !== "" || !(first.index?.length >= 1)) {
+            return;
+        }
+        const container = branchContainerAt(ref.nodeIdx, true);
+        if (!container) {
+            return;
+        }
+        const held = mayHoldOfParts(container, branchKind(container, true)!);
+        if (held?.empty && held.something) {
+            copy.doenetAttributes = {
+                ...copy.doenetAttributes,
+                emptyInSome: true,
+            };
+        }
+    }
+
+    /**
+     * Whether some of the options or cases (`kind`) of `container` hold
+     * nothing (`empty`), and whether some hold something other than text
+     * (`something`), as `mayHold` gives each. `null` when one holds a
+     * component in error, or there are none.
+     */
+    function mayHoldOfParts(
+        container: SerializedComponent,
+        kind: "case" | "option",
+    ): { empty: boolean; something: boolean } | null {
+        const parts = partsOf(container, kind);
+        if (!parts || parts.length === 0) {
+            return null;
+        }
+        const held = parts.map(({ part }) => mayHold(part));
+        if (held.some((h) => h === null)) {
+            return null;
+        }
+        return {
+            empty: held.some((h) => h!.empty),
+            something: held.some((h) => h!.something),
+        };
+    }
+
+    /**
+     * Whether the option or case `part` may hold nothing (`empty`), and
+     * whether it may hold something other than text (`something`): past a
+     * `<select>` of one or a `<conditionalContent>` written as the one
+     * component it holds, from that one's options or cases
+     * (`<option><select>…<option><group/></option>…</select></option>`).
+     */
+    function mayHold(
+        part: SerializedComponent,
+    ): { empty: boolean; something: boolean } | null {
+        const h = partItems(part);
+        if (h === null) {
+            return null;
+        }
+        if (h.kind === "none") {
+            return { empty: true, something: false };
+        }
+        if (h.kind === "one" && h.type === undefined) {
+            const [item] = heldItems(part);
+            const kind =
+                typeof item === "object" ? branchKind(item) : undefined;
+            if (kind !== undefined) {
+                return mayHoldOfParts(item as SerializedComponent, kind);
+            }
+        }
+        return {
+            empty: false,
+            something: h.kind === "several" || h.type !== "text",
+        };
+    }
+
+    /**
      * The load-time checks of what a property or an index after a
      * `<select>` or `<conditionalContent>` reaches in its options or cases,
      * decided from the DoenetML over every one of them, not from what is
@@ -6849,52 +6940,6 @@ export function checkTypeChangesAtLoad({
      * `<select>`). A property the container has itself (`$s.hide`), or the
      * pick has (`$s[1].hide`), is its own, and not checked.
      */
-    /**
-     * An index after a `<select>` or `<conditionalContent>` (`$s[1]`,
-     * `$s[1][2]`) when some options or cases hold nothing and others hold
-     * something: it names nothing in the ones holding nothing, and what is
-     * reported there (`doenet-w0188`, `doenet-w0100`, by
-     * `reportChildIndex` in `refResolutionDependencies.ts`) is which is
-     * picked or shown now, a value or a random pick: an info, as after a
-     * `<conditionalContent>` with an empty `<else>` (`emptyInSome`, DIAG-2,
-     * DIAG-7). When every one holds nothing, or only text, it names nothing
-     * in every variant, which the DoenetML decides: a warning, as before.
-     */
-    function checkEmptyParts(copy: SerializedComponent) {
-        const ref = refOf(copy);
-        if (!ref || ref.nodeIdx < 0) {
-            return;
-        }
-        const [first] = ref.unresolvedPath ?? [];
-        if (!first || first.name !== "" || !(first.index?.length >= 1)) {
-            return;
-        }
-        const container = branchContainerAt(ref.nodeIdx, true);
-        if (!container) {
-            return;
-        }
-        const parts = partsOf(container, branchKind(container, true)!);
-        if (!parts || parts.length === 0) {
-            return;
-        }
-        const held = parts.map(({ part }) => partItems(part));
-        if (held.some((h) => h === null)) {
-            return;
-        }
-        const someEmpty = held.some((h) => h!.kind === "none");
-        const someHolding = held.some(
-            (h) =>
-                h!.kind === "several" ||
-                (h!.kind === "one" && h!.type !== "text"),
-        );
-        if (someEmpty && someHolding) {
-            copy.doenetAttributes = {
-                ...copy.doenetAttributes,
-                emptyInSome: true,
-            };
-        }
-    }
-
     function checkCollectionItems(copy: SerializedComponent) {
         const ref = refOf(copy);
         if (!ref || ref.nodeIdx < 0) {

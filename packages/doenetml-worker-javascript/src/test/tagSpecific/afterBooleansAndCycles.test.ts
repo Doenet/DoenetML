@@ -115,18 +115,52 @@ describe("An index after a pick that may hold nothing @group4", async () => {
     );
 
     it(
+        "is an info through a select nested in an option (DIAG-2)",
+        { tags: principle("DIAG-2", "DIAG-7") },
+        async () => {
+            const doenetML = `<select name="s"><option><select><option><group/></option><option><math>(1,2)</math></option></select></option><option><math>(3,4)</math></option></select>
+<p name="p">$s[1][1]</p><p name="p1">$s[1]</p>`;
+            const seen = new Set<string>();
+            for (const variant of [1, 2, 3, 4, 5, 6]) {
+                const { texts, diagnostics } = await shown(
+                    doenetML,
+                    ["p1"],
+                    variant,
+                );
+                seen.add(texts[0]);
+                if (texts[0] === "＿") {
+                    expect(diagnostics).eqls([
+                        "info doenet-w0188",
+                        "info doenet-w0188",
+                    ]);
+                } else {
+                    expect(diagnostics).eqls(["info doenet-w0100"]);
+                }
+            }
+            expect([...seen].sort()).eqls(["1", "3", "＿"]);
+        },
+    );
+
+    it(
         "is a warning when every option holds nothing (DIAG-2)",
         { tags: principle("DIAG-2") },
         async () => {
-            for (const variant of [1, 2]) {
-                const { texts, diagnostics } = await shown(
-                    `<select name="s"><option><group/></option><option><group/></option></select>
+            for (const doenetML of [
+                `<select name="s"><option><group/></option><option><group/></option></select>
 <p name="p">$s[1][1]</p>`,
-                    ["p"],
-                    variant,
-                );
-                expect(texts).eqls(["＿"]);
-                expect(diagnostics).eqls(["warning doenet-w0188"]);
+                // also through a nested select
+                `<select name="s"><option><select><option><group/></option><option/></select></option><option><group/></option></select>
+<p name="p">$s[1][1]</p>`,
+            ]) {
+                for (const variant of [1, 2, 3]) {
+                    const { texts, diagnostics } = await shown(
+                        doenetML,
+                        ["p"],
+                        variant,
+                    );
+                    expect(texts).eqls(["＿"]);
+                    expect(diagnostics).eqls(["warning doenet-w0188"]);
+                }
             }
         },
     );
