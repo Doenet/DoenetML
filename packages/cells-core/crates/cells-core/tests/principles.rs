@@ -187,10 +187,11 @@ fn int_2_equal_literal_maths_are_written_apart() {
     );
 }
 
-/// DIAG-5: an error does not stop the rest of the document. An attribute
-/// nothing reads on the root cannot box it, so it is a warning.
+/// DIAG-5, D76 item 5: an error does not stop the rest of the document. An
+/// attribute nothing reads is an error, and the tag, here the root, is
+/// made without it.
 #[test]
-fn diag_5_an_unread_attribute_on_the_document_is_a_warning() {
+fn diag_5_an_unread_attribute_on_the_document_is_an_error_and_ignored() {
     let doc = load(r#"<document foo="1"><p name="p">hi</p></document>"#).unwrap();
     assert_eq!(text(&doc, "p"), "hi");
     let d = doc
@@ -198,7 +199,7 @@ fn diag_5_an_unread_attribute_on_the_document_is_a_warning() {
         .iter()
         .find(|d| d.code == "cells-unsupported-attribute")
         .expect("a diagnostic for foo");
-    assert_eq!(d.kind, DiagnosticKind::Warning);
+    assert_eq!(d.kind, DiagnosticKind::Error);
 }
 
 /// DIAG-5, NAME-7 (D14): a cycle is an error on a component it runs
@@ -220,11 +221,12 @@ fn diag_5_a_cycle_boxes_its_component_and_the_rest_renders() {
     assert!(cycle.node.is_some(), "located where the author wrote it");
 }
 
-/// VAL-5, NAME-1 (D37): a reference that names nothing (an unknown name,
-/// an ambiguous one, a property the type does not have) is a warning, and
-/// the element it is in still builds, holding the missing value.
+/// VAL-5, D75: a reference that names nothing (an unknown name, an
+/// ambiguous one, a property the type does not have) is an error at the
+/// reference, and the element it is in still builds, holding the missing
+/// value (DIAG-5).
 #[test]
-fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
+fn val_5_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     let doc = load(
         r#"<section><number name="n">1</number></section><section><number name="n">2</number></section>
            <graph><point name="P" x="$typo" y="2"/></graph>
@@ -234,7 +236,8 @@ fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
     assert!(
         doc.diagnostics()
             .iter()
-            .all(|d| d.kind != DiagnosticKind::Error),
+            .filter(|d| d.code.starts_with("doenet-w010") || d.code == "cells-unknown-prop")
+            .all(|d| d.kind == DiagnosticKind::Error),
         "{:?}",
         doc.diagnostics()
     );

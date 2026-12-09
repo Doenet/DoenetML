@@ -1,8 +1,11 @@
 # Diagnostics are a product of one exhaustive build, never of a tick
 
 Status: accepted 2026-10-16.
-Amended by ADR 0046: a reference that names nothing is a warning and the
-missing value, not an error on its element.
+Amended by ADR 0046: a reference that names nothing is the missing value,
+not an error on its element; since 2026-12-09 (D75) an error at the
+reference that boxes nothing. An error no longer always names a box: an
+attribute nothing reads (ADR 0021 as amended) and a reference that names
+nothing are errors whose element is built.
 Amended 2026-11-23: a cycle boxes the component it names, and the
 document loads (see the amendment at the end).
 Amended by ADR 0096: the parser's error nodes are lint findings, each of

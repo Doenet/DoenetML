@@ -22,7 +22,7 @@ spec! {
         diagnostics["cells-banned"]
     }
 
-    case "an attribute nothing reads is refused" {
+    case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<tabular><row height="2"><cell>B</cell></row></tabular><number name="n">1</number>"#;
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]
