@@ -240,7 +240,7 @@ describe("An index into a value with entries @group4", async () => {
     });
 
     it(
-        "an index after an entry of an array, named or through its alias, indexes the entry's value (D80)",
+        "an index after an entry of an array, named or through its alias, indexes the entry's value (D80, NAME-2, DIAG-1)",
         { tags: [...principle("NAME-2", "DIAG-1"), "changed:D80"] },
         async () => {
             // An entry that a property stands for (`x` for `x1`) arrives
