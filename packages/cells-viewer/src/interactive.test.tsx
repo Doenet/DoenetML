@@ -283,6 +283,30 @@ describe("renderers request only interactive cells", () => {
     });
 });
 
+describe("every error shows as a box (DIAG-8)", () => {
+    it("in place of a reference, after a tag, and where unshown content is", async () => {
+        await render(
+            `<p name="p">a $zz b</p>` +
+                `<p>c <math foo="1">x</math> d</p>` +
+                `<setup><number bar="2">1</number></setup>` +
+                `<graph><point x="$nope"/></graph>`,
+        );
+        const boxes = [
+            ...container!.querySelectorAll<HTMLElement>(".error-box"),
+        ].map((b) => b.textContent);
+        expect(boxes).toEqual([
+            expect.stringMatching(/\$zz/),
+            expect.stringMatching(/'foo'/),
+            expect.stringMatching(/'bar'/),
+            expect.stringMatching(/\$nope/),
+        ]);
+        // The reference's box stands in its place in the paragraph.
+        const p = container!.querySelector(".error-box")!.parentElement!;
+        expect(p.textContent).toMatch(/^a .*zz.* b$/);
+        expect(p.textContent).not.toContain("＿");
+    });
+});
+
 describe("renderers read only outputs", () => {
     it("checks a read of a cell that is not", async () => {
         const { store, unmarked } = await render(`<slider name="s"/>`);

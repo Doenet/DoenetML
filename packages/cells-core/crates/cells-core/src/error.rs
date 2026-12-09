@@ -25,7 +25,7 @@ pub enum Error {
     /// An element carries an attribute that nothing in the core reads, and that
     /// is not presentation.
     #[error(
-        "attribute '{attr}' is not supported on <{tag}> in this core: nothing reads it, so it would be ignored"
+        "attribute '{attr}' is not supported on <{tag}> in this core: nothing reads it, so the tag is made without it"
     )]
     UnsupportedAttribute {
         /// The element's tag.

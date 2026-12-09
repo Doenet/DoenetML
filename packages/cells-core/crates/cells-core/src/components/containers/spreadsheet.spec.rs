@@ -16,7 +16,7 @@ spec! {
         expect { "a.value" = 4, "b.value" = 12 }
     }
 
-    case "an attribute nothing reads is refused" {
+    case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<spreadsheet minNumRows="4"><row><cell>1</cell></row></spreadsheet><number name="n">1</number>"#;
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]

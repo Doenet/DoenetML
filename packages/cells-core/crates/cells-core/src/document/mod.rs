@@ -22,6 +22,7 @@ mod cascade;
 mod copies;
 mod counters;
 mod display;
+mod error_boxes;
 mod functions;
 mod interactive;
 mod just_submitted;
@@ -39,6 +40,7 @@ mod variants;
 
 pub use act::ActionView;
 pub use cascade::Revealed;
+pub use error_boxes::{BoxPlace, ErrorBox};
 pub use list_items::LeadChild;
 pub use load::{LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
@@ -155,6 +157,10 @@ pub struct Loaded {
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
     /// The style table of each scope (ADR 0084).
     pub(crate) styles: Arc<crate::style::StyleTables>,
+    /// For each error diagnostic, by index, the nodes from its cause up to
+    /// the root, and whether the cause is a reference: where its box goes
+    /// (DIAG-8, [`Document::error_boxes`]).
+    pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -258,6 +264,10 @@ impl Loaded {
             diagnostics: compiled.diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
             styles: compiled.styles.clone(),
+            error_chains: Arc::new(error_boxes::error_chains(
+                &compiled.dast,
+                &compiled.diagnostics,
+            )),
             compiled: compiled.plans.has_repeats().then_some(compiled),
         }
     }

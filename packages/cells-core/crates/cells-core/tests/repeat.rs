@@ -447,8 +447,8 @@ fn a_path_names_a_collected_copy_by_its_originals_name() {
 #[test]
 fn a_path_into_a_repeat_built_as_an_error_names_nothing() {
     let doc = load(
-        r#"<sequence name="s" length="2"/>
-        <repeat unknownAttribute valueName="v" for="$s" name="r"><p name="p">hi $v</p></repeat>
+        r#"<sequence name="s" length="2"/><point name="P"/>
+        <repeat valueName="v" for="$P" name="r"><p name="p">hi $v</p></repeat>
         <repeat valueName="v" for="$s" name="r2"><p name="p">hi $v</p></repeat>"#,
     )
     .unwrap();

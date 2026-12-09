@@ -55,7 +55,7 @@ spec! {
         expect { "m.value" = 2, "r.expr" = "round(2, 1)" }
     }
 
-    case "a call nothing reads is refused" {
+    case "a call nothing reads is a warning, and the math a blank (D88 item 4)" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math>clamp($a, 0)</math>
                   <math>clamp($a, $a, 1)</math>
@@ -65,10 +65,10 @@ spec! {
         diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
     }
 
-    case "text the engine does not read is refused; a missing operand is a blank" {
-        doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math>"#;
+    case "text that does not parse is a warning and a blank (D88 item 4); a missing operand is a blank" {
+        doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math><boolean name="k">isblank($m)</boolean>"#;
         diagnostics["cells-bad-math"]
-        expect { "b.expr" = "3+" }
+        expect { "b.expr" = "3+", "k.value" = 1 }
     }
 
     case "simplify and expand" {
@@ -94,7 +94,7 @@ spec! {
 
     case "LaTeX holding a reference is refused" {
         doenet r#"<number name="a">2</number><math name="m" format="latex">\frac{$a}{z}</math>"#;
-        diagnostics["cells-bad-math"]
+        diagnostics["cells-unsupported"]
     }
 
     case "symbols split unless splitSymbols is false" {

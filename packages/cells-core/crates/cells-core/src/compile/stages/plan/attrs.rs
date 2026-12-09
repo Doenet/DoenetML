@@ -339,7 +339,15 @@ impl<'a> Planning<'a> {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
                 let r = self.rd.plan_math(&mut self.ar, t, scope, &v.nodes);
                 self.ar.booleans_in_math = was;
-                Source::math(r?)
+                match r {
+                    // The author's math that doesn't parse is a warning,
+                    // and the value the blank (D88 items 1 and 4).
+                    Err(error @ Error::BadMath { .. }) if el.node != NodeId::NONE => {
+                        self.ar.warn(el.node, error.code(), &error.to_string());
+                        Source::constant(crate::program::MISSING)
+                    }
+                    r => Source::math(r?),
+                }
             }
         })
     }

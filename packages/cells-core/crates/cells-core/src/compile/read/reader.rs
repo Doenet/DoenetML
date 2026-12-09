@@ -353,4 +353,19 @@ impl Arenas {
         }
         Warned::raised()
     }
+
+    /// An error about `node` that boxes nothing: what it names is built
+    /// all the same, holding the blank where the cause is (DIAG-5), and
+    /// its box is shown where the document places it (DIAG-8). Reported
+    /// once per node and message.
+    pub(in crate::compile) fn error_at(&mut self, node: NodeId, error: &Error) {
+        let d = Diagnostic::error(Some(node), error);
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
+        {
+            self.warnings.push(d);
+        }
+    }
 }

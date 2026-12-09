@@ -663,18 +663,13 @@ fn an_extend_that_names_nothing_extends_nothing() {
            <text name="u" extend="$R.notAProp">u</text>"#,
     )
     .unwrap();
-    let errors: Vec<_> = doc
+    // Each is an error at its reference (D75) that boxes nothing.
+    let errors = doc
         .diagnostics()
         .iter()
         .filter(|d| d.kind == DiagnosticKind::Error)
-        .collect();
-    assert!(errors.is_empty(), "{errors:?}");
-    let warnings = doc
-        .diagnostics()
-        .iter()
-        .filter(|d| d.kind == DiagnosticKind::Warning)
         .count();
-    assert_eq!(warnings, 5, "{:?}", doc.diagnostics());
+    assert_eq!(errors, 5, "{:?}", doc.diagnostics());
     assert_eq!(doc.rendered_text(doc.resolve_path("p2").unwrap()), " there");
     assert_eq!(v(&doc, "Pc", "x"), 3.0);
     assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (2.0, 5.0));

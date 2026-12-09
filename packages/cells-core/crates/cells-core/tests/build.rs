@@ -205,24 +205,22 @@ fn error_cases() {
     // An element that cannot be built is an `_error` component carrying
     // its diagnostic; the rest of the document loads (ADR 0013).
     let code = |src: &str| load_error(src).0;
-    // A reference that names nothing is a warning, and the missing value
-    // (ADR 0046): the element builds.
-    let warning = |src: &str| {
+    // A reference that names nothing is an error at the reference (D75),
+    // and the missing value (ADR 0046): the element builds, no box.
+    let names_nothing = |src: &str| {
         let doc = load(src).unwrap();
         assert!(
-            doc.diagnostics()
-                .iter()
-                .all(|d| d.kind != cells_core::DiagnosticKind::Error),
-            "{src}: {:?}",
-            doc.diagnostics()
+            cells_core::CompIdx::below(doc.n_components())
+                .all(|c| doc.component_type(c) != cells_core::components::ComponentType::Error),
+            "{src}: a box"
         );
         doc.diagnostics()
             .iter()
-            .find(|d| d.kind == cells_core::DiagnosticKind::Warning)
+            .find(|d| d.kind == cells_core::DiagnosticKind::Error)
             .map(|d| d.code)
-            .unwrap_or_else(|| panic!("{src}: no warning"))
+            .unwrap_or_else(|| panic!("{src}: no error"))
     };
-    assert_eq!(warning(r#"<point x="$nope"/>"#), "doenet-w0104");
+    assert_eq!(names_nothing(r#"<point x="$nope"/>"#), "doenet-w0104");
     assert_eq!(
         code(r#"<point name="a"/><point name="a"/>"#),
         "cells-duplicate-name"
@@ -242,7 +240,10 @@ fn error_cases() {
         code(r#"<point name="p"/><number extend="$p"/>"#),
         "doenet-e0065"
     );
-    assert_eq!(warning(r#"<point name="p"/>$p.x.y"#), "cells-path-too-deep");
+    assert_eq!(
+        names_nothing(r#"<point name="p"/>$p.x.y"#),
+        "cells-path-too-deep"
+    );
     // A bare reference to a composite is refused; to a container it is a
     // copy of it, as an extend is.
     assert_eq!(
