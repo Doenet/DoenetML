@@ -107,3 +107,39 @@ fn a_definition_with_too_little_contrast_is_reported_at_the_latest_writer() {
     ));
     assert!(found[1].message.contains("(dark mode)"));
 }
+
+#[test]
+fn style_0_is_the_page_s_text_and_the_default_of_what_is_not_graphical() {
+    // D87: a text, a paragraph and a section default to style 0; a
+    // graphical object, and its label, to style 1; the nearest written
+    // number wins over either.
+    let src = r#"<section name="s"><p name="p">Hi <text name="t">x</text></p>
+  <graph><point name="P"><label name="L">A</label></point><text name="gt">y</text></graph>
+  <p styleNumber="2" name="q"><text name="u">z</text></p>
+  <text name="z" styleNumber="0">w</text>
+</section>"#;
+    for name in ["s", "p", "t", "gt", "z"] {
+        assert_eq!(number(src, name), 0.0, "{name}");
+    }
+    assert_eq!(number(src, "P"), 1.0);
+    assert_eq!(number(src, "L"), 1.0);
+    assert_eq!(number(src, "u"), 2.0);
+    let t = style(src, "t");
+    assert_eq!(t["textColor"], "black");
+    assert_eq!(t["textColorDarkMode"], "white");
+}
+
+#[test]
+fn style_1_has_a_text_color_matching_its_graphics() {
+    let src = r#"<text name="t" styleNumber="1">x</text>
+<section><stylePalette palette="OkabeIto" /><text name="o" styleNumber="1">y</text>
+  <text name="o0">z</text></section>"#;
+    let t = style(src, "t");
+    assert_eq!(t["textColor"], t["highContrastColor"]);
+    assert_ne!(t["textColor"], "black");
+    let o = style(src, "o");
+    assert_eq!(o["textColor"], o["highContrastColor"]);
+    assert_ne!(o["textColor"], t["textColor"]);
+    // A palette restyles 1 and up, never 0.
+    assert_eq!(style(src, "o0")["textColor"], "black");
+}

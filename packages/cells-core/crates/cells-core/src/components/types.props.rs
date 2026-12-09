@@ -275,7 +275,6 @@ impl ComponentType {
             | Select
             | RepeatFor
             | RepeatForTypedSequence
-            | Collect
             | Point
             | Endpoint
             | EquilibriumPoint
@@ -424,6 +423,7 @@ impl ComponentType {
             And | Or | Xor | Iff | Implies => &[("value", Is(Boolean))],
             Not => &[("operand", Is(Boolean)), ("value", Is(Boolean))],
             IsInteger => &[("operand", Is(Number)), ("value", Is(Boolean))],
+            IsBlank => &[("value", Is(Boolean))],
             IsNumber => &[("operand", Is(Math)), ("value", Is(Boolean))],
             IsBetween => &[
                 ("operand", Is(Number)),
@@ -694,6 +694,7 @@ impl ComponentType {
 
             // Lists and structure.
             ConditionalContent => &[("choice", Is(Integer))],
+            Collect => &[("maxNumber", Is(Number))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),

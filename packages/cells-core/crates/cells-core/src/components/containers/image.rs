@@ -1,7 +1,7 @@
 //! `<image>`: an image laid out in the flow of the document (ADR 0078,
 //! [`super::media`]).
 
-use super::media::layout;
+use super::media::{MEDIUM, layout};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -19,18 +19,16 @@ component! {
     props {
         size: by_planner,
         width: by_planner { rendered },
-        horizontalAlign: by_planner { rendered },
-        displayMode: by_planner { rendered },
+        horizontalAlign: choice(&["center", "left", "right"]) { rendered },
+        displayMode: choice(&["block", "inline"]) { rendered },
         decorative: by_planner { rendered },
         rotate: by_planner { rendered },
         source: by_planner { rendered },
         aspectRatio: by_planner { rendered },
     }
     attributes {
-        size: Text,
-        width: Text,
-        horizontalAlign: Text,
-        displayMode: Text,
+        size: Choice(MEDIUM),
+        width: Length,
         decorative: Flag(false),
         rotate: Scalar,
         source: Text,
@@ -48,29 +46,12 @@ component! {
 /// aspect ratio values.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let l = layout(
-        ctx,
-        [
-            attrs.size.as_deref(),
-            attrs.width.as_deref(),
-            attrs.horizontalAlign.as_deref(),
-            attrs.displayMode.as_deref(),
-        ],
-        [
-            attr::size,
-            attr::width,
-            attr::horizontalAlign,
-            attr::displayMode,
-        ],
-        "medium",
-    );
+    let l = layout(ctx, attrs.size, attrs.width, attr::size, MEDIUM);
     let source = ctx.intern(attrs.source.as_deref().unwrap_or("").trim());
     let mut wiring = ElemWiring::of(ctx.component_type());
     wiring.set_planned(Planned {
         size: l.size,
         width: l.width,
-        horizontalAlign: l.horizontal_align,
-        displayMode: l.display_mode,
         decorative: Wire::scalar(attrs.decorative, GivenId::Attr(attr::decorative, 0)),
         rotate: Wire::attr(attr::rotate, attrs.rotate)
             .unwrap_or_else(|| Wire::given_by(attr::rotate, 0.0)),

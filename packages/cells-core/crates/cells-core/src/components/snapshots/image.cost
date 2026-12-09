@@ -5,3 +5,4 @@ its size is its preset or the nearest to its width: cells 14 · essential 0 · c
 an invalid size or width is medium: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
 a width that is no size warns, as an invalid size does: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
 alignment and display take their defaults when invalid: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
+its alignment may follow a text: cells 17 · essential 2 · constant 14 · instrs 1 · components 4

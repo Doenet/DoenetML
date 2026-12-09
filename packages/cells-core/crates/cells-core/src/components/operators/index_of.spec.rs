@@ -45,6 +45,7 @@ spec! {
     case "unsorted values get 0, unless allowUnsorted" {
         doenet r#"<searchSorted name="no" target="25">30 10 20</searchSorted>
                   <searchSorted name="yes" target="25" allowUnsorted>30 10 20</searchSorted>"#;
+        diagnostics["doenet-w0164"]
         expect { "no.value" = 0, "yes.value" = 3 }
     }
 
@@ -64,11 +65,31 @@ spec! {
         expect { "a.value" = 0, "s.value" = 0 }
     }
 
-    // A text is a string id, which no number comparison orders.
-    case "a text operand is refused" {
+    // Texts compare as text (ADR 0108), as the current core's do.
+    case "texts compare as text, a referenced text list too" {
         doenet r#"<list type="text" name="tl">pear apple</list>
-                  <argMin name="a">$tl</argMin>"#;
-        diagnostics["cells-unsupported"]
+                  <text name="t">apple</text>
+                  <argMin name="a">$tl</argMin>
+                  <argMax name="b" type="text">pear apple fig</argMax>
+                  <indexOf name="c" target="$t">pear apple fig</indexOf>
+                  <searchSorted name="d" type="text" target="b">a c d</searchSorted>
+                  <searchSorted name="e" type="text" target="cherry" allowUnsorted>pear apple cherry</searchSorted>"#;
+        expect { "a.value" = 2, "b.value" = 1, "c.value" = 2, "d.value" = 2, "e.value" = 2 }
+    }
+
+    // Sortedness is judged by the comparison the search uses: `2 10` is
+    // out of order as text.
+    case "text values out of text order are warned of" {
+        doenet r#"<searchSorted name="s" type="text" target="b">2 10</searchSorted>"#;
+        diagnostics["doenet-w0164"]
+        expect { "s.value" = 0 }
+    }
+
+    case "booleans compare false before true" {
+        doenet r#"<argMin name="a" type="boolean">true false true</argMin>
+                  <argMax name="b" type="boolean">false true false</argMax>
+                  <indexOf name="c" type="boolean" target="true">false true false</indexOf>"#;
+        expect { "a.value" = 2, "b.value" = 2, "c.value" = 2 }
     }
 
     case "a target on argMin is refused" {

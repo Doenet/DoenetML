@@ -1,7 +1,7 @@
 //! `<graph>`: the container shapes are drawn in, its visible ranges, and
 //! their scales (ADR 0084).
 
-use super::media::layout;
+use super::media::{MEDIUM, layout};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -35,8 +35,8 @@ component! {
         // its width in pixels, and how it aligns and displays.
         size: by_planner,
         width: by_planner,
-        horizontalAlign: by_planner,
-        displayMode: by_planner,
+        horizontalAlign: choice(&["center", "left", "right"]),
+        displayMode: choice(&["block", "inline"]),
         // What it shows, each a 0/1 value a reference may give (ADR 0100):
         // a tick label shows as its axis's ticks do unless given.
         displayXAxis: by_planner,
@@ -76,10 +76,8 @@ component! {
         ymax: Value,
         aspectRatio: Scalar,
         identicalAxisScales: LiteralFlag,
-        size: Text,
-        width: Text,
-        horizontalAlign: Text,
-        displayMode: Text,
+        size: Choice(MEDIUM),
+        width: Length,
         displayXAxis: OptFlag,
         displayYAxis: OptFlag,
         displayXAxisTicks: OptFlag,
@@ -109,22 +107,7 @@ pub const YMAX: usize = Props::AT.ymax;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let a = Attrs::of(ctx.record());
-    let l = layout(
-        ctx,
-        [
-            a.size.as_deref(),
-            a.width.as_deref(),
-            a.horizontalAlign.as_deref(),
-            a.displayMode.as_deref(),
-        ],
-        [
-            attr::size,
-            attr::width,
-            attr::horizontalAlign,
-            attr::displayMode,
-        ],
-        "medium",
-    );
+    let l = layout(ctx, a.size, a.width, attr::size, MEDIUM);
     // A setting given, else shown: nothing writes one not given.
     let given = |source: &Option<Source>, id: Attr| {
         source
@@ -141,8 +124,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let shows = Shows {
         size: l.size,
         width: l.width,
-        horizontal_align: l.horizontal_align,
-        display_mode: l.display_mode,
         x_axis: flag(&a.displayXAxis, attr::displayXAxis),
         y_axis: flag(&a.displayYAxis, attr::displayYAxis),
         x_ticks: flag(&a.displayXAxisTicks, attr::displayXAxisTicks),
@@ -196,8 +177,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .unwrap_or_else(|| Wire::constant(1.0)),
             size: shows.size,
             width: shows.width,
-            horizontalAlign: shows.horizontal_align,
-            displayMode: shows.display_mode,
             displayXAxis: shows.x_axis,
             displayYAxis: shows.y_axis,
             displayXAxisTicks: shows.x_ticks,
@@ -229,8 +208,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             aspectRatio: ratio,
             size: shows.size,
             width: shows.width,
-            horizontalAlign: shows.horizontal_align,
-            displayMode: shows.display_mode,
             displayXAxis: shows.x_axis,
             displayYAxis: shows.y_axis,
             displayXAxisTicks: shows.x_ticks,
@@ -348,8 +325,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         aspectRatio: Wire::own(r),
         size: shows.size,
         width: shows.width,
-        horizontalAlign: shows.horizontal_align,
-        displayMode: shows.display_mode,
         displayXAxis: shows.x_axis,
         displayYAxis: shows.y_axis,
         displayXAxisTicks: shows.x_ticks,
@@ -371,8 +346,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 struct Shows {
     size: Wire,
     width: Wire,
-    horizontal_align: Wire,
-    display_mode: Wire,
     x_axis: Wire,
     y_axis: Wire,
     x_ticks: Wire,

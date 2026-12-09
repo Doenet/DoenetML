@@ -271,6 +271,35 @@ impl<'a> Planning<'a> {
             } else {
                 source
             };
+            // `valueOnBlank` (D88 item 7): the value, unless it would be
+            // `＿`. A request writes through as before (INT-1).
+            let source = match (def.from, site_attr(d, &sites, "valueOnBlank")) {
+                (PropFrom::Children, Some((si, a)))
+                    if component_type
+                        .def()
+                        .attributes
+                        .iter()
+                        .any(|k| k.name == "valueOnBlank") =>
+                {
+                    let site = &sites[si];
+                    let on_blank = self.rd.plan_value(
+                        &mut self.ar,
+                        site.t,
+                        site.scope,
+                        "valueOnBlank",
+                        d.attr_children(a),
+                        None,
+                    )?;
+                    let on_blank = self.read_at_site(site, on_blank);
+                    let n = component_type.prop_defs().len();
+                    let held = Port::table(n + hidden.len());
+                    hidden.push(source);
+                    let fallback = Port::table(n + hidden.len());
+                    hidden.push(on_blank);
+                    Source::computed(OpSpec::BlankTo, vec![held, fallback])
+                }
+                _ => source,
+            };
             props[Port::table(pi)] = Some(source);
         }
         let mut props = props.finish();

@@ -89,19 +89,14 @@ impl Planning<'_> {
             };
             let source = match self.rd.attr_text(a) {
                 Some(text) => Source::constant(literal_setting(def.name, &text)),
-                // `hide` written as an expression is a condition (VAL-8,
-                // ADR 0113), through hidden ports after the element's.
-                None if def.name == "hide" && self.is_attr_expression(a) => {
-                    let n_ports = self.tables[t.index()].plans[e.index()].props.len();
-                    let (port, made) = self.plan_condition_after(
-                        t,
-                        scope,
-                        component_type,
-                        n_ports,
-                        d.attr_children(a),
-                    )?;
-                    self.tables[t.index()].plans[e.index()].props.extend(made);
-                    Source::own(port)
+                // `hide` as a condition (`hide="not $s"`, D88): its
+                // ports after the plan's.
+                None if def.name == "hide" && self.rd.single_macro(a).is_none() => {
+                    let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+                    let mut wiring = ElemWiring::resume(component_type, ports);
+                    let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
+                    self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+                    Source::own(held?)
                 }
                 None => self.rd.plan_value(
                     &mut self.ar,
@@ -416,8 +411,7 @@ fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
     })
 }
 
-/// An attribute's value outside the ones it takes.
-const INVALID_VALUE: &str = "cells-invalid-attribute-value";
+use crate::compile::ir::record::INVALID_VALUE;
 
 /// The value a choice entry gives (`true=medium` gives `medium`).
 fn choice_value(entry: &'static str) -> &'static str {

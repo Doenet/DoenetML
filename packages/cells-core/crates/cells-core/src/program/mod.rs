@@ -24,7 +24,7 @@ pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub(crate) use scalar::round_to_decimals;
 pub use scalar::{EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round};
-pub use texts::Texts;
+pub use texts::{TextFind, Texts};
 pub use vector::Statistic;
 pub(crate) use vector::forced_draw;
 pub use vector::{
@@ -710,6 +710,21 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => 0.0,
             }
         }
+        SymKind::MathOnBlank => {
+            let blank = match handle(v(0)) {
+                Some(h) => engine.is_wholly_blank(h),
+                // Missing; or, for one reference to a math (input 2),
+                // NaN, its cell's blank. A lowered math's NaN is not.
+                None => is_missing(v(0)) || (v(2) == 1.0 && v(0).is_nan()),
+            };
+            // A fallback written as a number is held as one, as math.
+            out[0] = match (blank, handle(v(1))) {
+                (false, _) => v(0),
+                (true, Some(_)) => v(1),
+                (true, None) if is_missing(v(1)) => MISSING,
+                (true, None) => engine.num(v(1)).to_value(),
+            };
+        }
         SymKind::IsBlank => {
             out[0] = match handle(v(0)) {
                 None => 1.0,
@@ -761,8 +776,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::Order { .. }
         | SymKind::Tally { .. }
         | SymKind::TallyDistinct { .. }
+        | SymKind::TextFind { .. }
         | SymKind::TextEquals { .. }
         | SymKind::TextChoice { .. }
+        | SymKind::TextOnBlank
         | SymKind::TextNumber
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
@@ -980,6 +997,17 @@ fn run_text(
                 .collect();
             texts::tally_distinct(&keys, out);
         }
+        SymKind::TextFind { n, kinds, find } => {
+            let t = texts.as_deref();
+            let words: Vec<Option<String>> = (0..n as usize)
+                .map(|i| {
+                    let x = v(i);
+                    (!is_missing(x) && !x.is_nan())
+                        .then(|| texts::compare_text(engine, t, kind_at(kinds, i), x))
+                })
+                .collect();
+            out[0] = find.position(&words);
+        }
         SymKind::TextEquals { case_insensitive } => {
             let t = texts.as_deref();
             let [a, b] = [0, 1].map(|i| {
@@ -1006,6 +1034,11 @@ fn run_text(
             out[0] = (0..n as usize)
                 .find(|&i| text_of(v(2 + 2 * i)) == written)
                 .map_or(v(1), |i| v(3 + 2 * i));
+        }
+        SymKind::TextOnBlank => {
+            let t = texts.as_deref();
+            let empty = is_missing(v(0)) || t.and_then(|t| t.get(v(0))).unwrap_or("").is_empty();
+            out[0] = if empty { v(1) } else { v(0) };
         }
         SymKind::TextNumber => {
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");

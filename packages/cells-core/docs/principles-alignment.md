@@ -68,10 +68,10 @@ So a text that aliased a number joined to `Text`. ADR 0064's migration
 now decides each such read while planning, from what the referent is
 (`ref_value_kind`), on every path these probes reach.
 
-Three ADRs now differ from a decided principle and need a maintainer
-call (§4): ADR 0046 against D75 and D70, ADR 0021's boxing against
-D76.5, and the typed lists with `mergeMathLists` against D46 part 1 and
-D81.
+Three ADRs differed from a decided principle (§4): ADR 0046 against D75
+and D70, ADR 0021's boxing against D76.5, and the typed lists with
+`mergeMathLists` against D46 part 1 and D81. The first two now follow the
+principles, and the ADRs are amended (§6.2).
 
 ## 2. Silent wrong answers
 
@@ -268,44 +268,63 @@ boolean is never blank; an answer with nothing entered earns no credit.
 | 20 | A `<cascade revealAll>` in an `aggregateScores` section: step A with two answers, step B with one, only B's correct | `0.5` | `1/3`: a cascade tracks its steps' progress and does not change scoring; a step aggregates only when its author says so (D86, amended by #2808) | `components/containers/cascade.rs`: "each step aggregates its own scores, as the current core's `childrenAggregateScores` makes it" |
 
 Since fixed, each with spec cases: row 14 in `cfcaf46af` (an award
-over a response credits only once a response holds something; an
-outside `<textInput>` read in a math answer's `<when>` is not a response
-and still credits before a submission), row 15 in `a1c4a46c3`, rows 17
-to 19 in `30a25bdf5` (`∈`, `∉`, `⊂`, `⊆`, `⊃`, `⊇` and their word forms;
-text operands refused), row 16 in `f031e2221` (`isblank(...)` in a
-condition; on a text it is still refused), row 20 in `e35409866`.
+over a response credits only once a response holds something), row 15
+in `a1c4a46c3`, rows 17 to 19 in `30a25bdf5` (`∈`, `∉`, `⊂`, `⊆`, `⊃`,
+`⊇` and their word forms; text operands refused), row 16 in
+`f031e2221` (`isblank(...)` in a condition), row 20 in `e35409866`.
+Row 14's leftover, an outside `<textInput>` read in a math answer's
+`<when>` crediting before a submission, is fixed with §6.5's last batch:
+a text input a when reads is a response, as a math input is.
 
 ### 6.2 Departures with a diagnostic, or in presentation
 
-- **D87, style 0.** No style 0: `Document::style_number`
-  (`document/styles.rs`) falls back to 1 for every component, and the
-  style tables number from 1 (`style/mod.rs` `whole`). Style 1's text
-  color is still black (`style/palettes.rs`), where D87.4 gives it one
-  matching its graphics. `$t.styleNumber` and `$P.styleNumber` name nothing
-  (`cells-unknown-prop`); D87.1 wants `0` for a text and `1` for a
-  graphical object.
-- **DIAG-8 and D76.5, error boxes.** An attribute in error still makes the
-  element `_error` (ADR 0021): `<math foo="1">x</math>` shows nothing, and
-  `<point foo="1">` makes `$P` blank. DIAG-8 wants the tag made without
-  the attribute and a box after it (§4.3's ADR 0021 item, now amended by
-  DIAG-8). An error in a `<setup>` (`renders: Never`) or in a case not
-  shown is an `_error` that is never rendered; DIAG-8 wants a box at the
-  setup's or the conditional's place.
-- **D88.4.** `<math>@</math>` is the error `cells-bad-math`, boxed; D88.4
-  wants a warning and the math showing `＿`.
-- **D75**, restated by D88.4: a reference that names nothing (`$zz`,
-  `extend="$zz"`) is still `w0104` (§4.3, ADR 0046).
+All fixed except one property, following D88.4 and D75 where they
+differ from ADR 0046 and ADR 0013 (both amended):
+
+- **D75 and D88.4, diagnostic levels** (`7d99481b4`). A reference that
+  names nothing (`$zz`, `extend="$zz"`, a literal index below 1 or past
+  a fixed end) is an error at the reference, the element still made
+  (DIAG-5). An author's math that does not parse (`<math>@</math>`,
+  `x="1+"`, `<number>1+</number>`) is a warning, and its value `＿`. An
+  attribute nothing reads is an error, and the tag is made without it
+  (D76.5).
+- **DIAG-8, error boxes** (`611b1e319`). Every error shows as a box:
+  in place of a reference that names nothing, after a tag whose
+  attribute is in error, after a math or a graph that cannot hold one,
+  and before the outermost content not shown (a `<setup>`, a hidden
+  element, a case not shown). The core gives them
+  (`Document::error_boxes`); the viewer draws them.
+- **D87, style 0.** Style 0 is the page's text, black and white in dark
+  mode, which no table or palette restyles. It is the default of every
+  component but a graphical object (one drawn only in a graph, or one
+  that takes a line, marker or fill setting) and what is inside one, so
+  a label takes its object's style; the nearest written `styleNumber`
+  wins. Style 1 of every palette has a text color matching its graphics
+  (its high-contrast color), as every other style has. **Left:**
+  `$t.styleNumber` still names nothing (`cells-unknown-prop`): every
+  type would need a `styleNumber` prop planned as an inherited setting,
+  with a copy's referent's, as `fixed` is.
 
 ### 6.3 Coverage, refused today
 
-Each is located: `<isBlank>` (`e0002`); `valueOnBlank` on `<math>`,
-`<number>` and `<text>` (`cells-unsupported-attribute`); `matchBlanks`;
-a `<text/>` inside a `<boolean>`; `hide` as an expression
-(`hide="not $sel"`, so D88's motivating door activity can't be written);
-`<list type="vector">`, so D90's vector lists from points; `$v.xs` and
-`$P.xs` (D65 item 10, `cells-unknown-prop` and a blank; a combined
-prop is a tuple, so a list-valued one needs new plumbing). `∈` and `∉`
-as symbols now parse.
+Now modelled: `<isBlank>` (true for a value wholly `＿`, or a text that
+is `＿` or empty), `isblank()` on a text, `valueOnBlank` on `<math>`,
+`<number>`, `<integer>` and `<text>` (a math holding a blank part
+keeps it; on a `<number>`, a NaN from a computation stays), an answer's
+`matchBlanks` (a blank part matches a blank part, and nothing entered
+may credit), a `<text>`, `<math>` or `<number>` alone inside a
+`<boolean>` (a type mix, `w0203`, and `false`, D68), and `hide` as a
+condition (`hide="not $sel"`). `xs` as an attribute of a point or a
+vector loads.
+
+**Left:** `<list type="vector">` (`cells-unsupported`): the core has no
+vector list, so D90's vector lists from points wait on one; and `$v.xs`,
+`$P.xs` (D65 item 10): a combined prop is a tuple, so a list-valued one
+needs new plumbing. `valueOnBlank` on a `<text>` or `<math>` makes its
+value computed, so a request no longer writes through it (D88.7 keeps
+writes unchanged); a `<number>`'s writes through. A blank written into a
+`<when>` by hand (`$mi = x + ＿`) parses as a symbol, so `matchBlanks`
+matches blanks between responses and values, not against a written `＿`.
 
 ### 6.4 What holds
 
@@ -342,17 +361,18 @@ No decision needed:
 4. **Done.** ~~The cascade (S; row 20).~~ Drop the steps' own aggregation; a step's
    progress gates the cascade, and scoring is as if the cascade were not
    there.
-5. **D88's tags (M).** `<isBlank>`, `isblank()` on a text (in a
-   condition over math, done), `valueOnBlank`, `matchBlanks`.
-6. **D87 (M).** Style 0 as the default of every non-graphical component,
-   a `styleNumber` property, style 1's text color, and a palette that
-   restyles from 1.
-7. **DIAG-8 (M).** An attribute in error drops the attribute and keeps the
-   tag, with a box after it; an error in unrendered content gets a box at
-   the nearest rendered place.
-8. **Coverage:** `<list type="vector">` (D90), `xs` on a vector and a
-   point (D65 item 10).
+5. **Done.** ~~D88's tags (M).~~ `<isBlank>`, `isblank()` on a text,
+   `valueOnBlank`, `matchBlanks`.
+6. **Done but one property.** ~~D87 (M).~~ Style 0 as the default of every
+   non-graphical component, style 1's text color, and a palette that
+   restyles from 1; a readable `styleNumber` is left (§6.2).
+7. **Done.** ~~DIAG-8 (M).~~ An attribute in error drops the attribute and
+   keeps the tag, with a box after it; an error in unrendered content gets
+   a box at the nearest rendered place.
+8. **Coverage, left:** `<list type="vector">` (D90), `xs` as a property of a
+   vector and a point (D65 item 10).
 
-Decisions first: D88.4 and D75 make an unparsable math a warning and a
+**Done.** ~~Decisions first: D88.4 and D75 make an unparsable math a warning and a
 reference naming nothing an error, both against ADR 0046 and ADR 0013;
-they belong with §4.3's first item.
+they belong with §4.3's first item.~~ Followed, as the principles say;
+ADR 0046 and ADR 0013 are amended.

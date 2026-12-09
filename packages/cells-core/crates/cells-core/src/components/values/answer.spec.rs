@@ -43,6 +43,38 @@ spec! {
         expect { "t.credit" = 1 }
     }
 
+    // D88 items 2 and 8: with `matchBlanks`, nothing entered may earn
+    // credit, and a blank part matches a blank part.
+    case "matchBlanks (D88)" {
+        doenet r#"<mathInput name="mi"/><mathInput name="mj"/>
+                  <answer name="r" matchBlanks><award><when>$mi = $mj</when></award></answer>
+                  <answer name="a" matchBlanks><award><when>$mi != 1</when></award></answer>
+                  <answer name="q"><award><when>$mi = $mj</when></award></answer>
+                  <boolean name="eq">$mi = $mj</boolean>"#;
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        request { "mi.expr" = "x + ＿", "mj.expr" = "x + ＿" }
+        expect { "eq.value" = 0 }
+        act("r", "submitAnswer")
+        expect { "r.credit" = 1 }
+        act("q", "submitAnswer")
+        expect { "q.credit" = 0 }
+    }
+
+    // An input outside the answer that its when reads is a response: the
+    // when reads what was submitted, a text input's as a math input's.
+    case "an outside text input is read as submitted" {
+        doenet r#"<textInput name="ti"/>
+                  <answer name="a"><mathInput name="mi"/><award><when>$ti = hello</when></award></answer>"#;
+        expect { "a.credit" = 0 }
+        request { "ti.value" = "hello" }
+        expect { "a.credit" = 0 }
+        request { "mi.expr" = "2" }
+        expect { "a.credit" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+    }
+
     case "a bare answer makes the math input it reads" {
         doenet r#"<answer name="a">2x</answer>"#;
         request { "a[1].expr" = "x*2" }

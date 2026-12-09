@@ -71,18 +71,21 @@ as that list has.
    (`doenet-i0050`), a diagnostic of the values a tick makes, where every
    diagnostic is of the document text alone.
 
-7. **An image's and a video's layout is settled when compiled.** Their
-   `size`, `width`, `horizontalAlign` and `displayMode` are literal
-   attributes, settled into constants as the current core's `Image.js`
-   and `Video.js` compute them outside a graph: the preset `size`
-   (`medium` for an image, `full` for a video), else the preset nearest
-   to `width` (`<componentSize>`'s units, the midpoints between presets),
-   its `width` the preset's in pixels; a value an attribute does not take
-   is its default with a warning (`cells-invalid-attribute-value`), and
-   a `width` that is no size (no number, `bad`) is no width, with the
-   same warning, where the current core's `<componentSize>` is `null`
-   without one (amended 2026-12-09; a graph's `width` is read the same
-   way, `media::layout`). The
+7. **An image's and a video's size is settled when compiled.** Their
+   `size` and `width` are literal attributes, settled into constants as
+   the current core's `Image.js` and `Video.js` compute them outside a
+   graph: the preset `size` (`medium` for an image, `full` for a video),
+   else the preset nearest to `width` (`<componentSize>`'s units, the
+   midpoints between presets), its `width` the preset's in pixels. A
+   value either does not take is warned about by its declared type, not
+   by the element (amended 2026-12-09): `size` is an `AttrKind::Choice`
+   among the presets, the default first, so text none of them is the
+   default with `cells-invalid-attribute-value`; `width` is an
+   `AttrKind::Length`, so text that is no length (`bad`) is no width,
+   with the same warning, where the current core's `<componentSize>` is
+   `null`. `horizontalAlign` and `displayMode` are `choice` settings
+   (ADR 0089), which a reference to text may also give. A graph's are
+   read the same way (`media::layout`). The
    settings are texts, interned when compiled. A video needs a
    `<shortDescription>` (`Needs::ShortDescription`, `doenet-a0002`). An
    image in a graph (its anchor, a drag, a size by the graph's scale), a

@@ -73,6 +73,8 @@ component! {
         // What a full simplify may assume (`x > 0`, `x elementof R`; ADR
         // 0102): a relation, an `and` of them, or a list of either.
         assumptions: Math,
+        // Its value when it would be `＿` (D88 item 7).
+        valueOnBlank: Math,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,
@@ -124,6 +126,37 @@ pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemW
         value: Source::Flow(Flow::MathValue(id)).into(),
     });
     wiring
+}
+
+/// `wiring` with its expression that of `valueOnBlank` where it would be
+/// `＿` (D88 item 7): a math holding a blank part
+/// keeps it (item 8).
+fn on_blank(
+    ctx: &mut PlanCtx<'_, '_>,
+    mut wiring: ElemWiring,
+    id: ExprId,
+    nodes: &[crate::dast::NodeId],
+) -> Result<ElemWiring> {
+    let fallback = ctx.lenient_math(nodes)?;
+    let (number, math_ref) = ctx.math_shape(id);
+    // A number as written is never blank.
+    if number {
+        return Ok(wiring);
+    }
+    // Its value reads its own `expr` (`Flow::MathValue`), so follows.
+    let expr = Props::PORTS.expr;
+    let own_expr = wiring.take(expr);
+    let held_expr = wiring.hidden(own_expr);
+    let fallback_expr = wiring.hidden(Source::sym_expr(fallback, Post::None));
+    let nan_blank = wiring.hidden(Source::constant(f64::from(u8::from(math_ref))));
+    wiring.replace(
+        expr,
+        Source::computed(
+            OpSpec::Sym(SymKind::MathOnBlank),
+            vec![held_expr, fallback_expr, nan_blank],
+        ),
+    );
+    Ok(wiring)
 }
 
 /// A math simplified under its `assumptions` (ADR 0104): its expression,
@@ -255,9 +288,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
                     .and_then(crate::program::simplify_level),
                 Some(crate::program::Simplify::Full)
             );
-            match &attrs.assumptions {
+            let wiring = match &attrs.assumptions {
                 Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
                 _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
+            };
+            match &attrs.valueOnBlank {
+                Some(nodes) => on_blank(ctx, wiring, id, nodes)?,
+                None => wiring,
             }
         }
     })

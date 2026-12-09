@@ -188,4 +188,17 @@ spec! {
         doenet r#"<point name="P">(1,2)</point><number name="n">$P + 1</number>"#;
         diagnostics["cells-bad-math"]
     }
+
+    // D88 item 7: `valueOnBlank` is the value when it would be `＿`; a NaN
+    // from a computation stays.
+    case "valueOnBlank" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <number name="n" valueOnBlank="0">$mi</number>
+                  <number name="z" valueOnBlank="7">0/0</number>
+                  <integer name="i" valueOnBlank="2">$mi</integer>
+                  <boolean name="b">isblank($n)</boolean>"#;
+        expect { "n.value" = 0, "i.value" = 2, "b.value" = 0, "z.value" = f64::NAN }
+        request { "mi.expr" = "3.6" }
+        expect { "n.value" = 3.6, "i.value" = 4 }
+    }
 }

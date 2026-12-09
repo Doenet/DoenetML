@@ -646,6 +646,8 @@ impl Document {
             let (text, scope) = match *ch {
                 Child::Text(t) => (t.to_string(), None),
                 Child::Component(k) if self.never_rendered(k) => continue,
+                // A hidden item is skipped (COMP-2, ADR 0071).
+                Child::Component(k) if self.hidden_value(k) => continue,
                 Child::Component(k) => {
                     let kt = self.component_type(k);
                     block |= kt.container() && kt.structure_kind().is_none();

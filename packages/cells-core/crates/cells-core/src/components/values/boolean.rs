@@ -32,10 +32,28 @@ pub const VALUE: usize = Props::AT.value;
 /// Its content: a literal, one reference, or a condition.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = Attrs::of(ctx.record()).children;
-    if let Some(tag) = &children.element {
-        return Err(Error::Unsupported(format!("a <{tag}> inside a <boolean>")));
-    }
     let mut wiring = ElemWiring::of(ComponentType::Boolean);
+    if let Some(tag) = &children.element {
+        // A value alone that is not true or false is a type mix (D47
+        // decision 4, D68), reported, and false (D88 item 3).
+        let kind = match ctx.lone_element(&children.nodes).as_deref() {
+            Some("text") => Some("a text"),
+            Some("math") => Some("a math"),
+            Some("number" | "integer") => Some("a number"),
+            _ => None,
+        };
+        let Some(kind) = kind else {
+            return Err(Error::Unsupported(format!("a <{tag}> inside a <boolean>")));
+        };
+        let message = format!(
+            "<{tag}> is {kind}, not true or false: compare it, as `<{tag}>...</{tag}> = ...`"
+        );
+        ctx.type_mix(None, &message);
+        wiring.set_planned(Planned {
+            value: Source::constant(0.0).into(),
+        });
+        return Ok(wiring);
+    }
     // Literal content is state: `<boolean>false</boolean>` can be set.
     let literal = match &children.value {
         ChildValue::Blank => Some(0.0),

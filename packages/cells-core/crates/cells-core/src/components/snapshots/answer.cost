@@ -1,5 +1,7 @@
 response names the input; a submit checks it: cells 24 · essential 5 · constant 11 · instrs 7 · components 3
 nothing entered earns no credit (D88): cells 71 · essential 16 · constant 22 · instrs 31 · components 16
+matchBlanks (D88): cells 62 · essential 15 · constant 19 · instrs 26 · components 18
+an outside text input is read as submitted: cells 37 · essential 9 · constant 14 · instrs 13 · components 8
 a bare answer makes the math input it reads: cells 24 · essential 5 · constant 11 · instrs 7 · components 3
 an input child is the response, and credit waits for the next submit: cells 25 · essential 5 · constant 12 · instrs 7 · components 3
 awards with content: the most credited one that matches: cells 38 · essential 5 · constant 18 · instrs 14 · components 6

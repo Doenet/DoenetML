@@ -7,6 +7,10 @@ use crate::compile::read::Rebaser;
 use crate::compile::*;
 use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
+/// The warning for an attribute's value outside the ones it takes: a
+/// literal its type does not read, the value it takes instead.
+pub(crate) const INVALID_VALUE: &str = "cells-invalid-attribute-value";
+
 /// One declared attribute's value as the compile parsed it.
 #[derive(Debug, Clone)]
 pub(crate) enum AttrValue {
@@ -30,6 +34,10 @@ pub(crate) enum AttrValue {
     /// [`Content`].
     Content(ValueChildren),
     Text(String),
+    /// `Choice`: the one it is among its choices.
+    Choice(&'static str),
+    /// `Length`.
+    Length(crate::components::Length),
     Math(Box<[NodeId]>),
     Ref(RefId),
 }
@@ -276,6 +284,22 @@ impl Record {
     pub(crate) fn text(&self, attr: Attr) -> Option<String> {
         match self.get(attr) {
             AttrValue::Text(t) => Some(t.clone()),
+            _ => None,
+        }
+    }
+
+    /// A `Choice`: the one written, none when absent.
+    pub(crate) fn choice(&self, attr: Attr) -> Option<&'static str> {
+        match self.get(attr) {
+            AttrValue::Choice(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// A `Length`: the length written, none when absent or no length.
+    pub(crate) fn length(&self, attr: Attr) -> Option<crate::components::Length> {
+        match self.get(attr) {
+            AttrValue::Length(l) => Some(*l),
             _ => None,
         }
     }
@@ -1103,6 +1127,17 @@ impl Reader<'_> {
         ar.type_mix(node, &message)
     }
 
+    /// Warn that attribute `name` of `node` holds `text`, a value it
+    /// does not take, and what is done instead.
+    fn invalid_value(&self, ar: &mut Arenas, node: NodeId, name: &str, text: &str, instead: &str) {
+        let tag = self.dast.str(node);
+        ar.warn(
+            node,
+            INVALID_VALUE,
+            &format!("Invalid {name} {} for <{tag}>: {instead}", text.trim()),
+        );
+    }
+
     /// Attribute `decl` of `node`, planned from `scope`.
     fn parse_attr(
         &self,
@@ -1121,7 +1156,12 @@ impl Reader<'_> {
         // diagnostic (VAL-7, TYPE-5).
         let literal_only = matches!(
             decl.kind,
-            AttrKind::Bool { .. } | AttrKind::On | AttrKind::Number { .. } | AttrKind::Text
+            AttrKind::Bool { .. }
+                | AttrKind::On
+                | AttrKind::Number { .. }
+                | AttrKind::Text
+                | AttrKind::Choice(_)
+                | AttrKind::Length
         );
         if literal_only && self.attr_text(a).is_none() {
             return Err(Error::Banned(format!(
@@ -1190,11 +1230,35 @@ impl Reader<'_> {
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
             AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),
             AttrKind::Written => AttrValue::Bool(true),
-            AttrKind::Number { default } => AttrValue::Number(
-                self.attr_text(a)
-                    .and_then(|s| s.trim().parse::<f64>().ok())
-                    .unwrap_or(default),
-            ),
+            AttrKind::Number { default } => {
+                let text = self.attr_text(a).unwrap_or_default();
+                AttrValue::Number(text.trim().parse::<f64>().unwrap_or_else(|_| {
+                    self.invalid_value(ar, node, decl.name, &text, &format!("using {default}"));
+                    default
+                }))
+            }
+            AttrKind::Choice(choices) => {
+                let text = self.attr_text(a).unwrap_or_default();
+                let written = text.trim().to_ascii_lowercase();
+                AttrValue::Choice(match choices.iter().find(|&&c| c == written) {
+                    Some(c) => c,
+                    None => {
+                        let default = choices[0];
+                        self.invalid_value(ar, node, decl.name, &text, &format!("using {default}"));
+                        default
+                    }
+                })
+            }
+            AttrKind::Length => {
+                let text = self.attr_text(a).unwrap_or_default();
+                match crate::components::Length::parse(&text) {
+                    Some(l) => AttrValue::Length(l),
+                    None => {
+                        self.invalid_value(ar, node, decl.name, &text, "ignoring it");
+                        AttrValue::Absent
+                    }
+                }
+            }
             AttrKind::Literal { .. } => AttrValue::Literal(self.literal_attr(a, decl.name)),
             AttrKind::LiteralFlag => AttrValue::LiteralFlag(
                 self.attr_text(a)
