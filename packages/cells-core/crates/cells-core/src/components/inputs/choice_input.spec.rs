@@ -95,7 +95,7 @@ spec! {
         expect { "ci.numSelectedIndices" = 0, "ci.selectMultiple" = 0, "ci.selectedPlaces" = 0,
                  "ci.selectedIndices" = [M, M, M] }
         request { "ci.selectedIndex" = 3 }
-        expect { "ci.numSelectedIndices" = 1, "ci.selectedPlaces" = 4,
+        expect { "ci.numSelectedIndices" = 1, "ci.selectedPlaces" = 16,
                  "ci.selectedIndices" = [3.0, M, M], "ci.selectedValue" = "c" }
     }
 
@@ -104,21 +104,28 @@ spec! {
         expect { "ci.selectMultiple" = 1, "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M,
                  "ci.selectedValue" = "", "ci.selectedIndices" = [M, M, M] }
         act("ci", "updateSelectedIndices", [3, 1])
-        expect { "ci.numSelectedIndices" = 2, "ci.selectedIndices" = [1.0, 3.0, M],
-                 "ci.selectedIndex" = 1, "ci.selectedValue" = "cat", "ci.selectedChoice" = 1,
-                 "ci.selectedPlaces" = 5, "a.selected" = 1, "b.selected" = 0,
-                 "c.selected" = 1, "ci.valueChanged" = 1 }
+        // In the order chosen, as the current core keeps them; each
+        // place's rank a digit of 4.
+        expect { "ci.numSelectedIndices" = 2, "ci.selectedIndices" = [3.0, 1.0, M],
+                 "ci.selectedIndex" = 3, "ci.selectedValue" = "monkey", "ci.selectedChoice" = 3,
+                 "ci.selectedPlaces" = 18, "a.selected" = 1, "b.selected" = 0,
+                 "c.selected" = 1, "a.selectedRank" = 2, "c.selectedRank" = 1,
+                 "ci.valueChanged" = 1 }
+        act("ci", "updateSelectedIndices", [1, 3, 7, 1])
+        expect { "ci.selectedIndices" = [1.0, 3.0, M], "ci.selectedValue" = "cat" }
         act("ci", "updateSelectedIndices", [3, 7])
         expect { "ci.numSelectedIndices" = 1, "ci.selectedIndices" = [3.0, M, M],
                  "ci.selectedValue" = "monkey", "a.selected" = 0 }
         act("ci", "updateSelectedIndices", [])
         expect { "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M, "ci.selectedValue" = "" }
+        request { "ci.selectedIndex" = 2 }
+        dropped(1)
     }
 
     case "selectMultiple shuffled: the places chosen are as shown" {
         doenet r#"<choiceInput name="ci" selectMultiple shuffleOrder><label>c</label><choice name="a">cat</choice><choice name="b">dog</choice><choice name="c">monkey</choice></choiceInput><p name="v">$ci</p>"#;
-        act("ci", "updateSelectedIndices", [2])
-        expect { "ci.numSelectedIndices" = 1, "ci.selectedIndices" = [2.0, M, M] }
+        act("ci", "updateSelectedIndices", [2, 1])
+        expect { "ci.numSelectedIndices" = 2, "ci.selectedIndices" = [2.0, 1.0, M] }
     }
 
     case "the selection action of an input that selects one" {

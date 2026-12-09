@@ -623,14 +623,26 @@ impl<'a> Planning<'a> {
         let mut bits = Vec::with_capacity(n);
         let mut correct = Vec::with_capacity(n);
         let mut both = Vec::with_capacity(n);
+        // The submitted holds each place's rank as a digit of `n + 1`
+        // (at most 13 choices, so it and each `floor(v / base^j)` are
+        // exact). Place `j + 1` was chosen when its digit is a rank:
+        // `floor(v / base^j)` is more than `base` times the next.
+        let base = (n + 1) as f64;
+        let shifted: Vec<Port> = (0..=n)
+            .map(|j| {
+                if j == 0 {
+                    return ports.submitted;
+                }
+                let over = wiring.hidden(Source::op(
+                    OpSpec::Div,
+                    vec![Arg::Own(ports.submitted), Arg::Const(base.powi(j as i32))],
+                ));
+                wiring.hidden(Source::computed(OpSpec::Floor, vec![over]))
+            })
+            .collect();
         for j in 0..n {
-            // Whether place `j + 1` was chosen: that bit of the submitted.
-            let shifted = wiring.hidden(Source::op(
-                OpSpec::Div,
-                vec![Arg::Own(ports.submitted), Arg::Const(2f64.powi(j as i32))],
-            ));
-            let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![shifted]));
-            let bit = wiring.hidden(Source::computed_k(OpSpec::Mod, whole, 2.0));
+            let next = wiring.hidden(Source::computed_k(OpSpec::Mul, shifted[j + 1], base));
+            let bit = wiring.hidden(Source::computed(OpSpec::Lt, vec![next, shifted[j]]));
             // The credit of the choice shown there.
             let credit = if shuffled {
                 let mut args = vec![Arg::Elem(ci, Port::table(first + j))];

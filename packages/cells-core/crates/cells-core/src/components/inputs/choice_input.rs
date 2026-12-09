@@ -23,12 +23,14 @@ component! {
     /// the last choice kept last with `preserveLastChoice`.
     ///
     /// With `selectMultiple` (its own, or the answer's whose `<choice>`s
-    /// it is made of), each `<choice>` holds whether it is chosen, an
-    /// essential flag a student's selection writes, and the input derives
-    /// the rest from them (ADR 0077, amended). `selectedIndices` and
-    /// `selectedValues` are two more named sequences, one cell a choice: a
-    /// capped list (ADR 0041 decision 2) of the chosen places as shown,
-    /// in the order shown (increasing), and their texts, the first
+    /// it is made of), each `<choice>` holds where it was chosen among
+    /// those chosen (`selectedRank`, 0 for not), essential state a
+    /// student's selection writes, and the input derives the rest from
+    /// them (ADR 0077, amended). `selectedIndices` and `selectedValues`
+    /// are two more named sequences, one cell a choice: a capped list (ADR
+    /// 0041 decision 2) of the chosen places as shown, in the order they
+    /// were chosen (as the current core keeps them), and their texts, the
+    /// first
     /// `numSelectedIndices` live and the rest missing. `selectedIndex`
     /// and `selectedValue` are the first. A bare `$ci` is the text of its
     /// choice, `selectedValue`, as the current core's `selectedValues`.
@@ -61,8 +63,9 @@ component! {
         // How many are chosen: the live length of `selectedIndices` and
         // `selectedValues`.
         numSelectedIndices: by_planner { rendered },
-        // The places chosen as one number, the sum of `2^(k-1)` over each
-        // place `k` (as shown) chosen: what an answer records of a
+        // The places chosen and their order as one number, the sum of
+        // `rank * (n+1)^(k-1)` over each place `k` (as shown) of `n`, its
+        // rank 0 when it is not chosen: what an answer records of a
         // `selectMultiple` input.
         selectedPlaces: by_planner,
     }
@@ -94,10 +97,15 @@ component! {
 pub const SELECTED_INDEX: usize = Props::AT.selectedIndex;
 
 /// `updateSelectedIndices`: a student's choice of the places `args` (as
-/// shown, from 1), which marks the input changed (ADR 0094). Of an input
-/// that selects several, each `<choice>` child's flag is requested, set
-/// when its place is among `args` (a place that names none is ignored);
-/// else `selectedIndex` is requested the first place, 0 (none) for none.
+/// shown, from 1), in the order given, which marks the input changed (ADR
+/// 0094). Of an input that selects several, each `<choice>` child's
+/// `selectedRank` is requested: where its place first comes among `args`
+/// (a place that names none, or one given before, is passed over), 0 when
+/// it is not among them, so the input reports them in the order given, as
+/// the current core keeps them; else `selectedIndex` is requested the
+/// first place, 0 (none) for none. The current core also passes over a
+/// disabled choice's place; a `disabled` choice is refused at load here,
+/// so none is.
 fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let changed = view.request(Props::AT.valueChanged, 1.0);
     if view.value(Props::AT.selectMultiple) != 1.0 {
@@ -109,24 +117,31 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
         .filter(|&k| view.type_of(k) == ComponentType::Choice)
         .collect();
     let order = view.sequence(0);
-    let mut chosen = vec![false; choices.len()];
+    let mut rank = vec![0.0; choices.len()];
+    let mut next = 1.0;
     for &place in args {
         if place.fract() != 0.0 || place < 1.0 || place > order.len() as f64 {
             continue;
         }
         let j = order[place as usize - 1];
-        if j.fract() == 0.0 && j >= 1.0 && j <= choices.len() as f64 {
-            chosen[j as usize - 1] = true;
+        if j.fract() == 0.0 && j >= 1.0 && j <= choices.len() as f64 && rank[j as usize - 1] == 0.0
+        {
+            rank[j as usize - 1] = next;
+            next += 1.0;
         }
     }
     let mut out: Vec<Request> = choices
         .iter()
-        .zip(chosen)
-        .map(|(&k, on)| view.request_of(k, super::choice::SELECTED_FLAG, f64::from(u8::from(on))))
+        .zip(rank)
+        .map(|(&k, r)| view.request_of(k, super::choice::SELECTED_RANK, r))
         .collect();
     out.push(changed);
     out
 }
+
+/// The most choices an input that selects several may have: `(n + 1)^n`,
+/// the bound of what `selectedPlaces` records, stays below `2^53`.
+const MAX_MULTIPLE_CHOICES: usize = 13;
 
 /// Whether a choice input of record `record` selects several: its own
 /// `selectMultiple`, or, for the input an answer makes of its
@@ -155,6 +170,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
     }
     let n = attrs.choices.len();
+    // What `selectedPlaces` records is each place's rank as a digit of
+    // `n + 1`, which a float holds exactly for at most this many choices.
+    if multiple && n > MAX_MULTIPLE_CHOICES {
+        return Err(Error::Unsupported(format!(
+            "<choiceInput selectMultiple> of more than {MAX_MULTIPLE_CHOICES} choices"
+        )));
+    }
+    let base = (n + 1) as f64;
     let at = Props::PORTS;
     let mut wiring = ElemWiring::with_list(ComponentType::ChoiceInput, n);
     // How many of the positions are shuffled: none without
@@ -231,35 +254,52 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // from the choices' flags, else the one `selectedIndex` names.
     let (first, indices, count, places): (Wire, Vec<Port>, Wire, Wire) = if multiple && own_choices
     {
-        let flags: Vec<Port> = choices
+        let ranks: Vec<Port> = choices
             .iter()
-            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.selected)))
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.selectedRank)))
             .collect();
-        // The flag of the choice shown at each place.
+        // The rank of the choice shown at each place.
         let shown: Vec<Port> = (1..=n)
             .map(|j| {
                 if shuffled > 1 {
                     let mut args = vec![order_ports[j - 1]];
-                    args.extend(flags.iter().copied());
+                    args.extend(ranks.iter().copied());
                     wiring.hidden(Source::computed(
                         OpSpec::Vec(VecOp::Choose { n: byte(n) }),
                         args,
                     ))
                 } else {
-                    flags[j - 1]
+                    ranks[j - 1]
                 }
             })
             .collect();
-        // Each place where its choice is chosen, else past every place
-        // (`j / 0`), sorted: the places chosen first, in order.
+        // Whether the choice shown at each place is chosen: in document
+        // order, the choice's own `selected`.
+        let chosen: Vec<Port> = if shuffled > 1 {
+            shown
+                .iter()
+                .map(|&r| wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(r)])))
+                .collect()
+        } else {
+            choices
+                .iter()
+                .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.selected)))
+                .collect()
+        };
+        // Each place chosen as its rank then its place in one number
+        // (`rank * base + j`), else past every one (`j / 0`), sorted: the
+        // places chosen first, in the order chosen. The ranks are 1 to
+        // the number chosen (the action writes them so), so the `k`-th
+        // key's place is it less `k * base`. A request on `selectedIndex`
+        // stops at the sort, as no request writes a choice's rank.
         let keys: Vec<Port> = shown
             .iter()
+            .zip(&chosen)
             .enumerate()
-            .map(|(j, &f)| {
-                wiring.hidden(Source::op(
-                    OpSpec::Div,
-                    vec![Arg::Const((j + 1) as f64), Arg::Own(f)],
-                ))
+            .map(|(j, (&r, &c))| {
+                let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, r, base));
+                let key = wiring.hidden(Source::computed_k(OpSpec::Add, scaled, (j + 1) as f64));
+                wiring.hidden(Source::computed(OpSpec::Div, vec![key, c]))
             })
             .collect();
         let sorted = wiring.hidden_vector(
@@ -271,19 +311,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         let indices: Vec<Port> = sorted
             .iter()
-            .map(|&k| wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, k, n as f64)))
+            .enumerate()
+            .map(|(k, &key)| {
+                let place =
+                    wiring.hidden(Source::computed_k(OpSpec::Sub, key, (k + 1) as f64 * base));
+                wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, place, n as f64))
+            })
             .collect();
         let count = Source::vector(
             VecOp::Reduce {
                 op: crate::program::Reduction::Sum,
                 n: byte(n),
             },
-            shown.clone(),
+            chosen,
         );
+        // Each place's rank as a digit of the base.
         let weighted: Vec<Port> = shown
             .iter()
             .enumerate()
-            .map(|(j, &f)| wiring.hidden(Source::computed_k(OpSpec::Mul, f, 2f64.powi(j as i32))))
+            .map(|(j, &r)| wiring.hidden(Source::computed_k(OpSpec::Mul, r, base.powi(j as i32))))
             .collect();
         let places = Source::vector(
             VecOp::Reduce {
@@ -323,7 +369,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let power = wiring.hidden(Source::computed_k(OpSpec::Sub, at.selectedIndex, 1.0));
         let weight = wiring.hidden(Source::op(
             OpSpec::Pow,
-            vec![Arg::Const(2.0), Arg::Own(power)],
+            vec![Arg::Const(base), Arg::Own(power)],
         ));
         let places = Source::computed_k(OpSpec::NanTo, weight, 0.0);
         (one.into(), indices, Wire::own(chosen), places.into())

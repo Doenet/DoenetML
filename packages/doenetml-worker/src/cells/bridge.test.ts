@@ -643,8 +643,8 @@ describe("renderer actions", () => {
     });
 
     // ADR 0077, amended: an input that selects several sends the places
-    // chosen, as shown and in the order shown; the core's action sets each
-    // choice's flag, and the answer grades the set.
+    // chosen, as shown and in the order chosen; the core's action sets each
+    // choice's rank, and the answer grades the set.
     it("picks several choices of an input that selects several", async () => {
         const bridge = await load(
             `<answer name="a" selectMultiple><choice credit="1">a</choice><choice>b</choice><choice credit="1">c</choice></answer>
@@ -665,7 +665,7 @@ describe("renderer actions", () => {
                 args: { selectedIndices },
             }).payload as Record<number, ElementUpdate>;
         expect(send([3, 1])[choiceInput.data.id].changedState).toEqual({
-            selectedIndices: [1, 3],
+            selectedIndices: [3, 1],
         });
         expect(send([2])[choiceInput.data.id].changedState).toEqual({
             selectedIndices: [2],

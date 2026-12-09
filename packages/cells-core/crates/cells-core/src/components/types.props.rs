@@ -499,7 +499,7 @@ impl ComponentType {
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
             ],
-            Choice => &[("selected", Is(Boolean)), ("selectedFlag", Is(Boolean))],
+            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),

@@ -397,7 +397,7 @@ spec! {
         expect { "a.credit" = 0 }
         act("a[1]", "updateSelectedIndices", [2, 1])
         act("a", "submitAnswer")
-        expect { "a.credit" = 1, "a[1].selectedValue" = "cat" }
+        expect { "a.credit" = 1, "a[1].selectedValue" = "dog" }
         act("a[1]", "updateSelectedIndices", [1, 2, 3])
         act("a", "submitAnswer")
         expect { "a.credit" = 0 }

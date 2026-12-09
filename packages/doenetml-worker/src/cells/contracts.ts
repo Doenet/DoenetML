@@ -552,7 +552,7 @@ function choiceOrder(r: Reads, c: number, n: number): number[] {
         : Array.from({ length: n }, (_, i) => i + 1);
 }
 
-/** The places chosen of a choice input, as shown and in the order shown:
+/** The places chosen of a choice input, as shown and in the order chosen:
  * with `selectMultiple`, the first `numSelectedIndices` of its
  * `selectedIndices` sequence (ADR 0077, amended); else its one
  * `selectedIndex`, when it names a choice. */

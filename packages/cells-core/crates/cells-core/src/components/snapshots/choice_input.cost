@@ -7,7 +7,7 @@ the choices are shown in document order: cells 15 · essential 2 · constant 11 
 shuffled, a choice is chosen where it is shown: cells 14 · essential 2 · constant 10 · instrs 2 · components 5
 a bare reference is the text of its choice: cells 25 · essential 2 · constant 16 · instrs 7 · components 8
 one chosen: the lists of what is chosen have one live entry: cells 15 · essential 2 · constant 11 · instrs 2 · components 6
-selectMultiple: each choice holds whether it is chosen: cells 24 · essential 4 · constant 10 · instrs 8 · components 6
-selectMultiple shuffled: the places chosen are as shown: cells 46 · essential 4 · constant 25 · instrs 15 · components 8
+selectMultiple: each choice holds whether it is chosen: cells 39 · essential 4 · constant 13 · instrs 20 · components 6
+selectMultiple shuffled: the places chosen are as shown: cells 61 · essential 4 · constant 28 · instrs 27 · components 8
 the selection action of an input that selects one: cells 14 · essential 2 · constant 10 · instrs 2 · components 5
 selectMultiple with a selectedIndex is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

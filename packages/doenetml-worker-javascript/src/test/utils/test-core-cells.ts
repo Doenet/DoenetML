@@ -266,7 +266,7 @@ function choiceInputFlag(x: { cells: Cells; idx: number }, name: string) {
 }
 
 /** The places a choice input has chosen, as shown and in the order
- * shown: with `selectMultiple` the first `numSelectedIndices` of its
+ * chosen: with `selectMultiple` the first `numSelectedIndices` of its
  * `selectedIndices` (ADR 0077, amended), else its `selectedIndex` when it
  * names a choice. */
 function selectedPlacesOf(cells: Cells, ci: number): number[] {
@@ -281,19 +281,22 @@ function selectedPlacesOf(cells: Cells, ci: number): number[] {
     return Number.isInteger(k) && k >= 1 ? [k] : [];
 }
 
-/** The texts at the places a submitted `selectedPlaces` holds, the sum
- * of `2^(k-1)` over each place `k` chosen (ADR 0077, amended), in the
- * order shown. */
+/** The texts at the places a submitted `selectedPlaces` holds, in the
+ * order chosen: each place `k` (as shown) of `n` holds its rank as the
+ * digit of `(n + 1)^(k-1)`, 0 when it was not chosen (ADR 0077,
+ * amended). */
 function placesResponses(cells: Cells, ci: number, places: number): string[] {
-    const out: string[] = [];
-    if (!Number.isInteger(places)) return out;
-    for (let k = 1; places > 0; k++, places = Math.floor(places / 2)) {
-        if (places % 2 === 1) {
-            const text = choiceTextAt(cells, ci, k);
-            if (text !== null) out.push(text);
-        }
+    if (!Number.isInteger(places)) return [];
+    const n = cells.propCells(ci, "choiceOrder").length;
+    const ranked: [number, number][] = [];
+    for (let k = 1; k <= n && places > 0; k++) {
+        const rank = places % (n + 1);
+        if (rank > 0) ranked.push([rank, k]);
+        places = Math.floor(places / (n + 1));
     }
-    return out;
+    return ranked
+        .sort((a, b) => a[0] - b[0])
+        .flatMap(([, k]) => choiceResponses(cells, ci, k));
 }
 
 /** An answer's current responses: each input's, a choice input's the
