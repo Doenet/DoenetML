@@ -92,6 +92,62 @@ const _: () = assert!(
     "a segment's endpoints must be x1 y1 x2 y2"
 );
 
+/// Says, as an info, what placing attributes the segment does not use,
+/// as the current core does: `slope`, `length`, `midpoint` and
+/// `midpointOffset` beside two endpoints (`doenet-i0001`), `slope` and
+/// `length` beside one endpoint and a midpoint (`doenet-i0003`), and a
+/// `midpointOffset` with no midpoint (`doenet-i0002`).
+fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
+    let (n_ends, midpoint) = (attrs.endpoints.len(), attrs.midpoint.is_some());
+    let (slope, length) = (attrs.slope.is_some(), attrs.length.is_some());
+    let offset = attrs.midpointOffset.is_some();
+    let named = |names: &[(&'static str, bool)]| -> Vec<&'static str> {
+        names
+            .iter()
+            .filter(|(_, on)| *on)
+            .map(|(n, _)| *n)
+            .collect()
+    };
+    let (code, ignored, when) = if (slope || length || midpoint) && n_ends >= 2 {
+        let ignored = named(&[
+            ("slope", slope),
+            ("length", length),
+            ("midpoint", midpoint),
+            ("midpointOffset", offset),
+        ]);
+        ("doenet-i0001", ignored, "two endpoints are specified")
+    } else if !midpoint && offset {
+        ctx.warn(
+            "doenet-i0002",
+            "midpointOffset has no effect without a midpoint",
+        );
+        return;
+    } else if n_ends == 1 && midpoint && (slope || length) {
+        let ignored = named(&[("slope", slope), ("length", length)]);
+        (
+            "doenet-i0003",
+            ignored,
+            "an endpoint and a midpoint are both specified",
+        )
+    } else {
+        return;
+    };
+    let list = match ignored.as_slice() {
+        [one] => one.to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => return,
+    };
+    let verb = if ignored.len() == 1 { "is" } else { "are" };
+    ctx.warn_with(
+        code,
+        &format!("{list} {verb} ignored when {when}"),
+        &[
+            ("attributes", list.clone()),
+            ("attributesCount", ignored.len().to_string()),
+        ],
+    );
+}
+
 /// Plans a segment from its `endpoints`: the first two points it names,
 /// each defaulted when missing. With fewer than two, a `midpoint`,
 /// `slope` or `length` places it, as the current core's cases do: one
@@ -103,6 +159,7 @@ const _: () = assert!(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
+    ignored_attributes(ctx, &attrs);
     let ends = attrs.endpoints;
     let mut wiring = ElemWiring::of(ComponentType::LineSegment);
     let midpoint = attrs.midpoint.map(PointAttr::point).transpose()?;

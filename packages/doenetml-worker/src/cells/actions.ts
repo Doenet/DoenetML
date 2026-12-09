@@ -219,6 +219,23 @@ function gated(
             : { kind: "none" };
 }
 
+/** A polygon's reflection across the vertical line through the mean of
+ * its vertices, every vertex asked for as one point group, as the current
+ * core's reflectPolygon; nothing while `allowReflection` is false. */
+const reflect: Resolver = (t, c) => {
+    if (!allows(t, c, "allowReflection")) return { kind: "none" };
+    const vertices = listPoints(t, c);
+    if (vertices.length === 0) return { kind: "none" };
+    const xs = vertices.map(([x]) => t.value(x));
+    const mean = xs.reduce((a, x) => a + x, 0) / xs.length;
+    return movePoints(
+        vertices.map(([x, y], i): [Point, Point] => [
+            [x, y],
+            [2 * mean - xs[i], t.value(y)],
+        ]),
+    );
+};
+
 /** A polygon's drag: as many parts as `pointCoords` names. */
 function polygonDrag(resolver: Resolver): Resolver {
     return gated(
@@ -355,12 +372,14 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         movePolygon: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
+        reflectPolygon: reflect,
     },
     // A polygon that is not closed (ADR 0075).
     polyline: {
         movePolyline: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
+        reflectPolyline: reflect,
     },
     // A ray's and a vector's drag asks for both points, the one not dragged
     // where it is, as the current core's moveRay and moveVector keep it.
@@ -445,6 +464,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         movePolygon: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
+        reflectPolygon: reflect,
     },
     // The core snaps and clamps (ADR 0003).
     slider: {

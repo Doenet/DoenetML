@@ -676,3 +676,26 @@ fn an_extend_that_names_nothing_extends_nothing() {
     assert_eq!(doc.rendered_text(doc.resolve_path("t").unwrap()), "＿");
     assert_eq!(doc.rendered_text(doc.resolve_path("u").unwrap()), "u");
 }
+
+/// A copy of a prop, and a reference to one in text, shows by its owner's
+/// display settings where it writes none, as the current core's prop
+/// copies shadow them (ADR 0107): a circle's radius, a vector's
+/// displacement and tail, each through the copy that writes the settings.
+#[test]
+fn a_copy_of_a_prop_shows_by_its_owners_settings() {
+    let doc = load(
+        r#"<circle center="(12.3456789, 0.123456789)" radius="1234.56789" name="c1"/>
+           <circle extend="$c1" displayDigits="4" displayDecimals="1" name="c1a"/>
+           <p name="c"><number extend="$c1.radius"/>; <number extend="$c1a.radius"/>; <coords extend="$c1a.center"/>; <number extend="$c1a.radius" displayDigits="2"/></p>
+           <vector tail="(2.58106823,510.523950183)" head="(5.2164162,623.5234601)" name="v1"/>
+           <vector extend="$v1" name="v2" displayDigits="6"/>
+           <p name="v"><vector extend="$v2.displacement"/>; <point extend="$v2.tail"/></p>
+           <p name="r">$c1a.radius; $c1a.center; $c1.radius</p>"#,
+    )
+    .unwrap();
+    let text = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(text("c"), "1234.57; 1234.6; (12.35, 0.1235); 1200");
+    assert_eq!(text("v"), "(2.63535, 113); (2.58107, 510.524)");
+    // A reference to the prop in text likewise.
+    assert_eq!(text("r"), "1234.6; (12.35, 0.1235); 1234.57");
+}
