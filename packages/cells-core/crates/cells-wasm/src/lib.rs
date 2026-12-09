@@ -962,8 +962,9 @@ mod tests {
         assert_eq!(a11y["args"]["component"], "graph");
         assert!(a11y["node"].is_number());
         let err = &list[1];
-        // A reference that names nothing is a warning (ADR 0046).
-        assert_eq!(err["kind"], "warning");
+        // A reference the DoenetML proves names nothing is an error (D75,
+        // ADR 0046 amended).
+        assert_eq!(err["kind"], "error");
         assert_eq!(err["code"], "doenet-w0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));
         assert!(err.get("level").is_none() && err.get("args").is_none());
