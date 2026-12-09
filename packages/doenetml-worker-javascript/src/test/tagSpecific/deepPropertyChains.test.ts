@@ -543,4 +543,80 @@ describe("Deep property chains @group4", async () => {
             expect(second.diagnostics()).eqls([]);
         },
     );
+
+    it(
+        "a chain whose run-time index is empty is info i0018, as its first step alone is; one written as a literal is a warning (DIAG-1, DIAG-2)",
+        { tags: principle("DIAG-1", "DIAG-2") },
+        async () => {
+            const { text, diagnostics, type } = await load(`
+    <point name="P">(3,4)</point>
+    <line name="l" through="(1,2) (5,6)"/>
+    <pointList name="pl">(1,2) (3,4)</pointList>
+    <vector name="v" tail="(0,0)" head="(3,4)"/>
+    <mathInput name="n"/>
+    <p name="p0">$P.xs[$n]</p>
+    <p name="p1">$P.xs[$n].latex</p>
+    <p name="p2">$P.xs[$n].text</p>
+    <p name="p3">$l.points[$n].coords</p>
+    <p name="p4">$l.points[1].xs[$n].latex</p>
+    <p name="p5">$pl[2].xs[$n].latex</p>
+    <p name="p6">$v.xs[$n].latex</p>
+    <p name="p7"><text extend="$P.xs[$n].latex"/></p>
+    <repeat name="r" for="1" valueName="i">
+      <point name="R">(7,8)</point>
+      <p name="q">$R.xs[$n].latex</p>
+    </repeat>
+    `);
+            const names = ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"];
+            for (const name of names) {
+                expect(await text(name), name).eq("＿");
+            }
+            expect(await text("r[1].q")).eq("＿");
+            const empty = [
+                "info doenet-i0018: Could not find prop xs[$n] on a component of type point",
+                "info doenet-i0018: Could not find prop xs[$n].latex on a component of type point",
+                "info doenet-i0018: Could not find prop xs[$n].text on a component of type point",
+                "info doenet-i0018: Could not find prop points[$n].coords on a component of type line",
+                "info doenet-i0018: Could not find prop xs[$n].latex on a component of type point",
+                "info doenet-i0018: Could not find prop pl[2].xs[$n].latex on a component of type pointList",
+                "info doenet-i0018: Could not find prop xs[$n].latex on a component of type vector",
+                "info doenet-i0018: Could not find prop xs[$n].latex on a component of type point",
+                "info doenet-i0054: `$P.xs[$n].latex` names nothing now, so this `<text>` is missing until it does.",
+                "info doenet-i0018: Could not find prop xs[$n].latex on a component of type point",
+            ];
+            expect(diagnostics().toSorted()).eqls(empty.toSorted());
+
+            // Each gives its value once the index selects one
+            await type("n", "2");
+            expect(await text("p0")).eq("4");
+            expect(await text("p1")).eq("4");
+            expect(await text("p2")).eq("4");
+            expect(await text("p3")).eq("(5, 6)");
+            expect(await text("p4")).eq("2");
+            expect(await text("p5")).eq("4");
+            expect(await text("p6")).eq("4");
+            expect(await text("p7")).eq("4");
+            expect(await text("r[1].q")).eq("8");
+
+            await type("n", "");
+            for (const name of names) {
+                expect(await text(name), name).eq("＿");
+            }
+        },
+    );
+
+    it(
+        "a chain whose index is written as one that selects nothing is a warning, as its first step alone is (DIAG-1, DIAG-2)",
+        { tags: principle("DIAG-1", "DIAG-2") },
+        async () => {
+            const diagnostics = await check([
+                ["$Q.xs[0]", "＿"],
+                ["$Q.xs[0].latex", "＿"],
+            ]);
+            expect(diagnostics.toSorted()).eqls([
+                "warning doenet-w0104: No referent found for reference: `$Q.xs[0].latex`",
+                "warning doenet-w0104: No referent found for reference: `$Q.xs[0]`",
+            ]);
+        },
+    );
 });

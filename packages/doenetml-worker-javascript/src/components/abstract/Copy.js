@@ -80,6 +80,7 @@ import { gatherVariantComponents } from "../../utils/variants";
 import {
     PROPERTY_CHAIN,
     chainPrefixLength,
+    firstStepNamesNoProperty,
     propertyChainOf,
     propertyChainReplacements,
     stepGivesList,
@@ -1046,10 +1047,15 @@ export default class Copy extends CompositeComponent {
                         unresolvedPath: dependencyValues.unresolvedPath,
                         componentInfoObjects,
                     });
+                    const ind = Number(key.slice("chainPrefix".length));
                     if (chain) {
-                        propertyChainBySource[
-                            Number(key.slice("chainPrefix".length))
-                        ] = chain;
+                        propertyChainBySource[ind] = chain;
+                    } else if (
+                        firstStepNamesNoProperty(dependencyValues[key])
+                    ) {
+                        propertyChainBySource[ind] = {
+                            firstStepNamesNoProperty: true,
+                        };
                     }
                 }
                 return { setValue: { propertyChainBySource } };
@@ -1076,6 +1082,7 @@ export default class Copy extends CompositeComponent {
                             dependencyValues.propNameFoundBySource?.map(
                                 (propName, ind) =>
                                     dependencyValues.propertyChainBySource[ind]
+                                        ?.rest
                                         ? PROPERTY_CHAIN
                                         : propName,
                             ) ?? null,
@@ -5049,7 +5056,36 @@ export async function replacementFromProp({
                 return blankReplacement();
             }
 
-            if (unresolvedPath[0].name === "") {
+            // A deep property chain whose first step is a property its
+            // source has with an index that selects nothing now, as an
+            // index from a value that is not a number now
+            // (`$P.xs[$n].latex`, `$pl[2].xs[$n].latex` with `n` empty),
+            // names nothing as that step alone does (`$P.xs[$n]`): info
+            // `doenet-i0018`, as a value can change (DIAG-1, DIAG-2).
+            const chainPrefix = chainPrefixLength(unresolvedPath);
+            const propertyStep = unresolvedPath[chainPrefix - 1];
+            const propertyStepSourceType =
+                chainPrefix === 2
+                    ? components[replacementSource.componentIdx]?.constructor
+                          .listEntryComponentType
+                    : replacementSource.componentType;
+            const chainFirstStepNamesNoProperty =
+                Boolean(
+                    (await component.stateValues.propertyChainBySource)?.[
+                        sourceNum
+                    ]?.firstStepNamesNoProperty,
+                ) &&
+                propertyStep?.index?.length > 0 &&
+                propertyStepSourceType !== undefined &&
+                typeHasProperty({
+                    componentType: propertyStepSourceType,
+                    propName: propertyStep.name,
+                    componentInfoObjects,
+                });
+
+            if (chainFirstStepNamesNoProperty) {
+                // reported below
+            } else if (unresolvedPath[0].name === "") {
                 // A deep property chain after an entry of a list
                 // (`$pl[5].coords.latex`) whose entry is past the end names
                 // nothing, silently, as `$pl[5].coords` does (#1499, D19).
@@ -5101,14 +5137,16 @@ export async function replacementFromProp({
             // values (`$P.xs[2].numItems`) that the item's type does not
             // have names nothing, as after any one component of that type
             // (`$m.numItems`, COLL-1).
-            const itemPropertyDiagnostic = missingPropertyOfPropertyItem({
-                source: components[replacementSource.componentIdx],
-                unresolvedPath,
-                originalPath: await component.stateValues.originalPath,
-                allDoenetMLs,
-                componentInfoObjects,
-                publicAliasSubstitutions,
-            });
+            const itemPropertyDiagnostic =
+                !chainFirstStepNamesNoProperty &&
+                missingPropertyOfPropertyItem({
+                    source: components[replacementSource.componentIdx],
+                    unresolvedPath,
+                    originalPath: await component.stateValues.originalPath,
+                    allDoenetMLs,
+                    componentInfoObjects,
+                    publicAliasSubstitutions,
+                });
             if (itemPropertyDiagnostic) {
                 diagnostics.push(itemPropertyDiagnostic);
                 return {
@@ -5128,7 +5166,9 @@ export async function replacementFromProp({
             // One whose first step is a list (`$r[1].P.xs.text`, a list the
             // load could not see, D59) is not a chain, and is reported as
             // before.
-            if (
+            if (chainFirstStepNamesNoProperty) {
+                // reported below
+            } else if (
                 unresolvedPath.length > 1 &&
                 unresolvedPath[0].name &&
                 typeHasProperty({
@@ -5156,7 +5196,7 @@ export async function replacementFromProp({
             // `reportMissingProperty`; D19, D75), naming the reference as
             // written. What follows a composite may be a name it does not
             // hold now (`pathStartsWithProperty` unset), reported as before.
-            if (
+            else if (
                 unresolvedPath.length > 1 &&
                 component.doenetAttributes?.pathStartsWithProperty
             ) {

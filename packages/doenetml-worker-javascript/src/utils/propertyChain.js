@@ -111,6 +111,20 @@ export function propertyChainOf({
 }
 
 /**
+ * Whether the first step of a chain, read alone on a source (the dependency
+ * `chainPrefix`), names no property of it now: an index from a value that is
+ * not a number now (`xs[$n]` of `$P.xs[$n].latex`, `n` empty), or a property
+ * an entry of a list lacks (`[2].bad` of `$pl[2].bad.latex`). One past an
+ * end (`$l.points[3].coords`) names a property, which has no value now.
+ */
+export function firstStepNamesNoProperty(prefix) {
+    // The dependency gives no component for such a step; for a property
+    // the source lacks (`bad` of `$Q.bad.x`) it gives the source with no
+    // state variable, and for one past an end, the source with that one.
+    return prefix === null;
+}
+
+/**
  * How many parts of `unresolvedPath` are the first step of a chain read on
  * a source, or 0 when the path is not a chain: a property (`x` of
  * `$Q.x.latex`), or an index into a list and a property of that entry
