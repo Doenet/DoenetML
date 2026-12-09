@@ -5136,17 +5136,18 @@ export async function replacementFromProp({
             // A property after one item of a property holding several
             // values (`$P.xs[2].numItems`) that the item's type does not
             // have names nothing, as after any one component of that type
-            // (`$m.numItems`, COLL-1).
-            const itemPropertyDiagnostic =
-                !chainFirstStepNamesNoProperty &&
-                missingPropertyOfPropertyItem({
-                    source: components[replacementSource.componentIdx],
-                    unresolvedPath,
-                    originalPath: await component.stateValues.originalPath,
-                    allDoenetMLs,
-                    componentInfoObjects,
-                    publicAliasSubstitutions,
-                });
+            // (`$m.numItems`, COLL-1). That holds whatever the index
+            // selects now: `$P.xs[$n].bad` with `n` empty is a property
+            // the DoenetML names wrongly, a warning, not the info an empty
+            // index alone gives (DIAG-2).
+            const itemPropertyDiagnostic = missingPropertyOfPropertyItem({
+                source: components[replacementSource.componentIdx],
+                unresolvedPath,
+                originalPath: await component.stateValues.originalPath,
+                allDoenetMLs,
+                componentInfoObjects,
+                publicAliasSubstitutions,
+            });
             if (itemPropertyDiagnostic) {
                 diagnostics.push(itemPropertyDiagnostic);
                 return {
