@@ -46,6 +46,13 @@ component! {
         // current core's `points` has it.
         x3: by_planner,
         y3: by_planner,
+        // The radius of its arc, as given: math, kept as written as a
+        // measure is (`radiusExpr` its expression), else 1; and whether a
+        // right angle is drawn as a square, 0/1, else 1 (ADR 0107). Each
+        // a given value a bound input may write, as the current core's.
+        radius: by_planner { rendered, expr_of: radiusExpr },
+        radiusExpr: by_planner { expr_of: radiusExpr },
+        emphasizeRightAngle: by_planner { rendered, boolean },
     }
     combined_props {
         points: [x1, y1, x2, y2, x3, y3],
@@ -55,13 +62,15 @@ component! {
         angle: radians,
     }
     // How a renderer shows and draws it.
-    presentation { inDegrees, radius, emphasizeRightAngle, fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { inDegrees, fillOpacity, fillPatternOpacity, fillStyle }
     attributes {
         through: Points,
         radians: Math,
         degrees: Math,
         chooseReflexAngle: Text,
         betweenLines: Entries,
+        radius: Math,
+        emphasizeRightAngle: Flag(true),
     }
     children: Math,
     planner: Plan(plan),
@@ -197,7 +206,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             vec![at.x1, at.y1, at.x2, at.y2, at.radians],
         )
     });
+    // The arc's radius: as given, kept as written as a measure is.
+    let (radius, radius_expr) = match &attrs.radius {
+        Some(nodes) => {
+            let (n, e) = measure(ctx, nodes, GivenId::Attr(attr::radius, 0))?;
+            let expr = e.map_or_else(Wire::absent, |(id, kind)| kind.expr(Some(id), Post::None));
+            (over_math::value(&mut wiring, at.radiusExpr, n), expr)
+        }
+        None => (Wire::given_by(attr::radius, 1.0), Wire::absent()),
+    };
+    let emphasize = Wire::scalar(
+        attrs.emphasizeRightAngle,
+        GivenId::Attr(attr::emphasizeRightAngle, 0),
+    );
     wiring.set_planned(Planned {
+        radius,
+        radiusExpr: radius_expr,
+        emphasizeRightAngle: emphasize,
         x3,
         y3,
         radians,

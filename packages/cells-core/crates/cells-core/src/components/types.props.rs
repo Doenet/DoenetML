@@ -498,6 +498,11 @@ impl ComponentType {
                 ("radiansExpr", Is(Math)),
                 ("degreesExpr", Is(Math)),
                 ("points", ListOf(Point)),
+                // Its arc's radius and whether a right angle shows as a
+                // square (ADR 0107).
+                ("radius", Is(Math)),
+                ("radiusExpr", Is(Math)),
+                ("emphasizeRightAngle", Is(Boolean)),
             ],
 
             // Answers and actions.
