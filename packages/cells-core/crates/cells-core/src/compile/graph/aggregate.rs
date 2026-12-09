@@ -115,7 +115,7 @@ impl<'c> Stamp<'c> {
                 if self.aggregates_scores(c) {
                     self.credit(c);
                 } else {
-                    self.constant_credit(c, 0.0);
+                    self.untracked_credit(c);
                 }
             }
         }
@@ -275,14 +275,30 @@ impl<'c> Stamp<'c> {
         }
     }
 
-    /// A credit that cannot change, and its percentage (and progress
-    /// credit, when its type has one), as constants.
-    fn constant_credit(&mut self, c: Comp, credit: f64) {
+    /// A section that does not aggregate its scores, as a build has it:
+    /// its credit 0, and its progress the mean progress of what it holds,
+    /// which a `<cascade>` reads of it as a step (D86, amended).
+    fn untracked_credit(&mut self, c: Comp) {
         let (s, p) = self.credit_slots(c);
-        self.set(s, Def::Const(Some(credit)));
-        self.set(p, Def::Const(Some(100.0 * credit)));
-        if let Some(s) = self.progress_slot(c) {
-            self.set(s, Def::Const(Some(credit)));
+        self.set(s, Def::Const(Some(0.0)));
+        self.set(p, Def::Const(Some(0.0)));
+        let Some(ps) = self.progress_slot(c) else {
+            return;
+        };
+        let mut items = Vec::new();
+        self.scored_items(c, None, c, &mut items);
+        let at = self.repeats_around(self.template_of(c));
+        if items
+            .iter()
+            .any(|i| self.repeats_around(self.g.nodes[i.progress.index()].template) > at)
+        {
+            self.g.counted.push(ps);
+        }
+        let t = self.template_of(c);
+        let pairs = items.iter().map(|i| (i.weight, i.progress)).collect();
+        match self.mean_credit(t, pairs) {
+            Some(mean) => self.set(ps, Def::Alias(mean)),
+            None => self.set(ps, Def::Const(Some(1.0))),
         }
     }
 

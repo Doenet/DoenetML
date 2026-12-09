@@ -3,7 +3,7 @@ with no prefill the fraction is blank: cells 11 · essential 3 · constant 6 · 
 one blank box shows in the fraction: cells 11 · essential 3 · constant 6 · instrs 2 · components 4
 typing into its boxes makes the fraction: cells 13 · essential 3 · constant 6 · instrs 4 · components 6
 the prefills start each box: cells 11 · essential 3 · constant 6 · instrs 2 · components 4
-it is an answer's input: cells 26 · essential 6 · constant 12 · instrs 7 · components 7
+it is an answer's input: cells 29 · essential 6 · constant 12 · instrs 10 · components 7
 bound to a value, its boxes split it: cells 29 · essential 7 · constant 7 · instrs 15 · components 13
 bound to a number, it shows it over 1: cells 13 · essential 1 · constant 12 · instrs 0 · components 5
 a math child is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

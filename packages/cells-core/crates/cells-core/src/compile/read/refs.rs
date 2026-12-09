@@ -242,7 +242,12 @@ impl<'a> SourceReader<'a> {
                     };
                     t = bt;
                     cur = Some(be);
-                    ty = Some(self.outlined(bt).elems[be.index()].component_type);
+                    // A case's one component: the type every case's joins at.
+                    ty = if id.is_empty() {
+                        self.branches_type(&self.choice(cid).branches)
+                    } else {
+                        Some(self.outlined(bt).elems[be.index()].component_type)
+                    };
                 }
             }
         }
@@ -1292,6 +1297,17 @@ impl<'a> SourceReader<'a> {
         } else {
             prop
         };
+        // A `$ti` in a text answer's `<when>`: the answer's submitted text.
+        let (hops, steps, prop) = match self.settled.text_reads.get(&m) {
+            Some(&a) => {
+                let ty = self.outlined(t).elems[a.index()].component_type;
+                let sel = ty
+                    .resolve_prop("submitted")
+                    .ok_or_else(|| Error::Internal("an answer's submitted".into()))?;
+                (0, vec![Step::Elem(a)], Some(RefProp::of(ty, sel)))
+            }
+            None => (hops, steps, prop),
+        };
         let _p = crate::trace::tally("push");
         let plan = RefPlan {
             hops,
@@ -1758,10 +1774,34 @@ impl<'a> SourceReader<'a> {
         self.choice(cid)
             .branches
             .iter()
-            .find_map(|&b| match self.names().at_path(b, path) {
+            .find_map(|&b| match self.iface_hit(b, path) {
                 NameHit::One(x) => Some((b, x)),
                 _ => None,
             })
+    }
+
+    /// What interface path `path` names in branch `b`: the empty path is
+    /// the branch's one component (an extend of a reactive choice whose
+    /// cases each hold one, ADR 0076 §5).
+    pub(in crate::compile) fn iface_hit(&self, b: TemplateId, path: &[NameId]) -> NameHit {
+        if path.is_empty() {
+            return self.one_elem(b).map_or(NameHit::None, NameHit::One);
+        }
+        self.names().at_path(b, path)
+    }
+
+    /// The one element template `t` holds at its top, when it holds
+    /// exactly one component and that is an element.
+    pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
+        let mut comps = self
+            .outlined(t)
+            .children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)));
+        match (comps.next(), comps.next()) {
+            (Some(Child::Elem(e)), None) => Some(*e),
+            _ => None,
+        }
     }
 }
 

@@ -9,4 +9,4 @@ bound to a matrix, typing writes its entry: cells 62 · essential 8 · constant 
 bound to math text of a matrix, a resize writes it: cells 34 · essential 3 · constant 12 · instrs 19 · components 10
 bound to a tuple, typing writes its entry and a resize is dropped: cells 25 · essential 4 · constant 10 · instrs 11 · components 7
 bound, it remembers its largest grid: cells 25 · essential 4 · constant 11 · instrs 10 · components 7
-as an answer's input, its matrix is the response: cells 37 · essential 8 · constant 17 · instrs 11 · components 11
+as an answer's input, its matrix is the response: cells 40 · essential 8 · constant 17 · instrs 14 · components 11

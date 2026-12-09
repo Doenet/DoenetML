@@ -178,7 +178,19 @@ impl Outlining<'_> {
         }) {
             return Ok(());
         }
-        let text_answer = self.rd().answer_is_text(t, e, el)?;
+        // Its inputs' kind (D55) is the typing stage's once outlining is
+        // done; here, an answer with no `type` whose inputs written in it
+        // are all `<textInput>`s is a text answer as it will be.
+        let inputs_are_text = d.attr_peek(el, "type").is_none() && {
+            let kinds: Vec<_> = self
+                .rd()
+                .elem_children(t, e)
+                .into_iter()
+                .filter_map(|k| self.outlined(t).elems[k.index()].component_type.response())
+                .collect();
+            !kinds.is_empty() && kinds.iter().all(|k| matches!(k, ResponseKind::Text(_)))
+        };
+        let text_answer = inputs_are_text || self.rd().answer_is_text(t, e, el)?;
         // A boolean answer with no input of its own checks one it makes
         // (ADR 0077).
         if self.rd().answer_is_boolean(t, e, el) {
@@ -205,6 +217,7 @@ impl Outlining<'_> {
             if !has_input {
                 self.add_implicit_input(t, e, Role::ImplicitTextInput);
             }
+            self.mark_text_reads(t, e)?;
             return Ok(());
         }
         let mut inputs = Vec::new();
@@ -397,6 +410,56 @@ impl Outlining<'_> {
             }
             let r = self.add_value_response(t, e, p);
             values.push((key, r));
+        }
+        Ok(())
+    }
+
+    /// Each reference in text answer `e`'s whens that names its
+    /// `<textInput>` stands for the answer's submitted text, so its credit
+    /// changes only on submit (ADR 0067, ADR 0076 step 6).
+    fn mark_text_reads(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let d = self.dast;
+        let inputs: Vec<ElemId> = self
+            .rd()
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                matches!(
+                    self.outlined(t).elems[k.index()].component_type.response(),
+                    Some(ResponseKind::Text(_))
+                )
+            })
+            .collect();
+        let awards: Vec<ElemId> = self
+            .rd()
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| {
+                self.outlined(t).elems[k.index()]
+                    .component_type
+                    .plays(Role::Award)
+            })
+            .collect();
+        for a in awards {
+            let form = self.rd().award_form(&self.ar, t, a)?;
+            let Some((w, w_el)) = form.when else {
+                continue;
+            };
+            for m in self.rd().content_nodes(w_el) {
+                if d.kind(m) != NodeKind::Macro {
+                    continue;
+                }
+                let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, w, m)?;
+                let r = &self.ar.refs[p.index()];
+                if r.prop.is_none()
+                    && r.entries.is_empty()
+                    && let Some((rt, x)) = self.rd().static_target(&self.ar, t, p)
+                    && rt == t
+                    && inputs.contains(&x)
+                {
+                    self.settled.text_reads.insert(m, e);
+                }
+            }
         }
         Ok(())
     }

@@ -14,4 +14,4 @@ pieces of no type load: cells 8 · essential 0 · constant 8 · instrs 0 · comp
 hide hides its picks: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
 with one option, a name through it is that option's, with no warning: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
 a path inside a pick: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
-only picked options are scored: cells 21 · essential 5 · constant 11 · instrs 4 · components 4
+only picked options are scored: cells 24 · essential 5 · constant 11 · instrs 7 · components 4

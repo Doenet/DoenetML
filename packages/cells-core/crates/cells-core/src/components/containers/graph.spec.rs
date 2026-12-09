@@ -145,4 +145,31 @@ spec! {
             "s.size" = "small", "s.horizontalAlign" = "left", "s.displayMode" = "inline",
         }
     }
+
+    case "a grid of two positive numbers is its two spacings (ADR 0100)" {
+        doenet r#"<graph name="g" grid="1 pi/2"/><graph name="h" grid="  2   3  "/>
+                  <graph name="k" grid="2/3 3/4"/><graph name="m" grid="MEDIUM"/>"#;
+        expect { "g.xGridSpacing" = 1, "g.yGridSpacing" = std::f64::consts::FRAC_PI_2, "g.grid" = "",
+                 "h.xGridSpacing" = 2, "h.yGridSpacing" = 3,
+                 "k.xGridSpacing" = 2.0 / 3.0, "k.yGridSpacing" = 0.75,
+                 "m.grid" = "medium", "m.xGridSpacing" = f64::NAN }
+    }
+
+    case "a grid it cannot read is none, with the current core's warning" {
+        doenet r#"<graph name="g" grid="1 -2"/>"#;
+        diagnostics["doenet-w0119"]
+        expect { "g.grid" = "none", "g.xGridSpacing" = f64::NAN }
+    }
+
+    case "a grid of references follows them, none while one is not positive" {
+        doenet r#"<mathInput name="gx"/><mathInput name="gy" prefill="1.5"/>
+                  <graph name="g" grid="$gx $gy"/><graph name="h" grid="2$gx 3$gy"/>"#;
+        expect { "g.grid" = "none", "g.xGridSpacing" = crate::program::MISSING }
+        request { "gx.value" = 3 }
+        expect { "g.grid" = "", "g.xGridSpacing" = 3, "g.yGridSpacing" = 1.5,
+                 "h.xGridSpacing" = 6, "h.yGridSpacing" = 4.5 }
+        request { "gx.value" = -1 }
+        expect { "g.grid" = "none", "g.xGridSpacing" = crate::program::MISSING,
+                 "g.yGridSpacing" = crate::program::MISSING }
+    }
 }

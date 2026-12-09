@@ -246,8 +246,13 @@ fn census() {
     // answer's `responded` (ADR 0098), whether what it last submitted is
     // not blank, which a cascade reads only of a hand-graded answer: 12
     // more, all dead. A line's equation (D69), which it stands in as for a
-    // math: `lines.doenet`'s two lines have 2 more, live.
-    assert!(golden[0] <= 198 && golden[1] == 323, "{golden:?}");
+    // math: `lines.doenet`'s two lines have 2 more, live. An answer's
+    // credit is held at 0 while nothing is entered (D88 item 2), its
+    // credit times whether it was: 6 more, live. Logic is two-valued (D88
+    // item 3): each operand of an `and` or an `or` holds or not, a blank
+    // not: 11 more. A section that does not aggregate tracks its progress
+    // (D86, amended): 2 more.
+    assert!(golden[0] <= 198 && golden[1] == 342, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

@@ -34,7 +34,9 @@
 //! - `dropped(n)`: the last tick dropped `n` requests. A tick not followed
 //!   by `dropped` must drop none.
 //! - `act("name", "action")`: one tick carrying out the component's action
-//!   (a press is `"trigger"`, a submit `"submitAnswer"`, ADR 0040).
+//!   (a press is `"trigger"`, a submit `"submitAnswer"`, ADR 0040);
+//!   `act("name", "action", [1, 3])` gives it arguments (a choice input's
+//!   `updateSelectedIndices`, the places chosen).
 //! - `diagnostics["code", ..]`: every diagnostic's code, in order. A case
 //!   without it must load without any, so a warning cannot appear unseen.
 //!   The accessibility lint's are left out: they are about the document a
@@ -112,9 +114,10 @@ pub enum Op {
     Request(Vec<(&'static str, Value)>),
     /// `dropped(n)`: the last tick dropped this many requests.
     Dropped(usize),
-    /// `act("name", "action")`: one tick carrying out a component's
-    /// action (ADR 0040): a press, a submit.
-    Act(&'static str, &'static str),
+    /// `act("name", "action", [args])`: one tick carrying out a
+    /// component's action (ADR 0040) with its arguments: a press, a
+    /// submit, a selection.
+    Act(&'static str, &'static str, Vec<f64>),
     /// `diagnostics[..]`: every diagnostic's code, in order.
     Diagnostics(Vec<&'static str>),
 }
@@ -147,7 +150,10 @@ macro_rules! spec_op {
         $crate::testing::spec::Op::Dropped($n)
     };
     (act ($name:literal, $action:literal)) => {
-        $crate::testing::spec::Op::Act($name, $action)
+        $crate::testing::spec::Op::Act($name, $action, Vec::new())
+    };
+    (act ($name:literal, $action:literal, [$($arg:expr),* $(,)?])) => {
+        $crate::testing::spec::Op::Act($name, $action, vec![$(f64::from($arg)),*])
     };
     (diagnostics [ $($code:literal),* $(,)? ]) => {
         $crate::testing::spec::Op::Diagnostics(vec![$($code),*])
@@ -311,7 +317,7 @@ fn run_case(case: &Case) -> Result<String, String> {
                 }
                 check_reference(&doc, &at)?;
             }
-            Op::Act(name, action) => {
+            Op::Act(name, action, args) => {
                 for (d, which) in [(&mut doc, ""), (&mut pruned, ", pruned")] {
                     let c = d
                         .resolve_path(name)
@@ -319,7 +325,7 @@ fn run_case(case: &Case) -> Result<String, String> {
                     if d.action(c, action).is_none() {
                         return Err(format!("{at}: {name} has no action {action}"));
                     }
-                    let tick = d.act(c, action, &[]);
+                    let tick = d.act(c, action, args);
                     if let Some(e) = &tick.rebuild_error {
                         return Err(format!("{at}{which}: the rebuild failed: {e}"));
                     }

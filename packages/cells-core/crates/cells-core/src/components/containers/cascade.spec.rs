@@ -49,7 +49,7 @@ spec! {
         expect { "s.creditAchieved" = 0, "c.numCompleted" = 0 }
         request { "m2.value" = 2 }
         act("y", "submitAnswer")
-        expect { "s.creditAchieved" = 0, "b.creditAchieved" = 1 }
+        expect { "s.creditAchieved" = 0, "y.creditAchieved" = 1, "b.creditAchievedForProgress" = 1 }
         request { "m1.value" = 1 }
         act("x", "submitAnswer")
         expect { "s.creditAchieved" = 1, "c.numCompleted" = 2 }
@@ -88,16 +88,22 @@ spec! {
                     <p><mathInput name="m4"/><answer name="a4" response="$m4">4</answer></p>
                   </section>"#;
         expect { "outer.creditAchieved" = 0 }
-        // s2 is held back: s1 and the answer after the cascade are scored.
+        // s2 is held back: s1's answers and the answer after the cascade
+        // are scored, each as itself: a step does not aggregate (D86,
+        // amended), though its progress gates the cascade.
         request { "m1.expr" = "1" }
         act("a1", "submitAnswer")
-        expect { "outer.creditAchieved" = 0.25, "s1.creditAchieved" = 0.5 }
+        expect {
+            "outer.creditAchieved" = 1.0 / 3.0,
+            "s1.creditAchieved" = 0,
+            "s1.creditAchievedForProgress" = 0.5,
+        }
         request { "m2.expr" = "2" }
         act("a2", "submitAnswer")
-        expect { "outer.creditAchieved" = 1.0 / 3.0 }
+        expect { "outer.creditAchieved" = 0.5 }
         request { "m3.expr" = "3" }
         act("a3", "submitAnswer")
-        expect { "outer.creditAchieved" = 2.0 / 3.0, "c.numCompleted" = 2 }
+        expect { "outer.creditAchieved" = 0.75, "c.numCompleted" = 2 }
         request { "m4.expr" = "4" }
         act("a4", "submitAnswer")
         expect { "outer.creditAchieved" = 1 }
@@ -251,5 +257,27 @@ spec! {
         expect { "w.numCompleted" = 1 }
         act("s2.p.ans", "submitAnswer")
         expect { "w.numCompleted" = 2, "s2.p.ans.creditAchieved" = 0 }
+    }
+
+    // D86 (amended by #2808): a cascade tracks its steps' progress and
+    // does not change how the document is scored, so a step of two answers
+    // counts as two answers; a step aggregates when its author says so.
+    case "a cascade does not change scoring (D86)" {
+        doenet r#"<section name="s" aggregateScores>
+                    <cascade name="c" revealAll>
+                      <section name="a"><answer name="x">1</answer><answer name="x2">3</answer></section>
+                      <section name="b"><mathInput name="m2"/><answer name="y" response="$m2">2</answer></section>
+                    </cascade>
+                  </section>
+                  <section name="t" aggregateScores>
+                    <cascade revealAll>
+                      <section name="a2" aggregateScores><answer name="z">1</answer><answer name="z2">3</answer></section>
+                      <section name="b2"><mathInput name="m3"/><answer name="w" response="$m3">2</answer></section>
+                    </cascade>
+                  </section>"#;
+        request { "m2.expr" = "2", "m3.expr" = "2" }
+        act("y", "submitAnswer")
+        act("w", "submitAnswer")
+        expect { "s.creditAchieved" = 1.0 / 3.0, "t.creditAchieved" = 0.5 }
     }
 }

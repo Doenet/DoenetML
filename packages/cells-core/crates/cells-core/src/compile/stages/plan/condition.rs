@@ -194,7 +194,10 @@ impl<'a> Planning<'a> {
             if let Some(k) = lone {
                 let display = d.macro_display(refs[k]);
                 let message = not_a_boolean(&display, ValueKind::Text);
-                return Ok(Some(wiring.hidden(self.ar.type_mix(refs[k], &message))));
+                return Ok(Some(two_valued(
+                    wiring,
+                    self.ar.type_mix(refs[k], &message),
+                )));
             }
             // A text ordered against a value can never hold (D58): a type
             // mix, warned as one.
@@ -210,7 +213,7 @@ impl<'a> Planning<'a> {
                 );
                 self.ar.warn(m, "doenet-w0204", &message);
                 let missing = Source::constant(crate::program::MISSING);
-                return Ok(Some(wiring.hidden(missing)));
+                return Ok(Some(two_valued(wiring, missing)));
             }
             return Err(refuse(
                 "a text value in a condition that is not one `=` or `!=`",
@@ -511,7 +514,7 @@ struct Operand {
     numeric: Option<Source>,
 }
 
-impl CondParser<'_> {
+impl<'t> CondParser<'t> {
     /// What reference `p` reads, where the templates tell, and its node.
     fn kind_of(&self, p: RefId) -> Option<RefKind> {
         self.kinds.iter().find(|k| k.p == p).copied()
@@ -659,6 +662,7 @@ impl CondParser<'_> {
         next: fn(&mut Self, &mut Planning, &mut ElemWiring) -> Result<Port>,
     ) -> Result<Port> {
         let mut lhs = next(self, cp, wiring)?;
+        let mut joined = false;
         loop {
             if self.is_word(word) {
                 self.pos += 1;
@@ -667,7 +671,14 @@ impl CondParser<'_> {
             } else {
                 return Ok(lhs);
             }
+            // A blank operand is not true (D88 item 3): `＿ or true` is
+            // true, `＿ and true` false.
+            if !joined {
+                lhs = wiring.hidden(Source::computed(OpSpec::Truthy, vec![lhs]));
+                joined = true;
+            }
             let rhs = next(self, cp, wiring)?;
+            let rhs = wiring.hidden(Source::computed(OpSpec::Truthy, vec![rhs]));
             lhs = wiring.hidden(Source::computed(op, vec![lhs, rhs]));
         }
     }
@@ -700,6 +711,32 @@ impl CondParser<'_> {
             }
         }
         let a = self.operand(cp)?;
+        // `a ∈ b`, `a ⊂ b` and their negations, compared in the engine as
+        // sets (D89), a blank operand false and its negation true.
+        if let Some(Token::Ident(w)) = self.peek(0)
+            && let Some((rel, negated)) = set_relation(w)
+        {
+            self.pos += 1;
+            let b = self.operand(cp)?;
+            for o in [&a, &b] {
+                if let Some((m, _)) = self.text_in(o) {
+                    return Err(self.text_refused(m));
+                }
+            }
+            let (a, b) = (
+                self.symbolic(cp, wiring, &a, Post::None),
+                self.symbolic(cp, wiring, &b, Post::None),
+            );
+            let holds = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::SetRelation { rel }),
+                vec![a, b],
+            ));
+            return Ok(if negated {
+                wiring.hidden(Source::computed(OpSpec::Not, vec![holds]))
+            } else {
+                holds
+            });
+        }
         let rel = match (self.peek(0), self.peek(1)) {
             (Some(Token::Op('<')), Some(Token::Eq)) => Some(("<=", 2)),
             (Some(Token::Op('>')), Some(Token::Eq)) => Some((">=", 2)),
@@ -711,14 +748,20 @@ impl CondParser<'_> {
             _ => None,
         };
         let Some((rel, width)) = rel else {
+            // `isblank(v)`: whether `v` is wholly blank (D88 items 5, 8),
+            // never blank itself.
+            if let Some(inner) = self.is_blank_call(&a) {
+                let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
+                return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
+            }
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (D47 decision 4, D68).
             if let Some(mix) = self.not_boolean(&a) {
-                return Ok(wiring.hidden(cp.ar.type_mix(mix.0, &mix.1)));
+                return Ok(two_valued(wiring, cp.ar.type_mix(mix.0, &mix.1)));
             }
             if let Some(m) = self.boolean_in_arithmetic(&a) {
                 let message = boolean_as_number(&self.dast.macro_display(m));
-                return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+                return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
             }
             if let Some((m, _)) = self.text_in(&a) {
                 return Err(self.text_refused(m));
@@ -734,7 +777,7 @@ impl CondParser<'_> {
             .or_else(|| self.boolean_in_arithmetic(&b))
         {
             let message = boolean_as_number(&self.dast.macro_display(m));
-            return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+            return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
         }
         let mix = match (self.boolean_ref(&a), self.boolean_ref(&b)) {
             (Some(m), None) if self.not_boolean(&b).is_some() => Some(m),
@@ -744,7 +787,7 @@ impl CondParser<'_> {
         if let Some(m) = mix {
             let display = self.dast.macro_display(m);
             let message = boolean_as_number(&display);
-            return Ok(wiring.hidden(cp.ar.type_mix(m, &message)));
+            return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
         }
         // A text compared alone is compared as a text, never as the number
         // it writes (D58): ordered, it can never hold, a type mix; `=` and
@@ -756,7 +799,10 @@ impl CondParser<'_> {
                     self.dast.macro_display(m)
                 );
                 cp.ar.warn(m, "doenet-w0204", &message);
-                return Ok(wiring.hidden(Source::constant(crate::program::MISSING)));
+                return Ok(two_valued(
+                    wiring,
+                    Source::constant(crate::program::MISSING),
+                ));
             }
             return Err(self.text_refused(m));
         }
@@ -912,6 +958,22 @@ impl CondParser<'_> {
         cp.sym_operand(wiring, render_tokens(&self.toks[a.span.clone()]), post)
     }
 
+    /// The argument of an operand that is one call `isblank(...)`.
+    fn is_blank_call(&self, a: &Operand) -> Option<&'t [Token]> {
+        let toks: &'t [Token] = self.toks;
+        let span = a.span.clone();
+        match &toks[span.clone()] {
+            [Token::Ident(w), Token::LParen, .., Token::RParen]
+                if w.eq_ignore_ascii_case("isblank")
+                    && self.matching(span.start + 1).ok() == Some(span.end - 1)
+                    && span.end - span.start > 3 =>
+            {
+                Some(&toks[span.start + 2..span.end - 1])
+            }
+            _ => None,
+        }
+    }
+
     fn matching(&self, open: usize) -> Result<usize> {
         let mut depth = 0i32;
         for (i, t) in self.toks.iter().enumerate().skip(open) {
@@ -926,6 +988,14 @@ impl CondParser<'_> {
         }
         Err(self.err("missing ')'".into()))
     }
+}
+
+/// A condition holding a type mix (a blank) as a hidden port of `wiring`:
+/// it reports its blank, and does not hold (D88 item 3: a boolean is never
+/// blank).
+fn two_valued(wiring: &mut ElemWiring, blank: Source) -> Port {
+    let blank = wiring.hidden(blank);
+    wiring.hidden(Source::computed(OpSpec::Truthy, vec![blank]))
 }
 
 /// `lhs = rhs` or `lhs != rhs` with exactly one equality outside brackets:
@@ -971,9 +1041,27 @@ fn is_condition_token(t: &Token) -> bool {
     match t {
         Token::Eq => true,
         Token::Op(c) => matches!(c, '<' | '>' | '!' | '&' | '|'),
-        Token::Ident(w) => matches!(w.as_str(), "and" | "or" | "not"),
+        Token::Ident(w) => matches!(w.as_str(), "and" | "or" | "not") || set_relation(w).is_some(),
         _ => false,
     }
+}
+
+/// A set relation written as a word (or a symbol the tokenizer spells as
+/// one): the relation, and whether it is negated (D89; D88 item 9: a
+/// negated relation is the negation of its relation).
+fn set_relation(w: &str) -> Option<(crate::sym::SetRel, bool)> {
+    use crate::sym::SetRel::*;
+    Some(match w {
+        "elementof" => (ElementOf, false),
+        "notelementof" | "notin" => (ElementOf, true),
+        "containselement" => (Contains, false),
+        "notcontainselement" => (Contains, true),
+        "subset" | "subseteq" => (Subset, false),
+        "notsubset" | "notsubseteq" => (Subset, true),
+        "superset" | "supseteq" | "superseteq" => (Superset, false),
+        "notsuperset" | "notsupseteq" | "notsuperseteq" => (Superset, true),
+        _ => return None,
+    })
 }
 
 /// Tokens back as math text for the engine, each `$ref` as its

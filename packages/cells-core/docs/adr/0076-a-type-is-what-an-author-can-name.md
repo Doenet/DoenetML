@@ -466,12 +466,24 @@ Each step leaves the tests passing.
    of one is of its component. An answer's type follows its input
    (2026-11-30, D55): with no `type`, an answer whose inputs are all of
    one kind compares that kind (`answer_inputs_kind`), so a
-   `<textInput>`'s answer is a text answer, where it was refused. Open:
-   an extend of a reactive choice whose branches join (`<math
-   extend="$cc"/>` of a number and a math), which needs an interface
-   entry for a branch's one unnamed component; an answer's responses as
-   a tuple, and §6's literal index into one, since no
-   `submittedResponses` exists yet; a `<when>` in a text answer's award.
+   `<textInput>`'s answer is a text answer, where it was refused. An
+   extend of a reactive choice whose cases each hold one component of
+   types that join (`<math extend="$cc"/>` of a number and a math) is of
+   the chosen case's component (2026-12-08): its interface entry under
+   the empty path, a stand-in of the joined type that reads a member of
+   another type by prop name, and, where it is symbolic, a member whose
+   value is a number (a number, or a lowered math) as an expression
+   (`SymKind::NumberAsMath`), so a math leaf reading it has the number
+   (which a named interface entry of a lowered and a symbolic math lost
+   before). Cases that join at no type, or a conditional content with no
+   else, stay `doenet-e0065`. A `<when>` in a text answer's award
+   (2026-12-08): a `$ti` there naming the answer's `<textInput>` is the
+   answer's submitted text (`Settled::text_reads`), so its credit changes
+   on submit alone; the condition is a text condition, as the
+   principles' D68 decision 3 has a `<when>` compare a text (`=` or
+   `!=`, not yet an `and` or `or` of them, nor a `<textInput>` beside a
+   `<mathInput>` in one answer, values-and-attributes.md's example). Open: an answer's responses as a tuple, and §6's
+   literal index into one, since no `submittedResponses` exists yet.
 7. The seal's assertion (§9), and D75's errors from refinements.
    **Done** (2026-11-25). The seal's type pass asserts in debug builds
    that each table prop is held as text exactly when its type is a text,

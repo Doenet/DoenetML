@@ -128,6 +128,9 @@ pub(in crate::compile) struct Settled {
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
     pub(in crate::compile) value_reads: HashSet<NodeId>,
+    /// The references in a text answer's whens that name its input: each
+    /// stands for the answer's submitted text (ADR 0067), with the answer.
+    pub(in crate::compile) text_reads: HashMap<NodeId, ElemId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:
