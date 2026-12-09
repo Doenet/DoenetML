@@ -403,6 +403,43 @@ function cyclesAt(doenetML: string, written: string[]) {
 }
 
 /**
+ * `errorsAndRest` of a document with a cycle at each of `written`, which
+ * only the load check stops: with the backstop off, and failing at load if
+ * the check misses one, as the document would then run away (hang or
+ * overflow its stack) when it runs, rather than fail.
+ */
+async function cyclesAtLoadAndRest(doenetML: string, written: string[]) {
+    const expected = cyclesAt(doenetML, written);
+    const cycles = await import("../../utils/dast/referenceCycles");
+    const check = cycles.breakReferenceCycles;
+    const spy = vi
+        .spyOn(cycles, "breakReferenceCycles")
+        .mockImplementation((args) => {
+            const found = check(args);
+            const atLoad = found
+                .filter((diagnostic) => diagnostic.code === "doenet-e0005")
+                .map(
+                    (diagnostic) =>
+                        `doenet-e0005 ${diagnostic.position?.start.line}:${diagnostic.position?.start.column}-${diagnostic.position?.end.column}`,
+                );
+            const missed = expected.filter((cycle) => !atLoad.includes(cycle));
+            if (missed.length > 0) {
+                throw Error(
+                    `The load check missed ${missed.join(", ")}, so the document would run away.`,
+                );
+            }
+            return found;
+        });
+    const backstopWas = setLoadCycleBackstop(false);
+    try {
+        return await errorsAndRest(doenetML);
+    } finally {
+        setLoadCycleBackstop(backstopWas);
+        spy.mockRestore();
+    }
+}
+
+/**
  * A container whose content is its children (a `<p>`, a `<graph>`, a
  * `<caption>`) holds what a reference to it copies, so `$q` in the label
  * of a point that `q` holds, itself or through an extend in a `<group>` or
@@ -616,14 +653,12 @@ describe("A copy of a container made by what a copy copies, in the label of a po
             async () => {
                 // found by the load check: the copies run away when the
                 // document runs
-                const backstopWas = setLoadCycleBackstop(false);
-                try {
-                    const { errors, rest } = await errorsAndRest(doenetML);
-                    expect(errors).eqls(cyclesAt(doenetML, references));
-                    expect(rest).eq("rest");
-                } finally {
-                    setLoadCycleBackstop(backstopWas);
-                }
+                const { errors, rest } = await cyclesAtLoadAndRest(
+                    doenetML,
+                    references,
+                );
+                expect(errors).eqls(cyclesAt(doenetML, references));
+                expect(rest).eq("rest");
             },
         );
     }
@@ -824,19 +859,57 @@ describe("A copy of a container made by a collect or an index, in the label of a
             `${pointInP("$c[1]")}<collect name="c" from="$w" componentType="p"/><section name="w"><p>$q</p></section>`,
             ["$c[1]", `<collect name="c" from="$w" componentType="p"/>`, "$q"],
         ],
+        [
+            "a collect from an extend of a section",
+            `${pointInP("$c")}<section name="w"><p>$q</p></section><section name="r" extend="$w"/><collect name="c" from="$r" componentType="p"/>`,
+            ["$c", "$q", `<collect name="c" from="$r" componentType="p"/>`],
+        ],
+        [
+            "a collect from a section holding a reference to a group",
+            `${pointInP("$c")}<group name="g"><p>$q</p></group><section name="w">$g</section><collect name="c" from="$w" componentType="p"/>`,
+            ["$c", "$q", `<collect name="c" from="$w" componentType="p"/>`],
+        ],
+        [
+            "a collect from an index into a repeat",
+            `${pointInP("$c")}<repeat name="r" for="1 2"><p>$q</p></repeat><collect name="c" from="$r[1]" componentType="p"/>`,
+            ["$c", "$q", `<collect name="c" from="$r[1]" componentType="p"/>`],
+        ],
+        [
+            "a collect from a name a case declares",
+            `${pointInP("$c")}<conditionalContent><case condition="true"><section name="w"><p>$q</p></section></case></conditionalContent><collect name="c" from="$w" componentType="p"/>`,
+            ["$c", "$q", `<collect name="c" from="$w" componentType="p"/>`],
+        ],
+        [
+            "a collect of what a collect collects",
+            `${pointInP("$c")}<section name="v"><p>$q</p></section><section name="w"><collect from="$v" componentType="p"/></section><collect name="c" from="$w" componentType="p"/>`,
+            ["$c", "$q", `<collect name="c" from="$w" componentType="p"/>`],
+        ],
+        [
+            "a list of points collected from an extend of the graph holding the point",
+            `<graph name="g"><point name="a">(1,2)<label>$c</label></point></graph><graph name="h" extend="$g"/><collect name="c" from="$h" componentType="point"/>`,
+            ["$c", `<collect name="c" from="$h" componentType="point"/>`],
+        ],
+        [
+            "an index into an extend of a repeat",
+            `${pointInP("$r2[1]")}<repeat name="r" for="1 2"><p>$q</p></repeat><repeat name="r2" extend="$r"/>`,
+            ["$r2[1]", "$q"],
+        ],
+        [
+            "an index into an extend of a collect",
+            `${pointInP("$c2[1]")}<section name="w"><p>$q</p></section><collect name="c" from="$w" componentType="p"/><collect name="c2" extend="$c"/>`,
+            ["$c2[1]", "$q", `<collect name="c" from="$w" componentType="p"/>`],
+        ],
     ] as [string, string, string[]][]) {
         it(
             `is a cycle at load through ${how} (NAME-7, DIAG-7)`,
             { tags: principle("NAME-7", "DIAG-7") },
             async () => {
-                const backstopWas = setLoadCycleBackstop(false);
-                try {
-                    const { errors, rest } = await errorsAndRest(doenetML);
-                    expect(errors).eqls(cyclesAt(doenetML, references));
-                    expect(rest).eq("rest");
-                } finally {
-                    setLoadCycleBackstop(backstopWas);
-                }
+                const { errors, rest } = await cyclesAtLoadAndRest(
+                    doenetML,
+                    references,
+                );
+                expect(errors).eqls(cyclesAt(doenetML, references));
+                expect(rest).eq("rest");
             },
         );
     }
@@ -853,6 +926,18 @@ describe("A copy of a container made by a collect or an index, in the label of a
         [
             "a list of points collected, holding a copy of the point",
             `${graph("$c")}<collect name="c" from="$w" componentType="point"/><graph name="w"><point name="b" copy="$a"/></graph>`,
+        ],
+        [
+            "a list of points collected from an extend of a group holding the point",
+            `<graph><group name="gg"><point name="a">(1,2)<label>$c</label></point></group></graph><graph name="k"><group extend="$gg"/></graph><collect name="c" from="$k" componentType="point"/>`,
+        ],
+        [
+            "a list of points collected from a copy of the graph holding the point",
+            `<graph name="g"><point name="a">(1,2)<label>$c</label></point></graph><graph name="h" copy="$g"/><collect name="c" from="$h" componentType="point"/>`,
+        ],
+        [
+            "a collect from two references, which collects nothing",
+            `${pointInP("$c")}<section name="w"><p>$q</p></section><section name="v"/><collect name="c" from="$v $w" componentType="p"/>`,
         ],
     ]) {
         it(

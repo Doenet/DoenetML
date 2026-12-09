@@ -71,8 +71,10 @@
  *     itself a reference, to the copy that one makes (`<p name="w2"
  *     extend="$w"/>`);
  *   - a copy of what a `<collect>` collects, as an `extend` of it makes
- *     (`collectedCopies`), and of what an index into what a `<repeat>` or
- *     a `<collect>` makes copies (`$r[1]`, `$r[1].w`, `itemsCopied`);
+ *     (`collectedCopies`), also through what a copy or another `<collect>`
+ *     in what it collects from makes (`collectedBy`), and of what an index
+ *     into what a `<repeat>` or a `<collect>`, or an extend of one, makes
+ *     copies (`$r[1]`, `$r[1].w`, `itemsCopied`);
  *   - a copy of a graphical component, label and all: a tag written with
  *     `extend`, `copy` or `copyWithState` of one (`<point name="b"
  *     extend="$a"/>`), wherever it is written, or a whole reference to one
@@ -2276,6 +2278,21 @@ export function breakReferenceCycles({
         target: SerializedComponent,
         path: any[],
     ): SerializedComponent[] {
+        // through what it is a copy of (`<repeat name="r2" extend="$r"/>`),
+        // whose items it copies
+        const seen = new Set<SerializedComponent>();
+        while (
+            target.componentType === "_copy" &&
+            !seen.has(target) &&
+            !referenceOf(target)?.unresolvedPath?.length
+        ) {
+            seen.add(target);
+            const source = targetOf(target);
+            if (!source) {
+                break;
+            }
+            target = source;
+        }
         const targetType = typeOf(target);
         if (
             target.componentType === "_copy" ||
@@ -2318,20 +2335,17 @@ export function breakReferenceCycles({
 
     /**
      * What a `<collect>` copies as it is made (`madeCopyOf`): each component
-     * of the type it collects written in what its `from` names, not in a
-     * `<setup>` and not in one already of that type, copied as a tag
-     * written with `extend` of it is (`madeCopyOfTarget`): a `<p>` with what
-     * is written in it, a graphical component with its labels; and a
-     * reference or tag written with `extend` or `copy` of that type, with
-     * the copy it makes. So with `$c` in the label of a point in `<p
-     * name="q">` and `<p>$q</p>` in what `c` collects from, each copy of `q`
-     * makes another (the run time overflowed its stack, review 4). A
-     * `<collect>` made a list of values reads no label of a point it
-     * collects (`$c` in the label of a point `c` collects is no cycle), but
-     * an extend of a point it collects is made with that point's label
-     * there (the run time threw), so only those count; a `copy` collected
-     * there is no cycle at run time. None for a `<collect>` whose
-     * `componentType` is not written as a tag name, or with an `extend`.
+     * it collects (`collectedBy`), copied as a tag written with `extend` of
+     * it is (`madeCopyOfTarget`): a `<p>` with what is written in it, a
+     * graphical component with its labels; and each reference or tag
+     * written with `extend` or `copy` it collects, with the copy it makes.
+     * So with `$c` in the label of a point in `<p name="q">` and `<p>$q</p>`
+     * in what `c` collects from, each copy of `q` makes another (the run
+     * time overflowed its stack, review 4). A `<collect>` made a list of
+     * values reads no label of a point it collects (`$c` in the label of a
+     * point `c` collects is no cycle), but an extend of a point it collects
+     * is made with that point's label there (the run time threw), so only
+     * those count; a `copy` collected there is no cycle at run time.
      */
     const collectedCopiesOf = new Map<
         SerializedComponent,
@@ -2340,84 +2354,186 @@ export function breakReferenceCycles({
     function collectedCopies(
         collect: SerializedComponent,
     ): { kind: "holder" | "labels"; target: SerializedComponent }[] {
-        if (collect.extending) {
-            return [];
-        }
         const listForm = collectIsListFormAsWritten(
             collect,
             componentInfoObjects,
         );
-        const typeAttribute = serializedAttributeComponent(
-            collect.attributes?.componentType,
-        );
-        if (
-            !typeAttribute ||
-            !typeAttribute.children.every((child) => typeof child === "string")
-        ) {
-            return [];
-        }
-        const collected = (typeAttribute.children as string[]).join("").trim();
-        if (!componentInfoObjects.allComponentClasses[collected]) {
-            return [];
-        }
         const made: {
             kind: "holder" | "labels";
             target: SerializedComponent;
         }[] = [];
-        for (const read of componentsOfAttribute(collect.attributes?.from)) {
-            const reference =
-                read.componentType === "_copy" ? referenceOf(read) : undefined;
-            const from = reference ? targetOf(read) : undefined;
-            if (!from || reference!.unresolvedPath?.length) {
+        for (const { component: found, copied } of collectedBy(collect)) {
+            if (found.componentType === "_copy") {
+                // the copy it makes is collected
+                const pastes =
+                    found.extending !== undefined &&
+                    ("CopyAttribute" in found.extending ||
+                        "CopyWithStateAttribute" in found.extending);
+                if (!(listForm && pastes) && madeCopyOf(found).length > 0) {
+                    made.push({ kind: "holder", target: found });
+                }
                 continue;
             }
-            const toVisit = [...(from.children ?? [])];
-            while (toVisit.length > 0) {
-                const child = toVisit.pop();
-                if (
-                    typeof child !== "object" ||
-                    child === null ||
-                    child.componentType === "setup"
-                ) {
-                    continue;
-                }
-                if (child.componentType === "_copy") {
-                    // the copy it makes is collected, as a component of the
-                    // type written, or of what it is of
-                    const target = targetOf(child);
-                    const childType =
-                        typeOf(child) ?? (target ? typeOf(target) : undefined);
-                    const pastes =
-                        child.extending !== undefined &&
-                        ("CopyAttribute" in child.extending ||
-                            "CopyWithStateAttribute" in child.extending);
-                    if (
-                        childType !== undefined &&
-                        inherits(childType, collected) &&
-                        !(listForm && pastes) &&
-                        madeCopyOf(child).length > 0
-                    ) {
-                        made.push({ kind: "holder", target: child });
-                    }
-                    continue;
-                }
-                const childType = typeOf(child);
-                if (childType !== undefined && inherits(childType, collected)) {
-                    // a list of values made of what is written there reads
-                    // no label in it (`$c` in the label of a point `c`
-                    // collects)
-                    const one = listForm
-                        ? undefined
-                        : madeCopyOfTarget(collect, child);
-                    if (one) {
-                        made.push(one);
-                    }
-                    continue;
-                }
-                toVisit.push(...(child.children ?? []));
+            // a list of values made of what is written there reads no
+            // label in it (`$c` in the label of a point `c` collects), but
+            // one collected in a copy of a tag holding it is made as an
+            // extend of it is, label and all (the run time threw)
+            const one =
+                listForm && !copied
+                    ? undefined
+                    : madeCopyOfTarget(collect, found);
+            if (one) {
+                made.push(one);
             }
         }
         return made;
+    }
+
+    /**
+     * What the `<collect>` `collect` collects, as written: each component
+     * of the type it collects in what its `from` names, not in a `<setup>`
+     * and not in one already of that type, and each reference or tag
+     * written with `extend` or `copy` of that type, whose copy is
+     * collected. Through the copies made there of what is written
+     * elsewhere (`$g` of a `<group>`, `<section extend="$w"/>`, `$r[1]`,
+     * as `from` too) and what a `<collect>` there collects, as it collects
+     * from what they make. None for a `<collect>` whose `componentType` is
+     * not written as a tag name, or with an `extend`.
+     */
+    const collectedByOf = new Map<
+        SerializedComponent,
+        { component: SerializedComponent; copied: boolean }[]
+    >();
+    function collectedBy(
+        collect: SerializedComponent,
+    ): { component: SerializedComponent; copied: boolean }[] {
+        const known = collectedByOf.get(collect);
+        if (known !== undefined) {
+            return known;
+        }
+        // a ring of collects collecting from each other: what is found
+        // there is found from the first
+        collectedByOf.set(collect, []);
+        // each with whether it is collected in a copy of a tag holding it
+        // as content (`$g` of a `<graph>`), but for a `copy`, which pastes
+        const found: { component: SerializedComponent; copied: boolean }[] = [];
+        const typeAttribute = collect.extending
+            ? undefined
+            : serializedAttributeComponent(collect.attributes?.componentType);
+        const collected =
+            typeAttribute &&
+            typeAttribute.children.every((child) => typeof child === "string")
+                ? (typeAttribute.children as string[]).join("").trim()
+                : undefined;
+        if (
+            collected === undefined ||
+            !componentInfoObjects.allComponentClasses[collected]
+        ) {
+            return found;
+        }
+        const visited = new Set<SerializedComponent>();
+        const isCollected = (component: SerializedComponent) => {
+            const target =
+                component.componentType === "_copy"
+                    ? targetOf(component)
+                    : undefined;
+            const type =
+                typeOf(component) ?? (target ? typeOf(target) : undefined);
+            return type !== undefined && inherits(type, collected);
+        };
+        // what is written in `container`, and in what it is a copy of
+        function visitContent(container: SerializedComponent, copied: boolean) {
+            if (visited.has(container)) {
+                return;
+            }
+            visited.add(container);
+            if (container.componentType === "collect") {
+                // it shows what it collects, which is collected in turn
+                for (const item of collectedBy(container)) {
+                    if (isCollected(item.component)) {
+                        found.push({
+                            component: item.component,
+                            copied: copied || item.copied,
+                        });
+                    } else {
+                        visitContent(item.component, copied || item.copied);
+                    }
+                }
+                return;
+            }
+            for (const child of container.children ?? []) {
+                if (typeof child === "object" && child !== null) {
+                    visit(child, copied);
+                }
+            }
+            if (container.componentType === "_copy") {
+                const pastes =
+                    container.extending !== undefined &&
+                    ("CopyAttribute" in container.extending ||
+                        "CopyWithStateAttribute" in container.extending);
+                for (const made of madeCopyOf(container)) {
+                    if (made.kind === "holder") {
+                        const madeType = typeOf(made.target);
+                        visitContent(
+                            made.target,
+                            copied ||
+                                (!pastes &&
+                                    madeType !== undefined &&
+                                    holdsAsContent(madeType)),
+                        );
+                    }
+                }
+            }
+        }
+        function visit(component: SerializedComponent, copied: boolean) {
+            if (component.componentType === "setup") {
+                return;
+            }
+            if (isCollected(component)) {
+                found.push({ component, copied });
+                return;
+            }
+            visitContent(component, copied);
+        }
+        // one reference: with more, it collects nothing (`doenet-w0072`)
+        const fromReads = componentsOfAttribute(collect.attributes?.from);
+        for (const read of fromReads.length === 1 ? fromReads : []) {
+            if (read.componentType !== "_copy") {
+                continue;
+            }
+            // what the reference names, or, for one into what a composite
+            // makes (`$r[1]`), what that is made from
+            const reference = referenceOf(read);
+            const target = targetOf(read);
+            if (!reference || !target || indexThroughCopy(reference)) {
+                continue;
+            }
+            const path = reference.unresolvedPath ?? [];
+            let sources = [target];
+            if (path.length > 0) {
+                sources = itemsCopied(read, target, path);
+                const targetType = typeOf(target);
+                if (
+                    sources.length === 0 &&
+                    path.length === 1 &&
+                    !(path[0].index?.length > 0) &&
+                    typeof path[0].name === "string" &&
+                    targetType !== undefined &&
+                    ["conditionalContent", "select"].some((base) =>
+                        inherits(targetType, base),
+                    )
+                ) {
+                    // a name its branches declare (`$w` of a `<section
+                    // name="w">` in a case), in each branch
+                    sources = namedIn(target, path[0].name);
+                }
+            }
+            for (const source of sources) {
+                visitContent(source, false);
+            }
+        }
+        collectedByOf.set(collect, found);
+        return found;
     }
 
     /** What `madeCopyOf` gives for `copy`, of `target`. */

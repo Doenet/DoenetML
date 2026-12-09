@@ -539,7 +539,8 @@ Known violations:
   a `<text>` in a label is a true cycle (the copy of the `<p>` holds the point, label and all),
   as the run time finds it too; `$q.text` there is none. The copies a copy makes are followed
   apart from values, through a `<group>`, a `copy` of any tag, a tag extending a container, a
-  `<collect>` and an index into a `<repeat>` or a `<collect>` (`$r[1]`), so a copy of `q` made so
+  `<collect>` (also of what a copy or another `<collect>` in what it collects from makes) and an
+  index into a `<repeat>` or a `<collect>` or an extend of one (`$r[1]`), so a copy of `q` made so
   in that label, which ran away or overflowed the stack, is `e0005` at load; what reads the
   value of a tag reads no label in it, so `$t` of `<text name="t">$q</text>` in the label of a
   point that `q` holds or extends is no cycle, nor is `$t` in a `<text>` in `q` (a `<text>` drops
