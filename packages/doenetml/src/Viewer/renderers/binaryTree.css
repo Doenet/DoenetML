@@ -1,0 +1,110 @@
+.binary-tree-container {
+    margin: 12px 0;
+}
+
+/* a tree wider than the page, or zoomed in, scrolls inside this box */
+.binary-tree-viewport {
+    overflow: auto;
+    max-height: 80vh;
+}
+
+.binary-tree-sizer {
+    margin: 0 auto;
+}
+
+.binary-tree {
+    position: relative;
+    transform-origin: top left;
+}
+
+.binary-tree svg {
+    position: absolute;
+    inset: 0;
+}
+
+.binary-tree-edge {
+    stroke: var(--canvasText);
+    stroke-width: 2;
+}
+
+/* the edge to a slot a student could fill */
+.binary-tree-edge-empty {
+    stroke-dasharray: 4 4;
+}
+
+.binary-tree-slot {
+    position: absolute;
+}
+
+.binary-tree-node {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 2px solid var(--canvasText);
+    border-radius: 50%;
+    background: var(--canvas);
+    color: var(--canvasText);
+    font: inherit;
+    text-align: center;
+}
+
+.binary-tree-slot .binary-tree-node {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.binary-tree-empty {
+    border-style: dashed;
+}
+
+input.binary-tree-node:focus-visible {
+    outline: 3px solid var(--canvasText);
+    outline-offset: 2px;
+}
+
+/* deletes a leaf; shown while the node is hovered or focused */
+.binary-tree-delete {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--canvasText);
+    border-radius: 50%;
+    background: var(--canvas);
+    color: var(--canvasText);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+}
+
+.binary-tree-slot:hover .binary-tree-delete,
+.binary-tree-slot:focus-within .binary-tree-delete {
+    opacity: 1;
+}
+
+.binary-tree-delete:focus-visible {
+    outline: 3px solid var(--canvasText);
+    outline-offset: 1px;
+}
+
+.binary-tree-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.binary-tree-message {
+    flex: 1;
+}
+
+.binary-tree-reset {
+    margin-left: auto;
+}

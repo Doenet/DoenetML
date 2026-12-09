@@ -1,0 +1,240 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<binaryTree>{:dn}`
+
+<ComponentDisplay name='binaryTree'/>
+
+`<binaryTree>{:dn}` is an [Input](../concepts/essentialConcepts#component-types)
+component that draws a binary tree. Write the values inside the tag in level order:
+the root first, then each level from left to right, separated by spaces. Write `_`
+(or `x`) for an empty slot. For example, `20 10 28 5 14 _ 30` has root 20, children
+10 and 28, and an empty left child under 28.
+
+By default the tree is read-only. With `editable`, students can change it, so you can
+ask them to insert into a tree, remove from it, or build one from scratch. Grade the
+result with an [`<answer>{:dn}`](answer1) that checks the `items` property, or a property
+such as `isBST` or `isMaxHeap`.
+
+### Children
+
+- Text: the values in level order. A value cannot contain a space.
+- `<shortDescription>{:dn}`: describes the tree to screen reader users.
+
+### What students can do
+
+These apply when the tree is `editable`.
+
+- **Add** a node by typing into a dashed empty slot. Each node shows empty slots for its
+  children, down to `maxDepth` levels. A value can only go below a node, never below an
+  empty slot.
+- **Change** a value by typing over it.
+- **Delete** a leaf (a node with no children) with its × button, the Delete key, or by
+  typing `_` or `x`. A node with children cannot be deleted; delete its children first.
+- **Zoom** with the −, + and Fit buttons, or with Ctrl+scroll or a pinch. Zoom works in a
+  read-only tree too.
+- **Reset tree** returns the tree to what you wrote.
+
+Because `_` and `x` mean an empty slot, neither can be used as a value.
+
+### Warnings for authors
+
+Doenet warns if you write a value below an empty slot, such as `_ 10 28` or
+`20 10 _ _ _ 7`. That part of the tree is not connected to the root. Fill in the empty
+slot or move the value up. The `isConnected` property is false for such a tree.
+
+
+<AttrPropDisplay name='binaryTree'/>
+
+
+## Examples
+
+### Example: Read a binary search tree
+```doenet-editor-horiz
+<binaryTree name="bst">
+  <shortDescription>A binary search tree with root 20</shortDescription>
+  20 10 28 6 14 22 33 5 8 11 18 _ 26 29 35
+</binaryTree>
+
+<answer>
+  <label>What is the smallest value in the tree?</label>
+  5
+</answer>
+
+<p>Inorder traversal: $bst.inOrder</p>
+```
+
+A read-only tree. The `inOrder` property lists the values in sorted order, because the
+tree is a binary search tree.
+
+---
+
+### Example: Insert into a binary search tree
+```doenet-editor
+<p>Insert 13 into the binary search tree.</p>
+
+<binaryTree name="ins" editable>
+  <shortDescription>A binary search tree to insert 13 into</shortDescription>
+  20 10 28 5 14 _ 30
+</binaryTree>
+
+<answer name="insAns">
+  <award><when>$ins.items = <textList>20 10 28 5 14 _ 30 _ _ 13</textList></when></award>
+</answer>
+
+<feedback condition="not $ins.isBST" updateWith="$insAns">
+  <p>This is no longer a binary search tree.</p>
+</feedback>
+```
+
+The student types 13 into the empty left slot under 14. The `<answer>{:dn}` compares
+`items` with the expected tree, written in level order with `_` for each empty slot.
+Trailing empty slots are left off, so the list ends at 13. The feedback uses `isBST` to
+catch a value put in the wrong place.
+
+---
+
+### Example: Remove from a binary search tree
+```doenet-editor
+<p>Remove 10, replacing it with its successor. Type the successor into the node
+of 10, then delete the successor's old node.</p>
+
+<binaryTree name="rem" editable maxDepth="4">
+  <shortDescription>A binary search tree to remove 10 from</shortDescription>
+  20 10 28 5 14 _ 30 _ 6 11 17 _ _ 29 33
+</binaryTree>
+
+<answer>
+  <award><when>$rem.items = <textList>20 11 28 5 14 _ 30 _ 6 _ 17 _ _ 29 33</textList></when></award>
+</answer>
+```
+
+Only a leaf can be deleted, so a student removes a node with children the way it is done
+by hand: copy the successor (11) into the node, then delete the leaf where 11 was.
+`maxDepth="4"` keeps the tree at its current height, so no extra level of empty slots
+is shown.
+
+---
+
+### Example: Build a max heap
+```doenet-editor
+<p>Insert 13, 20, 18, 5, 7, 19, 9, 2, 17, 3, in that order, into an empty max heap.</p>
+
+<binaryTree name="heap" editable maxDepth="4">
+  <shortDescription>An empty max heap</shortDescription>
+</binaryTree>
+
+<answer name="heapAns">
+  <award><when>$heap.items = <textList>20 17 19 13 7 18 9 2 5 3</textList></when></award>
+</answer>
+
+<feedback condition="not $heap.isMaxHeap" updateWith="$heapAns">
+  <p>This is not a max heap.</p>
+</feedback>
+```
+
+An empty tree starts with only the root slot, so `maxDepth="4"` gives room for ten values.
+The `<answer>{:dn}` checks the exact heap that the insertions produce. The feedback uses
+`isMaxHeap`, which is true for any valid max heap.
+
+---
+
+### Attribute Example: editable
+```doenet-editor-horiz
+<binaryTree editable>
+  <shortDescription>A small tree students can edit</shortDescription>
+  8 4 12
+</binaryTree>
+```
+
+With `editable`, the nodes become text boxes, and each node shows empty slots for its
+children. Without it, students can only read the tree and zoom.
+
+---
+
+### Attribute Example: maxDepth
+```doenet-editor-horiz
+<binaryTree name="t" editable maxDepth="4">
+  <shortDescription>A tree that can grow to four levels</shortDescription>
+  8 4 12
+</binaryTree>
+
+<p>Levels allowed: $t.maxDepth</p>
+```
+
+`maxDepth` is how many levels deep the tree can grow. For an editable tree, it defaults
+to one level below the tree you wrote. It is never less than the height of the tree you
+wrote, and never more than 7.
+
+---
+
+### Property Example: items, inOrder
+```doenet-editor-horiz
+<binaryTree name="t">
+  <shortDescription>A tree with an empty slot</shortDescription>
+  20 10 28 5 14 _ 30
+</binaryTree>
+
+<p>Level order: $t.items</p>
+<p>Inorder: $t.inOrder</p>
+```
+
+`items` lists the values level by level, left to right, with `_` for each empty slot.
+Trailing empty slots are left off. `inOrder` lists the values in order: left subtree,
+node, right subtree. Values are compared as text, so `13` and `13.0` are different items.
+
+---
+
+### Property Example: numNodes, height
+```doenet-editor-horiz
+<binaryTree name="t">
+  <shortDescription>A tree with six nodes</shortDescription>
+  20 10 28 5 14 _ 30
+</binaryTree>
+
+<p>Nodes: $t.numNodes</p>
+<p>Height: $t.height</p>
+```
+
+`numNodes` counts the nodes, not the empty slots. `height` is the number of levels that
+hold a node.
+
+---
+
+### Property Example: isBST
+```doenet-editor-horiz
+<binaryTree name="good">
+  <shortDescription>A binary search tree</shortDescription>
+  20 10 28 5 14
+</binaryTree>
+<p>Binary search tree: $good.isBST</p>
+
+<binaryTree name="bad">
+  <shortDescription>A tree where 24 is on the wrong side of 20</shortDescription>
+  20 10 28 5 24
+</binaryTree>
+<p>Binary search tree: $bad.isBST</p>
+```
+
+`isBST` is true when every value is a number and each node is greater than everything
+in its left subtree and less than everything in its right subtree. Repeated values are
+not allowed.
+
+---
+
+### Property Example: isMaxHeap, isMinHeap
+```doenet-editor-horiz
+<binaryTree name="h">
+  <shortDescription>A max heap with root 20</shortDescription>
+  20 10 18 5 9 2 15
+</binaryTree>
+
+<p>Max heap: $h.isMaxHeap</p>
+<p>Min heap: $h.isMinHeap</p>
+```
+
+A heap must be complete: every level is full except the last, which fills from the left.
+In a max heap each node is at least as large as its children; in a min heap it is no
+larger. Every value must be a number.

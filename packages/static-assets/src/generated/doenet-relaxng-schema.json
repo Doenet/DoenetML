@@ -191,6 +191,7 @@
         "intersection",
         "conditionalContent",
         "asList",
+        "binaryTree",
         "variantControl",
         "selectFromSequence",
         "select",
@@ -3967,6 +3968,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -4974,6 +4978,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -5979,6 +5986,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -7941,6 +7951,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -40227,6 +40240,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -41582,6 +41598,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -42824,6 +42843,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -43802,6 +43824,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -44764,6 +44789,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -45738,6 +45766,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -60518,6 +60549,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -61746,6 +61780,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -62978,6 +63015,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -64206,6 +64246,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -65445,6 +65488,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -66673,6 +66719,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -67912,6 +67961,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -69147,6 +69199,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -70386,6 +70441,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -71623,6 +71681,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -72851,6 +72912,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -74083,6 +74147,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -75311,6 +75378,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -76543,6 +76613,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -77771,6 +77844,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -79003,6 +79079,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -80225,6 +80304,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "selectFromSequence"
                 },
                 {
@@ -81438,6 +81520,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -82674,6 +82759,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -84370,6 +84458,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -91883,6 +91974,9 @@
                     "ref": "conditionalContent"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "select"
                 },
                 {
@@ -92936,6 +93030,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -93867,6 +93964,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -94876,6 +94976,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -95824,6 +95927,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -96696,6 +96802,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -97600,6 +97709,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -99941,6 +100053,9 @@
                     "ref": "figure"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "image"
                 },
                 {
@@ -100719,6 +100834,9 @@
                 },
                 {
                     "ref": "figure"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "image"
@@ -101511,6 +101629,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "selectFromSequence"
@@ -106308,6 +106429,7 @@
                         "award",
                         "bestFitLine",
                         "bezierControls",
+                        "binaryTree",
                         "callAction",
                         "case",
                         "cellBlock",
@@ -106937,6 +107059,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -109146,6 +109271,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -127588,6 +127716,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -134072,6 +134203,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -136485,6 +136619,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -138520,6 +138657,9 @@
                     "ref": "figure"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "image"
                 },
                 {
@@ -139330,6 +139470,9 @@
                     "ref": "figure"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "image"
                 },
                 {
@@ -140100,6 +140243,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -141095,6 +141241,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -144675,6 +144824,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -145577,6 +145729,538 @@
                     "type": "latex",
                     "isArray": false,
                     "description": "The children rendered as a comma-separated LaTeX string."
+                }
+            ]
+        },
+        "binaryTree": {
+            "type": "element",
+            "name": "binaryTree",
+            "attributes": {
+                "name": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "hide": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "disabled": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "fixed": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "fixLocation": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "styleNumber": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "isResponse": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "extend": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copy": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "copyWithState": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                },
+                "editable": {
+                    "optional": true,
+                    "type": [
+                        "true",
+                        "false"
+                    ]
+                },
+                "maxDepth": {
+                    "optional": true,
+                    "type": [
+                        "string"
+                    ]
+                }
+            },
+            "children": [
+                {
+                    "ref": "list"
+                },
+                {
+                    "ref": "collect"
+                },
+                {
+                    "ref": "repeat"
+                },
+                {
+                    "ref": "repeatForSequence"
+                },
+                {
+                    "ref": "conditionalContent"
+                },
+                {
+                    "ref": "select"
+                },
+                {
+                    "ref": "group"
+                },
+                {
+                    "ref": "module"
+                },
+                {
+                    "ref": "setup"
+                },
+                {
+                    "ref": "sort"
+                },
+                {
+                    "ref": "shuffle"
+                },
+                {
+                    "ref": "shortDescription"
+                },
+                {
+                    "ref": "rightHandSide"
+                },
+                {
+                    "ref": "xLabel"
+                },
+                {
+                    "ref": "yLabel"
+                },
+                {
+                    "ref": "m"
+                },
+                {
+                    "ref": "me"
+                },
+                {
+                    "ref": "men"
+                },
+                {
+                    "ref": "mrow"
+                },
+                {
+                    "ref": "not"
+                },
+                {
+                    "ref": "and"
+                },
+                {
+                    "ref": "or"
+                },
+                {
+                    "ref": "xor"
+                },
+                {
+                    "ref": "iff"
+                },
+                {
+                    "ref": "implies"
+                },
+                {
+                    "ref": "isInteger"
+                },
+                {
+                    "ref": "isNumber"
+                },
+                {
+                    "ref": "isBetween"
+                },
+                {
+                    "ref": "sum"
+                },
+                {
+                    "ref": "product"
+                },
+                {
+                    "ref": "clampNumber"
+                },
+                {
+                    "ref": "wrapNumberPeriodic"
+                },
+                {
+                    "ref": "round"
+                },
+                {
+                    "ref": "setSmallToZero"
+                },
+                {
+                    "ref": "convertSetToList"
+                },
+                {
+                    "ref": "ceil"
+                },
+                {
+                    "ref": "floor"
+                },
+                {
+                    "ref": "abs"
+                },
+                {
+                    "ref": "sign"
+                },
+                {
+                    "ref": "mean"
+                },
+                {
+                    "ref": "median"
+                },
+                {
+                    "ref": "variance"
+                },
+                {
+                    "ref": "standardDeviation"
+                },
+                {
+                    "ref": "count"
+                },
+                {
+                    "ref": "min"
+                },
+                {
+                    "ref": "max"
+                },
+                {
+                    "ref": "mod"
+                },
+                {
+                    "ref": "gcd"
+                },
+                {
+                    "ref": "lcm"
+                },
+                {
+                    "ref": "extractMath"
+                },
+                {
+                    "ref": "cumulativeSum"
+                },
+                {
+                    "ref": "cumulativeProduct"
+                },
+                {
+                    "ref": "cumulativeMin"
+                },
+                {
+                    "ref": "cumulativeMax"
+                },
+                {
+                    "ref": "differences"
+                },
+                {
+                    "ref": "argMin"
+                },
+                {
+                    "ref": "argMax"
+                },
+                {
+                    "ref": "indexOf"
+                },
+                {
+                    "ref": "searchSorted"
+                },
+                {
+                    "ref": "tally"
+                },
+                {
+                    "ref": "binCounts"
+                },
+                {
+                    "ref": "extractMathOperator"
+                },
+                {
+                    "ref": "atom"
+                },
+                {
+                    "ref": "ion"
+                },
+                {
+                    "ref": "electronConfiguration"
+                },
+                {
+                    "ref": "text"
+                },
+                {
+                    "ref": "textList"
+                },
+                {
+                    "ref": "boolean"
+                },
+                {
+                    "ref": "booleanList"
+                },
+                {
+                    "ref": "math"
+                },
+                {
+                    "ref": "mathList"
+                },
+                {
+                    "ref": "tupleList"
+                },
+                {
+                    "ref": "numberList"
+                },
+                {
+                    "ref": "coords"
+                },
+                {
+                    "ref": "choice"
+                },
+                {
+                    "ref": "number"
+                },
+                {
+                    "ref": "integer"
+                },
+                {
+                    "ref": "interval"
+                },
+                {
+                    "ref": "sequence"
+                },
+                {
+                    "ref": "cell"
+                },
+                {
+                    "ref": "selectFromSequence"
+                },
+                {
+                    "ref": "evaluate"
+                },
+                {
+                    "ref": "selectRandomNumbers"
+                },
+                {
+                    "ref": "sampleRandomNumbers"
+                },
+                {
+                    "ref": "sampleMultivariateRandomNumber"
+                },
+                {
+                    "ref": "selectPrimeNumbers"
+                },
+                {
+                    "ref": "samplePrimeNumbers"
+                },
+                {
+                    "ref": "substitute"
+                },
+                {
+                    "ref": "periodicSet"
+                },
+                {
+                    "ref": "intComma"
+                },
+                {
+                    "ref": "pluralize"
+                },
+                {
+                    "ref": "lorem"
+                },
+                {
+                    "ref": "functionIterates"
+                },
+                {
+                    "ref": "sortIndices"
+                },
+                {
+                    "ref": "subsetOfReals"
+                },
+                {
+                    "ref": "split"
+                },
+                {
+                    "ref": "hasSameFactoring"
+                },
+                {
+                    "ref": "label"
+                },
+                {
+                    "ref": "matchesPattern"
+                },
+                {
+                    "ref": "isBlank"
+                },
+                {
+                    "ref": "matrix"
+                },
+                {
+                    "ref": "latex"
+                },
+                {
+                    "ref": "intervalList"
+                }
+            ],
+            "textChildrenAllowed": true,
+            "properties": [
+                {
+                    "name": "hide",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether to hide this component from the rendered output.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "styleNumber",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The style number used to select this component's visual styling from the available style definitions.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "isResponse",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is treated as a response for the purposes of assessment.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "editable",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether students can change the values in the tree and fill empty slots.",
+                    "fromAttribute": true
+                },
+                {
+                    "name": "hidden",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is hidden from the rendered output."
+                },
+                {
+                    "name": "disabled",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component is disabled and cannot be interacted with."
+                },
+                {
+                    "name": "fixed",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component's value is fixed and cannot be modified."
+                },
+                {
+                    "name": "fixLocation",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether this component's location is fixed (preventing it from being moved while still allowing other modifications)."
+                },
+                {
+                    "name": "doenetML",
+                    "type": "text",
+                    "isArray": false,
+                    "description": "The DoenetML source code that produced this component."
+                },
+                {
+                    "name": "shortDescription",
+                    "type": "text",
+                    "isArray": false,
+                    "description": "A short accessibility description of the binary tree."
+                },
+                {
+                    "name": "maxDepth",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "How many levels deep the tree can grow when students edit it."
+                },
+                {
+                    "name": "items",
+                    "type": "text",
+                    "isArray": true,
+                    "description": "The values level by level, left to right, with `_` for each empty slot (trailing empty slots left off).",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "text",
+                            "numDimensions": 1
+                        }
+                    ]
+                },
+                {
+                    "name": "inOrder",
+                    "type": "text",
+                    "isArray": true,
+                    "description": "The values in inorder (left subtree, node, right subtree). For a binary search tree, this is sorted.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "text",
+                            "numDimensions": 1
+                        }
+                    ]
+                },
+                {
+                    "name": "numNodes",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The number of nodes (non-empty slots)."
+                },
+                {
+                    "name": "height",
+                    "type": "integer",
+                    "isArray": false,
+                    "description": "The number of levels holding a node."
+                },
+                {
+                    "name": "isConnected",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether every node hangs from another node, so no value sits below an empty slot."
+                },
+                {
+                    "name": "isBST",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the tree is a binary search tree of numbers: connected, and each node greater than everything in its left subtree and less than everything in its right subtree."
+                },
+                {
+                    "name": "isMaxHeap",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the tree is a max heap of numbers: complete, and each node at least as large as its children."
+                },
+                {
+                    "name": "isMinHeap",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether the tree is a min heap of numbers: complete, and each node no larger than its children."
                 }
             ]
         },
@@ -146860,6 +147544,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -150430,6 +151117,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -152839,6 +153529,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -155077,6 +155770,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -155942,6 +156638,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -156823,6 +157522,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -158282,6 +158984,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -159720,6 +160425,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -160629,6 +161337,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -161504,6 +162215,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -163063,6 +163777,9 @@
                 },
                 {
                     "ref": "figure"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "image"
@@ -164698,6 +165415,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -165711,6 +166431,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -166635,6 +167358,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -169408,6 +170134,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -172855,6 +173584,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -179452,6 +180184,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -180324,6 +181059,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"
@@ -182155,6 +182893,9 @@
                     "ref": "asList"
                 },
                 {
+                    "ref": "binaryTree"
+                },
+                {
                     "ref": "variantControl"
                 },
                 {
@@ -183034,6 +183775,9 @@
                 },
                 {
                     "ref": "asList"
+                },
+                {
+                    "ref": "binaryTree"
                 },
                 {
                     "ref": "variantControl"

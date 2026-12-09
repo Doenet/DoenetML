@@ -329,6 +329,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0251": "derivative-variables-drop-inputs",
     "doenet-w0252": "collect-component-type-missing",
     "doenet-w0254": "weight-ignored-without-aggregate-scores",
+    "doenet-w0266": "binary-tree-disconnected",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",
