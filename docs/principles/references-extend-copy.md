@@ -222,7 +222,7 @@ Known violations (from #2520):
 - **fixed by #2660:** `$e2[2]` of `<math name="e2" extend="$r[1]"/>`, an iteration holding
   `$cc.x`, follows the case after each switch (DIAG-6); an option that is a group read through a
   reference (`<group extend="$g2"/>`, `copy`, `$g2`) beside one holding several gets `w0191` at load;
-- **done by #TBD:** an index after a pick or a case that may hold nothing (an empty group or
+- **done by #2850:** an index after a pick or a case that may hold nothing (an empty group or
   option beside one holding something) is an info in the variants that pick the empty one, as
   after an empty `<else>`; when every one holds nothing, or only text, it is a warning in every
   variant. `w0191`'s and `e0095`'s advice through a group read by reference names the group too
@@ -526,7 +526,7 @@ Known violations:
   its children (`<figure>`, `<table>`, a row or cell, `<hint>`, `<feedback>`, `<graph>`, …), hung
   the worker; it is `e0005` at load. Cycles through `fixed` and `fixLocation` are both found. A
   point made with `copy` in its own label loads;
-- **done by #TBD:** a group extended with children of its own in an option or a template loads
+- **done by #2850:** a group extended with children of its own in an option or a template loads
   (the children are the extend's own and shadow nothing); a composite between the container and
   the tag, and a point's own label in a container (`$q` in the label of a point in `<p
   name="q">`), are `e0005` at load, also in a case not shown. A point extended in a `<p>` read in

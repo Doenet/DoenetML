@@ -3159,7 +3159,7 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    works but reads better as `$b`); `$n = true` and `$b + 1 = 2` in a `<boolean>` are mixes; a
    named boolean in a `<math>` keeps its value. Left (#2669): `true` split into letters in a
    `<boolean>`'s logic (`(1 < 2) = true` is `false`), a group reached by reference not judged at
-   load, and booleans side by side. **Done by #TBD:** `elementof` and `notelementof` count
+   load, and booleans side by side. **Done by #2850:** `elementof` and `notelementof` count
    under `convertBoolean` (`in` is no relation: `i` times `n`), and `w0203` calls a math a math
    and spells an operator as written (`!=`, `not`, not `≠`, `¬`).
 
