@@ -132,6 +132,7 @@ const OBJECTS: Record<string, string[]> = {
     point: ["endpoint", "equilibriumPoint", "point"],
     polyline: [
         "cobwebPolyline",
+        "discreteGraph",
         "polygon",
         "polyline",
         "rectangle",

@@ -80,6 +80,7 @@ export default {
     derivative: { title: "derivative" },
     description: { title: "description" },
     differences: { title: "differences" },
+    discreteGraph: { title: "discreteGraph" },
     displayDoenetML: { title: "displayDoenetML" },
     div: { title: "div" },
     document: { title: "document" },
