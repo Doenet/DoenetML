@@ -1681,8 +1681,8 @@ describe("Line tag tests @group3", async () => {
     });
 
     it(
-        "lines with bad equations (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "lines with bad equations (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1760,11 +1760,25 @@ describe("Line tag tests @group3", async () => {
                     .coeffVar2.tree,
             ).eq("\uff3f");
 
-            // `$invalid` names nothing, decided by the DoenetML: the line is the
-            // error, in its place (D75, DIAG-1)
+            // `$invalid2` names nothing, decided by the DoenetML: the error at
+            // the reference (D75), a blank in its place in the attribute, so
+            // the line is made with a blank equation (D76 decision 5, DIAG-5)
             expect(
-                stateVariables[await resolvePathToNodeIdx("l5")].componentType,
-            ).eq("_error");
+                stateVariables[await resolvePathToNodeIdx("l5")].stateValues
+                    .equation.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l5")].stateValues
+                    .coeff0.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l5")].stateValues
+                    .coeffVar1.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l5")].stateValues
+                    .coeffVar2.tree,
+            ).eq("\uff3f");
 
             expect(
                 stateVariables[

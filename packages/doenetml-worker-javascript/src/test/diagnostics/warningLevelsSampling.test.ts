@@ -174,8 +174,8 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
     });
 
     it(
-        "w0072: a collect whose source is in a case that is not active (DIAG-2, DIAG-4)",
-        { tags: [...principle("DIAG-2", "DIAG-4"), "changed:D75"] },
+        "w0072: a collect whose source is in a case that is not active (DIAG-2, DIAG-5)",
+        { tags: [...principle("DIAG-2", "DIAG-5"), "changed:D75"] },
         async () => {
             const { diagnostics, setBoolean } = await setup(`
 <collect componentType="math"/>
@@ -193,13 +193,15 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
             // a case whose condition is written as `false` can't become
             // active, so its source is missing by the DoenetML: a warning
             // `$nothing` names nothing, decided by the DoenetML: the error at
-            // the reference, in place of the source, and the one diagnostic
-            // (D75, DIAG-4)
+            // the reference (D75), a blank in its place in the attribute, so
+            // the collect is made and collects nothing, as from no source
+            // (D76 decision 5, DIAG-5)
             expect(diagnostics("doenet-e0104")).eqls([
                 { type: "error", line: 3 },
             ]);
             expect(diagnostics("doenet-w0072")).eqls([
                 { type: "warning", line: 2 },
+                { type: "warning", line: 3 },
                 { type: "info", line: 8 },
                 { type: "warning", line: 12 },
             ]);
@@ -207,6 +209,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
             await setBoolean("b", true);
             expect(diagnostics("doenet-w0072")).eqls([
                 { type: "warning", line: 2 },
+                { type: "warning", line: 3 },
                 { type: "warning", line: 12 },
             ]);
         },
@@ -254,8 +257,8 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
     });
 
     it(
-        "w0043: an action whose target has nothing in it now (DIAG-2, DIAG-4)",
-        { tags: [...principle("DIAG-2", "DIAG-4"), "changed:D75"] },
+        "w0043: an action whose target has nothing in it now (DIAG-2, DIAG-5)",
+        { tags: [...principle("DIAG-2", "DIAG-5"), "changed:D75"] },
         async () => {
             const { diagnostics, refresh, setBoolean } = await setup(`
 <updateValue target="$nothing" newValue="1"/>
@@ -270,17 +273,22 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
             // until every state variable is asked for, as here
             await refresh();
             // `$nothing` names nothing, decided by the DoenetML: the error at
-            // the reference, and the one diagnostic (D75, DIAG-4)
+            // the reference (D75), a blank in its place in the attribute, so
+            // the action is made, with a target that holds nothing (D76
+            // decision 5, DIAG-5)
             expect(diagnostics("doenet-e0104")).eqls([
                 { type: "error", line: 2 },
             ]);
             expect(diagnostics("doenet-w0043")).eqls([
+                { type: "warning", line: 2 },
                 { type: "info", line: 7 },
                 { type: "info", line: 8 },
             ]);
 
             await setBoolean("b", true);
-            expect(diagnostics("doenet-w0043")).eqls([]);
+            expect(diagnostics("doenet-w0043")).eqls([
+                { type: "warning", line: 2 },
+            ]);
         },
     );
 

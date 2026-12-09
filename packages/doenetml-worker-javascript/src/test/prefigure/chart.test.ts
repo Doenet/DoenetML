@@ -117,24 +117,23 @@ describe("chart prefigure tests @group4", async () => {
         });
 
         it(
-            "a type naming nothing is the error at load (DIAG-1, D75)",
-            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            "a type naming nothing is the error at load, and the chart is made (DIAG-1, DIAG-5)",
+            { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
             async () => {
                 // `$nope` names nothing whatever the document does, so it is
-                // an error at load, not a type that supplies nothing (an info
-                // before D75). An error in an attribute is the tag's error
-                // today, so no chart is made (#2738).
+                // an error at load, at the reference, not a type that supplies
+                // nothing (an info before D75). The chart is made with a blank
+                // in its place, which names no chart, so it draws nothing (D76
+                // decision 5, DIAG-5).
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `<chart name="c" type="$nope"><number>4</number></chart>`,
                 });
-                const { errors, warnings, infos } = getDiagnosticsByType(core);
-                expect(errors.map((d) => d.code)).eqls(["doenet-e0104"]);
-                expect([...warnings, ...infos]).eqls([]);
                 const sv = await core.returnAllStateVariables(false, true);
-                expect(
-                    sv[await resolvePathToNodeIdx("c")]?.stateValues
-                        .prefigureXML ?? null,
-                ).eq(null);
+                const { errors } = getDiagnosticsByType(core);
+                expect(errors.map((d) => d.code)).eqls(["doenet-e0104"]);
+                const chart = sv[await resolvePathToNodeIdx("c")];
+                expect(chart.componentType).eq("chart");
+                expect(chart.stateValues.prefigureXML).eq(null);
             },
         );
 

@@ -675,7 +675,7 @@ export async function normalizedDastToSerializedComponents(
                         attribute.name,
                         {
                             name: attribute.name,
-                            children: unflattenDastNodes(
+                            children: unflattenAttributeChildren(
                                 attribute.children,
                                 diagnostics,
                             ),
@@ -756,6 +756,36 @@ export async function normalizedDastToSerializedComponents(
         return parent?.type === "element"
             ? getComponentType(parent)
             : componentType;
+    }
+
+    /**
+     * How many attributes the nodes being unflattened are inside. A
+     * reference in an attribute that is an error at load is a blank in its
+     * place (`unresolvedReferenceError`), not an `_error`.
+     */
+    let attributeDepth = 0;
+
+    /**
+     * The children of an attribute, unflattened. A reference in them that is
+     * an error at load (D75) is reported as one, at the reference, and is a
+     * blank in its place, so the tag is made (DIAG-4, DIAG-5), as it is with
+     * an attribute it doesn't have (D76 decision 5): an attribute can't show
+     * an error, and an `_error` there would make the whole tag the error.
+     * `<point styleNumber="$typo">(1,2)</point>` is the point (1,2), with
+     * `doenet-e0104` at `$typo`; `credit="$typo"` gives no credit and
+     * `condition="$typo"` is false, as a blank there is, rather than read as
+     * if not written.
+     */
+    function unflattenAttributeChildren(
+        indicesOrStrings: UntaggedContent[],
+        diagnostics: DiagnosticRecord[],
+    ): (UnflattenedComponent | string)[] {
+        attributeDepth++;
+        try {
+            return unflattenDastNodes(indicesOrStrings, diagnostics);
+        } finally {
+            attributeDepth--;
+        }
     }
 
     function unflattenDastNodes(
@@ -846,7 +876,7 @@ export async function normalizedDastToSerializedComponents(
                                     attribute.name,
                                     {
                                         name: attribute.name,
-                                        children: unflattenDastNodes(
+                                        children: unflattenAttributeChildren(
                                             attribute.children,
                                             diagnostics,
                                         ),
@@ -964,11 +994,13 @@ export async function normalizedDastToSerializedComponents(
                             }
 
                             unflattenedNodes.push(
-                                mayName
+                                mayName || attributeDepth > 0
                                     ? {
                                           // a blank, as `<T
                                           // extend="$l[5]"/>` is (D37,
-                                          // `Copy.js`)
+                                          // `Copy.js`), also for an error
+                                          // in an attribute
+                                          // (`unflattenAttributeChildren`)
                                           type: "unflattened",
                                           componentType: "_copy",
                                           componentIdx: idxOrString,

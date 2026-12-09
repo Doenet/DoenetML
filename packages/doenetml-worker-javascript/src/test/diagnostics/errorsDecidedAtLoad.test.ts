@@ -825,3 +825,248 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
         }
     });
 });
+
+/**
+ * A reference that is an error at load (D75), written in an attribute: the
+ * error is at the reference, and the tag is made, with a blank in the
+ * reference's place, as a tag with an attribute it doesn't have is made
+ * (D76 decision 5; DIAG-4, DIAG-5). An attribute can't show an error, and
+ * the tag isn't in error, so it isn't the error in its place.
+ */
+describe("A reference that is an error, in an attribute @group4", () => {
+    /** What each diagnostic marks in `doenetML`. */
+    function marked(doenetML: string, diagnostics: any[]) {
+        return diagnostics.map((d) =>
+            doenetML.substring(d.position.start.offset, d.position.end.offset),
+        );
+    }
+
+    const shapes: [string, string, string, string][] = [
+        [
+            "a name no component has",
+            "",
+            `<point name="P" styleNumber="$typo">(1,2)</point>`,
+            "$typo",
+        ],
+        [
+            "a name more than one component has",
+            `<group><math name="a">1</math></group><group><math name="a">2</math></group>`,
+            `<point name="P" styleNumber="$a">(1,2)</point>`,
+            "$a",
+        ],
+        [
+            "a property the component's tag doesn't have",
+            `<math name="m1">1</math>`,
+            `<point name="P" styleNumber="$m1.bogus">(1,2)</point>`,
+            "$m1.bogus",
+        ],
+        [
+            "a property the function doesn't have, in a function reference",
+            `<function name="g">x</function>`,
+            `<point name="P" x="1" y="$$g.bogus(2)" styleNumber="2"/>`,
+            "$$g.bogus(2)",
+        ],
+        [
+            "a function reference that names nothing",
+            "",
+            `<point name="P" x="1" y="$$h(2)" styleNumber="2"/>`,
+            "$$h(2)",
+        ],
+        [
+            "a name no component has, in a graph",
+            "",
+            `<graph><point name="P" styleNumber="$typo">(1,2)</point></graph>`,
+            "$typo",
+        ],
+        [
+            "a name no component has, beside text, in a coordinate",
+            "",
+            `<point name="P" x="1" y="$typo+2" styleNumber="2"/>`,
+            "$typo",
+        ],
+    ];
+    for (const [label, outside, content, reference] of shapes) {
+        it(
+            `${label}: the error is at the reference, and the tag is made (DIAG-4, DIAG-5)`,
+            { tags: [...principle("DIAG-4", "DIAG-5"), "changed:D75"] },
+            async () => {
+                const doenetML = `${outside}${content}`;
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const { errors, warnings } = getDiagnosticsByType(core);
+                expect(errors.length).eq(1);
+                expect(marked(doenetML, errors)).eqls([reference]);
+                expect(warnings).eqls([]);
+                const P = stateVariables[await resolvePathToNodeIdx("P")];
+                expect(P.componentType).eq("point");
+                expect(P.stateValues.xs[0].tree).eq(1);
+            },
+        );
+    }
+
+    it(
+        "is a blank in its place: a condition is false and a credit none, not read as if unwritten (DIAG-5)",
+        { tags: [...principle("DIAG-5"), "changed:D75"] },
+        async () => {
+            const doenetML = `<conditionalContent name="cc"><case condition="$typo"><p name="p1">case</p></case><else><p name="p2">else</p></else></conditionalContent>
+<answer name="ans"><mathInput name="mi"/><award credit="$typo2"><when>$mi=1</when></award></answer>
+<p name="hidden" hide="$typo3">shown</p>`;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            await core.returnAllStateVariables(false, true);
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect(errors.map((e) => e.code)).eqls(
+                Array(3).fill("doenet-e0104"),
+            );
+            expect(marked(doenetML, errors)).eqls([
+                "$typo",
+                "$typo2",
+                "$typo3",
+            ]);
+            expect(warnings).eqls([]);
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                actionName: "submitAnswer",
+                args: {},
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("else");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("hidden")].stateValues
+                    .hidden,
+            ).eq(false);
+        },
+    );
+
+    it(
+        "a label's `for` in a graph, which the label ignores, leaves the label (DIAG-5)",
+        { tags: [...principle("DIAG-5"), "changed:D75"] },
+        async () => {
+            const doenetML = `<graph><label name="l" for="$typo">hi</label></graph>`;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const { errors } = getDiagnosticsByType(core);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect(marked(doenetML, errors)).eqls(["$typo"]);
+            const l = stateVariables[await resolvePathToNodeIdx("l")];
+            expect(l.componentType).eq("label");
+            expect(l.stateValues.text).eq("hi");
+        },
+    );
+
+    it(
+        "in a case not shown and an iteration not made, is reported at load, and the tag is made when shown (DIAG-5, DIAG-7)",
+        { tags: [...principle("DIAG-5", "DIAG-7"), "changed:D75"] },
+        async () => {
+            for (const content of [
+                `<point name="P" styleNumber="$typo">(1,2)</point>`,
+                `<point name="P" styleNumber="$mm.bogus">(1,2)</point>`,
+            ]) {
+                for (const [where, doenetML, show, name] of [
+                    ["a case", `${before}${inCase(content)}`, "b", "cc.P"],
+                    [
+                        "a repeat",
+                        `${before}${inRepeat(content)}`,
+                        "n",
+                        "r[1].P",
+                    ],
+                ]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        { doenetML },
+                    );
+                    await core.returnAllStateVariables(false, true);
+                    const codes = () =>
+                        getDiagnosticsByType(core).errors.map((e) => e.code);
+                    const expected = content.includes("bogus")
+                        ? ["doenet-e0106"]
+                        : ["doenet-e0104"];
+                    expect(codes(), where).eqls(expected);
+                    if (show === "b") {
+                        await updateBooleanInputValue({
+                            boolean: true,
+                            componentIdx: await resolvePathToNodeIdx("b"),
+                            core,
+                        });
+                    } else {
+                        await updateMathInputValue({
+                            latex: "1",
+                            componentIdx: await resolvePathToNodeIdx("n"),
+                            core,
+                        });
+                    }
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(codes(), `${where}, shown`).eqls(expected);
+                    const P = stateVariables[await resolvePathToNodeIdx(name)];
+                    expect(P.componentType, `${where}, ${content}`).eq("point");
+                    expect(
+                        P.stateValues.xs.map((x: any) => x.tree),
+                        where,
+                    ).eqls([1, 2]);
+                }
+            }
+        },
+    );
+
+    it(
+        "in the content of a tag that can't show an error there, makes that tag the error, as `<bogus/>` there does (DIAG-5)",
+        { tags: [...principle("DIAG-5"), "changed:D75"] },
+        async () => {
+            // Pinned, not decided: what such a tag shows when a reference in
+            // its content is an error is left to a principles decision (the
+            // PR's "Needs a principles decision").
+            for (const [doenetML, name] of [
+                [`<math name="m">$typo + 1</math>`, "m"],
+                [
+                    `<answer name="a"><mathInput/><award><when>$typo = 1</when></award></answer>`,
+                    "a",
+                ],
+            ]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => e.code),
+                    doenetML,
+                ).eqls(["doenet-e0104"]);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .componentType,
+                    doenetML,
+                ).eq("_error");
+            }
+        },
+    );
+});

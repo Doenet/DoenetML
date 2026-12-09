@@ -235,15 +235,7 @@ export async function deriveChildResultsFromDefiningChildren({
                         // internal component but a malformed one, which the
                         // author did write and does need to hear about.
                         typeof child.componentType === "string" &&
-                        (child.componentType.startsWith("_") ||
-                            // the `<setup>` holding the arguments of a
-                            // function reference that names nothing, kept in
-                            // the `_error` in its place, which is not expanded
-                            // when that `_error` is left out of the document
-                            // (an attribute of a tag in error): the error is
-                            // the one cause (DIAG-5)
-                            (parent.componentType === "_error" &&
-                                child.componentType === "setup")),
+                        child.componentType.startsWith("_"),
                 )
             ) {
                 // Nothing to say: an author never writes a `_copy` or an

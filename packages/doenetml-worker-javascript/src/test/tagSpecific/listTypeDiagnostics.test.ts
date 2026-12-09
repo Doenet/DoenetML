@@ -724,8 +724,8 @@ describe("list type diagnostics @group3", async () => {
     });
 
     it(
-        "a repeat over a reference naming nothing is the error, and its type is what type says (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "a repeat over a reference naming nothing: the reference is the error, and the repeat is made (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
         async () => {
             const { diagnostics } = await load(`
     <list name="e"/>
@@ -735,15 +735,16 @@ describe("list type diagnostics @group3", async () => {
     <repeat for="$e $nothing" type="text" valueName="w"><point extend="$w"/></repeat>
     `);
             // `$nothing` names nothing whatever the document does: the error at
-            // load (D75), which gives no item to read a type from, so the value
-            // is the text `type` says, and a `<point>` made from it is
-            // `doenet-e0065` (it was a blank of no type, with a warning, before);
-            // an empty list of maths beside it is a math, not a text
+            // load (D75). In `for`, it is a blank in its place (D76 decision 5,
+            // DIAG-5), which is no text, so the repeat over it is as before.
+            // In the group's content it is the error, which gives no item to
+            // read a type from, so the value is the text `type` says, and a
+            // `<point>` made from it is `doenet-e0065`. An empty list of maths
+            // beside it is a math, not a text.
             expect(codes(diagnostics.errors)).eqls([
                 "doenet-e0104",
                 "doenet-e0104",
                 "doenet-e0104",
-                "doenet-e0065",
                 "doenet-e0065",
                 "doenet-e0081",
             ]);

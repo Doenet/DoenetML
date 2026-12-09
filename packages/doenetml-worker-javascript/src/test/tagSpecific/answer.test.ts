@@ -10167,13 +10167,14 @@ What is the derivative of <function name="f">x^2</function>?
     });
 
     it(
-        "invalid forAnswer ignored (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "invalid forAnswer ignored (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
         async () => {
-            // A `forAnswer` naming nothing is the error at load (D75), and the
-            // input with it is the error, in its place; the rest is made.
+            // A `forAnswer` naming nothing is the error at load, at the
+            // reference (D75); the input is made, with a blank in its place,
+            // so it is for no answer (D76 decision 5, DIAG-5).
             {
-                const { core } = await createTestCore({
+                const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `<mathInput name="mi1" forAnswer="$ansDoesNotExist" /><p name="p">rest</p>`,
                 });
                 const stateVariables = await core.returnAllStateVariables(
@@ -10181,10 +10182,9 @@ What is the derivative of <function name="f">x^2</function>?
                     true,
                 );
                 expect(
-                    Object.values(stateVariables).map(
-                        (c: any) => c.componentType,
-                    ),
-                ).toContain("_error");
+                    stateVariables[await resolvePathToNodeIdx("mi1")]
+                        .componentType,
+                ).eq("mathInput");
                 expect(
                     getDiagnosticsByType(core).errors.map((e) => [
                         e.code,

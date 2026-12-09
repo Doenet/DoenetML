@@ -128,7 +128,9 @@ describe("A function reference that names nothing @group4", async () => {
                 },
                 {
                     doenetML: `<point name="P" x="$$f(2)" y="3" /><p name="p">$P</p>`,
-                    text: "＿",
+                    // in an attribute: the point is made, with a blank in
+                    // the reference's place (D76 decision 5, DIAG-5)
+                    text: "(＿, 3)",
                     code: "doenet-e0104",
                     reference: "$$f(2)",
                 },
@@ -296,7 +298,9 @@ describe("A function reference that names nothing @group4", async () => {
                 },
                 {
                     doenetML: `<point name="P" x="$$f($a)" y="3" /><p name="p">$P</p>`,
-                    text: "＿",
+                    // in an attribute: the point is made, with a blank in
+                    // the reference's place (D76 decision 5, DIAG-5)
+                    text: "(＿, 3)",
                     references: ["$$f($a)", "$a"],
                 },
                 {

@@ -511,6 +511,9 @@ the tag of its component doesn't have (`$m.bogus` of a `<math>{:dn}`), and an
 index written as `0` (`$l[0]`). `<math extend="$nothing"/>{:dn}` and
 `<p extend="$nothing">note</p>{:dn}` are the error, and their children aren't
 used; so is a tag holding the reference, such as `<math>$nothing + 1</math>{:dn}`.
+In an attribute, the error is at the reference and the tag is still made, with a
+blank in the reference's place: `<point styleNumber="$nothing">(1,2)</point>{:dn}`
+is the point (1,2), and `<case condition="$nothing">{:dn}` is never true.
 The error is decided when the document loads, also for a reference in a case
 that isn't shown.
 

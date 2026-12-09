@@ -857,8 +857,8 @@ describe("Warning Tests @group4", async () => {
     });
 
     it(
-        "Invalid collect source errors (DIAG-1, DIAG-4)",
-        { tags: [...principle("DIAG-1", "DIAG-4"), "changed:D75"] },
+        "Invalid collect source errors (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
         async () => {
             let { core } = await createTestCore({
                 doenetML: `
@@ -874,9 +874,11 @@ describe("Warning Tests @group4", async () => {
             let diagnosticsByType = getDiagnosticsByType(core);
 
             // `$__s` names nothing, decided by the DoenetML: the error at the
-            // reference (D75), and the one diagnostic of that collect (DIAG-4)
+            // reference (D75), a blank in its place in the attribute, so the
+            // collect is made, with no source, as the first (D76 decision 5,
+            // DIAG-5)
             expect(diagnosticsByType.errors.length).eq(1);
-            expect(diagnosticsByType.warnings.length).eq(1);
+            expect(diagnosticsByType.warnings.length).eq(2);
             expect(diagnosticsByType.infos.length).eq(0);
 
             expect(diagnosticsByType.errors[0].message).contain(
@@ -894,6 +896,14 @@ describe("Warning Tests @group4", async () => {
             expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
             expect(diagnosticsByType.warnings[0].position.end.line).eq(4);
             expect(diagnosticsByType.warnings[0].position.end.column).eq(42);
+
+            expect(diagnosticsByType.warnings[1].message).contain(
+                "No source found for collect",
+            );
+            expect(diagnosticsByType.warnings[1].position.start.line).eq(5);
+            expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[1].position.end.line).eq(5);
+            expect(diagnosticsByType.warnings[1].position.end.column).eq(49);
         },
     );
 

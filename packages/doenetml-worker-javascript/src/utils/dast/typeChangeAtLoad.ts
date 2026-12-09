@@ -658,7 +658,12 @@ export function reportTypeChangesAtLoad({
     const byIdx = new Map<number, SerializedComponent>();
     const marked: SerializedComponent[] = [];
     const seen = new Set<SerializedComponent>();
-    function visit(components: (SerializedComponent | string)[]) {
+    /** The marked copies written in an attribute. */
+    const inAttribute = new Set<SerializedComponent>();
+    function visit(
+        components: (SerializedComponent | string)[],
+        attributeHolds = false,
+    ) {
         for (const component of components) {
             if (typeof component !== "object" || seen.has(component)) {
                 continue;
@@ -668,16 +673,31 @@ export function reportTypeChangesAtLoad({
             const mark = component.doenetAttributes?.typeChangeAtLoad;
             if (mark && mark !== "allowed") {
                 marked.push(component);
-            }
-            for (const attribute of Object.values(component.attributes ?? {})) {
-                const attr: any = attribute;
-                if (attr.type === "component" && attr.component) {
-                    visit([attr.component]);
-                } else if (Array.isArray(attr.children)) {
-                    visit(attr.children);
+                if (attributeHolds) {
+                    inAttribute.add(component);
                 }
             }
-            visit(component.children ?? []);
+            for (const [name, attribute] of Object.entries(
+                component.attributes ?? {},
+            )) {
+                const attr: any = attribute;
+                if (attr.type === "component" && attr.component) {
+                    // The function an `<evaluate>` made from a function
+                    // reference (`$$f.bogus(2)`, which it keeps as its
+                    // `extending`, `convertEvaluate`) calls is that
+                    // reference, written in content, not in an attribute:
+                    // the `<evaluate>` is the error with it, unless it is
+                    // in an attribute itself.
+                    const calls =
+                        component.componentType === "evaluate" &&
+                        name === "function" &&
+                        component.extending !== undefined;
+                    visit([attr.component], calls ? attributeHolds : true);
+                } else if (Array.isArray(attr.children)) {
+                    visit(attr.children, true);
+                }
+            }
+            visit(component.children ?? [], attributeHolds);
         }
     }
     visit(serializedComponents);
@@ -716,6 +736,26 @@ export function reportTypeChangesAtLoad({
             sourceDoc: copy.sourceDoc,
         };
         diagnostics.push(placed);
+        if (mark.code === "doenet-e0106" && inAttribute.has(copy)) {
+            // In an attribute, which can't show an error, it is a blank in
+            // its place, so the tag is made, as a name that names nothing is
+            // there (`unflattenAttributeChildren` in
+            // `convertNormalizedDast.ts`; D76 decision 5, DIAG-5).
+            const ref: any = unwrapSource(copy.extending as any);
+            const key = Object.keys(copy.extending as any)[0];
+            copy.extending = {
+                [key]: {
+                    ...ref,
+                    nodeIdx: -1,
+                    unresolvedPath: null,
+                    nodesInResolvedPath: [],
+                },
+            } as any;
+            const { typeChangeAtLoad: _reported, ...rest } =
+                copy.doenetAttributes ?? {};
+            copy.doenetAttributes = { ...rest, noReferent: true };
+            continue;
+        }
         if (mark.code === "doenet-e0005" || mark.code === "doenet-e0106") {
             // The tag in what it is of, made from itself without end: the
             // error, in place of the copy, from load, as for any reference on

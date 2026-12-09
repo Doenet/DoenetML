@@ -583,11 +583,13 @@ describe("Graph prefigure renderer core @group4", () => {
     });
 
     it(
-        "a ref naming nothing omits the annotation and is the error at load (DIAG-1, D75)",
+        "a ref naming nothing omits the annotation and is the error at load (DIAG-1)",
         { tags: [...principle("DIAG-1"), "changed:D75"] },
         async () => {
             // `$missing` names nothing whatever the document does: an error
-            // at load, which is the one diagnostic (a warning before D75)
+            // at load, at the reference (a warning before D75); the annotation
+            // is made with a blank `ref`, and omitted with its own warning, as
+            // before
             const doenetML = prefigureGraph(
                 '<annotations><annotation ref="$missing" text="bad" /></annotations>',
             );
@@ -600,7 +602,9 @@ describe("Graph prefigure renderer core @group4", () => {
             expect(diagnosticsByType.errors.map((x) => x.code)).eqls([
                 "doenet-e0104",
             ]);
-            expect(diagnosticsByType.warnings).eqls([]);
+            expect(diagnosticsByType.warnings.map((x) => x.code)).eqls([
+                "doenet-w0095",
+            ]);
         },
     );
 
@@ -755,33 +759,40 @@ describe("Graph prefigure renderer core @group4", () => {
         ).eq(true);
     });
 
-    it("keeps valid annotation siblings when one sibling ref is invalid", async () => {
-        // (a sibling whose ref names nothing at all is an error at load, D75,
-        // which today takes its siblings with it: found, not fixed)
-        const doenetML = `${prefigureGraph(
-            '<point name="p">(1,2)</point>\n  <annotations><annotation ref="$p" text="valid" /><annotation ref="$outside" text="bad" /></annotations>',
-        )}
-<point name="outside">(4,5)</point>`;
+    it(
+        "keeps valid annotation siblings when one sibling ref is invalid (DIAG-5)",
+        { tags: principle("DIAG-5") },
+        async () => {
+            // (a sibling whose ref names nothing at all is an error at load, D75,
+            // at the reference; the annotation is made and omitted, so its
+            // siblings are kept, DIAG-5)
+            const doenetML = prefigureGraph(
+                '<point name="p">(1,2)</point>\n  <annotations><annotation ref="$p" text="valid" /><annotation ref="$missing" text="bad" /></annotations>',
+            );
 
-        const prefigureXML = await getPrefigureXML(doenetML);
-        const pointHandleMatch = prefigureXML.match(/<point at="([^"]+)"/);
-        expect(pointHandleMatch).toBeTruthy();
+            const prefigureXML = await getPrefigureXML(doenetML);
+            const pointHandleMatch = prefigureXML.match(/<point at="([^"]+)"/);
+            expect(pointHandleMatch).toBeTruthy();
 
-        expect(prefigureXML).toContain(`<annotations>`);
-        expect(prefigureXML).toContain(
-            `<annotation ref="${pointHandleMatch?.[1]}" text="valid"></annotation>`,
-        );
-        expect(prefigureXML).not.toContain(`text="bad"`);
+            expect(prefigureXML).toContain(`<annotations>`);
+            expect(prefigureXML).toContain(
+                `<annotation ref="${pointHandleMatch?.[1]}" text="valid"></annotation>`,
+            );
+            expect(prefigureXML).not.toContain(`text="bad"`);
 
-        const diagnosticsByType = await getWarnings(doenetML);
-        expect(
-            diagnosticsByType.warnings.some(
-                (x) =>
-                    x.message.includes("invalid `ref`") &&
-                    x.message.includes("outside the containing graph"),
-            ),
-        ).eq(true);
-    });
+            const diagnosticsByType = await getWarnings(doenetML);
+            expect(diagnosticsByType.errors.map((x) => x.code)).eqls([
+                "doenet-e0104",
+            ]);
+            expect(
+                diagnosticsByType.warnings.some(
+                    (x) =>
+                        x.message.includes("invalid `ref`") &&
+                        x.message.includes("cannot resolve target"),
+                ),
+            ).eq(true);
+        },
+    );
 
     it("conceptual ref generation skips collisions", () => {
         const usedRefs = new Set(["annotation_1", "line-a"]);

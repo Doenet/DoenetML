@@ -640,10 +640,13 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
         { tags: [...principle("DIAG-1", "DIAG-4", "DIAG-7"), "changed:D75"] },
         async () => {
             // `$nothing` names nothing in every variant: an error at load
-            // (`doenet-e0104`, D75), in place of the attribute, which is the one
-            // cause, so the choice isn't judged too (DIAG-4). Written empty
-            // (`to=""`), what the choice can select is decided by the DoenetML,
-            // so a failure is the choice's own error, not an info
+            // (`doenet-e0104`, D75), at the reference, with a blank in its
+            // place, so the choice is made and judged with the blank, as with
+            // the attribute written empty (D76 decision 5, DIAG-5). Written
+            // empty (`to=""`), what the choice can select is decided by the
+            // DoenetML, so a failure is the choice's own error, not an info.
+            // (Two errors for one cause, as on main with the warning: found,
+            // not fixed, DIAG-4.)
             const length0 =
                 "doenet-e0036: Cannot select 1 values from a sequence of length 0.";
             const primes0 =
@@ -719,7 +722,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
                     expect(errors, doenetML).eqls(
                         reference === null
                             ? [expected]
-                            : [namesNothing(reference)],
+                            : [namesNothing(reference), expected],
                     );
                     expect(infos, doenetML).not.toContain(
                         expected.split(":")[0],
@@ -747,11 +750,26 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
             for (const doenetML of [
                 `<selectFromSequence from="1" to="$nothing" numToSelect="0"/>`,
                 `<selectFromSequence from="1" to="5" exclude="$nothing" numToSelect="5"/>`,
-                `<selectFromSequence from="1" to="5" numToSelect="$nothing"/>`,
-                `<select numToSelect="$nothing"><option>u</option></select>`,
             ]) {
                 const { errors } = await load(doenetML);
                 expect(errors, doenetML).eqls([namesNothing("$nothing")]);
+            }
+            // a blank `numToSelect` isn't a number, as one written empty
+            for (const [doenetML, tag] of [
+                [
+                    `<selectFromSequence from="1" to="5" numToSelect="$nothing"/>`,
+                    "selectFromSequence",
+                ],
+                [
+                    `<select numToSelect="$nothing"><option>u</option></select>`,
+                    "select",
+                ],
+            ] as const) {
+                const { errors } = await load(doenetML);
+                expect(errors, doenetML).eqls([
+                    namesNothing("$nothing"),
+                    `doenet-e0075: \`<${tag}>\` can't select as written: \`numToSelect\` isn't a number.`,
+                ]);
             }
 
             // `numToSelect` written empty isn't a number: the choice can't select
@@ -779,7 +797,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
         { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
         async () => {
             const a = `<selectFromSequence name="a" from="1" to="3"/>`;
-            for (const [doenetML] of [
+            for (const [doenetML, message] of [
                 [
                     `${a}<selectFromSequence from="$a" to="$nothing"/>`,
                     "`<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
@@ -801,10 +819,14 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
                     "`<selectFromSequence>` can't always select as written: when `$a` = 1, it has 1 value to select 3 from.",
                 ],
             ] as const) {
-                // the reference is the error, in place of the attribute, and the
-                // choice isn't judged too (DIAG-4)
+                // the reference is the error, at the reference, and the choice,
+                // judged with a blank in its place, is its own error, the same
+                // in every variant (DIAG-7)
                 for (const errors of await errorsInVariants(doenetML, [1, 2])) {
-                    expect(errors, doenetML).eqls([namesNothing("$nothing")]);
+                    expect(errors, doenetML).eqls([
+                        namesNothing("$nothing"),
+                        `doenet-e0073: ${message}`,
+                    ]);
                 }
             }
 
