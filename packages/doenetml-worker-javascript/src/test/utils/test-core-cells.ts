@@ -3184,6 +3184,15 @@ for (const type of CHECK_WORK_TAGS) {
     ];
 }
 
+// Geometry found by the sweep 7 triage (ADR 0107). An angle's arc
+// radius is math as given, and whether a right angle shows as a square
+// a boolean.
+STATE.angle = {
+    ...STATE.angle,
+    radius: measure("radiusExpr", "radius"),
+    emphasizeRightAngle: (g) => g("emphasizeRightAngle") === 1,
+};
+
 function stripPositions(o: any): any {
     if (Array.isArray(o)) return o.map(stripPositions);
     if (o && typeof o === "object") {
