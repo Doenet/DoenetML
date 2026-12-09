@@ -27,6 +27,8 @@ component! {
         verticesDraggable: by_planner { rendered },
         // The sum of its edges' lengths.
         length: by_planner,
+        // Whether its reflect action may reflect it (ADR 0107).
+        allowReflection: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -62,6 +64,7 @@ component! {
         allowDilation: Bool(true),
         allowRotation: Bool(true),
         allowTranslation: Bool(true),
+        allowReflection: Bool(true),
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
@@ -108,7 +111,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::from(Source::own(total.expect("an edge")))
         }
     };
-    wiring.set_planned([(Props::PORTS.length, length)]);
+    let allowed = Attrs::of(ctx.record()).allowReflection;
+    wiring.set_planned([
+        (Props::PORTS.length, length),
+        (Props::PORTS.allowReflection, super::polygon::flag(allowed)),
+    ]);
     Ok(wiring)
 }
 

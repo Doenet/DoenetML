@@ -119,4 +119,9 @@ spec! {
         request { "equation.expr" = "y=-1/2x+3" }
         expect { "a.x2" = 1.2, "a.y2" = 2.4 }
     }
+
+    case "a number of degrees is in radians a multiple of pi" {
+        doenet r#"<angle name="d" degrees="90"/><math name="m" simplify>2$d</math>"#;
+        expect { "d.radiansExpr" = "π/2", "d.degreesExpr" = "90", "d.radians" = PI / 2.0, "m.value" = PI }
+    }
 }

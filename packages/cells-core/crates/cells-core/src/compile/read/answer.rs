@@ -605,7 +605,7 @@ impl SourceReader<'_> {
         let input_type = self.outlined(cur_t).elems[x.index()].component_type;
         matches!(
             input_type.response(),
-            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_))
+            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_) | ResponseKind::Text(_))
         )
         .then_some(((r.hops, x), input_type))
     }

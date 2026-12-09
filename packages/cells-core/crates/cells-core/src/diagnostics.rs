@@ -1,7 +1,9 @@
 //! Diagnostics: what the build reports about a document beyond the cells it
 //! makes. An error names an element that could not be built and stands in
-//! the document as an `_error` component; a warning, an info or an
-//! accessibility finding names an element that was.
+//! the document as an `_error` component, or a mistake the DoenetML proves
+//! in an element that was built all the same (a reference that names
+//! nothing, D75; an attribute nothing reads, D76 item 5); a warning, an
+//! info or an accessibility finding names an element that was.
 //!
 //! A diagnostic is a function of the document text alone and names its
 //! DAST node, not a source position.
@@ -17,7 +19,9 @@ use crate::dast::NodeId;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// An element that could not be built; it stands as an `_error` component.
+    /// An element that could not be built, which stands as an `_error`
+    /// component, or a mistake the DoenetML proves in one that was (D75,
+    /// D76 item 5): either way shown as an error box (DIAG-8).
     Error,
     /// An element that was built but likely does not do what its author meant.
     Warning,

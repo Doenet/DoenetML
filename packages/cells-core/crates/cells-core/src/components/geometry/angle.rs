@@ -46,6 +46,13 @@ component! {
         // current core's `points` has it.
         x3: by_planner,
         y3: by_planner,
+        // The radius of its arc, as given: math, kept as written as a
+        // measure is (`radiusExpr` its expression), else 1; and whether a
+        // right angle is drawn as a square, 0/1, else 1 (ADR 0107). Each
+        // a given value a bound input may write, as the current core's.
+        radius: by_planner { rendered, expr_of: radiusExpr },
+        radiusExpr: by_planner { expr_of: radiusExpr },
+        emphasizeRightAngle: by_planner { rendered, boolean },
     }
     combined_props {
         points: [x1, y1, x2, y2, x3, y3],
@@ -55,31 +62,36 @@ component! {
         angle: radians,
     }
     // How a renderer shows and draws it.
-    presentation { inDegrees, radius, emphasizeRightAngle, fillOpacity, fillPatternOpacity, fillStyle }
+    presentation { inDegrees, fillOpacity, fillPatternOpacity, fillStyle }
     attributes {
         through: Points,
         radians: Math,
         degrees: Math,
         chooseReflexAngle: Text,
         betweenLines: Entries,
+        radius: Math,
+        emphasizeRightAngle: Flag(true),
     }
     children: Math,
     planner: Plan(plan),
 }
 
 /// A measure written as `nodes`: its number, as a given leaf of `given`,
-/// and, unless it is a number as written, its expression and what decides
-/// whether it is one: math text is kept as written, and a reference is one
-/// when what it names can be.
+/// and, unless it is a number as written in radians, its expression and
+/// what decides whether it is one: math text is kept as written, and a
+/// reference is one when what it names can be. A number of degrees is an
+/// expression, so the radians it converts to are a multiple of `pi`
+/// (`degrees="90"` is `pi/2` radians), as the current core has them.
 fn measure(
     ctx: &mut PlanCtx<'_, '_>,
     nodes: &[NodeId],
     given: GivenId,
+    in_degrees: bool,
 ) -> Result<(Wire, Option<(ExprId, Kind)>)> {
     let source = ctx.scalar_of(nodes)?;
     let mt = ctx.math_text(nodes)?;
     // `pi` is a number to the tokenizer: a measure of it is math text.
-    let literal = |v: &f64| *v != PI;
+    let literal = |v: &f64| !in_degrees && *v != PI;
     let expr = match mt.tokens() {
         [Token::Num(v)] | [Token::Op('-'), Token::Num(v)] if literal(v) => None,
         [Token::Cell(_)] => ctx.operand_expr(&source).map(|id| (id, Kind::ByOperands)),
@@ -133,13 +145,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // The measure's unit, its number and its expression; or a number in
     // radians.
     let (in_degrees, number, expr) = if let Some(r) = &attrs.radians {
-        let (n, e) = measure(ctx, r, GivenId::Attr(attr::radians, 0))?;
+        let (n, e) = measure(ctx, r, GivenId::Attr(attr::radians, 0), false)?;
         (false, n, e)
     } else if let Some(d) = &attrs.degrees {
-        let (n, e) = measure(ctx, d, GivenId::Attr(attr::degrees, 0))?;
+        let (n, e) = measure(ctx, d, GivenId::Attr(attr::degrees, 0), true)?;
         (true, n, e)
     } else if let Some(nodes) = &attrs.children {
-        let (n, e) = measure(ctx, nodes, GivenId::Children(0))?;
+        let (n, e) = measure(ctx, nodes, GivenId::Children(0), false)?;
         (false, n, e)
     } else if let Some(p3) = third {
         let mut args = vec![at.x1, at.y1, at.x2, at.y2];
@@ -197,7 +209,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             vec![at.x1, at.y1, at.x2, at.y2, at.radians],
         )
     });
+    // The arc's radius: as given, kept as written as a measure is.
+    let (radius, radius_expr) = match &attrs.radius {
+        Some(nodes) => {
+            let (n, e) = measure(ctx, nodes, GivenId::Attr(attr::radius, 0), false)?;
+            let expr = e.map_or_else(Wire::absent, |(id, kind)| kind.expr(Some(id), Post::None));
+            (over_math::value(&mut wiring, at.radiusExpr, n), expr)
+        }
+        None => (Wire::given_by(attr::radius, 1.0), Wire::absent()),
+    };
+    let emphasize = Wire::scalar(
+        attrs.emphasizeRightAngle,
+        GivenId::Attr(attr::emphasizeRightAngle, 0),
+    );
     wiring.set_planned(Planned {
+        radius,
+        radiusExpr: radius_expr,
+        emphasizeRightAngle: emphasize,
         x3,
         y3,
         radians,

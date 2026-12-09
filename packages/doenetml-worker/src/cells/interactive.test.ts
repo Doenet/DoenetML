@@ -48,12 +48,14 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [1, 2] } },
             { pointCoords: { 1: [3, 1] } },
         ],
+        reflectPolyline: [{}],
     },
     polygon: {
         movePolygon: [
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [1, 2] } },
             { pointCoords: { 1: [3, 1] } },
         ],
+        reflectPolygon: [{}],
     },
     slider: { changeValue: [{ value: 4 }] },
     numberInput: { updateValue: [{ value: 3 }] },
@@ -101,6 +103,7 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [1, 2] } },
             { pointCoords: { 1: [3, 1] } },
         ],
+        reflectPolygon: [{}],
     },
     bestFitLine: {
         moveLine: [{ point1coords: [1, 1], point2coords: [2, 3] }],

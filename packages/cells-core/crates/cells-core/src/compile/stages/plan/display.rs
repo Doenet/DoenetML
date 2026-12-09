@@ -281,26 +281,24 @@ impl Planning<'_> {
             ..
         } = *self.rd.own_row(t, e);
         let default = choice_value(choices[0]);
+        // A setting that may be two positive numbers instead (a graph's
+        // `grid="1 2"`, ADR 0100), when it is not one of its texts.
+        if let Some(spacings) = spacing_props(choices)
+            && let Some(source) = self.plan_spacings(t, e, a, name, choices, spacings)?
+        {
+            return Ok(source);
+        }
         if let Some(text) = self.rd.attr_text(a) {
             let written = text.trim().to_ascii_lowercase();
             let picked = choices
                 .iter()
-                .filter(|&&c| c != NUMBERS_REFUSED)
+                .filter(|&&c| !c.starts_with('#'))
                 .find_map(|&c| match c.split_once('=') {
                     Some((k, v)) => (k == written).then_some(v),
                     None => (c == written).then_some(c),
                 });
             let value = match picked {
                 Some(v) => v,
-                // A grid of two spacings (ADR 0100): not modelled.
-                None if choices.contains(&NUMBERS_REFUSED)
-                    && written.chars().any(|c| c.is_ascii_digit()) =>
-                {
-                    return Err(Error::Unsupported(format!(
-                        "{name}=\"{}\": a value of numbers is not modelled",
-                        text.trim()
-                    )));
-                }
                 None => {
                     let tag = component_type.tag();
                     self.ar.warn(
@@ -355,7 +353,7 @@ impl Planning<'_> {
             let (k, v) = c.split_once('=').unwrap_or((c, c));
             // What the attribute is written bare is no text a reference
             // holds; the marker is no value.
-            if k.is_empty() || c == NUMBERS_REFUSED {
+            if k.is_empty() || c.starts_with('#') {
                 continue;
             }
             inputs.push(self.choice_text(k));
@@ -370,9 +368,60 @@ impl Planning<'_> {
     }
 }
 
-/// A choice entry saying a value of numbers is refused, not read as an
-/// invalid one (`grid="1 2"`, ADR 0100).
-pub(crate) const NUMBERS_REFUSED: &str = "#numbers";
+/// A choice entry saying the setting may instead be two positive numbers,
+/// and naming the two number props that hold them, `#numbers=x,y` (a
+/// graph's `grid="1 2"`, ADR 0100).
+pub(crate) const NUMBERS: &str = "#numbers=";
+
+/// The two number props a setting's choices name for a value of two
+/// numbers ([`NUMBERS`]), if they name them.
+fn spacing_props(choices: &'static [&'static str]) -> Option<(&'static str, &'static str)> {
+    choices
+        .iter()
+        .find_map(|c| c.strip_prefix(NUMBERS))
+        .and_then(|names| names.split_once(','))
+}
+
+/// The current core's warning for a grid it cannot read.
+const GRID_INVALID: &str = "doenet-w0119";
+
+/// A piece of a value of numbers: literal text, or a reference.
+enum Piece<'s> {
+    Text(&'s str),
+    Ref(NodeId),
+}
+
+/// The value of constant math text `text` (`2`, `pi/2`, `sqrt(2)`), as the
+/// current core's `me.fromText(..).evaluate_to_constant()` reads one
+/// piece of a grid; None when it is not constant math.
+fn constant_math(text: &str) -> Option<f64> {
+    let mut toks = Vec::new();
+    ir::expr::tokenize(text, &mut toks).ok()?;
+    let mut arena: Arena<RefId> = Arena::default();
+    let id = Parser::parse(&toks, &mut arena).ok()?;
+    constant_expr(&arena, id)
+}
+
+/// The value of a constant expression: numbers, named constants and the
+/// functions the lowering knows; None for anything else.
+fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
+    let v = |id| constant_expr(arena, id);
+    Some(match arena.get(id) {
+        Expr::Num(x) => *x,
+        Expr::Sym(name) => ir::expr::named_constant(name)?,
+        Expr::Add(a, b) => v(*a)? + v(*b)?,
+        Expr::Sub(a, b) => v(*a)? - v(*b)?,
+        Expr::Mul(a, b) => v(*a)? * v(*b)?,
+        Expr::Div(a, b) => v(*a)? / v(*b)?,
+        Expr::Pow(a, b) => v(*a)?.powf(v(*b)?),
+        Expr::Neg(a) => -v(*a)?,
+        Expr::Call(f, args) => {
+            let args = args.iter().map(|&a| v(a)).collect::<Option<Vec<f64>>>()?;
+            f.eval(&args)
+        }
+        _ => return None,
+    })
+}
 
 /// An attribute's value outside the ones it takes.
 const INVALID_VALUE: &str = "cells-invalid-attribute-value";
@@ -380,4 +429,184 @@ const INVALID_VALUE: &str = "cells-invalid-attribute-value";
 /// The value a choice entry gives (`true=medium` gives `medium`).
 fn choice_value(entry: &'static str) -> &'static str {
     entry.split_once('=').map_or(entry, |(_, v)| v)
+}
+
+/// Planning, a setting given as two positive numbers (ADR 0100).
+impl Planning<'_> {
+    /// The setting `name` of element `e` written as attribute `a`, when
+    /// it is no text among `choices` and may be two positive numbers (a
+    /// graph's `grid`), as the current core's `Graph.js` reads it: split
+    /// at white space into groups, each the product of its pieces (a
+    /// constant, `pi/2`, or a reference to a number or a math, `2$gx`),
+    /// usable when there are two or more and each is positive. The two
+    /// number props `spacings` names hold the first two, and the setting
+    /// is the empty text; when unusable, both are missing and the setting
+    /// is its default (`none`), with the current core's warning when
+    /// written in full. None for a value the text path reads: one of its
+    /// texts, or a lone reference.
+    fn plan_spacings(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        name: &str,
+        choices: &'static [&'static str],
+        (xs, ys): (&'static str, &'static str),
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
+        let Elem {
+            node,
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let mut groups: Vec<Vec<Piece<'_>>> = Vec::new();
+        let mut open: Vec<Piece<'_>> = Vec::new();
+        let mut has_ref = false;
+        for &n in d.attr_children(a) {
+            match d.kind(n) {
+                NodeKind::Macro => {
+                    has_ref = true;
+                    open.push(Piece::Ref(n));
+                }
+                NodeKind::Text => {
+                    for (k, piece) in d.str(n).split(char::is_whitespace).enumerate() {
+                        // White space ends the group open before it.
+                        if (k > 0 || piece.is_empty()) && !open.is_empty() {
+                            groups.push(std::mem::take(&mut open));
+                        }
+                        if !piece.is_empty() {
+                            open.push(Piece::Text(piece));
+                        }
+                    }
+                }
+                NodeKind::Element => return Ok(None),
+                NodeKind::Other => {}
+            }
+        }
+        if !open.is_empty() {
+            groups.push(open);
+        }
+        let (Some(x), Some(y)) = (component_type.prop_index(xs), component_type.prop_index(ys))
+        else {
+            return Err(Error::Internal(format!("no props {xs} and {ys}")));
+        };
+        let default = choice_value(choices[0]);
+        let none = |p: &mut Self| p.choice_text(default);
+        if !has_ref {
+            let text = self.rd.attr_text(a).unwrap_or_default();
+            let written = text.trim().to_ascii_lowercase();
+            let a_choice = choices
+                .iter()
+                .filter(|c| !c.starts_with('#'))
+                .any(|c| c.split_once('=').map_or(*c, |(k, _)| k) == written);
+            if a_choice {
+                return Ok(None);
+            }
+            let values: Option<Vec<f64>> = (groups.len() >= 2)
+                .then(|| {
+                    groups
+                        .iter()
+                        .map(|g| {
+                            let mut product = 1.0;
+                            for piece in g {
+                                let Piece::Text(s) = piece else { return None };
+                                product *= constant_math(s)?;
+                            }
+                            (product > 0.0).then_some(product)
+                        })
+                        .collect()
+                })
+                .flatten();
+            return Ok(Some(match values {
+                Some(v) => {
+                    let plan = &mut self.tables[t.index()].plans[e.index()].props;
+                    plan[x] = Source::constant(v[0]);
+                    plan[y] = Source::constant(v[1]);
+                    self.choice_text("")
+                }
+                None => {
+                    self.ar.warn(
+                        node,
+                        GRID_INVALID,
+                        &format!(
+                            "`<{}>`: cannot interpret {name}=\"{}\". It must be none, medium, dense, or two positive numbers separated by a space, such as {name}=\"1 0.5\". No grid is drawn.",
+                            component_type.tag(),
+                            text
+                        ),
+                    );
+                    none(self)
+                }
+            }));
+        }
+        // A lone reference is read as a text (a reader's `dense`).
+        if let [group] = &groups[..]
+            && let [Piece::Ref(_)] = &group[..]
+        {
+            return Ok(None);
+        }
+        // With a reference, an unusable value is not the author's to fix:
+        // no warning (the current core's `authoredInFull`).
+        if groups.len() < 2 {
+            return Ok(Some(none(self)));
+        }
+        let mut usable = Vec::with_capacity(groups.len());
+        let mut values = Vec::with_capacity(2);
+        for group in &groups {
+            let mut toks = Vec::new();
+            for piece in group {
+                match piece {
+                    Piece::Text(s) => {
+                        if ir::expr::tokenize(s, &mut toks).is_err() {
+                            return Ok(Some(none(self)));
+                        }
+                    }
+                    Piece::Ref(m) => {
+                        let p = self.rd.plan_ref(&mut self.ar, t, scope, *m)?;
+                        match self.rd.ref_value_kind(&self.ar, t, p) {
+                            Some(ValueKind::Number | ValueKind::Math) => {}
+                            _ => {
+                                return Err(Error::Unsupported(format!(
+                                    "{name}=\"{}\": a piece of a value of numbers that is not a number or a math",
+                                    d.macro_display(*m)
+                                )));
+                            }
+                        }
+                        toks.push(Token::Cell(p));
+                    }
+                }
+            }
+            let id = match Parser::parse(&toks, &mut self.ar.arena) {
+                Ok(id) => id,
+                Err(_) => return Ok(Some(none(self))),
+            };
+            let source = self.rd.plan_from_expr(&self.ar, id);
+            let value = self.hide(t, e, source);
+            if values.len() < 2 {
+                values.push(value);
+            }
+            usable.push(self.hide(
+                t,
+                e,
+                Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(value)]),
+            ));
+        }
+        let mut all = usable[0];
+        for &u in &usable[1..] {
+            all = self.hide(t, e, Source::computed(OpSpec::Mul, vec![all, u]));
+        }
+        for (pi, v) in [(x, values[0]), (y, values[1])] {
+            let source = Source::computed(OpSpec::Vec(VecOp::Choose { n: 1 }), vec![all, v]);
+            self.tables[t.index()].plans[e.index()].props[pi] = source;
+        }
+        let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, all, 1.0));
+        let no = none(self);
+        let no = self.hide(t, e, no);
+        let yes = self.choice_text("");
+        let yes = self.hide(t, e, yes);
+        Ok(Some(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![pick, no, yes],
+        )))
+    }
 }

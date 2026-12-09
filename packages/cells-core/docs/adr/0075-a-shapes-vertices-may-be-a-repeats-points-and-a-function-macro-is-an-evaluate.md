@@ -69,7 +69,10 @@ and function macros, which the loader dropped.
    children's text joined in the tick (`JoinWith`, empty separator, the
    join ADR 0053 allows: a text piece as written, a reference's or an
    element child's value), missing with an element child that has none (an
-   `<m>`). It reads as a `<text>`, so a bare reference to it is its text.
+   `<m>`). A boolean among them is `true` or `false`, as a `<text>` joins
+   one (amended 2026-12-09: the join had read its cell as the number `1`;
+   a `<choice>`'s and a `<ref>`'s children are joined the same way,
+   `PlanCtx::children_joined`). It reads as a `<text>`, so a bare reference to it is its text.
    `$P.label` on a type with no `label` prop names the component's last
    `<label>` child (ADR 0024).
 

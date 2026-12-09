@@ -64,6 +64,8 @@ What a lookahead adds to the engine that the tick after it does not
 computed does.
 - When two requests in one group or tick reach one essential cell, the later
   one wins, as everywhere in this core; the current core keeps the first.
+  (Amended 2026-12-09: a group of several points whose writes disagree is
+  dropped, below.)
 
 ## Amendment: which points an inverse moves as one group (2026-11-30)
 
@@ -81,3 +83,36 @@ A rectangle given by a point and a size pairs each axis apart (`Pair` of
 without a loop; there the two writes are scalars, and a corner drag that
 writes the height back through the width does so about the center the
 rectangle had before the drag (the later write wins, as above).
+
+## Amendment: a whole drag whose writes disagree is dropped (2026-12-09)
+
+A group of several points whose vertices are expressions of one shared
+point (a polygon's `$P` and `3$P`) cannot move every vertex by one shift:
+`$P` asks `P` to move by the shift, `3$P` by a third of it. Each wrote `P`
+in turn and the later write won, so a request on the shape's center
+(`Centroid`'s inverse, a group of every vertex) or a whole drag landed
+where the order of the writes put it (asking `cx = 100` gave 28), and
+asking again moved it: the round trip classed it unstable.
+
+The group's lookahead now also reports whether its inversion wrote one
+essential cell two different values (`Inversion::conflicting`; values
+equal within rounding are the same). If it did, the group is dropped
+whole, as a refused request is (ADR 0026), before the equal-shift rule.
+Writes that agree are kept: `$P` and `$P+(2,0)` both move `P` by the
+shift, and such a drag lands as before.
+
+- The rule is the lookahead's, so it covers a group of two points or
+  more: the renderer's whole drag and the groups inverses produce. Two
+  requests outside one group (the x and y of one point, a rectangle's
+  width and height written as scalars) still meet by the later one
+  winning, as above.
+- The current core lands such a drag wherever its updates leave it. None
+  of its tests drag such a shape whole (`polygon.test.ts`, "polygon from
+  vector operations", drags one vertex at a time).
+- Considered: solving for the shared point, so that the center lands.
+  The vertices would then move by different shifts, not the translation a
+  whole drag asks for, and the solve needs the linear map from the shared
+  essential cells to the requested ones, which no inverse has. Also
+  considered: refusing at build time by counting a `Centroid`'s inputs as
+  separate paths (ADR 0026, which counts a vector operator as one node).
+  That would refuse `$P` and `$P+(2,0)` too, which move together.

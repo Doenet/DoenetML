@@ -328,6 +328,9 @@ impl ComponentType {
                 ("showNavigation", Is(Boolean)),
                 ("showBorder", Is(Boolean)),
                 ("fixAxes", Is(Boolean)),
+                // A grid's two spacings (ADR 0100).
+                ("xGridSpacing", Is(Number)),
+                ("yGridSpacing", Is(Number)),
             ],
             StickyGroup => &[
                 ("threshold", Is(Number)),
@@ -490,14 +493,23 @@ impl ComponentType {
                 ("selectedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
+                ("selectMultiple", Is(Boolean)),
+                ("numSelectedIndices", Is(Integer)),
+                ("selectedIndices", ListOf(Integer)),
+                ("selectedValues", ListOf(Text)),
             ],
-            Choice => &[("selected", Is(Boolean))],
+            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),
                 ("radiansExpr", Is(Math)),
                 ("degreesExpr", Is(Math)),
                 ("points", ListOf(Point)),
+                // Its arc's radius and whether a right angle shows as a
+                // square (ADR 0107).
+                ("radius", Is(Math)),
+                ("radiusExpr", Is(Math)),
+                ("emphasizeRightAngle", Is(Boolean)),
             ],
 
             // Answers and actions.
@@ -513,6 +525,10 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
+                // A list response, live and as submitted: the places a
+                // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
+                ("responseIndices", ListOf(Integer)),
+                ("submittedIndices", ListOf(Integer)),
             ],
             Response => &[
                 ("response", ByElement),
@@ -581,7 +597,10 @@ impl ComponentType {
                 ("head", Is(Point)),
                 ("displacement", Is(Vector)),
             ],
-            Polygon | Polyline | Triangle => &[("vertices", ListOf(Point))],
+            Polygon | Polyline | Triangle => &[
+                ("vertices", ListOf(Point)),
+                ("allowReflection", Is(Boolean)),
+            ],
             // Its vertices are the iterations' points (ADR 0075).
             PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
             ConsiderAsResponses => &[("numResponses", Is(Integer))],

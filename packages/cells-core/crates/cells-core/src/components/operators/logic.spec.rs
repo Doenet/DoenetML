@@ -51,11 +51,15 @@ spec! {
 
     // A boolean cannot hold a blank, so one made from a missing operand is
     // missing, whatever the other operands are (D40, ADR 0046).
-    case "a missing operand makes the value missing" {
+    case "a blank operand is not true, and the boolean is never blank (D88)" {
         doenet r#"<list type="boolean" name="l">true</list>
+                  <mathInput name="mi"><label>m</label></mathInput>
                   <and name="a">$l[2] true</and>
-                  <or name="o">$l[2] true</or>"#;
-        expect { "a.value" = crate::program::MISSING, "o.value" = crate::program::MISSING }
+                  <or name="o">$l[2] true</or>
+                  <and name="b">$mi true</and>
+                  <or name="c">$mi false</or>"#;
+        expect { "a.value" = 0, "o.value" = 1, "b.value" = 0, "c.value" = 0 }
+        diagnostics["cells-bad-index", "cells-bad-index"]
     }
 
     case "a copy has its value" {

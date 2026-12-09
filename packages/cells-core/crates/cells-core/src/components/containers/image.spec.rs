@@ -48,7 +48,14 @@ spec! {
         doenet r#"<image name="invalid" size="invalid" decorative />
                   <image name="bad" width="bad" decorative />"#;
         expect { "invalid.size" = "medium", "bad.size" = "medium" }
-        diagnostics["cells-invalid-attribute-value"]
+        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
+    }
+
+    case "a width that is no size warns, as an invalid size does" {
+        doenet r#"<image name="bad" width="bad" decorative />
+                  <image name="small" size="small" width="1.2.3" decorative />"#;
+        expect { "bad.size" = "medium", "bad.width" = 425, "small.size" = "small" }
+        diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
     }
 
     case "alignment and display take their defaults when invalid" {

@@ -396,6 +396,17 @@ impl Core {
         self.act(|doc| doc.act(CompIdx::new(comp), name, &[]))
     }
 
+    /// Carry out a component's action by name with its arguments, as
+    /// [`Self::act_by_name`]: a choice input's `updateSelectedIndices`
+    /// with the places chosen (ADR 0077, amended). Returns the changed
+    /// cells.
+    pub fn act_with(&mut self, comp: u32, name: &str, args: Vec<f64>) -> Vec<u32> {
+        if (comp as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.act(|doc| doc.act(CompIdx::new(comp), name, &args))
+    }
+
     /// The inputs an answer's responses read.
     pub fn answer_inputs(&self, answer: u32) -> Vec<u32> {
         if (answer as usize) >= self.doc.n_components() {
@@ -451,6 +462,22 @@ impl Core {
             .answer_recorded(CompIdx::new(answer))
             .into_iter()
             .map(|(submitted, _)| submitted.get())
+            .collect()
+    }
+
+    /// The submitted entries of an answer's own list response (a
+    /// `<choiceInput selectMultiple>`'s places, in the order chosen, the
+    /// missing value past its length; ADR 0077, amended): its first
+    /// response in `answer_submitted`. Empty when its response is one
+    /// value.
+    pub fn answer_submitted_list(&self, answer: u32) -> Vec<u32> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_submitted_list(CompIdx::new(answer))
+            .into_iter()
+            .map(|c| c.get())
             .collect()
     }
 
@@ -747,6 +774,21 @@ impl Core {
             .map(|c| c.index() as u32)
     }
 
+    /// The component whose prop component `idx` is a copy of (`<number
+    /// extend="$c.radius"/>`: `c`), whose display settings fill in what
+    /// the copy and its referents do not write (ADR 0107); none for any
+    /// other component.
+    pub fn settings_from(&self, idx: u32) -> Option<u32> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .components
+            .settings_from
+            .get(&CompIdx::new(idx))
+            .map(|c| c.index() as u32)
+    }
+
     /// The style number of component `idx` (ADR 0084): the nearest of it
     /// and its referents that writes one, else its parent's, else 1. NaN
     /// for no component.
@@ -887,6 +929,14 @@ impl Core {
         serde_json::to_string(self.doc.diagnostics()).unwrap()
     }
 
+    /// Where each error's box shows in the rendered document (DIAG-8), as a
+    /// JSON array of `{diagnostic, at, place}`: the error by its index in
+    /// `diagnostics_json`, the component, and `instead`, `before` or
+    /// `after` it. An error an `_error` component shows has none.
+    pub fn error_boxes_json(&self) -> String {
+        serde_json::to_string(&self.doc.error_boxes()).unwrap()
+    }
+
     /// Choose the recompute strategy: "full" or "dirty-closure".
     pub fn set_evaluator(&mut self, name: &str) -> Result<(), JsError> {
         if self.doc.set_evaluator(name) {
@@ -943,8 +993,9 @@ mod tests {
         assert_eq!(a11y["args"]["component"], "graph");
         assert!(a11y["node"].is_number());
         let err = &list[1];
-        // A reference that names nothing is a warning (ADR 0046).
-        assert_eq!(err["kind"], "warning");
+        // A reference the DoenetML proves names nothing is an error at the
+        // reference, which boxes nothing (D75).
+        assert_eq!(err["kind"], "error");
         assert_eq!(err["code"], "doenet-w0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));
         assert!(err.get("level").is_none() && err.get("args").is_none());

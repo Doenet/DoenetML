@@ -25,6 +25,12 @@ component! {
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
         draggable: by_planner { rendered },
         verticesDraggable: by_planner { rendered },
+        // Its perimeter and the area it encloses, from its vertices (ADR
+        // 0107).
+        perimeter: by_planner,
+        area: by_planner,
+        // Whether its reflect action may reflect it (ADR 0107).
+        allowReflection: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -58,6 +64,7 @@ component! {
         allowDilation: Bool(true),
         allowRotation: Bool(true),
         allowTranslation: Bool(true),
+        allowReflection: Bool(true),
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
@@ -75,14 +82,16 @@ const _: () = assert!(
         && Props::AT.cx == super::polygon::CX
         && Props::AT.cy == super::polygon::CY
         && Props::AT.draggable == super::polygon::DRAGGABLE
-        && Props::AT.verticesDraggable == super::polygon::VERTICES_DRAGGABLE,
+        && Props::AT.verticesDraggable == super::polygon::VERTICES_DRAGGABLE
+        && Props::AT.perimeter == super::polygon::PERIMETER
+        && Props::AT.area == super::polygon::AREA,
     "a triangle's props must be laid out as a polygon's"
 );
 
 /// Plans a triangle: a polygon whose three vertices have defaults.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     use param::*;
-    plan_vertices(
+    let mut wiring = plan_vertices(
         ctx,
         ComponentType::Triangle,
         &[
@@ -90,7 +99,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ([ESS2X, ESS2Y], [1.0, 0.0]),
             ([ESS3X, ESS3Y], [0.0, 0.0]),
         ],
-    )
+    )?;
+    let allowed = Attrs::of(ctx.record()).allowReflection;
+    wiring.set_planned([(Props::PORTS.allowReflection, super::polygon::flag(allowed))]);
+    Ok(wiring)
 }
 
 #[cfg(all(test, feature = "testing"))]

@@ -40,6 +40,7 @@ spec! {
         expect { "byK.value" = 3 }
         request { "k.value" = 0 }
         expect { "byK.value" = crate::program::MISSING }
+        diagnostics["cells-bad-index", "cells-bad-index"]
     }
 
     case "a write through an entry lands on the list's own text piece" {
@@ -106,6 +107,7 @@ spec! {
         doenet r#"<list type="number" name="a">7 8</list>
                   <list type="number" name="l">$a[1] $a[5] 9</list>"#;
         expect { "l.numbers" = [7.0, crate::program::MISSING, 9.0] }
+        diagnostics["cells-bad-index"]
     }
 
     case "a reference inside brackets is part of its piece's math" {

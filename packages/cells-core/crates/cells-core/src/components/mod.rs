@@ -993,7 +993,22 @@ impl ComponentType {
     /// a renderer reads: marked so in the table, or a point of a list
     /// marked so. An output when the component is rendered.
     pub fn is_rendered_prop(self, n_props: usize, pi: usize) -> bool {
-        self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered)
+        self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi)
+    }
+
+    /// Whether prop `pi` of an element with `n_props` public props is in
+    /// a named sequence of its list that no renderer reads
+    /// ([`ListProp::quiet`]).
+    fn is_quiet(self, n_props: usize, pi: usize) -> bool {
+        let Some(list) = self.list() else {
+            return false;
+        };
+        list.quiet.iter().any(|q| {
+            list.sequences
+                .iter()
+                .position(|s| s == q)
+                .is_some_and(|i| self.sequence_slots(n_props, i).contains(&pi))
+        })
     }
 
     /// How many consecutive cells prop `pi` is the first of: 1 but for a
@@ -1074,22 +1089,44 @@ impl ComponentType {
         Some([at(0)?, at(1)?])
     }
 
-    /// Whether prop `pi` is one an action writes.
-    pub fn is_action_prop(self, pi: usize) -> bool {
-        self.prop_defs()
-            .get(pi)
-            .is_some_and(|d| d.written_by_action)
+    /// Whether prop `pi` of an element with `n_props` public props is one
+    /// an action writes: marked `written_by_action` in the table, or in a
+    /// named sequence its list marks written ([`ListProp::written`]).
+    pub fn is_action_prop(self, n_props: usize, pi: usize) -> bool {
+        if let Some(d) = self.prop_defs().get(pi) {
+            return d.written_by_action;
+        }
+        let Some(list) = self.list() else {
+            return false;
+        };
+        list.written.iter().any(|w| {
+            list.sequences
+                .iter()
+                .position(|s| s == w)
+                .is_some_and(|i| self.sequence_slots(n_props, i).contains(&pi))
+        })
     }
 
     /// Whether prop `pi` is where a student's action starts: a renderer's
     /// request (`is_interactive_prop`) or an action (`is_action_prop`).
     pub fn is_input_prop(self, n_props: usize, pi: usize) -> bool {
-        self.is_interactive_prop(n_props, pi) || self.is_action_prop(pi)
+        self.is_interactive_prop(n_props, pi) || self.is_action_prop(n_props, pi)
     }
 
     /// The prop a bare `$name` reference resolves to.
     pub fn default_prop(self) -> Option<&'static str> {
         self.def().default_prop
+    }
+
+    /// The prop of this type that prop `name` of `as_type`, the type a
+    /// bare reference to it reads as, aliases (ADR 0025): this type's
+    /// default prop for `as_type`'s (a choice input's `selectedValue` for
+    /// a text's `value`, ADR 0077), else the prop of the same name.
+    pub fn value_alias(self, as_type: ComponentType, name: &'static str) -> &'static str {
+        match (as_type.default_prop(), self.default_prop()) {
+            (Some(d), Some(r)) if d == name => r,
+            _ => name,
+        }
     }
 
     /// Whether `$name` as a child may produce a copy of this component, and
@@ -1620,7 +1657,9 @@ mod tests {
         // sits in through the structure (an `<mrow>`'s display).
         // D86 (amended) removed `is_step`: a cascade's step aggregates only
         // when its author says so.
-        const PLAN_CTX_METHODS: usize = 61;
+        // ADR 0077 (amended) added `parent_record`, a choice reading
+        // whether its input selects several.
+        const PLAN_CTX_METHODS: usize = 62;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

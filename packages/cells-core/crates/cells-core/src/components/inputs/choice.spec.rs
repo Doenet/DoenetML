@@ -39,4 +39,13 @@ spec! {
         request { "ci.selectedIndex" = 1 }
         expect { "c1.selected" = 1 }
     }
+
+    case "a boolean in its text shows as true or false" {
+        doenet r#"<choiceInput name="ci"><label>c</label><choice name="c1">cat $c1.selected</choice><choice name="c2">dog <boolean>$c2.selected</boolean></choice></choiceInput>"#;
+        expect { "c1.text" = "cat false", "c2.text" = "dog false" }
+        request { "ci.selectedIndex" = 1 }
+        expect { "c1.text" = "cat true", "ci.selectedValue" = "cat true", "c2.text" = "dog false" }
+        request { "ci.selectedIndex" = 2 }
+        expect { "c1.text" = "cat false", "ci.selectedValue" = "dog true" }
+    }
 }

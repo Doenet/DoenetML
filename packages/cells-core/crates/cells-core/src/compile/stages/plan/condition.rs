@@ -112,7 +112,7 @@ impl<'a> Planning<'a> {
         wiring: &mut ElemWiring,
         nodes: &[NodeId],
     ) -> Result<Port> {
-        if let Some(port) = self.plan_text_condition(t, e, nodes, wiring)? {
+        if let Some(port) = self.plan_text_condition(t, e, nodes, Compare::default(), wiring)? {
             return Ok(port);
         }
         let (toks, src) = self.condition_tokens(t, e, nodes)?;
@@ -170,13 +170,17 @@ impl<'a> Planning<'a> {
 
     /// A condition over a text value: `$t = rain`, `rain != $t`, `$t = $ti`,
     /// one `=` or `!=` with a lone text reference or literal text on each
-    /// side, planned as `Eq` on string ids. `None` when no text value is
-    /// involved; any other use of one is refused.
+    /// side, planned as `Eq` on string ids; or such comparisons and others
+    /// joined by `and`, `or`, `not` and parentheses (`$mi = x and $ti =
+    /// hi`, D68 decision 3), split on the text as written so a literal text
+    /// keeps its spelling. `None` when no text value is involved; any other
+    /// use of one is refused.
     fn plan_text_condition(
         &mut self,
         t: TemplateId,
         scope: ElemId,
         nodes: &[NodeId],
+        compare: Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Option<Port>> {
         let d = self.rd.dast;
@@ -198,12 +202,136 @@ impl<'a> Planning<'a> {
         if !refs.iter().any(|&m| self.rd.node_reads_text(t, scope, m)) {
             return Ok(None);
         }
+        let clauses = Clauses {
+            t,
+            scope,
+            nodes,
+            refs: &refs,
+            compare,
+        };
+        match Clause::parse(&spelled) {
+            Clause::Leaf(_) => self.text_clause(&clauses, &spelled, wiring).map(Some),
+            tree => self.plan_clause(&clauses, &tree, wiring).map(Some),
+        }
+    }
+
+    /// Clause `tree` of a condition holding a text value, as a port.
+    fn plan_clause(
+        &mut self,
+        c: &Clauses<'_>,
+        tree: &Clause,
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        match tree {
+            Clause::Leaf(s) => {
+                let reads_text =
+                    placeholders(s).any(|k| self.rd.macro_reads_text(c.t, c.scope, c.refs[k]));
+                if reads_text {
+                    self.text_clause(c, s, wiring)
+                } else {
+                    self.math_clause(c, s, wiring)
+                }
+            }
+            Clause::Not(inner) => {
+                let a = self.plan_clause(c, inner, wiring)?;
+                Ok(wiring.hidden(Source::computed(OpSpec::Not, vec![a])))
+            }
+            Clause::And(parts) | Clause::Or(parts) => {
+                let and = matches!(tree, Clause::And(_));
+                let mut ports = Vec::with_capacity(parts.len());
+                for part in parts {
+                    ports.push(self.plan_clause(c, part, wiring)?);
+                }
+                // With `matchPartial`, an `and` is the mean of its operands,
+                // as the condition parser has it.
+                if and && c.compare.partial {
+                    if ports.len() > crate::limits::MAX_VEC_IN {
+                        return Err(Error::Unsupported("too many operands of `and`".into()));
+                    }
+                    return Ok(wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Reduce {
+                            op: crate::program::Reduction::Mean,
+                            n: crate::limits::byte(ports.len()),
+                        }),
+                        ports,
+                    )));
+                }
+                // A blank operand is not true (D88 item 3).
+                let op = if and { OpSpec::Min } else { OpSpec::Max };
+                let mut joined: Option<Port> = None;
+                for p in ports {
+                    let p = wiring.hidden(Source::computed(OpSpec::Truthy, vec![p]));
+                    joined = Some(match joined {
+                        None => p,
+                        Some(lhs) => wiring.hidden(Source::computed(op, vec![lhs, p])),
+                    });
+                }
+                Ok(joined.expect("a connective joins two clauses"))
+            }
+        }
+    }
+
+    /// A clause with no text value in a condition that holds one (`$mi = x`
+    /// beside `$ti = hi`): planned as any condition, from its text.
+    fn math_clause(&mut self, c: &Clauses<'_>, s: &str, wiring: &mut ElemWiring) -> Result<Port> {
+        let mut toks = Vec::new();
+        let mut macros = Vec::new();
+        for (i, piece) in s.split('\u{0}').enumerate() {
+            if i % 2 == 1 {
+                let k: usize = piece.parse().expect("a placeholder's index");
+                macros.push(c.refs[k]);
+                toks.push(Token::Cell(RefId::NONE));
+            } else if let Err(reason) = expr::tokenize(piece, &mut toks) {
+                return Err(Error::BadMath {
+                    text: MathSrc(c.nodes).text(self.rd.dast),
+                    reason,
+                });
+            }
+        }
+        let mt = MathText {
+            toks,
+            macros,
+            nodes: c.nodes.into(),
+            read: None,
+        };
+        let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
+        let resolved = self.rd.resolve_math(&mut self.ar, c.t, c.scope, &mt);
+        self.ar.booleans_in_math = was;
+        let (toks, _) = resolved?;
+        let unordered = self.unordered_refs(c.t, &toks);
+        let kinds = self.ref_kinds(c.t, &toks);
+        let mut p = CondParser {
+            toks: &toks,
+            pos: 0,
+            dast: self.rd.dast,
+            src: MathSrc(c.nodes),
+            compare: c.compare,
+            unordered,
+            kinds,
+        };
+        let port = p.or(self, wiring)?;
+        if p.pos != toks.len() {
+            return Err(p.err(format!("unexpected {:?}", toks[p.pos])));
+        }
+        Ok(port)
+    }
+
+    /// One comparison with a text value, `spelled` its text with each
+    /// reference a placeholder.
+    fn text_clause(
+        &mut self,
+        c: &Clauses<'_>,
+        spelled: &str,
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        let (t, scope, refs) = (c.t, c.scope, c.refs);
+        let d = self.rd.dast;
         let refuse = |what: &str| {
             Error::Unsupported(format!(
                 "{what}: a text value compares only as `$t = text`, `$t != text` or `$t = $u`"
             ))
         };
-        let Some((lhs, rhs, negate)) = split_equality(&spelled) else {
+        let Some((lhs, rhs, negate)) = split_equality(spelled) else {
             let lone = spelled
                 .trim()
                 .strip_prefix('\u{0}')
@@ -213,10 +341,7 @@ impl<'a> Planning<'a> {
             if let Some(k) = lone {
                 let display = d.macro_display(refs[k]);
                 let message = not_a_boolean(&display, ValueKind::Text);
-                return Ok(Some(two_valued(
-                    wiring,
-                    self.ar.type_mix(refs[k], &message),
-                )));
+                return Ok(two_valued(wiring, self.ar.type_mix(refs[k], &message)));
             }
             // A text ordered against a value can never hold (D58): a type
             // mix, warned as one.
@@ -232,7 +357,7 @@ impl<'a> Planning<'a> {
                 );
                 self.ar.warn(m, "doenet-w0204", &message);
                 let missing = Source::constant(crate::program::MISSING);
-                return Ok(Some(two_valued(wiring, missing)));
+                return Ok(two_valued(wiring, missing));
             }
             return Err(refuse(
                 "a text value in a condition that is not one `=` or `!=`",
@@ -263,11 +388,11 @@ impl<'a> Planning<'a> {
         let a = side(self, &lhs)?;
         let b = side(self, &rhs)?;
         let eq = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
-        Ok(Some(if negate {
+        Ok(if negate {
             wiring.hidden(Source::computed(OpSpec::Not, vec![eq]))
         } else {
             eq
-        }))
+        })
     }
 
     /// A condition from tokens already made, with a say in
@@ -308,7 +433,7 @@ impl<'a> Planning<'a> {
         compare: Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Port> {
-        if let Some(port) = self.plan_text_condition(t, scope, nodes, wiring)? {
+        if let Some(port) = self.plan_text_condition(t, scope, nodes, compare, wiring)? {
             return Ok(port);
         }
         match self.condition_tokens(t, scope, nodes) {
@@ -1019,6 +1144,119 @@ impl<'t> CondParser<'t> {
 fn two_valued(wiring: &mut ElemWiring, blank: Source) -> Port {
     let blank = wiring.hidden(blank);
     wiring.hidden(Source::computed(OpSpec::Truthy, vec![blank]))
+}
+
+/// Where a condition holding a text value is planned from, for its
+/// clauses.
+struct Clauses<'c> {
+    t: TemplateId,
+    scope: ElemId,
+    nodes: &'c [NodeId],
+    /// The reference each placeholder stands for.
+    refs: &'c [NodeId],
+    compare: Compare,
+}
+
+/// A condition's text, each reference a placeholder (`\0k\0`), split at
+/// its connectives outside brackets: `or` binds loosest, then `and`, then
+/// `not`; parentheses group.
+#[derive(Debug)]
+enum Clause {
+    Or(Vec<Clause>),
+    And(Vec<Clause>),
+    Not(Box<Clause>),
+    Leaf(String),
+}
+
+impl Clause {
+    fn parse(s: &str) -> Clause {
+        let parts = split_connective(s, "or", "||");
+        if parts.len() > 1 {
+            return Clause::Or(parts.iter().map(|p| Clause::parse(p)).collect());
+        }
+        let parts = split_connective(s, "and", "&&");
+        if parts.len() > 1 {
+            return Clause::And(parts.iter().map(|p| Clause::parse(p)).collect());
+        }
+        let tr = s.trim();
+        if let Some(rest) = tr.strip_prefix("not")
+            && rest.starts_with(|c: char| c.is_whitespace() || c == '(')
+        {
+            return Clause::Not(Box::new(Clause::parse(rest)));
+        }
+        if let Some(rest) = tr.strip_prefix('!')
+            && !rest.starts_with('=')
+        {
+            return Clause::Not(Box::new(Clause::parse(rest)));
+        }
+        if tr.starts_with('(') && close_of_open(tr) == Some(tr.len() - 1) {
+            return Clause::parse(&tr[1..tr.len() - 1]);
+        }
+        Clause::Leaf(tr.to_string())
+    }
+}
+
+/// The byte index of the bracket closing the one `s` opens with.
+fn close_of_open(s: &str) -> Option<usize> {
+    let mut depth = 0i32;
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `s` split at `word` (a word on its own) or `sym` outside brackets.
+fn split_connective(s: &str, word: &str, sym: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut depth = 0i32;
+    let mut start = 0;
+    let mut i = 0;
+    let bytes = s.as_bytes();
+    let apart =
+        |c: Option<&u8>| c.is_none_or(|&c| c.is_ascii_whitespace() || c == b'(' || c == b')');
+    while i < s.len() {
+        match bytes[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            _ if depth == 0 && s[i..].starts_with(sym) => {
+                parts.push(s[start..i].to_string());
+                i += sym.len();
+                start = i;
+                continue;
+            }
+            _ if depth == 0
+                && s[i..].starts_with(word)
+                && apart(i.checked_sub(1).and_then(|j| bytes.get(j)))
+                && apart(bytes.get(i + word.len())) =>
+            {
+                parts.push(s[start..i].to_string());
+                i += word.len();
+                start = i;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    parts.push(s[start..].to_string());
+    parts
+}
+
+/// The placeholder indices in `s`.
+fn placeholders(s: &str) -> impl Iterator<Item = usize> + '_ {
+    s.split('\u{0}')
+        .enumerate()
+        .filter(|(i, _)| i % 2 == 1)
+        .filter_map(|(_, k)| k.parse().ok())
 }
 
 /// `lhs = rhs` or `lhs != rhs` with exactly one equality outside brackets:

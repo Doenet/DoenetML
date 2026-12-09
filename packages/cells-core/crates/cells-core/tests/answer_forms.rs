@@ -39,9 +39,8 @@ fn a_shuffled_choice_input_says_which_choice_is_chosen() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A choice's `selected`, shown in text, is a boolean. Read inside the
-/// choice it is no cycle (the choice's spec); the text it makes of it is
-/// left unchecked here, as it shows as `1`, not `true` (`cat 1`).
+/// A choice's `selected`, shown in text, is a boolean: `true` or `false`,
+/// inside the choice (no cycle, the choice's spec) as outside it.
 #[test]
 fn a_choices_selected_shows_as_a_boolean() {
     let mut doc = load_unpruned(
@@ -50,7 +49,7 @@ fn a_choices_selected_shows_as_a_boolean() {
     .unwrap();
     set(&mut doc, "ci", "selectedIndex", 1.0);
     let value = doc.text_value(doc.cell("ci", "selectedValue").unwrap());
-    assert!(value.starts_with("cat "), "{value}");
+    assert_eq!(value, "cat true");
     let p = load_unpruned(
         r#"<choiceInput name="ci"><choice name="c1">cat</choice><choice>dog</choice></choiceInput><p name="p">$c1.selected</p>"#,
     )

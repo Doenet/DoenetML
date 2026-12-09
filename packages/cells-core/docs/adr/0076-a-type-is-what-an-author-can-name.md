@@ -335,7 +335,11 @@ The three questions this section held were decided by the user
   `<mathInput>` and a `<booleanInput>`) is an error, `cells-type-several`
   (decided by the user, 2026-12-02), at the outermost place on it (each
   award), naming the chain and the types; the planner's default stands
-  in its place. A place with nothing to take a type from (an answer with
+  in its place. An award decided by a `<when>` takes no type from its
+  answer, and an answer with no content of its own is no such place
+  (2026-12-09, D55: what a `<when>` reads is not part of the type), so
+  an answer's inputs may be of several types where its whens read them
+  (values-and-attributes.md's `$mi = x and $ti = hi`). A place with nothing to take a type from (an answer with
   no input written, which makes its own) is no such chain, and keeps its
   default.
   `answer_inputs_kind` reads the graph. No declared relation can form a
@@ -479,8 +483,14 @@ Each step leaves the tests passing.
    else, stay `doenet-e0065`. A `<when>` in a text answer's award
    (2026-12-08): a `$ti` there naming the answer's `<textInput>` is the
    answer's submitted text (`Settled::text_reads`), so its credit changes
-   on submit alone; the condition is a text condition (`=` or `!=`, not
-   yet an `or` of them). Open: an answer's responses as a tuple, and §6's
+   on submit alone; the condition is a text condition, as the
+   principles' D68 decision 3 has a `<when>` compare a text: `=` or `!=`,
+   joined by `and`, `or`, `not` and parentheses, split on the text as
+   written so a literal keeps its spelling, the other clauses planned as
+   any condition (2026-12-09). A `<textInput>` beside other inputs in an
+   answer whose awards are all `<when>`s has a response as they do, its
+   submitted copy a text (values-and-attributes.md's `<when>$mi = x and
+   $ti = hi</when>`); an award with content there is still refused. Open: an answer's responses as a tuple, and §6's
    literal index into one, since no `submittedResponses` exists yet.
 7. The seal's assertion (§9), and D75's errors from refinements.
    **Done** (2026-11-25). The seal's type pass asserts in debug builds

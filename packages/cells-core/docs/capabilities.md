@@ -116,7 +116,7 @@ use a capability counts as asking for it.
 | port types | Every port's type inferred when sealing (ADR 0032). | `spec/abs`, `spec/angle`, `spec/best_fit_line`, `spec/bin_counts`, `spec/boolean_list`, `spec/cascade`, … (150) |  |
 | author types | What a component, an entry or a reference is, in an author's words (ADR 0076). | `spec/abs`, `spec/angle`, `spec/aside`, `spec/best_fit_line`, `spec/bin_counts`, `spec/boolean_list`, … (174) |  |
 | live cells | Only what an output reads is computed (ADR 0019). | `tests/anchor`, `tests/constants`, `tests/live`, `tests/outputs` | `components/mod.rs` 6 |
-| writable classing | A value is essential only where a student's action can write it (ADR 0018). | `tests/graph_scales`, `tests/invert_walk`, `tests/iterates`, `tests/refuse` |  |
+| writable classing | A value is essential only where a student's action can write it (ADR 0018). | `tests/invert_walk`, `tests/iterates`, `tests/refuse` |  |
 | boxing | An element that cannot be built becomes an error in place, and so does what reads it (ADR 0013, ADR 0050). | `spec/check_work`, `spec/circle`, `spec/curve`, `spec/index_of`, `spec/line`, `spec/logic`, … (71) | `compile/ir/template.rs` 17, `compile/stages/plan/mod.rs` 1 |
 | unread attributes | An attribute nothing reads is refused (ADR 0021). | `spec/figure`, `spec/layout`, `spec/markup`, `spec/postpone_render_container`, `tests/anchor`, `tests/answer`, … (19) |  |
 | diagnostics and lint | Errors, warnings and lint findings tied to the source (ADR 0013, ADR 0014). | `spec/angle`, `spec/bin_counts`, `spec/call_action`, `spec/cascade`, `spec/check_work`, `spec/circle`, … (121) | `compile/read/values.rs` 18, `document/table.rs` 4 |

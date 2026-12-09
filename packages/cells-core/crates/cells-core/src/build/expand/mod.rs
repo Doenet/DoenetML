@@ -592,6 +592,7 @@ impl<'c> Builder<'c> {
                 referent: Vec::with_capacity(guess),
                 links: Vec::new(),
                 own_entries: Default::default(),
+                settings_from: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
             n_public: Vec::with_capacity(guess),
@@ -1057,12 +1058,19 @@ impl<'c> Builder<'c> {
                 match tpl.tables.ref_child_plans[id.index()] {
                     RefChildPlan::Ref(plan) => {
                         // Type is unknown until the reference resolves;
-                        // the root stands in.
+                        // the root stands in. One that names nothing keeps
+                        // its node, where its error's box goes (D75,
+                        // DIAG-8).
+                        let node = if self.compiled.plans.refs[plan.index()].names_nothing() {
+                            rc.node
+                        } else {
+                            NodeId::NONE
+                        };
                         let idx = self.new_component(
                             Role::Root.ty(),
                             StrId::NONE,
                             parent,
-                            NodeId::NONE,
+                            node,
                             scope,
                             0,
                         );
@@ -1270,6 +1278,11 @@ impl<'c> Builder<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // A prop shows by its owner's display settings where it writes
+        // none (ADR 0107).
+        if let (Resolved::Comp(owner), Some(_)) = (&target, &prop) {
+            self.components.settings_from.insert(idx, *owner);
+        }
         match (target, prop) {
             (Resolved::Missing, _) => {
                 let ty = Role::Value.ty();
@@ -1353,8 +1366,9 @@ impl<'c> Builder<'c> {
 
     /// Make `idx` an `as_type` holding `referent`'s value: each
     /// of its props aliases the referent's prop of the same name (a math's
-    /// `value` and `expr` from a mathInput's), and one the referent lacks
-    /// is the missing value.
+    /// `value` and `expr` from a mathInput's), its default prop the
+    /// referent's (a text's `value` a choice input's `selectedValue`), and
+    /// one the referent lacks is the missing value.
     fn value_copy_into(&mut self, idx: CompIdx, referent: CompIdx, as_type: ComponentType) {
         self.components.component_type[idx.index()] = as_type;
         self.components.referent[idx.index()] = referent;
@@ -1364,7 +1378,7 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, defs.len());
         for (pi, def) in defs.iter().enumerate() {
             let s = self.slot(idx, pi);
-            self.sources[s.index()] = match rt.prop_index(def.name) {
+            self.sources[s.index()] = match rt.prop_index(rt.value_alias(as_type, def.name)) {
                 Some(rp) if rp < self.slots().n_public(referent) => {
                     BuiltSource::Alias(self.slot(referent, rp))
                 }
@@ -1638,6 +1652,16 @@ impl<'c> Builder<'c> {
         // What a renderer reads through the reference (ADR 0024).
         if let Some(referent) = extend {
             self.components.referent[comp.index()] = referent;
+        }
+        // The owner of the prop it copies, whose display settings fill in
+        // its own (ADR 0107).
+        let settings_from = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .settings_from;
+        if let Some(p) = settings_from
+            && let Ok((Resolved::Comp(owner), _)) = self.resolve(p, inst.scope)
+        {
+            self.components.settings_from.insert(comp, owner);
         }
         // A copy of a type with a list was made whole by `place_list_copy`.
         if extend.is_some()

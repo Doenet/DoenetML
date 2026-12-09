@@ -808,6 +808,13 @@ pub struct Submit {
     pub response: usize,
     /// The prop it writes the response into.
     pub submitted: usize,
+    /// A response that is a list, as named sequences of the type: the
+    /// live one a submit reads and the one it writes, entry by entry (an
+    /// answer's `responseIndices` and `submittedIndices`, the places a
+    /// `<choiceInput selectMultiple>` chose, ADR 0077, amended). Its
+    /// length is the element's; past the live length its entries are the
+    /// missing value.
+    pub lists: Option<(&'static str, &'static str)>,
 }
 
 /// An input a component owns (ADR 0045): made for every element of the
@@ -1016,6 +1023,14 @@ pub struct ListProp {
     /// entry after the named sequences, 1 past the live length, ADR 0086),
     /// a path (`$int[3]`) names no entry past it, and its text stops at it.
     pub live: Option<&'static str>,
+    /// Named sequences a renderer does not read, though it reads the
+    /// rest of a rendered list: a choice input's `selectedValues`, which
+    /// only a reference reads.
+    pub quiet: &'static [&'static str],
+    /// Named sequences an action writes, as a table prop marked
+    /// `written_by_action` is: an answer's `submittedIndices`, the list
+    /// its submit records (ADR 0077, amended).
+    pub written: &'static [&'static str],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer

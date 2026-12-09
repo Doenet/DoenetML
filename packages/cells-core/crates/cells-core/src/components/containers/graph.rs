@@ -51,11 +51,15 @@ component! {
         // planned with what holds it (`plan/fix.rs`).
         fixAxes: by_planner,
         // Where its axes' labels sit, and its grid, settings written as a
-        // text (ADR 0089, ADR 0100). A grid of two spacings is refused.
+        // text (ADR 0089, ADR 0100). A grid may instead be two spacings,
+        // held by `xGridSpacing` and `yGridSpacing` (missing otherwise).
         xLabelPosition: choice(&["right", "left"]) { rendered },
         yLabelPosition: choice(&["top", "bottom"]) { rendered },
         yLabelAlignment: choice(&["left", "right"]) { rendered },
-        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers"]) { rendered },
+        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered },
+        // A grid's spacings, when given as two positive numbers (ADR 0100).
+        xGridSpacing: by_planner { rendered },
+        yGridSpacing: by_planner { rendered },
     }
     // The current core's names of the ranges (`$g.yMax`).
     alternate_names {
@@ -100,7 +104,8 @@ pub const YMAX: usize = Props::AT.ymax;
 /// The ranges as given, each its default (±10) when not, and the aspect
 /// ratio: given, else 1; from the scales with `identicalAxisScales` and
 /// no `aspectRatio`. With both, a range not given follows from the
-/// others: `Graph.js`' `xMin` to `yMax`.
+/// others, `Graph.js`' `xMin` to `yMax`, until a request writes a value
+/// of its own.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let a = Attrs::of(ctx.record());
@@ -203,6 +208,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             showBorder: shows.border,
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
+            xGridSpacing: Wire::absent(),
+            yGridSpacing: Wire::absent(),
         });
         return Ok(wiring);
     }
@@ -234,12 +241,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             showBorder: shows.border,
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
+            xGridSpacing: Wire::absent(),
+            yGridSpacing: Wire::absent(),
         });
         return Ok(wiring);
     };
-    let [p0, p1, p2, p3] = prelim.map(|w| wiring.hidden_wire(w));
-    let r = wiring.hidden_wire(ratio);
     let [x0, x1, y0, y1] = given;
+    // Which ranges are their own value: given, or (an x range neither of
+    // whose ends is given, with no y range to follow) the default. Each
+    // other range follows from the others and the ratio, over a value of
+    // its own that starts with none (NaN): `NanTo(own, formula)`, so that a request
+    // (a pan) writes the range's own value, which holds from then on.
+    let follows = [!x0 && (y0 && y1 || x1), !x1 && (y0 && y1 || x0), !y0, !y1];
+    let attrs = [attr::xmin, attr::xmax, attr::ymin, attr::ymax];
+    let [p0, p1, p2, p3] = std::array::from_fn(|i| {
+        let w = if follows[i] {
+            Wire::given_by(attrs[i], NO_VALUE)
+        } else {
+            prelim[i].clone()
+        };
+        wiring.hidden_wire(w)
+    });
+    let r = wiring.hidden_wire(ratio);
     let w = &mut wiring;
     let k = |w: &mut ElemWiring, v: f64| w.hidden(Source::constant(v));
     let op = |w: &mut ElemWiring, op: OpSpec, a: Port, b: Port| {
@@ -308,11 +331,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None if y0 => op(w, OpSpec::Add, p2, twenty_r),
         None => ten_r,
     };
+    let ranges = [(xmin, p0), (xmax, p1), (ymin, p2), (ymax, p3)];
+    let [xmin, xmax, ymin, ymax] = std::array::from_fn(|i| {
+        let (range, own) = ranges[i];
+        if follows[i] {
+            Wire::computed(OpSpec::NanTo, vec![own, range])
+        } else {
+            Wire::own(range)
+        }
+    });
     wiring.set_planned(Planned {
-        xmin: Wire::own(xmin),
-        xmax: Wire::own(xmax),
-        ymin: Wire::own(ymin),
-        ymax: Wire::own(ymax),
+        xmin,
+        xmax,
+        ymin,
+        ymax,
         aspectRatio: Wire::own(r),
         size: shows.size,
         width: shows.width,
@@ -328,6 +360,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         showBorder: shows.border,
         // Planned with what holds it (`plan/fix.rs`).
         fixAxes: Wire::absent(),
+        // Planned with its grid setting (`plan/display.rs`).
+        xGridSpacing: Wire::absent(),
+        yGridSpacing: Wire::absent(),
     });
     Ok(wiring)
 }

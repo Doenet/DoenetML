@@ -6,8 +6,13 @@ over a repeat's points, one vertex per iteration (ADR 0075): cells 31 · essenti
 a bare copy holds its referent's vertices: cells 24 · essential 10 · constant 12 · instrs 1 · components 4
 the center is the vertices' mean, and a request on it translates them: cells 26 · essential 12 · constant 12 · instrs 1 · components 3
 a center request moves the points the vertices are: cells 25 · essential 10 · constant 13 · instrs 1 · components 4
+vertices of vector arithmetic: a vertex drag writes what it is of: cells 33 · essential 8 · constant 19 · instrs 5 · components 5
+a whole drag one shift cannot make is dropped: cells 33 · essential 8 · constant 19 · instrs 5 · components 5
+a whole drag moves a point two vertices share by one shift: cells 26 · essential 8 · constant 14 · instrs 3 · components 4
 a rigid polygon's center translates it: cells 31 · essential 10 · constant 13 · instrs 2 · components 3
 past 32 vertices the center is not supported, and says so: cells 82 · essential 70 · constant 12 · instrs 0 · components 3
 a rigid polygon drags as one shape: cells 31 · essential 10 · constant 13 · instrs 2 · components 3
 a rigid polygon has at most 31 vertices: cells 14 · essential 4 · constant 10 · instrs 0 · components 3
 a rigid polygon turns about its centroid when one vertex is dragged: cells 52 · essential 16 · constant 26 · instrs 2 · components 21
+its perimeter and the area it encloses follow its vertices: cells 37 · essential 20 · constant 13 · instrs 2 · components 4
+whether its reflect action may reflect it: cells 32 · essential 16 · constant 12 · instrs 2 · components 5

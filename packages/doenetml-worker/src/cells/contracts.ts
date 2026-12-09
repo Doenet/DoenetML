@@ -307,18 +307,23 @@ function ownSetting(
 /** Where `c`'s display settings are looked for, nearest first: `c` and
  * its referents, then, for an entry of a list (a row, ADR 0041), the list
  * and its referents, so the list's settings fill in what the entry does
- * not write (ADR 0071), as the core's text reads them. */
+ * not write (ADR 0071); then, for a copy of a prop, the prop's owner and
+ * its referents (ADR 0107), as the core's text reads them. */
 function settingsChain(table: CellsTable, c: number): number[] {
     const chain: number[] = [];
-    for (let k: number | null = c; k !== null; k = table.referent(k)) {
-        chain.push(k);
-    }
-    const list = table.core.entry_list(c);
-    if (list !== undefined && list !== null) {
-        for (let k: number | null = list; k !== null; k = table.referent(k)) {
+    const from = (start: number | null | undefined) => {
+        for (let k = start ?? null; k !== null; k = table.referent(k)) {
             chain.push(k);
         }
+    };
+    from(c);
+    from(table.core.entry_list(c));
+    let owner: number | null | undefined = null;
+    for (const k of chain) {
+        owner = table.core.settings_from(k);
+        if (owner !== undefined && owner !== null) break;
     }
+    from(owner);
     return chain;
 }
 
@@ -544,10 +549,28 @@ export function inputShortDescription(table: CellsTable, c: number): string {
  * one per choice, each the position among its choices of the one shown
  * there; the choices in order when it has none. */
 function choiceOrder(r: Reads, c: number, n: number): number[] {
+    // Its named sequences, `choiceOrder`, `selectedIndices` and
+    // `selectedValues`, one cell a choice each (ADR 0077, amended).
     const cells = r.table.listCells(c);
-    return cells.length === n
-        ? cells.map((cell) => r.cell(cell))
+    return n > 0 && cells.length === 3 * n
+        ? cells.slice(0, n).map((cell) => r.cell(cell))
         : Array.from({ length: n }, (_, i) => i + 1);
+}
+
+/** The places chosen of a choice input, as shown and in the order chosen:
+ * with `selectMultiple`, the first `numSelectedIndices` of its
+ * `selectedIndices` sequence (ADR 0077, amended); else its one
+ * `selectedIndex`, when it names a choice. */
+function selectedPlaces(r: Reads, c: number, n: number): number[] {
+    if (r.num(c, "selectMultiple") === 1) {
+        const cells = r.table.listCells(c);
+        if (cells.length !== 3 * n) return [];
+        const count = r.num(c, "numSelectedIndices");
+        const live = Number.isInteger(count) ? Math.min(count, n) : 0;
+        return cells.slice(n, n + live).map((cell) => r.cell(cell));
+    }
+    const selected = r.num(c, "selectedIndex");
+    return Number.isInteger(selected) && selected >= 1 ? [selected] : [];
 }
 
 /** LaTeX of what a cell of a math list's entry holds: its expression (the
@@ -1317,14 +1340,10 @@ export const CONTRACTS: Record<string, Contract> = {
                         "component" in child &&
                         r.table.componentType(child.component) === "choice",
                 ).length;
-            const selected = r.num(c, "selectedIndex");
             return {
                 ...inputPresentation(r, c),
-                selectedIndices:
-                    Number.isInteger(selected) && selected >= 1
-                        ? [selected]
-                        : [],
-                selectMultiple: false,
+                selectedIndices: selectedPlaces(r, c, n),
+                selectMultiple: r.num(c, "selectMultiple") === 1,
                 inline: flag(r.table, c, "inline"),
                 // Its `choiceOrder`, the cells after its table's (ADR
                 // 0053): the choices' positions as shown, drawn at load
@@ -1667,12 +1686,15 @@ export const CONTRACTS: Record<string, Contract> = {
     angle: {
         props: (r, c, inGraph) => {
             if (inGraph) {
-                const radius = Number(r.table.attrThrough(c, "radius"));
+                // Its arc's radius and whether a right angle shows as a
+                // square, as the core holds them (ADR 0107).
+                const radius = r.num(c, "radius");
                 return {
                     numericalFirstPoint: [r.num(c, "x1"), r.num(c, "y1")],
                     numericalVertex: [r.num(c, "x2"), r.num(c, "y2")],
                     radians: r.num(c, "radians"),
                     radius: Number.isFinite(radius) && radius > 0 ? radius : 1,
+                    emphasizeRightAngle: r.bool(c, "emphasizeRightAngle"),
                 };
             }
             const decimals = r.table.attrThrough(c, "displayDecimals");

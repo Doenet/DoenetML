@@ -7,6 +7,9 @@
 
 use crate::spec;
 
+/// The missing value, as a list response holds past its length.
+const M: f64 = crate::program::MISSING;
+
 spec! {
     answer;
 
@@ -425,6 +428,74 @@ spec! {
         expect { "a.credit" = 0 }
     }
 
+    // ADR 0077, amended: with `selectMultiple`, full credit only when
+    // the choices chosen are those of credit 1, none wrong and none
+    // missed; with `matchPartial`, those right over those right, wrong
+    // and missed, as the current core grades.
+    case "a choice answer that selects several earns credit when all are right" {
+        doenet r#"<answer name="a" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></answer>"#;
+        expect { "a[1].selectMultiple" = 1, "a.credit" = 0,
+                 "a.submittedIndices" = [M, M, M] }
+        act("a[1]", "updateSelectedIndices", [1])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.submittedIndices" = [1.0, M, M] }
+        act("a[1]", "updateSelectedIndices", [2, 1])
+        // Changed since submitted: not just submitted.
+        expect { "a.responseIndices" = [2.0, 1.0, M], "a.submittedIndices" = [1.0, M, M],
+                 "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        // The list itself, in the order chosen (ADR 0077, amended).
+        expect { "a.credit" = 1, "a[1].selectedValue" = "dog",
+                 "a.submittedIndices" = [2.0, 1.0, M], "a.submitted" = 2, "a.justSubmitted" = 1 }
+        // The same places in another order is another response.
+        act("a[1]", "updateSelectedIndices", [1, 2])
+        expect { "a.justSubmitted" = 0, "a.credit" = 1 }
+        act("a[1]", "updateSelectedIndices", [1, 2, 3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.submittedIndices" = [1.0, 2.0, 3.0] }
+        act("a[1]", "updateSelectedIndices", [])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.submittedIndices" = [M, M, M], "a.responded" = 0 }
+    }
+
+    // A list response holds as many places as there are choices, with no
+    // bound of its own.
+    case "a choice answer that selects several of many choices" {
+        doenet r#"<answer name="a" selectMultiple><choice>c1</choice><choice>c2</choice><choice>c3</choice><choice>c4</choice><choice>c5</choice><choice>c6</choice><choice>c7</choice><choice>c8</choice><choice>c9</choice><choice>c10</choice><choice>c11</choice><choice>c12</choice><choice>c13</choice><choice>c14</choice><choice>c15</choice><choice credit="1">c16</choice><choice credit="1">c17</choice></answer>"#;
+        act("a[1]", "updateSelectedIndices", [17, 2, 16])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.numSubmissions" = 1 }
+        act("a[1]", "updateSelectedIndices", [17, 16])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.submitted" = 17 }
+    }
+
+    case "a choice answer that selects several, matched in part" {
+        doenet r#"<answer name="a" selectMultiple matchPartial><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></answer>"#;
+        act("a[1]", "updateSelectedIndices", [1])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        act("a[1]", "updateSelectedIndices", [1, 2, 3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 2.0 / 3.0 }
+        act("a[1]", "updateSelectedIndices", [3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+        act("a[1]", "updateSelectedIndices", [1, 2])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+    }
+
+    case "a choice input that selects several, matched in part, in an answer" {
+        doenet r#"<answer name="a"><choiceInput name="ci" selectMultiple matchPartial shuffleOrder><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice><choice>mouse</choice></choiceInput></answer>"#;
+        act("ci", "updateSelectedIndices", [1, 2, 3, 4])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5, "ci.numSelectedIndices" = 4 }
+        act("ci", "updateSelectedIndices", [])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
+
     // A choice answer's `submitted` is an index, not an expression.
     case "a math of a choice answer's submitted is a number" {
         doenet r#"<answer name="a"><choiceInput name="ci">
@@ -721,11 +792,32 @@ spec! {
         expect { "ans3.credit" = 1 }
     }
 
-    // D55, ADR 0076 §4: an error at each award.
-    case "inputs of several types give the awards no one type to compare" {
+    // D55: what a `<when>` reads is not part of the answer's type, so its
+    // inputs may be of several types where every award is a `<when>`; a
+    // text among them compares as a text (D68 decision 3), joined with
+    // `and` and `or` (values-and-attributes.md's example).
+    case "inputs of several types, each read by a when, grade" {
         doenet r#"<answer name="a"><mathInput name="m"/><booleanInput name="b"/>
-                    <award><when>$m=1</when></award><award><when>$b</when></award></answer>"#;
-        diagnostics["cells-type-several", "cells-type-several"]
+                    <award><when>$m=1</when></award><award credit="0.5"><when>$b</when></award></answer>
+                  <answer name="c"><mathInput name="mi"/><textInput name="ti"/>
+                    <award><when>$mi = x and $ti = hi</when></award>
+                    <award credit="0.5"><when>$mi = x or $ti = hi</when></award></answer>"#;
+        request { "b.value" = 1 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        request { "m.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        request { "mi.expr" = "x", "ti.value" = "hi" }
+        expect { "c.credit" = 0 }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 1 }
+        request { "ti.value" = "ho" }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 0.5 }
+        request { "mi.expr" = "y" }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 0 }
     }
 
     // D84: a field is the path to the input from the answer; the singular

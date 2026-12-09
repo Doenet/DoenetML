@@ -102,8 +102,9 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The text of the element's children, as they are built, joined
     /// (ADR 0053, ADR 0075): a text piece as written, a reference's and an
-    /// element child's value as `Join` writes it (a number as shown, an
-    /// expression as printed, a text as it is), in hidden ports of
+    /// element child's value as `Join` writes it (a number as shown, a
+    /// boolean as `true` or `false`, an expression as printed, a text as
+    /// it is), in hidden ports of
     /// `wiring`. None when an element child has no value to join (no
     /// default prop, an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
@@ -120,21 +121,23 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
                 Child::Macro(id) => {
                     let node = self.p.rd.ref_children(t)[id.index()].node;
-                    Source::reference(self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?)
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                    self.joined_ref(wiring, p)
                 }
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
                     if ty.def().default_prop.is_none() {
                         return Ok(None);
                     }
-                    Source::reference(self.p.ar.push_ref(RefPlan {
+                    let p = self.p.ar.push_ref(RefPlan {
                         hops: 0,
                         steps: vec![Step::Elem(k)],
                         prop: None,
                         entries: Vec::new(),
                         display: RefDisplay::Spelled("(a child)".into()),
                         node: NodeId::NONE,
-                    }))
+                    });
+                    self.joined_ref(wiring, p)
                 }
             };
             parts.push(wiring.hidden(source));
@@ -152,6 +155,24 @@ impl<'a> PlanCtx<'_, 'a> {
             sep: crate::program::texts::Sep::Empty,
         };
         Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
+    }
+
+    /// Reference `p` as a join of children reads it: itself, which the
+    /// join writes by the kind of cell it holds, except a boolean, which
+    /// a cell does not tell from a number: that one through a `Join` of
+    /// booleans, `true` or `false` as a `<text>` shows it (ADR 0053,
+    /// ADR 0075).
+    fn joined_ref(&mut self, wiring: &mut ElemWiring, p: RefId) -> Source {
+        if self.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::Boolean) {
+            return Source::reference(p);
+        }
+        let held = wiring.hidden(Source::reference(p));
+        let op = OpSpec::Sym(SymKind::Join {
+            n: 1,
+            kinds: 0,
+            booleans: true,
+        });
+        Source::computed(op, vec![held])
     }
 
     /// The text of a value's content joined (ADR 0053), as
@@ -1121,6 +1142,17 @@ impl PlanCtx<'_, '_> {
             .filter(|&x| self.p.rd.owned_row(at, ae, x).component_type.plays(role))
             .position(|x| x == self.e)
             .map(|k| k + 1)
+    }
+
+    /// The record of the element's parent, as parsed, when its parent is
+    /// in its template: a `<choice>` reads whether its input selects
+    /// several (ADR 0077, amended). A dependency in the tree (ADR 0050).
+    pub(crate) fn parent_record(&self) -> Option<&record::Record> {
+        let (at, ae, _) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if at != self.t {
+            return None;
+        }
+        self.p.parsed.record_ref(at, ae)
     }
 
     /// The type of the element's nearest ancestor that is no structure (a

@@ -1140,18 +1140,24 @@ impl Reader<'_> {
                 decl.name
             )));
         }
+        // The author's math that doesn't parse is a warning, and the value
+        // the blank (D88 items 1 and 4).
+        let blank_on_bad_math = |ar: &mut Arenas, r: Result<Source>| match r {
+            Err(error @ Error::BadMath { .. }) => {
+                ar.warn(node, error.code(), &error.to_string());
+                Ok(Source::constant(crate::program::MISSING))
+            }
+            other => other,
+        };
         Ok(match decl.kind {
             AttrKind::Scalar => {
-                AttrValue::Scalar(self.plan_scalar(ar, t, scope, d.attr_children(a))?)
+                let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
+                AttrValue::Scalar(blank_on_bad_math(ar, r)?)
             }
-            AttrKind::Value => AttrValue::Scalar(self.plan_value(
-                ar,
-                t,
-                scope,
-                decl.name,
-                d.attr_children(a),
-                None,
-            )?),
+            AttrKind::Value => {
+                let r = self.plan_value(ar, t, scope, decl.name, d.attr_children(a), None);
+                AttrValue::Scalar(blank_on_bad_math(ar, r)?)
+            }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
                 Ok(p) => PointAttr::Point(p),
                 // Not a point (`center="A"`): the planner's to warn about

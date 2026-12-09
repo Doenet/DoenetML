@@ -529,13 +529,14 @@ impl SourceReader<'_> {
                 if !reads {
                     return Err(match parsed {
                         Err(e) if !latex => e,
+                        // This core's limit, not the author's mistake.
+                        _ if !constant => Error::Unsupported(format!(
+                            "LaTeX math holding a reference ({})",
+                            mt.src().text(self.dast)
+                        )),
                         _ => Error::BadMath {
                             text: mt.src().text(self.dast),
-                            reason: if constant {
-                                "the LaTeX does not parse".into()
-                            } else {
-                                "LaTeX math holding a reference".into()
-                            },
+                            reason: "the LaTeX does not parse".into(),
                         },
                     });
                 }
