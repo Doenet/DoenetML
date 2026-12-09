@@ -230,7 +230,7 @@ pub(super) fn plan_vertices(
     // `PolygonMeasures` over the vertices, each reading at most
     // `MAX_VEC_IN` inputs.
     let [cx, cy, perimeter, area] = if n == 0 {
-        [Wire::absent(), Wire::absent(), Wire::absent(), Wire::absent()]
+        [(); 4].map(|_| Wire::absent())
     } else if 2 * n > MAX_VEC_IN {
         let w = ctx.warn(
             "cells-polygon-center-unsupported",

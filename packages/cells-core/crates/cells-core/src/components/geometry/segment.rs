@@ -102,7 +102,11 @@ fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     let (slope, length) = (attrs.slope.is_some(), attrs.length.is_some());
     let offset = attrs.midpointOffset.is_some();
     let named = |names: &[(&'static str, bool)]| -> Vec<&'static str> {
-        names.iter().filter(|(_, on)| *on).map(|(n, _)| *n).collect()
+        names
+            .iter()
+            .filter(|(_, on)| *on)
+            .map(|(n, _)| *n)
+            .collect()
     };
     let (code, ignored, when) = if (slope || length || midpoint) && n_ends >= 2 {
         let ignored = named(&[
