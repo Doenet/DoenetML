@@ -16,6 +16,8 @@ component! {
     /// elsewhere.
     tags: ["vector"],
     flags: [copyable, located],
+    // It shows as its displacement, rounded by its settings (ADR 0107).
+    text: Pair(x, y),
     // `<vector extend="$r.direction"/>`: the value is its displacement
     // (ADR 0073).
     extend_value: Attr(displacement),

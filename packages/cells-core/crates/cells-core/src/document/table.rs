@@ -528,11 +528,16 @@ impl Document {
                 Some(&e) if !self.cells[e.index()].is_nan() => out.push_str(&self.math_text(e)),
                 _ => out.push_str(&format_number(value(pi).unwrap_or(f64::NAN))),
             },
-            Some(TextKind::Pair(x, y)) => out.push_str(&format!(
-                "({}, {})",
-                format_number(value(x).unwrap_or(f64::NAN)),
-                format_number(value(y).unwrap_or(f64::NAN))
-            )),
+            // Rounded by its settings, as a math value (ADR 0071): a
+            // point's or a vector's coordinates (ADR 0107).
+            Some(TextKind::Pair(x, y)) => {
+                let display = self.display_settings(c).0;
+                let shown = |pi: usize| match cells.get(pi) {
+                    Some(&cell) => self.held_display_text(cell, &display),
+                    None => format_number(f64::NAN),
+                };
+                out.push_str(&format!("({}, {})", shown(x), shown(y)));
+            }
             Some(TextKind::Tuple(n, x1)) => {
                 let n = value(n).filter(|n| *n > 0.0).map_or(0, |n| n as usize);
                 let entries: Vec<String> = (x1..x1 + n)
