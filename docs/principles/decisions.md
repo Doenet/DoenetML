@@ -4249,16 +4249,30 @@ pinned that, and D59 carried it to list entries (`$pl[2].coords[1]`).
 1. **An index after any property selects the entries of the property's value**, by D27's rule
    for that value: entry i of a tuple or vector, row i of a matrix (`[i][j]` its entry), the
    entries of a list. So `$P.coords[1]` is `3`, `$v.displacement[1]` and `$v.head[2]` the
-   coordinates, `$m.vector[1]` the first entry, and `$pl[2].coords[1]` and `$l.coords[1]` follow
-   by D59.
+   coordinates, `$m.vector[1]` the first entry, and `$pl[2].coords[1]` of a `<pointList>` follows
+   (an index into the list, then a property of its entry). `$l.coords[1]` after a list itself is
+   not one: `coords` there is the list's own property, `w0200` by D59 (corrected on #2844).
 2. **A property whose value has no entries** (a scalar math, a number, a text, a boolean) still
    names nothing with `w0100`, as `$n.value[1]` does; an index past the entries names nothing
    as D27 says.
 3. **Writing** through such an index changes that entry of the property, through its inverse
    (ACT-2, INT), as `$P.xs[1]` does.
 
-Reverses B18's `$pl[2].coords[1]` and B27's `$l.coords[1]` (`w0100`). The converter (#2457) has
-nothing to rewrite: those references showed nothing. Implementation: #2702 (PR 78), done by #2844.
+4. **An index after an alias of an array's entry reads that entry's value** (decided December
+   2026 on #2844; supersedes #2518's alias sentence). `$P.x[2]` of `<point name="P">(a,b,c)</point>`
+   is not `b`: `x` is one coordinate, whose value has no entries, so it is `w0100` (an error with
+   D75, #2674), as `$P.x1[2]` is. `$ci.selectedValue[2]` of a choice holding `(7,8)` is `8`, and
+   `$ode.numericalSolution[2]` is `w0100` (write `$ode.numericalSolutions[2]`).
+5. **An answer's `currentResponse` names the one response**, as `submittedResponse` does (D84
+   item 3), so an index after it selects that response's entries, not a response by position.
+
+Reverses B18's and B27's list-entry case (`$pl[2].coords[1]`, `w0100`). The converter (#2457) has
+nothing to rewrite for items 1–3: those references showed nothing. Item 4 changes references that
+gave values (`$P.x[2]`, `$ode.numericalSolution[2]`); the converter rewrites an index after an
+alias of an array's entry to the same index on the array (`$P.x[2]` and `$P.x1[2]` → `$P.xs[2]`,
+`$ode.numericalSolution[2]` → `$ode.numericalSolutions[2]`, `$ci.selectedValue[2]` →
+`$ci.selectedValues[2]`), keeping what 0.7 documents meant. Implementation: #2702 (PR 78), done by #2844;
+leftovers #2853.
 
 ## D81. A math is one value; several values are a `<list>` (decided, November 2026, on review of #2708)
 
