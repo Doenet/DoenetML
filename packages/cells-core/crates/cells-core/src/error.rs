@@ -151,8 +151,9 @@ pub enum Error {
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
-    /// A literal index past the entries the DoenetML proves its referent
-    /// has: the reference can never give anything (D75, ADR 0076 §9).
+    /// A literal index that names none of the entries its referent is
+    /// written with: the reference can never give anything (D75; a
+    /// well-formedness check, ADR 0105 §3).
     #[error("'${display}[{entry}]' can never give anything: {referent} {has}")]
     NoEntry {
         /// The reference as written, before the index.

@@ -831,6 +831,29 @@ fn d47_a_boolean_is_no_operand_of_an_operator_over_numbers() {
 /// written tuple's entries, into a math written with none. One the
 /// DoenetML does not prove (a math input's, a computed index) is the
 /// missing value until it names one.
+/// ADR 0105 §3: `cells-no-entry` reads what the element itself is written
+/// with. One that takes its value from elsewhere is not written with its
+/// entries: an index into it loads, whatever the core could work out.
+#[test]
+fn d75_an_element_not_written_with_its_entries_is_never_refused() {
+    let doc = load(
+        r#"<math name="m0">(1,2,3)</math><math name="mt" extend="$m0"/>
+           <math name="mr">$m0</math><math name="empty"></math>
+           <p name="a">$mt[2]</p><p name="b">$mt[4]</p>
+           <p name="c">$mr[2]</p><p name="d">$mr[4]</p><p name="e">$empty[1]</p>"#,
+    )
+    .unwrap();
+    let never: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-entry")
+        .map(|d| d.message.as_str())
+        .collect();
+    assert!(never.is_empty(), "{never:?}");
+    assert_eq!(text(&doc, "a"), "2");
+    assert_eq!(text(&doc, "c"), "2");
+}
+
 #[test]
 fn d75_an_index_that_can_never_give_anything_is_an_error() {
     let doc = load(
