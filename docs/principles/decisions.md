@@ -626,7 +626,7 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
   December 2026) a coordinate after a property works (`$pg.vertices[3].x`, `$v.head[1]`) and any
   other property after a property is `＿` with `i0018`. The 20 assertions in
   `copying/extend_references.test.ts` (`XXX: restore`) come back, rewritten where D59 changed
-  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C); **done by #2834**.
+  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C); **done by #2834**; leftovers #2852.
 - **`asList` defaults.** State "groups are not lists". Decide whether a conditionalContent
   whose active case yields several items is a list. **Decided by D41:** the case is a wrapper,
   not a list.
@@ -4045,7 +4045,7 @@ inside items and nested collections are compared; nested one-pick choosers are c
 they show (COLL-1; #2450's nested selects of texts and numbers are now `e0094`); a scalar tag of
 an item is `e0066` naming the branches; a select with no options indexed is the new error
 `doenet-e0103` (D75). Leftovers #2794, done by #2833 (an `extend` of a `<sort>` read through to
-its items; a branch in error not compared again), except a `<repeat>` of lists compared by tag.
+its items; a branch in error not compared again), except a `<repeat>` of lists compared by tag (#2851).
 **Decided (December 2026, #2745
 item 1):** when the every-branch rule needs a collection's item type and the load can't read
 it, it is a **warning at load**, at the reference, saying the item type can't be checked to be

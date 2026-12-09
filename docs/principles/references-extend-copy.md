@@ -280,7 +280,7 @@ Limits:
   Was `＿` with info `i0018` for anything past a coordinate after a property, and `＿` with
   `w0180` after an entry of a list. **Done by #2834** (closing #2810): the `XXX: restore` assertions
   in `T/copying/extend_references.test.ts` are back, and
-  `T/tagSpecific/deepPropertyChains.test.ts` checks each case.
+  `T/tagSpecific/deepPropertyChains.test.ts` checks each case. Leftovers #2852 (levels and messages).
 
 ### NAME-3: names inside a copy or a repeat iteration are private (Tier 1)
 A copy brings its content's names into existence only beneath the copy's own name:
