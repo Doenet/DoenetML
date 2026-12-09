@@ -178,8 +178,8 @@ const DEFAULTS: &[(Key, Value)] = &[
     (Key::MarkerColorDarkMode, Value::Str("#648FFF")),
     (Key::FillColor, Value::Str("#1f5dff")),
     (Key::FillColorDarkMode, Value::Str("#648FFF")),
-    (Key::TextColor, Value::Str("black")),
-    (Key::TextColorDarkMode, Value::Str("white")),
+    (Key::TextColor, Value::Str("#2963FF")),
+    (Key::TextColorDarkMode, Value::Str("#92B4FF")),
     (Key::HighContrastColor, Value::Str("#2963FF")),
     (Key::HighContrastColorDarkMode, Value::Str("#92B4FF")),
 ];
@@ -267,6 +267,17 @@ impl Style {
                 })
                 .collect(),
         )
+    }
+
+    /// Style 0, the page's text (D87): its text colors, black and white in
+    /// dark mode, with no line, marker or fill settings.
+    pub(crate) fn page_text() -> Style {
+        Style::preset(&[
+            (Key::TextColor, Value::Str("black")),
+            (Key::TextColorDarkMode, Value::Str("white")),
+            (Key::TextColorWord, Value::Str("black")),
+            (Key::TextColorWordDarkMode, Value::Str("white")),
+        ])
     }
 
     /// `cloneDefaultStyleWithMissingColorWords`: the defaults, with a word

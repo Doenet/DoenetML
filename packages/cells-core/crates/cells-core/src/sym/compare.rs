@@ -84,6 +84,9 @@ pub struct CompareOpts {
     pub simplify: crate::program::Simplify,
     /// Each side of a pair expanded first (`expandOnCompare`), likewise.
     pub expand: bool,
+    /// A blank matches a blank (`matchBlanks`, D88 items 2 and 8), so
+    /// `x + ＿` equals `x + ＿`; otherwise a blank equals nothing (VAL-5).
+    pub match_blanks: bool,
 }
 
 impl CompareOpts {
@@ -143,13 +146,19 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
     // asked; the engine accepts numbers within it, as the current core's
     // `checkEquality` asks math-expressions to.
     let with_error;
-    let eq = if opts.allowed_error() > 0.0 && eq.allowed_error_in_numbers != opts.allowed_error() {
-        with_error = EqOptions {
-            allowed_error_in_numbers: opts.allowed_error(),
-            allowed_error_is_absolute: opts.error_is_absolute,
-            include_error_in_number_exponents: opts.error_in_exponents,
+    let eq = if (opts.allowed_error() > 0.0 && eq.allowed_error_in_numbers != opts.allowed_error())
+        || (opts.match_blanks && !eq.allow_blanks)
+    {
+        let mut with = EqOptions {
+            allow_blanks: opts.match_blanks || eq.allow_blanks,
             ..eq.clone()
         };
+        if opts.allowed_error() > 0.0 {
+            with.allowed_error_in_numbers = opts.allowed_error();
+            with.allowed_error_is_absolute = opts.error_is_absolute;
+            with.include_error_in_number_exponents = opts.error_in_exponents;
+        }
+        with_error = with;
         &with_error
     } else {
         eq

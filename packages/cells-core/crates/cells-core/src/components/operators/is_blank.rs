@@ -1,0 +1,53 @@
+//! `<isBlank>` (D88 items 5, 8 and 10): whether its children are wholly
+//! `＿`, never blank itself. A text is also blank when it is empty.
+
+use super::extract_math::held_math;
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::error::Result;
+use crate::program::SymKind;
+
+component! {
+    /// `<isBlank>$mi</isBlank>`: true when its children are wholly `＿`
+    /// (a math holding a blank part is not), or a text that is `＿` or
+    /// empty; else false.
+    tags: ["isBlank"],
+    flags: [copyable],
+    value: Boolean,
+    props {
+        value: by_planner { boolean, rendered },
+    }
+    children: Value,
+    planner: Plan(plan),
+}
+
+/// Its `value`: a text reference compared with the empty text (a `＿`
+/// text reads as empty), else `IsBlank` of the children held as math;
+/// nothing at all is blank.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    let value = match attrs.children.value {
+        ChildValue::Reference(p) if ctx.ref_kind(p) == Some(ValueKind::Text) => {
+            let text = wiring.hidden(Source::reference(p));
+            let empty = ctx.intern("");
+            let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+            Wire::computed(
+                OpSpec::Sym(SymKind::TextEquals {
+                    case_insensitive: false,
+                }),
+                vec![text, empty],
+            )
+        }
+        _ => match held_math(ctx, &mut wiring, &attrs.children)? {
+            Some(held) => Wire::computed(OpSpec::Sym(SymKind::IsBlank), vec![held]),
+            None => Wire::constant(1.0),
+        },
+    };
+    wiring.set_planned(Planned { value });
+    Ok(wiring)
+}
+
+#[cfg(test)]
+#[path = "is_blank.spec.rs"]
+mod spec;

@@ -424,6 +424,7 @@ impl ComponentType {
             And | Or | Xor | Iff | Implies => &[("value", Is(Boolean))],
             Not => &[("operand", Is(Boolean)), ("value", Is(Boolean))],
             IsInteger => &[("operand", Is(Number)), ("value", Is(Boolean))],
+            IsBlank => &[("value", Is(Boolean))],
             IsNumber => &[("operand", Is(Math)), ("value", Is(Boolean))],
             IsBetween => &[
                 ("operand", Is(Number)),

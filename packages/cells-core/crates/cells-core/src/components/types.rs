@@ -404,7 +404,7 @@ impl ComponentType {
             ArgMin | ArgMax | IndexOf | SearchSorted => value(&[Integer]),
             IntComma => value(&[Integer]),
             Pluralize | ExtractMathOperator => value(&[Text]),
-            And | Or | Xor | Iff | Implies | Not | IsInteger | IsNumber | IsBetween | When => {
+            And | Or | Xor | Iff | Implies | Not | IsInteger | IsNumber | IsBetween | IsBlank | When => {
                 value(&[Boolean])
             }
 

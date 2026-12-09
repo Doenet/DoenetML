@@ -121,4 +121,16 @@ spec! {
         doenet r#"<text name="t">a <asList>x</asList></text>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // D88 items 7 and 10: `valueOnBlank` is the text when it would be `＿`
+    // or empty.
+    case "valueOnBlank" {
+        doenet r#"<textInput name="ti"><label>t</label></textInput>
+                  <text name="t" valueOnBlank="none yet">$ti</text>
+                  <text name="e" valueOnBlank="empty"></text>
+                  <text name="w" valueOnBlank="unused">word</text>"#;
+        expect { "t.value" = "none yet", "e.value" = "empty", "w.value" = "word" }
+        request { "ti.value" = "rain" }
+        expect { "t.value" = "rain" }
+    }
 }

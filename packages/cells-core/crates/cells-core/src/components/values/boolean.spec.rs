@@ -210,4 +210,35 @@ spec! {
         request { "mi.expr" = "x+" }
         expect { "b.value" = 0, "not.value" = 1 }
     }
+
+    // D88 item 10: for a text, `isblank()` is also true of an empty text.
+    case "isblank of a text (D88)" {
+        doenet r#"<textInput name="ti"><label>t</label></textInput>
+                  <text name="e"></text><text name="w">hi</text>
+                  <boolean name="b">isblank($ti)</boolean>
+                  <boolean name="be">isblank($e)</boolean>
+                  <boolean name="bw">isBlank($w)</boolean>
+                  <boolean name="nb">not isblank($ti) and true</boolean>"#;
+        expect { "b.value" = 1, "be.value" = 1, "bw.value" = 0, "nb.value" = 0 }
+        request { "ti.value" = "snow" }
+        expect { "b.value" = 0, "nb.value" = 1 }
+        request { "ti.value" = "" }
+        expect { "b.value" = 1 }
+    }
+
+    // D68: a text where a boolean is wanted is a type mix, and false.
+    case "a text element alone is a type mix" {
+        doenet r#"<boolean name="b"><text>true</text></boolean>"#;
+        diagnostics["doenet-w0203"]
+        expect { "b.value" = 0 }
+    }
+
+    // `hide` may be a condition (D88's `hide="not $selected"`).
+    case "hide as a condition" {
+        doenet r#"<booleanInput name="s"><label>s</label></booleanInput>
+                  <text name="t" hide="not $s">shown when s</text>"#;
+        expect { "t.hide" = 1 }
+        request { "s.value" = 1 }
+        expect { "t.hide" = 0 }
+    }
 }

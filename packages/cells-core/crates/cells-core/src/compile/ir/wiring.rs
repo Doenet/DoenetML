@@ -594,6 +594,19 @@ impl ElemWiring {
             };
         }
     }
+    /// The source planned for `port`, taken out (absent there until it is
+    /// replaced).
+    pub(crate) fn take(&mut self, port: Port) -> Source {
+        self.props[port.index()]
+            .replace(Source::absent())
+            .unwrap_or_else(Source::absent)
+    }
+
+    /// `source` planned for `port` in place of what was.
+    pub(crate) fn replace(&mut self, port: Port, source: Source) {
+        self.props[port.index()] = Some(source);
+    }
+
     /// `set_public` for a typed plan of sources that hold no shared state.
     pub(crate) fn set_public_sources(&mut self, props: impl IntoIterator<Item = Source>) {
         self.set_public(props.into_iter().map(Wire::from));
@@ -666,6 +679,22 @@ impl ElemWiring {
 
     /// Every port's source, by [`Port::index`], and how many points the list
     /// holds: what an element's plan keeps of it.
+    /// Wiring over the ports of a plan already made, to add hidden ports
+    /// after them ([`Self::into_ports`] gives them back).
+    pub(crate) fn resume(component_type: ComponentType, ports: Vec<Source>) -> Self {
+        let mut wiring = ElemWiring::of(component_type);
+        wiring.props = ports.into_iter().map(Some).collect();
+        wiring
+    }
+
+    /// The ports, after [`Self::resume`].
+    pub(crate) fn into_ports(self) -> Vec<Source> {
+        self.props
+            .into_iter()
+            .map(|p| p.unwrap_or_else(Source::absent))
+            .collect()
+    }
+
     pub(crate) fn finish(self) -> (Vec<Source>, ListLen) {
         let list = if let Some(entry) = self.own_entry {
             ListLen::Entries(self.n_points as u32, entry)

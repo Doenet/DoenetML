@@ -207,6 +207,10 @@ pub enum SymKind {
     /// the blank, missing or NaN, or an expression that is the blank
     /// itself; 0 for anything else, `x + ＿` included. Never blank.
     IsBlank,
+    /// Input 0, unless it is wholly blank, then input 1: a math's
+    /// `valueOnBlank` (D88 item 7). Input 2 is 1 when input 0 is one
+    /// reference to a math, whose NaN is the blank.
+    MathOnBlank,
     /// Entry `k` (input 1) of the value input 0 holds, inside the math
     /// handle (ADR 0041, decision 2: a dynamic sequence with no cap): a
     /// list's, tuple's or vector's entry, a scalar's one entry its own;
@@ -322,6 +326,10 @@ pub enum SymKind {
         /// How many (written, value) pairs follow the default.
         n: u8,
     },
+    /// Input 0 (a string id), unless it is `＿` or the empty text, then
+    /// input 1: a text's `valueOnBlank` (D88 items 7 and 10). Reads the
+    /// strings and makes none.
+    TextOnBlank,
     /// The number the text of input 0 (a string id) writes, trimmed (`88`
     /// is 88), else NaN: a text among a `<summaryStatistics>`' operands,
     /// data only when it reads as a number (ADR 0067). Reads the strings
@@ -829,6 +837,7 @@ impl SymKind {
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
+                | SymKind::TextOnBlank
         )
     }
 
@@ -850,6 +859,7 @@ impl SymKind {
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextEquals { .. }
                 | SymKind::TextChoice { .. }
+                | SymKind::TextOnBlank
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
                 | SymKind::TextAsMath
@@ -927,6 +937,7 @@ impl SymKind {
                 | SymKind::PiecewiseCases
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
+                | SymKind::MathOnBlank
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -1084,6 +1095,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
+            OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
@@ -1093,6 +1105,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
             OpSpec::Sym(SymKind::MathOperator) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
+            OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
@@ -1340,6 +1353,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
+            OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::LineEquation),
@@ -1359,6 +1373,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::MathOperator),
             OpSpec::Sym(SymKind::SimplifyAssuming { expand: false }),
+            OpSpec::Sym(SymKind::MathOnBlank),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1493,12 +1508,14 @@ mod arity {
                     SymKind::NumberAsMath => 69,
                     SymKind::SetRelation { .. } => 70,
                     SymKind::IsBlank => 71,
+                    SymKind::TextOnBlank => 72,
+                    SymKind::MathOnBlank => 73,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 100;
+    const N_TAGS: usize = 102;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

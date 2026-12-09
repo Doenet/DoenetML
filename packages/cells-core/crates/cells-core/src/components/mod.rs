@@ -286,6 +286,7 @@ component_types! {
     IsInteger => operators::is_integer::DEFINITION,
     IsNumber => operators::is_number::DEFINITION,
     IsBetween => operators::is_between::DEFINITION,
+    IsBlank => operators::is_blank::DEFINITION,
     Ray => geometry::ray::DEFINITION,
     Vector => geometry::vector::DEFINITION,
     Rectangle => geometry::rectangle::DEFINITION,
@@ -1033,6 +1034,18 @@ impl ComponentType {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
     }
 
+    /// Whether it is a graphical object (D87): one drawn only in a graph,
+    /// or one that takes a line, marker or fill setting. Its default style
+    /// is 1, any other type's 0, the page's text.
+    pub fn is_graphical(self) -> bool {
+        matches!(self.renders(), Renders::InGraph | Renders::InGraphAlone)
+            || self
+                .def()
+                .presentation
+                .iter()
+                .any(|a| a.starts_with("line") || a.starts_with("marker") || a.starts_with("fill"))
+    }
+
     /// The positions of its presentation settings written as a text
     /// ([`PropDef::choices`], ADR 0089).
     pub fn setting_props(self) -> impl Iterator<Item = usize> {
@@ -1646,7 +1659,11 @@ mod tests {
         // when its author says so.
         // ADR 0077 (amended) added `parent_record`, a choice reading
         // whether its input selects several.
-        const PLAN_CTX_METHODS: usize = 62;
+        // D88 added `math_shape`, a math's `valueOnBlank` reading whether
+        // its expression is a number or one reference to a math, and
+        // `lone_element`, a boolean reading a lone value element as a type
+        // mix (D68).
+        const PLAN_CTX_METHODS: usize = 64;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

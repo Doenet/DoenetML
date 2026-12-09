@@ -14,3 +14,4 @@ a copy shares its referent's anchor unless it gives its own: cells 19 · essenti
 a negative base to a power with an odd denominator is the real root: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
 calls over numbers are their operators: cells 22 · essential 2 · constant 11 · instrs 9 · components 11
 a point in its math is refused: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
+valueOnBlank: cells 19 · essential 2 · constant 11 · instrs 6 · components 7

@@ -411,4 +411,20 @@ spec! {
         request { "P.coords" = (5, 6) }
         expect { "m.expr" = "(5, 6)", "Q.coords" = (5, 6), "E.coords" = (5, 6), "V.y" = 6 }
     }
+
+    // D88 items 7 and 8: `valueOnBlank` is the math when it would be `＿`;
+    // a math holding a blank part keeps it.
+    case "valueOnBlank" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <math name="m" valueOnBlank="0">$mi</math>
+                  <math name="p" valueOnBlank="0">$mi + x</math>
+                  <math name="n" valueOnBlank="y">2</math>
+                  <math name="q" valueOnBlank="y">2 $mi</math>
+                  <math name="r" valueOnBlank="y">$mi</math>
+                  <boolean name="b">isblank($m)</boolean>"#;
+        expect { "q.expr" = "2 ＿", "p.expr" = "＿ + x", "r.expr" = "y" }
+        expect { "m.expr" = "0", "m.value" = 0, "n.value" = 2, "b.value" = 0 }
+        request { "mi.expr" = "3x" }
+        expect { "m.expr" = "3 x", "p.expr" = "3 x + x" }
+    }
 }

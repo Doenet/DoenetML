@@ -1,5 +1,7 @@
 response names the input; a submit checks it: cells 24 · essential 5 · constant 11 · instrs 7 · components 3
 nothing entered earns no credit (D88): cells 71 · essential 16 · constant 22 · instrs 31 · components 16
+matchBlanks (D88): cells 62 · essential 15 · constant 19 · instrs 26 · components 18
+an outside text input is read as submitted: cells 36 · essential 8 · constant 14 · instrs 13 · components 8
 a bare answer makes the math input it reads: cells 24 · essential 5 · constant 11 · instrs 7 · components 3
 an input child is the response, and credit waits for the next submit: cells 25 · essential 5 · constant 12 · instrs 7 · components 3
 awards with content: the most credited one that matches: cells 38 · essential 5 · constant 18 · instrs 14 · components 6
@@ -36,7 +38,7 @@ a text answer reads a reference, and its awards need no input: cells 48 · essen
 a text answer's content joins text and references: cells 59 · essential 15 · constant 23 · instrs 19 · components 10
 a text child makes a text answer, and is an award's content: cells 55 · essential 15 · constant 19 · instrs 19 · components 11
 caseInsensitiveMatch compares a text lower-cased: cells 24 · essential 5 · constant 12 · instrs 6 · components 3
-a when may compare a text input with text: cells 22 · essential 5 · constant 12 · instrs 4 · components 5
+a when may compare a text input with text: cells 28 · essential 5 · constant 13 · instrs 9 · components 6
 with no type, an answer's type follows its input: cells 57 · essential 15 · constant 21 · instrs 19 · components 11
 a boolean answer compares a checkbox: cells 115 · essential 40 · constant 36 · instrs 37 · components 22
 a referenced weight reaches every form: cells 64 · essential 15 · constant 24 · instrs 23 · components 11

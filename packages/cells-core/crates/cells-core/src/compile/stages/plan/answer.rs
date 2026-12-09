@@ -453,7 +453,11 @@ impl<'a> Planning<'a> {
         // every response it reads wholly blank, or never submitted. Its
         // awards still hold or not, so their feedback shows.
         let responded_port = wiring.hidden(responded);
-        let credit = if hand || (!own && entered_by.is_empty()) {
+        // With `matchBlanks`, nothing entered may match (D88 item 2): no
+        // guard.
+        let match_blanks =
+            self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
+        let credit = if hand || match_blanks || (!own && entered_by.is_empty()) {
             credit
         } else {
             let mut entered = own.then_some(responded_port);

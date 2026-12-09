@@ -299,6 +299,14 @@ scalar_ops! {
         exact |d| (!d.is_nan()).then_some((A, d)),
         range: a.hull(b),
     }
+    /// `a` unless it is `＿`, then `b`: `valueOnBlank` (D88 item 7). A
+    /// NaN from a computation stays. A blank ask has no inverse.
+    BlankTo(a, b) {
+        missing: reads,
+        eval: if is_missing(a) { b } else { a },
+        exact |d| (!is_missing(d)).then_some((A, d)),
+        range: a.hull(b),
+    }
     /// `a` to the power `b`.
     Pow(a, b) {
         eval: math_pow(a, b),
