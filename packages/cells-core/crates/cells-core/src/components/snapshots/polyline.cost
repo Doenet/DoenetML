@@ -3,4 +3,5 @@ vertices that are points move the points: cells 25 · essential 10 · constant 1
 over a repeat's points: one vertex per iteration, rebuilt with the count (ADR 0075): cells 30 · essential 8 · constant 15 · instrs 5 · components 22
 an extend of one, and a clone in a copied graph, follow it (ADR 0075): cells 31 · essential 11 · constant 14 · instrs 4 · components 25
 a repeat of anything but one point per iteration is no structural sequence of points: cells 25 · essential 8 · constant 17 · instrs 0 · components 10
+vertices of vector arithmetic; a whole drag one shift cannot make is dropped: cells 25 · essential 8 · constant 13 · instrs 3 · components 4
 a whole drag moves every vertex: cells 24 · essential 10 · constant 12 · instrs 1 · components 3

@@ -18,7 +18,7 @@ suite: 22 tests fail, in five groups.
 | Group | Tests | Cause |
 |---|---|---|
 | A. A reference gives one cell where entries are wanted | `iterates::sir_*`, every property test that loads `fixtures/sir.doenet` (`constants`, `live`, `writable`, `round_trip` censuses) | `<functionIterates initialValue="$initial">` reads the math's coordinates (`Source::coord`, `compile/stages/plan/iterates.rs:162-170`): `ArityMismatch` on `<tuple>`'s `coords` |
-| B. A point or a shape reads a math's coordinates | `vector_points::*`, `extend::a_reference_into_a_later_math_reads_its_planned_type`, `plan_order::collects_and_maths_plan_in_any_order`, `principles::ref_5_*` | `x="$m.x"`, `<point extend="$m"/>`, `2$m - 3$P` in a point's text, `vertices="… $P+2$m"`: each reads the point the math is |
+| B. A point or a shape reads a math's coordinates | `spec/polygon`, `spec/polyline`, `extend::a_reference_into_a_later_math_reads_its_planned_type`, `plan_order::collects_and_maths_plan_in_any_order`, `principles::ref_5_*` | `x="$m.x"`, `<point extend="$m"/>`, `2$m - 3$P` in a point's text, `vertices="… $P+2$m"`: each reads the point the math is |
 | C. Tests that pin the representation | `iterates::tuple_math_and_clamp_number` (`component_type == Tuple`, `$t.n`, `$t.x3`), `outputs::what_a_renderer_reads_is_an_output` (`tu.n`), `extend::a_container_copys_clones_exist_before_planning` (`g2.m.y`), `diagnostics::a_maths_type_is_settled_from_its_text` | They read the point's or tuple's props |
 | D. A math in a graph is dragged | `principles::diag_1_*` (`move_point` on `<math name="P">(1,2)</math>`) | Only a point can be dragged |
 | E. This session's type half | `principles::adr_0024_*` | Built on the point representation (`$m.value` as the point's coordinates) |

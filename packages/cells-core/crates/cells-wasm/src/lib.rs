@@ -465,6 +465,22 @@ impl Core {
             .collect()
     }
 
+    /// The submitted entries of an answer's own list response (a
+    /// `<choiceInput selectMultiple>`'s places, in the order chosen, the
+    /// missing value past its length; ADR 0077, amended): its first
+    /// response in `answer_submitted`. Empty when its response is one
+    /// value.
+    pub fn answer_submitted_list(&self, answer: u32) -> Vec<u32> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_submitted_list(CompIdx::new(answer))
+            .into_iter()
+            .map(|c| c.get())
+            .collect()
+    }
+
     /// The input each response in `answer_submitted` reads, in its order:
     /// `u32::MAX` for a value the answer records (ADR 0098).
     pub fn answer_recorded_inputs(&self, answer: u32) -> Vec<u32> {
@@ -962,8 +978,9 @@ mod tests {
         assert_eq!(a11y["args"]["component"], "graph");
         assert!(a11y["node"].is_number());
         let err = &list[1];
-        // A reference that names nothing is a warning (ADR 0046).
-        assert_eq!(err["kind"], "warning");
+        // A reference the DoenetML proves names nothing is an error at the
+        // reference, which boxes nothing (D75).
+        assert_eq!(err["kind"], "error");
         assert_eq!(err["code"], "doenet-w0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));
         assert!(err.get("level").is_none() && err.get("args").is_none());

@@ -119,10 +119,6 @@ pub struct ComponentDef {
     /// What an answer's response reads of an input of this type, and what
     /// kind of value it is; `Some` marks the type as an answer's input.
     pub response: Option<ResponseKind>,
-    /// Another prop an answer may read as the response of an input of
-    /// this type: a choice input's `selectedPlaces`, what an answer reads
-    /// of one that selects several (ADR 0077, amended).
-    pub response_also: Option<usize>,
     /// How a component of the type shows in text; `None` for its
     /// children's text.
     pub text: Option<TextKind>,
@@ -812,6 +808,13 @@ pub struct Submit {
     pub response: usize,
     /// The prop it writes the response into.
     pub submitted: usize,
+    /// A response that is a list, as named sequences of the type: the
+    /// live one a submit reads and the one it writes, entry by entry (an
+    /// answer's `responseIndices` and `submittedIndices`, the places a
+    /// `<choiceInput selectMultiple>` chose, ADR 0077, amended). Its
+    /// length is the element's; past the live length its entries are the
+    /// missing value.
+    pub lists: Option<(&'static str, &'static str)>,
 }
 
 /// An input a component owns (ADR 0045): made for every element of the
@@ -1024,6 +1027,10 @@ pub struct ListProp {
     /// rest of a rendered list: a choice input's `selectedValues`, which
     /// only a reference reads.
     pub quiet: &'static [&'static str],
+    /// Named sequences an action writes, as a table prop marked
+    /// `written_by_action` is: an answer's `submittedIndices`, the list
+    /// its submit records (ADR 0077, amended).
+    pub written: &'static [&'static str],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer

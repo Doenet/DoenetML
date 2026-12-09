@@ -27,7 +27,10 @@ fn vertices(doc: &Document, name: &str, n: usize) -> Vec<(f64, f64)> {
 /// core's.)
 ///
 /// Not a spec case: it fails the spec runner's round trip, a corner drag
-/// of either rectangle landing elsewhere than asked (the note above).
+/// of either rectangle landing elsewhere than asked (the note above). The
+/// drag is one point, whose x and y write the width and the height as
+/// two scalars, so the later write wins (ADR 0006); dropping a whole
+/// drag whose writes disagree (ADR 0006, 2026-12-09) does not reach it.
 #[test]
 fn a_size_may_read_the_other_size() {
     for src in [
@@ -55,7 +58,10 @@ fn a_size_may_read_the_other_size() {
 /// vertex moves by the same shift.
 ///
 /// Not a spec case: it fails the spec runner's round trip, a drag of the
-/// polygon's vertex points landing elsewhere than asked.
+/// polygon's vertex points landing elsewhere than asked. It is the grid:
+/// without `constrainToGrid` on `P` every request lands. The requests that
+/// miss are drags of one vertex point, which the rule dropping a whole
+/// drag whose writes disagree (ADR 0006, 2026-12-09) does not reach.
 #[test]
 fn a_whole_drag_keeps_two_vertices_together_against_a_constraint() {
     let mut doc = load(

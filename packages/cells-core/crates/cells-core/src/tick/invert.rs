@@ -55,6 +55,16 @@ pub struct Inversion {
     pub writes: Vec<(CellIdx, f64)>,
     /// Requests that could not be inverted or landed on a constant.
     pub dropped: Vec<Request>,
+    /// Whether two requests wrote one essential cell two different
+    /// values (the later one is in `writes`). A point group whose
+    /// lookahead does is dropped whole (ADR 0006).
+    pub conflicting: bool,
+}
+
+/// Whether two values written to one essential cell are the same: equal
+/// bits (a handle, NaN), or numbers within rounding of each other.
+fn same_write(a: f64, b: f64) -> bool {
+    a.to_bits() == b.to_bits() || (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
 }
 
 /// Resolve requests to essential writes. Requests are gathered per
@@ -119,7 +129,8 @@ pub fn invert_requests(
 /// applied: invert, overlay the essential writes on a copy, and evaluate
 /// forward the instructions that read a changed value, up to the last
 /// requested cell. The cells are not written; a symbolic instruction's
-/// memo and the document's engine may be.
+/// memo and the document's engine may be. Returns the inversion the
+/// values come from.
 pub fn realize(
     program: &Program,
     sym: &mut SymRun,
@@ -127,7 +138,7 @@ pub fn realize(
     essentials: std::ops::Range<usize>,
     requests: &[(CellIdx, f64)],
     out: &mut Vec<f64>,
-) {
+) -> Inversion {
     let reqs: Vec<Request> = requests
         .iter()
         .map(|&(cell, value)| Request { cell, value })
@@ -149,6 +160,7 @@ pub fn realize(
         }
     }
     out.extend(requests.iter().map(|&(c, _)| scratch[c.index()]));
+    inv
 }
 
 /// One run of the inversion engine.
@@ -179,7 +191,13 @@ impl RequestEngine<'_> {
         let Some(p) = self.program.producer_of(cell) else {
             if self.essentials.contains(&cell.index()) {
                 match self.write_index.get(&cell) {
-                    Some(&i) => self.inversion.writes[i].1 = value,
+                    Some(&i) => {
+                        let earlier = &mut self.inversion.writes[i].1;
+                        if !same_write(*earlier, value) {
+                            self.inversion.conflicting = true;
+                        }
+                        *earlier = value;
+                    }
                     None => {
                         self.write_index.insert(cell, self.inversion.writes.len());
                         self.inversion.writes.push((cell, value));
@@ -222,7 +240,11 @@ impl RequestEngine<'_> {
         }
     }
 
-    /// Queue a point group after the equal-shift rule.
+    /// Queue a point group after the equal-shift rule. A group of several
+    /// points whose inversion writes one essential cell two different
+    /// values (the vertices `$P` and `3$P` of a shape dragged whole, which
+    /// one shift cannot move together) is dropped whole: whichever write
+    /// came later would land it elsewhere than asked (ADR 0006).
     fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request) {
         if pts.len() >= 2 {
             let reqs: Vec<(CellIdx, f64)> = pts
@@ -230,7 +252,7 @@ impl RequestEngine<'_> {
                 .flat_map(|p| p.cells.into_iter().zip(p.values))
                 .collect();
             let mut realized = Vec::with_capacity(reqs.len());
-            realize(
+            let inv = realize(
                 self.program,
                 &mut self.sym,
                 self.cells,
@@ -238,6 +260,10 @@ impl RequestEngine<'_> {
                 &reqs,
                 &mut realized,
             );
+            if inv.conflicting {
+                self.inversion.dropped.push(origin);
+                return;
+            }
             let mut shift: Option<(f64, f64)> = None;
             let mut n_held = 0;
             let mut consistent = true;

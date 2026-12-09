@@ -1,7 +1,7 @@
 response names the input; a submit checks it: cells 24 · essential 5 · constant 11 · instrs 7 · components 3
 nothing entered earns no credit (D88): cells 71 · essential 16 · constant 22 · instrs 31 · components 16
 matchBlanks (D88): cells 62 · essential 15 · constant 19 · instrs 26 · components 18
-an outside text input is read as submitted: cells 36 · essential 8 · constant 14 · instrs 13 · components 8
+an outside text input is read as submitted: cells 37 · essential 9 · constant 14 · instrs 13 · components 8
 a bare answer makes the math input it reads: cells 24 · essential 5 · constant 11 · instrs 7 · components 3
 an input child is the response, and credit waits for the next submit: cells 25 · essential 5 · constant 12 · instrs 7 · components 3
 awards with content: the most credited one that matches: cells 38 · essential 5 · constant 18 · instrs 14 · components 6
@@ -28,9 +28,10 @@ a label is the answer's, shown on the input it makes: cells 44 · essential 10 �
 choices are an input the answer makes and credits: cells 32 · essential 5 · constant 17 · instrs 9 · components 7
 a choice named in the answer says whether it is chosen: cells 33 · essential 5 · constant 14 · instrs 13 · components 7
 a choice input answer earns the submitted choice's credit: cells 33 · essential 5 · constant 18 · instrs 9 · components 6
-a choice answer that selects several earns credit when all are right: cells 85 · essential 7 · constant 24 · instrs 51 · components 6
-a choice answer that selects several, matched in part: cells 85 · essential 7 · constant 24 · instrs 51 · components 6
-a choice input that selects several, matched in part, in an answer: cells 118 · essential 8 · constant 39 · instrs 67 · components 7
+a choice answer that selects several earns credit when all are right: cells 77 · essential 10 · constant 22 · instrs 42 · components 6
+a choice answer that selects several of many choices: cells 301 · essential 38 · constant 78 · instrs 168 · components 20
+a choice answer that selects several, matched in part: cells 77 · essential 10 · constant 22 · instrs 42 · components 6
+a choice input that selects several, matched in part, in an answer: cells 107 · essential 12 · constant 32 · instrs 59 · components 7
 a math of a choice answer's submitted is a number: cells 31 · essential 5 · constant 15 · instrs 10 · components 6
 a bare text answer makes the text input it reads: cells 24 · essential 5 · constant 12 · instrs 6 · components 3
 a text answer compares the submitted text with each award: cells 33 · essential 5 · constant 17 · instrs 10 · components 5
@@ -38,7 +39,7 @@ a text answer reads a reference, and its awards need no input: cells 48 · essen
 a text answer's content joins text and references: cells 59 · essential 15 · constant 23 · instrs 19 · components 10
 a text child makes a text answer, and is an award's content: cells 55 · essential 15 · constant 19 · instrs 19 · components 11
 caseInsensitiveMatch compares a text lower-cased: cells 24 · essential 5 · constant 12 · instrs 6 · components 3
-a when may compare a text input with text: cells 28 · essential 5 · constant 13 · instrs 9 · components 6
+a when may compare a text input with text: cells 29 · essential 6 · constant 13 · instrs 9 · components 6
 with no type, an answer's type follows its input: cells 57 · essential 15 · constant 21 · instrs 19 · components 11
 a boolean answer compares a checkbox: cells 115 · essential 40 · constant 36 · instrs 37 · components 22
 a referenced weight reaches every form: cells 64 · essential 15 · constant 24 · instrs 23 · components 11
@@ -62,7 +63,7 @@ refused: a text answer with nothing to check: cells 6 · essential 0 · constant
 refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 a text answer compares with a text child that extends: cells 24 · essential 5 · constant 12 · instrs 6 · components 5
 inputs naming the answer by forAnswer are its responses: cells 96 · essential 23 · constant 23 · instrs 48 · components 21
-inputs of several types give the awards no one type to compare: cells 36 · essential 8 · constant 13 · instrs 14 · components 10
+inputs of several types, each read by a when, grade: cells 79 · essential 16 · constant 22 · instrs 39 · components 19
 an answer's responses are a record reached by name: cells 62 · essential 13 · constant 17 · instrs 30 · components 15
 refused: the singular response of an answer with several: cells 38 · essential 8 · constant 11 · instrs 18 · components 9
 refused: a field of the responses naming no input: cells 38 · essential 8 · constant 11 · instrs 18 · components 10

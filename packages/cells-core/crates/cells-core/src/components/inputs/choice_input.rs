@@ -30,15 +30,16 @@ component! {
     /// are two more named sequences, one cell a choice: a capped list (ADR
     /// 0041 decision 2) of the chosen places as shown, in the order they
     /// were chosen (as the current core keeps them), and their texts, the
-    /// first
-    /// `numSelectedIndices` live and the rest missing. `selectedIndex`
-    /// and `selectedValue` are the first. A bare `$ci` is the text of its
+    /// first `numSelectedIndices` live and the rest missing.
+    /// `selectedIndex` and `selectedValue` are the first. An answer
+    /// records `selectedIndices` itself, a list response (the answer's
+    /// `responseIndices`). A bare `$ci` is the text of its
     /// choice, `selectedValue`, as the current core's `selectedValues`.
     tags: ["choiceInput"],
     flags: [copyable],
     reads_as: Text,
     roles: [ImplicitChoiceInput],
-    response: Index(selectedIndex) or selectedPlaces,
+    response: Index(selectedIndex),
     needs: Label,
     list_item: Choices,
     default_prop: selectedValue,
@@ -63,11 +64,6 @@ component! {
         // How many are chosen: the live length of `selectedIndices` and
         // `selectedValues`.
         numSelectedIndices: by_planner { rendered },
-        // The places chosen and their order as one number, the sum of
-        // `rank * (n+1)^(k-1)` over each place `k` (as shown) of `n`, its
-        // rank 0 when it is not chosen: what an answer records of a
-        // `selectMultiple` input.
-        selectedPlaces: by_planner,
     }
     alternate_names {
         immediateValueChanged: valueChanged,
@@ -139,10 +135,6 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     out
 }
 
-/// The most choices an input that selects several may have: `(n + 1)^n`,
-/// the bound of what `selectedPlaces` records, stays below `2^53`.
-const MAX_MULTIPLE_CHOICES: usize = 13;
-
 /// Whether a choice input of record `record` selects several: its own
 /// `selectMultiple`, or, for the input an answer makes of its
 /// `<choice>`s, the answer's, which its record reads (ADR 0088).
@@ -170,11 +162,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
     }
     let n = attrs.choices.len();
-    // What `selectedPlaces` records is each place's rank as a digit of
-    // `n + 1`, which a float holds exactly for at most this many choices.
-    if multiple && n > MAX_MULTIPLE_CHOICES {
+    // Its places chosen are sorted and counted by vector operators, as
+    // an answer's choices are chosen among (`MAX_CHOICES`).
+    if multiple && n > crate::limits::MAX_CHOICES {
         return Err(Error::Unsupported(format!(
-            "<choiceInput selectMultiple> of more than {MAX_MULTIPLE_CHOICES} choices"
+            "<choiceInput selectMultiple> of more than {} choices",
+            crate::limits::MAX_CHOICES
         )));
     }
     let base = (n + 1) as f64;
@@ -252,8 +245,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // The places chosen, as shown, and how many: with `selectMultiple`
     // from the choices' flags, else the one `selectedIndex` names.
-    let (first, indices, count, places): (Wire, Vec<Port>, Wire, Wire) = if multiple && own_choices
-    {
+    let (first, indices, count): (Wire, Vec<Port>, Wire) = if multiple && own_choices {
         let ranks: Vec<Port> = choices
             .iter()
             .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.selectedRank)))
@@ -325,20 +317,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             },
             chosen,
         );
-        // Each place's rank as a digit of the base.
-        let weighted: Vec<Port> = shown
-            .iter()
-            .enumerate()
-            .map(|(j, &r)| wiring.hidden(Source::computed_k(OpSpec::Mul, r, base.powi(j as i32))))
-            .collect();
-        let places = Source::vector(
-            VecOp::Reduce {
-                op: crate::program::Reduction::Sum,
-                n: byte(n),
-            },
-            weighted,
-        );
-        (Wire::own(indices[0]), indices, count.into(), places.into())
+        (Wire::own(indices[0]), indices, count.into())
     } else if multiple {
         // A copy whose choices are its referent's: nothing to read.
         let none: Vec<Port> = (0..n)
@@ -349,7 +328,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ))
             })
             .collect();
-        (Wire::absent(), none, Wire::absent(), Wire::absent())
+        (Wire::absent(), none, Wire::absent())
     } else {
         let one = Source::computed_k(OpSpec::ChoiceIndex, at.preliminaryIndex, n as f64);
         let chosen = wiring.hidden(Source::op(
@@ -366,13 +345,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 vec![Arg::Const(0.0), Arg::Const(0.0)],
             )));
         }
-        let power = wiring.hidden(Source::computed_k(OpSpec::Sub, at.selectedIndex, 1.0));
-        let weight = wiring.hidden(Source::op(
-            OpSpec::Pow,
-            vec![Arg::Const(base), Arg::Own(power)],
-        ));
-        let places = Source::computed_k(OpSpec::NanTo, weight, 0.0);
-        (one.into(), indices, Wire::own(chosen), places.into())
+        (one.into(), indices, Wire::own(chosen))
     };
     // The choice chosen first, by its place among the choices, 0 for
     // none (a missing index chooses none).
@@ -422,7 +395,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         selectedValue: selected_value.into(),
         selectMultiple: Wire::constant(if multiple { 1.0 } else { 0.0 }),
         numSelectedIndices: count,
-        selectedPlaces: places,
     });
     Ok(wiring)
 }

@@ -1102,17 +1102,28 @@ impl ComponentType {
         Some([at(0)?, at(1)?])
     }
 
-    /// Whether prop `pi` is one an action writes.
-    pub fn is_action_prop(self, pi: usize) -> bool {
-        self.prop_defs()
-            .get(pi)
-            .is_some_and(|d| d.written_by_action)
+    /// Whether prop `pi` of an element with `n_props` public props is one
+    /// an action writes: marked `written_by_action` in the table, or in a
+    /// named sequence its list marks written ([`ListProp::written`]).
+    pub fn is_action_prop(self, n_props: usize, pi: usize) -> bool {
+        if let Some(d) = self.prop_defs().get(pi) {
+            return d.written_by_action;
+        }
+        let Some(list) = self.list() else {
+            return false;
+        };
+        list.written.iter().any(|w| {
+            list.sequences
+                .iter()
+                .position(|s| s == w)
+                .is_some_and(|i| self.sequence_slots(n_props, i).contains(&pi))
+        })
     }
 
     /// Whether prop `pi` is where a student's action starts: a renderer's
     /// request (`is_interactive_prop`) or an action (`is_action_prop`).
     pub fn is_input_prop(self, n_props: usize, pi: usize) -> bool {
-        self.is_interactive_prop(n_props, pi) || self.is_action_prop(pi)
+        self.is_interactive_prop(n_props, pi) || self.is_action_prop(n_props, pi)
     }
 
     /// The prop a bare `$name` reference resolves to.
@@ -1252,12 +1263,6 @@ impl ComponentType {
     /// type that is no answer's input.
     pub fn response(self) -> Option<ResponseKind> {
         self.def().response
-    }
-
-    /// Another prop an answer may read as the response of an input of
-    /// the type ([`ComponentDef::response_also`]).
-    pub fn response_also(self) -> Option<usize> {
-        self.def().response_also
     }
 
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).

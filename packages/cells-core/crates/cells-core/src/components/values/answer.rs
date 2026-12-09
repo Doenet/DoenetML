@@ -10,12 +10,23 @@ component! {
     /// sets to the response; `credit` compares it with `correct`
     /// (`symbolicEquality`: as written), or, with `<award>` children, is the
     /// most any award gives. `numSubmissions` counts submits.
+    ///
+    /// The response of a `<choiceInput selectMultiple>` is a list, the
+    /// places it chose in the order chosen (ADR 0077, amended): two named
+    /// sequences, one cell a choice, `responseIndices` the input's
+    /// `selectedIndices` and `submittedIndices` the essential copy a
+    /// submit takes, each the missing value past its length. `response`
+    /// and `submitted` are then their first entries. Every other answer's
+    /// are empty.
     tags: ["answer"],
     flags: [copyable, symbolic],
     list_item: Answer,
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
-    submit: Copies(response, submitted),
+    submit: Copies(response, submitted, responseIndices, submittedIndices),
     default_prop: submitted,
+    sequence: [responseIndices, submittedIndices]
+        quiet [responseIndices, submittedIndices]
+        written [submittedIndices],
     props {
         response: attr(NO_VALUE) { ref_prop: expr, read_by_action, expr_when: submitted },
         correct: children { expr_when: submitted },
@@ -63,15 +74,17 @@ component! {
     machinery: Answer,
 }
 
-/// `submitAnswer`: copies its own response, then each response child's
-/// (their `submit`), into the submitted cells, and counts the submission;
-/// nothing once it has no attempt left (ADR 0097).
+/// `submitAnswer`: copies its own response (with its list, entry by entry),
+/// then each response child's (their `submit`), into the submitted cells,
+/// and counts the submission; nothing once it has no attempt left (ADR
+/// 0097).
 fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     if view.value(at.numAttemptsLeft) < 1.0 {
         return Vec::new();
     }
     let mut requests = vec![view.request(at.submitted, view.value(at.response))];
+    requests.extend(view.copy_sequence(RESPONSE_INDICES, SUBMITTED_INDICES));
     for child in view.children() {
         requests.extend(view.act(child, "submit"));
     }
@@ -83,6 +96,12 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     requests.push(view.request(at.justSubmitted, 1.0));
     requests
 }
+
+/// The named sequence of a list response's live entries (ADR 0077,
+/// amended).
+const RESPONSE_INDICES: usize = 0;
+/// The named sequence of a list response's submitted entries.
+const SUBMITTED_INDICES: usize = 1;
 
 /// The position of `response`: the live response a submit takes.
 pub const RESPONSE: usize = Props::AT.response;
