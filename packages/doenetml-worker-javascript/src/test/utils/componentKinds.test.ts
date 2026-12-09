@@ -96,6 +96,7 @@ const OBJECTS: Record<string, string[]> = {
     attractToGrid: ["attractToGrid"],
     award: ["award"],
     bezierControls: ["bezierControls"],
+    block: ["block"],
     callAction: ["callAction"],
     case: ["case", "else"],
     cellBlock: ["cellBlock"],
@@ -127,6 +128,7 @@ const OBJECTS: Record<string, string[]> = {
     odeSystem: ["odeSystem"],
     option: ["option"],
     orbitalDiagram: ["orbitalDiagram", "orbitalDiagramInput"],
+    parsons: ["parsons"],
     pegboard: ["pegboard"],
     periodicSet: ["periodicSet"],
     point: ["endpoint", "equilibriumPoint", "point"],
@@ -257,6 +259,7 @@ const CONTENT = [
 
 /** Composites, which stand for what they hold. */
 const COMPOSITES = [
+    "anyOrder",
     "collect",
     "conditionalContent",
     "group",
@@ -309,6 +312,7 @@ const LISTS = [
 /** Tags that render their children but aren't content: inputs and objects. */
 const RENDER_CHILDREN_NOT_CONTENT = [
     "answer",
+    "block",
     "booleanInput",
     "callAction",
     "choice",
@@ -318,6 +322,7 @@ const RENDER_CHILDREN_NOT_CONTENT = [
     "mathInput",
     "matrixInput",
     "orbitalDiagramInput",
+    "parsons",
     "slider",
     "subsetOfRealsInput",
     "textInput",
