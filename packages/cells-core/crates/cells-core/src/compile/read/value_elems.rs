@@ -33,7 +33,8 @@ impl SourceReader<'_> {
     }
 
     /// Whether `n` is a content element no group of `decl` takes, with a
-    /// value of its own.
+    /// value of its own. A written input is never its value (D46 part 2
+    /// item 1, REF-1a): it is shown where it is written.
     fn is_value_element_in(&self, decl: &ChildrenDecl, n: NodeId) -> bool {
         let d = self.dast;
         if d.kind(n) != NodeKind::Element || self.is_not_content(n) {
@@ -56,6 +57,7 @@ impl SourceReader<'_> {
             return true;
         };
         !matches!(tag, "evaluate" | "setup" | "module")
+            && !ty.is_input()
             && ty.structure_kind().is_none()
             && ty.def().machinery.is_none()
             && ty.def().default_prop.is_some()
@@ -106,12 +108,15 @@ impl SourceReader<'_> {
         if self.dast.kind(n) != NodeKind::Element {
             return self.plan_ref(ar, t, scope, n);
         }
+        let tag = self.dast.str(n);
         match self.value_elem(t, n) {
             Some(x) => Ok(self.plan_value_elem(ar, x, n)),
-            None => Err(Error::Unsupported(format!(
-                "a <{}> inside {context}",
-                self.dast.str(n)
-            ))),
+            None if ComponentType::from_tag(tag).is_some_and(ComponentType::is_input) => {
+                Err(Error::Unsupported(format!(
+                    "a <{tag}> written where a value is read: an input is shown where it is written, never read as its value; write it outside with a name, and its reference here (D46)"
+                )))
+            }
+            None => Err(Error::Unsupported(format!("a <{tag}> inside {context}"))),
         }
     }
 

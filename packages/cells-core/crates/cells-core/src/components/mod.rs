@@ -1215,6 +1215,14 @@ impl ComponentType {
         self.def().response
     }
 
+    /// Whether a component of the type is an input: shown where it is
+    /// written, never read as its value there (D46 part 2 item 1), where
+    /// a reference to it is its value (REF-1a).
+    pub fn is_input(self) -> bool {
+        self.response().is_some()
+            || matches!(self, ComponentType::NumberInput | ComponentType::Slider)
+    }
+
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
     pub fn inner(self) -> &'static [InnerInput] {
         self.def().inner

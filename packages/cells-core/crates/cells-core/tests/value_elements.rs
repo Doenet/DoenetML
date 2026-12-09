@@ -161,3 +161,20 @@ fn an_inputs_element_child_binds_it() {
     assert_eq!(v(&doc, "a", "value"), 4.0);
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A written input is never its value (D46 part 2 item 1): one inside
+/// math or a `<number>` stays refused, where its reference is its value.
+#[test]
+fn a_written_input_is_not_its_value() {
+    for src in [
+        r#"<math><mathInput prefill="3"/>+1</math>"#,
+        r#"<number><mathInput prefill="3"/></number>"#,
+    ] {
+        let (code, message) = load_error(src);
+        assert_eq!(code, "cells-unsupported", "{src}");
+        assert!(
+            message.contains("<mathInput> written where a value is read"),
+            "{message}"
+        );
+    }
+}
