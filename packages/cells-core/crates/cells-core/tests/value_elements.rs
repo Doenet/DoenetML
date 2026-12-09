@@ -192,3 +192,18 @@ fn an_awards_content_may_hold_elements() {
     doc.submit(a);
     assert_eq!(doc.value("a", "creditAchieved"), Some(1.0));
 }
+
+/// An element compared as a text in a condition (`<extractMathOperator>`
+/// beside `$add`) is read by its type, as a `$ref` is by its referent's:
+/// it loads, where reading it as a macro's path panicked.
+#[test]
+fn an_element_compared_as_a_text_in_a_condition() {
+    let doc = load(
+        r#"<text name="add">+</text><math name="m">x+1</math>
+           <boolean name="b"><extractMathOperator>$m</extractMathOperator> = $add</boolean>
+           <boolean name="c">(<extractMathOperator>$m</extractMathOperator> = $add) and true</boolean>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "b", "value"), 1.0);
+    assert_eq!(v(&doc, "c", "value"), 1.0);
+}

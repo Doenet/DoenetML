@@ -20,8 +20,13 @@ impl<'a> SourceReader<'a> {
         m: NodeId,
     ) -> bool {
         let d = self.dast;
+        // An element written where a value is read (ADR 0113): its type's
+        // default prop.
+        if d.kind(m) == NodeKind::Element {
+            return ComponentType::from_tag(d.str(m)).is_some_and(|ty| prop_is_text(ty, None));
+        }
         let names = d.macro_path(m);
-        if names.len() > 2 {
+        if names.is_empty() || names.len() > 2 {
             return false;
         }
         let Ok(Some((hops, e))) = self.lookup(t, scope, names[0]) else {

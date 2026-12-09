@@ -387,6 +387,11 @@ impl Dast {
     /// Path parts of a macro node, as string ids.
     #[inline]
     pub fn macro_path(&self, n: NodeId) -> &[StrId] {
+        // An element written where a value is read stands where a macro
+        // would (ADR 0113): it has no path.
+        if self.kind(n) != NodeKind::Macro {
+            return &[];
+        }
         let (s, c) = (
             self.a_start[n.index()] as usize,
             self.a_count[n.index()] as usize,
@@ -400,6 +405,9 @@ impl Dast {
         &self,
         n: NodeId,
     ) -> impl DoubleEndedIterator<Item = PathPart> + ExactSizeIterator + Clone + use<> {
+        if self.kind(n) != NodeKind::Macro {
+            return PathPart::span(0, 0);
+        }
         PathPart::span(self.a_start[n.index()], self.a_count[n.index()])
     }
 
