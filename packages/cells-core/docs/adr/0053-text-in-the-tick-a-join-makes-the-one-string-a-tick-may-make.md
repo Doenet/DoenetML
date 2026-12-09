@@ -287,3 +287,10 @@ element children in the tick.
   `accessibility.test.ts` "short description contains math" now loads
   and fails on the lint for math in a short description, which this core
   does not have.
+
+## Migration note, 2026-12-09 (ADR 0113)
+
+The amendment's "COMP-1 otherwise stays on hold" is superseded: an
+element in any value position is its value written there, read as a
+reference to it (ADR 0113). A `<text>` keeps its own reading, joining
+each element as it shows in text.

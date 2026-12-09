@@ -183,3 +183,8 @@ by its entry (ADR 0017).
    `colorInputsSeparately`. A matrix input bound to math text now resizes
    it (ADR 0018's Migration, 2026-12-01); what it drops when it shrinks
    is lost, where the current core's boxes keep it.
+6. *2026-12-09 (sweep 7, ADR 0113):* a `<fractionInput>`'s `<math>` child
+   (and any input's element child that is a value) binds it, as a
+   reference child does, where step 5 left it refused (COMP-1): the box
+   typed into writes through it. A written input is still never a value
+   (D46 part 2 item 1).

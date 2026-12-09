@@ -892,3 +892,10 @@ otherwise.
      among its children, and `$g[k]` (still `cells-not-indexable`).
 7. **Glossary.** `GLOSSARY.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.
+8. *2026-12-09 (sweep 7, ADR 0113):* the departure that every value but
+   a list refuses an element child (COMP-1, decision 9) is superseded:
+   an element inside `<math>`, `<number>`, `<boolean>`, a `<when>`, an
+   operator or a point's coordinates is its value written there, read as
+   a reference to it. A list written in a condition stays refused (no
+   element-wise operation on lists), and a list keeps reading its element
+   children as entries (decision 9).
