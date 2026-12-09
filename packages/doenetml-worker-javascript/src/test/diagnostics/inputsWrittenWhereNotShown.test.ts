@@ -108,7 +108,11 @@ describe("inputs written where they are not shown @group4", async () => {
                 tag: "binCounts",
                 doenetML: `<binCounts bins="0 5 10"><mathInput/> 3 6</binCounts>`,
             },
-            { tag: "collect", doenetML: `<collect><mathInput/></collect>` },
+            // (with `componentType`, so no `doenet-w0252`)
+            {
+                tag: "collect",
+                doenetML: `<collect componentType="math"><mathInput/></collect>`,
+            },
         ]);
         // the operator is the error
         expect(await textOf("p0")).eq("");

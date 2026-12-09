@@ -120836,6 +120836,20 @@
                     ]
                 },
                 {
+                    "name": "xs",
+                    "type": "math",
+                    "isArray": true,
+                    "description": "The vector's displacement components as a list, as the `xs` attribute gives them.",
+                    "numDimensions": 1,
+                    "indexedArrayDescription": [
+                        {
+                            "isArray": true,
+                            "type": "math",
+                            "numDimensions": 1
+                        }
+                    ]
+                },
+                {
                     "name": "head",
                     "type": "math",
                     "isArray": true,

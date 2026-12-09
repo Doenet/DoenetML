@@ -1,5 +1,8 @@
 import MathComponent from "./Math";
 import { holdsBlank, holdsNaN } from "../utils/missing";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
+import { isValidVariable } from "../utils/math";
 import me from "math-expressions";
 import {
     returnNumericFunctionForEvaluate,
@@ -160,6 +163,7 @@ export default class Evaluate extends MathComponent {
                                 ? "symbolicfs"
                                 : "numericalfs",
                             "numInputs",
+                            "variables",
                             "valueMissing",
                         ],
                         variablesOptional: true,
@@ -167,6 +171,31 @@ export default class Evaluate extends MathComponent {
                     evaluateSymbolically: {
                         dependencyType: "stateVariable",
                         variableName: "evaluateSymbolically",
+                    },
+                    // for the diagnostic of an argument count the function
+                    // doesn't take: the call as written, whether the entries
+                    // of its one argument can be named and the property that
+                    // gives them as a list (set at load,
+                    // `listArgumentsAtLoad.ts`), and whether the
+                    // count the function takes and the count it is given are
+                    // decided by the DoenetML (DIAG-2): asked of their
+                    // dimension, as a drag of a function or a point changes
+                    // its values, not how many there are
+                    doenetML: {
+                        dependencyType: "doenetML",
+                    },
+                    argumentNamesEntries: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "argumentNamesEntries",
+                    },
+                    argumentListProperty: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "argumentListProperty",
+                    },
+                    countsDecidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["function", "input"],
+                        dimension: true,
                     },
                 };
             },
@@ -178,8 +207,66 @@ export default class Evaluate extends MathComponent {
                         setValue: {
                             unnormalizedValue: me.fromAst("\uFF3F"),
                         },
+                        conditionDiagnostics: [],
                     };
                 }
+
+                // A function given another number of arguments than it takes
+                // is a blank (D81 item 5), with a warning, or an info when
+                // what decides a count can change (DIAG-2, #2794 item 1).
+                const conditionDiagnostics = [];
+                const numInputs = functionComp.stateValues.numInputs;
+                // `$$f()` gives no arguments, though its `input` holds one
+                // blank. (To a function of one input that blank is its
+                // argument, `$$g()` is `g(＿)`, as `$$g(＿)` is, so the count
+                // is reported only where it makes the value a blank.)
+                const givenMaths =
+                    functionCallAsWritten(dependencyValues.doenetML)?.arguments
+                        .length === 0
+                        ? []
+                        : dependencyValues.inputMaths;
+                // An argument that is a blank was reported where it is (a
+                // reference naming nothing, a container, `doenet-w0203`), or
+                // is not given yet (an empty `<math>` or `<mathInput>`), and
+                // may stand for the arguments meant, so the count is not
+                // reported beside it (DIAG-4): `$$f($m, 1, 2)` of an empty
+                // `m` has no message.
+                // A function whose variables are not all variables
+                // (`variables="x y"` from a text, `doenet-w0017`) has a
+                // count that is not the one meant, so it is not reported
+                // beside that (DIAG-4).
+                const variablesValid = (
+                    functionComp.stateValues.variables ?? []
+                ).every((variable) => isValidVariable(variable));
+                if (
+                    !functionComp.stateValues.valueMissing &&
+                    variablesValid &&
+                    Number.isInteger(numInputs) &&
+                    dependencyValues.inputMaths.length !== numInputs &&
+                    givenMaths.length !== numInputs &&
+                    !givenMaths.some((input) => input.tree === "\uff3f")
+                ) {
+                    conditionDiagnostics.push(
+                        argumentCountDiagnostic({
+                            doenetML: dependencyValues.doenetML,
+                            inputMaths: givenMaths,
+                            numInputs,
+                            namesEntries:
+                                dependencyValues.argumentNamesEntries === true,
+                            listProperty: dependencyValues.argumentListProperty,
+                            decidedByDoenetML:
+                                dependencyValues.countsDecidedByDoenetML,
+                        }),
+                    );
+                }
+
+                // `$$h()` of a function of no inputs gives it none (its
+                // `input` holds one blank, which a function of one input
+                // takes as its argument, `$$g()` being `g(＿)`)
+                const args =
+                    givenMaths.length === 0 && numInputs === 0
+                        ? givenMaths
+                        : dependencyValues.inputMaths;
 
                 let f;
                 if (dependencyValues.evaluateSymbolically) {
@@ -204,25 +291,24 @@ export default class Evaluate extends MathComponent {
                 if (
                     functionComp.stateValues.valueMissing ||
                     (!dependencyValues.evaluateSymbolically &&
-                        dependencyValues.inputMaths.some(holdsBlank))
+                        args.some(holdsBlank))
                 ) {
                     return {
                         setValue: { unnormalizedValue: me.fromAst("\uFF3F") },
+                        conditionDiagnostics,
                     };
                 }
 
-                let unnormalizedValue = f(dependencyValues.inputMaths);
+                let unnormalizedValue = f(args);
 
                 // a `NaN` caused by a blank input is missing too
-                if (
-                    holdsNaN(unnormalizedValue) &&
-                    dependencyValues.inputMaths.some(holdsBlank)
-                ) {
+                if (holdsNaN(unnormalizedValue) && args.some(holdsBlank)) {
                     unnormalizedValue = me.fromAst("\uFF3F");
                 }
 
                 return {
                     setValue: { unnormalizedValue },
+                    conditionDiagnostics,
                 };
             },
         };
@@ -532,4 +618,130 @@ function domainIsUnbounded(domain) {
         });
         return minx === -Infinity && maxx === Infinity;
     });
+}
+
+/**
+ * The diagnostic for a function given `inputMaths.length` arguments where it
+ * takes `numInputs` (`doenet-w0249`; D81 item 5, #2794 item 1): a warning when
+ * the DoenetML decides both counts, an info when a value decides either
+ * (DIAG-2).
+ *
+ * A function call (`$$f((2, 3))`, the `<evaluate>`'s `doenetML`) is quoted
+ * whole (DIAG-3). When its one argument is a tuple of as many entries as the
+ * function takes, the message suggests writing them as separate arguments:
+ * the tuple's entries as written (`$$f(2, 3)`), or, for a reference the
+ * load found to name a point, a vector or a math (`namesEntries`), its
+ * entries by name (`$$f($P.x, $P.y)`, or `$$f($P[1], …)` past three), and,
+ * when the load found the property listing them (`listProperty`: `xs` of a
+ * point or a vector, `list` of a math), a list (`$$f($P.xs)`, `$$f($v.xs)`). Otherwise (`$$f($P.coords)`,
+ * whose `$P.coords.x` names nothing) it says how many arguments to give.
+ */
+function argumentCountDiagnostic({
+    doenetML,
+    inputMaths,
+    numInputs,
+    namesEntries,
+    listProperty,
+    decidedByDoenetML,
+}) {
+    const given = inputMaths.length;
+    const call = functionCallAsWritten(doenetML);
+    const args = {
+        form: call ? "call" : "tag",
+        reference: call ? call.text : "",
+        given,
+        count: numInputs,
+        kind: "other",
+        separate: "",
+        list: "none",
+    };
+    const tree = inputMaths[0]?.tree;
+    if (
+        given === 1 &&
+        Array.isArray(tree) &&
+        vectorOperators.includes(tree[0]) &&
+        tree.length - 1 === numInputs
+    ) {
+        args.kind = "tuple";
+        const written = call?.arguments.length === 1 ? call.arguments[0] : "";
+        const inner = /^\((.*)\)$/s.exec(written)?.[1];
+        if (inner !== undefined && splitTopLevel(inner).length === numInputs) {
+            args.separate = `${call.callee}(${inner})`;
+        } else if (namesEntries && /^\$[A-Za-z_][\w\-.]*$/.test(written)) {
+            const entries = [];
+            for (let i = 0; i < numInputs; i++) {
+                entries.push(
+                    numInputs <= 3
+                        ? `${written}.${"xyz"[i]}`
+                        : `${written}[${i + 1}]`,
+                );
+            }
+            args.separate = `${call.callee}(${entries.join(", ")})`;
+            if (typeof listProperty === "string") {
+                args.list = `${call.callee}(${written}.${listProperty})`;
+            }
+        } else if (call) {
+            args.kind = "other";
+        }
+    }
+    return codedDiagnostic({
+        type: levelFromSource(decidedByDoenetML),
+        code: "doenet-w0249",
+        args,
+    });
+}
+
+/**
+ * The function call `doenetML` is, if it is one (`$$f(2, 3)`, `$$f[2](x)`,
+ * `$$(f)(x)`): its text, what is called (`$$f`), and its arguments as
+ * written, split at the commas outside brackets. `undefined` for anything
+ * else, such as an `<evaluate>` tag.
+ */
+function functionCallAsWritten(doenetML) {
+    const text = typeof doenetML === "string" ? doenetML.trim() : "";
+    if (!text.startsWith("$$") || !text.endsWith(")")) {
+        return undefined;
+    }
+    // the parenthesis that opens the arguments balances the last
+    let depth = 0;
+    for (let i = text.length - 1; i > 1; i--) {
+        if (text[i] === ")") {
+            depth++;
+        } else if (text[i] === "(" && --depth === 0) {
+            const callee = text.slice(0, i);
+            if (callee === "$$" || callee.endsWith("$$")) {
+                return undefined;
+            }
+            const inside = text.slice(i + 1, -1);
+            return {
+                text,
+                callee,
+                arguments:
+                    inside.trim() === ""
+                        ? []
+                        : splitTopLevel(inside).map((arg) => arg.trim()),
+            };
+        }
+    }
+    return undefined;
+}
+
+/** `text` split at the commas outside brackets. */
+function splitTopLevel(text) {
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if ("([{".includes(c)) {
+            depth++;
+        } else if (")]}".includes(c)) {
+            depth--;
+        } else if (c === "," && depth === 0) {
+            parts.push(text.slice(start, i));
+            start = i + 1;
+        }
+    }
+    parts.push(text.slice(start));
+    return parts;
 }
