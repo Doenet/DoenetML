@@ -111,6 +111,14 @@ impl Document {
     /// `hide="false"`. A type whose `hide` is its planner's (a point's)
     /// holds 0 or 1 and gives it alike.
     pub fn hidden_value(&self, c: CompIdx) -> bool {
+        // A collect's copy is hidden as the collect's `hide` says, when it
+        // is written (the current core passes it to its copies).
+        if let Some(p) = self.parent(c)
+            && self.component_type(p).def().machinery == Some(crate::components::Machinery::Collect)
+            && let Some(v) = self.own_setting(p, "hide", 1.0, &mut Vec::new())
+        {
+            return v != 0.0;
+        }
         let mut k = Some(c);
         while let Some(at) = k {
             match self.own_setting(at, "hide", 1.0, &mut Vec::new()) {

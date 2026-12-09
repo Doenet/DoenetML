@@ -24,7 +24,7 @@ pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub(crate) use scalar::round_to_decimals;
 pub use scalar::{EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round};
-pub use texts::Texts;
+pub use texts::{TextFind, Texts};
 pub use vector::Statistic;
 pub(crate) use vector::forced_draw;
 pub use vector::{
@@ -776,6 +776,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::Order { .. }
         | SymKind::Tally { .. }
         | SymKind::TallyDistinct { .. }
+        | SymKind::TextFind { .. }
         | SymKind::TextEquals { .. }
         | SymKind::TextChoice { .. }
         | SymKind::TextOnBlank
@@ -995,6 +996,17 @@ fn run_text(
                 .map(|i| texts::tally_key(&mut *engine, t, kind_at(kinds, i), v(i)))
                 .collect();
             texts::tally_distinct(&keys, out);
+        }
+        SymKind::TextFind { n, kinds, find } => {
+            let t = texts.as_deref();
+            let words: Vec<Option<String>> = (0..n as usize)
+                .map(|i| {
+                    let x = v(i);
+                    (!is_missing(x) && !x.is_nan())
+                        .then(|| texts::compare_text(engine, t, kind_at(kinds, i), x))
+                })
+                .collect();
+            out[0] = find.position(&words);
         }
         SymKind::TextEquals { case_insensitive } => {
             let t = texts.as_deref();

@@ -180,7 +180,29 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     };
     let numeric = match fold {
         _ if pieces.is_empty() => Wire::absent(),
-        Fold::Count => Wire::constant(pieces.len() as f64),
+        // A repeat or a collect counts its items (COLL-1), which follow
+        // its count.
+        Fold::Count => {
+            let mut known = 0.0;
+            let mut counts = Vec::new();
+            for piece in &pieces {
+                match piece {
+                    ListEntry::Ref(p) => match ctx.items_count(*p) {
+                        Some(q) => counts.push(wiring.hidden(Source::reference(q))),
+                        None => known += 1.0,
+                    },
+                    _ => known += 1.0,
+                }
+            }
+            if counts.is_empty() {
+                Wire::constant(known)
+            } else {
+                if known > 0.0 {
+                    counts.push(wiring.hidden(Source::constant(known)));
+                }
+                reduce(ctx, &mut wiring, Reduction::Sum, None, counts)?.into()
+            }
+        }
         Fold::Reduce(op, _) => {
             let single = pieces.len() == 1 && matches!(op, Reduction::Min | Reduction::Max);
             let max = match op {

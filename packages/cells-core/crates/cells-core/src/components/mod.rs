@@ -569,6 +569,18 @@ impl ComponentType {
             || self.def().machinery == Some(Machinery::Collect)
     }
 
+    /// How many of the `n` components a gathering element of this type
+    /// (a collect), planned with `props`, finds it gathers: at most its
+    /// literal `maxNumber`, the first ones; all of them without one.
+    pub(crate) fn gathered(self, props: &[crate::compile::ir::Source], n: usize) -> usize {
+        use crate::compile::ir::{Leaf, Source};
+        match self.prop_index("maxNumber").and_then(|pi| props.get(pi)) {
+            Some(Source::Leaf(Leaf::Const(m))) if *m <= 0.0 => 0,
+            Some(Source::Leaf(Leaf::Const(m))) if m.is_finite() => n.min(m.floor() as usize),
+            _ => n,
+        }
+    }
+
     /// The type a child element of tag `tag` is under an element of this
     /// type (ADR 0055): the one the type declares for the tag, else the
     /// tag's own.
@@ -1668,7 +1680,9 @@ mod tests {
         // its expression is a number or one reference to a math, and
         // `lone_element`, a boolean reading a lone value element as a type
         // mix (D68).
-        const PLAN_CTX_METHODS: usize = 64;
+        // ADR 0108 added `items_count`, the count of a repeat's or a
+        // collect's items a `<count>` adds.
+        const PLAN_CTX_METHODS: usize = 65;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
