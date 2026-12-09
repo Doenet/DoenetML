@@ -112,8 +112,9 @@ Decided refusals that stay: no element-wise operation on lists (a
 
 ## Consequences
 
-- Parity on the 64 files of the values area: 858 → 956 of 2345, no file
-  worse; of the area's 296 failing tests, 93 pass. Many more now load and
+- Parity on the 64 files of the values area: 858 → 956 of 2345 before
+  merging `cells` (982 after), no test that passed fails; of the area's
+  296 failing tests, 97 pass. Many more now load and
   stop on a later gap (an unsupported attribute, a retired list tag).
 - Tested by `tests/value_elements.rs`, `tests/attribute_expressions.rs`,
   `tests/principles.rs` (`comp_1_an_element_inside_math_is_its_value`),
