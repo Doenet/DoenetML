@@ -35,6 +35,37 @@ impl Document {
         out
     }
 
+    /// The entries of `c`'s list response, as (live cells, submitted
+    /// cells), entry by entry, when its type declares one (an answer's
+    /// `responseIndices` and `submittedIndices`, ADR 0077, amended): as
+    /// many as its element has, none for one whose response is one value.
+    pub(crate) fn list_response(&self, c: CompIdx) -> Option<(Vec<CellIdx>, Vec<CellIdx>)> {
+        let ty = self.component_type(c);
+        let (live, submitted) = ty.def().submit?.lists?;
+        let cells = self.comp_cells(c);
+        let entries = |name: &str| -> Option<Vec<CellIdx>> {
+            let i = ty.shape().sequence_position(name)?;
+            Some(
+                ty.sequence_slots(cells.len(), i)
+                    .map(|pi| cells[pi])
+                    .collect(),
+            )
+        };
+        let (live, submitted) = (entries(live)?, entries(submitted)?);
+        (!live.is_empty()).then_some((live, submitted))
+    }
+
+    /// The submitted entries of an answer's own list response, the places
+    /// a `<choiceInput selectMultiple>` chose as submitted, in the order
+    /// chosen, the missing value past its length (ADR 0077, amended); none
+    /// when its response is one value. Its response is then the first
+    /// that [`answer_recorded`](Self::answer_recorded) gives.
+    pub fn answer_submitted_list(&self, answer: CompIdx) -> Vec<CellIdx> {
+        self.list_response(answer)
+            .map(|(_, submitted)| submitted)
+            .unwrap_or_default()
+    }
+
     /// An answer's `response` components, in order: its own children,
     /// and those in the iterations of a `<repeat>` in it (D84 item 8).
     fn response_components(&self, answer: CompIdx) -> Vec<CompIdx> {
@@ -120,13 +151,13 @@ impl Document {
     }
 
     /// Whether `cell` is what an answer reads of input `c`: its response
-    /// prop's cell, or a choice input's `selectedPlaces`, what an answer
-    /// reads of one that selects several (ADR 0077, amended).
+    /// prop's cell (of a choice input that selects several, the place
+    /// chosen first, the first entry of the list the answer reads, ADR
+    /// 0077, amended).
     fn is_response_cell(&self, c: CompIdx, cell: CellIdx) -> bool {
         let ty = self.component_type(c);
         let cells = self.comp_cells(c);
         ty.response().is_some_and(|r| cells[r.prop()] == cell)
-            || ty.response_also().is_some_and(|pi| cells[pi] == cell)
     }
 
     /// What an answer records at submit, one entry per response: its

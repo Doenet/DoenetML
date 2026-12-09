@@ -92,10 +92,10 @@ spec! {
 
     case "one chosen: the lists of what is chosen have one live entry" {
         doenet r#"<choiceInput name="ci"><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
-        expect { "ci.numSelectedIndices" = 0, "ci.selectMultiple" = 0, "ci.selectedPlaces" = 0,
+        expect { "ci.numSelectedIndices" = 0, "ci.selectMultiple" = 0,
                  "ci.selectedIndices" = [M, M, M] }
         request { "ci.selectedIndex" = 3 }
-        expect { "ci.numSelectedIndices" = 1, "ci.selectedPlaces" = 16,
+        expect { "ci.numSelectedIndices" = 1,
                  "ci.selectedIndices" = [3.0, M, M], "ci.selectedValue" = "c" }
     }
 
@@ -104,11 +104,10 @@ spec! {
         expect { "ci.selectMultiple" = 1, "ci.numSelectedIndices" = 0, "ci.selectedIndex" = M,
                  "ci.selectedValue" = "", "ci.selectedIndices" = [M, M, M] }
         act("ci", "updateSelectedIndices", [3, 1])
-        // In the order chosen, as the current core keeps them; each
-        // place's rank a digit of 4.
+        // In the order chosen, as the current core keeps them.
         expect { "ci.numSelectedIndices" = 2, "ci.selectedIndices" = [3.0, 1.0, M],
                  "ci.selectedIndex" = 3, "ci.selectedValue" = "monkey", "ci.selectedChoice" = 3,
-                 "ci.selectedPlaces" = 18, "a.selected" = 1, "b.selected" = 0,
+                 "a.selected" = 1, "b.selected" = 0,
                  "c.selected" = 1, "a.selectedRank" = 2, "c.selectedRank" = 1,
                  "ci.valueChanged" = 1 }
         act("ci", "updateSelectedIndices", [1, 3, 7, 1])

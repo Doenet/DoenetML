@@ -71,3 +71,24 @@ fn the_answer_shuffles_its_choices_as_asked() {
     }
     assert!(orders.len() > 1, "the order follows the seed: {orders:?}");
 }
+
+// An answer whose choice input selects several records a list (ADR 0077,
+// amended), and reached by name its response is the whole list (D84 item
+// 1), as the input's own `selectedIndices` reads.
+#[test]
+fn a_list_response_reached_by_name_is_the_list() {
+    let src = r#"<answer name="a"><choiceInput name="ci" selectMultiple>
+        <choice credit="1">cat</choice><choice>dog</choice><choice>monkey</choice>
+        </choiceInput></answer>
+        <p name="s">$a.submittedResponse</p><p name="c">$a.currentResponses.ci</p>
+        <p name="k">$ci.selectedIndices</p>"#;
+    let mut doc = load_with_seed(src, 0).unwrap();
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[3.0, 1.0]);
+    let text = |doc: &Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(text(&doc, "c"), text(&doc, "k"));
+    assert!(text(&doc, "c").contains('3'), "{}", text(&doc, "c"));
+    assert!(!text(&doc, "s").contains('3'), "{}", text(&doc, "s"));
+    submit(&mut doc, "a");
+    assert_eq!(text(&doc, "s"), text(&doc, "k"));
+}

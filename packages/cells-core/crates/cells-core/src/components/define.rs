@@ -398,7 +398,6 @@ pub(super) const fn definition(
         structure_kind: None,
         gate: None,
         response: None,
-        response_also: None,
         text: None,
         encloses: None,
         needs: None,
@@ -465,12 +464,6 @@ impl ComponentDef {
     /// ([`super::ResponseKind`]).
     pub(super) const fn response(mut self, response: super::ResponseKind) -> Self {
         self.response = Some(response);
-        self
-    }
-    /// Another prop an answer may read as the response
-    /// ([`super::ComponentDef::response_also`]).
-    pub(super) const fn response_also(mut self, prop: usize) -> Self {
-        self.response_also = Some(prop);
         self
     }
     /// How a component of the type shows in text ([`super::TextKind`]).
@@ -839,11 +832,13 @@ pub(crate) const fn find(defs: &[PropDef], name: &str) -> Option<usize> {
 /// cells an entry, whose named sequences (`names`) are one cell an entry
 /// each, as many as the element's planner makes (a `<choiceInput>`'s
 /// `choiceOrder`, `selectedIndices` and `selectedValues`), those in
-/// `quiet` read by no renderer. It has no rows and is no text of the
-/// element.
+/// `quiet` read by no renderer and those in `written` written by an
+/// action (an answer's `submittedIndices`). It has no rows and is no
+/// text of the element.
 pub(crate) const fn sequence_only(
     names: &'static [&'static str],
     quiet: &'static [&'static str],
+    written: &'static [&'static str],
 ) -> super::ListProp {
     super::ListProp {
         names: &[],
@@ -864,6 +859,7 @@ pub(crate) const fn sequence_only(
         groups: &[],
         live: None,
         quiet,
+        written,
     }
 }
 
@@ -1219,7 +1215,7 @@ macro_rules! component {
         },)?
         $(item: $itty:ident ($itfn:path),)?
         $(items_named { names: [$($inname:ident),+ $(,)?], one: $inone:ident $(,)? })?
-        $(response: $rkind:ident ($rprop:ident) $(or $ralso:ident)?,)?
+        $(response: $rkind:ident ($rprop:ident),)?
         $(value: $vkind:ident $(($($vprop:ident),+ $(,)?))?,)?
         $(text: $tkind:ident ($($tprop:ident),+ $(,)?),)?
         $(encloses: $ekind:ident $(($($eprop:ident),+ $(,)?))?,)?
@@ -1238,7 +1234,7 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(default_prop: $default:ident,)?
-        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])?,)?
+        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])? $(written [$($seqwritten:ident),+ $(,)?])?,)?
         props {
             $($pname:ident : $kind:ident $(($($karg:tt)*))? $({ $($opt:ident $(: $oval:ident)?),* $(,)? })?),* $(,)?
             $(.. $anch:ident)?
@@ -1329,7 +1325,6 @@ macro_rules! component {
                 $(.response($crate::components::ResponseKind::$rkind(
                     $crate::components::define::at(PROPS, stringify!($rprop)),
                 )))?
-                $($(.response_also($crate::components::define::at(PROPS, stringify!($ralso))))?)?
                 $(
                     .text($crate::components::TextKind::$vkind(
                         $($($crate::components::define::at(PROPS, stringify!($vprop)),)+)?
@@ -1367,6 +1362,7 @@ macro_rules! component {
                 $(.list($crate::components::define::sequence_only(
                     &[$(stringify!($seqname)),+],
                     &[$($(stringify!($seqquiet)),+)?],
+                    &[$($(stringify!($seqwritten)),+)?],
                 )))?
                 $(.combined_props(&[$((stringify!($cname), &[$(stringify!($cpart)),+])),*]))?
                 $(.list($crate::components::ListProp {
@@ -1393,6 +1389,7 @@ macro_rules! component {
                     ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                     quiet: &[],
+                    written: &[],
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
@@ -1630,6 +1627,15 @@ macro_rules! component {
         $crate::components::Submit {
             response: $crate::components::define::at(PROPS, stringify!($response)),
             submitted: $crate::components::define::at(PROPS, stringify!($submitted)),
+            lists: None,
+        }
+    };
+    // With a list response: the named sequences it reads and writes.
+    (@submit Copies($response:ident, $submitted:ident, $rlist:ident, $slist:ident)) => {
+        $crate::components::Submit {
+            response: $crate::components::define::at(PROPS, stringify!($response)),
+            submitted: $crate::components::define::at(PROPS, stringify!($submitted)),
+            lists: Some((stringify!($rlist), stringify!($slist))),
         }
     };
     // The counter it takes a number from, and the prop saying whether.

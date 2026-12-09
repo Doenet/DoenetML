@@ -26,9 +26,10 @@ a label is the answer's, shown on the input it makes: cells 44 · essential 10 �
 choices are an input the answer makes and credits: cells 32 · essential 5 · constant 17 · instrs 9 · components 7
 a choice named in the answer says whether it is chosen: cells 33 · essential 5 · constant 14 · instrs 13 · components 7
 a choice input answer earns the submitted choice's credit: cells 33 · essential 5 · constant 18 · instrs 9 · components 6
-a choice answer that selects several earns credit when all are right: cells 85 · essential 7 · constant 24 · instrs 51 · components 6
-a choice answer that selects several, matched in part: cells 85 · essential 7 · constant 24 · instrs 51 · components 6
-a choice input that selects several, matched in part, in an answer: cells 118 · essential 8 · constant 39 · instrs 67 · components 7
+a choice answer that selects several earns credit when all are right: cells 77 · essential 10 · constant 22 · instrs 42 · components 6
+a choice answer that selects several of many choices: cells 301 · essential 38 · constant 78 · instrs 168 · components 20
+a choice answer that selects several, matched in part: cells 77 · essential 10 · constant 22 · instrs 42 · components 6
+a choice input that selects several, matched in part, in an answer: cells 107 · essential 12 · constant 32 · instrs 59 · components 7
 a math of a choice answer's submitted is a number: cells 31 · essential 5 · constant 15 · instrs 10 · components 6
 a bare text answer makes the text input it reads: cells 24 · essential 5 · constant 12 · instrs 6 · components 3
 a text answer compares the submitted text with each award: cells 33 · essential 5 · constant 17 · instrs 10 · components 5
