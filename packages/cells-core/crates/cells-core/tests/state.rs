@@ -420,6 +420,22 @@ fn a_pan_is_kept_until_the_author_changes_the_bounds() {
     assert_eq!(v(&changed, "p", "x"), 5.0);
 }
 
+// A range that follows from the others (`identicalAxisScales`, ADR 0084)
+// holds a pan in a value of its own, which a reload brings back.
+#[test]
+fn a_pan_of_a_range_that_follows_from_the_others_comes_back() {
+    let src = r#"<graph name="g" identicalAxisScales aspectRatio="2" ymin="-20" ymax="40"/>"#;
+    let doc = carried(
+        src,
+        |doc| {
+            set(doc, "g", "xmin", -40.0);
+            set(doc, "g", "xmax", 20.0);
+        },
+        src,
+    );
+    assert_eq!([v(&doc, "g", "xmin"), v(&doc, "g", "xmax")], [-40.0, 20.0]);
+}
+
 // With `xmin="$n"` a pan inverts onto `n`, an input: the student's work,
 // never dropped as view state.
 #[test]

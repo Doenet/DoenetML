@@ -1,8 +1,10 @@
 no attributes: from -10 to 10 both ways: cells 14 · essential 4 · constant 10 · instrs 0 · components 2
 the ranges given, and the current core's names for them: cells 14 · essential 4 · constant 10 · instrs 0 · components 2
 a scale request keeps the midpoint; one not positive is refused: cells 17 · essential 5 · constant 11 · instrs 1 · components 3
-identical scales: no range given: cells 19 · essential 4 · constant 12 · instrs 3 · components 3
-identical scales: xmin given: cells 20 · essential 3 · constant 13 · instrs 4 · components 3
+identical scales: no range given: cells 23 · essential 6 · constant 12 · instrs 5 · components 3
+identical scales: xmin given: cells 26 · essential 6 · constant 13 · instrs 7 · components 3
+identical scales: the x range follows from the y range given: cells 25 · essential 6 · constant 12 · instrs 7 · components 3
+identical scales: xmin follows from xmax and the y range given: cells 22 · essential 6 · constant 11 · instrs 5 · components 3
 identical scales: every range given, the larger scale wins: cells 26 · essential 6 · constant 11 · instrs 9 · components 3
 identical scales: the ratio follows the scales, and a range is written as given: cells 16 · essential 5 · constant 11 · instrs 0 · components 3
 identical scales without an aspect ratio: the ratio follows the scales: cells 14 · essential 4 · constant 10 · instrs 0 · components 2

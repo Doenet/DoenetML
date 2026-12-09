@@ -5,7 +5,9 @@ how the cells core reads `<styleDefinition>`, `<stylePalette>`,
 `styleNumber` and `selectedStyle`, a division's heading colors and open
 state, where a list item's number lines up, and a `<graph>`'s scales.
 Amended 2026-12-08: with every range given, a request on the range the
-larger scale moves lands on that range as given (see item 7).
+larger scale moves lands on that range as given (see item 7). Amended
+2026-12-09: a range that follows from the others has a value of its own a
+request writes, so a pan holds (see item 7).
 
 ## Context
 
@@ -106,6 +108,29 @@ says where the item's number sits. It follows each child's own `hide`.
    core counts such a range as given once a request writes it; this core
    lands the request on the ranges it follows from, so a pan does not
    hold.
+   (Amended 2026-12-09.) Each range that follows from the others (one
+   not given whose value is a formula over the ranges given and the
+   ratio) has a value of its own, an essential cell keyed by its
+   attribute, that starts NaN, and is wired `NanTo(own, formula)`: it
+   follows the formula until a request writes its own value, through
+   `NanTo`'s exact inverse, and holds that value from then on. A pan of
+   a graph whose x range follows from its y range now lands where it is
+   asked (asking `xmin` −3.7 gave 16.8, the request having landed on the
+   y range), and the round trip passes. A range that is its own value
+   (given, or an x range at its default ±10 with no y range to follow)
+   is wired as before.
+   *Recorded deviation*: once a pan has written a range, a later change
+   of the aspect ratio no longer reaches it. The current core counts a
+   written range as given, so after a pan every range is given and the
+   larger scale wins under the new ratio; here the written ranges hold,
+   and only those still following move.
+   *Rejected*: (b) a per-range "written" flag, matching the current
+   core: each range would switch, by a flag a request sets, between the
+   wiring of a range not given and that of one given (the
+   `max(xmax, xmin + adj)` form). That is a second wiring per range
+   chosen at run time, each with an inverse to check and a flag for
+   saved state to keep, for a behavior (a ratio changed after a pan)
+   that the current core's `graph.test.ts` does not test.
 
 ## Consequences
 

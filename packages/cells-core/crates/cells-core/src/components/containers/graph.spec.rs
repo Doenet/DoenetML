@@ -48,6 +48,30 @@ spec! {
         expect { "g.xmin" = -5, "g.xmax" = 15, "g.ymin" = -5, "g.ymax" = 5 }
     }
 
+    case "identical scales: the x range follows from the y range given" {
+        doenet r#"<mathInput name="ar" prefill="2" />
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" ymin="-20" ymax="40" />"#;
+        expect { "g.xmin" = -60, "g.xmax" = 60, "g.ymin" = -20, "g.ymax" = 40 }
+        // It follows a new ratio while nothing has written it.
+        request { "ar.expr" = "1" }
+        expect { "g.xmin" = -30, "g.xmax" = 30 }
+        // A pan writes the x range's own values, which hold.
+        request { "g.xmin" = -40, "g.xmax" = 20, "g.ymin" = -10, "g.ymax" = 50 }
+        expect { "g.xmin" = -40, "g.xmax" = 20, "g.ymin" = -10, "g.ymax" = 50 }
+        // A new ratio no longer reaches a range written: the current core
+        // counts it as given then, and the larger scale wins (ADR 0084).
+        request { "ar.expr" = "2" }
+        expect { "g.xmin" = -40, "g.xmax" = 20, "g.ymin" = -10, "g.ymax" = 50 }
+    }
+
+    case "identical scales: xmin follows from xmax and the y range given" {
+        doenet r#"<mathInput name="ar" prefill="2" />
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" xmax="30" ymin="-20" ymax="40" />"#;
+        expect { "g.xmin" = -90, "g.xmax" = 30, "g.ymin" = -20, "g.ymax" = 40 }
+        request { "g.xmin" = -80, "g.xmax" = 40, "g.ymin" = -10, "g.ymax" = 50 }
+        expect { "g.xmin" = -80, "g.xmax" = 40, "g.ymin" = -10, "g.ymax" = 50 }
+    }
+
     case "identical scales: every range given, the larger scale wins" {
         doenet r#"<mathInput name="ar" prefill="2" />
                   <graph name="g" identicalAxisScales aspectRatio="$ar" xmin="-50" xmax="30" ymin="-20" ymax="40" />"#;

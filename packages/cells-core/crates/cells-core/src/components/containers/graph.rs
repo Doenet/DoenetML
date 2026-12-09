@@ -100,7 +100,8 @@ pub const YMAX: usize = Props::AT.ymax;
 /// The ranges as given, each its default (±10) when not, and the aspect
 /// ratio: given, else 1; from the scales with `identicalAxisScales` and
 /// no `aspectRatio`. With both, a range not given follows from the
-/// others: `Graph.js`' `xMin` to `yMax`.
+/// others, `Graph.js`' `xMin` to `yMax`, until a request writes a value
+/// of its own.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let a = Attrs::of(ctx.record());
@@ -237,9 +238,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     };
-    let [p0, p1, p2, p3] = prelim.map(|w| wiring.hidden_wire(w));
-    let r = wiring.hidden_wire(ratio);
     let [x0, x1, y0, y1] = given;
+    // Which ranges are their own value: given, or (an x range neither of
+    // whose ends is given, with no y range to follow) the default. Each
+    // other range follows from the others and the ratio, over a value of
+    // its own that starts with none (NaN): `NanTo(own, formula)`, so that a request
+    // (a pan) writes the range's own value, which holds from then on.
+    let follows = [!x0 && (y0 && y1 || x1), !x1 && (y0 && y1 || x0), !y0, !y1];
+    let attrs = [attr::xmin, attr::xmax, attr::ymin, attr::ymax];
+    let [p0, p1, p2, p3] = std::array::from_fn(|i| {
+        let w = if follows[i] {
+            Wire::given_by(attrs[i], NO_VALUE)
+        } else {
+            prelim[i].clone()
+        };
+        wiring.hidden_wire(w)
+    });
+    let r = wiring.hidden_wire(ratio);
     let w = &mut wiring;
     let k = |w: &mut ElemWiring, v: f64| w.hidden(Source::constant(v));
     let op = |w: &mut ElemWiring, op: OpSpec, a: Port, b: Port| {
@@ -308,11 +323,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None if y0 => op(w, OpSpec::Add, p2, twenty_r),
         None => ten_r,
     };
+    let ranges = [(xmin, p0), (xmax, p1), (ymin, p2), (ymax, p3)];
+    let [xmin, xmax, ymin, ymax] = std::array::from_fn(|i| {
+        let (range, own) = ranges[i];
+        if follows[i] {
+            Wire::computed(OpSpec::NanTo, vec![own, range])
+        } else {
+            Wire::own(range)
+        }
+    });
     wiring.set_planned(Planned {
-        xmin: Wire::own(xmin),
-        xmax: Wire::own(xmax),
-        ymin: Wire::own(ymin),
-        ymax: Wire::own(ymax),
+        xmin,
+        xmax,
+        ymin,
+        ymax,
         aspectRatio: Wire::own(r),
         size: shows.size,
         width: shows.width,
