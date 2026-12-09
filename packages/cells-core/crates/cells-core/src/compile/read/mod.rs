@@ -12,7 +12,8 @@
 //!   scopes and a `$a.b[k].c` path;
 //! - [`rebase`]: a record read from another template, through a path;
 //! - [`answer`]: what outlining and planning read of an `<answer>`;
-//! - [`types`]: every element's and reference's author type (ADR 0076).
+//! - [`types`]: every element's and reference's author type (ADR 0076);
+//! - [`written`]: well-formedness on written entries (ADR 0105 §3).
 //!
 //! An element's record, which parsing reads with them, is
 //! [`record`](super::ir::record), beside the type it makes.
@@ -28,6 +29,7 @@ mod source;
 mod types;
 mod values;
 mod vector_math;
+mod written;
 
 pub(in crate::compile) use answer::AwardForm;
 pub(in crate::compile) use maths::spelled;

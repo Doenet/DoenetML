@@ -13,8 +13,8 @@
 //! [`ResponseKind`](crate::components::ResponseKind), `reads_as`) are the
 //! build's, and this module's tests hold them in agreement. Anything finer
 //! the core knows about a value (its representation, whether it is numeric
-//! now, how many entries it has) is a refinement, never a type (ADR 0076
-//! §9).
+//! now, how many cells it has) is a fact of an analysis, never a type, and
+//! decides no diagnostic and no value (ADR 0105).
 
 use super::ComponentType;
 
