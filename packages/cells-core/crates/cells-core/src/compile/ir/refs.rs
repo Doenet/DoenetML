@@ -64,7 +64,8 @@ pub(crate) enum Step {
     Iface(ChoiceId, Box<[NameId]>),
     /// A reference that names nothing (no referent, an ambiguous name, a
     /// property the referent's type does not have): it is the missing
-    /// value, with a warning where it is written (ADR 0046). The one step
+    /// value, with an error where it is written that boxes nothing (ADR
+    /// 0046, D75). The one step
     /// of its plan.
     Nothing,
 }

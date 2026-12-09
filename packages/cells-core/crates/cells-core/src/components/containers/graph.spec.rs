@@ -48,12 +48,44 @@ spec! {
         expect { "g.xmin" = -5, "g.xmax" = 15, "g.ymin" = -5, "g.ymax" = 5 }
     }
 
+    case "identical scales: the x range follows from the y range given" {
+        doenet r#"<mathInput name="ar" prefill="2" />
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" ymin="-20" ymax="40" />"#;
+        expect { "g.xmin" = -60, "g.xmax" = 60, "g.ymin" = -20, "g.ymax" = 40 }
+        // It follows a new ratio while nothing has written it.
+        request { "ar.expr" = "1" }
+        expect { "g.xmin" = -30, "g.xmax" = 30 }
+        // A pan writes the x range's own values, which hold.
+        request { "g.xmin" = -40, "g.xmax" = 20, "g.ymin" = -10, "g.ymax" = 50 }
+        expect { "g.xmin" = -40, "g.xmax" = 20, "g.ymin" = -10, "g.ymax" = 50 }
+        // A new ratio no longer reaches a range written: the current core
+        // counts it as given then, and the larger scale wins (ADR 0084).
+        request { "ar.expr" = "2" }
+        expect { "g.xmin" = -40, "g.xmax" = 20, "g.ymin" = -10, "g.ymax" = 50 }
+    }
+
+    case "identical scales: xmin follows from xmax and the y range given" {
+        doenet r#"<mathInput name="ar" prefill="2" />
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" xmax="30" ymin="-20" ymax="40" />"#;
+        expect { "g.xmin" = -90, "g.xmax" = 30, "g.ymin" = -20, "g.ymax" = 40 }
+        request { "g.xmin" = -80, "g.xmax" = 40, "g.ymin" = -10, "g.ymax" = 50 }
+        expect { "g.xmin" = -80, "g.xmax" = 40, "g.ymin" = -10, "g.ymax" = 50 }
+    }
+
     case "identical scales: every range given, the larger scale wins" {
         doenet r#"<mathInput name="ar" prefill="2" />
                   <graph name="g" identicalAxisScales aspectRatio="$ar" xmin="-50" xmax="30" ymin="-20" ymax="40" />"#;
-        // A request on a range that follows from two given ones is refused.
-        diagnostics["cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice"]
         expect { "g.xmin" = -50, "g.xmax" = 70, "g.ymin" = -20, "g.ymax" = 40 }
+        // A pan moves all four and keeps the scales.
+        request { "g.xmin" = -40, "g.xmax" = 80, "g.ymin" = -15, "g.ymax" = 45 }
+        expect { "g.xmin" = -40, "g.xmax" = 80, "g.ymin" = -15, "g.ymax" = 45 }
+        // The ranges panned to are given now: a new ratio's larger scale
+        // wins over them.
+        request { "ar.expr" = "1" }
+        expect { "g.xmin" = -40, "g.xmax" = 80, "g.ymin" = -15, "g.ymax" = 105 }
+        // A range asked short of what the other scale gives is that scale's.
+        request { "g.xmax" = 10 }
+        expect { "g.xmin" = -40, "g.xmax" = 20 }
     }
 
     case "identical scales: the ratio follows the scales, and a range is written as given" {
@@ -127,5 +159,41 @@ spec! {
         doenet r#"<graph name="g" /><graph name="h" fixAxes />
                   <graph name="k" fixed />"#;
         expect { "g.fixAxes" = 0, "h.fixAxes" = 1, "k.fixAxes" = 1 }
+    }
+
+    case "its size, alignment and display mode, as given or by default" {
+        doenet r#"<graph name="g" />
+                  <graph name="s" size="small" horizontalAlign="left" displayMode="inline" />"#;
+        expect {
+            "g.size" = "medium", "g.horizontalAlign" = "center", "g.displayMode" = "block",
+            "s.size" = "small", "s.horizontalAlign" = "left", "s.displayMode" = "inline",
+        }
+    }
+
+    case "a grid of two positive numbers is its two spacings (ADR 0100)" {
+        doenet r#"<graph name="g" grid="1 pi/2"/><graph name="h" grid="  2   3  "/>
+                  <graph name="k" grid="2/3 3/4"/><graph name="m" grid="MEDIUM"/>"#;
+        expect { "g.xGridSpacing" = 1, "g.yGridSpacing" = std::f64::consts::FRAC_PI_2, "g.grid" = "",
+                 "h.xGridSpacing" = 2, "h.yGridSpacing" = 3,
+                 "k.xGridSpacing" = 2.0 / 3.0, "k.yGridSpacing" = 0.75,
+                 "m.grid" = "medium", "m.xGridSpacing" = f64::NAN }
+    }
+
+    case "a grid it cannot read is none, with the current core's warning" {
+        doenet r#"<graph name="g" grid="1 -2"/>"#;
+        diagnostics["doenet-w0119"]
+        expect { "g.grid" = "none", "g.xGridSpacing" = f64::NAN }
+    }
+
+    case "a grid of references follows them, none while one is not positive" {
+        doenet r#"<mathInput name="gx"/><mathInput name="gy" prefill="1.5"/>
+                  <graph name="g" grid="$gx $gy"/><graph name="h" grid="2$gx 3$gy"/>"#;
+        expect { "g.grid" = "none", "g.xGridSpacing" = crate::program::MISSING }
+        request { "gx.value" = 3 }
+        expect { "g.grid" = "", "g.xGridSpacing" = 3, "g.yGridSpacing" = 1.5,
+                 "h.xGridSpacing" = 6, "h.yGridSpacing" = 4.5 }
+        request { "gx.value" = -1 }
+        expect { "g.grid" = "none", "g.xGridSpacing" = crate::program::MISSING,
+                 "g.yGridSpacing" = crate::program::MISSING }
     }
 }

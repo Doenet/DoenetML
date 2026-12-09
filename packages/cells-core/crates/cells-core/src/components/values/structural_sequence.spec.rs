@@ -56,6 +56,42 @@ spec! {
         expect { "s.numComponents" = 3 }
     }
 
+    case "letters whose excludes follow a text, as it changes (ADR 0074)" {
+        doenet r#"<sequence name="p" type="letters" length="10" exclude="$e  b f"/>
+                  <textInput name="e"><label>e</label></textInput>
+                  <sequence name="u" type="letters" from="C" to="F" exclude="$e"/>"#;
+        expect {
+            "p.numComponents" = 8, "p[2].value" = "c", "p[5].value" = "g", "p[8].value" = "j",
+            "u.numComponents" = 4,
+        }
+        request { "e.value" = "i" }
+        expect { "p.numComponents" = 7, "p[7].value" = "j" }
+        request { "e.value" = "d" }
+        expect {
+            "p.numComponents" = 7, "p[3].value" = "e", "p[7].value" = "j",
+            "u.numComponents" = 3, "u[2].value" = "E",
+        }
+    }
+
+    // ADR 0104 (amending ADR 0074 decision 5): letters to `zz` are
+    // interned when compiled, the count follows the value, and an entry
+    // past `zz` is missing.
+    case "letters whose parameters follow a value" {
+        doenet r#"<numberInput name="n" value="3"><label>n</label></numberInput>
+                  <textInput name="f" prefill="X"><label>f</label></textInput>
+                  <sequence name="p" type="letters" from="b" length="$n"/>
+                  <sequence name="q" type="letters" from="$f" length="$n"/>
+                  <sequence name="r" type="letters" from="zy" length="$n"/>"#;
+        expect {
+            "p.numComponents" = 3, "p[3].value" = "d", "q[1].value" = "X", "q[3].value" = "Z",
+            "r[2].value" = "zz", "r[3].value" = "＿",
+        }
+        request { "n.value" = 5 }
+        expect { "p.numComponents" = 5, "p[5].value" = "f" }
+        request { "f.value" = "g" }
+        expect { "q[1].value" = "g", "q[5].value" = "k" }
+    }
+
     case "math whose count follows a value is refused (ADR 0074)" {
         doenet r#"<mathInput name="e"><label>e</label></mathInput>
                   <sequence name="s" type="math" from="x" length="3" exclude="$e"/>"#;

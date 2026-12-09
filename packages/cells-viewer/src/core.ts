@@ -108,6 +108,12 @@ export type Diagnostic = {
     args?: Record<string, string>;
 };
 
+/** Where an error's box shows (DIAG-8, `error_boxes_json`). */
+export type ErrorBoxPlace = "instead" | "before" | "after";
+
+/** The error boxes at one component, by where each goes. */
+export type ErrorBoxesAt = Record<ErrorBoxPlace, Diagnostic[]>;
+
 export class CellStore {
     /** Check each request against the cells the core marks interactive
      * (ADR 0017) and throw on any other: on in development and in tests,
@@ -149,6 +155,10 @@ export class CellStore {
      * an `_error` component's DAST node names its entry. */
     diagnostics: Diagnostic[];
 
+    /** The box of every error no `_error` component shows (DIAG-8), by
+     * the component it goes instead of, before or after; read per build. */
+    errorBoxes: Map<number, ErrorBoxesAt> = new Map();
+
     constructor(
         core: Core,
         comps: ComponentTable,
@@ -159,6 +169,28 @@ export class CellStore {
         this.diagnostics = diagnostics;
         this._view = this._makeView();
         this._listeners = new Array(comps.nCells);
+        this._readErrorBoxes();
+    }
+
+    /** Read where the errors' boxes go, after a load or a rebuild. */
+    _readErrorBoxes() {
+        this.errorBoxes = new Map();
+        if (!this.diagnostics.some((d) => d.kind === "error")) return;
+        const boxes = JSON.parse(this.core.error_boxes_json()) as {
+            diagnostic: number;
+            at: number;
+            place: ErrorBoxPlace;
+        }[];
+        for (const b of boxes) {
+            const d = this.diagnostics[b.diagnostic];
+            if (!d) continue;
+            let at = this.errorBoxes.get(b.at);
+            if (!at) {
+                at = { instead: [], before: [], after: [] };
+                this.errorBoxes.set(b.at, at);
+            }
+            at[b.place].push(d);
+        }
     }
 
     _makeView() {
@@ -371,6 +403,7 @@ export class CellStore {
             this._listeners = new Array(this.comps.nCells);
             this._interactive = null;
             this._outputs = null;
+            this._readErrorBoxes();
             this.structureVersion++;
             for (const fn of this._structureListeners) fn();
         } else {

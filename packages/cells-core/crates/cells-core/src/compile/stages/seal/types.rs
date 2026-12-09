@@ -1192,16 +1192,33 @@ impl<'s, 'a> Types<'s, 'a> {
                 .n_public(component_type)
                 .unwrap_or(component_type.prop_defs().len())
         };
-        let n = members.iter().map(n_public).max().unwrap_or(0);
-        for pi in 0..n {
+        let ty_of = |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).row(me).component_type;
+        // Members of other types (a choice's cases joined, ADR 0076 §5)
+        // are read by prop name.
+        let n = if members.iter().all(|m| ty_of(m) == component_type) {
+            members.iter().map(n_public).max().unwrap_or(0)
+        } else {
+            component_type.prop_defs().len()
+        };
+        let ports: Vec<Vec<Option<usize>>> = (0..n)
+            .map(|pi| {
+                members
+                    .iter()
+                    .map(|m| {
+                        component_type
+                            .stand_in_prop(ty_of(m), pi)
+                            .filter(|&q| q < n_public(m))
+                    })
+                    .collect()
+            })
+            .collect();
+        for (pi, at) in ports.iter().enumerate() {
             let kinds: Vec<PortType> = members
                 .iter()
-                .map(|m| {
-                    if pi < n_public(m) {
-                        self.port(m.0, m.1, pi)
-                    } else {
-                        PortType::Num
-                    }
+                .zip(at)
+                .map(|(m, q)| match q {
+                    Some(q) => self.port(m.0, m.1, *q),
+                    None => PortType::Num,
                 })
                 .collect();
             let text = kinds.iter().filter(|&&k| k == PortType::Text).count();

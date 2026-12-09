@@ -368,9 +368,17 @@ impl ComponentType {
             Named(Typing::of(Object).stands_in(StandsIn::IsItsValue { prop, ty }))
         }
         // REF-5's pairs, each declared by the type converted from.
-        const MATH: &[Converts] = &[both(Number), one_way(Text), both(Point), both(Vector)];
+        // An angle is made from a math, a number or a text, its measure
+        // (D69 decision 3), and writes back to a math.
+        const MATH: &[Converts] = &[
+            both(Number),
+            one_way(Text),
+            both(Point),
+            both(Vector),
+            both(Angle),
+        ];
         const SHOWN: &[Converts] = &[one_way(Text)];
-        const PARSED: &[Converts] = &[one_way(Number), one_way(Math)];
+        const PARSED: &[Converts] = &[one_way(Number), one_way(Math), one_way(Angle)];
         const POINT: &[Converts] = &[both(Vector), both(Math)];
         const VECTOR: &[Converts] = &[both(Point), both(Math)];
         match self {
@@ -405,6 +413,9 @@ impl ComponentType {
             NumberInput | Slider => input("value", Number),
             BooleanInput => input("value", Boolean),
             TextInput => input("value", Text),
+            // A choice input is the text of its choice (ADR 0077, amended):
+            // the current core's `selectedValues`.
+            ChoiceInput => input("selectedValue", Text),
             MathInput | FractionInput | MatrixInput => input("value", Math),
             // An angle is its measure (D69 decision 3).
             Angle => input("radians", Math),
@@ -421,10 +432,14 @@ impl ComponentType {
             Derivative | ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => {
                 object_is(&[Function])
             }
-            // A line has its equation to show (D69), once it has an
-            // `equation` prop to show it from.
-            Line | Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
-            | Function | Answer | Award | UpdateValue | CallAction | TriggerSet | ChoiceInput
+            // A line has its equation to show (D69): made into a math it is
+            // its equation, and nothing further.
+            Line => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+                prop: "equation",
+                ty: Math,
+            })),
+            Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
+            | Function | Answer | Award | UpdateValue | CallAction | TriggerSet
             | Choice | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
             | ConstrainToGraph | ConstrainToInterior | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
@@ -464,7 +479,7 @@ impl ComponentType {
 
             // Typed from what is written in it.
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
-            | RepeatForSequence | FunctionIterates | Sequence | SelectFromSequence | Sort
+            | RepeatForSequence | RepeatForTypedSequence | FunctionIterates | Sequence | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
@@ -496,6 +511,8 @@ impl ComponentType {
             | InlineMath
             | DisplayMath
             | MathRow
+            | NumberedEquation
+            | NumberedDisplayMath
             | Aside
             | SideBySide
             | Stack
@@ -600,15 +617,18 @@ impl Conversion {
     /// which the number reads as the number the text writes (a
     /// `<textInput>`'s).
     pub fn is_built(self) -> bool {
+        use ComponentType as C;
         matches!(
             (self.from, self.to),
             (
-                AuthorType::Tag(ComponentType::Math | ComponentType::Text),
-                AuthorType::Tag(ComponentType::Number)
-            ) | (
-                AuthorType::Tag(ComponentType::Text),
-                AuthorType::Tag(ComponentType::Math)
-            )
+                AuthorType::Tag(C::Math | C::Text),
+                AuthorType::Tag(C::Number | C::Angle)
+            ) | (AuthorType::Tag(C::Text), AuthorType::Tag(C::Math))
+                // A value shown as a text (REF-5): an input's, an angle's.
+                | (
+                    AuthorType::Tag(C::Math | C::Number | C::Boolean),
+                    AuthorType::Tag(C::Text)
+                )
         )
     }
 
@@ -630,6 +650,13 @@ impl Conversion {
             // The text, which the number reads as the number it writes
             // (`SymKind::TextAsNumber`; REF-5, D69).
             (C::Text, C::Number | C::Math) => return x_type.default_prop(),
+            // A value shown as a text, as a `<text>` shows one written in it
+            // (REF-5; a boolean as the word): the value, which the text's
+            // content reads.
+            (C::Math | C::Number | C::Boolean, C::Text) => return x_type.default_prop(),
+            // An angle of that measure (D69 decision 3): the value, which
+            // the angle reads as its `radians`.
+            (C::Math | C::Number | C::Text, C::Angle) => return x_type.default_prop(),
             (C::Point, C::Vector | C::Math) => "coords",
             (C::Vector, C::Point | C::Math) => "displacement",
             // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),
@@ -684,7 +711,11 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
                 Some(StandsIn::IsItsValue { ty, .. }) => Some(ty),
                 _ => None,
             });
-            if value.is_some_and(|v| fit(have, AuthorType::Tag(v)) != Fit::Mismatch) {
+            // (An angle stands in as its measure too, but is no input: from
+            // anything but a value it is a mismatch, D69 decision 3.)
+            if to.response().is_some()
+                && value.is_some_and(|v| fit(have, AuthorType::Tag(v)) != Fit::Mismatch)
+            {
                 return ExtendAs::InputFromValue;
             }
             ExtendAs::NotA(mismatch_hint(from, to, referent))
@@ -708,6 +739,17 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
     if is_a(from, C::Boolean) && (is_a(to, C::Number) || is_a(to, C::Math)) {
         return Some(format!(
             "To count it as 1 or 0, write <number convertBoolean>${x}</number>"
+        ));
+    }
+    // A component made into what it shows, and nothing further (D69): the
+    // prop that says what is meant (`<text>$line.equation</text>`).
+    if let Some(StandsIn::Shows { prop, ty }) = from.typing().and_then(|t| t.stands_in) {
+        return Some(format!(
+            "It is made only into a <{}>, its {prop}: for its {prop} as a <{}>, write <{}>${x}.{prop}</{}>",
+            ty.tag(),
+            to.tag(),
+            to.tag(),
+            to.tag()
         ));
     }
     if kind == Some(TypeKind::Content) && is_a(to, C::Text) {

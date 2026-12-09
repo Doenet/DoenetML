@@ -26,6 +26,7 @@ component! {
         coeffvar2: by_planner,
         coeff0: by_planner,
         basedOnDirection: by_planner { rendered },
+        equation: by_planner { expr_of: equation },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
     }
@@ -64,8 +65,8 @@ const _: () = {
     use super::line;
     assert!(
         Props::AT.x1 == line::Props::AT.x1
-            && Props::AT.basedOnDirection == line::Props::AT.basedOnDirection
-            && Props::AT.stable == line::Props::AT.basedOnDirection + 1,
+            && Props::AT.equation == line::Props::AT.equation
+            && Props::AT.stable == line::Props::AT.equation + 1,
         "an equilibrium line's props must start as a line's"
     );
     assert!(

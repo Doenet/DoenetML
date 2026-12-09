@@ -621,6 +621,23 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         // The missing value has no entries; a NaN that is no handle is
         // one, as a number is (ADR 0063).
+        SymKind::LineEquation => {
+            let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
+            let (vx, vy) = (
+                name(4).unwrap_or_else(|| "x".into()),
+                name(5).unwrap_or_else(|| "y".into()),
+            );
+            out[0] = engine
+                .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
+                .to_value();
+        }
+        SymKind::NumberAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                engine.num(v(0)).to_value()
+            };
+        }
         SymKind::ListAtMost { max } => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.list_at_most(h, max as usize).to_value(),
@@ -690,6 +707,19 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Compare { opts } => {
             out[0] = match (handle(v(0)), handle(v(1))) {
                 (Some(a), Some(b)) => engine.compare(a, b, opts),
+                _ => 0.0,
+            }
+        }
+        SymKind::IsBlank => {
+            out[0] = match handle(v(0)) {
+                None => 1.0,
+                Some(h) if engine.is_wholly_blank(h) => 1.0,
+                Some(_) => 0.0,
+            }
+        }
+        SymKind::SetRelation { rel } => {
+            out[0] = match (handle(v(0)), handle(v(1))) {
+                (Some(a), Some(b)) if engine.set_relation(a, b, rel) => 1.0,
                 _ => 0.0,
             }
         }

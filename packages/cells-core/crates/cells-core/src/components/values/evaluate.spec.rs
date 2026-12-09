@@ -69,4 +69,29 @@ spec! {
                   <evaluate name="e" function="$f" input="y"/>"#;
         expect { "e.expr" = "y^2", "e.value" = f64::NAN }
     }
+
+    // ADR 0095.
+    case "a numeric function at a pole is an infinity" {
+        doenet r#"<function name="f1" symbolic="false">1/x</function>
+                  <function name="f2" symbolic="false">1/(-x)</function>
+                  <function name="f5" symbolic="false">1/(x(x-1))</function>
+                  <evaluate name="a" function="$f1" input="0" />
+                  <evaluate name="b" function="$f2" input="0" />
+                  <evaluate name="c" function="$f5" input="0" />
+                  <evaluate name="d" function="$f5" input="1" />"#;
+        expect {
+            "a.value" = f64::INFINITY, "b.value" = f64::NEG_INFINITY,
+            "c.value" = f64::NEG_INFINITY, "d.value" = f64::INFINITY,
+        }
+    }
+
+    // ADR 0104: a `<function simplify="none">`'s value, simplified or
+    // expanded by its `<evaluate>`, as the current core's (a math).
+    case "it simplifies or expands its value as written" {
+        doenet r#"<function name="f" simplify="none">(x+1)^2 + 0 x</function>
+                  <evaluate name="plain" function="$f" input="y" forceSymbolic/>
+                  <evaluate name="s" function="$f" input="y" forceSymbolic simplify/>
+                  <evaluate name="e" function="$f" input="y" forceSymbolic expand/>"#;
+        expect { "plain.expr" = "(y + 1)^2 + 0 y", "s.expr" = "(y + 1)^2", "e.expr" = "y^2 + 2 y + 1" }
+    }
 }

@@ -242,7 +242,12 @@ impl<'a> SourceReader<'a> {
                     };
                     t = bt;
                     cur = Some(be);
-                    ty = Some(self.outlined(bt).elems[be.index()].component_type);
+                    // A case's one component: the type every case's joins at.
+                    ty = if id.is_empty() {
+                        self.branches_type(&self.choice(cid).branches)
+                    } else {
+                        Some(self.outlined(bt).elems[be.index()].component_type)
+                    };
                 }
             }
         }
@@ -368,11 +373,11 @@ impl<'a> SourceReader<'a> {
         m: NodeId,
     ) -> Result<RefId> {
         match self.plan_ref_naming(ar, t, scope, m) {
-            // A reference that names nothing is missing, with a warning
-            // where it is written, and the element it is in still builds
-            // (VAL-5, NAME-1, D37; ADR 0046).
+            // A reference that names nothing is an error where it is
+            // written (D75), and missing: the element it is in still
+            // builds, the blank in its place (DIAG-5, VAL-5; ADR 0046).
             Err(e) if is_names_nothing(&e) => {
-                ar.warn(m, e.code(), &e.to_string());
+                ar.error_at(m, &e);
                 Ok(ar.push_ref(RefPlan {
                     hops: 0,
                     steps: vec![Step::Nothing],
@@ -381,6 +386,22 @@ impl<'a> SourceReader<'a> {
                     display: RefDisplay::Written,
                     node: m,
                 }))
+            }
+            Ok(r) => {
+                // A literal index below 1 can never name anything: an
+                // error where it is written (D75), and the reference
+                // reads the blank as it is.
+                let plan = &ar.refs[r.index()];
+                let below_one = |ip: &IndexPlan| ip.constant_value().is_some_and(|k| k < 1);
+                let bad = plan.entries.iter().any(|e| below_one(&e.index))
+                    || plan.steps.iter().any(|s| match s {
+                        Step::Iter(ip) | Step::Item(_, ip) => below_one(ip),
+                        _ => false,
+                    });
+                if bad {
+                    ar.error_at(m, &Error::BadIndex(self.dast.macro_written(m)));
+                }
+                Ok(r)
             }
             other => other,
         }
@@ -1293,6 +1314,17 @@ impl<'a> SourceReader<'a> {
         } else {
             prop
         };
+        // A `$ti` in a text answer's `<when>`: the answer's submitted text.
+        let (hops, steps, prop) = match self.settled.text_reads.get(&m) {
+            Some(&a) => {
+                let ty = self.outlined(t).elems[a.index()].component_type;
+                let sel = ty
+                    .resolve_prop("submitted")
+                    .ok_or_else(|| Error::Internal("an answer's submitted".into()))?;
+                (0, vec![Step::Elem(a)], Some(RefProp::of(ty, sel)))
+            }
+            None => (hops, steps, prop),
+        };
         let _p = crate::trace::tally("push");
         let plan = RefPlan {
             hops,
@@ -1703,15 +1735,40 @@ impl<'a> SourceReader<'a> {
         self.choice(cid)
             .branches
             .iter()
-            .find_map(|&b| match self.names().at_path(b, path) {
+            .find_map(|&b| match self.iface_hit(b, path) {
                 NameHit::One(x) => Some((b, x)),
                 _ => None,
             })
     }
+
+    /// What interface path `path` names in branch `b`: the empty path is
+    /// the branch's one component (an extend of a reactive choice whose
+    /// cases each hold one, ADR 0076 §5).
+    pub(in crate::compile) fn iface_hit(&self, b: TemplateId, path: &[NameId]) -> NameHit {
+        if path.is_empty() {
+            return self.one_elem(b).map_or(NameHit::None, NameHit::One);
+        }
+        self.names().at_path(b, path)
+    }
+
+    /// The one element template `t` holds at its top, when it holds
+    /// exactly one component and that is an element.
+    pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
+        let mut comps = self
+            .outlined(t)
+            .children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)));
+        match (comps.next(), comps.next()) {
+            (Some(Child::Elem(e)), None) => Some(*e),
+            _ => None,
+        }
+    }
 }
 
-/// Whether planning a reference failed because it names nothing, which is a
-/// warning and the missing value rather than an error (ADR 0046): a name no
+/// Whether planning a reference failed because it names nothing, which is an
+/// error at the reference that boxes nothing, and the missing value (D75,
+/// ADR 0046): a name no
 /// component has or several share, a property or an index the referent
 /// does not have.
 fn is_names_nothing(e: &Error) -> bool {
@@ -1754,6 +1811,33 @@ fn response_names(name: &str) -> Option<(bool, bool)> {
 }
 
 impl SourceReader<'_> {
+    /// Whether element `x` of template `t` records a list response: an
+    /// answer whose choice input selects several, by its own
+    /// `selectMultiple` or, the one its `<choice>`s are sugar for, the
+    /// answer's (ADR 0077, amended; ADR 0088).
+    fn records_list(&self, t: TemplateId, x: ElemId) -> bool {
+        let elems = &self.outlined(t).elems;
+        if elems[x.index()]
+            .component_type
+            .def()
+            .submit
+            .is_none_or(|s| s.lists.is_none())
+        {
+            return false;
+        }
+        self.elem_children(t, x).into_iter().any(|k| {
+            let row = &elems[k.index()];
+            let node = if row.node == NodeId::NONE {
+                elems[x.index()].node
+            } else {
+                row.node
+            };
+            row.component_type.plays(Role::ImplicitChoiceInput)
+                && node != NodeId::NONE
+                && self.attr_on(node, "selectMultiple")
+        })
+    }
+
     /// The response answer `e` of template `t` records, and its prop, for
     /// `$a.submittedResponses.mi` (`field`, the input's name, resolved as
     /// a reference from the answer is) or, with no field, its one response
@@ -1775,7 +1859,14 @@ impl SourceReader<'_> {
             .map_or(&[], Vec::as_slice);
         let prop_of = |x: ElemId| {
             let ty = self.outlined(t).elems[x.index()].component_type;
-            let name = if submitted { "submitted" } else { "response" };
+            // A list response, the whole list (D84 item 1, ADR 0077,
+            // amended).
+            let name = match (submitted, self.records_list(t, x)) {
+                (true, false) => "submitted",
+                (false, false) => "response",
+                (true, true) => "submittedIndices",
+                (false, true) => "responseIndices",
+            };
             ty.resolve_prop(name)
                 .map(|sel| (x, sel))
                 .ok_or_else(|| Error::Internal(format!("<{}> has no `{name}`", ty.tag())))

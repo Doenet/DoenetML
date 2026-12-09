@@ -170,19 +170,19 @@ const RESOLVE_FAILURES: &[Findings] = &[
         ],
     ),
     (
-        // A number or a math reads a text as what it writes; a text made
-        // from a number is not built yet.
-        "extend-number-as-text",
-        r#"<number name="n">3</number><text name="t" extend="$n"/>"#,
+        // A line is made into what it stands in as, its equation, and
+        // nothing further (D69): a text of it is refused.
+        "extend-line-as-text",
+        r#"<line name="l" through="(0,0) (1,1)"/><text name="t" extend="$l"/>"#,
         &[
-            "cannot extend a <number> (extend=\"$n\") as a <text>: a <number> is not a <text>, and this core cannot make one of it yet",
+            "cannot extend a <line> (extend=\"$l\") as a <text>: a <line> is not a <text>, and nothing it stands in as or converts to is one. It is made only into a <math>, its equation: for its equation as a <text>, write <text>$l.equation</text>",
         ],
     ),
     (
         "extend-text-as-point",
         r#"<text name="t">a</text><point name="p" extend="$t"/>"#,
         &[
-            "cannot extend a <text> (extend=\"$t\") as a <point>: a <text> is not a <point>, stands in as none, and converts to none",
+            "cannot extend a <text> (extend=\"$t\") as a <point>: a <text> is not a <point>, and nothing it stands in as or converts to is one",
         ],
     ),
     (

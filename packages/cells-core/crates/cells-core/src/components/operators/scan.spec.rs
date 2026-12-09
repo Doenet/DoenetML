@@ -70,7 +70,7 @@ spec! {
         expect { "d.numbers" = [1, 3, 6] }
     }
 
-    // Its entries are then expressions (ADR 0043; `tests/symbolic_operators.rs`).
+    // Its entries are then expressions (ADR 0043; below).
     case "a piece that is no number makes it symbolic" {
         doenet r#"<cumulativeSum name="c">x 1</cumulativeSum>"#;
         expect { "c.numComponents" = 2 }
@@ -87,5 +87,45 @@ spec! {
                   <median name="m">$ml</median>
                   <indexOf name="i" target="20">$ml</indexOf>"#;
         expect { "c.numbers" = [10, 30, 60], "m.value" = 20, "i.value" = 2 }
+    }
+
+    // ADR 0043, per element (ADR 0075): each entry the expression over its
+    // prefix, shown as written.
+    case "over math, each entry the expression over its prefix" {
+        doenet r#"<list name="ml">x y z</list>
+                  <cumulativeSum name="sum">$ml</cumulativeSum>
+                  <cumulativeProduct name="prod">$ml</cumulativeProduct>
+                  <cumulativeMin name="lo">$ml</cumulativeMin>
+                  <cumulativeMax name="hi">$ml</cumulativeMax>
+                  <differences name="diff">$ml</differences>"#;
+        expect {
+            "sum.number1" = "x", "sum.number2" = "x + y", "sum.number3" = "x + y + z",
+            "prod.number2" = "x y", "prod.number3" = "x y z",
+            "lo.number3" = "min(x, y, z)", "hi.number2" = "max(x, y)",
+            "diff.numComponents" = 2, "diff.number1" = "y - x", "diff.number2" = "z - y",
+        }
+    }
+
+    // ADR 0043, Consequences: a math list's entries are math cells, so the
+    // type pass types it symbolic; they hold numbers as it runs, so each
+    // entry is the number (ADR 0095), held as math. `forceSymbolic` and
+    // `forceNumeric` decide instead.
+    case "over a math list of numbers, the numbers; forced, as forced" {
+        doenet r#"<list name="nl">10 20 30</list>
+                  <cumulativeSum name="c">$nl</cumulativeSum>
+                  <cumulativeSum name="forced" forceSymbolic>1 2 3</cumulativeSum>
+                  <cumulativeSum name="numeric" forceNumeric>1 x 3</cumulativeSum>"#;
+        expect {
+            "c.number1" = "10", "c.number2" = "30", "c.number3" = "60", "forced.number2" = "1 + 2", "forced.number3" = "1 + 2 + 3",
+            "numeric.numbers" = [1.0, f64::NAN, f64::NAN],
+        }
+    }
+
+    case "an operand that becomes an expression makes its entries expressions" {
+        doenet r#"<mathInput name="mi" prefill="5"><label>m</label></mathInput>
+                  <cumulativeSum name="c">1 $mi 2</cumulativeSum>"#;
+        expect { "c.number1" = "1", "c.number2" = "6", "c.number3" = "8" }
+        request { "mi.expr" = "y" }
+        expect { "c.number2" = "1 + y", "c.number3" = "1 + y + 2" }
     }
 }

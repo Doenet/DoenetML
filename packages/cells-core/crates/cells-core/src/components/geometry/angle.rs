@@ -28,6 +28,9 @@ component! {
     tags: ["angle"],
     flags: [copyable],
     text: Math(radiansExpr, radians),
+    // An angle made from a value (D69 decision 3): planned as one with
+    // that measure written in it.
+    extend_value: Children,
     default_prop: radians,
     props {
         radians: by_planner { rendered, expr_of: radiansExpr },

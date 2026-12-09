@@ -71,7 +71,7 @@ fn ref_5_a_boolean_extends_only_a_boolean() {
         r#"<number name="n">3</number><boolean name="b" extend="$n"/>"#,
         r#"<text name="s">true</text><boolean name="b" extend="$s"/>"#,
     ] {
-        assert_eq!(load_error(src).0, "cells-extend-type-mismatch", "{src}");
+        assert_eq!(load_error(src).0, "doenet-e0065", "{src}");
     }
     let mut doc =
         load(r#"<booleanInput name="bi"/><boolean name="b" extend="$bi"/><p name="p">$b</p>"#)
@@ -187,10 +187,11 @@ fn int_2_equal_literal_maths_are_written_apart() {
     );
 }
 
-/// DIAG-5: an error does not stop the rest of the document. An attribute
-/// nothing reads on the root cannot box it, so it is a warning.
+/// DIAG-5, D76 item 5: an error does not stop the rest of the document. An
+/// attribute nothing reads is an error, and the tag, here the root, is
+/// made without it.
 #[test]
-fn diag_5_an_unread_attribute_on_the_document_is_a_warning() {
+fn diag_5_an_unread_attribute_on_the_document_is_an_error_and_ignored() {
     let doc = load(r#"<document foo="1"><p name="p">hi</p></document>"#).unwrap();
     assert_eq!(text(&doc, "p"), "hi");
     let d = doc
@@ -198,7 +199,7 @@ fn diag_5_an_unread_attribute_on_the_document_is_a_warning() {
         .iter()
         .find(|d| d.code == "cells-unsupported-attribute")
         .expect("a diagnostic for foo");
-    assert_eq!(d.kind, DiagnosticKind::Warning);
+    assert_eq!(d.kind, DiagnosticKind::Error);
 }
 
 /// DIAG-5, NAME-7 (D14): a cycle is an error on a component it runs
@@ -220,11 +221,12 @@ fn diag_5_a_cycle_boxes_its_component_and_the_rest_renders() {
     assert!(cycle.node.is_some(), "located where the author wrote it");
 }
 
-/// VAL-5, NAME-1 (D37): a reference that names nothing (an unknown name,
-/// an ambiguous one, a property the type does not have) is a warning, and
-/// the element it is in still builds, holding the missing value.
+/// VAL-5, D75: a reference that names nothing (an unknown name, an
+/// ambiguous one, a property the type does not have) is an error at the
+/// reference, and the element it is in still builds, holding the missing
+/// value (DIAG-5).
 #[test]
-fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
+fn val_5_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     let doc = load(
         r#"<section><number name="n">1</number></section><section><number name="n">2</number></section>
            <graph><point name="P" x="$typo" y="2"/></graph>
@@ -234,7 +236,8 @@ fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
     assert!(
         doc.diagnostics()
             .iter()
-            .all(|d| d.kind != DiagnosticKind::Error),
+            .filter(|d| d.code.starts_with("doenet-w010") || d.code == "cells-unknown-prop")
+            .all(|d| d.kind == DiagnosticKind::Error),
         "{:?}",
         doc.diagnostics()
     );
@@ -253,9 +256,10 @@ fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
     assert_eq!(v(&doc, "P", "y"), 2.0);
 }
 
-/// VAL-5, D40: missing is not NaN. A number or a boolean made from a
-/// missing value is missing; a math holds the blank; a comparison with one
-/// is false; NaN stays for a computation that has no value.
+/// VAL-5, D40: missing is not NaN. A number made from a missing value is
+/// missing; a math holds the blank; a comparison with one is false, and
+/// a boolean is never blank (D88 item 3); NaN stays for a computation that
+/// has no value.
 #[test]
 fn val_5_missing_propagates_and_is_not_nan() {
     use cells_core::program::is_missing;
@@ -272,7 +276,7 @@ fn val_5_missing_propagates_and_is_not_nan() {
     assert!(is_missing(v(&doc, "sum", "value")));
     let nan = v(&doc, "nan", "value");
     assert!(nan.is_nan() && !is_missing(nan));
-    assert!(is_missing(v(&doc, "and", "value")));
+    assert_eq!(v(&doc, "and", "value"), 0.0);
     assert_eq!(v(&doc, "eq", "value"), 0.0);
     assert_eq!(text(&doc, "math"), "x + ＿");
     assert_eq!(text(&doc, "texts"), "＿ NaN");
@@ -397,11 +401,12 @@ fn d47_a_boolean_is_not_a_number() {
     assert_eq!(text(&doc, "mb"), "＿ + 1");
     assert_eq!(v(&doc, "c", "value"), 1.0);
     assert_eq!(v(&doc, "c2", "value"), 2.0);
-    assert_eq!(warned(&doc, "cells-type-mix"), 3);
+    assert_eq!(warned(&doc, "doenet-w0203"), 3);
 }
 
 /// D47 decision 4, D68: a number, a math or a text is not true or false;
-/// read as one it is a type mix. A comparison decides a boolean.
+/// read as one it is a type mix, reported, and false (D88 item 3). A
+/// comparison decides a boolean.
 #[test]
 fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
     let doc = load(
@@ -414,9 +419,9 @@ fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
     )
     .unwrap();
     for name in ["bn", "lit", "bt", "b1", "arith", "and"] {
-        assert!(missing(&doc, name, "value"), "{name}");
+        assert_eq!(v(&doc, name, "value"), 0.0, "{name}");
     }
-    assert_eq!(warned(&doc, "cells-type-mix"), 6);
+    assert_eq!(warned(&doc, "doenet-w0203"), 6);
     assert_eq!(v(&doc, "cmp", "value"), 1.0);
     assert_eq!(v(&doc, "tcmp", "value"), 1.0);
     assert_eq!(v(&doc, "bb", "value"), 1.0);
@@ -468,7 +473,7 @@ fn ref_5_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(text(&doc, "nl"), "＿, ＿, 2");
     assert_eq!(text(&doc, "ml"), "＿, 2");
     assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
-    assert_eq!(warned(&doc, "cells-type-mix"), 6);
+    assert_eq!(warned(&doc, "doenet-w0203"), 6);
 }
 
 /// D81 item 1: a math is one value, so a comma outside brackets in what a
@@ -622,7 +627,7 @@ fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "x y z");
-    assert_eq!(warned(&doc, "cells-type-mix"), 2);
+    assert_eq!(warned(&doc, "doenet-w0203"), 2);
 }
 
 /// COLL-4: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
@@ -671,8 +676,8 @@ fn coll_4_a_sort_or_shuffle_takes_one_type() {
     assert_eq!(text(&doc, "bools"), "false, true");
 }
 
-/// D58: a text ordered against a number can never hold: missing, with a
-/// warning of its own. `=` compares texts as before.
+/// D58: a text ordered against a number can never hold: false (D88 item
+/// 3), with a warning of its own. `=` compares texts as before.
 #[test]
 fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
     let doc = load(
@@ -680,8 +685,8 @@ fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
            <boolean name="gt">$t > $n</boolean><boolean name="eq">$t = 10</boolean>"#,
     )
     .unwrap();
-    assert!(missing(&doc, "gt", "value"));
-    assert_eq!(warned(&doc, "cells-type-mix-order"), 1);
+    assert_eq!(v(&doc, "gt", "value"), 0.0);
+    assert_eq!(warned(&doc, "doenet-w0204"), 1);
     assert_eq!(v(&doc, "eq", "value"), 1.0);
 }
 
@@ -696,7 +701,7 @@ fn ref_5_an_input_is_not_made_from_a_value() {
         r#"<text name="t">a</text><textInput name="ti" extend="$t"/>"#,
     ] {
         let (code, message) = load_error(src);
-        assert_eq!(code, "cells-input-from-value", "{src}");
+        assert_eq!(code, "doenet-e0062", "{src}");
         assert!(
             message.contains("bindValueTo") && message.contains("prefill"),
             "{message}"
@@ -741,8 +746,17 @@ fn adr_0076_a_tag_over_an_extend_wants_its_type() {
         ),
     ] {
         let (code, message) = load_error(src);
-        assert_eq!(code, "cells-extend-type-mismatch", "{src}");
-        assert!(message.contains("stands in as none"), "{src}: {message}");
+        // A container made into another tag is its own code (ADR 0064 §3).
+        let want = if src.contains("<p ") {
+            "doenet-e0063"
+        } else {
+            "doenet-e0065"
+        };
+        assert_eq!(code, want, "{src}");
+        assert!(
+            message.contains("nothing it stands in as"),
+            "{src}: {message}"
+        );
         assert!(message.contains(hint), "{src}: {message}");
     }
 }
@@ -767,11 +781,11 @@ fn adr_0076_an_on_off_attribute_wants_a_boolean() {
     assert!(missing(&doc, "Pt", "hide"));
     assert_eq!(v(&doc, "Pb", "hide"), 1.0);
     assert_eq!(v(&doc, "Pbi", "hide"), 1.0);
-    assert_eq!(warned(&doc, "cells-type-mix"), 2);
+    assert_eq!(warned(&doc, "doenet-w0203"), 2);
     let messages: Vec<&str> = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code == "cells-type-mix")
+        .filter(|d| d.code == "doenet-w0203")
         .map(|d| d.message.as_str())
         .collect();
     assert!(
@@ -799,7 +813,7 @@ fn d47_a_boolean_is_no_operand_of_an_operator_over_numbers() {
     assert!(missing(&doc, "s1", "value"));
     assert!(missing(&doc, "s2", "value"));
     assert_eq!(v(&doc, "ok", "value"), 5.0);
-    assert_eq!(warned(&doc, "cells-type-mix"), 2);
+    assert_eq!(warned(&doc, "doenet-w0203"), 2);
 }
 
 /// D75, ADR 0076 §9: an index the DoenetML proves can never name an
@@ -885,9 +899,9 @@ fn adr_0064_a_math_written_as_a_tuple_is_a_math() {
     .unwrap();
     assert_eq!(text(&doc, "e"), "(1, 2)");
     assert_eq!(text(&doc, "e3"), "(1, 2, 3)");
-    let (code, message) = load_error(r#"<math name="m">(1,2)</math><text name="t" extend="$m"/>"#);
-    assert_eq!(code, "cells-extend-type-mismatch");
-    assert!(message.contains("cannot extend a <math>"), "{message}");
+    // A text of it is the math shown (REF-5), as of any math.
+    let doc = load(r#"<math name="m">(1,2)</math><text name="t" extend="$m"/>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "(1, 2)");
 }
 
 /// REF-5, ADR 0076 step 8 in part: a point, a vector and a math convert
@@ -978,4 +992,101 @@ fn a_reference_child_of_a_maths_value_shows_the_math() {
     }
     assert_eq!(text(&doc, "a"), "x + 1");
     assert_eq!(text(&doc, "c"), "(1, 2, 3)");
+}
+
+/// ADR 0064 §3, REF-5, D69: the conversion table. A text is made from a
+/// math, a number or a boolean, the value shown (a boolean as the word);
+/// an angle from a math, a number or a text, its measure, and from
+/// nothing else; a line is made into a math, its equation, and nothing
+/// further. The refusals carry the principles' codes: `e0065` for an
+/// unrelated pair, `e0062` for an input from a value, `e0063` for a
+/// container (§5).
+#[test]
+fn adr_0064_the_conversion_table() {
+    let doc = load(
+        r#"<number name="n">3.5</number><math name="m">x+1</math><boolean name="b">true</boolean>
+           <text name="tn" extend="$n"/><text name="tm" extend="$m"/><text name="tb" extend="$b"/>
+           <text name="t">pi/2</text>
+           <angle name="an" extend="$n"/><angle name="at" extend="$t"/>
+           <line name="l" through="(0,0) (1,1)"/><math name="eq" extend="$l"/>
+           <line name="l2" through="(0,1) (2,1)" variables="s t"/><math name="eq2" extend="$l2"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "tn"), "3.5");
+    assert_eq!(text(&doc, "tm"), "x + 1");
+    assert_eq!(text(&doc, "tb"), "true");
+    assert_eq!(v(&doc, "an", "radians"), 3.5);
+    assert!(close(v(&doc, "at", "radians"), std::f64::consts::FRAC_PI_2));
+    assert_eq!(text(&doc, "eq"), "0 = -x + y");
+    assert_eq!(text(&doc, "eq2"), "0 = 2 t - 2");
+    for (src, code) in [
+        (
+            r#"<point name="P">(1,2)</point><angle name="a" extend="$P"/>"#,
+            "doenet-e0065",
+        ),
+        (
+            r#"<line name="l" through="(0,0) (1,1)"/><number name="n" extend="$l"/>"#,
+            "doenet-e0065",
+        ),
+        (
+            r#"<number name="n">3</number><mathInput name="mi" extend="$n"/>"#,
+            "doenet-e0062",
+        ),
+        (
+            r#"<p name="p">hi</p><math name="m" extend="$p"/>"#,
+            "doenet-e0063",
+        ),
+    ] {
+        assert_eq!(load_error(src).0, code, "{src}");
+    }
+    // An operand of another type in content is a blank with `w0203`.
+    let doc = load(r#"<boolean name="b">true</boolean><math name="m">$b + 1</math>"#).unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"));
+}
+
+/// DIAG-8: every error shows as a box. A reference that names nothing is
+/// replaced by its box; a tag with an attribute in error is followed by
+/// one, as is a `<math>` that can't show it inside and the graph around
+/// an object; content not shown (a `<setup>`, a hidden text, a case not
+/// chosen) has it before its place; a box an `_error` stands for is not
+/// repeated.
+#[test]
+fn diag_8_every_error_shows_as_a_box() {
+    use cells_core::BoxPlace::{After, Before, Instead};
+    use cells_core::components::ComponentType as T;
+    let cases: &[(&str, cells_core::BoxPlace, T)] = &[
+        (r#"<p>a $zz b</p>"#, Instead, T::Number),
+        (r#"<p>a <math foo="1">x</math> b</p>"#, After, T::Math),
+        (r#"<p><math>$zz + 1</math></p>"#, After, T::Math),
+        (r#"<graph><point x="$zz"/></graph>"#, After, T::Graph),
+        (
+            r#"<setup><number foo="2">1</number></setup>"#,
+            Before,
+            T::Setup,
+        ),
+        (r#"<p>a <text hide><foo/></text> b</p>"#, Before, T::Text),
+        (
+            r#"<boolean name="c">false</boolean><conditionalContent><case condition="$c"><p><foo/></p></case></conditionalContent>"#,
+            Before,
+            T::Case,
+        ),
+    ];
+    for &(src, place, ty) in cases {
+        let doc = load(src).unwrap();
+        let boxes = doc.error_boxes();
+        assert_eq!(boxes.len(), 1, "{src}: {boxes:?}");
+        assert_eq!(boxes[0].place, place, "{src}");
+        assert_eq!(doc.component_type(boxes[0].at), ty, "{src}");
+        assert_eq!(
+            doc.diagnostics()[boxes[0].diagnostic].kind,
+            DiagnosticKind::Error
+        );
+    }
+    // An `_error` in place is its own box.
+    assert!(
+        load(r#"<p>a <foo/> b</p>"#)
+            .unwrap()
+            .error_boxes()
+            .is_empty()
+    );
 }

@@ -164,4 +164,36 @@ spec! {
         act("ts", "trigger")
         expect { "n.value" = 2 }
     }
+
+    // A new value of text and references is them joined in the tick (ADR
+    // 0053), as a label's text is; a literal is that text, and blank is
+    // the empty text.
+    case "a new value of text joins its text and references" {
+        doenet r#"<text name="hello"></text><text name="t">x</text>
+                  <updateValue name="uv" target="$hello" newValue="$hello hello" type="text"/>
+                  <updateValue name="bye" target="$t" newValue="bye" type="text"/>
+                  <updateValue name="blank" target="$t" newValue="" type="text"/>"#;
+        act("uv", "trigger")
+        act("uv", "trigger")
+        expect { "hello.value" = " hello hello" }
+        act("bye", "trigger")
+        expect { "t.value" = "bye" }
+        act("blank", "trigger")
+        expect { "t.value" = "" }
+    }
+
+    case "a click on a text presses what waits on it" {
+        doenet r#"<p><text name="t">here</text> <text name="u">there</text> <text name="v">other</text></p>
+                  <number name="n">0</number>
+                  <updateValue name="uv" target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t" />
+                  <updateValue name="uw" target="$n" newValue="$n+10" triggerWhen="false" triggerWhenObjectsClicked="$u" />"#;
+        act("t", "textClicked")
+        expect { "n.value" = 1 }
+        act("u", "textClicked")
+        expect { "n.value" = 1 }
+        act("v", "textClicked")
+        expect { "n.value" = 1 }
+        act("t", "textClicked")
+        expect { "n.value" = 2 }
+    }
 }

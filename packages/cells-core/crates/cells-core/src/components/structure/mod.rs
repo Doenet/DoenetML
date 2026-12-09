@@ -22,6 +22,9 @@ pub(crate) mod distributions;
 
 pub(crate) mod sample_multivariate_random_number;
 
+/// A `<repeatForSequence>` of letters or math (ADR 0074).
+pub(crate) mod repeat_for_typed_sequence;
+
 /// The spec of `repeat_for_sequence`, an inline module below, so its spec
 /// file sits beside this one.
 #[cfg(all(test, feature = "testing"))]
@@ -66,6 +69,12 @@ pub(crate) mod repeat_for_sequence {
             hide: display,
         }
         presentation { asList }
+        // `type="number"`, or one the attribute does not allow, is numbers,
+        // as the current core falls back; letters and math are a type of
+        // their own (`RepeatForTypedSequence`, ADR 0074).
+        attributes {
+            r#type: Text,
+        }
         // Its props are its table's; the hidden elements its `valueName`
         // and `indexName` make in its body are planned with it: the value
         // by `item` (ADR 0040), the index as every repeat's.

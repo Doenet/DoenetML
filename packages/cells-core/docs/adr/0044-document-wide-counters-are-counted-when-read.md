@@ -134,6 +134,69 @@ Two ways to keep one:
    bridge's figure, table and footnote contracts; the test adapter's
    `figureName`, `tableName`, `footnoteTag` and their kin. `<aside>`
    numbered among the divisions (`containers/aside.rs`).
-2. Open: the `equation` counter, with numbered display math.
+2. Done (2026-12-08), by an aggregate cell per equation, not by this
+   counter: see the amendment below.
 3. Done (2026-11-23): the list-item sequence for `<part>` and `<task>`,
    with the divisions' sequence passing through a `<div>` (ADR 0054).
+
+## Amendment: an equation's number is an aggregate cell, 2026-12-08
+
+A user decision for the `equation` counter, which decision 4 left
+waiting: a numbered equation's number is a cell, an aggregate as a
+section's `number` is, not counted when read. Unlike a figure's, an
+equation's number is read as a value: `$e.equationTag` is a text an
+author places and extends (`<text extend="$e.equationTag"/>`), and a
+`<ref>` to an equation shows it ("(1)"). A cell gives both a referent,
+and the count is the counted-value machinery a section's number already
+has (ADR 0028).
+
+1. **The collection.** `Collection::Equations`: the numbered equations
+   of the whole document up to and including the element, in document
+   order, through every container, repeat and choice. A type declares
+   `equationNumber: aggregate(Count, Equations)`: `<men>`
+   (`NumberedEquation`) and `<mrow>` (`MathRow`); not `number`, which is
+   a row's attribute, whether it is numbered. The build (`number_equations`,
+   `build/expand/aggregate.rs`) and the template graph
+   (`equation_numbers`, `compile/graph/aggregate.rs`) wire it as a
+   section's: 1 plus the equations before it, those behind a case
+   through a sum of their gates, those in a repeat (or a collect from
+   one) making the numbers after it counted values. Only an element's
+   own number is wired; a copy's is its original's (neither type is
+   copyable).
+2. **Which are numbered**, as the current core's: a `<men>` always; an
+   `<mrow>` by its own `number` attribute, else when the display it sits
+   in (its nearest ancestor that is no structure, `PlanCtx::
+   enclosing_type`) is an `<mdn>` (`NumberedDisplayMath`). A row's
+   `numbered` is a constant, so `number` must be a literal: a reference
+   or an expression (`number="mod($i,2)=1"`) is refused, since it would
+   decide what every equation after it counts. One that is not numbered
+   takes no number (NaN) and is not counted.
+3. **The tag.** `equationTag` is the number as text, a one-input
+   `JoinWith` of `equationNumber` (ADR 0058), the empty text for a row
+   that is not numbered.
+   A `<ref>` to an element with no `title` and an `equationTag` shows it
+   in parentheses (`JoinWith` of "(", the tag, ")"), one to an
+   iteration's equation (`$r[2].eq`) as well (`PlanCtx::ref_prop` follows
+   a path through a repeat's iteration to an element of it). One to an
+   iteration the repeat does not have shows "(＿)", the missing value
+   (ADR 0046), where the current core shows "???".
+4. **The wire.** The bridge draws a `<men>` with `renderMode`
+   "numbered" and its `equationTag`, and an `<mdn>` as an `<md>`; each
+   row of a display is prefixed `\tag{n}` when numbered and `\notag `
+   when not, as `MdMdnMrow.js` composes the display's LaTeX. The test
+   adapter reads `men` and `mdn` as the current core's, a display's text
+   with rows as `MdMdnMrow.js` makes it from that LaTeX.
+
+The size decision 1's considered option feared is real but bounded: an
+equation adds one constant, or one add over the gates before it, per
+equation; a document's equations are few.
+
+Tested by `numbered_equation.spec.rs`, `numbered_display_math.spec.rs`,
+`math_row.spec.rs` and `reference.spec.rs`. `mathdisplay.test.ts` 1 → 6
+("numbered equations", "math inside", "align equations", "align
+equations with a literal ampersand", "separate with spaces when
+concatenate children"); `ref.test.ts` stays 7/7. Left: "dynamic numbered
+equations" and "dynamic numbered aligned equations" read an iteration the
+repeat does not have, which shows the missing value (`＿`, "(＿)") where
+the current core shows "" and "???"; "... numbering swapped" gives a row a
+`number` that is an expression, refused above.

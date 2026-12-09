@@ -1,3 +1,7 @@
-sections on pages are numbered as if written beside each other: cells 22 · essential 3 · constant 19 · instrs 0 · components 6
+sections on pages are numbered as if written beside each other: cells 38 · essential 5 · constant 33 · instrs 0 · components 11
 the parts of a problem are numbered through a page: cells 29 · essential 4 · constant 25 · instrs 0 · components 6
-an answer on a page counts toward its problem: cells 41 · essential 6 · constant 16 · instrs 15 · components 6
+an answer on a page counts toward its problem: cells 44 · essential 6 · constant 16 · instrs 18 · components 6
+problems each on a page in a problems are its list items: cells 43 · essential 4 · constant 39 · instrs 0 · components 11
+problems beside a page continue its numbering: cells 51 · essential 5 · constant 46 · instrs 0 · components 11
+a page outside a list does not make its problems list items: cells 20 · essential 2 · constant 18 · instrs 0 · components 5
+a section is scored on the answers inside a page: cells 96 · essential 13 · constant 26 · instrs 46 · components 12

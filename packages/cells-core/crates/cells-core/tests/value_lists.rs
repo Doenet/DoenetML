@@ -1,7 +1,8 @@
-//! Value lists as static sequences (ADR 0041, step 2): what their entries
-//! show, how a nested list, an element child and math text contribute
-//! entries, and how a parent that reads one value reads a list
-//! (decision 5).
+//! Value lists as static sequences (ADR 0041, step 2), where the core's
+//! machinery is the point: a write through a math entry to its piece, a
+//! point list's rows, how `asList` joins the entries, a repeat over a
+//! list, and what a math with commas in a list suggests. What a list
+//! holds is in the typed lists' specs (`src/components/values/`).
 
 mod common;
 use cells_core::Document;
@@ -11,33 +12,6 @@ use common::*;
 
 fn text(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).unwrap())
-}
-
-#[test]
-fn a_math_list_shows_its_expressions() {
-    let doc = load(
-        r#"<math name="m">2z</math>
-           <number name="n">5</number>
-           <list name="a">a b</list>
-           <list name="l">x y+1 $m $n <math>q</math> $a</list>
-           <p name="p">$l</p>
-           <p name="e">$l[1] $l[5] $a[2]</p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "p"), "x, y + 1, 2 z, 5, q, a, b");
-    assert_eq!(text(&doc, "e"), "x q b");
-    assert_eq!(reference::check(&doc), None);
-}
-
-#[test]
-fn an_entry_of_a_math_list_is_math_inside_math() {
-    let doc = load(
-        r#"<list name="l">x y</list>
-           <math name="m">$l[1] + $l[2]</math>
-           <p name="p">$m</p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "p"), "x + y");
 }
 
 /// A piece is given state: a write through its entry lands on it, and a
@@ -61,85 +35,14 @@ fn a_write_through_a_math_entry_lands_on_its_piece() {
     assert_eq!(reference::check(&doc), None);
 }
 
-#[test]
-fn a_number_list_reads_math_and_element_children() {
-    let doc = load(
-        r#"<p name="p"><list type="number" name="l">-1 8/2 <number>5</number> 9 <math>1+1</math></list></p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "p"), "-1, 4, 5, 9, 2");
-}
-
-#[test]
-fn nested_lists_contribute_their_entries() {
-    let doc = load(
-        r#"<list type="text" name="a">b c</list>
-           <p name="p"><list type="text" name="l">a $a <text>d</text> <list type="text">e f</list></list></p>
-           <p name="n">$l.numComponents</p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "p"), "a, b, c, d, e, f");
-    assert_eq!(text(&doc, "n"), "6");
-}
-
 /// A math is one value (D81): a `<math>` written in a list with a comma
-/// outside brackets is `doenet-e0098`, suggesting the list itself; one in
-/// brackets (a tuple) is one entry, and so is a reference to a math.
+/// outside brackets is `doenet-e0098`, whose message suggests the list
+/// itself. That one in brackets is one entry is in `math_list.spec.rs`.
 #[test]
-fn a_math_in_a_list_is_one_entry() {
+fn a_math_with_commas_in_a_list_suggests_the_list() {
     let (code, message) = load_error(r#"<list type="number"><math>1,2,3</math></list>"#);
     assert_eq!(code, "doenet-e0098");
     assert!(message.contains("1, 2, 3"), "{message}");
-    let doc = load(
-        r#"<math name="m">(x, y)</math>
-           <p name="t"><list name="l"><math>(1,2)</math> $m</list></p>
-           <number name="n">$l.numComponents</number>"#,
-    )
-    .unwrap();
-    assert_eq!(v(&doc, "n", "value"), 2.0);
-    assert_eq!(text(&doc, "t"), "(1, 2), (x, y)");
-}
-
-/// A list of no entries is the missing value where one value is read.
-#[test]
-fn an_empty_list_is_the_missing_value() {
-    let doc = load(
-        r#"<list type="number" name="l"/>
-           <number name="n">$l</number>
-           <sum name="s">$l 2</sum>"#,
-    )
-    .unwrap();
-    assert!(v(&doc, "n", "value").is_nan());
-    assert_eq!(v(&doc, "s", "value"), 2.0);
-}
-
-/// A list operator's entries are as many as its operator makes of its
-/// children's, and are spliced where a list's are.
-#[test]
-fn a_list_operator_contributes_its_entries() {
-    let doc = load(
-        r#"<list type="number" name="nl">5 3 8 1</list>
-           <p name="count"><count><differences>30 75 87 147</differences></count></p>
-           <p name="undo"><differences><cumulativeSum>$nl</cumulativeSum></differences></p>
-           <p name="sorted"><list type="number"><sort>$nl</sort> 9</list></p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "count"), "3");
-    assert_eq!(text(&doc, "undo"), "3, 8, 1");
-    assert_eq!(text(&doc, "sorted"), "1, 3, 5, 8, 9");
-    assert_eq!(reference::check(&doc), None);
-}
-
-/// An element child of a list is an entry (ADR 0041), not content a value
-/// drops (COMP-1); `mergeMathLists` is gone (D81).
-#[test]
-fn a_list_reads_its_element_children() {
-    let doc =
-        load(r#"<p name="p"><list type="number"><number>3</number> <math>2 + 1</math></list></p>"#)
-            .unwrap();
-    assert_eq!(text(&doc, "p"), "3, 3");
-    let (code, _) = load_error(r#"<list mergeMathLists="true">a</list>"#);
-    assert_eq!(code, "cells-unsupported-attribute");
 }
 
 /// A point list's own points show as pairs, and each is a row of the
@@ -176,20 +79,17 @@ fn as_list_false_joins_the_entries() {
     assert_eq!(text(&doc, "q"), "136");
 }
 
-/// `$l[k][j]`: an entry inside the value an entry of a math list holds, a
-/// projection inside its handle (ADR 0041, decisions 2 and 3), as of a
-/// math; and the item of a repeat over the list alike
-/// (`repeatValueLists.test.ts`).
+/// The item of a repeat over a math list reads an entry inside the value
+/// it holds (ADR 0041, decisions 2 and 3; `repeatValueLists.test.ts`), as
+/// `$l[k][j]` does (`math_list.spec.rs`).
 #[test]
-fn an_entry_inside_an_entry_of_a_math_list_or_a_repeat_s_item() {
+fn a_repeat_over_a_math_list_reads_an_entry_inside_its_item() {
     let doc = load(
         r#"<list name="l">(1,2) 5 (3,4,7) x</list>
-           <p name="a">$l[1][1] $l[3][2] $l[2][1]</p>
            <p name="p"><repeat name="r" for="$l" valueName="v"><math>$v[1]</math></repeat></p>
            <p name="p2"><repeat name="r2" for="$l" valueName="v" indexName="i"><math>$v[1] + $i</math></repeat></p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "a"), "1 4 5");
     assert_eq!(text(&doc, "p"), "1, 5, 3, x");
     assert_eq!(text(&doc, "p2"), "1 + 1, 5 + 2, 3 + 3, x + 4");
     assert_eq!(reference::check(&doc), None);

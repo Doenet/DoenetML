@@ -178,7 +178,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                 Collection::ScoredItems
             ) | (
                 AggOp::Count,
-                Collection::SectionsThrough | Collection::Gathered
+                Collection::SectionsThrough | Collection::Gathered | Collection::Equations
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
@@ -365,6 +365,7 @@ pub(super) const fn definition(
             collapsible: false,
             derived_items: false,
             warns_when_dropped: false,
+            joins_elements: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -645,6 +646,12 @@ impl ComponentDef {
         self.flags.warns_when_dropped = true;
         self
     }
+    /// An element among its value children is built and joined
+    /// ([`super::Flags::joins_elements`]).
+    pub(super) const fn joins_elements(mut self) -> Self {
+        self.flags.joins_elements = true;
+        self
+    }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
@@ -820,12 +827,19 @@ pub(crate) const fn find(defs: &[PropDef], name: &str) -> Option<usize> {
 
 /// The position of the prop `name` in `defs`, for a type's named
 /// positions. A name not in the table fails to compile.
-/// A type's second public sequence over its own ports with no list of
-/// entries before it (`sequence: name`, ADR 0053): a list of no cells an
-/// entry, whose one named sequence (`names`, of one name) is one cell an
-/// entry, as many as the element's planner makes (a `<choiceInput>`'s
-/// `choiceOrder`). It has no rows and is no text of the element.
-pub(crate) const fn sequence_only(names: &'static [&'static str]) -> super::ListProp {
+/// A type's second public sequences over its own ports with no list of
+/// entries before them (`sequence: [name, ..]`, ADR 0053): a list of no
+/// cells an entry, whose named sequences (`names`) are one cell an entry
+/// each, as many as the element's planner makes (a `<choiceInput>`'s
+/// `choiceOrder`, `selectedIndices` and `selectedValues`), those in
+/// `quiet` read by no renderer and those in `written` written by an
+/// action (an answer's `submittedIndices`). It has no rows and is no
+/// text of the element.
+pub(crate) const fn sequence_only(
+    names: &'static [&'static str],
+    quiet: &'static [&'static str],
+    written: &'static [&'static str],
+) -> super::ListProp {
     super::ListProp {
         names: &[],
         item: names[0],
@@ -844,6 +858,8 @@ pub(crate) const fn sequence_only(names: &'static [&'static str]) -> super::List
         point_sequences: &[],
         groups: &[],
         live: None,
+        quiet,
+        written,
     }
 }
 
@@ -1218,7 +1234,7 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(default_prop: $default:ident,)?
-        $(sequence: $seqname:ident,)?
+        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])? $(written [$($seqwritten:ident),+ $(,)?])?,)?
         props {
             $($pname:ident : $kind:ident $(($($karg:tt)*))? $({ $($opt:ident $(: $oval:ident)?),* $(,)? })?),* $(,)?
             $(.. $anch:ident)?
@@ -1343,7 +1359,11 @@ macro_rules! component {
                 $(.counted($crate::components::define::component!(@counted $cokind [PROPS] $([$cowhen])?)))?
                 $(.submit($crate::components::define::component!(@submit $sbkind($($sbarg)+))))?
                 $(.default_prop(stringify!($default)))?
-                $(.list($crate::components::define::sequence_only(&[stringify!($seqname)])))?
+                $(.list($crate::components::define::sequence_only(
+                    &[$(stringify!($seqname)),+],
+                    &[$($(stringify!($seqquiet)),+)?],
+                    &[$($(stringify!($seqwritten)),+)?],
+                )))?
                 $(.combined_props(&[$((stringify!($cname), &[$(stringify!($cpart)),+])),*]))?
                 $(.list($crate::components::ListProp {
                     names: &[$(stringify!($lname)),+],
@@ -1368,6 +1388,8 @@ macro_rules! component {
                         $($($((stringify!($lcgroup), &[$(stringify!($lcgmember)),+]),)+)?)?
                     ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
+                    quiet: &[],
+                    written: &[],
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
@@ -1605,6 +1627,15 @@ macro_rules! component {
         $crate::components::Submit {
             response: $crate::components::define::at(PROPS, stringify!($response)),
             submitted: $crate::components::define::at(PROPS, stringify!($submitted)),
+            lists: None,
+        }
+    };
+    // With a list response: the named sequences it reads and writes.
+    (@submit Copies($response:ident, $submitted:ident, $rlist:ident, $slist:ident)) => {
+        $crate::components::Submit {
+            response: $crate::components::define::at(PROPS, stringify!($response)),
+            submitted: $crate::components::define::at(PROPS, stringify!($submitted)),
+            lists: Some((stringify!($rlist), stringify!($slist))),
         }
     };
     // The counter it takes a number from, and the prop saying whether.

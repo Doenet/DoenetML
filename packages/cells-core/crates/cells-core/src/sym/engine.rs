@@ -209,6 +209,48 @@ impl Engine {
         }
     }
 
+    /// A line's equation from its two points `[x1, y1, x2, y2]`, in the
+    /// variables `vx` and `vy` (D69): `0 = a vx + b vy + c`, `a = y1 - y2`,
+    /// `b = x2 - x1`, `c = x1 y2 - y1 x2`, a term of coefficient 0 left
+    /// out, as the current core writes it; the blank expression where the
+    /// points are not two finite and distinct ones.
+    pub fn line_equation(&mut self, p: [f64; 4], vx: &str, vy: &str) -> Handle {
+        let [x1, y1, x2, y2] = p;
+        if !p.iter().all(|v| v.is_finite()) || (x1 == x2 && y1 == y2) {
+            return self.blank();
+        }
+        let terms = [(y1 - y2, vx), (x2 - x1, vy), (x1 * y2 - y1 * x2, "")];
+        let mut rhs = String::new();
+        for (k, v) in terms {
+            if k == 0.0 {
+                continue;
+            }
+            let sign = if k < 0.0 {
+                "-"
+            } else if rhs.is_empty() {
+                ""
+            } else {
+                "+"
+            };
+            let size = k.abs();
+            let term = match (v.is_empty(), size == 1.0) {
+                (false, true) => v.to_string(),
+                (false, false) => format!("{size} {v}"),
+                (true, _) => format!("{size}"),
+            };
+            if rhs.is_empty() {
+                rhs = format!("{sign}{term}");
+            } else {
+                rhs = format!("{rhs} {sign} {term}");
+            }
+        }
+        if rhs.is_empty() {
+            rhs = "0".into();
+        }
+        self.parse(&format!("0 = {rhs}"))
+            .unwrap_or_else(|_| self.blank())
+    }
+
     /// Store the number `v`.
     pub fn num(&mut self, v: f64) -> Handle {
         self.push(number(v))
@@ -1146,6 +1188,22 @@ impl Engine {
             &self.exprs[a.index()],
             &self.exprs[b.index()],
             opts,
+            &self.eq,
+        )
+    }
+
+    /// Whether `h` is the blank expression itself, not one holding a blank
+    /// part (D88 item 8).
+    pub fn is_wholly_blank(&self, h: Handle) -> bool {
+        matches!(&self.exprs[h.index()], Expr::Blank)
+    }
+
+    /// Whether `a` stands in relation `rel` to `b` (D89).
+    pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel) -> bool {
+        super::compare::set_relation(
+            &self.exprs[a.index()],
+            &self.exprs[b.index()],
+            rel,
             &self.eq,
         )
     }

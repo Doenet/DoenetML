@@ -183,6 +183,27 @@ impl ListShape {
         (k >= 1 && k <= slots.len()).then(|| slots.start + k - 1)
     }
 
+    /// The slot of a named sequence's entry that [`Self::prop_name`] names
+    /// `name` (`submittedIndices2`, `nextControls2_1`) in an element with
+    /// `n_props` public props, if it has that entry.
+    pub fn sequence_slot_named(self, n_props: usize, name: &str) -> Option<usize> {
+        let index = |s: &str| s.parse::<usize>().ok().filter(|&k| k >= 1);
+        (0..self.n_sequences()).find_map(|i| {
+            let rest = name.strip_prefix(self.sequence_name(i)?)?;
+            let w = self.sequence_width(i);
+            let at = match (w, rest.split_once('_')) {
+                (1, None) => index(rest)? - 1,
+                (w, Some((k, j))) if w > 1 => {
+                    let j = index(j).filter(|&j| j <= w)?;
+                    (index(k)? - 1) * w + j - 1
+                }
+                _ => return None,
+            };
+            let slots = self.sequence_slots(n_props, i);
+            (at < slots.len()).then_some(slots.start + at)
+        })
+    }
+
     /// The name of prop `pi` of an element with `n_props` public props:
     /// the table's, a list cell (`throughX2`; a point entry of a list
     /// whose type names one cell an entry, `value2_1` and `value2_2`), or

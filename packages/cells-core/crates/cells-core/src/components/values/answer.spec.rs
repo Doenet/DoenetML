@@ -7,6 +7,9 @@
 
 use crate::spec;
 
+/// The missing value, as a list response holds past its length.
+const M: f64 = crate::program::MISSING;
+
 spec! {
     answer;
 
@@ -17,6 +20,27 @@ spec! {
         expect { "a.credit" = 0 }
         act("a", "submitAnswer")
         expect { "a.credit" = 1, "a.numSubmissions" = 1 }
+    }
+
+    // D88 item 2: an answer with nothing entered earns no credit, though
+    // its condition holds of a blank; a response partly entered is the
+    // author's logic's.
+    case "nothing entered earns no credit (D88)" {
+        doenet r#"<mathInput name="mi"/><mathInput name="mj"/>
+                  <answer name="a"><award><when>$mi != 1</when></award></answer>
+                  <answer name="b"><award><when>not ($mi = $mj)</when></award></answer>
+                  <answer name="t" type="text"><textInput name="ti"/><award><when>$ti != hello</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("t", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 0, "t.credit" = 0 }
+        request { "mi.expr" = "2" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1 }
+        request { "ti.value" = "bye" }
+        act("t", "submitAnswer")
+        expect { "t.credit" = 1 }
     }
 
     case "a bare answer makes the math input it reads" {
@@ -331,9 +355,28 @@ spec! {
         request { "resp.expr" = "{3,2,3,1,1}" }
         act("ansP", "submitAnswer")
         expect { "ansP.credit" = 1 }
+        // A lone value never matches a set, partly either (D89 item 1).
         request { "resp.expr" = "3" }
         act("ansP", "submitAnswer")
-        expect { "ansP.credit" = 1.0 / 3.0 }
+        expect { "ansP.credit" = 0 }
+    }
+
+    // D89: a set of one is no lone value, and under symbolicEquality each
+    // element counts as often as it is written.
+    case "a set answer compares as a set (D89)" {
+        doenet r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = {HT}</when></award></answer>
+                  <answer name="b"><mathInput name="mj"/><award><when>$mj = HT</when></award></answer>
+                  <answer name="c"><mathInput name="mk"/><award><when>$mk = {HT, TH}</when></award></answer>
+                  <answer name="d" symbolicEquality><mathInput name="ml"/><award><when>$ml = {HT, TH}</when></award></answer>"#;
+        request { "mi.expr" = "HT", "mj.expr" = "{HT}", "mk.expr" = "{TH, HT, TH}", "ml.expr" = "{TH, HT, TH}" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 0, "c.credit" = 1, "d.credit" = 0 }
+        request { "ml.expr" = "{TH, HT}" }
+        act("d", "submitAnswer")
+        expect { "d.credit" = 1 }
     }
 
     case "a label is the answer's, shown on the input it makes" {
@@ -381,6 +424,74 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 0.5 }
         request { "ci.selectedIndex" = 1 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
+
+    // ADR 0077, amended: with `selectMultiple`, full credit only when
+    // the choices chosen are those of credit 1, none wrong and none
+    // missed; with `matchPartial`, those right over those right, wrong
+    // and missed, as the current core grades.
+    case "a choice answer that selects several earns credit when all are right" {
+        doenet r#"<answer name="a" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></answer>"#;
+        expect { "a[1].selectMultiple" = 1, "a.credit" = 0,
+                 "a.submittedIndices" = [M, M, M] }
+        act("a[1]", "updateSelectedIndices", [1])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.submittedIndices" = [1.0, M, M] }
+        act("a[1]", "updateSelectedIndices", [2, 1])
+        // Changed since submitted: not just submitted.
+        expect { "a.responseIndices" = [2.0, 1.0, M], "a.submittedIndices" = [1.0, M, M],
+                 "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        // The list itself, in the order chosen (ADR 0077, amended).
+        expect { "a.credit" = 1, "a[1].selectedValue" = "dog",
+                 "a.submittedIndices" = [2.0, 1.0, M], "a.submitted" = 2, "a.justSubmitted" = 1 }
+        // The same places in another order is another response.
+        act("a[1]", "updateSelectedIndices", [1, 2])
+        expect { "a.justSubmitted" = 0, "a.credit" = 1 }
+        act("a[1]", "updateSelectedIndices", [1, 2, 3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.submittedIndices" = [1.0, 2.0, 3.0] }
+        act("a[1]", "updateSelectedIndices", [])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.submittedIndices" = [M, M, M], "a.responded" = 0 }
+    }
+
+    // A list response holds as many places as there are choices, with no
+    // bound of its own.
+    case "a choice answer that selects several of many choices" {
+        doenet r#"<answer name="a" selectMultiple><choice>c1</choice><choice>c2</choice><choice>c3</choice><choice>c4</choice><choice>c5</choice><choice>c6</choice><choice>c7</choice><choice>c8</choice><choice>c9</choice><choice>c10</choice><choice>c11</choice><choice>c12</choice><choice>c13</choice><choice>c14</choice><choice>c15</choice><choice credit="1">c16</choice><choice credit="1">c17</choice></answer>"#;
+        act("a[1]", "updateSelectedIndices", [17, 2, 16])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.numSubmissions" = 1 }
+        act("a[1]", "updateSelectedIndices", [17, 16])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.submitted" = 17 }
+    }
+
+    case "a choice answer that selects several, matched in part" {
+        doenet r#"<answer name="a" selectMultiple matchPartial><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></answer>"#;
+        act("a[1]", "updateSelectedIndices", [1])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        act("a[1]", "updateSelectedIndices", [1, 2, 3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 2.0 / 3.0 }
+        act("a[1]", "updateSelectedIndices", [3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+        act("a[1]", "updateSelectedIndices", [1, 2])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+    }
+
+    case "a choice input that selects several, matched in part, in an answer" {
+        doenet r#"<answer name="a"><choiceInput name="ci" selectMultiple matchPartial shuffleOrder><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice><choice>mouse</choice></choiceInput></answer>"#;
+        act("ci", "updateSelectedIndices", [1, 2, 3, 4])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5, "ci.numSelectedIndices" = 4 }
+        act("ci", "updateSelectedIndices", [])
         act("a", "submitAnswer")
         expect { "a.credit" = 0 }
     }
@@ -543,8 +654,8 @@ spec! {
         doenet r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
                   <number name="n">$a.response + 1</number>
                   <boolean name="b">$a.response > 3</boolean>"#;
-        expect { "n.value" = crate::program::MISSING, "b.value" = crate::program::MISSING }
-        diagnostics["cells-type-mix-order"]
+        expect { "n.value" = crate::program::MISSING, "b.value" = 0 }
+        diagnostics["doenet-w0204"]
     }
 
     case "refused: a type it does not have" {
@@ -618,5 +729,329 @@ spec! {
         doenet r#"<group name="g"><point/></group><mathInput name="mi"/>
                   <answer><award referencesAreResponses="$g[1]"><when>$mi = 1</when></award></answer>"#;
         diagnostics["cells-not-indexable", "cells-unsupported"]
+    }
+
+    // A hand-graded answer (ADR 0098) records what is submitted and earns
+    // nothing; a blank response, or white space, is no response.
+    case "a hand-graded answer types into an input and earns nothing" {
+        doenet r#"<answer handGraded name="m"/>
+                  <answer handGraded name="t" type="text"/>
+                  <answer handGraded name="x">x</answer>"#;
+        expect {
+            "m.handGraded" = 1, "t.handGraded" = 1, "x.handGraded" = 1,
+            "m.responded" = 0, "t.responded" = 0, "x.responded" = 0,
+        }
+        request { "m[1].expr" = "x+1" }
+        act("m", "submitAnswer")
+        request { "t[1].value" = "because" }
+        act("t", "submitAnswer")
+        request { "x[1].expr" = "x" }
+        act("x", "submitAnswer")
+        expect {
+            "m.creditAchieved" = 0, "t.creditAchieved" = 0, "x.creditAchieved" = 0,
+            "m.responded" = 1, "t.responded" = 1, "x.responded" = 1,
+            "m.numSubmissions" = 1, "t.numSubmissions" = 1, "x.numSubmissions" = 1,
+        }
+        request { "m[1].expr" = f64::NAN }
+        act("m", "submitAnswer")
+        request { "t[1].value" = "   " }
+        act("t", "submitAnswer")
+        expect { "m.responded" = 0, "t.responded" = 0 }
+    }
+
+    case "refused: a text answer with nothing to check" {
+        doenet r#"<answer name="a" type="text"/>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "refused: handGraded given by a reference" {
+        doenet r#"<boolean name="b"/><answer name="a" handGraded="$b"/>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "a text answer compares with a text child that extends" {
+        doenet r#"<text name="h">hello there</text>
+                  <answer name="a"><text extend="$h"/></answer>"#;
+        request { "a[1].value" = " hello  there " }
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 1 }
+        request { "a[1].value" = "hellothere" }
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 0 }
+    }
+
+    // `forAnswer` (ADR 0094): the inputs outside an answer that name it
+    // are its inputs, a response each, in document order; an answer with
+    // content compares its first `forAnswer` input.
+    case "inputs naming the answer by forAnswer are its responses" {
+        doenet r#"<mathInput name="mi1" forAnswer="$ans1"/><mathInput name="mi2" forAnswer="$ans1"/>
+                  <math name="a">x</math><math name="b">y</math>
+                  <answer name="ans1"><award><when>$mi1=$a and $mi2=$b</when></award></answer>
+                  <mathInput name="mi3" forAnswer="$nothing"/><mathInput name="mi4" forAnswer="$ans2"/>
+                  <mathInput name="mi5"/>
+                  <answer name="ans2"><award referencesAreResponses="$mi5"><when>$mi3=$a and $mi4=$b and $mi5=$a</when></award></answer>
+                  <mathInput name="mi6" forAnswer="$ans3"/>
+                  <answer name="ans3">x+1</answer>"#;
+        // An input naming no answer is ignored.
+        diagnostics["doenet-w0104"]
+        request { "mi1.expr" = "x", "mi2.expr" = "y" }
+        act("ans1", "submitAnswer")
+        expect { "ans1.credit" = 1 }
+        request { "mi6.expr" = "x+1" }
+        act("ans3", "submitAnswer")
+        expect { "ans3.credit" = 1 }
+    }
+
+    // D55: what a `<when>` reads is not part of the answer's type, so its
+    // inputs may be of several types where every award is a `<when>`; a
+    // text among them compares as a text (D68 decision 3), joined with
+    // `and` and `or` (values-and-attributes.md's example).
+    case "inputs of several types, each read by a when, grade" {
+        doenet r#"<answer name="a"><mathInput name="m"/><booleanInput name="b"/>
+                    <award><when>$m=1</when></award><award credit="0.5"><when>$b</when></award></answer>
+                  <answer name="c"><mathInput name="mi"/><textInput name="ti"/>
+                    <award><when>$mi = x and $ti = hi</when></award>
+                    <award credit="0.5"><when>$mi = x or $ti = hi</when></award></answer>"#;
+        request { "b.value" = 1 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        request { "m.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        request { "mi.expr" = "x", "ti.value" = "hi" }
+        expect { "c.credit" = 0 }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 1 }
+        request { "ti.value" = "ho" }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 0.5 }
+        request { "mi.expr" = "y" }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 0 }
+    }
+
+    // D84: a field is the path to the input from the answer; the singular
+    // names the one response of an answer that has one.
+    case "an answer's responses are a record reached by name" {
+        doenet r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+                    <award><when>$m1 = 1 and $m2 = 2</when></award></answer>
+                  <answer name="b"><mathInput name="mb"/><award>x</award></answer>
+                  <math name="r1">$a.submittedResponses.m1</math>
+                  <math name="r2">$a.currentResponses.m2</math>
+                  <math name="rb">$b.submittedResponse</math>
+                  <math name="rbf">$b.submittedResponses.mb</math>"#;
+        request { "m1.expr" = "1", "m2.expr" = "2" }
+        expect { "r2.expr" = "2", "r1.expr" = "" }
+        act("a", "submitAnswer")
+        expect { "r1.expr" = "1" }
+        request { "mb.expr" = "x" }
+        act("b", "submitAnswer")
+        expect { "rb.expr" = "x", "rbf.expr" = "x" }
+    }
+
+    case "refused: the singular response of an answer with several" {
+        doenet r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+                    <award><when>$m1 = 1 and $m2 = 2</when></award></answer>
+                  <math>$a.submittedResponse</math>"#;
+        diagnostics["doenet-e0102"]
+    }
+
+    case "refused: a field of the responses naming no input" {
+        doenet r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+                    <award><when>$m1 = 1 and $m2 = 2</when></award></answer>
+                  <math name="z">1</math><math>$a.submittedResponses.z</math>"#;
+        diagnostics["doenet-e0101"]
+    }
+
+    case "refused: an index after the responses" {
+        doenet r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+                    <award><when>$m1 = 1 and $m2 = 2</when></award></answer>
+                  <math>$a.submittedResponses[1]</math>"#;
+        diagnostics["cells-banned"]
+    }
+
+    // D84 item 8: every input written in an answer that makes responses is
+    // one of them, read by its awards or not.
+    case "every input written in the answer is a response" {
+        doenet r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+                    <award><when>$m1 = 1</when></award></answer>
+                  <math name="r2">$a.submittedResponses.m2</math>"#;
+        request { "m2.expr" = "7" }
+        act("a", "submitAnswer")
+        expect { "r2.expr" = "7" }
+    }
+
+    case "a field may pass through a named element outside the answer" {
+        doenet r#"<section name="s"><mathInput name="m" forAnswer="$a"/></section>
+                  <answer name="a"><award><when>$s.m = 1</when></award></answer>
+                  <math name="r">$a.currentResponses.s.m</math>"#;
+        request { "s.m.expr" = "1" }
+        expect { "r.expr" = "1" }
+    }
+
+    // D84 item 8: a `<when>` reads each one's submitted copy, an input in
+    // a repeat one per iteration, and a field reaches it by its path from
+    // the answer, an index included. Credit follows the submitted copies,
+    // not what is typed.
+    case "inputs inside composites in an answer are its responses" {
+        doenet r#"<answer name="g"><group name="grp"><mathInput name="gi"/></group>
+                    <award><when>$grp.gi = 1</when></award></answer>
+                  <math name="gr">$g.submittedResponses.grp.gi</math>
+                  <answer name="p"><p>Type: <mathInput name="pi"/></p><award>x</award></answer>
+                  <answer name="a"><repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat>
+                    <award><when>$r[1].mi = 1 and $r[2].mi = 2</when></award></answer>
+                  <math name="s2">$a.submittedResponses.r[2].mi</math>
+                  <math name="c1">$a.currentResponses.r[1].mi</math>"#;
+        request { "gi.expr" = "1" }
+        act("g", "submitAnswer")
+        expect { "g.credit" = 1, "gr.expr" = "1" }
+        request { "pi.expr" = "x" }
+        act("p", "submitAnswer")
+        expect { "p.credit" = 1 }
+        request { "r[1].mi.expr" = "1", "r[2].mi.expr" = "2" }
+        expect { "a.credit" = 0, "c1.expr" = "1", "s2.expr" = "" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "s2.expr" = "2" }
+        request { "r[2].mi.expr" = "3" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
+
+    // ADR 0095: `numbers`, `numbersPreserveOrder` and `normalizeOrder`.
+    case "simplifyOnCompare simplifies each side to its level" {
+        doenet r#"<mathInput name="resp"/>
+                  <math name="m">1x^2+2-0x^2+3+x^2+3x^2+7+4</math>
+                  <answer name="a"><award symbolicEquality simplifyOnCompare="numbersPreserveOrder"><when>$resp=$m</when></award></answer>
+                  <answer name="f"><award symbolicEquality simplifyOnCompare><when>$resp=$m</when></award></answer>"#;
+        request { "resp.expr" = "x^2+5+x^2+3x^2+11" }
+        act("a", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "a.credit" = 1, "f.credit" = 1 }
+        // Reordered: the same by a full simplify, not by numbers in place.
+        request { "resp.expr" = "x^2+x^2+3x^2+16" }
+        act("a", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "a.credit" = 0, "f.credit" = 1 }
+    }
+
+    case "refused: a simplifyOnCompare the current core does not name" {
+        doenet r#"<mathInput name="mi"/><answer><award symbolicEquality simplifyOnCompare="lots"><when>$mi = x</when></award></answer>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // ADR 0098: a literal `splitSymbols="false"` keeps what a student types
+    // whole, and the math the answer compares it with.
+    case "splitSymbols false reads its content and its input with symbols whole" {
+        doenet r#"<answer name="whole" splitSymbols="false">xyz</answer>
+                  <answer name="split">xyz</answer>"#;
+        request { "split[1].expr" = "xyz" }
+        act("split", "submitAnswer")
+        expect { "split.creditAchieved" = 1 }
+        request { "split[1].expr" = "x y z" }
+        act("split", "submitAnswer")
+        expect { "split.creditAchieved" = 1 }
+        request { "whole[1].expr" = "x y z" }
+        act("whole", "submitAnswer")
+        expect { "whole.creditAchieved" = 0 }
+    }
+
+    case "refused: splitSymbols written with a reference" {
+        doenet r#"<booleanInput name="b"/><answer name="a" splitSymbols="$b">xyz</answer>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // ADR 0098: where an answer has no response else, every value its whens
+    // read is one, and credit follows the submitted copies.
+    case "the values a when reads are responses where nothing else is" {
+        doenet r#"<graph><point name="P">(-3.9,4.5)</point></graph>
+                  <answer name="ans"><award><when>$P.x > 0 and $P.y > 0</when></award></answer>"#;
+        expect { "ans.creditAchieved" = 0 }
+        request { "P.coords" = (5.9, 3.5) }
+        // Not yet submitted: the credit is what was submitted.
+        expect { "ans.creditAchieved" = 0, "ans.justSubmitted" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1, "ans.justSubmitted" = 1 }
+        request { "P.coords" = (-1, 3.5) }
+        expect { "ans.creditAchieved" = 1, "ans.justSubmitted" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 0 }
+    }
+
+    case "points named as responses are recorded as tuples" {
+        doenet r#"<point name="goal1">(-4.1, 7.4)</point>
+                  <point name="goal2">(6.8, 9.1)</point>
+                  <graph>
+                    <point name="A" x="4.9" y="-1.1"/>
+                    <point name="B" x="-2.3" y="-3.4"/>
+                  </graph>
+                  <answer name="ans">
+                    <award matchPartial unorderedCompare referencesAreResponses="$A $B">
+                      <when>($A, $B) = ($goal1, $goal2)</when>
+                    </award>
+                  </answer>"#;
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 0 }
+        request { "A.coords" = (-4.1, 7.4) }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 0.5 }
+        request { "B.coords" = (6.8, 9.1) }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
+        // Order does not matter.
+        request { "A.coords" = (6.8, 9.1) }
+        request { "B.coords" = (-4.1, 7.4) }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
+    }
+
+    case "considerAsResponses records a point, and the when reads live values" {
+        doenet r#"<point name="goal">(-4.1, 7.4)</point>
+                  <number name="d2">($A.x - $goal.x)^2 + ($A.y - $goal.y)^2</number>
+                  <graph><point name="A">(4.9, -1.1)</point></graph>
+                  <answer name="ans">
+                    <award><when>$d2 < 4</when></award>
+                    <considerAsResponses>$A</considerAsResponses>
+                  </answer>"#;
+        request { "A.coords" = (-4, 7) }
+        expect { "ans.justSubmitted" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1, "ans.justSubmitted" = 1 }
+        // Moving the point it records makes it no longer just submitted.
+        request { "A.coords" = (4, 7) }
+        expect { "ans.justSubmitted" = 0 }
+    }
+
+    case "considerAsResponses names inputs" {
+        doenet r#"<mathInput name="P"/><mathInput name="Q"/>
+                  <answer name="a">
+                    <considerAsResponses>$P $Q</considerAsResponses>
+                    <award><when>$Q > $P</when></award>
+                  </answer>"#;
+        request { "P.expr" = "2", "Q.expr" = "3" }
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 1 }
+    }
+
+    case "a value considered a response beside an input" {
+        doenet r#"<number name="n">3</number><mathInput name="mi"/>
+                  <answer name="a"><considerAsResponses>$n</considerAsResponses>
+                    <award><when>$mi = $n</when></award></answer>"#;
+        request { "mi.expr" = "3" }
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 1 }
+    }
+
+    case "refused: considerAsResponses naming an entry" {
+        doenet r#"<number name="n">3</number><list type="number" name="l">5 6</list>
+                  <answer><considerAsResponses>$n $l[2]</considerAsResponses>
+                    <award><when>$n = 3</when></award></answer>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "refused: considerAsResponses naming a text" {
+        doenet r#"<number name="n">3</number><text name="t">hi</text>
+                  <answer><considerAsResponses>$t</considerAsResponses>
+                    <award><when>$n = 3</when></award></answer>"#;
+        diagnostics["cells-unsupported"]
     }
 }

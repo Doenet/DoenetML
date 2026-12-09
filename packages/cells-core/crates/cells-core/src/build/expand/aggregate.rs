@@ -27,6 +27,11 @@
 //! `<part>`, a `<problems>`'s problem) is numbered among its parent's
 //! sectioning children instead, through the structure only (ADR 0054).
 //!
+//! **Equations** (ADR 0044, amended): a numbered equation's `number` (a
+//! `<men>`'s, a numbered `<mrow>`'s) is 1 plus the gates of the numbered
+//! equations before it in the whole document, through every container,
+//! repeat and choice. One that is not numbered takes no number (NaN).
+//!
 //! **Gathered**: a collect's children are copies of the components of its
 //! type under what it gathers from, and its count is how many.
 //!
@@ -81,7 +86,7 @@ impl<'c> Builder<'c> {
                 if self.aggregates(c) {
                     self.set_credit(c);
                 } else {
-                    self.set_constant_credit(c, 0.0);
+                    self.set_untracked_credit(c);
                 }
             }
         }
@@ -97,6 +102,8 @@ impl<'c> Builder<'c> {
         self.check_work_credit_sources();
         let mut seq = self.fresh_seq(root);
         self.number_sections(root, None, &mut seq);
+        let mut equations = Counter::default();
+        self.number_equations(root, None, &mut equations);
         self.grid_sources();
     }
 
@@ -224,15 +231,25 @@ impl<'c> Builder<'c> {
         self.fill_aggregate(s, AggOp::ProgressCredit, progress);
     }
 
-    /// Set a credit that cannot change, and its percentage (and progress
-    /// credit, when its type has one), as constants.
-    fn set_constant_credit(&mut self, c: CompIdx, credit: f64) {
+    /// A section that does not aggregate its scores: its credit 0, and its
+    /// progress the mean progress of what it holds, which a `<cascade>`
+    /// reads of it as a step (D86, amended by #2808: a cascade tracks its
+    /// steps' progress and does not make them aggregate).
+    fn set_untracked_credit(&mut self, c: CompIdx) {
         let (s, p) = self.credit_slots(c);
-        self.fill_aggregate(s, AggOp::Credit, BuiltSource::Const(credit));
-        self.fill_aggregate(p, AggOp::PercentCredit, BuiltSource::Const(100.0 * credit));
-        if let Some(s) = self.progress_slot(c) {
-            self.fill_aggregate(s, AggOp::ProgressCredit, BuiltSource::Const(credit));
-        }
+        self.fill_aggregate(s, AggOp::Credit, BuiltSource::Const(0.0));
+        self.fill_aggregate(p, AggOp::PercentCredit, BuiltSource::Const(0.0));
+        let Some(ps) = self.progress_slot(c) else {
+            return;
+        };
+        let mut items = Vec::new();
+        self.scored_items(c, None, c, &mut items);
+        let pairs = items.iter().map(|i| (i.weight, i.progress)).collect();
+        let progress = match self.mean_credit(c, pairs) {
+            Some(mean) => BuiltSource::Alias(mean),
+            None => self.counted(ps, 1.0),
+        };
+        self.fill_aggregate(ps, AggOp::ProgressCredit, progress);
     }
 
     /// Whether `section` aggregates the credit of what it holds: its flag
@@ -909,6 +926,66 @@ impl<'c> Builder<'c> {
         counter.numbered.push(s);
         self.fill_aggregate(s, AggOp::Count, number);
         self.advance(counter, gate, scope);
+    }
+
+    /// Number the equations inside `c`, in document order, through every
+    /// container, repeat and choice (ADR 0044, amended), each behind the
+    /// cases around it. A copy's number is its original's: only an
+    /// element's own is wired.
+    fn number_equations(&mut self, c: CompIdx, gate: Option<SlotId>, counter: &mut Counter) {
+        for k in self.component_children(c) {
+            let ty = self.components.component_type[k.index()];
+            match ty.structure_kind() {
+                Some(StructureKind::Gate { .. }) => {
+                    let g = self.gate_through(gate, k);
+                    self.number_equations(k, g, counter);
+                }
+                Some(StructureKind::Repeat { .. }) => {
+                    self.equations_through_repeat(k, gate, counter)
+                }
+                Some(StructureKind::Transparent { .. }) if self.follows_counts.contains(&k) => {
+                    self.equations_through_repeat(k, gate, counter)
+                }
+                _ => {
+                    let number = ty.aggregate_prop(AggOp::Count, Collection::Equations);
+                    if let Some(number) =
+                        number.filter(|_| !self.comp_instance[k.index()].is_none())
+                    {
+                        let s = self.slot(k, number);
+                        let scope = self.components.scope[k.index()];
+                        if self.equation_numbered(k) {
+                            self.take_number(counter, s, gate, scope);
+                        } else {
+                            // Not numbered: no number, and not counted.
+                            self.fill_aggregate(s, AggOp::Count, BuiltSource::Const(f64::NAN));
+                        }
+                    }
+                    self.number_equations(k, gate, counter);
+                }
+            }
+        }
+    }
+
+    /// Number the equations inside repeat (or collect from repeats) `r`,
+    /// as [`Self::number_through_repeat`] numbers sections.
+    fn equations_through_repeat(
+        &mut self,
+        r: CompIdx,
+        gate: Option<SlotId>,
+        counter: &mut Counter,
+    ) {
+        let mark = Mark::of(counter);
+        self.number_equations(r, gate, counter);
+        self.settle(counter, mark);
+    }
+
+    /// Whether equation `k` is numbered: a `<men>` always, an `<mrow>` by
+    /// its constant `numbered`.
+    fn equation_numbered(&self, k: CompIdx) -> bool {
+        let ty = self.components.component_type[k.index()];
+        ty.prop_index("numbered").is_none_or(
+            |p| matches!(self.sources[self.slot(k, p).index()], BuiltSource::Const(v) if v != 0.0),
+        )
     }
 
     /// Count one more item in `counter`, behind `gate`.

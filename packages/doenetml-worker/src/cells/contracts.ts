@@ -445,7 +445,13 @@ export function labelValue(table: CellsTable, c: number): string {
             if (hiddenByHide(table, k)) return "";
             const type = table.componentType(k);
             if (type === "label") return labelValue(table, k);
-            if (type === "m" || type === "me" || type === "md") {
+            if (
+                type === "m" ||
+                type === "me" ||
+                type === "md" ||
+                type === "men" ||
+                type === "mdn"
+            ) {
                 return `\\(${mdLatex(r, k)}\\)`;
             }
             if (type === "math") return `\\(${r.mathLatex(k)}\\)`;
@@ -538,10 +544,28 @@ export function inputShortDescription(table: CellsTable, c: number): string {
  * one per choice, each the position among its choices of the one shown
  * there; the choices in order when it has none. */
 function choiceOrder(r: Reads, c: number, n: number): number[] {
+    // Its named sequences, `choiceOrder`, `selectedIndices` and
+    // `selectedValues`, one cell a choice each (ADR 0077, amended).
     const cells = r.table.listCells(c);
-    return cells.length === n
-        ? cells.map((cell) => r.cell(cell))
+    return n > 0 && cells.length === 3 * n
+        ? cells.slice(0, n).map((cell) => r.cell(cell))
         : Array.from({ length: n }, (_, i) => i + 1);
+}
+
+/** The places chosen of a choice input, as shown and in the order chosen:
+ * with `selectMultiple`, the first `numSelectedIndices` of its
+ * `selectedIndices` sequence (ADR 0077, amended); else its one
+ * `selectedIndex`, when it names a choice. */
+function selectedPlaces(r: Reads, c: number, n: number): number[] {
+    if (r.num(c, "selectMultiple") === 1) {
+        const cells = r.table.listCells(c);
+        if (cells.length !== 3 * n) return [];
+        const count = r.num(c, "numSelectedIndices");
+        const live = Number.isInteger(count) ? Math.min(count, n) : 0;
+        return cells.slice(n, n + live).map((cell) => r.cell(cell));
+    }
+    const selected = r.num(c, "selectedIndex");
+    return Number.isInteger(selected) && selected >= 1 ? [selected] : [];
 }
 
 /** LaTeX of what a cell of a math list's entry holds: its expression (the
@@ -758,13 +782,22 @@ export function childrenLatex(r: Reads, c: number, separator = " "): string {
         .join(separator);
 }
 
-/** The LaTeX of an `<md>`: each row's, after `\\notag `, joined by `\\\\`,
- * as the current core composes the rows of an unnumbered display. One
- * with no `<mrow>` (an `<me>`) is its children's, as an `<m>`'s. */
+/** The LaTeX of an `<md>` or an `<mdn>`: each row's, after `\\tag{n}`
+ * when it is numbered (its `equationTag`, ADR 0044, amended) and
+ * `\\notag ` when not, joined by `\\\\`, as the current core composes
+ * the rows of a display. One with no `<mrow>` (an `<me>`, a `<men>`) is
+ * its children's, as an `<m>`'s. */
 export function mdLatex(r: Reads, c: number): string {
     const rows = childrenOfType(r.table, c, "mrow");
     if (rows.length === 0) return childrenLatex(r, c);
-    return rows.map((row) => `\\notag ${childrenLatex(r, row)}`).join("\\\\");
+    return rows
+        .map(
+            (row) =>
+                (r.num(row, "numbered") === 1
+                    ? `\\tag{${r.text(row, "equationTag")}}`
+                    : "\\notag ") + childrenLatex(r, row),
+        )
+        .join("\\\\");
 }
 
 /** The child components of `c` with this type, in order. */
@@ -1117,8 +1150,11 @@ export const CONTRACTS: Record<string, Contract> = {
     document: {},
     p: {},
     title: {},
+    // An element inside a text is a component of it, read by its value
+    // alone (ADR 0053): the text draws no children.
     text: {
         props: (r, c) => ({ value: r.text(c, "value") }),
+        noChildren: true,
     },
     number: {
         props: (r, c) => ({ text: r.numberText(c) }),
@@ -1146,6 +1182,20 @@ export const CONTRACTS: Record<string, Contract> = {
                 renderMode: rows.length > 1 ? "align" : "display",
             };
         },
+        noChildren: true,
+    },
+    // A numbered equation (ADR 0044, amended): `<men>` is drawn numbered
+    // by its tag; `<mdn>` as an `<md>`, its rows tagged.
+    men: {
+        props: (r, c) => ({
+            latex: childrenLatex(r, c),
+            renderMode: "numbered",
+            equationTag: r.text(c, "equationTag"),
+        }),
+        noChildren: true,
+    },
+    mdn: {
+        props: (r, c) => ({ latex: mdLatex(r, c), renderMode: "align" }),
         noChildren: true,
     },
     clampNumber: MATH_VALUE,
@@ -1285,14 +1335,10 @@ export const CONTRACTS: Record<string, Contract> = {
                         "component" in child &&
                         r.table.componentType(child.component) === "choice",
                 ).length;
-            const selected = r.num(c, "selectedIndex");
             return {
                 ...inputPresentation(r, c),
-                selectedIndices:
-                    Number.isInteger(selected) && selected >= 1
-                        ? [selected]
-                        : [],
-                selectMultiple: false,
+                selectedIndices: selectedPlaces(r, c, n),
+                selectMultiple: r.num(c, "selectMultiple") === 1,
                 inline: flag(r.table, c, "inline"),
                 // Its `choiceOrder`, the cells after its table's (ADR
                 // 0053): the choices' positions as shown, drawn at load
@@ -2235,6 +2281,8 @@ export const BLOCKS = new Set([
     "aside",
     "hint",
     "md",
+    "men",
+    "mdn",
     "div",
     "pre",
     "blockQuote",

@@ -370,15 +370,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.sectionWideCheckWork.clone(),
         attrs.maxNumAttempts.clone(),
     );
-    // A step of a cascade aggregates its scores, whatever it says, so it
-    // is scored, and complete, as one (ADR 0062); and so does one with
-    // section-wide check work (ADR 0097).
+    // One with section-wide check work aggregates its scores (ADR 0097).
+    // A step of a cascade aggregates only when its author says so: the
+    // cascade tracks its steps' progress and does not change how the
+    // document is scored (D86, amended by #2808).
     let aggregate = check_work::aggregates(
         &tag,
         attrs.aggregateScores,
-        section_tag.aggregates_scores || ctx.is_step(),
+        section_tag.aggregates_scores,
         check.literal,
-    )? || ctx.is_step();
+    )?;
     let include = flag(
         "includeParentNumber",
         attrs.includeParentNumber,

@@ -156,6 +156,44 @@ fn a_submitted_text_response_is_saved_as_text() {
     );
 }
 
+// A list response (ADR 0077, amended) is saved entry by entry, each by
+// its sequence's name and place (`submittedIndices2`), and comes back as
+// the list, its order kept.
+#[test]
+fn a_submitted_list_response_is_saved_entry_by_entry() {
+    let src = r#"<answer name="a"><choiceInput name="ci" selectMultiple>
+        <choice credit="1">cat</choice><choice>dog</choice><choice credit="1">monkey</choice>
+        </choiceInput></answer>"#;
+    let mut doc = load(src).unwrap();
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[3.0, 1.0]);
+    doc.submit(doc.resolve_path("a").unwrap());
+    let saved = doc.save_state();
+    let state: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    let props: Vec<&str> = state["state"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e[2].as_str())
+        .collect();
+    assert!(
+        props.contains(&"submittedIndices1") && props.contains(&"submittedIndices2"),
+        "{props:?}"
+    );
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let a = fresh.resolve_path("a").unwrap();
+    let list: Vec<f64> = fresh
+        .prop_cells(a, "submittedIndices")
+        .unwrap()
+        .iter()
+        .map(|c| fresh.cells[c.index()])
+        .collect();
+    assert_eq!(&list[..2], &[3.0, 1.0]);
+    assert!(list[2].is_nan());
+    assert_eq!(v(&fresh, "a", "credit"), 1.0);
+}
+
 // Saved state names an iteration by its path, not by the id a session gave
 // its scope, so repeats grown in another order restore to their own
 // iterations.
@@ -418,6 +456,22 @@ fn a_pan_is_kept_until_the_author_changes_the_bounds() {
     assert_eq!(v(&changed, "g", "xmin"), -20.0);
     // The student's work is kept either way.
     assert_eq!(v(&changed, "p", "x"), 5.0);
+}
+
+// A range that follows from the others (`identicalAxisScales`, ADR 0084)
+// holds a pan in a value of its own, which a reload brings back.
+#[test]
+fn a_pan_of_a_range_that_follows_from_the_others_comes_back() {
+    let src = r#"<graph name="g" identicalAxisScales aspectRatio="2" ymin="-20" ymax="40"/>"#;
+    let doc = carried(
+        src,
+        |doc| {
+            set(doc, "g", "xmin", -40.0);
+            set(doc, "g", "xmax", 20.0);
+        },
+        src,
+    );
+    assert_eq!([v(&doc, "g", "xmin"), v(&doc, "g", "xmax")], [-40.0, 20.0]);
 }
 
 // With `xmin="$n"` a pan inverts onto `n`, an input: the student's work,

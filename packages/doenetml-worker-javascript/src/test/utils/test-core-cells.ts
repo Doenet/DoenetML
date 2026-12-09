@@ -50,7 +50,13 @@ import {
     vertexCells,
 } from "../../../../doenetml-worker/src/cells/contracts";
 import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
-import { latexToMathFactory, latexToText } from "../../utils/math";
+import {
+    latexToAst,
+    latexToMathFactory,
+    latexToText,
+    stripAlignmentMarkers,
+    superSubscriptsToUnicode,
+} from "../../utils/math";
 import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
 import { CellsDiagnostics } from "./cells-diagnostics";
 import { printDoenetMLrange, type DiagnosticRecord } from "@doenet/utils";
@@ -259,16 +265,43 @@ function choiceInputFlag(x: { cells: Cells; idx: number }, name: string) {
         : false;
 }
 
+/** The places a choice input has chosen, as shown and in the order
+ * chosen: with `selectMultiple` the first `numSelectedIndices` of its
+ * `selectedIndices` (ADR 0077, amended), else its `selectedIndex` when it
+ * names a choice. */
+function selectedPlacesOf(cells: Cells, ci: number): number[] {
+    const value = (name: string) => cells.value(cells.propCells(ci, name)[0]);
+    if (value("selectMultiple") === 1) {
+        const count = value("numSelectedIndices");
+        return Array.from(cells.propCells(ci, "selectedIndices"))
+            .slice(0, Number.isInteger(count) ? count : 0)
+            .map((c) => cells.value(c));
+    }
+    const k = value("selectedIndex");
+    return Number.isInteger(k) && k >= 1 ? [k] : [];
+}
+
+/** The texts at the places an answer's submitted list response holds,
+ * in the order chosen: its `submittedIndices`, each a place as shown, up
+ * to the first missing entry (ADR 0077, amended). */
+function listResponses(cells: Cells, answer: number, ci: number): string[] {
+    const places = Array.from(
+        cells.core.answer_submitted_list(answer) as Uint32Array,
+    ).map((cell) => cells.value(cell));
+    const end = places.findIndex((k) => !Number.isInteger(k));
+    return places
+        .slice(0, end < 0 ? places.length : end)
+        .flatMap((k) => choiceResponses(cells, ci, k));
+}
+
 /** An answer's current responses: each input's, a choice input's the
- * chosen choice's text, or none. */
+ * chosen choices' texts, or none. */
 function currentResponsesOf(cells: Cells, answer: number): unknown[] {
     return Array.from(cells.core.answer_inputs(answer) as Uint32Array).flatMap(
         (i) =>
             cells.table.tag(i) === "choiceInput"
-                ? choiceResponses(
-                      cells,
-                      i,
-                      cells.value(cells.propCells(i, "selectedIndex")[0]),
+                ? selectedPlacesOf(cells, i).flatMap((k) =>
+                      choiceResponses(cells, i, k),
                   )
                 : [responseOf(cells, i)],
     );
@@ -327,7 +360,11 @@ const answerReaders: Record<string, Reader> = {
                           : x.cells.value(cell),
                   ]
                 : x.cells.table.tag(inputs[k]) === "choiceInput"
-                  ? choiceResponses(x.cells, inputs[k], x.cells.value(cell))
+                  ? x.cells.value(
+                        x.cells.propCells(inputs[k], "selectMultiple")[0],
+                    ) === 1
+                      ? listResponses(x.cells, x.idx, inputs[k])
+                      : choiceResponses(x.cells, inputs[k], x.cells.value(cell))
                   : [
                         x.cells.table.tag(inputs[k]) === "booleanInput"
                             ? x.cells.value(cell) !== 0
@@ -380,6 +417,32 @@ function hasRows(x: Ctx): boolean {
                 "component" in c &&
                 x.cells.table.componentType(c.component) === "mrow",
         );
+}
+
+/** The text of a display with rows, from its LaTeX as the bridge writes
+ * it, as the current core's `MdMdnMrow.js` makes it: each row read as
+ * math, a numbered row's tag after it in parentheses (ADR 0044, amended),
+ * the rows joined by `\\\\` and a line break; the LaTeX itself when a
+ * row is not math. */
+function rowsText(latex: string): string {
+    let text;
+    try {
+        text = convertLatexWithBlanks(latex, (l: string) =>
+            stripAlignmentMarkers(l.replaceAll("\\notag", ""))
+                .split("\\\\")
+                .map((x) => {
+                    const tagged = x.match(/\\tag\{(\w+)\}(.*)/);
+                    const row = me
+                        .fromAst(latexToAst.convert(tagged ? tagged[2] : x))
+                        .toString();
+                    return tagged ? `${row} (${tagged[1]})` : row;
+                })
+                .join("\\\\\n"),
+        );
+    } catch {
+        return latex;
+    }
+    return superSubscriptsToUnicode(text.toString());
 }
 
 /** A math's `latex`: its value rounded and written by its number-display
@@ -1670,15 +1733,32 @@ const STATE: Record<string, Record<string, Reader>> = {
     md: {
         latex: (_g, x) => mdLatex(reads(x), x.idx),
         renderMode: (_g, x) => (hasRows(x) ? "align" : "display"),
-        text: (_g, x) => {
-            if (hasRows(x)) {
-                throw new CellsCoreGap("state variable `md.text` of rows");
-            }
-            return convertLatexWithBlanks(
-                mdLatex(reads(x), x.idx),
-                latexToText,
-            );
-        },
+        text: (_g, x) =>
+            hasRows(x)
+                ? rowsText(mdLatex(reads(x), x.idx))
+                : convertLatexWithBlanks(mdLatex(reads(x), x.idx), latexToText),
+    },
+    // Numbered equations (ADR 0044, amended): a `<men>` is an `<me>`
+    // drawn numbered by its tag, an `<mdn>` an `<md>` whose rows are
+    // tagged, and a row's tag is none when it is not numbered.
+    men: {
+        latex: (_g, x) => childrenLatex(reads(x), x.idx),
+        text: (_g, x) =>
+            convertLatexWithBlanks(childrenLatex(reads(x), x.idx), latexToText),
+        renderMode: () => "numbered",
+        equationTag: (_g, x) => x.cells.text(x.cell("equationTag")!),
+    },
+    mdn: {
+        latex: (_g, x) => mdLatex(reads(x), x.idx),
+        renderMode: () => "align",
+        text: (_g, x) => rowsText(mdLatex(reads(x), x.idx)),
+    },
+    mrow: {
+        // A row's own LaTeX, without its tag: its display writes that.
+        latex: (_g, x) => childrenLatex(reads(x), x.idx),
+        numbered: (g) => g("numbered") === 1,
+        equationTag: (g, x) =>
+            g("numbered") === 1 ? x.cells.text(x.cell("equationTag")!) : null,
     },
     // A proof: a sectioning component that takes no number (ADR 0054).
     proof: {
@@ -1706,10 +1786,10 @@ const STATE: Record<string, Record<string, Reader>> = {
     // after its table's.
     choiceInput: {
         selectedIndex: (g) => g("selectedIndex"),
-        selectedIndices: (g) => {
-            const k = g("selectedIndex");
-            return Number.isInteger(k) && k >= 1 ? [k] : [];
-        },
+        selectedIndices: (_g, x) => selectedPlacesOf(x.cells, x.idx),
+        // Whether several may be chosen (ADR 0077, amended).
+        selectMultiple: (g) => g("selectMultiple") === 1,
+        numSelectedIndices: (_g, x) => selectedPlacesOf(x.cells, x.idx).length,
         choiceOrder: (_g, x) => choiceOrderOf(x),
         // The chosen choice's text (ADR 0077), or none.
         selectedValue: (g, x) =>
@@ -1751,12 +1831,12 @@ const STATE: Record<string, Record<string, Reader>> = {
                 x.cells.core.component_text(choices[k - 1]).trim(),
             );
         },
-        // The text of the choice selected, by its place as shown.
+        // The texts of the choices selected, by their places as shown.
         selectedValues: (g, x) => {
-            const k = g("selectedIndex");
-            if (!(Number.isInteger(k) && k >= 1)) return [];
             const texts = STATE.choiceInput.choiceTexts(g, x) as string[];
-            return k <= texts.length ? [texts[k - 1]] : [];
+            return selectedPlacesOf(x.cells, x.idx)
+                .filter((k) => k <= texts.length)
+                .map((k) => texts[k - 1]);
         },
     },
     intervalList: valueListReaders("intervals", (x, c) => heldMath(x.cells, c)),
@@ -1958,6 +2038,15 @@ STATE.graph = {
             (p): [string, Reader] => [p, settingReader(p)],
         ),
     ),
+    // A grid of two spacings (ADR 0100): its two number props, while
+    // both are numbers; else the text setting.
+    grid: (g, x) => {
+        const dx = g("xGridSpacing");
+        const dy = g("yGridSpacing");
+        return Number.isFinite(dx) && Number.isFinite(dy)
+            ? [dx, dy]
+            : settingReader("grid")(g, x);
+    },
 };
 // Where a list item's number lines up (ADR 0084): the core's reading of
 // the lead each list item, section, wrapper, answer and panel row picks
@@ -3084,6 +3173,10 @@ const BRIDGE_ACTIONS: Record<string, string[]> = {
         "switchCurve",
     ],
     matrixInput: ["updateNumRows", "updateNumColumns"],
+    // A place as shown (ADR 0053), none choosing none; of an input that
+    // selects several, the core's action setting its choices' flags (ADR
+    // 0077, amended).
+    choiceInput: ["updateSelectedIndices"],
     // Drags the bridge gates by what they may move (ADR 0070), and a
     // segment's end that holds the other when a slope or midpoint places it.
     polygon: ["movePolygon"],
@@ -3582,7 +3675,13 @@ export async function createTestCoreCells({
                 else if (effect?.kind === "act") {
                     // A core action by name (ADR 0040), as the bridge
                     // carries it out.
-                    core.act_by_name(effect.component, effect.action);
+                    if (effect.args)
+                        core.act_with(
+                            effect.component,
+                            effect.action,
+                            new Float64Array(effect.args),
+                        );
+                    else core.act_by_name(effect.component, effect.action);
                     table.reload();
                 }
                 return;
@@ -3838,15 +3937,6 @@ export async function createTestCoreCells({
                         [
                             propCells(componentIdx, "value")[0],
                             args.boolean ? 1 : 0,
-                        ],
-                    ]);
-                    return;
-                case "updateSelectedIndices":
-                    // A place as shown (ADR 0053); none chooses none.
-                    inputRequest([
-                        [
-                            propCells(componentIdx, "selectedIndex")[0],
-                            Number(args.selectedIndices?.[0] ?? 0),
                         ],
                     ]);
                     return;

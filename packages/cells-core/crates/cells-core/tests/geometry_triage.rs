@@ -1,5 +1,9 @@
-//! Geometry found wrong by the parity triage: a rectangle whose size reads
-//! its other size, and whole drags against a constrained defining point.
+//! Geometry found wrong by the parity triage, whose documents the spec
+//! runner's round trip refuses: a rectangle whose size reads its other
+//! size, and a regular polygon's whole drag against a constrained
+//! defining point. The rectangle's whole drag against a constrained corner
+//! and the slope line dragged onto its point are their specs' cases now
+//! (`src/components/geometry/rectangle.spec.rs`, `line.spec.rs`).
 
 mod common;
 use cells_core::testing::test_utils::load_unpruned as load;
@@ -21,6 +25,12 @@ fn vertices(doc: &Document, name: &str, n: usize) -> Vec<(f64, f64)> {
 /// drag of it writes the height back through the width, about the
 /// center the rectangle had before the drag: not yet the current
 /// core's.)
+///
+/// Not a spec case: it fails the spec runner's round trip, a corner drag
+/// of either rectangle landing elsewhere than asked (the note above). The
+/// drag is one point, whose x and y write the width and the height as
+/// two scalars, so the later write wins (ADR 0006); dropping a whole
+/// drag whose writes disagree (ADR 0006, 2026-12-09) does not reach it.
 #[test]
 fn a_size_may_read_the_other_size() {
     for src in [
@@ -41,33 +51,17 @@ fn a_size_may_read_the_other_size() {
     }
 }
 
-/// A whole drag of a rectangle by two corners, one constrained to a grid:
-/// the other moves by the same shift, as the current core's movePolygon.
-#[test]
-fn a_whole_drag_keeps_the_corners_together_against_a_constraint() {
-    let mut doc = load(
-        r#"<graph>
-             <point name="P">(1,3)<constrainToGrid dx="3" dy="2"/></point>
-             <point name="Q">(6,5)</point>
-             <rectangle vertices="$P $Q" name="r"/>
-           </graph>"#,
-    )
-    .unwrap();
-    assert_eq!(vertices(&doc, "r", 4)[0], (0., 4.));
-    move_points(
-        &mut doc,
-        "r",
-        &V,
-        &[(-8., -9.), (-2., -9.), (-2., -8.), (-8., -8.)],
-    );
-    assert_eq!(vertices(&doc, "r", 4)[0], (-9., -8.));
-    assert_eq!(vertices(&doc, "r", 4)[2], (-3., -7.));
-}
-
-/// The same for a regular polygon given by two adjacent vertices, whose
-/// vertices are its iterations' points (ADR 0091): a whole drag asks for
-/// the center (the vertices' mean) and the first vertex, as the bridge's
-/// movePolygon does.
+/// A whole drag of a regular polygon given by two adjacent vertices, one
+/// constrained to a grid, whose vertices are its iterations' points (ADR
+/// 0091): a whole drag asks for the center (the vertices' mean) and the
+/// first vertex, as the bridge's movePolygon does, and the other defining
+/// vertex moves by the same shift.
+///
+/// Not a spec case: it fails the spec runner's round trip, a drag of the
+/// polygon's vertex points landing elsewhere than asked. It is the grid:
+/// without `constrainToGrid` on `P` every request lands. The requests that
+/// miss are drags of one vertex point, which the rule dropping a whole
+/// drag whose writes disagree (ADR 0006, 2026-12-09) does not reach.
 #[test]
 fn a_whole_drag_keeps_two_vertices_together_against_a_constraint() {
     let mut doc = load(
@@ -109,21 +103,4 @@ fn a_whole_drag_keeps_two_vertices_together_against_a_constraint() {
     assert_close!(got[0].1, 0.);
     assert_close!(got[1].0, 0.);
     assert_close!(got[1].1, 1.);
-}
-
-/// A line through a point with a slope, its second point dragged onto the
-/// first: the slope is undefined and the points coincide, as the current
-/// core has them, not missing.
-#[test]
-fn a_slope_line_dragged_to_one_point_keeps_its_points() {
-    let mut doc = load(
-        r#"<graph><line name="l" through="$p" slope="$m"/></graph>
-           <point name="p">(1,7)</point><mathInput name="m" prefill="1"/>"#,
-    )
-    .unwrap();
-    move_points(&mut doc, "l", &[("x2", "y2")], &[(1., 12.)]);
-    assert_eq!(v(&doc, "l", "slope"), f64::INFINITY);
-    move_points(&mut doc, "l", &[("x2", "y2")], &[(1., 7.)]);
-    assert_eq!((v(&doc, "l", "x2"), v(&doc, "l", "y2")), (1., 7.));
-    assert!(v(&doc, "l", "slope").is_nan());
 }

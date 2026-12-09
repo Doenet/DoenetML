@@ -1046,12 +1046,19 @@ impl<'c> Builder<'c> {
                 match tpl.tables.ref_child_plans[id.index()] {
                     RefChildPlan::Ref(plan) => {
                         // Type is unknown until the reference resolves;
-                        // the root stands in.
+                        // the root stands in. One that names nothing keeps
+                        // its node, where its error's box goes (D75,
+                        // DIAG-8).
+                        let node = if self.compiled.plans.refs[plan.index()].names_nothing() {
+                            rc.node
+                        } else {
+                            NodeId::NONE
+                        };
                         let idx = self.new_component(
                             Role::Root.ty(),
                             StrId::NONE,
                             parent,
-                            NodeId::NONE,
+                            node,
                             scope,
                             0,
                         );
@@ -1342,8 +1349,9 @@ impl<'c> Builder<'c> {
 
     /// Make `idx` an `as_type` holding `referent`'s value: each
     /// of its props aliases the referent's prop of the same name (a math's
-    /// `value` and `expr` from a mathInput's), and one the referent lacks
-    /// is the missing value.
+    /// `value` and `expr` from a mathInput's), its default prop the
+    /// referent's (a text's `value` a choice input's `selectedValue`), and
+    /// one the referent lacks is the missing value.
     fn value_copy_into(&mut self, idx: CompIdx, referent: CompIdx, as_type: ComponentType) {
         self.components.component_type[idx.index()] = as_type;
         self.components.referent[idx.index()] = referent;
@@ -1353,7 +1361,7 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, defs.len());
         for (pi, def) in defs.iter().enumerate() {
             let s = self.slot(idx, pi);
-            self.sources[s.index()] = match rt.prop_index(def.name) {
+            self.sources[s.index()] = match rt.prop_index(rt.value_alias(as_type, def.name)) {
                 Some(rp) if rp < self.slots().n_public(referent) => {
                     BuiltSource::Alias(self.slot(referent, rp))
                 }

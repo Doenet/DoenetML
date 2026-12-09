@@ -72,6 +72,14 @@ mod display_math_spec;
 mod math_row_spec;
 
 #[cfg(all(test, feature = "testing"))]
+#[path = "numbered_equation.spec.rs"]
+mod numbered_equation_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "numbered_display_math.spec.rs"]
+mod numbered_display_math_spec;
+
+#[cfg(all(test, feature = "testing"))]
 #[path = "side_by_side.spec.rs"]
 mod side_by_side_spec;
 
@@ -308,15 +316,12 @@ containers! {
             ..anchor
         }
     };
-
-    /// `<mrow>`: one line of an `<md>`, LaTeX like an `<m>`.
-    math_row: ["mrow"] {
-        encloses: Notation,
-    };
 }
 
 pub(crate) mod aside;
 pub(crate) mod check_work;
+pub(crate) mod equation;
+pub(crate) use equation::{math_row, numbered_display_math, numbered_equation};
 
 containers! {
     /// `<sideBySide>`: its children in columns, `widths` wide, between

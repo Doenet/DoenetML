@@ -250,3 +250,40 @@ makes: a text piece as written, a reference's or a child's value.
   among its children (`<text>We <text>could</text></text>`) stays
   refused: building it under a value's children is an open question
   (COMP-1).
+
+## Amendment: an element inside a `<text>` is built and joined, 2026-12-08
+
+A user decision for `<text>` alone; COMP-1 otherwise stays on hold. An
+element among a `<text>`'s children (`<text>We <text>could</text> be
+$b.</text>`, `<text><q>Hello,</q> said the <em>cow</em>.</text>`) is
+built, as a `<label>`'s element children are (ADR 0075), and the text's
+`value` joins each as it shows in text: a value by its text (a number by
+its display settings, a math as its text, a boolean as `true`/`false`),
+markup by its children's text between its delimiters (`<q>` in `"`,
+`<sq>` in `'`), a character element as its character, a container of
+text by its children's. The join is the one `content_joined` makes of
+text and references (`JoinWith`, `Sep::Empty`), so the text follows its
+element children in the tick.
+
+- A type declares that its element children are built though its
+  children are a value's (`joins_elements`, a [`Flags`] bit): the
+  outline outlines them, and `PlanCtx::content_joined` resolves each to
+  the child built for it (`built_child`) and joins what it shows
+  (`elem_shown`): its default prop, as a reference to the element
+  (`Step::Elem`) shown as the text shows a reference; a delimited
+  type's delimiters around its children's text; a container that holds
+  no machinery, no list and no structure, its children's text.
+- An element that shows in no text (an `<asList>`, a type with no
+  default prop that is no such container) is still refused, the
+  diagnostic now naming it: "<text> whose content holds an element that
+  shows no text".
+- The bridge draws a `<text>` from its `value` alone (`noChildren`), as
+  the current core's renderer does; the elements inside are components
+  of it, read by its value.
+- Tested by `text.spec.rs` ("an element inside is built and joined as
+  it shows in text", "... follows its value", "refused: an element
+  inside that shows in no text") and `tests/named_gaps_content.rs`.
+  `text.test.ts` 0 → 2 (the two that held an element), and
+  `accessibility.test.ts` "short description contains math" now loads
+  and fails on the lint for math in a short description, which this core
+  does not have.

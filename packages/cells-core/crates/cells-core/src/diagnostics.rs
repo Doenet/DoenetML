@@ -1,7 +1,9 @@
 //! Diagnostics: what the build reports about a document beyond the cells it
 //! makes. An error names an element that could not be built and stands in
-//! the document as an `_error` component; a warning, an info or an
-//! accessibility finding names an element that was.
+//! the document as an `_error` component, or a mistake the DoenetML proves
+//! in an element that was built all the same (a reference that names
+//! nothing, D75; an attribute nothing reads, D76 item 5); a warning, an
+//! info or an accessibility finding names an element that was.
 //!
 //! A diagnostic is a function of the document text alone and names its
 //! DAST node, not a source position.
@@ -17,7 +19,9 @@ use crate::dast::NodeId;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// An element that could not be built; it stands as an `_error` component.
+    /// An element that could not be built, which stands as an `_error`
+    /// component, or a mistake the DoenetML proves in one that was (D75,
+    /// D76 item 5): either way shown as an error box (DIAG-8).
     Error,
     /// An element that was built but likely does not do what its author meant.
     Warning,
@@ -223,9 +227,19 @@ impl Error {
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
             UncopyableType(_) => "cells-uncopyable-type",
-            ExtendTypeMismatch { .. } | ExtendNotA { .. } => "cells-extend-type-mismatch",
-            // The principles' e0062, not in this branch's registry yet.
-            InputFromValue { .. } => "cells-input-from-value",
+            // A container made into another tag (`type-change-from-container`),
+            // else two types no chain relates (`type-change-unrelated`): ADR
+            // 0064 §3 and §5.
+            ExtendTypeMismatch { referent_type, .. } | ExtendNotA { referent_type, .. }
+                if crate::components::ComponentType::from_tag(referent_type)
+                    .and_then(|t| t.typing())
+                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content) =>
+            {
+                "doenet-e0063"
+            }
+            ExtendTypeMismatch { .. } | ExtendNotA { .. } => "doenet-e0065",
+            // The principles' code (`type-change-input-from-value`).
+            InputFromValue { .. } => "doenet-e0062",
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",

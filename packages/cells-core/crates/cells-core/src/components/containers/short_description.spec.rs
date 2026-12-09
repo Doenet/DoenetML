@@ -25,7 +25,7 @@ spec! {
         expect { "m.expr" = "z" }
     }
 
-    case "an attribute nothing reads is refused" {
+    case "an attribute nothing reads is an error, and the tag is made without it" {
         doenet r#"<graph><shortDescription bold>points</shortDescription></graph><number name="n">1</number>"#;
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]

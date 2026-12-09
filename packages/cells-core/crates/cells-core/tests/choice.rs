@@ -5,7 +5,6 @@
 mod common;
 
 use cells_core::Document;
-use cells_core::testing::reference;
 use cells_core::testing::test_utils::{dast_json, load, load_error};
 use common::{set, v};
 
@@ -88,39 +87,6 @@ fn a_select_inside_a_repeat_draws_per_iteration_and_keeps_its_draw_across_rebuil
     set(&mut doc, "n", "value", 8.0);
     assert_eq!(&draws(&doc, 8)[..6], &before[..]);
 }
-const NESTED: &str = r#"
-<numberInput name="n" value="5"/>
-<conditionalContent name="cc">
-  <case condition="$n > 0"><group name="h"><graph><point name="P" x="1" y="2"/></graph><number name="k">10</number></group></case>
-  <else><group name="h"><graph><point name="P" x="3" y="4"/></graph><number name="k">30</number></group></else>
-</conditionalContent>
-<number name="px">$cc.h.P.x</number>
-<number name="k">$cc.h.k</number>
-"#;
-
-/// A name inside an interface name, `$cc.h.P`, names it inside `h` in
-/// whichever branch is chosen, and a prop may follow it.
-#[test]
-fn a_path_inside_an_interface_name_follows_the_branch() {
-    let mut doc = load(NESTED).unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
-        "{:?}",
-        doc.diagnostics()
-    );
-    assert_eq!((num(&doc, "px"), num(&doc, "k")), (1.0, 10.0));
-    set(&mut doc, "n", "value", -1.0);
-    assert_eq!((num(&doc, "px"), num(&doc, "k")), (3.0, 30.0));
-    // A write through the path lands on the chosen branch's point.
-    set(&mut doc, "px", "value", 7.0);
-    assert_eq!(v(&doc, "cc.h.P", "x"), 7.0);
-    set(&mut doc, "n", "value", 1.0);
-    assert_eq!(num(&doc, "px"), 1.0);
-    assert_eq!(reference::check(&doc), None);
-}
-
 /// A path whose element is of another type in some branch is no
 /// interface name, said of the path.
 #[test]
@@ -137,13 +103,72 @@ fn a_path_of_two_types_is_not_in_the_interface() {
     assert!(message.contains("'h.k'"), "{message}");
 }
 
-/// A select's interface takes a path too.
+/// An extend of a reactive choice whose cases each hold one component is of
+/// the chosen case's component, typed where the cases' types join (ADR 0076
+/// §5): a number and a math are maths. A math leaf reading it has the
+/// number when a case's value is one, a lowered math's as a number's.
 #[test]
-fn a_path_inside_a_select_pick() {
-    let doc = load(
-        r#"<select name="s"><option><group name="h"><number name="k">4</number></group></option><option><group name="h"><number name="k">4</number></group></option></select>
-<number name="x">$s.h.k</number>"#,
-    )
-    .unwrap();
-    assert_eq!(num(&doc, "x"), 4.0);
+fn an_extend_of_a_reactive_choice_is_of_its_cases_one_component() {
+    for (cases, tag, on, off) in [
+        (
+            r#"<case condition="$b"><number>3</number></case><else><math>x+1</math></else>"#,
+            "math",
+            ("3", "2 * 3"),
+            ("x + 1", "2 (x + 1)"),
+        ),
+        (
+            r#"<case condition="$b"><math>3</math></case><else><math>x+1</math></else>"#,
+            "math",
+            ("3", "2 * 3"),
+            ("x + 1", "2 (x + 1)"),
+        ),
+        (
+            r#"<case condition="$b"><number>3</number></case><else><number>4</number></else>"#,
+            "number",
+            ("3", "6"),
+            ("4", "8"),
+        ),
+        (
+            r#"<case condition="$b"><number>3</number></case><else><math>x+1</math></else>"#,
+            "text",
+            ("3", "2 * 3"),
+            ("x + 1", "2 (x + 1)"),
+        ),
+    ] {
+        let src = format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc">{cases}</conditionalContent><{tag} name="y" extend="$cc"/><math name="z">2$y</math>"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let shown = |doc: &Document| {
+            let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+            (text("y"), text("z"))
+        };
+        assert_eq!(shown(&doc), (off.0.to_string(), off.1.to_string()), "{src}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(shown(&doc), (on.0.to_string(), on.1.to_string()), "{src}");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(shown(&doc), (off.0.to_string(), off.1.to_string()), "{src}");
+    }
+}
+
+/// Cases whose components join at no type, or a conditional content with
+/// no else (its implicit case holds nothing), are no one component.
+#[test]
+fn an_extend_of_a_choice_with_no_one_component_is_refused() {
+    for cases in [
+        r#"<case condition="$b"><text>a</text></case><else><math>x</math></else>"#,
+        r#"<case condition="$b"><math>y</math></case>"#,
+    ] {
+        let (code, _) = load_error(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc">{cases}</conditionalContent><math name="y" extend="$cc"/>"#
+        ));
+        assert_eq!(code, "doenet-e0065", "{cases}");
+    }
 }

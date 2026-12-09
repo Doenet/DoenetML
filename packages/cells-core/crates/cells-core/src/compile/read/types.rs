@@ -87,7 +87,10 @@ impl SourceReader<'_> {
     }
 
     /// The one type every branch is, each branch holding one component.
-    fn branches_type(&self, branches: &[TemplateId]) -> Option<ComponentType> {
+    pub(in crate::compile) fn branches_type(
+        &self,
+        branches: &[TemplateId],
+    ) -> Option<ComponentType> {
         let types: Option<Vec<ComponentType>> =
             branches.iter().map(|&b| self.template_type(b)).collect();
         join(&types?)
@@ -156,7 +159,7 @@ impl SourceReader<'_> {
                         .choice(*cid)
                         .branches
                         .iter()
-                        .filter_map(|&b| match self.names().at_path(b, id) {
+                        .filter_map(|&b| match self.iface_hit(b, id) {
                             NameHit::One(x) => Some((b, x)),
                             _ => None,
                         })

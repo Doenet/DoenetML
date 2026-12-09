@@ -4,6 +4,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
+import { AnswerJustSubmittedContext } from "./_input-credit";
 
 type AnswerData = {
     props: {
@@ -54,17 +55,26 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         dispatch(coreActions.dispatchAction(action));
     }, [dispatch, id]);
 
+    // Its inputs show their credit while what it was submitted with is
+    // what they hold (ADR 0077, ADR 0097).
+    const showCredit = numSubmissions > 0 && justSubmitted !== false;
+    const inputs = (
+        <AnswerJustSubmittedContext.Provider value={!onServer && showCredit}>
+            {children}
+        </AnswerJustSubmittedContext.Provider>
+    );
+
     if (onServer || delegateCheckWork) {
         return (
             <span className="answer-input" id={htmlId}>
-                {children}
+                {inputs}
             </span>
         );
     }
 
     return (
         <span className="answer-input" id={htmlId}>
-            {children}
+            {inputs}
             <button
                 type="button"
                 className="answer-submit"
@@ -78,7 +88,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
             >
                 Submit
             </button>
-            {numSubmissions > 0 && justSubmitted !== false ? (
+            {showCredit ? (
                 <span
                     className={
                         credit >= 1

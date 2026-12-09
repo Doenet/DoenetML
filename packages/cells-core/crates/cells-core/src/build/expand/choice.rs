@@ -107,11 +107,20 @@ impl<'c> Builder<'c> {
         parent: CompIdx,
         scope: ScopeId,
     ) -> CompIdx {
-        let n = members
+        // Members of other types (a choice's cases joined, ADR 0076 §5)
+        // are read by prop name, so the stand-in has its type's props.
+        let n = if members
             .iter()
-            .map(|&m| self.slots().n_public(m))
-            .max()
-            .unwrap_or(component_type.prop_defs().len());
+            .all(|&m| self.components.component_type[m.index()] == component_type)
+        {
+            members
+                .iter()
+                .map(|&m| self.slots().n_public(m))
+                .max()
+                .unwrap_or(component_type.prop_defs().len())
+        } else {
+            component_type.prop_defs().len()
+        };
         let w = self.new_component(component_type, StrId::NONE, parent, NodeId::NONE, scope, n);
         if n != component_type.prop_defs().len() {
             self.n_public[w.index()] = n as u32;
@@ -132,14 +141,33 @@ impl<'c> Builder<'c> {
         let component_type = self.components.component_type[w.index()];
         let symbolic = members.iter().any(|&m| self.is_symbolic(m));
         let n = byte(members.len());
+        let expr = component_type.prop_index("expr");
+        let scope = self.components.scope[w.index()];
         for pi in 0..self.slots().n_public(w) {
             let branch_slots: Vec<SlotId> = members
                 .iter()
                 .map(|&m| {
-                    if pi < self.slots().n_public(m) {
-                        self.slot(m, pi)
-                    } else {
-                        self.missing_slot()
+                    let mt = self.components.component_type[m.index()];
+                    let n_m = self.slots().n_public(m);
+                    // A symbolic stand-in's expression, from a member whose
+                    // value is a number (a lowered math, or a number): that
+                    // number as an expression, as the template graph has it.
+                    if symbolic && Some(pi) == expr && !self.is_symbolic(m) {
+                        return match mt
+                            .default_prop()
+                            .and_then(|dp| mt.prop_index(dp))
+                            .filter(|&q| q < n_m)
+                        {
+                            Some(q) => {
+                                let value = self.slot(m, q);
+                                self.op_slot(OpSpec::Sym(SymKind::NumberAsMath), &[value], scope)
+                            }
+                            None => self.missing_slot(),
+                        };
+                    }
+                    match component_type.stand_in_prop(mt, pi).filter(|&q| q < n_m) {
+                        Some(q) => self.slot(m, q),
+                        None => self.missing_slot(),
                     }
                 })
                 .collect();
@@ -241,7 +269,9 @@ impl<'c> Builder<'c> {
     }
 
     /// Where the interface name with name-table id `id` of choice `cid`
-    /// lands from `cur`.
+    /// lands from `cur`. From the missing value (a choice that is a box,
+    /// read as undefined, ADR 0027) it is the missing value: a boxed
+    /// choice has no interface to look the name up in.
     pub(in crate::build) fn resolve_iface(
         &self,
         cid: ChoiceId,
@@ -250,23 +280,20 @@ impl<'c> Builder<'c> {
     ) -> (Resolved, ScopeId) {
         let def = &self.compiled.plans.choices[cid.index()];
         let u = def.used_at[id];
-        let elems = &def.iface[&def.used[u.index()]].1;
-        let in_branch = |inst: &ChoiceInst, j: usize| {
-            let s = inst.scopes[j];
-            (
-                Resolved::Comp(self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()]),
-                s,
-            )
-        };
         match cur {
             Resolved::Iter(c, s) => {
+                let elems = &def.iface[&def.used[u.index()]].1;
                 let inst = &self.choice_insts[self.comp_choice[&c]];
                 let j = inst
                     .scopes
                     .iter()
                     .position(|&x| x == s)
                     .expect("a pick of this select");
-                in_branch(inst, j)
+                let s = inst.scopes[j];
+                (
+                    Resolved::Comp(self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()]),
+                    s,
+                )
             }
             Resolved::Comp(c) => {
                 let inst = &self.choice_insts[self.comp_choice[&c]];

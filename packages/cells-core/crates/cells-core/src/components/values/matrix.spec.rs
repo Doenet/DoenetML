@@ -60,6 +60,20 @@ spec! {
         expect { "e.expr" = "b + 1", "f.expr" = "＿" }
     }
 
+    // ADR 0041, decisions 3 and 9.
+    case "an entry by inputs follows them, and an input bound to one writes it" {
+        doenet r#"<matrix name="A"><row>a b</row><row>c d</row></matrix>
+                  <mathInput name="i" prefill="1"/><mathInput name="j" prefill="2"/>
+                  <math name="e">$A[$i][$j]</math>
+                  <mathInput name="w" bindValueTo="$A[2][1]"/>"#;
+        expect { "e.expr" = "b" }
+        request { "w.expr" = "z" }
+        expect { "A.expr" = "[[a, b], [z, d]]" }
+        request { "i.value" = 2 }
+        request { "j.value" = 1 }
+        expect { "e.expr" = "z" }
+    }
+
     case "a size that follows a value is refused" {
         doenet r#"<number name="n">2</number><matrix name="A" numRows="$n"/>"#;
         diagnostics["cells-unsupported"]

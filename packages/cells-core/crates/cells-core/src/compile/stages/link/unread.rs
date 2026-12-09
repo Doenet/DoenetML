@@ -1,24 +1,27 @@
-//! The unread-attribute check, run when linking: an element with an
-//! attribute nothing read is boxed in place, like any failure, and the
-//! compile goes on.
+//! The unread-attribute check, run when linking. An attribute nothing read
+//! is an error at its tag, and the tag is made without it (D76 item 5,
+//! DIAG-8): nothing read it, so the element planned is that tag. A layout
+//! attribute written with a reference is refused, and its element boxed
+//! in place, like any failure.
 
 use super::Linking;
 use crate::compile::*;
 
-/// Linking, unread attributes: an element with an attribute nothing read is
-/// boxed in place (ADR 0021).
+/// Linking, unread attributes: an error for each attribute nothing read
+/// (ADR 0021, as amended by D76 item 5).
 impl Linking<'_, '_> {
-    /// Box in place every element, outside every box, with an attribute
-    /// nothing read while planning; what is under it is left out of the
-    /// diagnostics. A node the check names with no element made for it is
-    /// boxed by compiling again. The root component cannot be boxed, since
-    /// every other one is inside it: an attribute nothing read on it is a
-    /// warning, returned, and the document goes on (DIAG-5).
+    /// The errors of every attribute, outside every box, nothing read
+    /// while planning, returned for the document's list: each element is
+    /// made without it. An element with a layout attribute written with a
+    /// reference is boxed in place; a node the check names with no element
+    /// made for it is boxed by compiling again. The root component cannot
+    /// be boxed, since every other one is inside it: there the refusal is
+    /// reported and the document goes on (DIAG-5).
     pub(super) fn box_unread_attributes(&mut self) -> Vec<Diagnostic> {
-        let mut warnings = Vec::new();
+        let mut found = Vec::new();
         let unread = unread_attributes(self.rd.dast, &self.boxes.all());
         if unread.is_empty() {
-            return warnings;
+            return found;
         }
         let mut at: HashMap<NodeId, (TemplateId, ElemId)> = HashMap::new();
         for ti in 0..self.tables.len() {
@@ -36,28 +39,28 @@ impl Linking<'_, '_> {
             }
         }
         for (node, error) in unread {
+            if matches!(error, Error::UnsupportedAttribute { .. }) {
+                found.push(Diagnostic::error(Some(node), &error));
+                continue;
+            }
             let Some(&(t, e)) = at.get(&node) else {
                 self.boxes.fail(error, Some(node));
                 continue;
             };
             if (t, e) == (TemplateId::new(0), ElemId::from_index(0)) {
-                warnings.push(Diagnostic::warning(
-                    error.code(),
-                    Some(node),
-                    format!("{error}; it is ignored"),
-                ));
+                found.push(Diagnostic::error(Some(node), &error));
                 continue;
             }
             self.boxes
                 .box_in_place(&self.rd.settled().templates, self.tables, t, e, error);
         }
-        warnings
+        found
     }
 }
 
 /// The elements, outside every boxed element, with an attribute nothing
-/// read while the document was planned and checked, each with the error
-/// for its first such attribute. Presentation attributes
+/// read while the document was planned and checked, with the error for
+/// each such attribute. Presentation attributes
 /// (`PRESENTATION_ATTRS` and the type's `presentation`) and anything in an
 /// element the normalizer made (a tag starting with `_`) are accepted; a
 /// layout attribute written with a reference is refused (ADR 0089).
@@ -109,10 +112,10 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
                 ));
                 continue;
             }
-            let unread = dast
+            for a in dast
                 .attrs(n)
-                .find(|&a| !dast.attr_read(a) && !presentation(tag, dast.attr_name(a)));
-            if let Some(a) = unread {
+                .filter(|&a| !dast.attr_read(a) && !presentation(tag, dast.attr_name(a)))
+            {
                 out.push((
                     n,
                     Error::UnsupportedAttribute {
@@ -120,7 +123,6 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
                         attr: dast.attr_name(a).to_string(),
                     },
                 ));
-                continue;
             }
         }
         stack.extend(dast.children(n).iter().rev().copied());

@@ -107,6 +107,17 @@ impl<'a> Planning<'a> {
             let source = match (bound, def.from) {
                 (Some(p), _) => p,
                 (None, PropFrom::Attribute) => match site_attr(d, &sites, def.attr_name()) {
+                    // A boolean attribute written bare is true, as a flag
+                    // is (`<stickyGroup relativeToGraphScales>`).
+                    Some((_, a))
+                        if self.rd.attr_text(a).is_some_and(|s| s.trim().is_empty())
+                            && component_type
+                                .prop_type(def.name)
+                                .and_then(PropType::value_kind)
+                                == Some(crate::compile::api::ValueKind::Boolean) =>
+                    {
+                        Source::given(1.0)
+                    }
                     Some((si, a)) => {
                         let site = &sites[si];
                         let v = self.rd.plan_value(
@@ -328,7 +339,15 @@ impl<'a> Planning<'a> {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
                 let r = self.rd.plan_math(&mut self.ar, t, scope, &v.nodes);
                 self.ar.booleans_in_math = was;
-                Source::math(r?)
+                match r {
+                    // The author's math that doesn't parse is a warning,
+                    // and the value the blank (D88 items 1 and 4).
+                    Err(error @ Error::BadMath { .. }) if el.node != NodeId::NONE => {
+                        self.ar.warn(el.node, error.code(), &error.to_string());
+                        Source::constant(crate::program::MISSING)
+                    }
+                    r => Source::math(r?),
+                }
             }
         })
     }

@@ -43,7 +43,10 @@ holds section-wide check work: `sectionWideCheckWork`, `maxNumAttempts`,
 the action `submitAllAnswers`, ADR 0097),
 `functionIterates`, `repeat` (over a function's iterates, a list, a sequence or a sampler, or a literal list in `for` of its `type`, ADR 0074), `clampNumber`,
 `polyline` (a polygon that is not closed; a polyline or polygon whose `vertices` are a repeat's points, ADR 0075), `triggerSet` and `updateValue`, the text and layout containers
-`title`, `ref`, `ul`, `li`, `m`, `md`, `mrow`, `aside` (numbered with the
+`title`, `ref`, `ul`, `li`, `m`, `md`, `mrow`, `men` and `mdn` (each
+numbered equation an aggregate over the document's numbered equations, a
+row by its literal `number` or its display; `equationTag`, and a `ref`'s
+"(1)", ADR 0044), `aside` (numbered with the
 sections), `sideBySide`,
 `stack`, `tabular`, `spreadsheet`, `row`, `cell` and `legend`, the text
 markup `em`, `alert`, `term`, `q`, `sq`, `c`, `attr`, `span`, `tag`, `tagc`

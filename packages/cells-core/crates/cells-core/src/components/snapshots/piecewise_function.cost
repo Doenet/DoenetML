@@ -4,3 +4,6 @@ a piece whose domain is no number is left out: cells 230 · essential 4 · const
 its own domain cuts its pieces: cells 221 · essential 4 · constant 15 · instrs 2 · components 4
 pieces in variables of their own: cells 228 · essential 4 · constant 22 · instrs 2 · components 5
 its formula is its pieces as cases, in its variable (ADR 0104): cells 227 · essential 4 · constant 21 · instrs 2 · components 5
+a math reads its formula: cells 226 · essential 4 · constant 20 · instrs 2 · components 5
+its extrema: its pieces' and its corners' (ADR 0061): cells 6 · essential 0 · constant 6 · instrs 0 · components 5
+math reads its formula, and a copy is one: cells 11 · essential 0 · constant 11 · instrs 0 · components 6

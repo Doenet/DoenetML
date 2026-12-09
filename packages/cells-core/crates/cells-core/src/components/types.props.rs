@@ -219,7 +219,7 @@ impl ComponentType {
             | ListItem
             | InlineMath
             | DisplayMath
-            | MathRow
+            | NumberedDisplayMath
             | SideBySide
             | Stack
             | Tabular
@@ -274,6 +274,7 @@ impl ComponentType {
             | Group
             | Select
             | RepeatFor
+            | RepeatForTypedSequence
             | Collect
             | Point
             | Endpoint
@@ -327,6 +328,9 @@ impl ComponentType {
                 ("showNavigation", Is(Boolean)),
                 ("showBorder", Is(Boolean)),
                 ("fixAxes", Is(Boolean)),
+                // A grid's two spacings (ADR 0100).
+                ("xGridSpacing", Is(Number)),
+                ("yGridSpacing", Is(Number)),
             ],
             StickyGroup => &[
                 ("threshold", Is(Number)),
@@ -489,8 +493,12 @@ impl ComponentType {
                 ("selectedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
+                ("selectMultiple", Is(Boolean)),
+                ("numSelectedIndices", Is(Integer)),
+                ("selectedIndices", ListOf(Integer)),
+                ("selectedValues", ListOf(Text)),
             ],
-            Choice => &[("selected", Is(Boolean))],
+            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),
@@ -512,6 +520,10 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
+                // A list response, live and as submitted: the places a
+                // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
+                ("responseIndices", ListOf(Integer)),
+                ("submittedIndices", ListOf(Integer)),
             ],
             Response => &[
                 ("response", ByElement),
@@ -541,6 +553,8 @@ impl ComponentType {
             BestFitLine => &[("points", ListOf(Point))],
             Line | EquilibriumLine => &[
                 ("basedOnDirection", Is(Boolean)),
+                // Its equation (D69).
+                ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
             ],
@@ -722,6 +736,14 @@ impl ComponentType {
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],
             SortIndices | BinCounts => &[],
+            // Its number among the document's equations, as text (ADR
+            // 0044, amended), and whether a row is numbered.
+            NumberedEquation => &[("equationNumber", Is(Integer)), ("equationTag", Is(Text))],
+            MathRow => &[
+                ("numbered", Is(Boolean)),
+                ("equationNumber", Is(Integer)),
+                ("equationTag", Is(Text)),
+            ],
             // How many items it holds (D46 part 2).
             ItemList => &[("numItems", Is(Integer))],
             // What it counts into, of its `type` (ADR 0078).

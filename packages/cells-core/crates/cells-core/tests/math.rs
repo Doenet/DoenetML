@@ -83,10 +83,9 @@ fn a_literal_operand_is_one_cell_for_every_iteration() {
 }
 
 #[test]
-fn number_children_accept_math_text() {
+fn a_numbers_math_text_runs_no_engine() {
+    // Its values are in `number.spec.rs`.
     let doc = load(r#"<numberInput name="a" value="3"/><number name="n">2$a^2 - (1 + $a)/2</number><number name="k">4 * pi</number>"#).unwrap();
-    assert_eq!(doc.value("n", "value"), Some(16.0));
-    assert!((doc.value("k", "value").unwrap() - 4.0 * std::f64::consts::PI).abs() < 1e-12);
     assert!(!has_symbolic(&doc));
 }
 
@@ -108,7 +107,8 @@ fn symbolic_math_is_a_handle_and_evaluates_to_nan() {
 }
 
 #[test]
-fn function_calls_lower_to_their_operators() {
+fn function_calls_lower_to_their_operators_and_a_clamp_inverts_by_projection() {
+    // Their values are in `number.spec.rs`.
     let mut doc = load(
         r#"<numberInput name="a" value="2.6"/><numberInput name="b" value="-4"/>
 <number name="r">round($a)</number>
@@ -119,12 +119,6 @@ fn function_calls_lower_to_their_operators() {
 <number name="k">max(1, round(2.5)) + floor(-0.5)</number>"#,
     )
     .unwrap();
-    assert_eq!(doc.value("r", "value"), Some(3.0));
-    assert_eq!(doc.value("f", "value"), Some(3.0));
-    assert_eq!(doc.value("lo", "value"), Some(-4.0));
-    assert_eq!(doc.value("hi", "value"), Some(2.6));
-    assert_eq!(doc.value("c", "value"), Some(6.0));
-    assert_eq!(doc.value("k", "value"), Some(2.0), "constant calls fold");
     assert!(!has_symbolic(&doc));
     // A clamp inverts by projection: asking for 9 asks for 6, so a = 2.
     set_unchecked(&mut doc, "c", "value", 9.0);

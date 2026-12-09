@@ -1,9 +1,11 @@
 no attributes: from -10 to 10 both ways: cells 14 · essential 4 · constant 10 · instrs 0 · components 2
 the ranges given, and the current core's names for them: cells 14 · essential 4 · constant 10 · instrs 0 · components 2
 a scale request keeps the midpoint; one not positive is refused: cells 17 · essential 5 · constant 11 · instrs 1 · components 3
-identical scales: no range given: cells 19 · essential 4 · constant 12 · instrs 3 · components 3
-identical scales: xmin given: cells 20 · essential 3 · constant 13 · instrs 4 · components 3
-identical scales: every range given, the larger scale wins: cells 26 · essential 4 · constant 13 · instrs 9 · components 3
+identical scales: no range given: cells 23 · essential 6 · constant 12 · instrs 5 · components 3
+identical scales: xmin given: cells 26 · essential 6 · constant 13 · instrs 7 · components 3
+identical scales: the x range follows from the y range given: cells 25 · essential 6 · constant 12 · instrs 7 · components 3
+identical scales: xmin follows from xmax and the y range given: cells 22 · essential 6 · constant 11 · instrs 5 · components 3
+identical scales: every range given, the larger scale wins: cells 26 · essential 6 · constant 11 · instrs 9 · components 3
 identical scales: the ratio follows the scales, and a range is written as given: cells 16 · essential 5 · constant 11 · instrs 0 · components 3
 identical scales without an aspect ratio: the ratio follows the scales: cells 14 · essential 4 · constant 10 · instrs 0 · components 2
 a graph inside a graph has its parent's ranges: cells 17 · essential 5 · constant 11 · instrs 1 · components 4
@@ -12,3 +14,7 @@ a literal fixAxes holds the ranges: cells 13 · essential 0 · constant 13 · in
 it is laid out as an image, its axes shown unless not: cells 18 · essential 8 · constant 10 · instrs 0 · components 3
 a tick label shows as its ticks unless given: cells 17 · essential 6 · constant 11 · instrs 0 · components 4
 its axes are fixed when it is: cells 17 · essential 4 · constant 13 · instrs 0 · components 4
+its size, alignment and display mode, as given or by default: cells 18 · essential 8 · constant 10 · instrs 0 · components 3
+a grid of two positive numbers is its two spacings (ADR 0100): cells 33 · essential 16 · constant 17 · instrs 0 · components 5
+a grid it cannot read is none, with the current core's warning: cells 14 · essential 4 · constant 10 · instrs 0 · components 2
+a grid of references follows them, none while one is not positive: cells 45 · essential 12 · constant 15 · instrs 18 · components 5

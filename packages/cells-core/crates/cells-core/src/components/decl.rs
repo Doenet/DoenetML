@@ -808,6 +808,13 @@ pub struct Submit {
     pub response: usize,
     /// The prop it writes the response into.
     pub submitted: usize,
+    /// A response that is a list, as named sequences of the type: the
+    /// live one a submit reads and the one it writes, entry by entry (an
+    /// answer's `responseIndices` and `submittedIndices`, the places a
+    /// `<choiceInput selectMultiple>` chose, ADR 0077, amended). Its
+    /// length is the element's; past the live length its entries are the
+    /// missing value.
+    pub lists: Option<(&'static str, &'static str)>,
 }
 
 /// An input a component owns (ADR 0045): made for every element of the
@@ -1016,6 +1023,14 @@ pub struct ListProp {
     /// entry after the named sequences, 1 past the live length, ADR 0086),
     /// a path (`$int[3]`) names no entry past it, and its text stops at it.
     pub live: Option<&'static str>,
+    /// Named sequences a renderer does not read, though it reads the
+    /// rest of a rendered list: a choice input's `selectedValues`, which
+    /// only a reference reads.
+    pub quiet: &'static [&'static str],
+    /// Named sequences an action writes, as a table prop marked
+    /// `written_by_action` is: an answer's `submittedIndices`, the list
+    /// its submit records (ADR 0077, amended).
+    pub written: &'static [&'static str],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer
@@ -1232,6 +1247,10 @@ pub struct Flags {
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, D85): an `<updateValue>`.
     pub warns_when_dropped: bool,
+    /// An element among the children it reads as a value is built, a
+    /// component of it, and shows in its value as it shows in text, joined
+    /// with the rest (ADR 0053, amended for `<text>`).
+    pub joins_elements: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
@@ -1338,6 +1357,13 @@ pub enum Collection {
     /// The steps of a type with a [`StepGate`], in document order (ADR
     /// 0062).
     Steps,
+    /// The numbered equations of the document up to and including the
+    /// element, in document order, through every container, repeat and
+    /// choice (ADR 0044, amended): a `<men>`, and an `<mrow>` its own
+    /// `number` or its display's numbers. Its number counts them, as a
+    /// section's counts its siblings; one that is not numbered takes no
+    /// number.
+    Equations,
 }
 
 /// An operator over a collection's ports.

@@ -41,7 +41,12 @@ impl Document {
         };
         let cells = self.comp_cells(c);
         let just = cells[just_submitted];
-        let pairs = self.answer_responses(c);
+        let mut pairs = self.answer_responses(c);
+        // A list response's entries, each a live cell and its submitted
+        // copy (ADR 0077, amended).
+        if let Some((live, submitted)) = self.list_response(c) {
+            pairs.extend(live.into_iter().zip(submitted));
+        }
         let submitted: Vec<CellIdx> = pairs.iter().map(|&(_, s)| s).collect();
         let essentials = self.essentials();
         let mut seen = vec![false; self.cells.len()];

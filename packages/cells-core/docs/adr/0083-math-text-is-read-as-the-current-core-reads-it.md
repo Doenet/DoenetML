@@ -165,5 +165,7 @@ ADR 0008 (no symbolic inverse).
 ## Migration
 
 Done 2026-11-25, all five. Tested by `tests/math_functions.rs`,
-`components/values/math.spec.rs`, `tests/line_equation.rs`, `tests/vector_points.rs`,
-`tests/math.rs` and the spec snapshots (`function.cost`, `angle.cost`).
+`components/values/math.spec.rs`, `components/geometry/line.spec.rs`,
+`tests/vector_points.rs` (since 2026-12-09 cases of `polygon.spec.rs` and
+`polyline.spec.rs`), `tests/math.rs` and the spec snapshots
+(`function.cost`, `angle.cost`).

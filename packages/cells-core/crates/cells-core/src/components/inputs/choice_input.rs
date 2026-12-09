@@ -3,9 +3,11 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::document::{ActionView, CompIdx};
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::VecOp;
+use crate::tick::Request;
 
 component! {
     /// `<choiceInput>`: `selectedIndex` is the 1-based position of the
@@ -19,18 +21,33 @@ component! {
     /// children of the choice shown `k`-th. That is document order, or
     /// with `shuffleOrder` an order drawn at load from the seed (ADR 0037),
     /// the last choice kept last with `preserveLastChoice`.
-    /// `selectMultiple` is refused.
+    ///
+    /// With `selectMultiple` (its own, or the answer's whose `<choice>`s
+    /// it is made of), each `<choice>` holds where it was chosen among
+    /// those chosen (`selectedRank`, 0 for not), essential state a
+    /// student's selection writes, and the input derives the rest from
+    /// them (ADR 0077, amended). `selectedIndices` and `selectedValues`
+    /// are two more named sequences, one cell a choice: a capped list (ADR
+    /// 0041 decision 2) of the chosen places as shown, in the order they
+    /// were chosen (as the current core keeps them), and their texts, the
+    /// first `numSelectedIndices` live and the rest missing.
+    /// `selectedIndex` and `selectedValue` are the first. An answer
+    /// records `selectedIndices` itself, a list response (the answer's
+    /// `responseIndices`). A bare `$ci` is the text of its
+    /// choice, `selectedValue`, as the current core's `selectedValues`.
     tags: ["choiceInput"],
     flags: [copyable],
+    reads_as: Text,
     roles: [ImplicitChoiceInput],
     response: Index(selectedIndex),
     needs: Label,
     list_item: Choices,
-    default_prop: selectedIndex,
-    sequence: choiceOrder,
+    default_prop: selectedValue,
+    sequence: [choiceOrder, selectedIndices, selectedValues] quiet [selectedValues],
     props {
         preliminaryIndex: attr(0.0) { attribute: selectedIndex },
-        // `ChoiceIndex` over `preliminaryIndex`, with the number of choices.
+        // `ChoiceIndex` over `preliminaryIndex`, with the number of choices;
+        // with `selectMultiple` the first place chosen.
         selectedIndex: by_planner { interactive, rendered },
         // The place among its choices, from 1, of the one chosen (the one
         // `choiceOrder` names at `selectedIndex`), 0 for none (ADR 0077).
@@ -42,21 +59,27 @@ component! {
         valueChanged: by_planner { interactive },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Whether several may be chosen (ADR 0077, amended).
+        selectMultiple: by_planner { boolean, rendered },
+        // How many are chosen: the live length of `selectedIndices` and
+        // `selectedValues`.
+        numSelectedIndices: by_planner { rendered },
     }
     alternate_names {
         immediateValueChanged: valueChanged,
-        // One selected value, or none: the current core's list of them,
-        // shown as its one entry.
-        selectedValues: selectedValue,
+        numValues: numSelectedIndices,
+        values: selectedValues,
     }
     // Whether a renderer shows it as a dropdown.
     presentation { inline }
     attributes {
         selectedIndex: Value,
         selectMultiple: On,
+        matchPartial: On,
         shuffleOrder: On,
         preserveLastChoice: On,
     }
+    actions { updateSelectedIndices: select }
     params { VALUE_CHANGED }
     // Its choices are built as components, and counted here.
     children: Rendered {
@@ -69,15 +92,85 @@ component! {
 /// `<choice>` as shown, missing for none.
 pub const SELECTED_INDEX: usize = Props::AT.selectedIndex;
 
-/// Its choices must be `<choice>` elements; `selectMultiple` is refused.
-/// `choiceOrder` is the positions in order, or a shuffle of them by a
-/// draw (of all but the last, with `preserveLastChoice`).
+/// `updateSelectedIndices`: a student's choice of the places `args` (as
+/// shown, from 1), in the order given, which marks the input changed (ADR
+/// 0094). Of an input that selects several, each `<choice>` child's
+/// `selectedRank` is requested: where its place first comes among `args`
+/// (a place that names none, or one given before, is passed over), 0 when
+/// it is not among them, so the input reports them in the order given, as
+/// the current core keeps them; else `selectedIndex` is requested the
+/// first place, 0 (none) for none. The current core also passes over a
+/// disabled choice's place; a `disabled` choice is refused at load here,
+/// so none is.
+fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
+    let changed = view.request(Props::AT.valueChanged, 1.0);
+    if view.value(Props::AT.selectMultiple) != 1.0 {
+        let first = args.first().copied().unwrap_or(0.0);
+        return vec![view.request(SELECTED_INDEX, first), changed];
+    }
+    let choices: Vec<CompIdx> = view
+        .children()
+        .filter(|&k| view.type_of(k) == ComponentType::Choice)
+        .collect();
+    let order = view.sequence(0);
+    let mut rank = vec![0.0; choices.len()];
+    let mut next = 1.0;
+    for &place in args {
+        if place.fract() != 0.0 || place < 1.0 || place > order.len() as f64 {
+            continue;
+        }
+        let j = order[place as usize - 1];
+        if j.fract() == 0.0 && j >= 1.0 && j <= choices.len() as f64 && rank[j as usize - 1] == 0.0
+        {
+            rank[j as usize - 1] = next;
+            next += 1.0;
+        }
+    }
+    let mut out: Vec<Request> = choices
+        .iter()
+        .zip(rank)
+        .map(|(&k, r)| view.request_of(k, super::choice::SELECTED_RANK, r))
+        .collect();
+    out.push(changed);
+    out
+}
+
+/// Whether a choice input of record `record` selects several: its own
+/// `selectMultiple`, or, for the input an answer makes of its
+/// `<choice>`s, the answer's, which its record reads (ADR 0088).
+pub(crate) fn selects_multiple(record: &Record) -> bool {
+    Attrs::of(record).selectMultiple
+}
+
+/// Whether a choice input of record `record` gives partial credit with
+/// `selectMultiple`: its own `matchPartial` (an answer's is the answer's
+/// to read).
+pub(crate) fn matches_partial(record: &Record) -> bool {
+    Attrs::of(record).matchPartial
+}
+
+/// Its choices must be `<choice>` elements. `choiceOrder` is the
+/// positions in order, or a shuffle of them by a draw (of all but the
+/// last, with `preserveLastChoice`). With `selectMultiple`, what is
+/// chosen is its choices' flags.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    if attrs.selectMultiple {
-        return Err(Error::Unsupported("<choiceInput selectMultiple>".into()));
+    let multiple = attrs.selectMultiple;
+    if multiple && attrs.selectedIndex.is_some() {
+        return Err(Error::Unsupported(
+            "<choiceInput selectMultiple selectedIndex>: choose with each <choice>".into(),
+        ));
     }
     let n = attrs.choices.len();
+    // Its places chosen are sorted and counted by vector operators, as
+    // an answer's choices are chosen among (`MAX_CHOICES`).
+    if multiple && n > crate::limits::MAX_CHOICES {
+        return Err(Error::Unsupported(format!(
+            "<choiceInput selectMultiple> of more than {} choices",
+            crate::limits::MAX_CHOICES
+        )));
+    }
+    let base = (n + 1) as f64;
     let at = Props::PORTS;
     let mut wiring = ElemWiring::with_list(ComponentType::ChoiceInput, n);
     // How many of the positions are shuffled: none without
@@ -109,45 +202,199 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         order.extend(ports.into_iter().map(Wire::own));
     }
     order.extend((order.len() + 1..=n).map(|k| Wire::constant(k as f64)));
-    // The choice chosen, by its place among the choices: the place
-    // `choiceOrder` names at `selectedIndex`, 0 for none (a missing
-    // index chooses none).
-    let selected_choice = if shuffled > 1 {
-        let mut args = vec![at.selectedIndex];
-        args.extend(shuffled_ports.iter().copied());
-        for k in shuffled_ports.len() + 1..=n {
-            args.push(wiring.hidden(Source::constant(k as f64)));
+    // The order as ports: what is shown at each place, among the choices.
+    let mut order_ports: Vec<Port> = shuffled_ports.clone();
+    for k in shuffled_ports.len() + 1..=n {
+        order_ports.push(wiring.hidden(Source::constant(k as f64)));
+    }
+    // The choice at place `place` (as shown), by its place among the
+    // choices: `choiceOrder` there; missing for no place.
+    let choice_at = |wiring: &mut ElemWiring, place: Port| -> Port {
+        if shuffled > 1 {
+            let mut args = vec![place];
+            args.extend(order_ports.iter().copied());
+            wiring.hidden(Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                args,
+            ))
+        } else {
+            wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, place, n as f64))
         }
-        let chosen = wiring.hidden(Source::computed(
-            OpSpec::Vec(VecOp::Choose { n: byte(n) }),
-            args,
-        ));
-        Source::computed_k(OpSpec::NanTo, chosen, 0.0)
-    } else {
-        Source::computed_k(OpSpec::NanTo, at.selectedIndex, 0.0)
     };
-    // Its text, the empty text for none (the first branch). A copy whose
-    // choices are its referent's has none of its own to read: missing.
+    // The texts of the choices; a copy whose choices are its referent's
+    // has none of its own to read.
     let choices = ctx.children_playing(crate::components::Role::Choice);
-    let selected_value = if choices.len() == n {
-        let mut texts =
-            vec![wiring.hidden(Source::computed_k(OpSpec::Add, at.selectedChoice, 1.0))];
-        texts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))));
-        for choice in choices {
-            texts.push(wiring.hidden(choice.port(super::choice::Props::PORTS.text)));
-        }
-        Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n + 1) }), texts)
+    let own_choices = choices.len() == n && n > 0;
+    let texts: Vec<Port> = if own_choices {
+        choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.text)))
+            .collect()
     } else {
-        Source::absent()
+        Vec::new()
     };
+    // The text of the choice at `choice` (its place among the choices),
+    // missing for none, or none to read.
+    let text_of = |choice: Port| -> Wire {
+        if texts.is_empty() {
+            return Wire::absent();
+        }
+        let mut args = vec![choice];
+        args.extend(texts.iter().copied());
+        Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
+    };
+    // The places chosen, as shown, and how many: with `selectMultiple`
+    // from the choices' flags, else the one `selectedIndex` names.
+    let (first, indices, count): (Wire, Vec<Port>, Wire) = if multiple && own_choices {
+        let ranks: Vec<Port> = choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.selectedRank)))
+            .collect();
+        // The rank of the choice shown at each place.
+        let shown: Vec<Port> = (1..=n)
+            .map(|j| {
+                if shuffled > 1 {
+                    let mut args = vec![order_ports[j - 1]];
+                    args.extend(ranks.iter().copied());
+                    wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                        args,
+                    ))
+                } else {
+                    ranks[j - 1]
+                }
+            })
+            .collect();
+        // Whether the choice shown at each place is chosen: in document
+        // order, the choice's own `selected`.
+        let chosen: Vec<Port> = if shuffled > 1 {
+            shown
+                .iter()
+                .map(|&r| wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(r)])))
+                .collect()
+        } else {
+            choices
+                .iter()
+                .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.selected)))
+                .collect()
+        };
+        // Each place chosen as its rank then its place in one number
+        // (`rank * base + j`), else past every one (`j / 0`), sorted: the
+        // places chosen first, in the order chosen. The ranks are 1 to
+        // the number chosen (the action writes them so), so the `k`-th
+        // key's place is it less `k * base`. A request on `selectedIndex`
+        // stops at the sort, as no request writes a choice's rank.
+        let keys: Vec<Port> = shown
+            .iter()
+            .zip(&chosen)
+            .enumerate()
+            .map(|(j, (&r, &c))| {
+                let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, r, base));
+                let key = wiring.hidden(Source::computed_k(OpSpec::Add, scaled, (j + 1) as f64));
+                wiring.hidden(Source::computed(OpSpec::Div, vec![key, c]))
+            })
+            .collect();
+        let sorted = wiring.hidden_vector(
+            VecOp::Sort {
+                n: byte(n),
+                decreasing: false,
+            },
+            keys,
+        );
+        let indices: Vec<Port> = sorted
+            .iter()
+            .enumerate()
+            .map(|(k, &key)| {
+                let place =
+                    wiring.hidden(Source::computed_k(OpSpec::Sub, key, (k + 1) as f64 * base));
+                wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, place, n as f64))
+            })
+            .collect();
+        let count = Source::vector(
+            VecOp::Reduce {
+                op: crate::program::Reduction::Sum,
+                n: byte(n),
+            },
+            chosen,
+        );
+        (Wire::own(indices[0]), indices, count.into())
+    } else if multiple {
+        // A copy whose choices are its referent's: nothing to read.
+        let none: Vec<Port> = (0..n)
+            .map(|_| {
+                wiring.hidden(Source::op(
+                    OpSpec::ChoiceIndex,
+                    vec![Arg::Const(0.0), Arg::Const(0.0)],
+                ))
+            })
+            .collect();
+        (Wire::absent(), none, Wire::absent())
+    } else {
+        let one = Source::computed_k(OpSpec::ChoiceIndex, at.preliminaryIndex, n as f64);
+        let chosen = wiring.hidden(Source::op(
+            OpSpec::Lt,
+            vec![Arg::Const(0.0), Arg::Own(at.selectedIndex)],
+        ));
+        let mut indices = Vec::with_capacity(n);
+        if n > 0 {
+            indices.push(at.selectedIndex);
+        }
+        for _ in 1..n {
+            indices.push(wiring.hidden(Source::op(
+                OpSpec::ChoiceIndex,
+                vec![Arg::Const(0.0), Arg::Const(0.0)],
+            )));
+        }
+        (one.into(), indices, Wire::own(chosen))
+    };
+    // The choice chosen first, by its place among the choices, 0 for
+    // none (a missing index chooses none).
+    let first_place = match indices.first() {
+        Some(&k) if multiple => k,
+        _ => at.selectedIndex,
+    };
+    let first_choice = choice_at(&mut wiring, first_place);
+    let selected_choice = Source::computed_k(OpSpec::NanTo, first_choice, 0.0);
+    // Its text, the empty text for none (the first branch).
+    let selected_value = if texts.is_empty() {
+        Source::absent()
+    } else {
+        let mut args = vec![wiring.hidden(Source::computed_k(OpSpec::Add, at.selectedChoice, 1.0))];
+        args.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))));
+        args.extend(texts.iter().copied());
+        Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n + 1) }), args)
+    };
+    // The first is the choice chosen first's.
+    let values: Vec<Wire> = indices
+        .iter()
+        .enumerate()
+        .map(|(i, &k)| {
+            let choice = if i == 0 {
+                first_choice
+            } else {
+                choice_at(&mut wiring, k)
+            };
+            text_of(choice)
+        })
+        .collect();
     wiring.set_sequence("choiceOrder", order);
+    wiring.set_sequence(
+        "selectedIndices",
+        indices.into_iter().map(Wire::own).collect(),
+    );
+    wiring.set_sequence("selectedValues", values);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
-        preliminaryIndex: attrs.selectedIndex.unwrap_or(Source::given(0.0)).into(),
-        selectedIndex: Source::computed_k(OpSpec::ChoiceIndex, at.preliminaryIndex, n as f64)
-            .into(),
+        preliminaryIndex: if multiple {
+            Wire::constant(0.0)
+        } else {
+            attrs.selectedIndex.unwrap_or(Source::given(0.0)).into()
+        },
+        selectedIndex: first,
         selectedChoice: selected_choice.into(),
         selectedValue: selected_value.into(),
+        selectMultiple: Wire::constant(if multiple { 1.0 } else { 0.0 }),
+        numSelectedIndices: count,
     });
     Ok(wiring)
 }

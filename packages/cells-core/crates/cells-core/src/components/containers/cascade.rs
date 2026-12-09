@@ -11,8 +11,10 @@
 //! complete (each one's `creditAchievedForProgress` is 1, or it holds
 //! nothing scored), or `revealAll` is 1. A step not there is not shown,
 //! not scored and not in the text; a held-back section or cascade keeps
-//! its heading unless `hideFutureSections`. Each step aggregates its own
-//! scores, as the current core's `childrenAggregateScores` makes it.
+//! its heading unless `hideFutureSections`. A step aggregates its own
+//! scores only when its author says so: the cascade tracks its steps'
+//! progress and does not change how the document is scored (D86,
+//! amended by #2808).
 //!
 //! A `<cascadeMessage>` is a block shown for a gap between the steps shown
 //! and those held back: one per gap, as the current core chooses it

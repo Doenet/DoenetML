@@ -30,6 +30,9 @@ component! {
         coeffvar2: by_planner,
         coeff0: by_planner,
         basedOnDirection: by_planner { rendered },
+        // Its equation, `0 = a x + b y + c` in its variables (D69), which
+        // it stands in as for a math; one-way.
+        equation: by_planner { expr_of: equation },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
     }
@@ -79,6 +82,19 @@ fn variables(attrs: &Attrs) -> (String, String) {
         Ok([vx, vy]) => (vx, vy),
         Err(_) => ("x".into(), "y".into()),
     }
+}
+
+/// Its equation from its two points, in its variables (D69): what it is
+/// made into as a math, and shows in text.
+fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs) -> Wire {
+    let at = Props::PORTS;
+    let (vx, vy) = variables(attrs);
+    let vx = wiring.hidden(ctx.symbol(&vx));
+    let vy = wiring.hidden(ctx.symbol(&vy));
+    Wire::computed(
+        OpSpec::Sym(crate::program::SymKind::LineEquation),
+        vec![at.x1, at.y1, at.x2, at.y2, vx, vy],
+    )
 }
 
 /// Plans a line from its equation, or its `through` points and a
@@ -160,6 +176,7 @@ pub(super) fn plan_as(
             OpSpec::Div,
             vec![at.coeffvar1, at.coeffvar2],
         ));
+        let equation = equation_of(ctx, &mut wiring, &attrs);
         let xi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar1]));
         let yi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar2]));
         wiring.set_public(
@@ -175,6 +192,7 @@ pub(super) fn plan_as(
                 coeffvar2: b.into(),
                 coeff0: c.into(),
                 basedOnDirection: Wire::constant(0.0),
+                equation,
                 // Planned after (`plan_display`).
                 labelPosition: Wire::absent(),
             }
@@ -239,6 +257,7 @@ pub(super) fn plan_as(
     let ax = wiring.hidden(Source::computed(OpSpec::Mul, vec![at.coeffvar1, at.x1]));
     let by = wiring.hidden(Source::computed(OpSpec::Mul, vec![at.coeffvar2, at.y1]));
     let sum = wiring.hidden(Source::computed(OpSpec::Add, vec![ax, by]));
+    let equation = equation_of(ctx, &mut wiring, &attrs);
     wiring.set_public(
         Props {
             x1,
@@ -252,6 +271,7 @@ pub(super) fn plan_as(
             coeffvar2: Wire::computed(OpSpec::Sub, vec![at.x1, at.x2]),
             coeff0: Wire::computed(OpSpec::Negate, vec![sum]),
             basedOnDirection: based_on_direction,
+            equation,
             labelPosition: Wire::absent(),
         }
         .into_iter()
