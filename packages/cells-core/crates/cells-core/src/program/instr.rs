@@ -203,6 +203,19 @@ pub enum SymKind {
         /// Which relation.
         rel: crate::sym::SetRel,
     },
+    /// The position (from 1) an index operator finds among `n` inputs
+    /// compared as text (ADR 0053, ADR 0108): a value's text as
+    /// [`SymKind::Order`] reads it, a missing input no value. `find`
+    /// says what it looks for; one that looks for a target has it as
+    /// input 0, the values after. 0 when there is none.
+    TextFind {
+        /// How many inputs.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+        /// What it looks for.
+        find: crate::program::TextFind,
+    },
     /// 1 when input 0 is wholly blank (`isblank()`, D88 items 5 and 8):
     /// the blank, missing or NaN, or an expression that is the blank
     /// itself; 0 for anything else, `x + ＿` included. Never blank.
@@ -848,6 +861,7 @@ impl SymKind {
                 | SymKind::Order { .. }
                 | SymKind::Tally { .. }
                 | SymKind::TallyDistinct { .. }
+                | SymKind::TextFind { .. }
                 | SymKind::TextEquals { .. }
                 | SymKind::TextChoice { .. }
                 | SymKind::TextNumber
@@ -882,6 +896,11 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => SymKind::TallyDistinct {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::TextFind { n, find, .. } => SymKind::TextFind {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+                find,
             },
             SymKind::Tuple { n, .. } => SymKind::Tuple {
                 n,
@@ -1063,7 +1082,9 @@ impl OpSpec {
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
             ) => *n as usize,
             OpSpec::Sym(SymKind::Tally { n, k, .. }) => *n as usize + *k as usize,
-            OpSpec::Sym(SymKind::TallyDistinct { n, .. }) => *n as usize,
+            OpSpec::Sym(SymKind::TallyDistinct { n, .. } | SymKind::TextFind { n, .. }) => {
+                *n as usize
+            }
             OpSpec::Sym(
                 SymKind::EvalFunction | SymKind::SampleFunction | SymKind::SampleBezier { .. },
             ) => usize::MAX,
@@ -1304,6 +1325,11 @@ mod arity {
                 rel: crate::sym::SetRel::ElementOf,
             }),
             OpSpec::Sym(SymKind::IsBlank),
+            OpSpec::Sym(SymKind::TextFind {
+                n: 3,
+                kinds: 0,
+                find: crate::program::TextFind::Equal,
+            }),
             OpSpec::Vec(VecOp::SequenceParams { given: 0b0110 }),
             OpSpec::Vec(VecOp::SequenceCount { n_exclude: 1 }),
             OpSpec::Vec(VecOp::SequenceEntry { n_exclude: 1 }),
@@ -1495,12 +1521,13 @@ mod arity {
                     SymKind::NumberAsMath => 69,
                     SymKind::SetRelation { .. } => 70,
                     SymKind::IsBlank => 71,
+                    SymKind::TextFind { .. } => 72,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 100;
+    const N_TAGS: usize = 101;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

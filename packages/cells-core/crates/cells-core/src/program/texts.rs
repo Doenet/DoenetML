@@ -322,3 +322,83 @@ pub(crate) fn letters_number(s: &str) -> Option<f64> {
             .fold(0.0, |n, b| n * 26.0 + f64::from(b - b'A' + 1)),
     )
 }
+
+/// What a [`SymKind::TextFind`](super::SymKind::TextFind) looks for among
+/// texts, as an index operator does among numbers
+/// ([`Reduction`](super::Reduction)'s `ArgMin`, `ArgMax`, `IndexOf` and
+/// `SearchSorted`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextFind {
+    /// The least: an `<argMin>`'s.
+    Least,
+    /// The greatest: an `<argMax>`'s.
+    Greatest,
+    /// The first equal to the target: an `<indexOf>`'s.
+    Equal,
+    /// Where the target would go: a `<searchSorted>`'s.
+    Place {
+        /// After equal ones rather than before.
+        right: bool,
+        /// Whatever order the values are in.
+        unsorted: bool,
+    },
+}
+
+impl TextFind {
+    /// The 1-based position among `words` (no word: no value, passed
+    /// over) it finds, input 0 the target when it takes one; 0 for none.
+    pub(crate) fn position(self, words: &[Option<String>]) -> f64 {
+        match self {
+            TextFind::Least | TextFind::Greatest => {
+                let mut best: Option<(usize, &String)> = None;
+                for (k, w) in words.iter().enumerate() {
+                    let Some(w) = w else { continue };
+                    let better = match best {
+                        None => true,
+                        Some((_, b)) if self == TextFind::Least => w < b,
+                        Some((_, b)) => w > b,
+                    };
+                    if better {
+                        best = Some((k, w));
+                    }
+                }
+                best.map_or(0.0, |(k, _)| (k + 1) as f64)
+            }
+            TextFind::Equal => match words.split_first() {
+                Some((Some(target), xs)) => xs
+                    .iter()
+                    .position(|x| x.as_ref() == Some(target))
+                    .map_or(0.0, |k| (k + 1) as f64),
+                _ => 0.0,
+            },
+            TextFind::Place { right, unsorted } => {
+                let Some((Some(target), xs)) = words.split_first() else {
+                    return 0.0;
+                };
+                if xs.is_empty() {
+                    return 0.0;
+                }
+                let before = |x: &String| x < target || (right && x == target);
+                if unsorted {
+                    return (xs.iter().flatten().filter(|x| before(x)).count() + 1) as f64;
+                }
+                let ordered = xs
+                    .iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .windows(2)
+                    .all(|w| w[0] <= w[1]);
+                if !ordered {
+                    return 0.0;
+                }
+                let mut index = 1;
+                for (k, x) in xs.iter().enumerate() {
+                    if x.as_ref().is_some_and(before) {
+                        index = k + 2;
+                    }
+                }
+                index as f64
+            }
+        }
+    }
+}
