@@ -2487,11 +2487,52 @@ export default class Answer extends InlineComponent {
             },
         };
 
+        // The one response itself, not an alias of the record's first entry:
+        // an index after it selects the entries of its value (D80), as after
+        // `submittedResponse`, not a response by position (D84).
         stateVariableDefinitions.currentResponse = {
-            isAlias: true,
-            targetVariableName: "currentResponse1",
             description:
                 "The current (unsubmitted) response, of an answer that has one response.",
+            public: true,
+            shadowingInstructions: {
+                addAttributeComponentsShadowingStateVariables: {
+                    displayDigits: {
+                        stateVariableToShadow: "displayDigitsForResponses",
+                    },
+                },
+            },
+            returnDependencies: () => ({
+                currentResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "currentResponses",
+                },
+                propertyTypes: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "propertyTypes",
+                },
+            }),
+            definition({ dependencyValues, componentInfoObjects }) {
+                if (dependencyValues.currentResponses.length > 0) {
+                    return {
+                        setValue: {
+                            currentResponse:
+                                dependencyValues.currentResponses[0],
+                        },
+                    };
+                }
+                const atLoad = dependencyValues.propertyTypes?.currentResponse;
+                return {
+                    setValue: {
+                        currentResponse:
+                            typeof atLoad === "string"
+                                ? missingValueOfType(
+                                      atLoad,
+                                      componentInfoObjects,
+                                  )
+                                : "\uFF3F",
+                    },
+                };
+            },
         };
 
         stateVariableDefinitions.numSubmittedResponses = {

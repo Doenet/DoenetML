@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { responseTypes } from "../utils/responseTypes";
+import { principle } from "../principles/principle";
 import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
@@ -1643,9 +1644,12 @@ describe("Point and vector lists as list components @group4", async () => {
         });
     });
 
-    it("an entry describes its style and whether a constraint was used, as a point or vector does", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry describes its style and whether a constraint was used, as a point or vector does (COMP-3)",
+        { tags: [...principle("COMP-3"), "changed:D80"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
         <pointList name="pl">(1,2) <point styleNumber="3">(3,4)</point> <point>(1.2,3.7)<constrainToGrid/></point></pointList>
         <pointList name="pc">(1.2,2.7) (8,4)<constrainToGrid/></pointList>
@@ -1656,46 +1660,47 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="constraints">$pl[1].constraintUsed, $pl[2].constraintUsed, $pl[3].constraintUsed; $pc[1].constraintUsed, $pc[2].constraintUsed</p>
     <p name="coords">$pl[2].coords[1]; $pl.coords[1]</p>
     `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "pStyle",
-                "vStyle",
-                "constraints",
-                "coords",
-            ]),
-        ).eqls({
-            // an authored point or vector's entry is described in its style
-            pStyle: "blue, orange, blue; orange triangle; orange",
-            vStyle: "red, orange; red vector",
-            constraints: "false, false, true; true, true",
-            // An index into the coordinates of an entry, which are not an
-            // array, names nothing, as `$P.coords[1]` does (#2413), so it is
-            // missing (D37). After the list (`$pl.coords[1]`) it names
-            // nothing too: a property after a list is its own (D59).
-            coords: "＿; ＿",
-        });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "pStyle",
+                    "vStyle",
+                    "constraints",
+                    "coords",
+                ]),
+            ).eqls({
+                // an authored point or vector's entry is described in its style
+                pStyle: "blue, orange, blue; orange triangle; orange",
+                vStyle: "red, orange; red vector",
+                constraints: "false, false, true; true, true",
+                // An index into the coordinates of an entry selects an entry of
+                // that math, as `$P.coords[1]` does (D80; it named nothing,
+                // #2413). After the list (`$pl.coords[1]`) it names nothing: a
+                // property after a list is its own (D59).
+                coords: "3; ＿",
+            });
 
-        // a vector's label is at its center
-        const rendererState =
-            core.core.rendererInstructionBuilder.rendererState;
-        const labelPositions = (
-            await drawnIn(core, resolvePathToNodeIdx, "g")
-        ).map(
-            (child: any) =>
-                rendererState[child.componentIdx].stateValues.labelPosition,
-        );
-        expect(labelPositions).eqls([
-            "upperright",
-            "upperright",
-            "upperright",
-            "upperright",
-            "upperright",
-            "center",
-            "center",
-        ]);
-    });
+            // a vector's label is at its center
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            const labelPositions = (
+                await drawnIn(core, resolvePathToNodeIdx, "g")
+            ).map(
+                (child: any) =>
+                    rendererState[child.componentIdx].stateValues.labelPosition,
+            );
+            expect(labelPositions).eqls([
+                "upperright",
+                "upperright",
+                "upperright",
+                "upperright",
+                "upperright",
+                "center",
+                "center",
+            ]);
+        },
+    );
 
     it("PreFigure output, graph controls and a legend find each entry, as they find points and vectors", async () => {
         // the same graphs, with the items as a list and as components

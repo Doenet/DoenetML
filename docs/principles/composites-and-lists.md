@@ -195,7 +195,7 @@ Whether a tag is built as a composite or a list component never changes which ki
   does (a math has no `xs`). **Done by #2696** (closing #2684). `$g[2].matrix[1]` (a row) and
   `$g[2].xs`'s `w0104` follow the math written alone since #2704. Decided (D80): an
   index after any property whose value has entries selects them, so `$pl[2].coords[1]` is `3`,
-  as `$P.coords[1]` is; today both are `w0100` (**known violation**, #2702).
+  as `$P.coords[1]` is (done by #2844, closing #2702; both were `w0100`).
 - **Property:** the collection's own, never an item's. Its own properties are `numItems`
   (entries, iterations, picks), the settings every component has (`hide`, `fixed`, `disabled`),
   and the properties the tag declares for itself. `$pl.x` of a `<pointList>` names nothing, with

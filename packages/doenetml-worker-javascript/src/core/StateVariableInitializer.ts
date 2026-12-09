@@ -4,6 +4,7 @@ import { reportInternalError } from "../utils/internalErrors";
 import { deepClone, flattenDeep, type Position } from "@doenet/utils";
 import type { ComponentInstance } from "../types/componentInstance";
 import { readHeldCopySnapshot } from "../utils/copySnapshot";
+import { typeHasEntries } from "../utils/listEntryReference";
 import {
     canChange,
     changeContext,
@@ -2414,6 +2415,7 @@ export async function arrayEntryNamesFromPropIndex({
     reference,
     reportIndexIntoScalar = true,
     watch,
+    indexIntoPropertyValueIsChain = false,
 }: {
     core: Core;
     stateVariables: string[];
@@ -2458,6 +2460,15 @@ export async function arrayEntryNamesFromPropIndex({
      * decided once, now.
      */
     watch?: { owner: number; isCurrent: () => boolean };
+    /**
+     * Whether the reference reads an index after a property whose value has
+     * entries (a math or a list) as an index into that value (D80): a copy
+     * does, a step at a time (`indexAfterPropertyChainOf` in
+     * `utils/propertyChain.js`), so such
+     * an index names no variable here and is not reported. Any other reader
+     * reports it, as before.
+     */
+    indexIntoPropertyValueIsChain?: boolean;
 }) {
     /**
      * Report that the index the author wrote cannot be applied.
@@ -2483,6 +2494,22 @@ export async function arrayEntryNamesFromPropIndex({
                 }),
             );
         }
+    }
+
+    /**
+     * Whether the values of `stateVarObj` (named `varName`) have entries an
+     * index selects: they are made as a `<math>` or a type that is one, or
+     * as a list (`typeHasEntries`), by the declared type (a point's
+     * `coords`, an image's `licenseNames`) or, for a property with none, the
+     * type decided when the document loaded (an answer's
+     * `submittedResponse`, `propertyTypesAtLoad.ts`; TYPE-1, TYPE-3).
+     */
+    function holdsEntries(stateVarObj: any, varName: string) {
+        const atLoad = component.doenetAttributes?.propertyTypes?.[varName];
+        return typeHasEntries(
+            stateVarObj.shadowingInstructions?.createComponentOfType ?? atLoad,
+            core.componentInfoObjects,
+        );
     }
 
     // An index below 1 names nothing, whatever the variable and its length:
@@ -2606,19 +2633,33 @@ export async function arrayEntryNamesFromPropIndex({
             // `arrayVarNameFromPropIndex` dropped the extra index (D27,
             // NAME-2, #2478).
             //
-            // Not for an entry that a property of its own name stands for
-            // (an alias, `numericalSolution` for `numericalSolution1`):
-            // the name arrives here as the entry's, and an index after the
-            // alias selects among the array's entries, as it always has
-            // (`$ode.numericalSolution[2]` is `numericalSolution2`). Nor,
-            // as the two arrive the same, for that entry named directly:
-            // `$P.x1[2]` is `x2`, as before.
-            const aliasTargets = Object.values(component.stateVarAliases ?? {});
+            // That includes an entry that a property of its own name stands
+            // for (an alias: `x` for `x1`, `selectedValue` for
+            // `selectedValue1`), which arrives here as the entry's name: an
+            // index after it selects the entries of that entry's value, never
+            // the array's other entries (D80, superseding #2518's record that
+            // `$P.x[2]` is `x2`). An entry with no dimensions left whose
+            // type has entries (`selectedValue` of a choice holding
+            // `(7,8)`) names no variable and is not reported, for a copy,
+            // which reads the index on the entry's value a step at a time
+            // (`indexAfterPropertyChainOf`): `$ci.selectedValue[2]` is `8`,
+            // and `$P.x[1]` reports `doenet-w0100` there, as `$m[1]` of
+            // `<math name="m">3</math>` does.
             if (
                 !arrayStateVarObj.indexesAnyDepth &&
-                propIndex.length > stateVarObj.numDimensions &&
-                !aliasTargets.includes(varName)
+                propIndex.length > stateVarObj.numDimensions
             ) {
+                if (
+                    indexIntoPropertyValueIsChain &&
+                    stateVarObj.numDimensions === 0 &&
+                    holdsEntries(
+                        arrayStateVarObj,
+                        stateVarObj.arrayStateVariable,
+                    )
+                ) {
+                    newVarNames.push(INDEX_NAMES_NOTHING);
+                    continue;
+                }
                 reportPropIndexFailure(varName, " as it has too many indices");
                 newVarNames.push(INDEX_NAMES_NOTHING);
                 continue;
@@ -2627,6 +2668,16 @@ export async function arrayEntryNamesFromPropIndex({
                 propIndex,
                 varName,
             );
+        } else if (
+            indexIntoPropertyValueIsChain &&
+            holdsEntries(stateVarObj, varName)
+        ) {
+            // An index after a property whose value has entries selects them
+            // (D80): `$P.coords[1]` is entry 1 of the math `$P.coords`
+            // gives, and `$a.submittedResponse[2]` entry 2 of the list it
+            // gives, read by the copy a step at a time.
+            newVarNames.push(INDEX_NAMES_NOTHING);
+            continue;
         } else {
             reportPropIndexFailure(
                 varName,

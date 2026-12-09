@@ -248,8 +248,9 @@ Evidence: `T/copying/indexSelectsInstances.test.ts`, `T/copying/index_into_value
   so `$m[1][2]` of `((1,2),(3,4))` is `2`;
 - list entries are indexed the same way, and `$l.value[2]` is `$l[2]` of a `<mathList>` `l`. `$l.coords[1]` is `＿` with
   `w0100`, as `$P.coords[1]` is. **Revised by D80:** an index after any property selects the
-  entries of its value, so `$P.coords[1]` is `3` and `$l.coords[1]` an entry (**known
-  violation**, #2702);
+  entries of its value, so `$P.coords[1]` is `3` and `$pl[2].coords[1]` of a `<pointList>` an
+  entry (done by #2844, closing #2702). `$l.coords[1]` after a list names the list's own
+  property instead (D59, `w0200`);
 - an index never reaches the `<setup>` a repeat adds;
 - an index into a scalar entry of a `<mathList>` is missing with `w0100`, and refuses a write;
 - an index past the content of an iteration that holds something other than one list or repeat
@@ -263,6 +264,12 @@ Evidence: `T/copying/indexSelectsInstances.test.ts`, `T/copying/index_into_value
 missing at load follows it as it appears. Past the end, `$nl[4][1]` gives `w0100` (the entry type
 decides), while `$ml[4][1]` stays silent. An alias of an array's first entry still selects among
 the entries (`$P.x[2]`, `$P.x1[2]` is `x2`, `$ode.numericalSolution[2]`), as before.
+**Superseded by D80** (the maintainer's decision on #2844; done by #2844): an index after an
+alias of an array's entry, or after the entry named directly, selects the entries of that
+entry's value, never the array's other entries. `$P.x[2]`, `$P.x1[2]` and `$P.x[1]` of a point
+name nothing (`w0100`; an info where the reader can change the value, DIAG-2);
+`$ci.selectedValue[2]` of a choice holding `(7,8)` is `8`; `$ode.numericalSolution[2]` names
+nothing, and `$ode.numericalSolutions[2]` is the second solution.
 
 Known violations:
 - `w0181` is a warning even when the count comes from a value that can change, such as a repeat

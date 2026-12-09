@@ -497,10 +497,28 @@ export function listEntryPropertyPath({
                     componentInfoObjects,
                 );
             }
-            // An index into a property that is not an array names nothing,
-            // and is reported as `$P.coords[1]` is: the entry's array for
-            // the property is given an index too many
-            // (`arrayEntryNamesFromPropIndex`).
+            // An index into a property whose value has entries (a math or
+            // a list) selects the entries of that value, as `$P.coords[1]`
+            // does (D80): it is not a property of the entries, but a step
+            // read on the value `$l[2].coords` gives
+            // (`indexAfterPropertySplit`, `utils/propertyChain.js`).
+            if (
+                !isArrayProperty(listClass, property, componentInfoObjects) &&
+                typeHasEntries(
+                    listEntryPropertyType(
+                        listClass,
+                        property,
+                        componentInfoObjects,
+                    ),
+                    componentInfoObjects,
+                )
+            ) {
+                return undefined;
+            }
+            // An index into a property that is not an array, and whose value
+            // has no entries, names nothing, and is reported as
+            // `$n.value[1]` is: the entry's array for the property is given
+            // an index too many (`arrayEntryNamesFromPropIndex`).
             if (!isArrayProperty(listClass, property, componentInfoObjects)) {
                 return {
                     path: [
@@ -737,6 +755,29 @@ function isArrayProperty(
                 listClass.listEntryComponentType
             ]?.stateVariableDescriptions[property] as any
         )?.isArray,
+    );
+}
+
+/**
+ * Whether a value made as a component of type `componentType` has entries an
+ * index selects (D80, by D27's rule for that value): a `<math>` or a type
+ * that is one (entry i of a tuple or vector, row i of a matrix), or a list
+ * (entry i of the list). Decided by the type, never the value (TYPE-3).
+ */
+export function typeHasEntries(
+    componentType: string | undefined,
+    componentInfoObjects: ComponentInfoObjects,
+): boolean {
+    if (typeof componentType !== "string") {
+        return false;
+    }
+    return (
+        componentInfoObjects.isInheritedComponentType({
+            inheritedComponentType: componentType,
+            baseComponentType: "math",
+        }) ||
+        (componentInfoObjects.allComponentClasses[componentType] as any)
+            ?.listEntryComponentType !== undefined
     );
 }
 

@@ -81,6 +81,8 @@ import {
     PROPERTY_CHAIN,
     chainPrefixLength,
     firstStepNamesNoProperty,
+    indexAfterPropertyChainOf,
+    indexAfterPropertySplit,
     propertyChainOf,
     propertyChainReplacements,
     stepGivesList,
@@ -894,6 +896,11 @@ export default class Copy extends CompositeComponent {
                                 // so it is not reported again as an index
                                 // into each replacement's value.
                                 indexPastComposite,
+                                // An index after a property whose value
+                                // has entries (`$P.coords[1]`) is read a
+                                // step at a time
+                                // (`indexAfterPropertyChainOf`, D80).
+                                indexIntoPropertyValueIsChain: true,
                                 // Only which property is read is needed
                                 // here, so a source withheld from what is
                                 // shown is not evaluated (#2152). Once it is
@@ -997,9 +1004,12 @@ export default class Copy extends CompositeComponent {
                 const dependencies = {};
                 const path = stateValues.unresolvedPath;
                 const prefixLength = chainPrefixLength(path);
+                // An index after a property, read on the property's value
+                // when it has entries (`$P.coords[1]`, D80)
+                const split = indexAfterPropertySplit(path);
                 if (
                     stateValues.implicitProp ||
-                    !prefixLength ||
+                    !(prefixLength || split) ||
                     stateValues.propNameFoundBySource === null
                 ) {
                     return dependencies;
@@ -1023,35 +1033,80 @@ export default class Copy extends CompositeComponent {
                     ) {
                         continue;
                     }
-                    dependencies["chainPrefix" + ind] = {
+                    const readPrefix = (unresolvedPath) => ({
                         dependencyType: "stateVariableFromUnresolvedPath",
                         componentIdx: source.componentIdx,
-                        unresolvedPath: path.slice(0, prefixLength),
+                        unresolvedPath,
                         returnAsComponentObject: true,
                         variablesOptional: true,
                         publicStateVariablesOnly: true,
                         useMappedVariableNames: true,
                         withheldValuesNotRead: true,
-                    };
+                        indexIntoPropertyValueIsChain: true,
+                    });
+                    if (prefixLength) {
+                        dependencies["chainPrefix" + ind] = readPrefix(
+                            path.slice(0, prefixLength),
+                        );
+                    }
+                    if (split) {
+                        dependencies["indexAfterPropertyPrefix" + ind] =
+                            readPrefix(split.prefix);
+                        // the types its properties were given at load (an
+                        // answer's `submittedResponse`)
+                        dependencies["indexAfterPropertyTypes" + ind] = {
+                            dependencyType: "doenetAttribute",
+                            componentIdx: source.componentIdx,
+                            attributeName: "propertyTypes",
+                        };
+                    }
                 }
                 return dependencies;
             },
             definition({ dependencyValues, componentInfoObjects }) {
                 const propertyChainBySource = [];
+                const path = dependencyValues.unresolvedPath;
+                const split = indexAfterPropertySplit(path);
                 for (const key in dependencyValues) {
-                    if (!key.startsWith("chainPrefix")) {
+                    const ind = Number(
+                        key.replace(
+                            /^(chainPrefix|indexAfterPropertyPrefix)/,
+                            "",
+                        ),
+                    );
+                    if (
+                        !/^(chainPrefix|indexAfterPropertyPrefix)/.test(key) ||
+                        propertyChainBySource[ind]
+                    ) {
                         continue;
                     }
-                    const chain = propertyChainOf({
-                        prefix: dependencyValues[key],
-                        unresolvedPath: dependencyValues.unresolvedPath,
-                        componentInfoObjects,
-                    });
-                    const ind = Number(key.slice("chainPrefix".length));
+                    // A chain whose first step names something, else an
+                    // index after a property read on the property's math
+                    // (`$P.coords[1]`, `$P.coords[1].latex`)
+                    const chain =
+                        (dependencyValues["chainPrefix" + ind] &&
+                            propertyChainOf({
+                                prefix: dependencyValues["chainPrefix" + ind],
+                                unresolvedPath: path,
+                                componentInfoObjects,
+                            })) ||
+                        indexAfterPropertyChainOf({
+                            prefix: dependencyValues[
+                                "indexAfterPropertyPrefix" + ind
+                            ],
+                            split,
+                            propertyTypes:
+                                dependencyValues[
+                                    "indexAfterPropertyTypes" + ind
+                                ],
+                            componentInfoObjects,
+                        });
                     if (chain) {
                         propertyChainBySource[ind] = chain;
                     } else if (
-                        firstStepNamesNoProperty(dependencyValues[key])
+                        firstStepNamesNoProperty(
+                            dependencyValues["chainPrefix" + ind],
+                        )
                     ) {
                         propertyChainBySource[ind] = {
                             firstStepNamesNoProperty: true,
@@ -5087,14 +5142,18 @@ export async function replacementFromProp({
                 // reported below
             } else if (unresolvedPath[0].name === "") {
                 // A deep property chain after an entry of a list
-                // (`$pl[5].coords.latex`) whose entry is past the end names
-                // nothing, silently, as `$pl[5].coords` does (#1499, D19).
+                // (`$pl[5].coords.latex`), or an index after a property of
+                // one (`$pl[5].coords[1]`, D80), whose entry is past the end
+                // names nothing, silently, as `$pl[5].coords` does (#1499,
+                // D19).
                 const entryType =
                     components[replacementSource.componentIdx]?.constructor
                         .listEntryComponentType;
                 if (
                     entryType !== undefined &&
-                    chainPrefixLength(unresolvedPath) === 2 &&
+                    (chainPrefixLength(unresolvedPath) === 2 ||
+                        indexAfterPropertySplit(unresolvedPath)?.prefix
+                            .length === 2) &&
                     typeHasProperty({
                         componentType: entryType,
                         propName: unresolvedPath[1].name,

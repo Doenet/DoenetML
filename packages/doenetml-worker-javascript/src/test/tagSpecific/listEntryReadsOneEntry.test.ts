@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import { updateMathInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
@@ -353,20 +354,37 @@ describe("An array property after an index into a list @group4", async () => {
         }
     });
 
-    it("an index after a property that is not an array names nothing, as for a point (B18)", async () => {
-        for (const property of ["coords[1]", "xs[0]", "xs[2]", "coords"]) {
-            const entry = await textsOf(
-                `<pointList name="g">(1,2) (3,4)</pointList><p name="a">$g[2].${property}</p>`,
-                ["a"],
-            );
-            const alone = await textsOf(
-                `<point name="w">(3,4)</point><p name="a">$w.${property}</p>`,
-                ["a"],
-            );
-            expect(await entry.texts(), property).eqls(await alone.texts());
-            expect(entry.warnings, property).eqls(alone.warnings);
-        }
-    });
+    it(
+        "an index after a property of an entry is what it is on a point (B18, D80) (COMP-3)",
+        { tags: [...principle("COMP-3"), "changed:D80"] },
+        async () => {
+            // `coords[1]` named nothing on both (B18), and is now the first
+            // coordinate on both (D80)
+            for (const property of [
+                "coords[1]",
+                "coords[3]",
+                "coords[1][1]",
+                "xs[0]",
+                "xs[2]",
+                "coords",
+            ]) {
+                const entry = await textsOf(
+                    `<pointList name="g">(1,2) (3,4)</pointList><p name="a">$g[2].${property}</p>`,
+                    ["a"],
+                );
+                const alone = await textsOf(
+                    `<point name="w">(3,4)</point><p name="a">$w.${property}</p>`,
+                    ["a"],
+                );
+                expect(await entry.texts(), property).eqls(await alone.texts());
+                expect(entry.warnings, property).eqls(alone.warnings);
+                if (property === "coords[1]") {
+                    expect(await entry.texts()).eqls({ a: "3" });
+                    expect(entry.warnings).eqls([]);
+                }
+            }
+        },
+    );
 });
 
 /**

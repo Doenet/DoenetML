@@ -59,8 +59,8 @@ The required attributes as well as the `<rightHandSide>{:dn}` child of the `<ode
   <rightHandSide>v</rightHandSide>
   <rightHandSide>-$kOverM x</rightHandSide>
 </odeSystem>
-<p><answer><label><m>x($t) = </m></label>$$springMass.numericalSolution[1]($t)</answer></p>
-<solution>$$springMass.numericalSolution[1]($t) <m>\text{ft}</m></solution>
+<p><answer><label><m>x($t) = </m></label>$$springMass.numericalSolutions[1]($t)</answer></p>
+<solution>$$springMass.numericalSolutions[1]($t) <m>\text{ft}</m></solution>
 ```
 
 
@@ -239,8 +239,8 @@ Refer to the example titled "A simple pendulum ODE system" for the setup of the 
 </odeSystem>
 
 <setup>
-  <function extend="$pendulum.numericalSolution[1]" name="thetaFn" />
-  <function extend="$pendulum.numericalSolution[2]" name="omegaFn" />
+  <function extend="$pendulum.numericalSolutions[1]" name="thetaFn" />
+  <function extend="$pendulum.numericalSolutions[2]" name="omegaFn" />
 </setup>
 
 <p>State of the pendulum</p>
@@ -352,7 +352,7 @@ The default initial value for the independent variable is $0$. To employ a diffe
 <odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
   <rightHandSide>x</rightHandSide>
 </odeSystem>
-<function name="f" extend="$ode.numericalSolution[1]" displayDecimals="8" hide />
+<function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8" hide />
 <p><m>f($t) = <number name="apxNum">$$f($t)</number></m></p>
 <p>Exact answer: <m>e^{$t} = <number name="exactNum" displayDecimals="8" styleNumber="2">e^($t)</number></m></p>
 <p>Absolute tolerance <m> = \pm <number displayDecimals="8">$tol $exactNum</number></m></p>
@@ -392,7 +392,7 @@ The solution to an ODE is calculated numerically in batches of the size given by
 <odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
   <rightHandSide>x</rightHandSide>
 </odeSystem>
-<function name="f" extend="$ode.numericalSolution[1]" displayDecimals="8" hide />
+<function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8" hide />
 <p><m>f($t) = <number name="apxNum" renderAsMath>$$f($t)</number></m></p>
 <p>Exact answer: <m>e^{$t} = <number name="exactNum" displayDecimals="8" renderAsMath styleNumber="2">e^($t)</number></m></p>
 <p>Absolute tolerance <m> = \pm <number displayDecimals="8">$tol $exactNum</number></m></p>
@@ -435,7 +435,7 @@ If solutions do not converge for the specified combination of solution parameter
 <odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
   <rightHandSide>x</rightHandSide>
 </odeSystem>
-<function name="f" extend="$ode.numericalSolution[1]" displayDecimals="8" hide />
+<function name="f" extend="$ode.numericalSolutions[1]" displayDecimals="8" hide />
 <p><m>f($t) = <number name="apxNum" renderAsMath>$$f($t)</number></m></p>
 <p>Exact answer: <m>e^{$t} = <number name="exactNum" displayDecimals="8" renderAsMath styleNumber="2">e^($t)</number></m></p>
 <p>Absolute tolerance <m> = \pm <number displayDecimals="8">$tol $exactNum</number></m></p>
@@ -469,7 +469,7 @@ The `maxIterations` attribute is the maximum number of iterations the solution a
 <odeSystem name="ode" initialConditions="1"  hideInitialCondition="$hic" initialIndependentVariableValue="0" variables="x">
   <rightHandSide>2t+3</rightHandSide>
 </odeSystem>
-<p>Given <m>x(10) = $$ode.numericalSolution[1](10)</m>,</p>
+<p>Given <m>x(10) = $$ode.numericalSolutions[1](10)</m>,</p>
 <p>
   <answer><label><m>x(0) = </m></label>$ode.initialConditions</answer>
 </p>
@@ -496,8 +496,8 @@ Use the `hideInitialCondition` attribute to suppress rendering of the required i
   <rightHandSide>x - 2y + t</rightHandSide>
 </odeSystem>   
 <p><mathInput name="t"><label><m>t = </m></label></mathInput></p>
-<p><m>x($t) = $$ode.numericalSolution[1]($t)</m></p>
-<p><m>y($t) = $$ode.numericalSolution[2]($t)</m></p>
+<p><m>x($t) = $$ode.numericalSolutions[1]($t)</m></p>
+<p><m>y($t) = $$ode.numericalSolutions[2]($t)</m></p>
 ```
 
 
@@ -518,8 +518,8 @@ The `initialConditions` attribute is required for the `<odeSystem>{:dn}` compone
   <rightHandSide>$g/5 (x/2 + 1)</rightHandSide>
 </odeSystem>
 <p><mathInput name="t"><label><m>t = </m></label></mathInput></p>
-<p><m>x($t) = $$ode.numericalSolution[1]($t)</m></p>
-<p><m>v($t) = $$ode.numericalSolution[2]($t)</m></p>
+<p><m>x($t) = $$ode.numericalSolutions[1]($t)</m></p>
+<p><m>v($t) = $$ode.numericalSolutions[2]($t)</m></p>
 ```
 
 
@@ -610,12 +610,12 @@ The `latex` property stores/renders the LaTeX of the `<odeSystem>{:dn}`.
 </odeSystem>
 <p><mathInput name="t"><label><m>t = </m></label></mathInput></p>
 <p>Accessing numerical solutions, method 1:</p>
-<p><m>x($t) = $$ode.numericalSolution[1]($t)</m></p>
-<p><m>v($t) = $$ode.numericalSolution[2]($t)</m></p>
+<p><m>x($t) = $$ode.numericalSolutions[1]($t)</m></p>
+<p><m>v($t) = $$ode.numericalSolutions[2]($t)</m></p>
 <p>Accessing numerical solutions, method 2:</p>
 
-  <function name="position" extend="$ode.numericalSolution[1]" />
-  <function name="velocity" extend="$ode.numericalSolution[2]" />
+  <function name="position" extend="$ode.numericalSolutions[1]" />
+  <function name="velocity" extend="$ode.numericalSolutions[2]" />
 
 <p><m>x($t) = $$position($t)</m></p>
 <p><m>v($t) = $$velocity($t)</m></p>
@@ -629,5 +629,5 @@ The `latex` property stores/renders the LaTeX of the `<odeSystem>{:dn}`.
 The `numericalSolutions` property is an array of functions corresponding 
 to numerical solutions for each dependent variable in the system. To access the 
 computed solutions of the system, use function evaluation with `$odeSystemName.numericalSolutions[i]` for 
-the $i^{th}$ function, or define new functions referencing the `numericalSolution[i]` property with the `extend` attribute.
+the $i^{th}$ function, or define new functions referencing the `numericalSolutions[i]` property with the `extend` attribute.
 
