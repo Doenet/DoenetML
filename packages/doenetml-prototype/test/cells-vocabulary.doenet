@@ -194,6 +194,11 @@
             <choice>a</choice>
             <choice>b</choice>
         </choiceInput>
+        <choiceInput selectMultiple>
+            <label>Several</label>
+            <choice>a</choice>
+            <choice>b</choice>
+        </choiceInput>
     </p>
     <answer name="ansX">x</answer>
     <callAction target="$ansX" actionName="submitAnswer">
