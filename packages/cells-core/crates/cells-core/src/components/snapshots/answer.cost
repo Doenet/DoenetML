@@ -33,7 +33,7 @@ a text answer reads a reference, and its awards need no input: cells 48 · essen
 a text answer's content joins text and references: cells 59 · essential 15 · constant 23 · instrs 19 · components 10
 a text child makes a text answer, and is an award's content: cells 55 · essential 15 · constant 19 · instrs 19 · components 11
 caseInsensitiveMatch compares a text lower-cased: cells 24 · essential 5 · constant 12 · instrs 6 · components 3
-a when may compare a text input with text: cells 22 · essential 5 · constant 12 · instrs 4 · components 5
+a when may compare a text input with text: cells 29 · essential 6 · constant 13 · instrs 9 · components 6
 with no type, an answer's type follows its input: cells 57 · essential 15 · constant 21 · instrs 19 · components 11
 a boolean answer compares a checkbox: cells 115 · essential 40 · constant 36 · instrs 37 · components 22
 a referenced weight reaches every form: cells 62 · essential 15 · constant 23 · instrs 22 · components 11
@@ -57,7 +57,7 @@ refused: a text answer with nothing to check: cells 6 · essential 0 · constant
 refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 a text answer compares with a text child that extends: cells 24 · essential 5 · constant 12 · instrs 6 · components 5
 inputs naming the answer by forAnswer are its responses: cells 96 · essential 23 · constant 23 · instrs 48 · components 21
-inputs of several types give the awards no one type to compare: cells 36 · essential 8 · constant 13 · instrs 14 · components 10
+inputs of several types, each read by a when, grade: cells 79 · essential 16 · constant 22 · instrs 39 · components 19
 an answer's responses are a record reached by name: cells 62 · essential 13 · constant 17 · instrs 30 · components 15
 refused: the singular response of an answer with several: cells 38 · essential 8 · constant 11 · instrs 18 · components 9
 refused: a field of the responses naming no input: cells 38 · essential 8 · constant 11 · instrs 18 · components 10

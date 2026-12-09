@@ -731,11 +731,32 @@ spec! {
         expect { "ans3.credit" = 1 }
     }
 
-    // D55, ADR 0076 §4: an error at each award.
-    case "inputs of several types give the awards no one type to compare" {
+    // D55: what a `<when>` reads is not part of the answer's type, so its
+    // inputs may be of several types where every award is a `<when>`; a
+    // text among them compares as a text (D68 decision 3), joined with
+    // `and` and `or` (values-and-attributes.md's example).
+    case "inputs of several types, each read by a when, grade" {
         doenet r#"<answer name="a"><mathInput name="m"/><booleanInput name="b"/>
-                    <award><when>$m=1</when></award><award><when>$b</when></award></answer>"#;
-        diagnostics["cells-type-several", "cells-type-several"]
+                    <award><when>$m=1</when></award><award credit="0.5"><when>$b</when></award></answer>
+                  <answer name="c"><mathInput name="mi"/><textInput name="ti"/>
+                    <award><when>$mi = x and $ti = hi</when></award>
+                    <award credit="0.5"><when>$mi = x or $ti = hi</when></award></answer>"#;
+        request { "b.value" = 1 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        request { "m.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        request { "mi.expr" = "x", "ti.value" = "hi" }
+        expect { "c.credit" = 0 }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 1 }
+        request { "ti.value" = "ho" }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 0.5 }
+        request { "mi.expr" = "y" }
+        act("c", "submitAnswer")
+        expect { "c.credit" = 0 }
     }
 
     // D84: a field is the path to the input from the answer; the singular

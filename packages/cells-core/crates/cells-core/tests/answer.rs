@@ -1,6 +1,6 @@
 //! What the core builds for an `<answer>`: the inputs it reads and the one
 //! it makes, a placed text response, an answer refused with its input, the
-//! wording of the error for inputs of several types, and the names of its
+//! inputs of several types its whens read, text comparisons joined, and the names of its
 //! responses for a host.
 //! What an author sees of an answer (its credit after a submit, its forms,
 //! its responses reached by name, what is refused) is its spec,
@@ -168,29 +168,81 @@ fn for_answer_inputs_are_the_answers_inputs() {
     assert_eq!(inputs(&doc, "ans3"), vec![id(&doc, "mi6")]);
 }
 
-/// An answer's inputs of more than one type give its awards no one type
-/// to compare (D55, ADR 0076 §4): the error at each award names the chain
-/// from the award to the inputs.
+/// An answer's inputs of more than one type are no type of the answer when
+/// every award is decided by a `<when>` (D55: what a `<when>` reads is not
+/// part of the type), as values-and-attributes.md's `<mathInput>` and
+/// `<textInput>` read by `$mi = x and $ti = hi` (D68 decision 3). An award
+/// with content there has nothing to compare: refused.
 #[test]
-fn inputs_of_several_types_are_an_error_naming_the_chain() {
-    let doc = load(
-        r#"<answer name="a"><mathInput name="m"/><booleanInput name="b"/>
-             <award><when>$m=1</when></award><award><when>$b</when></award></answer>"#,
+fn inputs_of_several_types_are_read_by_whens() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><textInput name="ti"/>
+             <award><when>$mi = x and $ti = hi</when></award></answer>"#,
     )
     .unwrap();
-    let errors: Vec<&str> = doc
-        .diagnostics()
-        .iter()
-        .filter(|d| d.code == "cells-type-several")
-        .map(|d| d.message.as_str())
-        .collect();
-    assert_eq!(errors.len(), 2, "{errors:?}");
     assert!(
-        errors[0].contains("<award>'s content takes the type of <answer name=\"a\">'s content")
-            && errors[0].contains("(<boolean>, <math>)"),
-        "{}",
-        errors[0]
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
     );
+    let a = doc.resolve_path("a").unwrap();
+    for (m, w, credit) in [
+        ("x", "hi", 1.0),
+        ("y", "hi", 0.0),
+        ("x", "ho", 0.0),
+        ("x", "hi", 1.0),
+    ] {
+        common::type_into(&mut doc, "mi", m);
+        let id = doc.intern(w);
+        common::set(&mut doc, "ti", "value", id);
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{m} {w}");
+    }
+    assert_eq!(reference::check(&doc), None);
+    let (code, _) = cells_core::testing::test_utils::load_error(
+        r#"<answer name="a"><mathInput name="m"/><textInput name="t"/><award>1</award></answer>"#,
+    );
+    assert_eq!(code, "cells-unsupported");
+}
+
+/// Text comparisons joined by `and`, `or`, `not` and parentheses in a text
+/// answer's `<when>` (D68 decision 3), each compared as a text.
+#[test]
+fn text_comparisons_join() {
+    for (when, holds) in [
+        ("$ti = hello or $ti = bye", [true, true, false]),
+        ("not ($ti = hello) and $ti != bye", [false, false, true]),
+        (
+            "($ti = hello || $ti = bye) && $ti != bye",
+            [true, false, false],
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<answer name="a"><textInput name="ti"/><award><when>{when}</when></award></answer>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{when}: {:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        for (word, holds) in ["hello", "bye", "nope"].into_iter().zip(holds) {
+            let id = doc.intern(word);
+            common::set(&mut doc, "ti", "value", id);
+            doc.submit(a);
+            let credit = if holds { 1.0 } else { 0.0 };
+            assert_eq!(
+                doc.value("a", "creditAchieved"),
+                Some(credit),
+                "{when}: {word}"
+            );
+        }
+    }
 }
 
 /// Each response's source is named for a host (D84 item 6) as a field

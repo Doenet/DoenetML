@@ -94,7 +94,9 @@ pub(in crate::compile) fn resolve(
     let mut several: Vec<(&Node, &Vec<Node>, &Vec<ComponentType>)> = out
         .iter()
         .filter_map(|(n, r)| match r {
-            Resolved::Several(chain, types) if !inner.contains(n) => Some((n, chain, types)),
+            Resolved::Several(chain, types) if !inner.contains(n) && !compares_nothing(rd, n) => {
+                Some((n, chain, types))
+            }
             _ => None,
         })
         .collect();
@@ -112,6 +114,37 @@ pub(in crate::compile) fn resolve(
         ));
     }
     (out, errors)
+}
+
+/// Whether node `n` is the content of an answer that has none to compare
+/// with its inputs: no text of its own, and no element but its inputs,
+/// its awards (each then decided by a `<when>`, which takes no type),
+/// what it considers as responses and its presentation. Its inputs may
+/// then be of several types (D55; `<when>$mi = x and $ti = hi</when>`).
+fn compares_nothing(rd: Reader<'_>, &(t, e, place): &Node) -> bool {
+    use crate::components::Role;
+    let el = &rd.outlined(t).elems[e.index()];
+    if place != Place::Children
+        || el.component_type.wants(Place::Children) != Some(Want::SameAs(Place::Inputs))
+        || el.node == NodeId::NONE
+        || !rd.content_nodes(el.node).is_empty()
+    {
+        return false;
+    }
+    el.children.iter().all(|c| match c {
+        Child::Elem(k) => {
+            let kid = &rd.outlined(t).elems[k.index()];
+            let ty = kid.component_type;
+            // What outlining made for it (its responses) is no content.
+            kid.node == NodeId::NONE
+                || ty.response().is_some()
+                || ty.plays(Role::Award)
+                || ty.plays(Role::ConsiderAsResponses)
+                || rd.is_presentation_child(kid.node)
+        }
+        Child::Text(_) => true,
+        _ => false,
+    })
 }
 
 /// The graph's one pass: each node from `starts` followed along its edges
@@ -189,6 +222,18 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
         return Edge::Leaf(ComponentType::from_tag(
             &written.trim().to_ascii_lowercase(),
         ));
+    }
+    // An award decided by a `<when>` compares nothing with the answer's
+    // inputs, so takes no type from them (D55: what a `<when>` reads is not
+    // part of the type).
+    if place == Place::Children
+        && ty.plays(crate::components::Role::Award)
+        && el.children.iter().any(|c| {
+            matches!(c, Child::Elem(k)
+                if rd.outlined(t).elems[k.index()].component_type.plays(crate::components::Role::When))
+        })
+    {
+        return Edge::Leaf(None);
     }
     match place {
         Place::Owner => match el.name_scope {
