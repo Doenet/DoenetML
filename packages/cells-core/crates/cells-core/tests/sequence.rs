@@ -1,8 +1,9 @@
 //! Sequences (ADR 0041): one index rule on every ordered collection. An
 //! index names an entry when it is an integer from 1 to the count, and
 //! otherwise the missing value; a cell may be the index wherever a
-//! literal may. A literal past the count the DoenetML proves is an error
-//! at load: the reference can never give anything (D75, ADR 0076 §9).
+//! literal may. A literal past the entries an element is written with is
+//! an error at load: the reference can never give anything (D75, ADR 0105
+//! §3).
 
 mod common;
 use cells_core::testing::reference;

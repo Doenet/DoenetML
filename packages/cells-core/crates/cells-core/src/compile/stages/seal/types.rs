@@ -6,6 +6,11 @@
 //! component, the reference's shape (one cell, a point's coordinates, no
 //! text inside math, one kind of value per interface name) is checked
 //! here.
+//!
+//! A port's type is how it is held (`PortType`), a fact of an analysis and
+//! not what the value is to an author (ADR 0105 §1). The pass raises no
+//! author diagnostic of its own: the shape checks above are the closed
+//! list [`LegacyCheck`], each waiting to move to the typing stage.
 
 use super::Seal;
 use crate::compile::boxes::subtree;
@@ -138,7 +143,7 @@ impl Seal<'_> {
         }
         pass.check_interfaces().map_err(|f| vec![f])?;
         let leaf_shapes = std::mem::take(&mut pass.leaf_shapes);
-        // A refinement never contradicts a type (ADR 0076 §9): a table prop
+        // A fact never contradicts a type (ADR 0105 §2): a table prop
         // is held as text exactly when its type is a text. One that is not
         // is a bug in the core, which every document a test loads checks,
         // once the checks above have refused what they refuse.
@@ -262,8 +267,11 @@ impl<'s, 'a> Types<'s, 'a> {
         self.seal.view(t).row(e)
     }
 
-    /// A failure on element `e` of template `t`.
-    fn fail(&self, t: TemplateId, e: ElemId, error: Error) -> Failure {
+    /// A failure on element `e` of template `t`: one of the closed list
+    /// of author diagnostics this pass still raises ([`LegacyCheck`]). The
+    /// pass has no other way to refuse a document (ADR 0105 §4).
+    fn fail(&self, t: TemplateId, e: ElemId, check: LegacyCheck) -> Failure {
+        let error = check.into_error();
         let node = if e == ElemId::NONE {
             NodeId::NONE
         } else {
@@ -391,10 +399,9 @@ impl<'s, 'a> Types<'s, 'a> {
                             return Err(self.fail(
                                 t,
                                 e,
-                                Error::Unsupported(format!(
-                                    "a text value (${}) used as a number",
-                                    self.seal.ar.ref_display(self.seal.dast, *p)
-                                )),
+                                LegacyCheck::TextAsNumber(
+                                    self.seal.ar.ref_display(self.seal.dast, *p),
+                                ),
                             ));
                         }
                     }
@@ -419,10 +426,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         return Err(self.fail(
                             t,
                             e,
-                            Error::Unsupported(format!(
-                                "a text value (${}) used as a number",
-                                self.seal.ar.ref_display(self.seal.dast, *p)
-                            )),
+                            LegacyCheck::TextAsNumber(self.seal.ar.ref_display(self.seal.dast, *p)),
                         ));
                     }
                     ty
@@ -595,11 +599,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         return Err(self.fail(
                             t,
                             e,
-                            Error::BadMath {
-                                text: self.seal.ar.ref_display(self.seal.dast, p),
-                                reason: "a reference inside math names values of different shapes"
-                                    .into(),
-                            },
+                            LegacyCheck::MixedShapes(self.seal.ar.ref_display(self.seal.dast, p)),
                         ));
                     }
                     self.leaf_shapes.insert(p, shape);
@@ -615,10 +615,7 @@ impl<'s, 'a> Types<'s, 'a> {
                 return Err(self.fail(
                     t,
                     e,
-                    Error::Unsupported(format!(
-                        "a text value (${}) inside math",
-                        self.seal.ar.ref_display(self.seal.dast, p)
-                    )),
+                    LegacyCheck::TextInMath(self.seal.ar.ref_display(self.seal.dast, p)),
                 ));
             }
         }
@@ -659,25 +656,24 @@ impl<'s, 'a> Types<'s, 'a> {
             return Ok(());
         }
         let component_type = self.row(t, e).component_type;
-        let error = match of {
-            ArityOf::MathLeaf => Error::BadMath {
-                text: self.seal.ar.ref_display(self.seal.dast, cells.plan),
-                reason: "a reference inside math must name one cell".into(),
-            },
-            ArityOf::Coords => Error::ArityMismatch {
-                component_type: component_type.tag().into(),
+        let check = match of {
+            ArityOf::MathLeaf => {
+                LegacyCheck::LeafCells(self.seal.ar.ref_display(self.seal.dast, cells.plan))
+            }
+            ArityOf::Coords => LegacyCheck::Cells {
+                component_type,
                 prop: "coords".into(),
                 expected: 2,
                 got,
             },
-            ArityOf::Prop(pi) => Error::ArityMismatch {
-                component_type: component_type.tag().into(),
+            ArityOf::Prop(pi) => LegacyCheck::Cells {
+                component_type,
                 prop: port_name(component_type, &self.seal.view(t).plan(e).props, pi).into(),
                 expected,
                 got,
             },
         };
-        Err(self.fail(t, e, error))
+        Err(self.fail(t, e, check))
     }
 
     /// The cells reference `p`, planned from template `t` and read by
@@ -1213,10 +1209,13 @@ impl<'s, 'a> Types<'s, 'a> {
                 return Err(self.fail(
                     t,
                     e,
-                    Error::Unsupported(format!(
-                        "{what} holds a different kind of value (number, text or math) in different branches: its '{}' must be the same kind in each",
-                        component_type.prop_name(n, pi).unwrap_or_default()
-                    )),
+                    LegacyCheck::InterfaceKinds {
+                        what: what.into(),
+                        prop: component_type
+                            .prop_name(n, pi)
+                            .unwrap_or_default()
+                            .to_string(),
+                    },
                 ));
             }
         }
@@ -1227,6 +1226,85 @@ impl<'s, 'a> Types<'s, 'a> {
 /// What a collect gathers ([`Types::collected`]): the elements, and whether
 /// any sits in a repeat's body.
 type Collected = (Vec<(TemplateId, ElemId)>, bool);
+
+/// The author diagnostics this pass still raises: a closed list.
+///
+/// The pass is an analysis (representation selection, ADR 0105 §1), and an
+/// analysis raises no author diagnostic (ADR 0105 §2). Each of these is a
+/// check that reads how a value is held where it should read what the
+/// value is, and belongs to the typing stage (ADR 0076 §8; ADR 0105, "What
+/// does not hold the rule yet"). **Do not add to this list.** A new rule
+/// about what an author may write is a check on the written form
+/// (`components/types.rs`, `compile/read/types.rs`,
+/// `compile/read/written.rs`); what this pass finds that no check refused
+/// is a bug in the core, an [`Error::Internal`].
+enum LegacyCheck {
+    /// A reference held as text, read by an operator or aliased into a
+    /// port its type shows as a number or a boolean.
+    TextAsNumber(String),
+    /// A reference of several cells inside math, one of them held as text.
+    TextInMath(String),
+    /// A reference inside math whose candidates have different shapes.
+    MixedShapes(String),
+    /// A reference inside math lowered to numbers that names several cells.
+    LeafCells(String),
+    /// A reference a prop reads as `expected` cells (a point's coordinates,
+    /// at least two) that names `got`.
+    Cells {
+        /// The type of the element that reads it.
+        component_type: ComponentType,
+        /// The prop that reads it.
+        prop: String,
+        /// How many cells the prop reads.
+        expected: usize,
+        /// How many the reference names.
+        got: usize,
+    },
+    /// An interface name, or a whole pick, held as text in some branches
+    /// and not in others.
+    InterfaceKinds {
+        /// The name, quoted, or the pick.
+        what: String,
+        /// The prop that differs.
+        prop: String,
+    },
+}
+
+impl LegacyCheck {
+    /// The author's error for it.
+    fn into_error(self) -> Error {
+        match self {
+            LegacyCheck::TextAsNumber(display) => {
+                Error::Unsupported(format!("a text value (${display}) used as a number"))
+            }
+            LegacyCheck::TextInMath(display) => {
+                Error::Unsupported(format!("a text value (${display}) inside math"))
+            }
+            LegacyCheck::MixedShapes(display) => Error::BadMath {
+                text: display,
+                reason: "a reference inside math names values of different shapes".into(),
+            },
+            LegacyCheck::LeafCells(display) => Error::BadMath {
+                text: display,
+                reason: "a reference inside math must name one cell".into(),
+            },
+            LegacyCheck::Cells {
+                component_type,
+                prop,
+                expected,
+                got,
+            } => Error::ArityMismatch {
+                component_type: component_type.tag().into(),
+                prop,
+                expected,
+                got,
+            },
+            LegacyCheck::InterfaceKinds { what, prop } => Error::Unsupported(format!(
+                "{what} holds a different kind of value (number, text or math) in different branches: its '{prop}' must be the same kind in each"
+            )),
+        }
+    }
+}
 
 /// What a reference's shape is checked for.
 #[derive(Clone, Copy)]

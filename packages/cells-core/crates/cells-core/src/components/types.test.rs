@@ -54,7 +54,7 @@ fn a_stand_in_is_what_reads_as_says() {
             },
             TypeDecl::Presents(other) => {
                 // A list over a math value reads as that value (ADR 0063):
-                // a refinement of the list it presents.
+                // a fact about the list it presents.
                 let over_value = t.is_over_value();
                 assert!(
                     over_value || t.reads_as() == other.reads_as(),

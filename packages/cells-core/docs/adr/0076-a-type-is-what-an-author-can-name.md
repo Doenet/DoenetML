@@ -1,7 +1,10 @@
 # A type is what an author can name: one typing stage, three relations, and refinements beneath
 
 Status: proposed 2026-11-25. Migration steps 1 to 5, 7 and 8 are done;
-step 6 is begun. Replaces the framing of ADR 0064 (its §3, one conversion
+step 6 is begun. Amended by ADR 0105 (2026-12-09): a refinement is called
+a fact of an analysis, is only ever an optimization, and raises no author
+diagnostic; §1's rule on refinements and §9 are replaced by it, and
+`cells-no-entry` is a well-formedness check, not a refinement. Replaces the framing of ADR 0064 (its §3, one conversion
 table, and §4, `PortType::Bool`, become instances of the relations here;
 its §1, §2 and §5 stand). Builds on ADR 0027 (the compile runs in
 stages), ADR 0032 (plans are typed ports), ADR 0041 (every list is a

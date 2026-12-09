@@ -59,7 +59,7 @@ impl<'a> SourceReader<'a> {
             match sel {
                 // Several cells are read as a point's are, whatever they are
                 // to an author: a math the core holds as a tuple (ADR 0064
-                // §1, a refinement of its shape).
+                // §1, a fact about its shape, ADR 0105).
                 Some(PropSel::Parts { .. }) => return Some(ValueKind::Point),
                 // An object with no value of its own to a reference (a
                 // vector, which its reader reads by its displacement).

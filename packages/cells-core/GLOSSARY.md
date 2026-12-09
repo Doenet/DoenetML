@@ -130,9 +130,26 @@ a type, or a tuple (`AuthorType`, ADR 0076). Decided from the DoenetML alone,
 the same in every variant. Three relations connect types: *is a* (an integer
 is a number, a number is a math), *stands in as* (an input as its value) and
 *converts to* (a text to a number); `fit` judges a value of one where another
-is wanted. Anything finer (how the value is held, how many entries it has,
-whether it is numeric now) is a *refinement*, never a type.
+is wanted. Anything finer (how the value is held, how many cells it has,
+whether it is numeric now) is a *fact*, never a type.
 _Avoid_: value type, for this (a value type is how a cell holds a value)
+
+**Check** — What decides what a document means and what its author is told,
+from the written form alone: tags, attributes, literals, names, `extend`
+and the component types' declarations (ADR 0105). The *type check* judges
+author types (`fit`); a *well-formedness check* is a rule on the written
+form that is not about types (`cells-no-entry`: a literal index into an
+element written with its entries names one of them). A check reads no fact.
+_Avoid_: semantic analysis (an analysis here is never a check)
+
+**Analysis**, **fact** — An analysis works out what the core can know of a
+value or a cell beyond its type, to build something smaller or faster; what
+it finds is a fact: how a port is held (`PortType`), numeric or symbolic,
+how many cells, writable, constant (ADR 0105). Facts are erasable: with
+every analysis answering "don't know", the same documents load with the
+same diagnostics and values. An analysis raises no author diagnostic, and a
+fact that disagrees with a type is a bug in the core.
+_Avoid_: refinement (a refinement type is a checked type); type, for a fact
 
 **Role** — A part the core needs some component type to play: the root, a
 refused element's box, an iteration's index, value and item, a list's point,
