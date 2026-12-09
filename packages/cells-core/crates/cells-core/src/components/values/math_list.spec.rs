@@ -61,7 +61,7 @@ spec! {
     }
 
     // D81: `mergeMathLists` is gone.
-    case "mergeMathLists is refused" {
+    case "mergeMathLists is an error, and the list is made without it" {
         doenet r#"<list mergeMathLists="true">a</list>"#;
         diagnostics["cells-unsupported-attribute"]
     }

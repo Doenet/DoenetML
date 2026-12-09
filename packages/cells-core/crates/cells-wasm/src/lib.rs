@@ -898,6 +898,14 @@ impl Core {
         serde_json::to_string(self.doc.diagnostics()).unwrap()
     }
 
+    /// Where each error's box shows in the rendered document (DIAG-8), as a
+    /// JSON array of `{diagnostic, at, place}`: the error by its index in
+    /// `diagnostics_json`, the component, and `instead`, `before` or
+    /// `after` it. An error an `_error` component shows has none.
+    pub fn error_boxes_json(&self) -> String {
+        serde_json::to_string(&self.doc.error_boxes()).unwrap()
+    }
+
     /// Choose the recompute strategy: "full" or "dirty-closure".
     pub fn set_evaluator(&mut self, name: &str) -> Result<(), JsError> {
         if self.doc.set_evaluator(name) {

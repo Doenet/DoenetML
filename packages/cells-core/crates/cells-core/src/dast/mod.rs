@@ -442,6 +442,37 @@ impl Dast {
             .join(".")
     }
 
+    /// A macro as written, without the `$`: its path parts joined by
+    /// `.`, each with its indices (`l[0]`, `r[$i].x`), for messages.
+    pub fn macro_written(&self, n: NodeId) -> String {
+        let mut out = String::new();
+        for (k, (&name, part)) in self
+            .macro_path(n)
+            .iter()
+            .zip(self.macro_parts(n))
+            .enumerate()
+        {
+            if k > 0 {
+                out.push('.');
+            }
+            out.push_str(self.strings.get(name));
+            for index in self.part_indices(part) {
+                out.push('[');
+                for &c in index {
+                    match self.kind(c) {
+                        NodeKind::Macro => {
+                            out.push('$');
+                            out.push_str(&self.macro_written(c));
+                        }
+                        _ => out.push_str(self.str(c)),
+                    }
+                }
+                out.push(']');
+            }
+        }
+        out
+    }
+
     /// The heap memory the tree holds, in bytes.
     pub fn heap_bytes(&self) -> usize {
         self.strings.heap_bytes()

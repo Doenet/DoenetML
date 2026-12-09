@@ -85,12 +85,29 @@ impl Parsing<'_> {
             let Elem {
                 name_scope,
                 component_type,
+                node,
                 ..
             } = *self.rd.elem(t, e);
             let math = mt.and_then(|mt| {
                 self.rd
                     .parse_math(self.ar, t, name_scope, component_type, &mt)
             });
+            // The author's math that doesn't parse is a warning, and the
+            // math is the blank (D88 items 1 and 4).
+            let math = match math {
+                Err(error @ Error::BadMath { .. }) if node != NodeId::NONE => {
+                    self.ar.warn(node, error.code(), &error.to_string());
+                    let blank = self
+                        .ar
+                        .arena
+                        .push(crate::compile::ir::expr::Expr::Written(Vec::new()));
+                    self.ar
+                        .sym_text
+                        .insert(blank, SymText::Spelled(String::new()));
+                    Ok(ParsedMath::Expr(blank))
+                }
+                other => other,
+            };
             parsed.maths.insert((t, e), math);
         }
         parsed

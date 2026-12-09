@@ -1,4 +1,4 @@
 a value in a row follows its source: cells 12 · essential 1 · constant 10 · instrs 1 · components 8
 its own number decides whether it is numbered: cells 16 · essential 0 · constant 16 · instrs 0 · components 8
 refused: a number that is no literal: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
-an attribute nothing reads is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 4
+an attribute nothing reads is an error, and the tag is made without it: cells 9 · essential 0 · constant 9 · instrs 0 · components 4

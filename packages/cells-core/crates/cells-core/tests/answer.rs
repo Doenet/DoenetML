@@ -108,12 +108,12 @@ fn a_placed_text_response_renders_its_text() {
     assert_eq!(doc.rendered_text(doc.resolve_path("p1").unwrap()), "hello");
 }
 
-// An answer whose input carries an attribute nothing reads: the input is
-// boxed (ADR 0021), and the answer is refused with it, as any reader of a
-// box is, never a panic in the check (once a debug assertion in
-// `TemplateGraph::port`).
+// An answer whose input carries an attribute nothing reads: the attribute
+// is an error, and the input is made without it (D76 item 5), so the
+// answer works; never a panic in the check (once a debug assertion in
+// `TemplateGraph::port`, when the input was boxed).
 #[test]
-fn an_answer_whose_input_is_refused_is_refused() {
+fn an_answer_whose_input_has_an_attribute_nothing_reads_works() {
     for src in [
         r#"<answer name="a" type="text"><textInput name="ti" bogus="400px" /><award>concave</award></answer><number name="n">3</number>"#,
         r#"<answer name="a"><choiceInput bogusOrder><choice>a</choice><choice credit="1">b</choice></choiceInput></answer><number name="n">3</number>"#,
@@ -123,7 +123,7 @@ fn an_answer_whose_input_is_refused_is_refused() {
         let doc = load(src).unwrap();
         assert_eq!(doc.value("n", "value"), Some(3.0), "{src}");
         let a = doc.resolve_path("a").unwrap();
-        assert_eq!(doc.component_type(a), ComponentType::Error, "{src}");
+        assert_eq!(doc.component_type(a), ComponentType::Answer, "{src}");
         let errs: Vec<_> = doc
             .diagnostics()
             .iter()

@@ -187,10 +187,11 @@ fn int_2_equal_literal_maths_are_written_apart() {
     );
 }
 
-/// DIAG-5: an error does not stop the rest of the document. An attribute
-/// nothing reads on the root cannot box it, so it is a warning.
+/// DIAG-5, D76 item 5: an error does not stop the rest of the document. An
+/// attribute nothing reads is an error, and the tag, here the root, is
+/// made without it.
 #[test]
-fn diag_5_an_unread_attribute_on_the_document_is_a_warning() {
+fn diag_5_an_unread_attribute_on_the_document_is_an_error_and_ignored() {
     let doc = load(r#"<document foo="1"><p name="p">hi</p></document>"#).unwrap();
     assert_eq!(text(&doc, "p"), "hi");
     let d = doc
@@ -198,7 +199,7 @@ fn diag_5_an_unread_attribute_on_the_document_is_a_warning() {
         .iter()
         .find(|d| d.code == "cells-unsupported-attribute")
         .expect("a diagnostic for foo");
-    assert_eq!(d.kind, DiagnosticKind::Warning);
+    assert_eq!(d.kind, DiagnosticKind::Error);
 }
 
 /// DIAG-5, NAME-7 (D14): a cycle is an error on a component it runs
@@ -220,11 +221,12 @@ fn diag_5_a_cycle_boxes_its_component_and_the_rest_renders() {
     assert!(cycle.node.is_some(), "located where the author wrote it");
 }
 
-/// VAL-5, NAME-1 (D37): a reference that names nothing (an unknown name,
-/// an ambiguous one, a property the type does not have) is a warning, and
-/// the element it is in still builds, holding the missing value.
+/// VAL-5, D75: a reference that names nothing (an unknown name, an
+/// ambiguous one, a property the type does not have) is an error at the
+/// reference, and the element it is in still builds, holding the missing
+/// value (DIAG-5).
 #[test]
-fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
+fn val_5_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     let doc = load(
         r#"<section><number name="n">1</number></section><section><number name="n">2</number></section>
            <graph><point name="P" x="$typo" y="2"/></graph>
@@ -234,7 +236,8 @@ fn val_5_a_reference_that_names_nothing_is_a_warning_and_a_blank() {
     assert!(
         doc.diagnostics()
             .iter()
-            .all(|d| d.kind != DiagnosticKind::Error),
+            .filter(|d| d.code.starts_with("doenet-w010") || d.code == "cells-unknown-prop")
+            .all(|d| d.kind == DiagnosticKind::Error),
         "{:?}",
         doc.diagnostics()
     );
@@ -1016,4 +1019,51 @@ fn adr_0064_the_conversion_table() {
     // An operand of another type in content is a blank with `w0203`.
     let doc = load(r#"<boolean name="b">true</boolean><math name="m">$b + 1</math>"#).unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"));
+}
+
+/// DIAG-8: every error shows as a box. A reference that names nothing is
+/// replaced by its box; a tag with an attribute in error is followed by
+/// one, as is a `<math>` that can't show it inside and the graph around
+/// an object; content not shown (a `<setup>`, a hidden text, a case not
+/// chosen) has it before its place; a box an `_error` stands for is not
+/// repeated.
+#[test]
+fn diag_8_every_error_shows_as_a_box() {
+    use cells_core::BoxPlace::{After, Before, Instead};
+    use cells_core::components::ComponentType as T;
+    let cases: &[(&str, cells_core::BoxPlace, T)] = &[
+        (r#"<p>a $zz b</p>"#, Instead, T::Number),
+        (r#"<p>a <math foo="1">x</math> b</p>"#, After, T::Math),
+        (r#"<p><math>$zz + 1</math></p>"#, After, T::Math),
+        (r#"<graph><point x="$zz"/></graph>"#, After, T::Graph),
+        (
+            r#"<setup><number foo="2">1</number></setup>"#,
+            Before,
+            T::Setup,
+        ),
+        (r#"<p>a <text hide><foo/></text> b</p>"#, Before, T::Text),
+        (
+            r#"<boolean name="c">false</boolean><conditionalContent><case condition="$c"><p><foo/></p></case></conditionalContent>"#,
+            Before,
+            T::Case,
+        ),
+    ];
+    for &(src, place, ty) in cases {
+        let doc = load(src).unwrap();
+        let boxes = doc.error_boxes();
+        assert_eq!(boxes.len(), 1, "{src}: {boxes:?}");
+        assert_eq!(boxes[0].place, place, "{src}");
+        assert_eq!(doc.component_type(boxes[0].at), ty, "{src}");
+        assert_eq!(
+            doc.diagnostics()[boxes[0].diagnostic].kind,
+            DiagnosticKind::Error
+        );
+    }
+    // An `_error` in place is its own box.
+    assert!(
+        load(r#"<p>a <foo/> b</p>"#)
+            .unwrap()
+            .error_boxes()
+            .is_empty()
+    );
 }

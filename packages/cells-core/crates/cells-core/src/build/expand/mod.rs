@@ -1046,12 +1046,19 @@ impl<'c> Builder<'c> {
                 match tpl.tables.ref_child_plans[id.index()] {
                     RefChildPlan::Ref(plan) => {
                         // Type is unknown until the reference resolves;
-                        // the root stands in.
+                        // the root stands in. One that names nothing keeps
+                        // its node, where its error's box goes (D75,
+                        // DIAG-8).
+                        let node = if self.compiled.plans.refs[plan.index()].names_nothing() {
+                            rc.node
+                        } else {
+                            NodeId::NONE
+                        };
                         let idx = self.new_component(
                             Role::Root.ty(),
                             StrId::NONE,
                             parent,
-                            NodeId::NONE,
+                            node,
                             scope,
                             0,
                         );

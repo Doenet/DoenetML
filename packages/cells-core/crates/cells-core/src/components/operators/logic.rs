@@ -12,9 +12,9 @@ use crate::program::{Reduction, VecOp};
 component! {
     /// A boolean connective over its operands, each tag with its own.
     tags {
-        /// `<and>true $b</and>`: true when every operand is. A missing operand
-        /// (an entry past a list's end) is passed over, as in the current core,
-        /// and a request cannot change it.
+        /// `<and>true $b</and>`: true when every operand is. A blank operand
+        /// (an empty input, an entry past a list's end) is not true, and a
+        /// request cannot change it (D88 item 3).
         "and" => Reduction::All,
         /// `<or>`: true when some operand is.
         "or" => Reduction::Any,
@@ -36,12 +36,17 @@ component! {
 }
 
 /// Its `value`: its connective, its tag's, over a hidden port per
-/// operand ([`operands`]); with none, what the connective gives of none.
+/// operand ([`operands`]), each read two-valued, a blank as false, so the
+/// boolean is never blank (D88 item 3); with none, what the connective
+/// gives of none.
 fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let pieces = ctx.list_entries(Attrs::of(ctx.record()).children, f64::INFINITY)?;
     let mut wiring = ElemWiring::of(ty);
-    let args = operands(ctx, &mut wiring, pieces, PieceKind::Boolean, false)?;
+    let args: Vec<Port> = operands(ctx, &mut wiring, pieces, PieceKind::Boolean, false)?
+        .into_iter()
+        .map(|p| wiring.hidden(Source::computed(crate::program::OpSpec::Truthy, vec![p])))
+        .collect();
     let value = if args.is_empty() {
         Wire::constant(op.eval(&[]))
     } else {

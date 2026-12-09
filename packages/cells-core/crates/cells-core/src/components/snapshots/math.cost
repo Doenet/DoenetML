@@ -3,8 +3,8 @@ a symbolic math is its expression, which follows the numbers it reads: cells 9 �
 a math of a numeric math reads its number: cells 15 · essential 1 · constant 8 · instrs 6 · components 6
 a call over numbers is a number; a constant call or one over a symbol stays as written: cells 19 · essential 1 · constant 10 · instrs 8 · components 7
 a call the engine reads with other arguments is the engine's: cells 11 · essential 1 · constant 6 · instrs 4 · components 5
-a call nothing reads is refused: cells 7 · essential 1 · constant 6 · instrs 0 · components 8
-text the engine does not read is refused; a missing operand is a blank: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
+a call nothing reads is a warning, and the math a blank (D88 item 4): cells 12 · essential 1 · constant 11 · instrs 0 · components 8
+text that does not parse is a warning and a blank (D88 item 4); a missing operand is a blank: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 simplify and expand: cells 11 · essential 1 · constant 6 · instrs 4 · components 5
 a tuple counts its entries: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
 format=latex reads LaTeX: cells 11 · essential 0 · constant 11 · instrs 0 · components 4

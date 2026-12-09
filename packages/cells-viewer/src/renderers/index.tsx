@@ -38,7 +38,37 @@ import {
     TupleView,
 } from "./Text";
 
+/** A component, with the boxes of the errors placed at it (DIAG-8): before
+ * it, in its place, or after it. */
 export function Component({ idx, inGraph }: { idx: number; inGraph: boolean }) {
+    const store = useStore();
+    const boxes = inGraph ? undefined : store.errorBoxes.get(idx);
+    if (!boxes) return <ComponentBody idx={idx} inGraph={inGraph} />;
+    const show = (ds: { message: string }[], where: string) =>
+        ds.map((d, i) => (
+            <span
+                key={`${where}${i}`}
+                className="error-box"
+                data-comp={idx}
+                role="alert"
+            >
+                {d.message}
+            </span>
+        ));
+    return (
+        <>
+            {show(boxes.before, "b")}
+            {boxes.instead.length > 0 ? (
+                show(boxes.instead, "i")
+            ) : (
+                <ComponentBody idx={idx} inGraph={inGraph} />
+            )}
+            {show(boxes.after, "a")}
+        </>
+    );
+}
+
+function ComponentBody({ idx, inGraph }: { idx: number; inGraph: boolean }) {
     const store = useStore();
     switch (store.comps.componentType(idx)) {
         case "document":
@@ -178,7 +208,8 @@ export function Component({ idx, inGraph }: { idx: number; inGraph: boolean }) {
     }
 }
 
-/** The box an element that could not be built stands as (ADR 0013): the
+/** The box an element that could not be built stands as (ADR 0013; other
+ * errors' boxes are placed by `Component`, DIAG-8): the
  * message of the error diagnostic about its DAST node. A box made for a
  * parser error keeps its children and shows them after it; one with no
  * error of its own shows no message, as the error node among its children
