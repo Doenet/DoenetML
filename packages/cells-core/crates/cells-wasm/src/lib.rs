@@ -758,6 +758,21 @@ impl Core {
             .map(|c| c.index() as u32)
     }
 
+    /// The component whose prop component `idx` is a copy of (`<number
+    /// extend="$c.radius"/>`: `c`), whose display settings fill in what
+    /// the copy and its referents do not write (ADR 0107); none for any
+    /// other component.
+    pub fn settings_from(&self, idx: u32) -> Option<u32> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .components
+            .settings_from
+            .get(&CompIdx::new(idx))
+            .map(|c| c.index() as u32)
+    }
+
     /// The style number of component `idx` (ADR 0084): the nearest of it
     /// and its referents that writes one, else its parent's, else 1. NaN
     /// for no component.
