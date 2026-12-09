@@ -1020,3 +1020,50 @@ fn adr_0064_the_conversion_table() {
     let doc = load(r#"<boolean name="b">true</boolean><math name="m">$b + 1</math>"#).unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"));
 }
+
+/// DIAG-8: every error shows as a box. A reference that names nothing is
+/// replaced by its box; a tag with an attribute in error is followed by
+/// one, as is a `<math>` that can't show it inside and the graph around
+/// an object; content not shown (a `<setup>`, a hidden text, a case not
+/// chosen) has it before its place; a box an `_error` stands for is not
+/// repeated.
+#[test]
+fn diag_8_every_error_shows_as_a_box() {
+    use cells_core::BoxPlace::{After, Before, Instead};
+    use cells_core::components::ComponentType as T;
+    let cases: &[(&str, cells_core::BoxPlace, T)] = &[
+        (r#"<p>a $zz b</p>"#, Instead, T::Number),
+        (r#"<p>a <math foo="1">x</math> b</p>"#, After, T::Math),
+        (r#"<p><math>$zz + 1</math></p>"#, After, T::Math),
+        (r#"<graph><point x="$zz"/></graph>"#, After, T::Graph),
+        (
+            r#"<setup><number foo="2">1</number></setup>"#,
+            Before,
+            T::Setup,
+        ),
+        (r#"<p>a <text hide><foo/></text> b</p>"#, Before, T::Text),
+        (
+            r#"<boolean name="c">false</boolean><conditionalContent><case condition="$c"><p><foo/></p></case></conditionalContent>"#,
+            Before,
+            T::Case,
+        ),
+    ];
+    for &(src, place, ty) in cases {
+        let doc = load(src).unwrap();
+        let boxes = doc.error_boxes();
+        assert_eq!(boxes.len(), 1, "{src}: {boxes:?}");
+        assert_eq!(boxes[0].place, place, "{src}");
+        assert_eq!(doc.component_type(boxes[0].at), ty, "{src}");
+        assert_eq!(
+            doc.diagnostics()[boxes[0].diagnostic].kind,
+            DiagnosticKind::Error
+        );
+    }
+    // An `_error` in place is its own box.
+    assert!(
+        load(r#"<p>a <foo/> b</p>"#)
+            .unwrap()
+            .error_boxes()
+            .is_empty()
+    );
+}
