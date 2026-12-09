@@ -91,3 +91,27 @@ reference to a math, or a text that reads as numbers, is read) is a
 decision still to make. The bridge sends none of them yet: the
 prototype's graph renderer reads none; the parity adapter reads them.
 Tested by `tests/settings.rs`.
+
+2026-12-08 (sweep 6, the user's decision), from "Left": a `grid` of two
+numbers is two number props, `xGridSpacing` and `yGridSpacing`, read
+by the renderer beside the text `grid`, as the current core's
+`grid` attribute reads (its `#numbers=` choice). A literal parsed as
+math and split at white space (`grid="1 2"`, `grid="1 pi/2"`) into
+two or more pieces, each constant and positive, gives the first two as
+the spacings, and `grid` is the empty text; one
+that is neither a choice nor two such numbers (`grid="1"`, `grid="0
+1"`, `grid="a b"`) is `none`, with the current core's warning
+(`doenet-w0119`). A lone reference (`grid="$g"`) is the text choice as
+before (a math there stays refused). References in two or more pieces
+(`grid="$gx $gy"`, `grid="$gx 2"`) are math in the tick: the spacings
+while both are positive, else missing, and `grid` the empty text while
+they are and `none` else; with fewer than two pieces, `none`. The two
+spacings are absent (NaN) whenever `grid` is a choice. Departures
+from the current core: its `grid` is then the two numbers (a number
+list); here `grid` is a text prop, and holds the empty text beside
+the spacings, as a prop has one type for every element of its type
+and a list is a named sequence, not a table prop (the user's decision:
+no new mechanism for it). And `grid=""`, which the current core warns
+about, is a bare `grid` here (`medium`): the DAST does not tell an
+attribute with an empty value from one with none, a departure at the
+parser. Tested by the graph spec and `tests/settings.rs`.

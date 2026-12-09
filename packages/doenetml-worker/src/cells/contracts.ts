@@ -544,10 +544,28 @@ export function inputShortDescription(table: CellsTable, c: number): string {
  * one per choice, each the position among its choices of the one shown
  * there; the choices in order when it has none. */
 function choiceOrder(r: Reads, c: number, n: number): number[] {
+    // Its named sequences, `choiceOrder`, `selectedIndices` and
+    // `selectedValues`, one cell a choice each (ADR 0077, amended).
     const cells = r.table.listCells(c);
-    return cells.length === n
-        ? cells.map((cell) => r.cell(cell))
+    return n > 0 && cells.length === 3 * n
+        ? cells.slice(0, n).map((cell) => r.cell(cell))
         : Array.from({ length: n }, (_, i) => i + 1);
+}
+
+/** The places chosen of a choice input, as shown and in the order chosen:
+ * with `selectMultiple`, the first `numSelectedIndices` of its
+ * `selectedIndices` sequence (ADR 0077, amended); else its one
+ * `selectedIndex`, when it names a choice. */
+function selectedPlaces(r: Reads, c: number, n: number): number[] {
+    if (r.num(c, "selectMultiple") === 1) {
+        const cells = r.table.listCells(c);
+        if (cells.length !== 3 * n) return [];
+        const count = r.num(c, "numSelectedIndices");
+        const live = Number.isInteger(count) ? Math.min(count, n) : 0;
+        return cells.slice(n, n + live).map((cell) => r.cell(cell));
+    }
+    const selected = r.num(c, "selectedIndex");
+    return Number.isInteger(selected) && selected >= 1 ? [selected] : [];
 }
 
 /** LaTeX of what a cell of a math list's entry holds: its expression (the
@@ -1317,14 +1335,10 @@ export const CONTRACTS: Record<string, Contract> = {
                         "component" in child &&
                         r.table.componentType(child.component) === "choice",
                 ).length;
-            const selected = r.num(c, "selectedIndex");
             return {
                 ...inputPresentation(r, c),
-                selectedIndices:
-                    Number.isInteger(selected) && selected >= 1
-                        ? [selected]
-                        : [],
-                selectMultiple: false,
+                selectedIndices: selectedPlaces(r, c, n),
+                selectMultiple: r.num(c, "selectMultiple") === 1,
                 inline: flag(r.table, c, "inline"),
                 // Its `choiceOrder`, the cells after its table's (ADR
                 // 0053): the choices' positions as shown, drawn at load

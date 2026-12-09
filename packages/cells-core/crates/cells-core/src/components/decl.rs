@@ -119,6 +119,10 @@ pub struct ComponentDef {
     /// What an answer's response reads of an input of this type, and what
     /// kind of value it is; `Some` marks the type as an answer's input.
     pub response: Option<ResponseKind>,
+    /// Another prop an answer may read as the response of an input of
+    /// this type: a choice input's `selectedPlaces`, what an answer reads
+    /// of one that selects several (ADR 0077, amended).
+    pub response_also: Option<usize>,
     /// How a component of the type shows in text; `None` for its
     /// children's text.
     pub text: Option<TextKind>,
@@ -1016,6 +1020,10 @@ pub struct ListProp {
     /// entry after the named sequences, 1 past the live length, ADR 0086),
     /// a path (`$int[3]`) names no entry past it, and its text stops at it.
     pub live: Option<&'static str>,
+    /// Named sequences a renderer does not read, though it reads the
+    /// rest of a rendered list: a choice input's `selectedValues`, which
+    /// only a reference reads.
+    pub quiet: &'static [&'static str],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer

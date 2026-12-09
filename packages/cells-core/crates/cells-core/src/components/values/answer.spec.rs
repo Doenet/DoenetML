@@ -425,6 +425,50 @@ spec! {
         expect { "a.credit" = 0 }
     }
 
+    // ADR 0077, amended: with `selectMultiple`, full credit only when
+    // the choices chosen are those of credit 1, none wrong and none
+    // missed; with `matchPartial`, those right over those right, wrong
+    // and missed, as the current core grades.
+    case "a choice answer that selects several earns credit when all are right" {
+        doenet r#"<answer name="a" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></answer>"#;
+        expect { "a[1].selectMultiple" = 1, "a.credit" = 0 }
+        act("a[1]", "updateSelectedIndices", [1])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+        act("a[1]", "updateSelectedIndices", [2, 1])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a[1].selectedValue" = "dog" }
+        act("a[1]", "updateSelectedIndices", [1, 2, 3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
+
+    case "a choice answer that selects several, matched in part" {
+        doenet r#"<answer name="a" selectMultiple matchPartial><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></answer>"#;
+        act("a[1]", "updateSelectedIndices", [1])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        act("a[1]", "updateSelectedIndices", [1, 2, 3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 2.0 / 3.0 }
+        act("a[1]", "updateSelectedIndices", [3])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+        act("a[1]", "updateSelectedIndices", [1, 2])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+    }
+
+    case "a choice input that selects several, matched in part, in an answer" {
+        doenet r#"<answer name="a"><choiceInput name="ci" selectMultiple matchPartial shuffleOrder><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice><choice>mouse</choice></choiceInput></answer>"#;
+        act("ci", "updateSelectedIndices", [1, 2, 3, 4])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5, "ci.numSelectedIndices" = 4 }
+        act("ci", "updateSelectedIndices", [])
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
+
     // A choice answer's `submitted` is an index, not an expression.
     case "a math of a choice answer's submitted is a number" {
         doenet r#"<answer name="a"><choiceInput name="ci">

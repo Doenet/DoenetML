@@ -1123,6 +1123,17 @@ impl PlanCtx<'_, '_> {
             .map(|k| k + 1)
     }
 
+    /// The record of the element's parent, as parsed, when its parent is
+    /// in its template: a `<choice>` reads whether its input selects
+    /// several (ADR 0077, amended). A dependency in the tree (ADR 0050).
+    pub(crate) fn parent_record(&self) -> Option<&record::Record> {
+        let (at, ae, _) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if at != self.t {
+            return None;
+        }
+        self.p.parsed.record_ref(at, ae)
+    }
+
     /// The type of the element's nearest ancestor that is no structure (a
     /// group, a case, a repeat): the parent the current core expands it
     /// into (an `<mrow>`'s display). None at the root. A dependency in the
