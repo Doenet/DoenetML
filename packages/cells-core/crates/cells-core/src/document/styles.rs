@@ -47,14 +47,18 @@ fn valid(key: Key, value: &str) -> bool {
 
 /// Styles, as a reader resolves them.
 impl Document {
-    /// The style number of `c`: the nearest of it and its referents that
-    /// writes `styleNumber` (a literal, or a cell when its type has one),
-    /// else its parent's, else 1, as the current core falls back to the
-    /// parent and the source composite. Also the cells read.
+    /// The style number of `c` (D87): the nearest of it and its referents
+    /// that writes `styleNumber` (a literal, or a cell when its type has
+    /// one), else its parent's, and so on up; with none written, its own
+    /// default: 1 for a graphical object, and for what is inside one (a
+    /// label takes its object's style), else 0, the page's text. Also the
+    /// cells read.
     pub fn style_number(&self, c: CompIdx) -> (f64, Vec<CellIdx>) {
         let mut reads = Vec::new();
+        let mut graphical = false;
         let mut at = Some(c);
         while let Some(p) = at {
+            graphical |= self.component_type(p).is_graphical();
             let mut k = Some(p);
             while let Some(r) = k {
                 if let Some(v) = self.own_style_number(r, &mut reads) {
@@ -64,7 +68,7 @@ impl Document {
             }
             at = self.parent(p);
         }
-        (1.0, reads)
+        (if graphical { 1.0 } else { 0.0 }, reads)
     }
 
     /// `styleNumber` as `k` writes it, rounded as an integer attribute is.

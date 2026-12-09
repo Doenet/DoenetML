@@ -465,6 +465,22 @@ impl Core {
             .collect()
     }
 
+    /// The submitted entries of an answer's own list response (a
+    /// `<choiceInput selectMultiple>`'s places, in the order chosen, the
+    /// missing value past its length; ADR 0077, amended): its first
+    /// response in `answer_submitted`. Empty when its response is one
+    /// value.
+    pub fn answer_submitted_list(&self, answer: u32) -> Vec<u32> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_submitted_list(CompIdx::new(answer))
+            .into_iter()
+            .map(|c| c.get())
+            .collect()
+    }
+
     /// The input each response in `answer_submitted` reads, in its order:
     /// `u32::MAX` for a value the answer records (ADR 0098).
     pub fn answer_recorded_inputs(&self, answer: u32) -> Vec<u32> {
@@ -755,6 +771,21 @@ impl Core {
         }
         self.doc
             .entry_list(CompIdx::new(idx))
+            .map(|c| c.index() as u32)
+    }
+
+    /// The component whose prop component `idx` is a copy of (`<number
+    /// extend="$c.radius"/>`: `c`), whose display settings fill in what
+    /// the copy and its referents do not write (ADR 0107); none for any
+    /// other component.
+    pub fn settings_from(&self, idx: u32) -> Option<u32> {
+        if (idx as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc
+            .components
+            .settings_from
+            .get(&CompIdx::new(idx))
             .map(|c| c.index() as u32)
     }
 

@@ -16,9 +16,9 @@ use crate::program::refuse::{self, Finding, Graph, NodeKind as RefuseKind};
 struct Cells<'a> {
     g: &'a TemplateGraph,
     d: &'a Defined,
-    /// The cells after the head that a vector operator writes, by its
-    /// defining node.
-    vec_outs: FxMap<GraphNode, Vec<GraphNode>>,
+    /// The cells after the head that a vector operator writes, each with
+    /// its place among the operator's outputs, by its defining node.
+    vec_outs: FxMap<GraphNode, Vec<(u8, GraphNode)>>,
 }
 
 impl<'a> Cells<'a> {
@@ -37,7 +37,7 @@ impl<'a> Cells<'a> {
             .into_iter()
             .map(|(op, mut outs)| {
                 outs.sort_unstable();
-                (op, outs.into_iter().map(|(_, c)| c).collect())
+                (op, outs)
             })
             .collect();
         Cells { g, d, vec_outs }
@@ -91,8 +91,22 @@ impl Graph for Cells<'_> {
     }
 
     fn outputs(&self, node: GraphNode) -> impl Iterator<Item = GraphNode> + '_ {
-        std::iter::once(self.d.cell_of(node))
-            .chain(self.vec_outs.get(&node).into_iter().flatten().copied())
+        self.output_reads(node).map(|(c, _)| c)
+    }
+
+    fn output_reads(&self, node: GraphNode) -> impl Iterator<Item = (GraphNode, u64)> + '_ {
+        let vec = match self.g.defs[node.index()] {
+            Def::Op(GraphOp::Spec(OpSpec::Vec(v)), _) => Some(v),
+            _ => None,
+        };
+        let mask = move |k: u8| vec.map_or(u64::MAX, |v| v.output_reads(k as usize));
+        std::iter::once((self.d.cell_of(node), mask(0))).chain(
+            self.vec_outs
+                .get(&node)
+                .into_iter()
+                .flatten()
+                .map(move |&(k, c)| (c, mask(k))),
+        )
     }
 
     fn writes(&self, node: GraphNode) -> u64 {

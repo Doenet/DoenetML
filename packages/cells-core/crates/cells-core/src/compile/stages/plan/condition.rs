@@ -33,6 +33,8 @@ pub(super) struct Compare {
     pub(super) allowed_error: f64,
     pub(super) error_is_absolute: bool,
     pub(super) error_in_exponents: bool,
+    /// A blank matches a blank (`matchBlanks`, D88 items 2 and 8).
+    pub(super) match_blanks: bool,
 }
 
 impl Default for Compare {
@@ -46,6 +48,7 @@ impl Default for Compare {
             allowed_error: 0.0,
             error_is_absolute: false,
             error_in_exponents: false,
+            match_blanks: false,
         }
     }
 }
@@ -63,6 +66,7 @@ impl Compare {
             error_in_exponents: self.error_in_exponents,
             simplify: crate::program::Simplify::None,
             expand: false,
+            match_blanks: self.match_blanks,
         }
     }
 
@@ -88,7 +92,12 @@ impl Compare {
     /// The equality in the engine: as written, or by value, and how
     /// entries match when that is asked.
     pub(super) fn equals(&self) -> SymKind {
-        if self.partial || self.unordered || self.exact_positions || self.allowed_error > 0.0 {
+        if self.partial
+            || self.unordered
+            || self.exact_positions
+            || self.allowed_error > 0.0
+            || self.match_blanks
+        {
             SymKind::Compare { opts: self.opts() }
         } else if self.syntactic {
             SymKind::EqualsSyntax
@@ -180,7 +189,25 @@ impl<'a> Planning<'a> {
                 _ => {}
             }
         }
-        if !refs.iter().any(|&m| self.rd.macro_reads_text(t, scope, m)) {
+        // A text read only as `isblank($t)` (D88 items 5, 10) is the
+        // general parser's: no text is compared.
+        let lower = spelled.to_ascii_lowercase();
+        let in_isblank = |k: usize| {
+            let at = format!("\u{0}{k}\u{0}");
+            lower.match_indices(&at).all(|(i, _)| {
+                let before = lower[..i].trim_end();
+                let after = lower[i + at.len()..].trim_start();
+                before
+                    .strip_suffix('(')
+                    .is_some_and(|b| b.trim_end().ends_with("isblank"))
+                    && after.starts_with(')')
+            })
+        };
+        if !refs
+            .iter()
+            .enumerate()
+            .any(|(k, &m)| self.rd.macro_reads_text(t, scope, m) && !in_isblank(k))
+        {
             return Ok(None);
         }
         let clauses = Clauses {
@@ -508,6 +535,7 @@ impl<'a> Planning<'a> {
             partial: on("matchPartial"),
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
+            match_blanks: on("matchBlanks"),
             post: match syntactic {
                 false => Post::None,
                 true => Post::of_level(simplify, on("expandOnCompare")),
@@ -876,6 +904,20 @@ impl<'t> CondParser<'t> {
             // `isblank(v)`: whether `v` is wholly blank (D88 items 5, 8),
             // never blank itself.
             if let Some(inner) = self.is_blank_call(&a) {
+                // A text is blank when it is `＿` or empty (D88 item 10).
+                if let [Token::Cell(p)] = inner
+                    && self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Text)
+                {
+                    let text = wiring.hidden(Source::reference(*p));
+                    let empty = cp.ar.intern_literal(self.dast, "");
+                    let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+                    return Ok(wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::TextEquals {
+                            case_insensitive: false,
+                        }),
+                        vec![text, empty],
+                    )));
+                }
                 let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
                 return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
             }

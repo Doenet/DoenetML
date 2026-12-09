@@ -307,18 +307,23 @@ function ownSetting(
 /** Where `c`'s display settings are looked for, nearest first: `c` and
  * its referents, then, for an entry of a list (a row, ADR 0041), the list
  * and its referents, so the list's settings fill in what the entry does
- * not write (ADR 0071), as the core's text reads them. */
+ * not write (ADR 0071); then, for a copy of a prop, the prop's owner and
+ * its referents (ADR 0107), as the core's text reads them. */
 function settingsChain(table: CellsTable, c: number): number[] {
     const chain: number[] = [];
-    for (let k: number | null = c; k !== null; k = table.referent(k)) {
-        chain.push(k);
-    }
-    const list = table.core.entry_list(c);
-    if (list !== undefined && list !== null) {
-        for (let k: number | null = list; k !== null; k = table.referent(k)) {
+    const from = (start: number | null | undefined) => {
+        for (let k = start ?? null; k !== null; k = table.referent(k)) {
             chain.push(k);
         }
+    };
+    from(c);
+    from(table.core.entry_list(c));
+    let owner: number | null | undefined = null;
+    for (const k of chain) {
+        owner = table.core.settings_from(k);
+        if (owner !== undefined && owner !== null) break;
     }
+    from(owner);
     return chain;
 }
 
@@ -1681,12 +1686,15 @@ export const CONTRACTS: Record<string, Contract> = {
     angle: {
         props: (r, c, inGraph) => {
             if (inGraph) {
-                const radius = Number(r.table.attrThrough(c, "radius"));
+                // Its arc's radius and whether a right angle shows as a
+                // square, as the core holds them (ADR 0107).
+                const radius = r.num(c, "radius");
                 return {
                     numericalFirstPoint: [r.num(c, "x1"), r.num(c, "y1")],
                     numericalVertex: [r.num(c, "x2"), r.num(c, "y2")],
                     radians: r.num(c, "radians"),
                     radius: Number.isFinite(radius) && radius > 0 ? radius : 1,
+                    emphasizeRightAngle: r.bool(c, "emphasizeRightAngle"),
                 };
             }
             const decimals = r.table.attrThrough(c, "displayDecimals");

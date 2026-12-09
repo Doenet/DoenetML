@@ -424,6 +424,7 @@ impl ComponentType {
             And | Or | Xor | Iff | Implies => &[("value", Is(Boolean))],
             Not => &[("operand", Is(Boolean)), ("value", Is(Boolean))],
             IsInteger => &[("operand", Is(Number)), ("value", Is(Boolean))],
+            IsBlank => &[("value", Is(Boolean))],
             IsNumber => &[("operand", Is(Math)), ("value", Is(Boolean))],
             IsBetween => &[
                 ("operand", Is(Number)),
@@ -495,7 +496,6 @@ impl ComponentType {
                 ("valueChanged", Is(Boolean)),
                 ("selectMultiple", Is(Boolean)),
                 ("numSelectedIndices", Is(Integer)),
-                ("selectedPlaces", Is(Integer)),
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
             ],
@@ -506,6 +506,11 @@ impl ComponentType {
                 ("radiansExpr", Is(Math)),
                 ("degreesExpr", Is(Math)),
                 ("points", ListOf(Point)),
+                // Its arc's radius and whether a right angle shows as a
+                // square (ADR 0107).
+                ("radius", Is(Math)),
+                ("radiusExpr", Is(Math)),
+                ("emphasizeRightAngle", Is(Boolean)),
             ],
 
             // Answers and actions.
@@ -521,6 +526,10 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
+                // A list response, live and as submitted: the places a
+                // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
+                ("responseIndices", ListOf(Integer)),
+                ("submittedIndices", ListOf(Integer)),
             ],
             Response => &[
                 ("response", ByElement),
@@ -589,7 +598,10 @@ impl ComponentType {
                 ("head", Is(Point)),
                 ("displacement", Is(Vector)),
             ],
-            Polygon | Polyline | Triangle => &[("vertices", ListOf(Point))],
+            Polygon | Polyline | Triangle => &[
+                ("vertices", ListOf(Point)),
+                ("allowReflection", Is(Boolean)),
+            ],
             // Its vertices are the iterations' points (ADR 0075).
             PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
             ConsiderAsResponses => &[("numResponses", Is(Integer))],

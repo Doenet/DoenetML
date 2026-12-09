@@ -281,22 +281,17 @@ function selectedPlacesOf(cells: Cells, ci: number): number[] {
     return Number.isInteger(k) && k >= 1 ? [k] : [];
 }
 
-/** The texts at the places a submitted `selectedPlaces` holds, in the
- * order chosen: each place `k` (as shown) of `n` holds its rank as the
- * digit of `(n + 1)^(k-1)`, 0 when it was not chosen (ADR 0077,
- * amended). */
-function placesResponses(cells: Cells, ci: number, places: number): string[] {
-    if (!Number.isInteger(places)) return [];
-    const n = cells.propCells(ci, "choiceOrder").length;
-    const ranked: [number, number][] = [];
-    for (let k = 1; k <= n && places > 0; k++) {
-        const rank = places % (n + 1);
-        if (rank > 0) ranked.push([rank, k]);
-        places = Math.floor(places / (n + 1));
-    }
-    return ranked
-        .sort((a, b) => a[0] - b[0])
-        .flatMap(([, k]) => choiceResponses(cells, ci, k));
+/** The texts at the places an answer's submitted list response holds,
+ * in the order chosen: its `submittedIndices`, each a place as shown, up
+ * to the first missing entry (ADR 0077, amended). */
+function listResponses(cells: Cells, answer: number, ci: number): string[] {
+    const places = Array.from(
+        cells.core.answer_submitted_list(answer) as Uint32Array,
+    ).map((cell) => cells.value(cell));
+    const end = places.findIndex((k) => !Number.isInteger(k));
+    return places
+        .slice(0, end < 0 ? places.length : end)
+        .flatMap((k) => choiceResponses(cells, ci, k));
 }
 
 /** An answer's current responses: each input's, a choice input's the
@@ -368,7 +363,7 @@ const answerReaders: Record<string, Reader> = {
                   ? x.cells.value(
                         x.cells.propCells(inputs[k], "selectMultiple")[0],
                     ) === 1
-                      ? placesResponses(x.cells, inputs[k], x.cells.value(cell))
+                      ? listResponses(x.cells, x.idx, inputs[k])
                       : choiceResponses(x.cells, inputs[k], x.cells.value(cell))
                   : [
                         x.cells.table.tag(inputs[k]) === "booleanInput"
@@ -1300,6 +1295,38 @@ const curveReaders: Record<string, Reader> = {
     numericalControlPoints: (_g, x) =>
         controlPairs(x, "previousControlPoints", "nextControlPoints", (v) => v),
 };
+
+/** A Bézier spline's two functions of its parameter, as the current
+ * core's `returnBezierFunctions` computes them from its through points
+ * and control vectors (ADR 0107): segment `i` from `t = i` to `i + 1`,
+ * the cubic with the through points' values and the control vectors'
+ * slopes, by its `initCubicPoly`; the last point at the end, NaN past
+ * the ends (no extrapolation). */
+function bezierFunctions(x: Ctx): ((t: number) => number)[] {
+    const values = (name: string) =>
+        Array.from(x.cells.propCells(x.idx, name)).map((c) => x.cells.value(c));
+    const points = values("throughPoints");
+    const prev = values("previousControls");
+    const next = values("nextControls");
+    const len = points.length / 2 - 1;
+    return [0, 1].map((dim) => (t: number) => {
+        if (Number.isNaN(t) || t < 0 || len < 0) return NaN;
+        if (t >= len) return t === len ? points[2 * len + dim] : NaN;
+        const z = Math.floor(t);
+        const s = t - z;
+        const x1 = points[2 * z + dim];
+        const x2 = points[2 * (z + 1) + dim];
+        const t1 = 3 * next[2 * z + dim];
+        const t2 = -3 * prev[2 * (z + 1) + dim];
+        const c = [
+            x1,
+            t1,
+            -3 * x1 + 3 * x2 - 2 * t1 - t2,
+            2 * x1 - 2 * x2 + t1 + t2,
+        ];
+        return ((c[3] * s + c[2]) * s + c[1]) * s + c[0];
+    });
+}
 
 /** A Bézier control's direction, by the code the cells core holds it as
  * (ADR 0091). */
@@ -2611,9 +2638,7 @@ for (const type of ["curve", "equilibriumCurve"]) {
             heldExpr(x.cells, x.cell("variableForChild")!),
         fs: (g, x) => {
             const n = [1, 2][g("curveType")];
-            if (n === undefined) {
-                throw new CellsCoreGap(`\`${type}.fs\` of a Bézier spline`);
-            }
+            if (n === undefined) return bezierFunctions(x);
             return Array.from({ length: n }, (_, k) => (t: number) => {
                 const y = x.cells.core.curve_function_value(x.idx, k, t);
                 if (y === undefined) {
@@ -3231,6 +3256,25 @@ for (const type of CHECK_WORK_TAGS) {
         ...(BRIDGE_ACTIONS[type] ?? []),
         "submitAllAnswers",
     ];
+}
+
+// Geometry found by the sweep 7 triage (ADR 0107). An angle's arc
+// radius is math as given, and whether a right angle shows as a square
+// a boolean; a polygon's, a triangle's and a polyline's reflection the
+// bridge carries out, gated by a boolean.
+STATE.angle = {
+    ...STATE.angle,
+    radius: measure("radiusExpr", "radius"),
+    emphasizeRightAngle: (g) => g("emphasizeRightAngle") === 1,
+};
+BRIDGE_ACTIONS.polygon.push("reflectPolygon");
+BRIDGE_ACTIONS.triangle.push("reflectPolygon");
+BRIDGE_ACTIONS.polyline.push("reflectPolyline");
+for (const type of ["polygon", "triangle", "polyline"]) {
+    STATE[type] = {
+        ...STATE[type],
+        allowReflection: (g) => g("allowReflection") === 1,
+    };
 }
 
 function stripPositions(o: any): any {

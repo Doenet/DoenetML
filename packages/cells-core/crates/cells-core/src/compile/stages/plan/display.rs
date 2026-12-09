@@ -89,6 +89,15 @@ impl Planning<'_> {
             };
             let source = match self.rd.attr_text(a) {
                 Some(text) => Source::constant(literal_setting(def.name, &text)),
+                // `hide` as a condition (`hide="not $s"`, D88): its
+                // ports after the plan's.
+                None if def.name == "hide" && self.rd.single_macro(a).is_none() => {
+                    let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+                    let mut wiring = ElemWiring::resume(component_type, ports);
+                    let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
+                    self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+                    Source::own(held?)
+                }
                 None => self.rd.plan_value(
                     &mut self.ar,
                     t,

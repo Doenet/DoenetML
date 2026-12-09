@@ -818,6 +818,21 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A type mix (D47, D68; ADR 0064): warned at reference `at`, or on the
     /// element for its own content (a literal `1` in a `<boolean>`), and
     /// the missing value in its place.
+    /// The tag of the one element among `nodes`, when it is all they hold
+    /// but white space.
+    pub(crate) fn lone_element(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.p.rd.dast;
+        let mut found = None;
+        for &n in nodes {
+            match d.kind(n) {
+                crate::dast::NodeKind::Element if found.is_none() => found = Some(d.str(n)),
+                crate::dast::NodeKind::Text if d.str(n).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        found.map(str::to_string)
+    }
+
     pub(crate) fn type_mix(&mut self, at: Option<RefId>, message: &str) -> Source {
         // A reference the compile made itself (an element child's) is
         // warned at the element.
@@ -911,6 +926,19 @@ impl<'a> PlanCtx<'_, 'a> {
             Expr::Num(_) | Expr::Cell(_) => true,
             Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)),
             _ => false,
+        }
+    }
+
+    /// What math `id` is as written, for `valueOnBlank` (D88 item 7): a
+    /// number (never blank), else whether it is one reference to a math
+    /// value, whose cell may be the blank as a NaN.
+    pub(crate) fn math_shape(&self, id: ExprId) -> (bool, bool) {
+        let arena = &self.p.ar.arena;
+        match arena.get(id) {
+            Expr::Num(_) => (true, false),
+            Expr::Neg(x) if matches!(arena.get(*x), Expr::Num(_)) => (true, false),
+            Expr::Cell(p) => (false, self.ref_kind(*p) == Some(ValueKind::Math)),
+            _ => (false, false),
         }
     }
 

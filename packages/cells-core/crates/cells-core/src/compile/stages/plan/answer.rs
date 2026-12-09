@@ -474,7 +474,11 @@ impl<'a> Planning<'a> {
         // every response it reads wholly blank, or never submitted. Its
         // awards still hold or not, so their feedback shows.
         let responded_port = wiring.hidden(responded);
-        let credit = if hand || (!own && entered_by.is_empty()) {
+        // With `matchBlanks`, nothing entered may match (D88 item 2): no
+        // guard.
+        let match_blanks =
+            self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
+        let credit = if hand || match_blanks || (!own && entered_by.is_empty()) {
             credit
         } else {
             let mut entered = own.then_some(responded_port);
@@ -609,8 +613,29 @@ impl<'a> Planning<'a> {
                 .record_ref(t, ci)
                 .is_some_and(choice_input::matches_partial)
                 | self.rd.attr_on(el, "matchPartial");
+            let n = choices.len();
+            // The response is a list (ADR 0077, amended): the input's
+            // `selectedIndices`, its second named sequence, entry by
+            // entry, and the copy a submit takes, missing past its
+            // length (an empty list until submitted).
+            let ci_type = self.rd.owned_row(t, e, ci).component_type;
+            let ci_public = ci_type.prop_defs().len() + ci_type.list_props(n);
+            let mut wiring = ElemWiring::with_list(self.rd.own_row(t, e).component_type, n);
+            wiring.set_sequence(
+                "responseIndices",
+                ci_type
+                    .sequence_slots(ci_public, 1)
+                    .map(|pi| Source::alias(Arg::Elem(ci, Port::table(pi))).into())
+                    .collect(),
+            );
+            wiring.set_sequence(
+                "submittedIndices",
+                (0..n)
+                    .map(|_| Source::given(crate::program::MISSING).into())
+                    .collect(),
+            );
             // `choiceOrder`, its first sequence, after its table's props.
-            let first = self.rd.owned_row(t, e, ci).component_type.prop_defs().len();
+            let first = ci_type.prop_defs().len();
             let credit =
                 Self::multiple_choice_credit(&mut wiring, ci, first, &choices, shuffled, partial);
             let props = self.answer_props(
@@ -619,24 +644,29 @@ impl<'a> Planning<'a> {
                 el,
                 &mut wiring,
                 Formed {
+                    // The place chosen first, and as submitted: the first
+                    // entries of the list.
                     response: Source::alias(Arg::Elem(
                         ci,
-                        choice_input::Props::PORTS.selectedPlaces,
+                        choice_input::Props::PORTS.selectedIndex,
                     )),
                     correct: Source::absent(),
                     submitted: Source::given(0.0),
                     credit,
                     weight,
+                    // Nothing chosen submits an empty list, its first
+                    // entry missing: nothing entered (D88 item 2).
                     kind: Kind::Choice,
-                    // Nothing chosen records 0: nothing entered (D88
-                    // item 2).
                     entered_by: Vec::new(),
                     own: true,
                 },
                 true,
             )?;
             wiring.set_public_sources(props);
-            self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+            let (props, list) = wiring.finish();
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.props = props;
+            plan.list = list;
             return Ok(());
         }
         let submitted = if shuffled {
@@ -686,15 +716,15 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
-    /// The credit a `selectMultiple` choice input's submitted places earn
-    /// (`submitted`, the sum of `rank * (n+1)^(k-1)` over each place `k`
-    /// as shown, its rank 0 when not chosen), by the current core's
-    /// `ChoiceInput.js`: a choice is correct
-    /// when its credit is 1; with `partial` the correct ones chosen over
-    /// those chosen and the correct ones not chosen (1 when there are
-    /// none), else 1 when the chosen are exactly the correct ones. Nothing
-    /// until submitted. `first` is the position of the input's
-    /// `choiceOrder`.
+    /// The credit a `selectMultiple` choice input's submitted list earns
+    /// (the answer's `submittedIndices`, each entry a place as shown, the
+    /// missing value past its length), by the current core's
+    /// `ChoiceInput.js`: a choice is correct when its credit is 1; with
+    /// `partial` the correct ones chosen over those chosen and the correct
+    /// ones not chosen (1 when there are none), else 1 when the chosen are
+    /// exactly the correct ones. Nothing until submitted. `first` is the
+    /// position of the input's `choiceOrder`. A submit records distinct
+    /// places, so the entries count the choices chosen.
     fn multiple_choice_credit(
         wiring: &mut ElemWiring,
         ci: ElemId,
@@ -705,49 +735,37 @@ impl<'a> Planning<'a> {
     ) -> Source {
         let ports = answer::Props::PORTS;
         let n = choices.len();
-        let mut bits = Vec::with_capacity(n);
-        let mut correct = Vec::with_capacity(n);
-        let mut both = Vec::with_capacity(n);
-        // The submitted holds each place's rank as a digit of `n + 1`
-        // (at most 13 choices, so it and each `floor(v / base^j)` are
-        // exact). Place `j + 1` was chosen when its digit is a rank:
-        // `floor(v / base^j)` is more than `base` times the next.
-        let base = (n + 1) as f64;
-        let shifted: Vec<Port> = (0..=n)
-            .map(|j| {
-                if j == 0 {
-                    return ports.submitted;
-                }
-                let over = wiring.hidden(Source::op(
-                    OpSpec::Div,
-                    vec![Arg::Own(ports.submitted), Arg::Const(base.powi(j as i32))],
-                ));
-                wiring.hidden(Source::computed(OpSpec::Floor, vec![over]))
-            })
+        let credits: Vec<Arg> = choices
+            .iter()
+            .map(|&c| Arg::Elem(c, choice::Props::PORTS.credit))
             .collect();
-        for j in 0..n {
-            let next = wiring.hidden(Source::computed_k(OpSpec::Mul, shifted[j + 1], base));
-            let bit = wiring.hidden(Source::computed(OpSpec::Lt, vec![next, shifted[j]]));
-            // The credit of the choice shown there.
-            let credit = if shuffled {
-                let mut args = vec![Arg::Elem(ci, Port::table(first + j))];
-                args.extend(
-                    choices
-                        .iter()
-                        .map(|&c| Arg::Elem(c, choice::Props::PORTS.credit)),
-                );
-                wiring.hidden(Source::op(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args))
+        let mut chosen = Vec::with_capacity(n);
+        let mut right_chosen = Vec::with_capacity(n);
+        for place in wiring.sequence_ports("submittedIndices") {
+            // The choice shown there: with `shuffleOrder`, the one
+            // `choiceOrder` names.
+            let choice = if shuffled {
+                let mut args = vec![Arg::Own(place)];
+                args.extend((0..n).map(|j| Arg::Elem(ci, Port::table(first + j))));
+                Arg::Own(wiring.hidden(Source::op(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args)))
             } else {
-                wiring.hidden(Source::alias(Arg::Elem(
-                    choices[j],
-                    choice::Props::PORTS.credit,
-                )))
+                Arg::Own(place)
             };
-            let right = wiring.hidden(Source::computed_k(OpSpec::Eq, credit, 1.0));
-            both.push(wiring.hidden(Source::computed(OpSpec::Mul, vec![bit, right])));
-            bits.push(bit);
-            correct.push(right);
+            let mut args = vec![choice];
+            args.extend(credits.iter().copied());
+            let credit = wiring.hidden(Source::op(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args));
+            // A missing entry, past the length, is no choice (`Lt` and
+            // `Eq` are 0 on the missing value).
+            chosen.push(wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(place)],
+            )));
+            right_chosen.push(wiring.hidden(Source::computed_k(OpSpec::Eq, credit, 1.0)));
         }
+        let correct: Vec<Port> = credits
+            .iter()
+            .map(|c| wiring.hidden(Source::op(OpSpec::Eq, vec![*c, Arg::Const(1.0)])))
+            .collect();
         let sum = |wiring: &mut ElemWiring, ports: Vec<Port>| {
             wiring.hidden(Source::vector(
                 VecOp::Reduce {
@@ -757,9 +775,9 @@ impl<'a> Planning<'a> {
                 ports,
             ))
         };
-        let chosen = sum(wiring, bits);
+        let chosen = sum(wiring, chosen);
         let right = sum(wiring, correct);
-        let right_chosen = sum(wiring, both);
+        let right_chosen = sum(wiring, right_chosen);
         // Chosen or correct: right chosen, wrong chosen, right not chosen.
         let all = wiring.hidden(Source::computed(OpSpec::Add, vec![chosen, right]));
         let earned = if partial {

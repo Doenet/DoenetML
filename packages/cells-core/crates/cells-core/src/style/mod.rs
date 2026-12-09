@@ -45,6 +45,10 @@ impl Scope {
     /// `styleDefinitionForStyleNumber`: the style number `n` names, the
     /// palette's cycled one when a palette is selected, else the defaults.
     pub(crate) fn style(&self, n: f64) -> Style {
+        // Style 0 is the page's text (D87): no table or palette restyles it.
+        if n == 0.0 {
+            return Style::page_text();
+        }
         let found = whole(n).and_then(|k| {
             self.styles.get(&k).or_else(|| {
                 let p = self.palette?;

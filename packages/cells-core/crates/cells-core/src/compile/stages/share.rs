@@ -274,7 +274,7 @@ impl Share<'_> {
             if port < np && ty.is_interactive_prop(np, port) {
                 bits |= Carried::INTERACTIVE;
             }
-            if port < np && ty.is_action_prop(port) {
+            if port < np && ty.is_action_prop(np, port) {
                 bits |= Carried::ACTION;
             }
             if let Some(&pt) = tpl.sealed.types.get(off + port) {

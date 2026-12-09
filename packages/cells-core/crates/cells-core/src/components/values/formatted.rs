@@ -30,6 +30,10 @@ mod integer {
             value: computed(OpSpec::Round, [valuePreRound]) { rendered },
             ..anchor
         }
+        attributes {
+            // Its value when it would be `＿` (D88 item 7).
+            valueOnBlank: Scalar,
+        }
         children: Value,
         planner: Props,
     }

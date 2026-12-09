@@ -291,7 +291,6 @@ impl SourceReader<'_> {
             "nSignErrorsMatched",
             "nPeriodicSetMatchesRequired",
             "caseInsensitiveMatch",
-            "matchBlanks",
             "splitSymbols",
         ];
         for &name in OUT_OF_SCOPE {

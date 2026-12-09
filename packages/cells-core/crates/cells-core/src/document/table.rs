@@ -46,6 +46,11 @@ pub struct ComponentTable {
     /// `<sort>` or `<shuffle>` of points or booleans (ADR 0053), and of
     /// each copy of one; every other component's entries are its type's.
     pub own_entries: std::collections::HashMap<CompIdx, EntryKind>,
+    /// The component whose prop each copy of a prop extends
+    /// (`<number extend="$c.radius"/>`: `c`), whose display settings fill
+    /// in what the copy does not write, as the current core's prop copies
+    /// shadow their owner's (ADR 0107).
+    pub settings_from: std::collections::HashMap<CompIdx, CompIdx>,
 }
 
 impl ComponentTable {
@@ -187,6 +192,7 @@ impl ComponentTable {
                 + self.scope.capacity()
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
+            + self.settings_from.capacity() * 8
     }
 }
 
@@ -528,11 +534,16 @@ impl Document {
                 Some(&e) if !self.cells[e.index()].is_nan() => out.push_str(&self.math_text(e)),
                 _ => out.push_str(&format_number(value(pi).unwrap_or(f64::NAN))),
             },
-            Some(TextKind::Pair(x, y)) => out.push_str(&format!(
-                "({}, {})",
-                format_number(value(x).unwrap_or(f64::NAN)),
-                format_number(value(y).unwrap_or(f64::NAN))
-            )),
+            // Rounded by its settings, as a math value (ADR 0071): a
+            // point's or a vector's coordinates (ADR 0107).
+            Some(TextKind::Pair(x, y)) => {
+                let display = self.display_settings(c).0;
+                let shown = |pi: usize| match cells.get(pi) {
+                    Some(&cell) => self.held_display_text(cell, &display),
+                    None => format_number(f64::NAN),
+                };
+                out.push_str(&format!("({}, {})", shown(x), shown(y)));
+            }
             Some(TextKind::Tuple(n, x1)) => {
                 let n = value(n).filter(|n| *n > 0.0).map_or(0, |n| n as usize);
                 let entries: Vec<String> = (x1..x1 + n)

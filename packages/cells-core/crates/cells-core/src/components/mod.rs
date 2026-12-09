@@ -286,6 +286,7 @@ component_types! {
     IsInteger => operators::is_integer::DEFINITION,
     IsNumber => operators::is_number::DEFINITION,
     IsBetween => operators::is_between::DEFINITION,
+    IsBlank => operators::is_blank::DEFINITION,
     Ray => geometry::ray::DEFINITION,
     Vector => geometry::vector::DEFINITION,
     Rectangle => geometry::rectangle::DEFINITION,
@@ -1033,6 +1034,18 @@ impl ComponentType {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
     }
 
+    /// Whether it is a graphical object (D87): one drawn only in a graph,
+    /// or one that takes a line, marker or fill setting. Its default style
+    /// is 1, any other type's 0, the page's text.
+    pub fn is_graphical(self) -> bool {
+        matches!(self.renders(), Renders::InGraph | Renders::InGraphAlone)
+            || self
+                .def()
+                .presentation
+                .iter()
+                .any(|a| a.starts_with("line") || a.starts_with("marker") || a.starts_with("fill"))
+    }
+
     /// The positions of its presentation settings written as a text
     /// ([`PropDef::choices`], ADR 0089).
     pub fn setting_props(self) -> impl Iterator<Item = usize> {
@@ -1089,17 +1102,28 @@ impl ComponentType {
         Some([at(0)?, at(1)?])
     }
 
-    /// Whether prop `pi` is one an action writes.
-    pub fn is_action_prop(self, pi: usize) -> bool {
-        self.prop_defs()
-            .get(pi)
-            .is_some_and(|d| d.written_by_action)
+    /// Whether prop `pi` of an element with `n_props` public props is one
+    /// an action writes: marked `written_by_action` in the table, or in a
+    /// named sequence its list marks written ([`ListProp::written`]).
+    pub fn is_action_prop(self, n_props: usize, pi: usize) -> bool {
+        if let Some(d) = self.prop_defs().get(pi) {
+            return d.written_by_action;
+        }
+        let Some(list) = self.list() else {
+            return false;
+        };
+        list.written.iter().any(|w| {
+            list.sequences
+                .iter()
+                .position(|s| s == w)
+                .is_some_and(|i| self.sequence_slots(n_props, i).contains(&pi))
+        })
     }
 
     /// Whether prop `pi` is where a student's action starts: a renderer's
     /// request (`is_interactive_prop`) or an action (`is_action_prop`).
     pub fn is_input_prop(self, n_props: usize, pi: usize) -> bool {
-        self.is_interactive_prop(n_props, pi) || self.is_action_prop(pi)
+        self.is_interactive_prop(n_props, pi) || self.is_action_prop(n_props, pi)
     }
 
     /// The prop a bare `$name` reference resolves to.
@@ -1239,12 +1263,6 @@ impl ComponentType {
     /// type that is no answer's input.
     pub fn response(self) -> Option<ResponseKind> {
         self.def().response
-    }
-
-    /// Another prop an answer may read as the response of an input of
-    /// the type ([`ComponentDef::response_also`]).
-    pub fn response_also(self) -> Option<usize> {
-        self.def().response_also
     }
 
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
@@ -1646,7 +1664,11 @@ mod tests {
         // when its author says so.
         // ADR 0077 (amended) added `parent_record`, a choice reading
         // whether its input selects several.
-        const PLAN_CTX_METHODS: usize = 62;
+        // D88 added `math_shape`, a math's `valueOnBlank` reading whether
+        // its expression is a number or one reference to a math, and
+        // `lone_element`, a boolean reading a lone value element as a type
+        // mix (D68).
+        const PLAN_CTX_METHODS: usize = 64;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

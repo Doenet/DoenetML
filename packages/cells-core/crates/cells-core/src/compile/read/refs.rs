@@ -1050,11 +1050,12 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
-                    // An index past what its written text has (D75).
+                    // A literal index past the entries it is written
+                    // with (D75, ADR 0105 §3).
                     if prop.is_none()
                         && let Some(n) = self.written_entries(cur_t, e)
                     {
-                        self.entry_proven(&index, n, cur_t, e, display)?;
+                        self.entry_written(&index, n, cur_t, e, display)?;
                     }
                     entries.push(EntryIndex {
                         index,
@@ -1134,7 +1135,7 @@ impl<'a> SourceReader<'a> {
                     // tuple), else its parts (a point's two): a literal
                     // past them can never give anything (D75).
                     let n = self.written_entries(cur_t, e).unwrap_or(parts_of.len());
-                    self.entry_proven(&index, n, cur_t, e, display)?;
+                    self.entry_written(&index, n, cur_t, e, display)?;
                     // A literal in range is that coordinate; any other
                     // index is an entry of them, the missing value when it
                     // names none (ADR 0041).
@@ -1650,32 +1651,6 @@ impl<'a> SourceReader<'a> {
     /// of the first branch that has it, which stands for every branch while
     /// the rest of the path is planned (the interface check makes their
     /// types equal).
-    /// How many entries the value of element `e` of template `t` has, when
-    /// its written text proves it (ADR 0076 §9, a refinement): a `<math>`
-    /// written as a parenthesized tuple has its entries, one written with
-    /// no brackets or top-level commas none. `None` where the text does
-    /// not tell: a reference in it, a bracketed value, any other type.
-    pub(in crate::compile) fn written_entries(&self, t: TemplateId, e: ElemId) -> Option<usize> {
-        let el = self.elem(t, e);
-        if el.node == NodeId::NONE
-            || !matches!(el.planned_as.def().settle, Some(Settle::FromMathText(_)))
-        {
-            return None;
-        }
-        let mt = self.math_text(self.dast.children(el.node)).ok()?;
-        if !mt.macros.is_empty() {
-            return None;
-        }
-        let toks = mt.tokens();
-        if let Some(entries) = expr::tuple_entries(toks) {
-            return Some(entries.len());
-        }
-        let bracketed = toks
-            .iter()
-            .any(|t| t.opens() || t.closes() || *t == Token::Comma);
-        (!bracketed).then_some(0)
-    }
-
     /// How many entries element `e` of template `t` holds in cells of its
     /// own (ADR 0064 §1): a `<math>` written as a tuple, with or without
     /// references in it (each one token). `None` for any other.
@@ -1718,42 +1693,12 @@ impl<'a> SourceReader<'a> {
         entries: &mut Vec<EntryIndex>,
     ) -> Result<RefProp> {
         let ty = self.elem(t, e).component_type;
-        self.entry_proven(&index, n, t, e, &display)?;
+        self.entry_written(&index, n, t, e, &display)?;
         let sel = ty
             .resolve_prop("entries")
             .expect("a math holding its entries has `entries`");
         entries.push(EntryIndex { index, width: 1 });
         Ok(RefProp::of(ty, sel))
-    }
-
-    /// An error when `index` is a literal past the `n` entries the
-    /// DoenetML proves element `e` has: the reference can never give
-    /// anything (D75). A computed index may name one when it runs.
-    fn entry_proven(
-        &self,
-        index: &IndexPlan,
-        n: usize,
-        t: TemplateId,
-        e: ElemId,
-        display: impl std::fmt::Display,
-    ) -> Result<()> {
-        let Some(entry) = index.constant_value() else {
-            return Ok(());
-        };
-        if index.entry_in(n).is_some() {
-            return Ok(());
-        }
-        let has = match n {
-            0 => "has no entries".to_string(),
-            1 => "has 1 entry".to_string(),
-            n => format!("has {n} entries"),
-        };
-        Err(Error::NoEntry {
-            display: display.to_string(),
-            entry,
-            referent: format!("${}", self.elem_label(t, e)),
-            has,
-        })
     }
 
     pub(in crate::compile) fn iface_step(
@@ -1866,6 +1811,33 @@ fn response_names(name: &str) -> Option<(bool, bool)> {
 }
 
 impl SourceReader<'_> {
+    /// Whether element `x` of template `t` records a list response: an
+    /// answer whose choice input selects several, by its own
+    /// `selectMultiple` or, the one its `<choice>`s are sugar for, the
+    /// answer's (ADR 0077, amended; ADR 0088).
+    fn records_list(&self, t: TemplateId, x: ElemId) -> bool {
+        let elems = &self.outlined(t).elems;
+        if elems[x.index()]
+            .component_type
+            .def()
+            .submit
+            .is_none_or(|s| s.lists.is_none())
+        {
+            return false;
+        }
+        self.elem_children(t, x).into_iter().any(|k| {
+            let row = &elems[k.index()];
+            let node = if row.node == NodeId::NONE {
+                elems[x.index()].node
+            } else {
+                row.node
+            };
+            row.component_type.plays(Role::ImplicitChoiceInput)
+                && node != NodeId::NONE
+                && self.attr_on(node, "selectMultiple")
+        })
+    }
+
     /// The response answer `e` of template `t` records, and its prop, for
     /// `$a.submittedResponses.mi` (`field`, the input's name, resolved as
     /// a reference from the answer is) or, with no field, its one response
@@ -1887,7 +1859,14 @@ impl SourceReader<'_> {
             .map_or(&[], Vec::as_slice);
         let prop_of = |x: ElemId| {
             let ty = self.outlined(t).elems[x.index()].component_type;
-            let name = if submitted { "submitted" } else { "response" };
+            // A list response, the whole list (D84 item 1, ADR 0077,
+            // amended).
+            let name = match (submitted, self.records_list(t, x)) {
+                (true, false) => "submitted",
+                (false, false) => "response",
+                (true, true) => "submittedIndices",
+                (false, true) => "responseIndices",
+            };
             ty.resolve_prop(name)
                 .map(|sel| (x, sel))
                 .ok_or_else(|| Error::Internal(format!("<{}> has no `{name}`", ty.tag())))
