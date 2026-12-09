@@ -567,9 +567,16 @@ export class Dependency {
                     this.dependencyHandler.core._components[
                         this.upstreamComponentIdx
                     ];
-                const referenceText = doenetMLStringForReference(
+                // A step of a deep property chain is reported as the
+                // reference the author wrote (`utils/propertyChain.js`):
+                // `$P.coords[1][1]`, not the `[1][1]` read on `$P.coords`.
+                const referringPath =
                     this.definition.referenceOriginalPath ??
-                        referringComponent?.refResolution?.originalPath,
+                    referringComponent?.doenetAttributes
+                        ?.propertyChainWrittenPath ??
+                    referringComponent?.refResolution?.originalPath;
+                const referenceText = doenetMLStringForReference(
+                    referringPath,
                     this.dependencyHandler.core.allDoenetMLs,
                 );
                 mappedVarNames = await arrayEntryNamesFromPropIndex({
@@ -588,13 +595,14 @@ export class Dependency {
                         isCurrent: () =>
                             this.readsComponent(downComponent.componentIdx),
                     },
+                    indexIntoPropertyValueIsChain: Boolean(
+                        this.definition.indexIntoPropertyValueIsChain,
+                    ),
                     reference: referenceText
                         ? {
                               text: `$${referenceText}`,
                               indexFromValue: pathHasIndexThatCanChange(
-                                  this.definition.referenceOriginalPath ??
-                                      referringComponent?.refResolution
-                                          ?.originalPath,
+                                  referringPath,
                                   changeContext(this.dependencyHandler.core),
                               ),
                               // Marked where the index was written. Read
