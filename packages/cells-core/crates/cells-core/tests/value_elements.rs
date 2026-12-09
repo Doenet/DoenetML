@@ -145,3 +145,19 @@ fn an_answers_content_may_hold_elements() {
     assert_eq!(doc.value("a", "creditAchieved"), Some(1.0));
     assert_eq!(text(&doc, "a"), "y + x");
 }
+
+/// An input's element child binds it, as a reference child does, and a
+/// write to the input lands on it.
+#[test]
+fn an_inputs_element_child_binds_it() {
+    let mut doc = load(
+        r#"<p name="p"><mathInput name="a2"><number name="a">1</number><label>a</label></mathInput></p>
+           <booleanInput name="b"><boolean>true</boolean><label>b</label></booleanInput>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "a2", "value"), 1.0);
+    assert_eq!(v(&doc, "b", "value"), 1.0);
+    set(&mut doc, "a2", "value", 4.0);
+    assert_eq!(v(&doc, "a", "value"), 4.0);
+    assert_eq!(reference::check(&doc), None);
+}

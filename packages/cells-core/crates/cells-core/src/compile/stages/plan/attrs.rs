@@ -2,7 +2,7 @@
 //! and the `<math>`s a plan inlines.
 
 use super::Planning;
-use super::copies::site_attr;
+use super::copies::{AttrSite, site_attr};
 use crate::compile::*;
 use crate::components::{ListPoints, PropType};
 
@@ -94,13 +94,34 @@ impl<'a> Planning<'a> {
                         site_attr(d, &sites, first);
                     }
                     let bind = def.bind.unwrap();
-                    let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
-                        attr: bind.into(),
-                        text: self.rd.attr_text(a).unwrap_or_default(),
-                    })?;
                     let site = &sites[si];
-                    let p = self.rd.plan_ref(&mut self.ar, site.t, site.scope, m)?;
-                    Some(self.read_at_site(site, Source::reference(p)))
+                    let source = match self.rd.single_macro(a) {
+                        Some(m) => Source::reference(self.rd.plan_ref(
+                            &mut self.ar,
+                            site.t,
+                            site.scope,
+                            m,
+                        )?),
+                        // An expression is a math recomputed from its
+                        // references, which takes a write as a `<math>`
+                        // does (VAL-8, INT-3, ADR 0113).
+                        None if self.is_attr_expression(a) => {
+                            let id = self.rd.plan_math(
+                                &mut self.ar,
+                                site.t,
+                                site.scope,
+                                d.attr_children(a),
+                            )?;
+                            self.rd.plan_from_expr(&self.ar, id)
+                        }
+                        None => {
+                            return Err(Error::BadValue {
+                                attr: bind.into(),
+                                text: self.rd.attr_text(a).unwrap_or_default(),
+                            });
+                        }
+                    };
+                    Some(self.read_at_site(site, source))
                 }
                 None => None,
             };
@@ -117,6 +138,23 @@ impl<'a> Planning<'a> {
                                 == Some(crate::compile::api::ValueKind::Boolean) =>
                     {
                         Source::given(1.0)
+                    }
+                    // A 0/1 prop written as an expression is a condition
+                    // (VAL-8, ADR 0113).
+                    Some((si, a))
+                        if self.is_attr_expression(a)
+                            && component_type
+                                .prop_type(def.name)
+                                .and_then(PropType::value_kind)
+                                == Some(crate::compile::api::ValueKind::Boolean) =>
+                    {
+                        let site = sites[si].clone();
+                        self.plan_attr_condition(
+                            &site,
+                            component_type,
+                            d.attr_children(a),
+                            &mut hidden,
+                        )?
                     }
                     Some((si, a)) => {
                         let site = &sites[si];
@@ -291,6 +329,54 @@ impl<'a> Planning<'a> {
             }
             _ => source,
         }
+    }
+
+    /// A 0/1 attribute of an element of `component_type` written as an
+    /// expression (`hide="!$h"`, `hide="$a > 2"`, VAL-8, ADR 0113): a
+    /// condition, as a `<boolean>`'s content is, through hidden ports
+    /// pushed on `hidden` after the table, each read from `site`. Like a
+    /// `<boolean>` of more than one reference, it takes no write.
+    pub(super) fn plan_attr_condition(
+        &mut self,
+        site: &AttrSite,
+        component_type: ComponentType,
+        nodes: &[NodeId],
+        hidden: &mut Vec<Source>,
+    ) -> Result<Source> {
+        let n_ports = component_type.prop_defs().len() + hidden.len();
+        let (port, made) =
+            self.plan_condition_after(site.t, site.scope, component_type, n_ports, nodes)?;
+        for source in made {
+            let source = self.read_at_site(site, source);
+            hidden.push(source);
+        }
+        Ok(Source::own(port))
+    }
+
+    /// A condition over `nodes`, planned from `scope`, for an element of
+    /// `component_type` whose plan has `n_ports` ports: the port holding
+    /// it, and the hidden ports to push after those to make it.
+    pub(super) fn plan_condition_after(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        component_type: ComponentType,
+        n_ports: usize,
+        nodes: &[NodeId],
+    ) -> Result<(Port, Vec<Source>)> {
+        let mut wiring = ElemWiring::of(component_type);
+        let n_table = component_type.prop_defs().len();
+        for _ in n_table..n_ports {
+            wiring.hidden(Source::constant(0.0));
+        }
+        let port = self.plan_condition(t, scope, &mut wiring, nodes)?;
+        Ok((port, wiring.hidden_after(n_ports - n_table)))
+    }
+
+    /// Whether attribute `a` is an expression: neither literal text nor
+    /// one reference.
+    pub(super) fn is_attr_expression(&self, a: AttrId) -> bool {
+        self.rd.attr_text(a).is_none() && self.rd.single_macro(a).is_none()
     }
 
     /// Children or an attribute read as a value ([`ValueChildren`]), not

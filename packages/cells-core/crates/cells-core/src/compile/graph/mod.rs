@@ -1623,8 +1623,8 @@ impl<'c> Stamp<'c> {
                     let drawn: Vec<Child> = row
                         .children
                         .iter()
+                        .filter(|k| !matches!(**k, Child::Elem(x) if tpl.row(x).value))
                         .cloned()
-                        .filter(|k| !matches!(*k, Child::Elem(x) if tpl.row(x).value))
                         .collect();
                     self.child_comps(t, &drawn)
                 }

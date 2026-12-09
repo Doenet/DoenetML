@@ -516,6 +516,7 @@ impl<'a> Planning<'a> {
 /// (`Planning::plan_table`): the element itself, or a referent a copy
 /// stands on, planned in its own template and scope and read from the
 /// copy's through the paths that reach it.
+#[derive(Clone)]
 pub(super) struct AttrSite {
     pub(super) t: TemplateId,
     pub(super) e: ElemId,

@@ -38,6 +38,11 @@ impl<'a> Planning<'a> {
                     0.0
                 })
             }
+            // An expression is a condition, planned with the cases' (VAL-8,
+            // ADR 0113).
+            Some(a) if self.is_attr_expression(a) && self.rd.choice(cid).reactive => {
+                Source::constant(0.0)
+            }
             Some(a) => {
                 self.rd
                     .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?
@@ -67,6 +72,12 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let mut wiring = ElemWiring::of(own_type);
+        let hide = match d.attr(node, "hide") {
+            Some(a) if self.is_attr_expression(a) => {
+                Source::own(self.plan_condition(t, e, &mut wiring, d.attr_children(a))?)
+            }
+            _ => hide,
+        };
         let mut conds = Vec::new();
         for c in self.rd.choice(cid).conditions.clone() {
             conds.push(match c {

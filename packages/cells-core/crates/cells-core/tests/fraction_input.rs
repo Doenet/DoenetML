@@ -6,7 +6,7 @@
 
 use cells_core::components::ComponentType;
 
-use cells_core::testing::test_utils::{load, load_error, load_unpruned};
+use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::{Child, CompIdx, Document};
 
 /// The fraction input's owned inputs, numerator first.
@@ -43,12 +43,4 @@ fn it_is_its_answers_input() {
         doc.answer_inputs(ans),
         vec![doc.resolve_path("fi").unwrap()]
     );
-}
-
-/// A `<math>` child is math inside math, refused (COMP-1), the message
-/// naming what was written.
-#[test]
-fn a_math_child_is_refused_naming_it() {
-    let (_, m) = load_error(r#"<fractionInput name="fi"><math>a/b</math></fractionInput>"#);
-    assert!(m.contains("<fractionInput> whose content"), "{m}");
 }

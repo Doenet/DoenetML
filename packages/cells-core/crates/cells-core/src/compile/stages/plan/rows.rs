@@ -39,6 +39,8 @@ impl<'a> std::ops::Deref for Rows<'a> {
 pub(super) struct Giver<'a> {
     /// Its template.
     pub(super) t: TemplateId,
+    /// Its element.
+    pub(super) e: ElemId,
     /// Its row.
     pub(super) row: &'a Elem,
     /// The attribute.
@@ -114,7 +116,13 @@ impl<'a> Rows<'a> {
             if row.node != NodeId::NONE
                 && let Some(attr) = d.attr(row.node, name)
             {
-                return Some(Giver { t, row, attr, hops });
+                return Some(Giver {
+                    t,
+                    e,
+                    row,
+                    attr,
+                    hops,
+                });
             }
             if !inherited {
                 return None;

@@ -854,10 +854,13 @@ impl<'a> Planning<'a> {
         let content = self.rd.answer_content(t, e, el);
         // The `<boolean>` child alone, or content (ADR 0113: with it among
         // the content as its value).
-        let boolean_child = boolean_child.filter(|&b| {
-            content.is_empty() || content == [self.rd.owned_row(t, e, b).node]
-        });
-        let content = if boolean_child.is_some() { Vec::new() } else { content };
+        let boolean_child = boolean_child
+            .filter(|&b| content.is_empty() || content == [self.rd.owned_row(t, e, b).node]);
+        let content = if boolean_child.is_some() {
+            Vec::new()
+        } else {
+            content
+        };
         let credit = if awards.is_empty() {
             let correct = match boolean_child {
                 Some(b) if content.is_empty() => {
@@ -1472,7 +1475,10 @@ impl<'a> Planning<'a> {
         let mut parts = Vec::new();
         for &n in &nodes {
             let source = if is_ref(n) {
-                Source::reference(self.rd.plan_value_ref(&mut self.ar, t, scope, n, "a text")?)
+                Source::reference(
+                    self.rd
+                        .plan_value_ref(&mut self.ar, t, scope, n, "a text")?,
+                )
             } else if lone {
                 continue;
             } else {

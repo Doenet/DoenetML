@@ -78,7 +78,12 @@ impl<'a> SourceReader<'a> {
         ty.value_kind()
     }
 
-    /// A literal number or a single reference; else `BadValue`.
+    /// A number attribute's value (VAL-6 to VAL-8, ADR 0113): a literal
+    /// number or a single reference; an expression over references or
+    /// elements, read as math and recomputed from them, which takes a
+    /// write as a `<math>` does; plain text that is a number as math
+    /// reads it (`2+2`, `-1e308`). Else `BadValue`: text that is no
+    /// number (`x`, blank) stays an error.
     pub(in crate::compile) fn plan_value(
         &self,
         ar: &mut Arenas,
@@ -88,13 +93,42 @@ impl<'a> SourceReader<'a> {
         nodes: &[NodeId],
         ref_prop: Option<&'static str>,
     ) -> Result<Source> {
-        match self.try_value(ar, t, scope, nodes, ref_prop)? {
-            Some(source) => Ok(source),
-            None => Err(Error::BadValue {
-                attr: attr.into(),
-                text: self.value_text(nodes).trim().into(),
-            }),
+        let bad = || Error::BadValue {
+            attr: attr.into(),
+            text: self.value_text(nodes).trim().into(),
+        };
+        if let Some(source) = self.try_value(ar, t, scope, nodes, ref_prop)? {
+            return Ok(source);
         }
+        if self.reads_values(nodes) {
+            let id = self.plan_math(ar, t, scope, nodes)?;
+            return Ok(self.plan_from_expr(ar, id));
+        }
+        let text = self.value_text(nodes);
+        let text = text.trim();
+        // A number in scientific notation, as a number attribute reads it.
+        if text
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '-' | '+' | '.' | 'e' | 'E'))
+            && let Ok(v) = text.parse::<f64>()
+        {
+            return Ok(Source::given(v));
+        }
+        match self.plan_math(ar, t, scope, nodes) {
+            Ok(id) if ar.arena.is_numeric(id) => Ok(self.plan_from_expr(ar, id)),
+            _ => Err(bad()),
+        }
+    }
+
+    /// Whether `nodes` read a value: a reference or an element written
+    /// among them, which an expression of them is recomputed from.
+    pub(in crate::compile) fn reads_values(&self, nodes: &[NodeId]) -> bool {
+        let d = self.dast;
+        nodes.iter().any(|&n| match d.kind(n) {
+            NodeKind::Macro => true,
+            NodeKind::Element => !self.is_presentation_child(n),
+            _ => false,
+        })
     }
 
     /// `plan_value`, with `None` for what is not a single literal or
@@ -201,10 +235,12 @@ impl<'a> SourceReader<'a> {
         }
     }
 
-    /// A list of scalars ([`AttrKind::Scalars`](crate::components::AttrKind::Scalars)): each item a literal number
-    /// or one reference, items separated by spaces, as DoenetML writes a
-    /// list. Anything else (math, a reference with text against it, a
-    /// comma) is refused.
+    /// A list of scalars ([`AttrKind::Scalars`](crate::components::AttrKind::Scalars)): items separated by spaces, as
+    /// DoenetML writes a list, each a literal number, one reference, or an
+    /// expression of them (`xs="2$n+1 1"`, VAL-8, ADR 0113) recomputed
+    /// from its references. Spaces inside brackets, or around an operator
+    /// between two operands (`$a - $b`), do not end an item; `-$b` after a
+    /// space starts one. A comma, or text that is no math, is refused.
     pub(in crate::compile) fn plan_scalar_list(
         &self,
         ar: &mut Arenas,
@@ -218,36 +254,89 @@ impl<'a> SourceReader<'a> {
             attr: d.attr_name(a).into(),
             text: s.value_text(nodes).trim().into(),
         };
-        let mut out = Vec::new();
-        // Whether the text before the next node ended an item.
-        let mut apart = true;
-        for (k, &n) in nodes.iter().enumerate() {
+        // Runs of tokens and references with no space between, each with
+        // its text when it is one word of text alone.
+        let mut atoms: Vec<ListAtom> = Vec::new();
+        let mut cur = ListAtom::default();
+        let flush = |cur: &mut ListAtom, atoms: &mut Vec<ListAtom>| {
+            if !cur.toks.is_empty() {
+                atoms.push(std::mem::take(cur));
+            }
+        };
+        for &n in nodes {
             match d.kind(n) {
                 NodeKind::Macro => {
-                    // A reference stands alone: text right against it would
-                    // make it math.
-                    let next_apart = nodes.get(k + 1).is_none_or(|&m| {
-                        d.kind(m) != NodeKind::Text || d.str(m).starts_with(char::is_whitespace)
-                    });
-                    if !apart || !next_apart {
-                        return Err(bad(self));
-                    }
-                    out.push(Source::reference(self.plan_ref(ar, t, scope, n)?));
-                    apart = false;
+                    cur.toks.push(Token::Cell(RefId::NONE));
+                    cur.macros.push(n);
+                    cur.word = None;
                 }
                 NodeKind::Text => {
                     let text = d.str(n);
-                    if !apart && !text.starts_with(char::is_whitespace) {
-                        return Err(bad(self));
+                    for (k, word) in text.split_whitespace().enumerate() {
+                        if k > 0 || text.starts_with(char::is_whitespace) {
+                            flush(&mut cur, &mut atoms);
+                        }
+                        let alone = cur.toks.is_empty();
+                        expr::tokenize(word, &mut cur.toks).map_err(|_| bad(self))?;
+                        cur.word = alone.then(|| word.to_string());
                     }
-                    for item in text.split_whitespace() {
-                        let v = item.parse::<f64>().map_err(|_| bad(self))?;
-                        out.push(Source::given(v));
+                    if text.ends_with(char::is_whitespace) {
+                        flush(&mut cur, &mut atoms);
                     }
-                    apart = text.ends_with(char::is_whitespace) || text.trim().is_empty();
                 }
                 _ => {}
             }
+        }
+        flush(&mut cur, &mut atoms);
+        // An item goes on across a space inside brackets and around an
+        // operator between operands.
+        let mut items: Vec<ListAtom> = Vec::new();
+        let mut depth = 0i32;
+        for atom in atoms {
+            let opens = |x: &ListAtom| {
+                x.toks.iter().filter(|k| k.opens()).count() as i32
+                    - x.toks.iter().filter(|k| k.closes()).count() as i32
+            };
+            let only_ops = atom.toks.iter().all(|k| matches!(k, Token::Op(_)));
+            let delta = opens(&atom);
+            match items.last_mut() {
+                Some(last)
+                    if depth > 0 || only_ops || matches!(last.toks.last(), Some(Token::Op(_))) =>
+                {
+                    last.toks.extend(atom.toks);
+                    last.macros.extend(atom.macros);
+                    last.word = None;
+                }
+                _ => items.push(atom),
+            }
+            depth += delta;
+        }
+        let mut out = Vec::new();
+        for item in items {
+            if item.toks.contains(&Token::Comma) {
+                return Err(bad(self));
+            }
+            out.push(match (&item.word, item.toks.as_slice()) {
+                (Some(word), _) if word.parse::<f64>().is_ok() => {
+                    Source::given(word.parse::<f64>().expect("a number"))
+                }
+                (_, [Token::Cell(_)]) => {
+                    Source::reference(self.plan_ref(ar, t, scope, item.macros[0])?)
+                }
+                _ => {
+                    let mt = MathText {
+                        toks: item.toks,
+                        macros: item.macros,
+                        nodes: nodes.into(),
+                        read: None,
+                    };
+                    let id = self.parse_math_text(ar, t, scope, &mt)?;
+                    if !ar.arena.is_numeric(id) {
+                        return Err(bad(self));
+                    }
+                    self.plan_from_expr(ar, id)
+                }
+            });
         }
         Ok(out)
     }
@@ -378,4 +467,14 @@ pub(super) fn prop_is_text(component_type: ComponentType, prop: Option<&str>) ->
     };
     sel.and_then(|sel| component_type.sel_type(sel))
         .is_some_and(|t| t.value_kind() == Some(ValueKind::Text))
+}
+
+/// A run of a list attribute's tokens with no space between
+/// (`Reader::plan_scalar_list`), with the `$ref` nodes its placeholders
+/// stand for, and its text when it is one word of text alone.
+#[derive(Default)]
+struct ListAtom {
+    toks: Vec<Token>,
+    macros: Vec<NodeId>,
+    word: Option<String>,
 }

@@ -506,6 +506,18 @@ impl ElemWiring {
         self.draw_on
     }
 
+    /// The hidden ports after the first `k`, in order, of wiring made by
+    /// [`Self::of`]: what a plan made by its table pushes after the
+    /// table's props.
+    pub(in crate::compile) fn hidden_after(self, k: usize) -> Vec<Source> {
+        let start = self.n_public() + k;
+        self.props
+            .into_iter()
+            .skip(start)
+            .map(|p| p.expect("a hidden port is planned"))
+            .collect()
+    }
+
     /// A hidden port planned as `source`.
     pub(crate) fn hidden(&mut self, source: Source) -> Port {
         self.props.push(Some(source));

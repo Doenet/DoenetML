@@ -172,8 +172,21 @@ impl<'a> Planning<'a> {
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
         {
+            // An expression is a condition (VAL-8, ADR 0113), through
+            // hidden ports after the element's.
+            if self.is_attr_expression(attr) {
+                let scope = row.name_scope;
+                let component_type = row.component_type;
+                let n_ports = self.tables[t.index()].plans[e.index()].props.len();
+                let nodes = self.rd.dast.attr_children(attr);
+                let (port, made) =
+                    self.plan_condition_after(t, scope, component_type, n_ports, nodes)?;
+                self.tables[t.index()].plans[e.index()].props.extend(made);
+                return Ok(Source::own(port));
+            }
             let own = Giver {
                 t,
+                e,
                 row,
                 attr,
                 hops: 0,
@@ -268,6 +281,7 @@ impl<'a> Planning<'a> {
         {
             return literal(Giver {
                 t,
+                e,
                 row,
                 attr,
                 hops: 0,
@@ -303,18 +317,52 @@ impl<'a> Planning<'a> {
     /// 0 or 1, a reference planned where its writer sits (its names mean
     /// what they mean there) and reached from the element that many
     /// templates up.
-    fn giver_flag(&mut self, giver: Giver<'a>, name: &str) -> Result<Source> {
+    fn giver_flag(&mut self, giver: Giver<'a>, name: &'static str) -> Result<Source> {
         let Giver {
             t: at,
-            row: &Elem {
-                node, name_scope, ..
-            },
+            e: ge,
+            row:
+                &Elem {
+                    node,
+                    name_scope,
+                    component_type,
+                    ..
+                },
             attr: a,
             hops,
         } = giver;
         if self.rd.attr_text(a).is_some() {
             let on = self.rd.attr_flag(node, name);
             return Ok(Source::constant(if on { 1.0 } else { 0.0 }));
+        }
+        // An expression a container wrote (VAL-8, ADR 0113): the
+        // container's own flag, which its plan makes a condition.
+        if self.is_attr_expression(a) {
+            if component_type.prop_index(name).is_none() {
+                return Err(Error::Unsupported(format!(
+                    "'{name}' written as an expression on a <{}>, which has no '{name}' of its own: write it on each element it should hold",
+                    component_type.tag()
+                )));
+            }
+            // Planned where the container sits, then reached from the
+            // element that many templates up, as a reference it wrote is.
+            let p = self.ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(ge)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("<{}>.{name}", component_type.tag()).into()),
+                node,
+            });
+            let Ok(Some(named)) = self.rd.prop_named(&self.ar, at, p, name) else {
+                return Err(Error::Internal(format!(
+                    "<{}>'s '{name}'",
+                    component_type.tag()
+                )));
+            };
+            self.ar.ref_mut(p).prop = Some(named);
+            self.ar.refs[p.index()].hops += hops;
+            return Ok(Source::reference(p));
         }
         let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
             attr: name.into(),

@@ -89,6 +89,20 @@ impl Planning<'_> {
             };
             let source = match self.rd.attr_text(a) {
                 Some(text) => Source::constant(literal_setting(def.name, &text)),
+                // `hide` written as an expression is a condition (VAL-8,
+                // ADR 0113), through hidden ports after the element's.
+                None if def.name == "hide" && self.is_attr_expression(a) => {
+                    let n_ports = self.tables[t.index()].plans[e.index()].props.len();
+                    let (port, made) = self.plan_condition_after(
+                        t,
+                        scope,
+                        component_type,
+                        n_ports,
+                        d.attr_children(a),
+                    )?;
+                    self.tables[t.index()].plans[e.index()].props.extend(made);
+                    Source::own(port)
+                }
                 None => self.rd.plan_value(
                     &mut self.ar,
                     t,
@@ -303,6 +317,13 @@ impl Planning<'_> {
             return Ok(self.choice_text(value));
         }
         let Some(m) = self.rd.single_macro(a) else {
+            // Values of references (`grid="$a $b"`): a grid of two
+            // spacings, which is not modelled (ADR 0100).
+            if choices.contains(&NUMBERS_REFUSED) {
+                return Err(Error::Unsupported(format!(
+                    "{name} written with references: a value of numbers is not modelled"
+                )));
+            }
             return Err(Error::BadValue {
                 attr: name.into(),
                 text: String::new(),

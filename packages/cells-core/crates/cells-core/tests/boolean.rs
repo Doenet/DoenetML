@@ -76,6 +76,8 @@ fn a_list_child_is_unsupported_by_name() {
     let msg = unsupported(r#"<boolean><list>1 2</list> = <list>1 2</list></boolean>"#);
     assert!(msg.contains("<list>"), "{msg}");
     // A text written there is its value (ADR 0113).
-    let doc = cells_core::testing::test_utils::load(r#"<boolean name="b"><text>a</text> = a</boolean>"#).unwrap();
+    let doc =
+        cells_core::testing::test_utils::load(r#"<boolean name="b"><text>a</text> = a</boolean>"#)
+            .unwrap();
     assert_eq!(doc.value("b", "value"), Some(1.0));
 }

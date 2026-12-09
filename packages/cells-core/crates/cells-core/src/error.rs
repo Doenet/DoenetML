@@ -121,11 +121,10 @@ pub enum Error {
         /// The cells the reference supplies.
         got: usize,
     },
-    /// An attribute that takes a number holds neither a number nor a single
-    /// reference, or a number out of its range.
-    #[error(
-        "attribute '{attr}' must be a number or a single reference, got '{text}' (math expressions are out of scope)"
-    )]
+    /// An attribute that takes a number holds no number (text that is no
+    /// number, a blank) or a number out of its range; one that takes a
+    /// reference holds something else.
+    #[error("attribute '{attr}' cannot be '{text}': it takes a number or a reference")]
     BadValue {
         /// The attribute.
         attr: String,

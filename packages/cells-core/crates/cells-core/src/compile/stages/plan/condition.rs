@@ -245,7 +245,9 @@ impl<'a> Planning<'a> {
                 .and_then(|k| k.parse::<usize>().ok());
             match lone {
                 Some(k) if cp.rd.node_reads_text(t, scope, refs[k]) => {
-                    let p = cp.rd.plan_value_ref(&mut cp.ar, t, scope, refs[k], "a condition")?;
+                    let p = cp
+                        .rd
+                        .plan_value_ref(&mut cp.ar, t, scope, refs[k], "a condition")?;
                     Ok(wiring.hidden(Source::reference(p)))
                 }
                 Some(_) => Err(refuse("a text value compared with a number")),
@@ -480,7 +482,9 @@ impl<'a> Planning<'a> {
             match d.kind(n) {
                 NodeKind::Text => sym.push_str(d.str(n)),
                 NodeKind::Macro | NodeKind::Element => {
-                    let p = self.rd.plan_value_ref(&mut self.ar, t, scope, n, "a condition")?;
+                    let p = self
+                        .rd
+                        .plan_value_ref(&mut self.ar, t, scope, n, "a condition")?;
                     sym.push_str(&format!(
                         " {} ",
                         crate::sym::engine::leaf_name(p.get(), false)

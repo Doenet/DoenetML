@@ -15,14 +15,14 @@ impl SourceReader<'_> {
     /// element in a value position, which outlining builds as a component
     /// of it and the owner reads as a reference (ADR 0113): the owner
     /// reads its children as a value or math text, and `n` is content,
-    /// none of the groups the owner reads beside it, and no input's.
+    /// none of the groups the owner reads beside it. An input's is what
+    /// it is bound to, as a reference child is.
     /// An evaluation is inlined (ADR 0088), and a composite (a `<group>`,
     /// a repeat, a choice) or a type with no default prop has no value of
     /// its own.
     pub(in crate::compile) fn is_value_element(&self, owner: ComponentType, n: NodeId) -> bool {
         let def = owner.def();
         matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
-            && owner.response().is_none()
             && self.is_value_element_in(&def.children, n)
     }
 
@@ -45,6 +45,10 @@ impl SourceReader<'_> {
             .iter()
             .any(|g| g.name == tag || g.types.iter().any(|k| k.def().tags.contains(&tag)))
         {
+            return false;
+        }
+        // An input's `<description>` is accessibility text, no value.
+        if tag == "description" {
             return false;
         }
         let Some(ty) = ComponentType::from_tag(tag) else {
@@ -146,14 +150,21 @@ impl SourceReader<'_> {
     /// Refuse an element inside `<when>` `w_el` that it reads no value of:
     /// one outlining built none for, and one that would compare lists
     /// entry by entry (a `<hasSameFactoring>`, decided against).
-    pub(in crate::compile) fn refuse_when_elements(&self, t: TemplateId, w_el: NodeId) -> Result<()> {
+    pub(in crate::compile) fn refuse_when_elements(
+        &self,
+        t: TemplateId,
+        w_el: NodeId,
+    ) -> Result<()> {
         let d = self.dast;
         for &n in d.children(w_el) {
             if d.kind(n) != NodeKind::Element || self.is_not_content(n) {
                 continue;
             }
             if self.value_elem(t, n).is_none() || d.str(n) == "hasSameFactoring" {
-                return Err(Error::Unsupported(format!("a <{}> inside a <when>", d.str(n))));
+                return Err(Error::Unsupported(format!(
+                    "a <{}> inside a <when>",
+                    d.str(n)
+                )));
             }
         }
         Ok(())
@@ -177,7 +188,11 @@ impl SourceReader<'_> {
 
     /// The element children of answer `e` written as values in it
     /// ([`Self::is_answer_value_child`]), in order.
-    pub(in crate::compile) fn answer_value_children(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
+    pub(in crate::compile) fn answer_value_children(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Vec<ElemId> {
         self.elem_children(t, e)
             .into_iter()
             .filter(|&k| self.is_answer_value_child(t, k))

@@ -1204,6 +1204,15 @@ impl Reader<'_> {
                 None => AttrValue::Absent,
             },
             AttrKind::Math => AttrValue::Math(d.attr_children(a).into()),
+            // A value bound to an expression (`bindValueTo="$a+$b"`) would
+            // be a math the input writes through; each input's planner
+            // binds a reference.
+            AttrKind::Ref if self.attr_text(a).is_none() && self.single_macro(a).is_none() => {
+                return Err(Error::Unsupported(format!(
+                    "'{}' written as an expression: write the expression in a named <math> and reference it",
+                    decl.name
+                )));
+            }
             AttrKind::Ref => {
                 let m = self.single_macro(a).ok_or_else(|| Error::BadValue {
                     attr: decl.name.into(),

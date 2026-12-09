@@ -677,13 +677,14 @@ impl<'a> Outlining<'a> {
                     let kids = self.add_children(t, Some(e), child_scope, &presentational, false);
                     let values: Vec<Child> = kids
                         .iter()
-                        .cloned()
-                        .filter(|k| match *k {
-                            Child::Elem(x) => self
-                                .rd()
-                                .is_value_element(component_type, self.outlined(t).elems[x.index()].node),
+                        .filter(|k| match **k {
+                            Child::Elem(x) => self.rd().is_value_element(
+                                component_type,
+                                self.outlined(t).elems[x.index()].node,
+                            ),
                             _ => false,
                         })
+                        .cloned()
                         .collect();
                     self.mark_values(t, &values);
                     self.outlined_mut(t).elems[e.index()].children = kids;
