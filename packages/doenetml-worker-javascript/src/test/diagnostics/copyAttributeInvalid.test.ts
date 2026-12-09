@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
@@ -196,53 +197,37 @@ describe("An attribute a copy or extend does not have @group4", async () => {
     });
 });
 
-describe("An attribute a copy or extend of nothing does not have @group4", async () => {
-    it("is an error, the same for every kind of component", async () => {
-        for (const [doenetML, componentType] of [
-            [
+describe("A copy or extend of nothing is the error, and its attributes aren't judged @group4", async () => {
+    // The reference can never name anything (D75): the tag is the error at
+    // load, in its place, and nothing more is reported of it, whatever its
+    // attributes (DIAG-4). A reference to it is missing (DIAG-5).
+    it(
+        "is the error, the same for every kind of component (DIAG-1, DIAG-4, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-4", "DIAG-5"), "changed:D75"] },
+        async () => {
+            for (const doenetML of [
                 `<math name="a" extend="$nothing" blink="true"/><p name="p">$a</p>`,
-                "math",
-            ],
-            [
                 `<math name="a" copy="$nothing" blink="true"/><p name="p">$a</p>`,
-                "math",
-            ],
-            [
                 `<mathList name="a" extend="$nothing" blink="true"/><p name="p">$a</p>`,
-                "mathList",
-            ],
-            [
                 `<group name="a" extend="$nothing" blink="true"/><p name="p">$a</p>`,
-                "group",
-            ],
-        ]) {
-            const { text, errors, warnings, infos } =
-                await shownAndReported(doenetML);
-            expect(text, doenetML).eq("＿");
-            expect(infos, doenetML).eqls([]);
-            expect(
-                warnings.map((w: any) => w.code),
-                doenetML,
-            ).eqls(["doenet-w0104"]);
-            expect(
-                errors.map((e: any) => [e.code, e.args?.componentType]),
-                doenetML,
-            ).eqls([["doenet-e0004", componentType]]);
-            expect(
-                doenetML.substring(
-                    errors[0].position!.start.offset,
-                    errors[0].position!.end.offset,
-                ),
-            ).eq(`blink="true"`);
-        }
-    });
-
-    it("an attribute of the reference itself is not an error", async () => {
-        const { text, errors, warnings } = await shownAndReported(
-            `<math name="a" extend="$nothing" asList hide="false"/><p name="p">$a</p>`,
-        );
-        expect(text).eq("＿");
-        expect(errors).eqls([]);
-        expect(warnings.map((w: any) => w.code)).eqls(["doenet-w0104"]);
-    });
+                `<math name="a" extend="$nothing" asList hide="false"/><p name="p">$a</p>`,
+            ]) {
+                const { text, errors, warnings, infos } =
+                    await shownAndReported(doenetML);
+                expect(text, doenetML).eq("＿");
+                expect(infos, doenetML).eqls([]);
+                expect(warnings, doenetML).eqls([]);
+                expect(
+                    errors.map((e: any) => e.code),
+                    doenetML,
+                ).eqls(["doenet-e0104"]);
+                expect(
+                    doenetML.substring(
+                        errors[0].position!.start.offset,
+                        errors[0].position!.end.offset,
+                    ),
+                ).eq("$nothing");
+            }
+        },
+    );
 });

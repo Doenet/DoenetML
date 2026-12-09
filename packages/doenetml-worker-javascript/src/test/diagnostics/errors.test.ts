@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -455,9 +456,12 @@ a />
     // document loads (D14, `utils/dast/referenceCycles.ts`). A chain that
     // ends in a name that names nothing is not a cycle: each extend on it is
     // missing.
-    it("Circular dependency with copy source", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Circular dependency with copy source, beside a chain from a name that names nothing (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <math extend="$a1" name="a1" />
 
 <math extend="$b1" name="b2" />
@@ -478,37 +482,53 @@ a />
 <math extend="$e4" name="e5" />
 
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["e2", "e3", "e4", "e5"]) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .value.tree,
-                name,
-            ).eq("＿");
-        }
-
-        let diagnosticsByType = getDiagnosticsByType(core);
-
-        expect(diagnosticsByType.warnings.map((warning) => warning.code)).eqls([
-            "doenet-w0104",
-        ]);
-        expect(diagnosticsByType.infos.length).eq(0);
-
-        const cycleLines = [2, 4, 5, 7, 8, 9, 11, 12, 13, 14];
-        expect(diagnosticsByType.errors.length).eq(cycleLines.length);
-        diagnosticsByType.errors.forEach((error, ind) => {
-            expect(error.code).eq("doenet-e0005");
-            expect(error.message).eq(
-                "Circular dependency detected involving `<math>` component.",
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-            expect(error.position!.start.line).eq(cycleLines[ind]);
-            expect(error.position!.start.column).eq(1);
-            expect(error.position!.end.line).eq(cycleLines[ind]);
-            expect(error.position!.end.column).eq(32);
-        });
-    });
+            // `$e1` names nothing: `e2` is the error (D75), and what extends it
+            // is missing, with nothing more reported (DIAG-5)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("e2")].componentType,
+            ).eq("_error");
+            for (const name of ["e3", "e4", "e5"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .value.tree,
+                    name,
+                ).eq("＿");
+            }
+
+            let diagnosticsByType = getDiagnosticsByType(core);
+
+            expect(diagnosticsByType.warnings).eqls([]);
+            expect(diagnosticsByType.infos.length).eq(0);
+
+            const [namesNothing, ...cycles] = [
+                ...diagnosticsByType.errors.filter(
+                    (error) => error.code === "doenet-e0104",
+                ),
+                ...diagnosticsByType.errors.filter(
+                    (error) => error.code !== "doenet-e0104",
+                ),
+            ];
+            expect(namesNothing.position!.start.line).eq(16);
+            const cycleLines = [2, 4, 5, 7, 8, 9, 11, 12, 13, 14];
+            expect(cycles.length).eq(cycleLines.length);
+            cycles.forEach((error, ind) => {
+                expect(error.code).eq("doenet-e0005");
+                expect(error.message).eq(
+                    "Circular dependency detected involving `<math>` component.",
+                );
+                expect(error.position!.start.line).eq(cycleLines[ind]);
+                expect(error.position!.start.column).eq(1);
+                expect(error.position!.end.line).eq(cycleLines[ind]);
+                expect(error.position!.end.column).eq(32);
+            });
+        },
+    );
 
     it("Circular dependency with macro children", async () => {
         const documents: [string, string[]][] = [
@@ -857,22 +877,31 @@ $p1`;
 
     it("a property of a component in error reports nothing more, though it has no such property", async () => {
         // the component's own error is the one reported (DIAG-5), not a
-        // `doenet-w0104` for the property the `_error` in its place lacks
-        for (const [doenetML, code] of [
+        // `doenet-w0104` for the property the `_error` in its place lacks,
+        // nor a `doenet-e0106` for one on a cycle found at load
+        for (const [doenetML, ...codes] of [
             [`<foo name="x"/><p>$x.bar</p>`, "doenet-e0002"],
             [`<foo name="x"/><p><number extend="$x.bar"/></p>`, "doenet-e0002"],
             [
+                `<math name="a" extend="$b"/><math name="b" extend="$a"/><p>$a.bogus</p>`,
+                "doenet-e0005",
+            ],
+            // a `<math>` holding a reference on a cycle is still a `<math>`,
+            // which has no `bogus` whatever the cycle does: a second cause
+            // (D75)
+            [
                 `<math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>`,
                 "doenet-e0005",
+                "doenet-e0106",
             ],
         ]) {
             const { core } = await createTestCore({ doenetML });
             await core.returnAllStateVariables(false, true);
             const { errors, warnings } = getDiagnosticsByType(core);
             expect(warnings, doenetML).eqls([]);
-            expect([...new Set(errors.map((e) => e.code))], doenetML).eqls([
-                code,
-            ]);
+            expect([...new Set(errors.map((e) => e.code))], doenetML).eqls(
+                codes,
+            );
         }
     });
 });

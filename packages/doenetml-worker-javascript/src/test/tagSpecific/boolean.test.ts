@@ -1315,13 +1315,17 @@ describe("Boolean tag tests @group1", async () => {
     <boolean name="f2"><math>/</math> = <math>-</math></boolean>
     <boolean name="t2"><math>/</math> != <math>-</math></boolean>
 
-    <boolean name="f3">$invalid = $invalid</boolean>
-    <boolean name="t3">$invalid != $invalid</boolean>
-    <boolean name="f4">$nothing = $nada</boolean>
-    <boolean name="t4">$nothing != $nada</boolean>
+    <mathList name="l">1</mathList><number name="five">5</number>
+    <boolean name="f3">$l[$five] = $l[$five]</boolean>
+    <boolean name="t3">$l[$five] != $l[$five]</boolean>
+    <boolean name="f4">$l[$five] = $l[6]</boolean>
+    <boolean name="t4">$l[$five] != $l[6]</boolean>
     
     `,
             });
+            // (A reference that names nothing whatever the document does is
+            // the error in its place, D75; one past the end of a list names
+            // nothing now.)
             // A blank (an empty math, something that names nothing) equals
             // nothing, so `=` with one is false and `!=`, which is `not =`, is
             // true (D88 item 9). A math holding blank parts (`/` and `-` that

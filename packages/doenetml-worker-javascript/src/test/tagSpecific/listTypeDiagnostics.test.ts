@@ -111,21 +111,28 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.warnings).eqls([]);
     });
 
-    it("a property that doesn't exist gives only its own diagnostic", async () => {
-        const { textOf, typeOf, diagnostics } = await load(`
+    it(
+        "a property that doesn't exist gives only its own diagnostic, an error (DIAG-1, DIAG-4)",
+        { tags: [...principle("DIAG-1", "DIAG-4"), "changed:D75"] },
+        async () => {
+            const { textOf, typeOf, diagnostics } = await load(`
     <math name="x">1</math>
     <p name="p"><list name="l">$x.nothere 2</list></p>
     <p name="pm"><mathList>$x.nothere 2</mathList></p>
     `);
-        expect(await textOf("p")).eq("＿, 2");
-        expect(await typeOf("l")).eq("mathList");
-        // the same as for `<mathList>`: the reference's own warning, once
-        // each
-        expect(codes(diagnostics.warnings)).eqls([
-            "doenet-w0104",
-            "doenet-w0104",
-        ]);
-    });
+            // a property a `<math>` doesn't have is the error at load (D75); a
+            // list can't show an error in an entry, so the list is the error.
+            // The same as for `<mathList>`: the reference's own error, once each.
+            expect(await textOf("p")).eq("");
+            expect(await textOf("pm")).eq("");
+            expect(await typeOf("l")).eq("_error");
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0106",
+                "doenet-e0106",
+            ]);
+            expect(diagnostics.warnings).eqls([]);
+        },
+    );
 
     it("a slider or choiceInput in a list is read with its value type", async () => {
         const { textOf, typeOf, diagnostics } = await load(`
@@ -350,15 +357,17 @@ describe("list type diagnostics @group3", async () => {
     <number name="n">0</number>
     <list name="e"><sequence length="$n"/></list>
     <list name="m"><math>1</math></list>
-    <mathList name="ml">$nothing</mathList>
+    <number name="five">5</number>
+    <mathList name="ml">$m[$five]</mathList>
     <list name="l1"><atom symbol="C"/> $e</list>
     <list name="l2"><atom symbol="C"/> $m</list>
     <list name="l3"><atom symbol="C"/> <math>1</math></list>
     <list name="l4"><atom symbol="C"/> $ml</list>
     `);
         expect(codes(diagnostics.errors)).eqls(Array(4).fill("doenet-e0076"));
-        // a reference that names nothing is a blank entry, not nothing
-        expect(codes(diagnostics.warnings)).eqls(["doenet-w0104"]);
+        // an index past the end, from a value (D75 item 2), is a blank
+        // entry, not nothing
+        expect(diagnostics.warnings).eqls([]);
     });
 
     it("an empty list that says its type is of that type beside other items", async () => {
@@ -714,20 +723,33 @@ describe("list type diagnostics @group3", async () => {
         expect(diagnostics.warnings).eqls([]);
     });
 
-    it("a repeat over a reference naming nothing is of no type, whatever type says", async () => {
-        const { diagnostics } = await load(`
+    it(
+        "a repeat over a reference naming nothing is the error, and its type is what type says (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            const { diagnostics } = await load(`
     <list name="e"/>
     <group name="g">$nothing</group>
     <repeat for="$nothing" type="text" valueName="v"><point extend="$v"/></repeat>
     <repeat for="$g" type="text" valueName="x"><point extend="$x"/></repeat>
     <repeat for="$e $nothing" type="text" valueName="w"><point extend="$w"/></repeat>
     `);
-        // the repeat iterates over the blank `$nothing` gives, which is no
-        // text, so only the reference's own warning; an empty list of maths
-        // beside it is a math, not a text
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0081"]);
-        expect(codes(diagnostics.warnings)).eqls(Array(3).fill("doenet-w0104"));
-    });
+            // `$nothing` names nothing whatever the document does: the error at
+            // load (D75), which gives no item to read a type from, so the value
+            // is the text `type` says, and a `<point>` made from it is
+            // `doenet-e0065` (it was a blank of no type, with a warning, before);
+            // an empty list of maths beside it is a math, not a text
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0104",
+                "doenet-e0104",
+                "doenet-e0104",
+                "doenet-e0065",
+                "doenet-e0065",
+                "doenet-e0081",
+            ]);
+            expect(diagnostics.warnings).eqls([]);
+        },
+    );
 
     it("an empty list with no type, standing for a value, is a list of maths", async () => {
         const { diagnostics } = await load(`

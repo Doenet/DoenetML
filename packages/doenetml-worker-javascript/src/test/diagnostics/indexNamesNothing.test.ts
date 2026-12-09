@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateMathInputValue, updateValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -12,9 +13,13 @@ vi.mock("hyperformula");
  * index, or one past the end names nothing", and VAL-5: a reference with
  * nothing to read is missing, never a value. The rule for reporting it:
  *
- * - An index below 1 names nothing whatever the length, so it is always one
- *   warning, `doenet-w0104`, quoting the whole reference: the same for a
- *   literal index as for a dynamic one of the same value.
+ * - An index below 1 names nothing whatever the length. Written as a number
+ *   right after a name (`$l[0]`), the DoenetML alone decides it, so it is the
+ *   error `doenet-e0104` at load, in its place (D75). Any other is one
+ *   warning, `doenet-w0104` (an info if the index can change), quoting the
+ *   whole reference: an index from a value, or one after a property
+ *   (`$P.xs[0]`), which is resolved as the document runs (#2674 lists it as
+ *   remaining).
  * - An index past the end is silent, literal or dynamic, since the length of a
  *   list can change (#1499).
  * - An index that cannot be applied at all (`$n.value[1]`) is `doenet-w0100`,
@@ -34,6 +39,9 @@ async function shownAndReported(body: string) {
     return { text, warnings, errors, infos, doenetML };
 }
 
+/** Tests whose expectations D75 changed. */
+const changed = [...principle("DIAG-1", "DIAG-7"), "changed:D75"];
+
 /**
  * `body` in a paragraph `p`, with any `<number>` or `<repeatForSequence>` the
  * index needs written before it, so that only the reference is in `p`.
@@ -46,101 +54,137 @@ function inParagraph(body: string) {
 }
 
 describe("An index that names nothing @group4", async () => {
-    it("shows a blank, and an index below 1 gets one coded warning, or info for an index that can change, quoting the whole reference", async () => {
-        const cases: {
-            body: string;
-            reference: string;
-            canChange?: boolean;
-        }[] = [
-            { body: `[$l[0]]`, reference: "$l[0]" },
-            { body: `[$l[-1]]`, reference: "$l[-1]" },
-            { body: `[$l[0].x]`, reference: "$l[0].x" },
-            // The parentheses are not part of the reference.
-            { body: `[$(l[0])]`, reference: "$l[0]" },
-            // an index from a component that cannot change is decided by
-            // the DoenetML, as a literal index is
-            {
-                body: `<number name="i">0</number>[$l[$i]]`,
-                reference: "$l[$i]",
-            },
-            {
-                body: `<number name="i">-1</number>[$l[$i]]`,
-                reference: "$l[$i]",
-            },
-            {
-                body: `<mathInput name="i" prefill="0"/>[$l[$i]]`,
-                reference: "$l[$i]",
-                canChange: true,
-            },
-            {
-                body: `<mathInput name="i" prefill="-1"/>[$l[$i]]`,
-                reference: "$l[$i]",
-                canChange: true,
-            },
-            { body: `[$P.xs[0]]`, reference: "$P.xs[0]" },
-            {
-                body: `<number name="i">0</number>[$P.xs[$i]]`,
-                reference: "$P.xs[$i]",
-            },
-            {
-                body: `<mathInput name="i" prefill="0"/>[$P.xs[$i]]`,
-                reference: "$P.xs[$i]",
-                canChange: true,
-            },
-            { body: `[$n.value[0]]`, reference: "$n.value[0]" },
-            {
-                body: `<repeatForSequence name="r" length="3" valueName="v"><text>$v</text></repeatForSequence>[$r[0]]`,
-                reference: "$r[0]",
-            },
-        ];
+    it(
+        "is an error in its place when written as a number below 1, and otherwise shows a blank with one coded warning, or info for an index that can change, quoting the whole reference (DIAG-1, DIAG-2, DIAG-7)",
+        { tags: changed },
+        async () => {
+            const cases: {
+                body: string;
+                reference: string;
+                canChange?: boolean;
+                /** Decided by the DoenetML alone: the error at load (D75). */
+                atLoad?: boolean;
+            }[] = [
+                { body: `[$l[0]]`, reference: "$l[0]", atLoad: true },
+                { body: `[$l[-1]]`, reference: "$l[-1]", atLoad: true },
+                { body: `[$l[0].x]`, reference: "$l[0].x", atLoad: true },
+                // The parentheses are not part of the reference.
+                { body: `[$(l[0])]`, reference: "$l[0]", atLoad: true },
+                // an index from a component that cannot change is decided by
+                // the DoenetML, as a literal index is
+                {
+                    body: `<number name="i">0</number>[$l[$i]]`,
+                    reference: "$l[$i]",
+                },
+                {
+                    body: `<number name="i">-1</number>[$l[$i]]`,
+                    reference: "$l[$i]",
+                },
+                {
+                    body: `<mathInput name="i" prefill="0"/>[$l[$i]]`,
+                    reference: "$l[$i]",
+                    canChange: true,
+                },
+                {
+                    body: `<mathInput name="i" prefill="-1"/>[$l[$i]]`,
+                    reference: "$l[$i]",
+                    canChange: true,
+                },
+                { body: `[$P.xs[0]]`, reference: "$P.xs[0]" },
+                {
+                    body: `<number name="i">0</number>[$P.xs[$i]]`,
+                    reference: "$P.xs[$i]",
+                },
+                {
+                    body: `<mathInput name="i" prefill="0"/>[$P.xs[$i]]`,
+                    reference: "$P.xs[$i]",
+                    canChange: true,
+                },
+                { body: `[$n.value[0]]`, reference: "$n.value[0]" },
+                {
+                    body: `<repeatForSequence name="r" length="3" valueName="v"><text>$v</text></repeatForSequence>[$r[0]]`,
+                    reference: "$r[0]",
+                    atLoad: true,
+                },
+            ];
 
-        for (const { body, reference, canChange = false } of cases) {
-            const { text, warnings, errors, infos } = await shownAndReported(
-                inParagraph(body),
-            );
-            // An index from an input (`$l[$i]`) can change, so it is an
-            // info rather than a warning (DIAG-2)
-            const indexFromValue = canChange;
-            const reported = indexFromValue ? infos : warnings;
-            expect(text, body).eq("[＿]");
-            expect(errors, body).eqls([]);
-            expect(indexFromValue ? warnings : infos, body).eqls([]);
-            expect(reported.length, body).eq(1);
-            expect(reported[0].code, body).eq("doenet-w0104");
-            expect(reported[0].args, body).eqls({ reference });
-            expect(reported[0].message, body).eq(
-                `No referent found for reference: \`${reference}\``,
-            );
-        }
-    });
+            for (const {
+                body,
+                reference,
+                canChange = false,
+                atLoad = false,
+            } of cases) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(inParagraph(body));
+                if (atLoad) {
+                    expect(text, body).eq("[]");
+                    expect([...warnings, ...infos], body).eqls([]);
+                    expect(
+                        errors.map((e) => [
+                            e.code,
+                            e.args.reference,
+                            e.args.kind,
+                        ]),
+                        body,
+                    ).eqls([["doenet-e0104", reference, "index"]]);
+                    expect(errors[0].message, body).eq(
+                        `\`${reference}\` names nothing: an index written as a number must be a whole number from 1.`,
+                    );
+                    continue;
+                }
+                // An index from an input (`$l[$i]`) can change, so it is an
+                // info rather than a warning (DIAG-2)
+                const indexFromValue = canChange;
+                const reported = indexFromValue ? infos : warnings;
+                expect(text, body).eq("[＿]");
+                expect(errors, body).eqls([]);
+                expect(indexFromValue ? warnings : infos, body).eqls([]);
+                expect(reported.length, body).eq(1);
+                expect(reported[0].code, body).eq("doenet-w0104");
+                expect(reported[0].args, body).eqls({ reference });
+                expect(reported[0].message, body).eq(
+                    `No referent found for reference: \`${reference}\``,
+                );
+            }
+        },
+    );
 
-    it("marks the reference the author wrote", async () => {
-        const { warnings, doenetML } = await shownAndReported(
-            `<p name="p">[$l[0]]</p>`,
-        );
-        const { start, end } = warnings[0].position!;
-        expect(doenetML.substring(start.offset!, end.offset!)).eq("$l[0]");
-    });
-
-    it("is a warning in an extend or copy attribute, marked at the reference", async () => {
-        // The same reference on a tag is the same warning, and the tag is a
-        // missing `<math>`, shown as a blank (D37).
-        for (const attribute of ["extend", "copy"]) {
-            const { text, warnings, errors, doenetML } = await shownAndReported(
-                `<p name="p"><math ${attribute}="$l[0]" /></p>`,
+    it(
+        "marks the reference the author wrote (DIAG-1)",
+        { tags: changed },
+        async () => {
+            const { errors, doenetML } = await shownAndReported(
+                `<p name="p">[$l[0]]</p>`,
             );
-            expect(text, attribute).eq("＿");
-            expect(errors, attribute).eqls([]);
-            expect(warnings.length, attribute).eq(1);
-            expect(warnings[0].code, attribute).eq("doenet-w0104");
-            expect(warnings[0].args, attribute).eqls({ reference: "$l[0]" });
-            const { start, end } = warnings[0].position!;
-            expect(
-                doenetML.substring(start.offset!, end.offset!),
-                attribute,
-            ).eq("$l[0]");
-        }
-    });
+            const { start, end } = errors[0].position!;
+            expect(doenetML.substring(start.offset!, end.offset!)).eq("$l[0]");
+        },
+    );
+
+    it(
+        "is the error in an extend or copy attribute, in place of the tag, marked at the reference (DIAG-1)",
+        { tags: changed },
+        async () => {
+            // The same reference on a tag is the same error, and the tag is the
+            // error, in its place (D75).
+            for (const attribute of ["extend", "copy"]) {
+                const { text, warnings, errors, doenetML } =
+                    await shownAndReported(
+                        `<p name="p"><math ${attribute}="$l[0]" /></p>`,
+                    );
+                expect(text, attribute).eq("");
+                expect(warnings, attribute).eqls([]);
+                expect(errors.length, attribute).eq(1);
+                expect(errors[0].code, attribute).eq("doenet-e0104");
+                expect(errors[0].args.reference, attribute).eq("$l[0]");
+                const { start, end } = errors[0].position!;
+                expect(
+                    doenetML.substring(start.offset!, end.offset!),
+                    attribute,
+                ).eq("$l[0]");
+            }
+        },
+    );
 
     it("is silent past the end, literal or dynamic", async () => {
         for (const body of [
@@ -156,27 +200,31 @@ describe("An index that names nothing @group4", async () => {
         }
     });
 
-    it("warns once for a property that does not exist, with an index as without", async () => {
-        // A property the referent's type does not have is a mistake in what
-        // the author wrote (DIAG-2, #2434 item 1, #2450), so it is one
-        // `doenet-w0104` quoting the reference, whatever index follows it:
-        // the index is applied only to a property that exists.
-        for (const { body, reference } of [
-            { body: `[$n.nonexistent]`, reference: "$n.nonexistent" },
-            { body: `[$n.nonexistent[1]]`, reference: "$n.nonexistent[1]" },
-            { body: `[$n.nonexistent[0]]`, reference: "$n.nonexistent[0]" },
-            { body: `[$P.nonexistent[0]]`, reference: "$P.nonexistent[0]" },
-        ]) {
-            const { text, warnings, errors, infos } = await shownAndReported(
-                inParagraph(body),
-            );
-            expect(text, body).eq("[＿]");
-            expect([...errors, ...infos], body).eqls([]);
-            expect(warnings.length, body).eq(1);
-            expect(warnings[0].code, body).eq("doenet-w0104");
-            expect(warnings[0].message, body).contain(reference);
-        }
-    });
+    it(
+        "is one error for a property that does not exist, with an index as without (DIAG-1, DIAG-4)",
+        { tags: changed },
+        async () => {
+            // A property the referent's type does not have is a mistake in what
+            // the author wrote (DIAG-2, #2434 item 1, #2450), and the DoenetML
+            // alone decides it, so it is one `doenet-e0106` at load, in its place
+            // (D75), quoting the reference, whatever index follows it: the index
+            // is applied only to a property that exists.
+            for (const { body, reference } of [
+                { body: `[$n.nonexistent]`, reference: "$n.nonexistent" },
+                { body: `[$n.nonexistent[1]]`, reference: "$n.nonexistent[1]" },
+                { body: `[$n.nonexistent[0]]`, reference: "$n.nonexistent[0]" },
+                { body: `[$P.nonexistent[0]]`, reference: "$P.nonexistent[0]" },
+            ]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(inParagraph(body));
+                expect(text, body).eq("[]");
+                expect([...warnings, ...infos], body).eqls([]);
+                expect(errors.length, body).eq(1);
+                expect(errors[0].code, body).eq("doenet-e0106");
+                expect(errors[0].message, body).contain(reference);
+            }
+        },
+    );
 
     it("warns for a property that does not exist after an index into picks or iterations", async () => {
         // The index is resolved at run time, and what follows it is a
@@ -248,16 +296,21 @@ describe("An index that names nothing @group4", async () => {
         expect([...warnings, ...errors, ...infos]).eqls([]);
     });
 
-    it("warns for a property a function does not have, in an evaluation", async () => {
-        // `x` is not a name in the document and `<function>` has no
-        // property `x`, so `$$f.x(2)` names a property that does not exist.
-        const { warnings, errors, infos } = await shownAndReported(
-            `<function name="f">t^2</function><p name="p">[$$f.x(2)]</p>`,
-        );
-        expect([...errors, ...infos]).eqls([]);
-        expect(warnings.map((w) => w.code)).eqls(["doenet-w0104"]);
-        expect(warnings[0].message).contain("$$f.x");
-    });
+    it(
+        "is an error for a property a function does not have, in an evaluation (DIAG-1)",
+        { tags: changed },
+        async () => {
+            // `x` is not a name in the document and `<function>` has no
+            // property `x`, so `$$f.x(2)` names a property that does not exist.
+            const { text, warnings, errors, infos } = await shownAndReported(
+                `<function name="f">t^2</function><p name="p">[$$f.x(2)]</p>`,
+            );
+            expect(text).eq("[]");
+            expect([...warnings, ...infos]).eqls([]);
+            expect(errors.map((w) => w.code)).eqls(["doenet-e0106"]);
+            expect(errors[0].message).contain("$$f.x");
+        },
+    );
 
     it("past the end and back, in a group shown by a reference, live and after a reload", async () => {
         // The reference kept replacing its blank with a new one, so it and
@@ -422,93 +475,124 @@ describe("An index that names nothing @group4", async () => {
         ).eq("(1, 2)");
     });
 
-    it("codes a name that names nothing, quoting the whole reference", async () => {
-        // The resolver's warning used to quote the path only up to its first
-        // index, with no code.
-        for (const reference of ["$nothing", "$nothing.x[2]"]) {
-            const { text, warnings } = await shownAndReported(
-                `<p name="p">[${reference}]</p>`,
+    it(
+        "codes a name that names nothing, quoting the whole reference (DIAG-1)",
+        { tags: changed },
+        async () => {
+            // The resolver's warning used to quote the path only up to its first
+            // index, with no code.
+            for (const reference of ["$nothing", "$nothing.x[2]"]) {
+                const { text, warnings, errors } = await shownAndReported(
+                    `<p name="p">[${reference}]</p>`,
+                );
+                expect(text, reference).eq("[]");
+                expect(warnings, reference).eqls([]);
+                expect(errors.length, reference).eq(1);
+                expect(errors[0].code, reference).eq("doenet-e0104");
+                expect(errors[0].args.reference, reference).eq(reference);
+            }
+        },
+    );
+
+    it(
+        "keeps the info of a tag whose child has an error of its own (DIAG-1)",
+        { tags: changed },
+        async () => {
+            // A warning in what is written in the tag says nothing about its
+            // index; one in its reference (`$l[$nothing]`) does. The index is
+            // past the iterations of a repeat: after a `<group>`, it would name
+            // nothing by a warning of its own (D27). A `copy`, as an extend of a
+            // value can't be given children (D71).
+            const { warnings, errors, infos } = await shownAndReported(
+                `<mathInput name="i" prefill="5"/><repeat name="pg" for="a b" valueName="v"><text>$v</text></repeat><p name="p"><text copy="$pg[$i]">$nothing</text><math extend="$l[$nothing]"/></p>`,
             );
-            expect(text, reference).eq("[＿]");
-            expect(warnings.length, reference).eq(1);
-            expect(warnings[0].code, reference).eq("doenet-w0104");
-            expect(warnings[0].args, reference).eqls({ reference });
-        }
-    });
+            expect(warnings).eqls([]);
+            expect(errors.map((w) => w.args.reference)).eqls([
+                "$nothing",
+                "$nothing",
+            ]);
+            expect(infos.map((i) => [i.code, i.args?.source])).eqls([
+                ["doenet-i0054", "$pg[$i]"],
+            ]);
+        },
+    );
 
-    it("keeps the info of a tag whose child has a warning of its own", async () => {
-        // A warning in what is written in the tag says nothing about its
-        // index; one in its reference (`$l[$nothing]`) does. The index is
-        // past the iterations of a repeat: after a `<group>`, it would name
-        // nothing by a warning of its own (D27). A `copy`, as an extend of a
-        // value can't be given children (D71).
-        const { warnings, errors, infos } = await shownAndReported(
-            `<mathInput name="i" prefill="5"/><repeat name="pg" for="a b" valueName="v"><text>$v</text></repeat><p name="p"><text copy="$pg[$i]">$nothing</text><math extend="$l[$nothing]"/></p>`,
-        );
-        expect(errors).eqls([]);
-        expect(warnings.map((w) => w.args)).eqls([
-            { reference: "$nothing" },
-            { reference: "$nothing" },
-        ]);
-        expect(infos.map((i) => [i.code, i.args?.source])).eqls([
-            ["doenet-i0054", "$pg[$i]"],
-        ]);
-    });
-
-    it("keeps the info of a tag with a warning in another attribute", async () => {
-        // Only a warning at the reference the tag is made from says why its
-        // index names nothing; `displayDigits="$nothing"` does not.
-        const { warnings, errors, infos } = await shownAndReported(
-            `<p name="p"><math extend="$l[5]" displayDigits="$nothing"/></p>`,
-        );
-        expect(errors).eqls([]);
-        expect(warnings.map((w) => w.args)).toContainEqual({
-            reference: "$nothing",
-        });
-        expect(infos.map((i) => [i.code, i.args?.source])).eqls([
-            ["doenet-i0054", "$l[5]"],
-        ]);
-    });
-
-    it("reads the reference of a tag whatever the case of its attribute", async () => {
-        // `Extend` is applied as `extend` for now, with a warning that names
-        // are case-sensitive (D51): the warning in its index says why the
-        // index names nothing, as for the lowercase attribute.
-        for (const attribute of ["extend", "Extend", "COPY"]) {
-            const { warnings, infos } = await shownAndReported(
-                `<p name="p"><math ${attribute}="$l[$nothing]"/></p>`,
+    it(
+        "keeps the info of a tag with an error in another attribute (DIAG-1)",
+        { tags: changed },
+        async () => {
+            // Only a warning at the reference the tag is made from says why its
+            // index names nothing; `displayDigits="$nothing"` does not.
+            const { warnings, errors, infos } = await shownAndReported(
+                `<p name="p"><math extend="$l[5]" displayDigits="$nothing"/></p>`,
             );
-            expect(warnings.map((w) => w.code).sort(), attribute).eqls(
-                attribute === "extend"
-                    ? ["doenet-w0104"]
-                    : ["doenet-w0104", "doenet-w0197"],
+            expect(warnings).eqls([]);
+            expect(errors.map((w) => w.args.reference)).toContainEqual(
+                "$nothing",
             );
-            expect(infos, attribute).eqls([]);
-        }
-    });
+            expect(infos.map((i) => [i.code, i.args?.source])).eqls([
+                ["doenet-i0054", "$l[5]"],
+            ]);
+        },
+    );
 
-    it("codes a name that names more than one thing", async () => {
-        const { warnings } = await shownAndReported(
-            `<group><text name="t">a</text><text name="t">b</text></group><p name="p">[$t]</p>`,
-        );
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0105");
-        expect(warnings[0].args).eqls({ reference: "$t" });
-    });
+    it(
+        "reads the reference of a tag whatever the case of its attribute (DIAG-1)",
+        { tags: changed },
+        async () => {
+            // `Extend` is applied as `extend` for now, with a warning that names
+            // are case-sensitive (D51): the warning in its index says why the
+            // index names nothing, as for the lowercase attribute.
+            for (const attribute of ["extend", "Extend", "COPY"]) {
+                const { warnings, errors, infos } = await shownAndReported(
+                    `<p name="p"><math ${attribute}="$l[$nothing]"/></p>`,
+                );
+                expect(
+                    errors.map((w) => w.code),
+                    attribute,
+                ).eqls(["doenet-e0104"]);
+                expect(
+                    warnings.map((w) => w.code),
+                    attribute,
+                ).eqls(attribute === "extend" ? [] : ["doenet-w0197"]);
+                expect(infos, attribute).eqls([]);
+            }
+        },
+    );
 
-    it("codes a name in an extend attribute that names more than one thing, as a warning", async () => {
-        // The resolver gives no path for more than one referent, so the
-        // reference is quoted from where it is marked, inside the attribute.
-        // On a tag it is the same warning, and the tag is missing (D37).
-        const { text, errors, warnings, doenetML } = await shownAndReported(
-            `<group><text name="t">a</text><text name="t">b</text></group><p name="p"><text extend="$t" /></p>`,
-        );
-        expect(text).eq("＿");
-        expect(errors).eqls([]);
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0105");
-        expect(warnings[0].args).eqls({ reference: "$t" });
-        const { start, end } = warnings[0].position!;
-        expect(doenetML.substring(start.offset!, end.offset!)).eq("$t");
-    });
+    it(
+        "codes a name that names more than one thing (DIAG-1)",
+        { tags: changed },
+        async () => {
+            const { text, warnings, errors } = await shownAndReported(
+                `<group><text name="t">a</text><text name="t">b</text></group><p name="p">[$t]</p>`,
+            );
+            expect(text).eq("[]");
+            expect(warnings).eqls([]);
+            expect(errors.length).eq(1);
+            expect(errors[0].code).eq("doenet-e0105");
+            expect(errors[0].args).eqls({ reference: "$t" });
+        },
+    );
+
+    it(
+        "codes a name in an extend attribute that names more than one thing, as the error (DIAG-1)",
+        { tags: changed },
+        async () => {
+            // The resolver gives no path for more than one referent, so the
+            // reference is quoted from where it is marked, inside the attribute.
+            // On a tag it is the same error, and the tag is the error, in its
+            // place (D75).
+            const { text, errors, warnings, doenetML } = await shownAndReported(
+                `<group><text name="t">a</text><text name="t">b</text></group><p name="p"><text extend="$t" /></p>`,
+            );
+            expect(text).eq("");
+            expect(warnings).eqls([]);
+            expect(errors.length).eq(1);
+            expect(errors[0].code).eq("doenet-e0105");
+            expect(errors[0].args).eqls({ reference: "$t" });
+            const { start, end } = errors[0].position!;
+            expect(doenetML.substring(start.offset!, end.offset!)).eq("$t");
+        },
+    );
 });

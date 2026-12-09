@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
     movePoint,
@@ -32,6 +33,9 @@ const TYPE_CHANGE_CODES = [
     "doenet-i0054",
     "doenet-i0055",
     "doenet-i0061",
+    "doenet-e0104",
+    "doenet-e0105",
+    "doenet-e0106",
     "doenet-w0104",
     "doenet-w0105",
     "doenet-w0181",
@@ -714,8 +718,13 @@ describe("A reference written as a tag of a composite is decided when the docume
         }
     });
 
-    it("a tag whose reference names nothing, more than one thing, or a property its source does not have is missing, with a warning, as a bare one is", async () => {
-        const d = await setup(`
+    it(
+        "a tag whose reference names nothing, more than one thing, or a property its source does not have is the error in its place, as a bare one is (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        async () => {
+            // Each names nothing whatever the document does, so each is the error
+            // at load, in place of the tag (D75; warnings with a blank before).
+            const d = await setup(`
 <group><text name="t">a</text><text name="t">b</text></group>
 <section name="sec"><title>A</title></section>
 <p name="p1"><math extend="$nothing"/></p>
@@ -724,51 +733,60 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p4"><text copy="$nothing">x</text></p>
 <p name="p5">$nothing</p>
 `);
-        expect(await d.texts(["p1", "p2", "p3", "p4", "p5"])).eqls({
-            p1: "＿",
-            p2: "＿",
-            p3: "＿",
-            p4: "＿",
-            p5: "＿",
-        });
-        expect(
-            d.newDiagnostics().sort((a: any, b: any) => a.line - b.line),
-        ).eqls([
-            {
-                code: "doenet-w0104",
-                type: "warning",
-                line: 4,
-                message: "No referent found for reference: `$nothing`",
-            },
-            {
-                code: "doenet-w0105",
-                type: "warning",
-                line: 5,
-                message: "Multiple referents found for reference: `$t`",
-            },
-            {
-                code: "doenet-w0104",
-                type: "warning",
-                line: 6,
-                message: "No referent found for reference: `$sec.nothing`",
-            },
-            {
-                code: "doenet-w0104",
-                type: "warning",
-                line: 7,
-                message: "No referent found for reference: `$nothing`",
-            },
-            {
-                code: "doenet-w0104",
-                type: "warning",
-                line: 8,
-                message: "No referent found for reference: `$nothing`",
-            },
-        ]);
-    });
+            expect(await d.texts(["p1", "p2", "p3", "p4", "p5"])).eqls({
+                p1: "",
+                p2: "",
+                p3: "",
+                p4: "",
+                p5: "",
+            });
+            expect(
+                d.newDiagnostics().sort((a: any, b: any) => a.line - b.line),
+            ).eqls([
+                {
+                    code: "doenet-e0104",
+                    type: "error",
+                    line: 4,
+                    message:
+                        "`$nothing` names nothing: no component named `nothing` can be reached from where it is written. Check its spelling, or give the component it should name that name.",
+                },
+                {
+                    code: "doenet-e0105",
+                    type: "error",
+                    line: 5,
+                    message:
+                        "`$t` names nothing: more than one component has that name where it is written, so it names none of them. Give them different names.",
+                },
+                {
+                    code: "doenet-e0106",
+                    type: "error",
+                    line: 6,
+                    message:
+                        "`$sec.nothing` names nothing: a `<section>` has no property `nothing`.",
+                },
+                {
+                    code: "doenet-e0104",
+                    type: "error",
+                    line: 7,
+                    message:
+                        "`$nothing` names nothing: no component named `nothing` can be reached from where it is written. Check its spelling, or give the component it should name that name.",
+                },
+                {
+                    code: "doenet-e0104",
+                    type: "error",
+                    line: 8,
+                    message:
+                        "`$nothing` names nothing: no component named `nothing` can be reached from where it is written. Check its spelling, or give the component it should name that name.",
+                },
+            ]);
+        },
+    );
 
-    it("a property none of the components a composite holds has is missing, with a warning, for a scalar or a list tag", async () => {
-        const d = await setup(`
+    it(
+        "a property none of the components a composite holds has is missing, with a warning, for a scalar or a list tag; one its tag doesn't have is the error (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            const d = await setup(`
 <group name="g"><text>a</text></group>
 <group name="pg"><point>(1,2)</point></group>
 <number name="n">1</number>
@@ -779,38 +797,44 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><math name="m3" extend="$pg.x"/></p>
 <p name="p4"><math extend="$r[$k].x"/></p>
 `);
-        expect(await d.replacedBy("p1")).eqls(["text"]);
-        expect(await d.texts(["p1", "m3", "p4"])).eqls({
-            p1: "＿",
-            m3: "1",
-            p4: "＿",
-        });
-        expect(d.newDiagnostics()).eqls([
-            {
-                code: "doenet-w0104",
-                type: "warning",
-                line: 7,
-                message: "No referent found for reference: `$g.nothing`",
-            },
-            {
-                code: "doenet-w0104",
-                type: "warning",
-                line: 8,
-                message: "No referent found for reference: `$n.nothing`",
-            },
-            {
-                code: "doenet-i0054",
-                type: "info",
-                line: 10,
-                message:
-                    "`$r[$k].x` names nothing now, so this `<math>` is missing until it does.",
-            },
-        ]);
-        // An index that names nothing yet is the info alone.
-        await d.setMath("k", "2");
-        expect(await d.texts(["p4"])).eqls({ p4: "2" });
-        expect(d.newDiagnostics()).eqls([]);
-    });
+            expect(await d.replacedBy("p1")).eqls(["text"]);
+            // What a composite holds may change, so `$g.nothing` stays a warning;
+            // a `<number>` has no `nothing` whatever the document does, so
+            // `$n.nothing` is the error in its place (D75)
+            expect(await d.texts(["p1", "p2", "m3", "p4"])).eqls({
+                p1: "＿",
+                p2: "",
+                m3: "1",
+                p4: "＿",
+            });
+            expect(d.newDiagnostics()).eqls([
+                {
+                    code: "doenet-e0106",
+                    type: "error",
+                    line: 8,
+                    message:
+                        "`$n.nothing` names nothing: a `<number>` has no property `nothing`.",
+                },
+                {
+                    code: "doenet-w0104",
+                    type: "warning",
+                    line: 7,
+                    message: "No referent found for reference: `$g.nothing`",
+                },
+                {
+                    code: "doenet-i0054",
+                    type: "info",
+                    line: 10,
+                    message:
+                        "`$r[$k].x` names nothing now, so this `<math>` is missing until it does.",
+                },
+            ]);
+            // An index that names nothing yet is the info alone.
+            await d.setMath("k", "2");
+            expect(await d.texts(["p4"])).eqls({ p4: "2" });
+            expect(d.newDiagnostics()).eqls([]);
+        },
+    );
 
     it("a composite named by several parts is read once, so composites nested by reference load in time", async () => {
         // Each case and else names the next composite, so following every

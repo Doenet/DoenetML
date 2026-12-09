@@ -363,18 +363,20 @@ describe("A reference to a choice in a choice input (#2097) @group4", () => {
 });
 
 describe("References that name nothing are not responses of each other (#1853, VAL-5) @group4", () => {
+    // (References that name nothing whatever the document does are the
+    // error at load, in their place, D75: these name nothing now.)
     it.each([
         [
             "two references",
-            `<award referencesAreResponses="$nope1"><when>$nope2 = 1</when></award>`,
+            `<award referencesAreResponses="$mis[3]"><when>$mis[4] = 1</when></award>`,
         ],
         [
             "two indices",
-            `<award referencesAreResponses="$mis[$nope1]"><when>$mis[$nope2] = 1</when></award>`,
+            `<award referencesAreResponses="$mis[$five]"><when>$mis[$six] = 1</when></award>`,
         ],
     ])("%s that name nothing record no response", async (_, award) => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<mathInput name="mi1" /><mathList name="mis">1 2</mathList>
+            doenetML: `<mathInput name="mi1" /><mathList name="mis">1 2</mathList><number name="five">5</number><number name="six">6</number>
             <answer name="ans">${award}</answer>`,
         });
         const ansIdx = await resolvePathToNodeIdx("ans");

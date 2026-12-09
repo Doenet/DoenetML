@@ -3,6 +3,7 @@ import {
     createTestCore as createTestCoreWithoutListEntries,
     ResolvePathToNodeIdx,
 } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { withListEntriesAsComponents } from "../utils/list-entries";
 import {
     moveLine,
@@ -1679,9 +1680,12 @@ describe("Line tag tests @group3", async () => {
         expect(diagnosticsByType.warnings[2].position.end.column).eq(61);
     });
 
-    it("lines with bad equations", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "lines with bad equations (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph><shortDescription>A graph with warnings</shortDescription>
     <line name="l1">/2</line>
     <line name="l2">$invalid1</line>
@@ -1692,176 +1696,158 @@ describe("Line tag tests @group3", async () => {
     <line name="l7">1=2</line>
   </graph>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                .equation.tree,
-        ).eqls(["/", "＿", 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l1")].stateValues.coeff0
-                .tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                .coeffVar1.tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                .coeffVar2.tree,
-        ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .equation.tree,
+            ).eqls(["/", "＿", 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .coeff0.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .coeffVar1.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .coeffVar2.tree,
+            ).eq("\uff3f");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                .equation.tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l2")].stateValues.coeff0
-                .tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                .coeffVar1.tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                .coeffVar2.tree,
-        ).eq("\uff3f");
+            // `$invalid` names nothing, decided by the DoenetML: the line is the
+            // error, in its place (D75, DIAG-1)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].componentType,
+            ).eq("_error");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l3")].stateValues
-                .equation.tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l3")].stateValues.coeff0
-                .tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l3")].stateValues
-                .coeffVar1.tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l3")].stateValues
-                .coeffVar2.tree,
-        ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l3")].stateValues
+                    .equation.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l3")].stateValues
+                    .coeff0.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l3")].stateValues
+                    .coeffVar1.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l3")].stateValues
+                    .coeffVar2.tree,
+            ).eq("\uff3f");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l4")].stateValues
-                .equation.tree,
-        ).eqls(["/", "＿", 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l4")].stateValues.coeff0
-                .tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l4")].stateValues
-                .coeffVar1.tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l4")].stateValues
-                .coeffVar2.tree,
-        ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l4")].stateValues
+                    .equation.tree,
+            ).eqls(["/", "＿", 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l4")].stateValues
+                    .coeff0.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l4")].stateValues
+                    .coeffVar1.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l4")].stateValues
+                    .coeffVar2.tree,
+            ).eq("\uff3f");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l5")].stateValues
-                .equation.tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l5")].stateValues.coeff0
-                .tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l5")].stateValues
-                .coeffVar1.tree,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l5")].stateValues
-                .coeffVar2.tree,
-        ).eq("\uff3f");
+            // `$invalid` names nothing, decided by the DoenetML: the line is the
+            // error, in its place (D75, DIAG-1)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l5")].componentType,
+            ).eq("_error");
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("l6")
-            ].stateValues.equation.equals(me.fromText("y=x^2")),
-        ).eq(true);
-        // The coefficients of `y - x^2 = 0`: everything moved to the left of
-        // the equation as authored. (`y=x^2` is not a line, so `x^2` lands in
-        // the constant slot for want of anywhere better — but the sign is the
-        // author's.)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l6")].stateValues.coeff0
-                .tree,
-        ).eqls(["-", ["^", "x", 2]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l6")].stateValues
-                .coeffVar1.tree,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l6")].stateValues
-                .coeffVar2.tree,
-        ).eq(1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("l6")
+                ].stateValues.equation.equals(me.fromText("y=x^2")),
+            ).eq(true);
+            // The coefficients of `y - x^2 = 0`: everything moved to the left of
+            // the equation as authored. (`y=x^2` is not a line, so `x^2` lands in
+            // the constant slot for want of anywhere better — but the sign is the
+            // author's.)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l6")].stateValues
+                    .coeff0.tree,
+            ).eqls(["-", ["^", "x", 2]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l6")].stateValues
+                    .coeffVar1.tree,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l6")].stateValues
+                    .coeffVar2.tree,
+            ).eq(1);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("l7")
-            ].stateValues.equation.equals(me.fromText("1=2")),
-        ).eq(true);
-        // `1 - 2`, again the author's own left-minus-right. The old `1` came
-        // from reading right-minus-left off the *simplified* equation, which
-        // agreed with the convention only for the spellings `simplify` happened
-        // to swap. A contradiction has no line, so either sign describes it.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l7")].stateValues.coeff0
-                .tree,
-        ).eq(-1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l7")].stateValues
-                .coeffVar1.tree,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l7")].stateValues
-                .coeffVar2.tree,
-        ).eq(0);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("l7")
+                ].stateValues.equation.equals(me.fromText("1=2")),
+            ).eq(true);
+            // `1 - 2`, again the author's own left-minus-right. The old `1` came
+            // from reading right-minus-left off the *simplified* equation, which
+            // agreed with the convention only for the spellings `simplify` happened
+            // to swap. A contradiction has no line, so either sign describes it.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l7")].stateValues
+                    .coeff0.tree,
+            ).eq(-1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l7")].stateValues
+                    .coeffVar1.tree,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l7")].stateValues
+                    .coeffVar2.tree,
+            ).eq(0);
 
-        const diagnosticsByType = getDiagnosticsByType(core);
+            const diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(4);
+            expect(diagnosticsByType.errors.length).eq(2);
+            expect(diagnosticsByType.warnings.length).eq(2);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "No referent found for reference: `$invalid1`",
-        );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(4);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(21);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(4);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(30);
+            expect(diagnosticsByType.errors[0].message).contain(
+                "`$invalid1` names nothing",
+            );
+            expect(diagnosticsByType.errors[0].position.start.line).eq(4);
+            expect(diagnosticsByType.errors[0].position.start.column).eq(21);
+            expect(diagnosticsByType.errors[0].position.end.line).eq(4);
+            expect(diagnosticsByType.errors[0].position.end.column).eq(30);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "No referent found for reference: `$invalid2`",
-        );
-        expect(diagnosticsByType.warnings[1].position.start.line).eq(7);
-        expect(diagnosticsByType.warnings[1].position.start.column).eq(31);
-        expect(diagnosticsByType.warnings[1].position.end.line).eq(7);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(40);
+            expect(diagnosticsByType.errors[1].message).contain(
+                "`$invalid2` names nothing",
+            );
+            expect(diagnosticsByType.errors[1].position.start.line).eq(7);
+            expect(diagnosticsByType.errors[1].position.start.column).eq(31);
+            expect(diagnosticsByType.errors[1].position.end.line).eq(7);
+            expect(diagnosticsByType.errors[1].position.end.column).eq(40);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
-            "Invalid format for equation of line in variables x and y",
-        );
-        expect(diagnosticsByType.warnings[2].position.start.line).eq(8);
-        expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[2].position.end.line).eq(8);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(33);
+            expect(diagnosticsByType.warnings[0].message).contain(
+                "Invalid format for equation of line in variables x and y",
+            );
+            expect(diagnosticsByType.warnings[0].position.start.line).eq(8);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(8);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(33);
 
-        expect(diagnosticsByType.warnings[3].message).contain(
-            "Invalid format for equation of line in variables x and y",
-        );
-        expect(diagnosticsByType.warnings[3].position.start.line).eq(9);
-        expect(diagnosticsByType.warnings[3].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[3].position.end.line).eq(9);
-        expect(diagnosticsByType.warnings[3].position.end.column).eq(31);
-    });
+            expect(diagnosticsByType.warnings[1].message).contain(
+                "Invalid format for equation of line in variables x and y",
+            );
+            expect(diagnosticsByType.warnings[1].position.start.line).eq(9);
+            expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[1].position.end.line).eq(9);
+            expect(diagnosticsByType.warnings[1].position.end.column).eq(31);
+        },
+    );
 
     it("line from points with strange constraints", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

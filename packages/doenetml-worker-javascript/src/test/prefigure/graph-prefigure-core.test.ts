@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { lezerToDast } from "@doenet/parser";
 import type { DastElement } from "@doenet/parser";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
     getGraphRendererState,
@@ -581,24 +582,27 @@ describe("Graph prefigure renderer core @group4", () => {
         ).eq(true);
     });
 
-    it("unresolved ref omits annotation and emits warning", async () => {
-        const doenetML = prefigureGraph(
-            '<annotations><annotation ref="$missing" text="bad" /></annotations>',
-        );
+    it(
+        "a ref naming nothing omits the annotation and is the error at load (DIAG-1, D75)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            // `$missing` names nothing whatever the document does: an error
+            // at load, which is the one diagnostic (a warning before D75)
+            const doenetML = prefigureGraph(
+                '<annotations><annotation ref="$missing" text="bad" /></annotations>',
+            );
 
-        const prefigureXML = await getPrefigureXML(doenetML);
-        expect(prefigureXML).toContain(`<annotations></annotations>`);
-        expect(prefigureXML).not.toContain(`<annotation `);
+            const prefigureXML = await getPrefigureXML(doenetML);
+            expect(prefigureXML).toContain(`<annotations></annotations>`);
+            expect(prefigureXML).not.toContain(`<annotation `);
 
-        const diagnosticsByType = await getWarnings(doenetML);
-        expect(
-            diagnosticsByType.warnings.some(
-                (x) =>
-                    x.message.includes("invalid `ref`") &&
-                    x.message.includes("cannot resolve target"),
-            ),
-        ).eq(true);
-    });
+            const diagnosticsByType = await getWarnings(doenetML);
+            expect(diagnosticsByType.errors.map((x) => x.code)).eqls([
+                "doenet-e0104",
+            ]);
+            expect(diagnosticsByType.warnings).eqls([]);
+        },
+    );
 
     it("ref outside graph subtree omits annotation and emits warning", async () => {
         const doenetML = `
@@ -752,9 +756,12 @@ describe("Graph prefigure renderer core @group4", () => {
     });
 
     it("keeps valid annotation siblings when one sibling ref is invalid", async () => {
-        const doenetML = prefigureGraph(
-            '<point name="p">(1,2)</point>\n  <annotations><annotation ref="$p" text="valid" /><annotation ref="$missing" text="bad" /></annotations>',
-        );
+        // (a sibling whose ref names nothing at all is an error at load, D75,
+        // which today takes its siblings with it: found, not fixed)
+        const doenetML = `${prefigureGraph(
+            '<point name="p">(1,2)</point>\n  <annotations><annotation ref="$p" text="valid" /><annotation ref="$outside" text="bad" /></annotations>',
+        )}
+<point name="outside">(4,5)</point>`;
 
         const prefigureXML = await getPrefigureXML(doenetML);
         const pointHandleMatch = prefigureXML.match(/<point at="([^"]+)"/);
@@ -771,7 +778,7 @@ describe("Graph prefigure renderer core @group4", () => {
             diagnosticsByType.warnings.some(
                 (x) =>
                     x.message.includes("invalid `ref`") &&
-                    x.message.includes("cannot resolve target"),
+                    x.message.includes("outside the containing graph"),
             ),
         ).eq(true);
     });

@@ -733,7 +733,7 @@ describe("Functions, lists and their leftovers @group4", async () => {
 
         it(
             "`$v.xs` adds no numbered names of its own: an entry is `$v.xs[1]` (NAME-2, DIAG-1)",
-            { tags: principle("NAME-2", "DIAG-1") },
+            { tags: [...principle("NAME-2", "DIAG-1"), "changed:D75"] },
             async () => {
                 const { text, codes } = await load(`
     <vector name="v" displacement="(3,4)"/>
@@ -741,10 +741,11 @@ describe("Functions, lists and their leftovers @group4", async () => {
     <p name="p3">$v.xs[1]</p>
     `);
                 // the entries' internal names (`__xsEntry`) are not
-                // numbered names for authors, as `$v.x1` and `$P.x1` are
-                expect(await text("p1")).eq("＿");
+                // numbered names for authors, as `$v.x1` and `$P.x1` are: a
+                // property a `<vector>` doesn't have, the error at load (D75)
+                expect(await text("p1")).eq("");
                 expect(await text("p3")).eq("3");
-                expect(codes()).toEqual(["doenet-w0104"]);
+                expect(codes()).toEqual(["doenet-e0106"]);
             },
         );
 

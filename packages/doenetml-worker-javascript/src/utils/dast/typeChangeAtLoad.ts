@@ -102,6 +102,7 @@ import {
 } from "./oneShownAtLoad";
 import { vectorOperators, type DiagnosticRecord } from "@doenet/utils";
 import { literalText } from "./choiceErrorsAtLoad";
+import { referenceWithPropertyCase, suggestionArgs } from "./nameCase";
 import { textToAst } from "../math";
 
 /** What `doenetAttributes.typeChangeAtLoad` holds for an error. */
@@ -612,6 +613,7 @@ export function typeChangeAtLoadDiagnostic({
         "doenet-e0094",
         "doenet-e0095",
         "doenet-e0103",
+        "doenet-e0106",
         "doenet-w0200",
     ].includes(mark.code)
         ? { reference: source, ...mark.args }
@@ -683,6 +685,18 @@ export function reportTypeChangesAtLoad({
     for (const copy of marked) {
         const mark = copy.doenetAttributes!
             .typeChangeAtLoad as TypeChangeAtLoadError;
+        if (
+            mark.code === "doenet-e0106" &&
+            copy.extending &&
+            byIdx.get((unwrapSource(copy.extending as any) as any).nodeIdx)
+                ?.componentType === "_error"
+        ) {
+            // A component found in error at load (a cycle, `referenceCycles.ts`)
+            // has no properties, and a reference into it reports nothing more
+            // (DIAG-5): left to the run time, which shows it missing.
+            delete copy.doenetAttributes!.typeChangeAtLoad;
+            continue;
+        }
         const forList = copy.doenetAttributes?.forList;
         // a typed list made from a `<list>` is written `<list>`
         const listWritten =
@@ -714,12 +728,17 @@ export function reportTypeChangesAtLoad({
             sourceDoc: copy.sourceDoc,
         };
         diagnostics.push(placed);
-        if (mark.code === "doenet-e0005") {
+        if (mark.code === "doenet-e0005" || mark.code === "doenet-e0106") {
             // The tag in what it is of, made from itself without end: the
             // error, in place of the copy, from load, as for any reference on
             // a cycle (`referenceCycles.ts`). A copy written with `copy` or
             // `copyWithState` reads what it is of before it is replaced when
-            // the document runs, which closes the cycle and stops it.
+            // the document runs, which closes the cycle and stops it. A
+            // property its component's tag doesn't have
+            // (`propertyNotOnComponent`) is the error in place of the copy
+            // too, bare or on a tag (D75), so that what holds it, as the
+            // `<evaluate>` of `$$f.bogus(2)` holds the function it calls,
+            // is the error with it, as for a name that names nothing.
             const errorComponent = copy as any;
             errorComponent.componentType = "_error";
             errorComponent.state = errorComponentState(placed.message, placed);
@@ -5891,6 +5910,105 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
+     * The error for a reference whose first step after the component it
+     * names is a property that component's tag doesn't have (`$m.bogus` of a
+     * `<math>`, `<group extend="$m.VALUE"/>`), when the DoenetML decides the
+     * tag: a tag written in the document (plainly, or with `extend` or
+     * `copy`), not a composite, whose class no attribute decides. It can
+     * never name anything, whatever the document does, so it is an error at
+     * load (D75, `doenet-e0106`), with the property in the case the tag has
+     * it suggested (D51, DIAG-3). `undefined` otherwise, where what the
+     * reference reaches is decided as the document runs, which reports a
+     * property none of it has (`doenet-w0104` in `Copy.js`): a composite, a
+     * repeat's value, or a name some component of the document has
+     * (`$sec.t` of a `t` written elsewhere, looked up as a name first).
+     */
+    function propertyNotOnComponent(
+        copy: SerializedComponent,
+    ): TypeChangeAtLoadError | undefined {
+        const ref = refOf(copy);
+        const path: any[] = ref?.unresolvedPath ?? [];
+        const propName = path[0]?.name;
+        if (
+            !ref ||
+            ref.nodeIdx < 0 ||
+            typeof propName !== "string" ||
+            propName === "" ||
+            allNames.has(propName)
+        ) {
+            return undefined;
+        }
+        const node = referents.componentsByIdx.get(ref.nodeIdx);
+        if (node === undefined) {
+            return undefined;
+        }
+        let componentType: string | undefined;
+        if (node.componentType === "_copy") {
+            // a tag written with `extend` or `copy`, which makes that tag
+            // (D36); a bare reference has none
+            const written = (node.attributes?._createComponentOfType as any)
+                ?.primitive?.value;
+            componentType =
+                written === undefined
+                    ? undefined
+                    : componentInfoObjects.componentTypeAsWritten(
+                          String(written),
+                      );
+        } else if (!node.componentType.startsWith("_")) {
+            componentType = node.componentType;
+        }
+        const componentClass =
+            componentType === undefined
+                ? undefined
+                : (componentInfoObjects.allComponentClasses as any)[
+                      componentType
+                  ];
+        if (
+            !componentClass ||
+            // a reference to a `<variantControl>` names nothing to show,
+            // with a warning of its own (`doenet-w0199`), one diagnostic for
+            // one cause (DIAG-4)
+            componentType === "variantControl" ||
+            isComposite(componentType!) ||
+            componentClass.listEntryComponentType !== undefined ||
+            componentClass.classForSerializedComponent !==
+                (componentInfoObjects.allComponentClasses as any)._base
+                    ?.classForSerializedComponent ||
+            typeHasProperty({
+                componentType: componentType!,
+                propName,
+                componentInfoObjects,
+            }) ||
+            // An alias the tag declares is read as the document runs even
+            // when what it stands for is not public (`$v.value`, the alias
+            // of a vector's `displacementCoords`): a false error is worse
+            // than a missed one (D75 item 3).
+            Object.hasOwn(
+                componentInfoObjects.publicStateVariableInfo[componentType!]
+                    ?.aliases ?? {},
+                propName,
+            )
+        ) {
+            return undefined;
+        }
+        const reference = doenetMLReferenceAsWritten(ref.originalPath, sources);
+        const suggestion = referenceWithPropertyCase({
+            reference,
+            propName,
+            componentTypes: [componentType!],
+            componentInfoObjects,
+        });
+        return {
+            code: "doenet-e0106",
+            args: {
+                componentType: componentType!,
+                property: propName,
+                ...suggestionArgs(suggestion),
+            },
+        };
+    }
+
+    /**
      * The error for a scalar tag made from the list the author writes
      * `list`, when the DoenetML decides that it does not hold one entry
      * (`listEntryCountAtLoad`), as the run time reports it
@@ -7585,6 +7703,17 @@ export function checkTypeChangesAtLoad({
                     component.doenetAttributes = {
                         ...component.doenetAttributes,
                         pathStartsWithProperty: true,
+                    };
+                }
+                const current = component.doenetAttributes?.typeChangeAtLoad;
+                const notOnComponent =
+                    current === undefined || current === "allowed"
+                        ? propertyNotOnComponent(component)
+                        : undefined;
+                if (notOnComponent) {
+                    component.doenetAttributes = {
+                        ...component.doenetAttributes,
+                        typeChangeAtLoad: notOnComponent,
                     };
                 }
                 const mark = component.doenetAttributes?.typeChangeAtLoad;

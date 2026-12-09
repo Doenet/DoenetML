@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -172,8 +173,11 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
         ]);
     });
 
-    it("w0072: a collect whose source is in a case that is not active", async () => {
-        const { diagnostics, setBoolean } = await setup(`
+    it(
+        "w0072: a collect whose source is in a case that is not active (DIAG-2, DIAG-4)",
+        { tags: [...principle("DIAG-2", "DIAG-4"), "changed:D75"] },
+        async () => {
+            const { diagnostics, setBoolean } = await setup(`
 <collect componentType="math"/>
 <collect componentType="math" from="$nothing"/>
 <booleanInput name="b"/>
@@ -186,22 +190,27 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 </conditionalContent>
 <p><collect componentType="math" from="$cc2.S"/></p>
 `);
-        // a case whose condition is written as `false` can't become
-        // active, so its source is missing by the DoenetML: a warning
-        expect(diagnostics("doenet-w0072")).eqls([
-            { type: "warning", line: 2 },
-            { type: "warning", line: 3 },
-            { type: "info", line: 8 },
-            { type: "warning", line: 12 },
-        ]);
+            // a case whose condition is written as `false` can't become
+            // active, so its source is missing by the DoenetML: a warning
+            // `$nothing` names nothing, decided by the DoenetML: the error at
+            // the reference, in place of the source, and the one diagnostic
+            // (D75, DIAG-4)
+            expect(diagnostics("doenet-e0104")).eqls([
+                { type: "error", line: 3 },
+            ]);
+            expect(diagnostics("doenet-w0072")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 8 },
+                { type: "warning", line: 12 },
+            ]);
 
-        await setBoolean("b", true);
-        expect(diagnostics("doenet-w0072")).eqls([
-            { type: "warning", line: 2 },
-            { type: "warning", line: 3 },
-            { type: "warning", line: 12 },
-        ]);
-    });
+            await setBoolean("b", true);
+            expect(diagnostics("doenet-w0072")).eqls([
+                { type: "warning", line: 2 },
+                { type: "warning", line: 12 },
+            ]);
+        },
+    );
 
     it("w0072: a case that can't become active, whatever is written to it", async () => {
         // A reader can drag what is in a graph, and an updateValue writes
@@ -244,8 +253,11 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
         ]);
     });
 
-    it("w0043: an action whose target has nothing in it now", async () => {
-        const { diagnostics, refresh, setBoolean } = await setup(`
+    it(
+        "w0043: an action whose target has nothing in it now (DIAG-2, DIAG-4)",
+        { tags: [...principle("DIAG-2", "DIAG-4"), "changed:D75"] },
+        async () => {
+            const { diagnostics, refresh, setBoolean } = await setup(`
 <updateValue target="$nothing" newValue="1"/>
 <booleanInput name="b"/>
 <conditionalContent name="cc">
@@ -254,20 +266,23 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 <updateValue target="$cc" newValue="2"/>
 <animateFromSequence target="$cc" from="1" to="3"/>
 `);
-        // nothing asks an action for its targets until it is used, or
-        // until every state variable is asked for, as here
-        await refresh();
-        expect(diagnostics("doenet-w0043")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 7 },
-            { type: "info", line: 8 },
-        ]);
+            // nothing asks an action for its targets until it is used, or
+            // until every state variable is asked for, as here
+            await refresh();
+            // `$nothing` names nothing, decided by the DoenetML: the error at
+            // the reference, and the one diagnostic (D75, DIAG-4)
+            expect(diagnostics("doenet-e0104")).eqls([
+                { type: "error", line: 2 },
+            ]);
+            expect(diagnostics("doenet-w0043")).eqls([
+                { type: "info", line: 7 },
+                { type: "info", line: 8 },
+            ]);
 
-        await setBoolean("b", true);
-        expect(diagnostics("doenet-w0043")).eqls([
-            { type: "warning", line: 2 },
-        ]);
-    });
+            await setBoolean("b", true);
+            expect(diagnostics("doenet-w0043")).eqls([]);
+        },
+    );
 
     it("w0043: a target that holds nothing, and cannot come to, is a warning", async () => {
         // An action's target is written to by the action, so whether it

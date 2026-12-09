@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -628,32 +629,154 @@ describe("A select whose literals keep it from selecting (DIAG-7) @group4", () =
  * have (`doenet-e0004`).
  */
 describe("Warnings decided at load, in content made later (SEL-8) @group4", () => {
-    const warningsIn: [string, string, string, string][] = [
+    // A reference that can never name anything is an error at load (D75),
+    // the same in every case, option and iteration template, picked or not
+    // (DIAG-7).
+    const errorsIn: [string, string, string, string][] = [
         [
             "a literal index that names nothing",
             `<mathList name="l">1 2</mathList>`,
             `<p>$l[0]</p>`,
-            "doenet-w0104",
+            "doenet-e0104",
         ],
-        ["a name that names nothing", "", `<p>$nothing</p>`, "doenet-w0104"],
+        ["a name that names nothing", "", `<p>$nothing</p>`, "doenet-e0104"],
+        [
+            "a name that names more than one thing",
+            `<math name="t">1</math><math name="t">2</math>`,
+            `<p>$t</p>`,
+            "doenet-e0105",
+        ],
+        [
+            "a property the component's tag doesn't have",
+            `<math name="m1">1</math>`,
+            `<p>$m1.bogus</p>`,
+            "doenet-e0106",
+        ],
+        [
+            "a property the component's tag doesn't have, on a tag",
+            `<math name="m1">1</math>`,
+            `<math extend="$m1.VALUE"/>`,
+            "doenet-e0106",
+        ],
     ];
-    for (const [label, outside, content, code] of warningsIn) {
-        it(label, async () => {
-            for (const [where, doenetML] of [
-                ["a case", `${before}${outside}${inCase(content)}`],
-                ["a repeat", `${before}${outside}${inRepeat(content)}`],
-                ["an option", `${outside}${inOption(content, true)}`],
-                ["an option", `${outside}${inOption(content, false)}`],
-            ]) {
-                const { core } = await createTestCore({ doenetML });
-                await core.returnAllStateVariables(false, true);
-                expect(
-                    getDiagnosticsByType(core).warnings.map((w) => w.code),
-                    where,
-                ).eqls([code]);
-            }
-        });
+    for (const [label, outside, content, code] of errorsIn) {
+        it(
+            `${label} is an error (DIAG-1, DIAG-7)`,
+            { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+            async () => {
+                for (const [where, doenetML] of [
+                    ["a case", `${before}${outside}${inCase(content)}`],
+                    ["a repeat", `${before}${outside}${inRepeat(content)}`],
+                    ["an option", `${outside}${inOption(content, true)}`],
+                    ["an option", `${outside}${inOption(content, false)}`],
+                ]) {
+                    const { core } = await createTestCore({ doenetML });
+                    await core.returnAllStateVariables(false, true);
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    expect(
+                        errors.map((w) => w.code),
+                        where,
+                    ).eqls([code]);
+                    expect(warnings, where).eqls([]);
+                }
+            },
+        );
     }
+
+    // What the load can't prove names nothing stays a warning: a false error
+    // is worse than a missed one (D75 items 2 and 3). Never an error, in
+    // every case, option and iteration template, picked or not (DIAG-7).
+    const warningsIn: [string, string, string, string[], string[]][] = [
+        [
+            "a property after an index into a repeat",
+            `<repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat>`,
+            `<p>$rp[1].bogus</p>`,
+            [],
+            ["doenet-w0104"],
+        ],
+        [
+            "a property of a group, which takes what its items have",
+            `<group name="gp"><math>1</math></group>`,
+            `<p>$gp.bogus</p>`,
+            [],
+            ["doenet-w0104"],
+        ],
+        [
+            "a property after a property's value",
+            `<math name="m1">1</math>`,
+            `<p>$m1.value.bogus</p>`,
+            [],
+            ["doenet-w0104"],
+        ],
+        [
+            "a property of a repeat's value",
+            "",
+            `<repeat for="1" valueName="u"><p>$u.bogus</p></repeat>`,
+            [],
+            ["doenet-w0104"],
+        ],
+        [
+            "an index into a group of one holding a reference that names nothing",
+            `<group name="g1">$nothing</group>`,
+            `<p>$g1[1]</p>`,
+            ["doenet-e0104"],
+            ["doenet-w0104"],
+        ],
+    ];
+    for (const [
+        label,
+        outside,
+        content,
+        errorCodes,
+        warningCodes,
+    ] of warningsIn) {
+        it(
+            `${label} stays a warning (DIAG-1, DIAG-7)`,
+            { tags: principle("DIAG-1", "DIAG-7") },
+            async () => {
+                for (const [where, doenetML] of [
+                    ["a case", `${before}${outside}${inCase(content)}`],
+                    ["a repeat", `${before}${outside}${inRepeat(content)}`],
+                    ["an option", `${outside}${inOption(content, true)}`],
+                    ["an option", `${outside}${inOption(content, false)}`],
+                ]) {
+                    const { core } = await createTestCore({ doenetML });
+                    await core.returnAllStateVariables(false, true);
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    expect(
+                        errors.map((w) => w.code),
+                        where,
+                    ).eqls(errorCodes);
+                    // a warning decided at run time is reported once the
+                    // content is made (the known gap below), never an error
+                    for (const w of warnings) {
+                        expect(warningCodes, where).toContain(w.code);
+                    }
+                }
+            },
+        );
+    }
+
+    it(
+        "an alias a tag declares is a property it has (DIAG-1)",
+        { tags: principle("DIAG-1") },
+        async () => {
+            // `value` of a `<vector>` is an alias: not an error at load, as
+            // a false error is worse than a missed one (D75 item 3)
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<vector name="vec" displacement="(5,6)"/><p name="p">$vec.value[2]</p>`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("6");
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        },
+    );
 
     it("an attribute an extend doesn't have is an error, decided at load", async () => {
         const outside = `<math name="m1">1</math>`;
