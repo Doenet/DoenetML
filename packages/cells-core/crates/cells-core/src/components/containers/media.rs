@@ -4,7 +4,8 @@
 //! is compiled into a constant: `size` (a preset, `tiny` to `full`, else
 //! the nearest to `width`), `width` (the preset's width in pixels),
 //! `horizontalAlign` and `displayMode`, a value outside the ones an
-//! attribute takes its default with a warning. An image's `rotate` is a
+//! attribute takes its default with a warning (a `width` that is no size
+//! is no width, with a warning). An image's `rotate` is a
 //! value, which a request may write.
 //!
 //! Not here: an image in a graph (its anchor, a drag, a size by the
@@ -118,6 +119,20 @@ pub(crate) fn layout(
     default: &'static str,
 ) -> Layout {
     let [size, width, align, mode] = attrs;
+    // A width that is no size (the current core's `<componentSize>` reads
+    // it as `null`) is no width: the size falls to its default, with a
+    // warning, as an invalid `size` has.
+    let width = width.and_then(|w| {
+        let read = component_size(w);
+        if read.is_none() {
+            let tag = ctx.component_type().tag();
+            ctx.warn(
+                INVALID_VALUE,
+                &format!("Invalid width {} for <{tag}>: ignoring it", w.trim()),
+            );
+        }
+        read
+    });
     let size = size.map(|s| s.trim().to_ascii_lowercase());
     let size = match size.as_deref() {
         Some(s) if !SIZES.contains(&s) => {
@@ -128,7 +143,7 @@ pub(crate) fn layout(
             );
             default
         }
-        s => size_of(s, width.and_then(component_size), default),
+        s => size_of(s, width, default),
     };
     let align = setting(
         ctx,

@@ -78,7 +78,11 @@ as that list has.
    (`medium` for an image, `full` for a video), else the preset nearest
    to `width` (`<componentSize>`'s units, the midpoints between presets),
    its `width` the preset's in pixels; a value an attribute does not take
-   is its default with a warning (`cells-invalid-attribute-value`). The
+   is its default with a warning (`cells-invalid-attribute-value`), and
+   a `width` that is no size (no number, `bad`) is no width, with the
+   same warning, where the current core's `<componentSize>` is `null`
+   without one (amended 2026-12-09; a graph's `width` is read the same
+   way, `media::layout`). The
    settings are texts, interned when compiled. A video needs a
    `<shortDescription>` (`Needs::ShortDescription`, `doenet-a0002`). An
    image in a graph (its anchor, a drag, a size by the graph's scale), a

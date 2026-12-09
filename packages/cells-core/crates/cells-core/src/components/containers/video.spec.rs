@@ -18,4 +18,10 @@ spec! {
                   <video name="w100" width="100px"><shortDescription>v</shortDescription></video>"#;
         expect { "v.size" = "full", "w100.size" = "tiny" }
     }
+
+    case "a width that is no size is its default, with a warning" {
+        doenet r#"<video name="v" width="wide"><shortDescription>v</shortDescription></video>"#;
+        expect { "v.size" = "full", "v.width" = 850 }
+        diagnostics["cells-invalid-attribute-value"]
+    }
 }
