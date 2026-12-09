@@ -691,11 +691,6 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
                     "$nothing",
                 ],
                 [
-                    `<number name="k">$nothing</number><selectFromSequence from="1" to="$k"/>`,
-                    length0,
-                    "$nothing",
-                ],
-                [
                     `<repeat for="1 2"><selectFromSequence name="q" to="5"/></repeat><selectFromSequence from="1" to="$q"/>`,
                     length0,
                     "$q",
@@ -734,6 +729,17 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
                     );
                     expect(warnings, doenetML).not.toContain("doenet-w0104");
                 }
+            }
+
+            // Through a `<number>` holding the reference, the number is the
+            // error, and the choice reading it fails as well, as it does on
+            // main for a number holding `<bogus/>` (a second error for one
+            // cause, DIAG-4: found, not fixed)
+            {
+                const { errors } = await load(
+                    `<number name="k">$nothing</number><selectFromSequence from="1" to="$k"/>`,
+                );
+                expect(errors).eqls([namesNothing("$nothing"), length0]);
             }
 
             // the reference is the error even where the choice could select

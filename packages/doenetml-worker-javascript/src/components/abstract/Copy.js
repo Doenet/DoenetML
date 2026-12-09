@@ -8710,13 +8710,6 @@ async function reportMissingProperty({
         }),
     };
     let diagnostics = [];
-    // An error decided at load is the only diagnostic of the reference
-    // (`typeChangeAtLoad`): a property its component's tag doesn't have is
-    // `doenet-e0106` there (D75).
-    const errorAtLoad =
-        component.doenetAttributes?.typeChangeAtLoad?.code?.startsWith?.(
-            "doenet-e",
-        );
     const isTag =
         component.attributes._createComponentOfType?.primitive?.value !==
             undefined || component.doenetAttributes?.forList !== undefined;
@@ -8726,7 +8719,6 @@ async function reportMissingProperty({
     const sourceComponent = components[extendedComponent?.componentIdx];
     const propName = (await component.stateValues.unresolvedPath)?.[0]?.name;
     if (
-        !errorAtLoad &&
         sourceComponent &&
         // a component in error has no properties, and its error is reported
         // already, where it is (DIAG-4, DIAG-5): `$s.value` of a `<select>`

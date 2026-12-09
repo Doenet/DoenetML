@@ -685,18 +685,6 @@ export function reportTypeChangesAtLoad({
     for (const copy of marked) {
         const mark = copy.doenetAttributes!
             .typeChangeAtLoad as TypeChangeAtLoadError;
-        if (
-            mark.code === "doenet-e0106" &&
-            copy.extending &&
-            byIdx.get((unwrapSource(copy.extending as any) as any).nodeIdx)
-                ?.componentType === "_error"
-        ) {
-            // A component found in error at load (a cycle, `referenceCycles.ts`)
-            // has no properties, and a reference into it reports nothing more
-            // (DIAG-5): left to the run time, which shows it missing.
-            delete copy.doenetAttributes!.typeChangeAtLoad;
-            continue;
-        }
         const forList = copy.doenetAttributes?.forList;
         // a typed list made from a `<list>` is written `<list>`
         const listWritten =
