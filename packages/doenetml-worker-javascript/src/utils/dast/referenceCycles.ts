@@ -82,8 +82,9 @@
  *     `copiesOfItems`); none of a `<sort>` or `<shuffle>` made a list of
  *     values (`decideListForms`), which holds values, or of one in error
  *     (`doenet-e0076`, `doenet-e0080`), and none for an `extend` of a
- *     `<module>` setting one of its module attributes (`doenet-e0060`),
- *     which makes nothing (`makesNothing`, review 6);
+ *     `<module>`, or of an extend of one, setting one of its module
+ *     attributes (`doenet-e0060`), which makes nothing (`makesNothing`,
+ *     review 6 and the read-only pass after it);
  *   - a copy of a graphical component, label and all: a tag written with
  *     `extend`, `copy` or `copyWithState` of one (`<point name="b"
  *     extend="$a"/>`), wherever it is written, or a whole reference to one
@@ -2295,7 +2296,8 @@ export function breakReferenceCycles({
      * makes nothing: of a `<sort>` or `<shuffle>` whose items are not of
      * one type (`doenetAttributes.reorderErrorAtLoad`, `doenet-e0076`,
      * `doenet-e0080`, which shows the error in place of its items), or an
-     * `extend` of a `<module>` setting one of its module attributes
+     * `extend` of a `<module>`, or of an extend of one, setting one of its
+     * module attributes
      * (`doenet-e0060`, `extendChangesContentErrors` in `Copy.js`).
      */
     function makesNothing(
@@ -2304,6 +2306,19 @@ export function breakReferenceCycles({
     ) {
         if (inError(target)) {
             return true;
+        }
+        // an extend of an extend of a `<module>` is a module made from the
+        // same children (`extendChangesContentErrors` reads the
+        // replacement's), so follow the chain to it
+        const seen = new Set<SerializedComponent>();
+        while (target.componentType === "_copy" && !seen.has(target)) {
+            seen.add(target);
+            const reference = referenceOf(target);
+            const next = targetOf(target);
+            if (!next || !reference || reference.unresolvedPath?.length) {
+                return false;
+            }
+            target = next;
         }
         const targetType = typeOf(target);
         if (

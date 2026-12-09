@@ -1002,6 +1002,11 @@ describe("What a sort, a shuffle, a collect or a module makes, in the label of a
             `${pointInP("$m2")}<module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><p>$q $t</p></module><module extend="$m" t="y" name="m2"/>`,
             ["NAME-7"],
         ],
+        [
+            "an extend of an extend of a module setting a module attribute (`doenet-e0060`)",
+            `${pointInP("$m3")}<module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><p>$q $t</p></module><module name="m2" extend="$m"/><module name="m3" extend="$m2" t="y"/>`,
+            ["NAME-7"],
+        ],
     ] as [string, string, Parameters<typeof principle>][]) {
         it(
             `is no cycle: ${what} (${principles.join(", ")})`,
@@ -1030,6 +1035,16 @@ describe("What a sort, a shuffle, a collect or a module makes, in the label of a
             "an extend of a module setting none of its module attributes",
             `${pointInP("$m2")}<module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><p>$q $t</p></module><module name="m2" extend="$m"/>`,
             ["$m2", "$q", `<module name="m2" extend="$m"/>`],
+        ],
+        [
+            "an extend of an extend of a module setting none of its module attributes",
+            `${pointInP("$m3")}<module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><p>$q $t</p></module><module name="m2" extend="$m"/><module name="m3" extend="$m2"/>`,
+            [
+                "$m3",
+                "$q",
+                `<module name="m2" extend="$m"/>`,
+                `<module name="m3" extend="$m2"/>`,
+            ],
         ],
     ] as [string, string, string[]][]) {
         it(
