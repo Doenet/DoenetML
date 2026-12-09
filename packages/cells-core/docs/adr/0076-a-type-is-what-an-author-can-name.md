@@ -479,8 +479,10 @@ Each step leaves the tests passing.
    else, stay `doenet-e0065`. A `<when>` in a text answer's award
    (2026-12-08): a `$ti` there naming the answer's `<textInput>` is the
    answer's submitted text (`Settled::text_reads`), so its credit changes
-   on submit alone; the condition is a text condition (`=` or `!=`, not
-   yet an `or` of them). Open: an answer's responses as a tuple, and §6's
+   on submit alone; the condition is a text condition, as the
+   principles' D68 decision 3 has a `<when>` compare a text (`=` or
+   `!=`, not yet an `and` or `or` of them, nor a `<textInput>` beside a
+   `<mathInput>` in one answer, values-and-attributes.md's example). Open: an answer's responses as a tuple, and §6's
    literal index into one, since no `submittedResponses` exists yet.
 7. The seal's assertion (§9), and D75's errors from refinements.
    **Done** (2026-11-25). The seal's type pass asserts in debug builds
