@@ -69,4 +69,16 @@ spec! {
         }
         diagnostics["cells-invalid-attribute-value", "cells-invalid-attribute-value"]
     }
+
+    // Settings typed as choices (ADR 0089): a reference to text is read
+    // as a literal is.
+    case "its alignment may follow a text" {
+        doenet r#"<textInput name="t" prefill="left"><label>t</label></textInput>
+                  <image name="i" horizontalAlign="$t" decorative />"#;
+        expect { "i.horizontalAlign" = "left" }
+        request { "t.value" = "right" }
+        expect { "i.horizontalAlign" = "right" }
+        request { "t.value" = "up" }
+        expect { "i.horizontalAlign" = "center" }
+    }
 }

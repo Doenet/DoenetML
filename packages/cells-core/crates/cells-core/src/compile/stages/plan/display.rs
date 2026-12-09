@@ -402,8 +402,7 @@ fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
     })
 }
 
-/// An attribute's value outside the ones it takes.
-const INVALID_VALUE: &str = "cells-invalid-attribute-value";
+use crate::compile::ir::record::INVALID_VALUE;
 
 /// The value a choice entry gives (`true=medium` gives `medium`).
 fn choice_value(entry: &'static str) -> &'static str {

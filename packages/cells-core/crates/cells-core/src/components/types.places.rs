@@ -163,7 +163,7 @@ impl AttrKind {
         match self {
             K::Bool { .. } | K::LiteralFlag | K::On => Want::Literal(C::Boolean),
             K::Number { .. } | K::Literal { .. } => Want::Literal(C::Number),
-            K::Text => Want::Literal(C::Text),
+            K::Text | K::Choice(_) | K::Length => Want::Literal(C::Text),
             K::Written => Want::Nothing,
             K::Component | K::Link | K::After(_) => Want::Component(&[]),
             K::Flag { .. } => Want::Value(PropType::Is(C::Boolean)),

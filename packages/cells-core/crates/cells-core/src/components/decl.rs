@@ -236,7 +236,8 @@ pub enum AttrKind {
         /// The value when the attribute is absent.
         default: bool,
     },
-    /// A literal number, `default` when absent or not a number.
+    /// A literal number, `default` when absent; text that is no number is
+    /// `default` too, with a warning (`cells-invalid-attribute-value`).
     Number {
         /// The value when the attribute is absent or not a number.
         default: f64,
@@ -262,6 +263,15 @@ pub enum AttrKind {
     Content,
     /// Literal text, none when it holds a reference.
     Text,
+    /// Literal text among `choices`, trimmed and lower-cased; text that
+    /// is none of them is the first, with a warning
+    /// (`cells-invalid-attribute-value`). None when absent.
+    Choice(&'static [&'static str]),
+    /// A literal length as the current core's `<componentSize>` reads it:
+    /// a number and a unit, `100`, `100px`, `1in`, `50%` ([`Length`]).
+    /// Text that is no length is none, with a warning
+    /// (`cells-invalid-attribute-value`).
+    Length,
     /// Math text, kept as the nodes it is written in for the planner to
     /// parse as it needs (a line's equation).
     Math,
@@ -279,6 +289,44 @@ pub enum AttrKind {
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
     After(Event),
+}
+
+/// A length written as the current core's `<componentSize>` reads it
+/// ([`AttrKind::Length`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Length {
+    /// Its size: in pixels when `absolute`, else a percentage.
+    pub size: f64,
+    /// Whether it is in pixels (`100`, `100px`, `1in`, `12pt`) rather
+    /// than relative (`50%`, an `em` a hundred percent).
+    pub absolute: bool,
+}
+
+impl Length {
+    /// The length `text` is, else none: a number, then a unit among `px`,
+    /// `%`, `em`, `in`, `pt`, `mm` and `cm` (an unknown one as pixels, as
+    /// the current core).
+    pub fn parse(text: &str) -> Option<Length> {
+        let t = text.trim();
+        let end = t
+            .char_indices()
+            .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && c == '-')))
+            .map_or(t.len(), |(i, _)| i);
+        let size: f64 = t[..end].parse().ok().filter(|v: &f64| v.is_finite())?;
+        let unit = t[end..].trim();
+        let factor = match unit {
+            "em" => 100.0,
+            "in" | "inch" | "inches" => 96.0,
+            "pt" => 1.333_333_333_333,
+            "mm" => 3.779_529_6,
+            "cm" => 37.795_296,
+            _ => 1.0,
+        };
+        Some(Length {
+            size: factor * size,
+            absolute: !(unit == "%" || unit == "em"),
+        })
+    }
 }
 
 /// One attribute a type's planner reads.

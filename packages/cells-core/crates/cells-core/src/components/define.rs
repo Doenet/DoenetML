@@ -1914,6 +1914,8 @@ macro_rules! component {
     (@kind LiteralFlag) => { $crate::components::AttrKind::LiteralFlag };
     (@kind Content) => { $crate::components::AttrKind::Content };
     (@kind Text) => { $crate::components::AttrKind::Text };
+    (@kind Choice($c:expr)) => { $crate::components::AttrKind::Choice($c) };
+    (@kind Length) => { $crate::components::AttrKind::Length };
     (@kind Math) => { $crate::components::AttrKind::Math };
     (@kind Ref) => { $crate::components::AttrKind::Ref };
     (@kind Component) => { $crate::components::AttrKind::Component };
@@ -1941,6 +1943,8 @@ macro_rules! component {
     (@field LiteralFlag) => { Option<Option<bool>> };
     (@field Content) => { Option<$crate::compile::api::ValueChildren> };
     (@field Text) => { Option<String> };
+    (@field Choice($c:expr)) => { Option<&'static str> };
+    (@field Length) => { Option<$crate::components::Length> };
     (@field Math) => { Option<Box<[$crate::dast::NodeId]>> };
     (@field Ref) => { Option<$crate::compile::ir::RefId> };
     (@field Component) => { Option<$crate::compile::ir::RefId> };
@@ -1962,6 +1966,8 @@ macro_rules! component {
     (@get LiteralFlag, $r:ident, $a:expr) => { $r.literal_flag($a) };
     (@get Content, $r:ident, $a:expr) => { $r.content($a) };
     (@get Text, $r:ident, $a:expr) => { $r.text($a) };
+    (@get Choice($c:expr), $r:ident, $a:expr) => { $r.choice($a) };
+    (@get Length, $r:ident, $a:expr) => { $r.length($a) };
     (@get Math, $r:ident, $a:expr) => { $r.math($a) };
     (@get Ref, $r:ident, $a:expr) => { $r.reference($a) };
     (@get Component, $r:ident, $a:expr) => { $r.reference($a) };
