@@ -1642,6 +1642,7 @@ export const CONTRACTS: Record<string, Contract> = {
     iff: BOOLEAN_OPERATOR,
     implies: BOOLEAN_OPERATOR,
     not: BOOLEAN_OPERATOR,
+    isBlank: BOOLEAN_OPERATOR,
     isInteger: BOOLEAN_OPERATOR,
     isNumber: BOOLEAN_OPERATOR,
     isBetween: BOOLEAN_OPERATOR,
