@@ -1667,12 +1667,15 @@ export const CONTRACTS: Record<string, Contract> = {
     angle: {
         props: (r, c, inGraph) => {
             if (inGraph) {
-                const radius = Number(r.table.attrThrough(c, "radius"));
+                // Its arc's radius and whether a right angle shows as a
+                // square, as the core holds them (ADR 0107).
+                const radius = r.num(c, "radius");
                 return {
                     numericalFirstPoint: [r.num(c, "x1"), r.num(c, "y1")],
                     numericalVertex: [r.num(c, "x2"), r.num(c, "y2")],
                     radians: r.num(c, "radians"),
                     radius: Number.isFinite(radius) && radius > 0 ? radius : 1,
+                    emphasizeRightAngle: r.bool(c, "emphasizeRightAngle"),
                 };
             }
             const decimals = r.table.attrThrough(c, "displayDecimals");
