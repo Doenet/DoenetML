@@ -342,7 +342,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
         { tags: [...principle("VAL-5"), "changed:D88", "changed:D75"] },
         async () => {
             // One that names nothing whatever the document does is the
-            // error, in place of the operator (D75).
+            // error (D75), shown after the operator, which is made with a
+            // blank, as before (DIAG-5).
             const { text, warnings } = await shownAndReported(`
     <mathList name="l">1</mathList><booleanList name="bl">true</booleanList>
     <p name="p">[<sum>$l[5] 3</sum>][<sum><math extend="$l[5]"/> 3</sum>][<count>$l[5] 3</count>][<and>$bl[5] true</and>][<or>$bl[5] true</or>]</p>
@@ -353,7 +354,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
     <number name="n">2</number>
     <p name="p">[<sum>$nothing 3</sum>][<sum>$n.nonexistent 3</sum>][<and>$nothing true</and>]</p>
     `);
-            expect(atLoad.text).eq("[][][]");
+            expect(atLoad.text).eq("[＿ + 3][＿ + 3][false]");
             expect(atLoad.warnings).eqls([]);
             expect(atLoad.errors.map((e) => e.code).sort()).eqls([
                 "doenet-e0104",

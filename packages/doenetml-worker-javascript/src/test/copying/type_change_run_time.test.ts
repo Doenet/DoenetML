@@ -783,8 +783,8 @@ describe("A reference written as a tag of a composite is decided when the docume
     );
 
     it(
-        "a property none of the components a composite holds has is missing, with a warning, for a scalar or a list tag; one its tag doesn't have is the error (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "a property none of the components a composite holds has is missing, with a warning, for a scalar or a list tag; one its tag doesn't have is the error (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
         async () => {
             const d = await setup(`
 <group name="g"><text>a</text></group>
@@ -800,10 +800,12 @@ describe("A reference written as a tag of a composite is decided when the docume
             expect(await d.replacedBy("p1")).eqls(["text"]);
             // What a composite holds may change, so `$g.nothing` stays a warning;
             // a `<number>` has no `nothing` whatever the document does, so
-            // `$n.nothing` is the error in its place (D75)
+            // `$n.nothing` is the error (D75): the list, which can't show it,
+            // is made with a blank, as before, and the error is shown after
+            // it (DIAG-5)
             expect(await d.texts(["p1", "p2", "m3", "p4"])).eqls({
                 p1: "＿",
-                p2: "",
+                p2: "＿",
                 m3: "1",
                 p4: "＿",
             });

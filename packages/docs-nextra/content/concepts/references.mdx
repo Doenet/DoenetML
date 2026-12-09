@@ -505,17 +505,25 @@ components, index what a `<repeat>`, a selector or a `<collect>` makes, such as
 ```
 
 A reference that can never name anything, whatever the document does, is an
-error too, bare or on a tag, shown in its place: a name no component has
-(`$nothing`, usually a typo), a name more than one component has, a property
-the tag of its component doesn't have (`$m.bogus` of a `<math>{:dn}`), and an
-index written as `0` (`$l[0]`). `<math extend="$nothing"/>{:dn}` and
-`<p extend="$nothing">note</p>{:dn}` are the error, and their children aren't
-used; so is a tag holding the reference, such as `<math>$nothing + 1</math>{:dn}`.
-In an attribute, the error is at the reference and the tag is still made, with a
-blank in the reference's place: `<point styleNumber="$nothing">(1,2)</point>{:dn}`
-is the point (1,2), and `<case condition="$nothing">{:dn}` is never true.
-The error is decided when the document loads, also for a reference in a case
-that isn't shown.
+error too, bare or on a tag: a name no component has (`$nothing`, usually a
+typo), a name more than one component has, a property the tag of its component
+doesn't have (`$m.bogus` of a `<math>{:dn}`), and an index written as `0`
+(`$l[0]`). Where it is written among what a `<p>{:dn}`, a section or the
+document shows, the error is shown in its place: `$nothing`,
+`<math extend="$nothing"/>{:dn}` and `<p extend="$nothing">note</p>{:dn}` there
+are the error, and the children of a tag made with `extend` aren't used. A tag
+that can't show an error among what it holds, such as a `<math>{:dn}`, a list,
+a `<line>{:dn}` or an `<answer>{:dn}`, is still made, with a blank in the
+reference's place, and the error is shown right after it, in the nearest tag
+that can show it: `<math>$nothing + 1</math>{:dn}` is `＿ + 1`, followed by the
+error, and an `<answer>{:dn}` with such a reference in one `<award>{:dn}` keeps
+its input and its other awards. In a `<graph>{:dn}`, the error is shown below
+the graph. A reference in an attribute is the same: the tag is made, with a
+blank in the reference's place, and the error is shown after it:
+`<point styleNumber="$nothing">(1,2)</point>{:dn}` is the point (1,2), and
+`<case condition="$nothing">{:dn}` is never true. The error is decided when the
+document loads, also for a reference in a case that isn't shown, where it is
+shown once the case is.
 
 A tag whose reference names nothing only for now (an index past the end of a
 list that can grow, an index from an input, a case not shown) is not an error:
@@ -907,7 +915,9 @@ point in two dimensions, shows `＿` with no diagnostic, in a `<p>{:dn}` or a
 missing while the property has no value, and holds the value once it has one.
 
 Written as a tag, such as `<number extend="$total"/>{:dn}`, the same reference
-gives the same error, in place of the tag.
+gives the same error, in place of the tag in a paragraph; in a tag that can't
+show an error, such as a `<math>{:dn}`, the tag is a blank and the error is
+shown after the `<math>{:dn}`.
 
 Where what a property follows is decided only as the document runs, such as a
 property after a `<group>{:dn}` or an iteration of a `<repeat>{:dn}`, one that

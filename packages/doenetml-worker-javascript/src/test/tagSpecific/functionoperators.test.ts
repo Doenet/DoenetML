@@ -4034,11 +4034,14 @@ describe("Function Operator tag tests @group1", async () => {
 
     it(
         "handle no child (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        {
+            tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"],
+        },
         async () => {
-            // `$nothing` names nothing, decided by the DoenetML: the error, in
-            // its place, so the derivative holding it is the error too (D75),
-            // and an evaluation of it is a blank (DIAG-5).
+            // `$nothing` names nothing, decided by the DoenetML: the error
+            // (D75). The derivative, which can't show it, is made with a
+            // blank, as before, and the error is shown after it in the
+            // paragraph (DIAG-5).
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
       <p name="p1"><derivative name="d1" symbolic></derivative></p>
@@ -4061,7 +4064,7 @@ describe("Function Operator tag tests @group1", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("p2")].stateValues
                     .text,
-            ).eq("");
+            ).eq("\uff3f");
             expect(
                 stateVariables[await resolvePathToNodeIdx("p3")].stateValues
                     .text,
@@ -4069,13 +4072,24 @@ describe("Function Operator tag tests @group1", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("p4")].stateValues
                     .text,
-            ).eq("\uff3f");
+            ).eq("NaN");
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p2")
+                ].activeChildren.map(
+                    (c: any) => stateVariables[c.componentIdx].componentType,
+                ),
+            ).eqls(["derivative", "_error"]);
 
             let d1 =
                 stateVariables[await resolvePathToNodeIdx("d1")].stateValues
                     .numericalfs[0];
+            let d2 =
+                stateVariables[await resolvePathToNodeIdx("d2")].stateValues
+                    .numericalfs[0];
 
             expect(d1(0)).eqls(NaN);
+            expect(d2(0)).eqls(NaN);
             expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
                 "doenet-e0104",
             ]);

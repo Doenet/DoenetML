@@ -98,6 +98,7 @@ import {
 } from "@doenet/parser/attribute-name-case";
 import { DiagnosticRecord } from "@doenet/utils";
 import { responseRecordAtLoad, type ResolvePath } from "./responseRecordAtLoad";
+import { showReferenceErrorsAtLoad } from "./referenceErrorsShown";
 import {
     doenetMLDollarsForReference,
     doenetMLReferenceAsWritten,
@@ -326,28 +327,6 @@ function unresolvedReferenceWarning(
 }
 
 /**
- * The `_error` shown in place of a reference that is an error at load
- * (`unresolvedReferenceError`), under the index `componentIdx`. It has the
- * diagnostic's position, so the error its component raises when made
- * (`ComponentBuilder`) is the one reported now, kept once.
- */
-function errorInPlaceOfReference(
-    componentIdx: number,
-    diagnostic: DiagnosticRecord,
-): UnflattenedComponent {
-    return {
-        type: "unflattened",
-        componentType: "_error",
-        componentIdx,
-        attributes: {},
-        position: diagnostic.position,
-        sourceDoc: diagnostic.sourceDoc,
-        state: errorComponentState(diagnostic.message, diagnostic),
-        children: [],
-    };
-}
-
-/**
  * Transform the normalized dast into the serialized components used
  * to initialize the Javascript Doenet core
  *
@@ -394,22 +373,24 @@ export async function normalizedDastToSerializedComponents(
      * Convert Errors to a `componentType` of "_error".
      */
     /**
-     * The errors made for a reference in an `extend` or `copy` attribute
-     * that names nothing, or more than one thing (`unresolvedReferenceError`):
-     * the tag is then the error, in its place, whatever it adds (D75), as the
-     * same reference written bare is. Its children and attributes are not
-     * judged.
+     * The placeholders made for a reference in an `extend` or `copy`
+     * attribute that names nothing, or more than one thing: the tag is then
+     * missing (D37), whatever it adds. The placeholder is replaced by the
+     * missing tag (`missingTag`). With the error for the reference, when it
+     * is one (D75, `unresolvedReferenceError`), which is shown beside the
+     * missing tag (`showReferenceErrorsAtLoad`); with nothing, when it may
+     * still name something (`mayNameSomething`), which keeps its warning.
      */
-    const errorInPlaceOfTag = new Set<UnflattenedComponent>();
+    const missingInPlaceOfTag = new Map<
+        UnflattenedComponent,
+        DiagnosticRecord | undefined
+    >();
 
     /**
-     * The placeholders made for a reference in an `extend` or `copy`
-     * attribute that may still name something (`mayNameSomething`): the tag
-     * is then missing (D37), whatever it adds, with the warning the same
-     * reference written bare gives. The placeholder is replaced by the
-     * missing tag (`missingTag`).
+     * The error for each reference that is an error at load (D75), by the
+     * index of the blank in its place, for `showReferenceErrorsAtLoad`.
      */
-    const missingInPlaceOfTag = new Set<UnflattenedComponent>();
+    const referenceErrors = new Map<number, DiagnosticRecord>();
 
     /**
      * The names written in the document, read once when a name given to none
@@ -675,7 +656,7 @@ export async function normalizedDastToSerializedComponents(
                         attribute.name,
                         {
                             name: attribute.name,
-                            children: unflattenAttributeChildren(
+                            children: unflattenDastNodes(
                                 attribute.children,
                                 diagnostics,
                             ),
@@ -758,36 +739,6 @@ export async function normalizedDastToSerializedComponents(
             : componentType;
     }
 
-    /**
-     * How many attributes the nodes being unflattened are inside. A
-     * reference in an attribute that is an error at load is a blank in its
-     * place (`unresolvedReferenceError`), not an `_error`.
-     */
-    let attributeDepth = 0;
-
-    /**
-     * The children of an attribute, unflattened. A reference in them that is
-     * an error at load (D75) is reported as one, at the reference, and is a
-     * blank in its place, so the tag is made (DIAG-4, DIAG-5), as it is with
-     * an attribute it doesn't have (D76 decision 5): an attribute can't show
-     * an error, and an `_error` there would make the whole tag the error.
-     * `<point styleNumber="$typo">(1,2)</point>` is the point (1,2), with
-     * `doenet-e0104` at `$typo`; `credit="$typo"` gives no credit and
-     * `condition="$typo"` is false, as a blank there is, rather than read as
-     * if not written.
-     */
-    function unflattenAttributeChildren(
-        indicesOrStrings: UntaggedContent[],
-        diagnostics: DiagnosticRecord[],
-    ): (UnflattenedComponent | string)[] {
-        attributeDepth++;
-        try {
-            return unflattenDastNodes(indicesOrStrings, diagnostics);
-        } finally {
-            attributeDepth--;
-        }
-    }
-
     function unflattenDastNodes(
         indicesOrStrings: UntaggedContent[],
         diagnostics: DiagnosticRecord[],
@@ -812,7 +763,7 @@ export async function normalizedDastToSerializedComponents(
                     const inPlaceOfTag = children.find(
                         (child): child is UnflattenedComponent =>
                             typeof child === "object" &&
-                            errorInPlaceOfTag.has(child),
+                            missingInPlaceOfTag.has(child),
                     );
                     if (
                         inPlaceOfTag &&
@@ -834,30 +785,20 @@ export async function normalizedDastToSerializedComponents(
                         });
                         continue;
                     }
-                    if (
-                        children.some(
-                            (child) =>
-                                typeof child === "object" &&
-                                missingInPlaceOfTag.has(child),
-                        )
-                    ) {
+                    if (inPlaceOfTag) {
                         // The tag, with what its `extend` or `copy` names
                         // unresolved, is missing (D37), under its own index
-                        // and name, so a reference to it reads as missing.
+                        // and name, so a reference to it reads as missing,
+                        // and the error, if it is one, is shown beside it
+                        // (D75, `showReferenceErrorsAtLoad`).
+                        const diagnostic =
+                            missingInPlaceOfTag.get(inPlaceOfTag);
+                        if (diagnostic) {
+                            referenceErrors.set(idxOrString, diagnostic);
+                        }
                         unflattenedNodes.push(
                             missingTag(node, idxOrString, diagnostics),
                         );
-                        continue;
-                    }
-                    if (inPlaceOfTag) {
-                        // The tag, whose `extend` or `copy` can never name
-                        // one thing, is the error, under its own index and
-                        // name, so a reference to it is missing and reports
-                        // nothing more (D75, DIAG-5).
-                        unflattenedNodes.push({
-                            ...inPlaceOfTag,
-                            componentIdx: idxOrString,
-                        });
                         continue;
                     }
                     unflattenedNodes.push({
@@ -876,7 +817,7 @@ export async function normalizedDastToSerializedComponents(
                                     attribute.name,
                                     {
                                         name: attribute.name,
-                                        children: unflattenAttributeChildren(
+                                        children: unflattenDastNodes(
                                             attribute.children,
                                             diagnostics,
                                         ),
@@ -953,9 +894,9 @@ export async function normalizedDastToSerializedComponents(
                             });
                         } else {
                             // A reference the resolver could not resolve:
-                            // the error, in its place (D75,
-                            // `unresolvedReferenceError`), unless it may
-                            // still name something (`mayNameSomething`).
+                            // an error (D75, `unresolvedReferenceError`),
+                            // unless it may still name something
+                            // (`mayNameSomething`), which keeps its warning.
                             const mayName = mayNameSomething(
                                 node,
                                 documentNames,
@@ -993,39 +934,34 @@ export async function normalizedDastToSerializedComponents(
                                 );
                             }
 
-                            unflattenedNodes.push(
-                                mayName || attributeDepth > 0
-                                    ? {
-                                          // a blank, as `<T
-                                          // extend="$l[5]"/>` is (D37,
-                                          // `Copy.js`), also for an error
-                                          // in an attribute
-                                          // (`unflattenAttributeChildren`)
-                                          type: "unflattened",
-                                          componentType: "_copy",
-                                          componentIdx: idxOrString,
-                                          attributes: {},
-                                          position: node.position,
-                                          sourceDoc: node.sourceDoc,
-                                          doenetAttributes: {
-                                              noReferent: true,
-                                          },
-                                          extending: {
-                                              Ref: {
-                                                  nodeIdx: -1,
-                                                  unresolvedPath: null,
-                                                  originalPath: [],
-                                                  nodesInResolvedPath: [],
-                                              },
-                                          },
-                                          state: {},
-                                          children: [],
-                                      }
-                                    : errorInPlaceOfReference(
-                                          idxOrString,
-                                          diagnostic,
-                                      ),
-                            );
+                            // A blank, as `<T extend="$l[5]"/>` is (D37,
+                            // `Copy.js`), so what holds it is made. When the
+                            // reference is an error, it is shown where what
+                            // holds the blank can show one
+                            // (`showReferenceErrorsAtLoad`): in its place in
+                            // a `<p>`, after the `<math>` holding it.
+                            if (!mayName) {
+                                referenceErrors.set(idxOrString, diagnostic);
+                            }
+                            unflattenedNodes.push({
+                                type: "unflattened",
+                                componentType: "_copy",
+                                componentIdx: idxOrString,
+                                attributes: {},
+                                position: node.position,
+                                sourceDoc: node.sourceDoc,
+                                doenetAttributes: { noReferent: true },
+                                extending: {
+                                    Ref: {
+                                        nodeIdx: -1,
+                                        unresolvedPath: null,
+                                        originalPath: [],
+                                        nodesInResolvedPath: [],
+                                    },
+                                },
+                                state: {},
+                                children: [],
+                            });
                         }
                     } else if (
                         node.code === "doenet-w0104" ||
@@ -1034,41 +970,38 @@ export async function normalizedDastToSerializedComponents(
                         // A reference in the `extend` or `copy` attribute
                         // of a tag that names nothing, or more than one
                         // thing (`ref_expand.rs`, which marks it as an
-                        // error, as the attribute failed): the error, in
-                        // place of the tag, as for the reference written
-                        // bare (D75).
-                        if (mayNameSomething(node, documentNames)) {
-                            diagnostics.push(
-                                unresolvedReferenceWarning(
-                                    node,
-                                    normalized_root.sources,
-                                ),
-                            );
-                            const placeholder: UnflattenedComponent = {
-                                type: "unflattened",
-                                componentType: "_missing",
-                                componentIdx: idxOrString,
-                                attributes: {},
-                                position: node.position,
-                                sourceDoc: node.sourceDoc,
-                                state: {},
-                                children: [],
-                            };
-                            missingInPlaceOfTag.add(placeholder);
-                            unflattenedNodes.push(placeholder);
-                            continue;
-                        }
-                        const diagnostic = unresolvedReferenceError(
-                            node,
-                            normalized_root.sources,
-                            documentNames,
-                        );
+                        // error, as the attribute failed): the tag is
+                        // missing (`missingTag`), with the error the same
+                        // reference written bare gives (D75), or its
+                        // warning, if it may still name something
+                        // (`mayNameSomething`).
+                        const diagnostic = mayNameSomething(node, documentNames)
+                            ? unresolvedReferenceWarning(
+                                  node,
+                                  normalized_root.sources,
+                              )
+                            : unresolvedReferenceError(
+                                  node,
+                                  normalized_root.sources,
+                                  documentNames,
+                              );
                         diagnostics.push(diagnostic);
-                        const placeholder = errorInPlaceOfReference(
-                            idxOrString,
-                            diagnostic,
+                        const placeholder: UnflattenedComponent = {
+                            type: "unflattened",
+                            componentType: "_missing",
+                            componentIdx: idxOrString,
+                            attributes: {},
+                            position: node.position,
+                            sourceDoc: node.sourceDoc,
+                            state: {},
+                            children: [],
+                        };
+                        missingInPlaceOfTag.set(
+                            placeholder,
+                            diagnostic.type === "error"
+                                ? diagnostic
+                                : undefined,
                         );
-                        errorInPlaceOfTag.add(placeholder);
                         unflattenedNodes.push(placeholder);
                     } else {
                         unflattenedNodes.push({
@@ -1667,8 +1600,22 @@ export async function normalizedDastToSerializedComponents(
             serializedComponents: sugarResult.components,
             componentInfoObjects,
             sources: normalized_root.sources,
+            referenceErrors,
         }),
     );
+
+    // Each reference that is an error at load (D75) is a blank in its
+    // place, so what holds it is made, as before; its error is shown in
+    // the nearest tag that can show one, after the tag holding it (DIAG-5).
+    // Once every reference in error is found, the property ones just above,
+    // and after every check that reads what a tag holds, which reads the
+    // blank, as before.
+    nComponents = showReferenceErrorsAtLoad({
+        serializedComponents: sugarResult.components,
+        componentInfoObjects,
+        referenceErrors,
+        nComponents,
+    }).nComponents;
 
     // An `<updateValue>` whose target is a container of several things,
     // which has no one value (COLL-3), is a warning at load (DIAG-1), not

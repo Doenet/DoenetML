@@ -1289,16 +1289,23 @@ describe("Extend and references tests @group2", async () => {
     });
 
     it(
-        "copy of invalid source is the error in its place, in a paragraph, a math and a boolean (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"] },
+        "copy of invalid source is the error, shown in the paragraph; a math and a boolean holding it are made with a blank (VAL-5, D88, DIAG-1, DIAG-5)",
+        {
+            tags: [
+                ...principle("VAL-5", "DIAG-1", "DIAG-5"),
+                "changed:D88",
+                "changed:D75",
+                "internal",
+            ],
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <p name="p1">We can't see $invalid in paragraph <text>or $invisible in text</text>.</p>
 
-<p>In math, we can: <math name="m1">$bad + $nothing</math></p>
+<p name="p2">In math, we can: <math name="m1">$bad + $nothing</math></p>
 
-<p>And in boolean as well: <boolean name="b1">not ($missing = x)</boolean></p>.
+<p name="p3">And in boolean as well: <boolean name="b1">not ($missing = x)</boolean></p>.
 
 `,
             });
@@ -1308,19 +1315,34 @@ describe("Extend and references tests @group2", async () => {
                 true,
             );
             // Each reference names nothing whatever the document does: the
-            // error at load, in its place, and so is the math or boolean
-            // holding it (D75); the paragraph shows the rest.
+            // error at load (D75). The paragraph shows it in its place; a
+            // text, a math or a boolean, which can't show an error, is made
+            // with a blank there, as before, and the error is shown after it
+            // in the paragraph (DIAG-5).
             expect(
                 stateVariables[await resolvePathToNodeIdx("p1")].stateValues
                     .text,
-            ).eq("We can't see  in paragraph .");
-            for (const name of ["m1", "b1"]) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .componentType,
-                    name,
-                ).eq("_error");
-            }
+            ).eq("We can't see  in paragraph or ＿ in text.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value.tree,
+            ).eqls(["+", "＿", "＿"]);
+            // a comparison with a blank is false, so its `not` is true, and a
+            // boolean is never blank (D88)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b1")].stateValues
+                    .value,
+            ).eq(true);
+            const childTypes = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].activeChildren
+                    .filter((child: any) => typeof child === "object")
+                    .map(
+                        (child: any) =>
+                            stateVariables[child.componentIdx].componentType,
+                    );
+            expect(await childTypes("p1")).eqls(["_error", "text", "_error"]);
+            expect(await childTypes("p2")).eqls(["math", "_error", "_error"]);
+            expect(await childTypes("p3")).eqls(["boolean", "_error"]);
             expect(
                 getDiagnosticsByType(core).errors.map((e) => e.args.reference),
             ).eqls(["$invalid", "$invisible", "$bad", "$nothing", "$missing"]);

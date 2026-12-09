@@ -66,13 +66,17 @@ describe("A function reference that names nothing @group4", async () => {
                 },
                 {
                     doenetML: `<p name="p"><math>$$f(2)+1</math></p>`,
-                    text: "",
+                    // the math is made with a blank, the error shown after
+                    // it in the paragraph (DIAG-5)
+                    text: "＿ + 1",
                     code: "doenet-e0104",
                     reference: "$$f(2)",
                 },
                 {
                     doenetML: `<p name="p"><math>$f+1</math></p>`,
-                    text: "",
+                    // the math is made with a blank, the error shown after
+                    // it in the paragraph (DIAG-5)
+                    text: "＿ + 1",
                     code: "doenet-e0104",
                     reference: "$f",
                 },
@@ -92,7 +96,9 @@ describe("A function reference that names nothing @group4", async () => {
                 },
                 {
                     doenetML: `<p name="p"><math>$$(f)(2)+1</math></p>`,
-                    text: "",
+                    // the math is made with a blank, the error shown after
+                    // it in the paragraph (DIAG-5)
+                    text: "＿ + 1",
                     code: "doenet-e0104",
                     reference: "$$f(2)",
                     marked: "$$(f)(2)",
@@ -277,7 +283,9 @@ describe("A function reference that names nothing @group4", async () => {
                 },
                 {
                     doenetML: `<p name="p"><math>$$f($a)+1</math></p>`,
-                    text: "",
+                    // the math is made with a blank, the error shown after
+                    // it in the paragraph (DIAG-5)
+                    text: "＿ + 1",
                     references: ["$$f($a)", "$a"],
                 },
                 {

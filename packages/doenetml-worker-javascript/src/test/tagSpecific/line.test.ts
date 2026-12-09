@@ -1682,11 +1682,13 @@ describe("Line tag tests @group3", async () => {
 
     it(
         "lines with bad equations (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        {
+            tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"],
+        },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
-  <graph><shortDescription>A graph with warnings</shortDescription>
+  <graph name="g"><shortDescription>A graph with warnings</shortDescription>
     <line name="l1">/2</line>
     <line name="l2">$invalid1</line>
     <line name="l3" equation="" />
@@ -1720,11 +1722,53 @@ describe("Line tag tests @group3", async () => {
                     .coeffVar2.tree,
             ).eq("\uff3f");
 
-            // `$invalid` names nothing, decided by the DoenetML: the line is the
-            // error, in its place (D75, DIAG-1)
+            // `$invalid1` names nothing, decided by the DoenetML: the error at
+            // the reference (D75, DIAG-1). The line, which can't show it, is
+            // made with a blank, as before, and the graph shows the error
+            // below its board (DIAG-5).
             expect(
-                stateVariables[await resolvePathToNodeIdx("l2")].componentType,
-            ).eq("_error");
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .equation.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .coeff0.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .coeffVar1.tree,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .coeffVar2.tree,
+            ).eq("\uff3f");
+            const graphIdx = await resolvePathToNodeIdx("g");
+            // the line in error is left out of the board and shown below it,
+            // after the line holding it; so is the one in `l5`'s attribute
+            expect(
+                stateVariables[graphIdx].stateValues.childErrorsLeftOut.map(
+                    (e: any) => e.args.reference,
+                ),
+            ).eqls(["$invalid1", "$invalid2"]);
+            expect(
+                stateVariables[graphIdx].activeChildren
+                    .filter((c: any) => typeof c === "object")
+                    .map(
+                        (c: any) =>
+                            stateVariables[c.componentIdx].componentType,
+                    )
+                    .filter((t: string) => t !== "shortDescription"),
+            ).eqls([
+                "line",
+                "line",
+                "_error",
+                "line",
+                "line",
+                "line",
+                "_error",
+                "line",
+                "line",
+            ]);
 
             expect(
                 stateVariables[await resolvePathToNodeIdx("l3")].stateValues
