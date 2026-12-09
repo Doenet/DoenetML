@@ -951,3 +951,98 @@ describe("A copy of a container made by a collect or an index, in the label of a
         );
     }
 });
+
+describe("What a sort, a shuffle, a collect or a module makes, in the label of a point (review 6) @group2", async () => {
+    const pointInP = (inLabel: string) =>
+        `<p name="q">Q<point name="a">(1,2)<label>${inLabel}</label></point></p>`;
+    const graph = (inLabel: string) =>
+        `<graph><point name="a">(1,2)<label>${inLabel}</label></point></graph>`;
+    const sortOfExtend = `<sort name="s" sortByProp="x"><point extend="$a"/><point>(0,0)</point></sort>`;
+
+    // Each loaded with a false `doenet-e0005` before (review 6), and runs
+    // clean with the load check off; `main` loads it clean.
+    for (const [what, doenetML, principles] of [
+        [
+            "a sort of points holding an extend of the point, which the label reads as values",
+            `${graph("$s")}${sortOfExtend}`,
+            ["NAME-7", "VAL-3"],
+        ],
+        [
+            "an extend of that sort",
+            `${graph("$s2")}${sortOfExtend}<sort name="s2" extend="$s"/>`,
+            ["NAME-7", "VAL-3"],
+        ],
+        [
+            "a sort holding an index into a repeat holding an extend of the point",
+            `${graph("$s")}<repeat name="r" for="1"><point extend="$a"/></repeat><sort name="s" sortByProp="x">$r[1]<point>(0,0)</point></sort>`,
+            ["NAME-7", "VAL-3"],
+        ],
+        [
+            "a collect of points, not a list, holding an extend of the point",
+            `${graph("$c")}<graph name="h"><point extend="$a"/></graph><collect name="c" from="$h" componentType="point" styleNumber="2"/>`,
+            ["NAME-7", "VAL-3"],
+        ],
+        [
+            "a list of texts sorted, holding $q",
+            `${pointInP("$s")}<sort name="s"><text>$q</text><text>b</text></sort>`,
+            ["NAME-7", "VAL-3"],
+        ],
+        [
+            "a sort in error (`doenet-e0080`) holding $q",
+            `${pointInP("$s")}<sort name="s"><p>$q</p><p>b</p></sort>`,
+            ["NAME-7", "COLL-4"],
+        ],
+        [
+            "a collect from a sort in error holding $q",
+            `${pointInP("$c")}<sort name="w"><p>$q</p><p>b</p></sort><collect name="c" from="$w" componentType="p"/>`,
+            ["NAME-7", "COLL-4"],
+        ],
+        [
+            "an extend of a module setting a module attribute (`doenet-e0060`)",
+            `${pointInP("$m2")}<module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><p>$q $t</p></module><module extend="$m" t="y" name="m2"/>`,
+            ["NAME-7"],
+        ],
+    ] as [string, string, Parameters<typeof principle>][]) {
+        it(
+            `is no cycle: ${what} (${principles.join(", ")})`,
+            { tags: principle(...principles) },
+            async () => {
+                const { errors, rest } = await cyclesAtLoadAndRest(
+                    doenetML,
+                    [],
+                );
+                expect(
+                    errors.filter((error) => error.startsWith("doenet-e0005")),
+                ).eqls([]);
+                expect(rest).eq("rest");
+            },
+        );
+    }
+
+    // Each runs away with the load check off, as on `main`.
+    for (const [how, doenetML, references] of [
+        [
+            "a sort, by a property, of texts holding $q",
+            `${pointInP("$s")}<sort name="s" sortByProp="text"><text>$q</text><text>b</text></sort>`,
+            ["$s", "$q"],
+        ],
+        [
+            "an extend of a module setting none of its module attributes",
+            `${pointInP("$m2")}<module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><p>$q $t</p></module><module name="m2" extend="$m"/>`,
+            ["$m2", "$q", `<module name="m2" extend="$m"/>`],
+        ],
+    ] as [string, string, string[]][]) {
+        it(
+            `is a cycle at load through ${how} (NAME-7, DIAG-7)`,
+            { tags: principle("NAME-7", "DIAG-7") },
+            async () => {
+                const { errors, rest } = await cyclesAtLoadAndRest(
+                    doenetML,
+                    references,
+                );
+                expect(errors).eqls(cyclesAt(doenetML, references));
+                expect(rest).eq("rest");
+            },
+        );
+    }
+});

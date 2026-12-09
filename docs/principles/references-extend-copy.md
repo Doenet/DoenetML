@@ -544,7 +544,10 @@ Known violations:
   in that label, which ran away or overflowed the stack, is `e0005` at load; what reads the
   value of a tag reads no label in it, so `$t` of `<text name="t">$q</text>` in the label of a
   point that `q` holds or extends is no cycle, nor is `$t` in a `<text>` in `q` (a `<text>` drops
-  a `<p>`);
+  a `<p>`); where a value is read, a reference to a `<sort>`, `<shuffle>` or `<collect>` reads
+  each point it makes as its value, and a `<sort>` of values made a list, one in error, or an
+  `extend` of a `<module>` setting a module attribute copies nothing, so none of these is a
+  cycle there;
 - **left** (#2669): `disabled` and `styleNumber` cycles report one of two (a `<p>` in a
   `<panel>` threw; `<panel>` is removed by #2681);
 - a loop where no composite can be singled out still stops the document (#2425).

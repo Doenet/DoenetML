@@ -1379,6 +1379,17 @@ export async function normalizedDastToSerializedComponents(
         componentInfoObjects,
     });
 
+    // A `<sort>` or `<shuffle>` takes items of one type, decided from what
+    // is written (COLL-4, D41 decision 4): one that does not is an error,
+    // marked on it, and reported below, wherever it is (DIAG-7). After
+    // sugar, which splits its text into the items it reads, and before the
+    // list forms, which leave one in error a composite, and the cycles, as
+    // one in error makes nothing (`referenceCycles.ts`).
+    const reorderedItemsDiagnostics = checkReorderedItemsAtLoad({
+        serializedComponents: sugarResult.components,
+        componentInfoObjects,
+    });
+
     // A reference that depends on itself, through what is written in every
     // branch, is a circular dependency, an error at load in place of the
     // reference (D14, DIAG-7). After the type check, whose own circular
@@ -1425,17 +1436,9 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // A `<sort>` or `<shuffle>` takes items of one type, decided from what
-    // is written (COLL-4, D41 decision 4): one that does not is an error,
-    // marked on it and reported now, wherever it is (DIAG-7). After sugar,
-    // which splits its text into the items it reads, and before the list
-    // forms, which leave one in error a composite.
-    diagnostics.push(
-        ...checkReorderedItemsAtLoad({
-            serializedComponents: sugarResult.components,
-            componentInfoObjects,
-        }),
-    );
+    // The errors of a `<sort>` or `<shuffle>` whose items are not of one
+    // type, marked above.
+    diagnostics.push(...reorderedItemsDiagnostics);
 
     // A boolean where a number or a math is wanted, or a number where a
     // boolean is, is a type mix: a warning at load and a blank in its place
