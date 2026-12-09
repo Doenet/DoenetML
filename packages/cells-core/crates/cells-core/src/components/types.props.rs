@@ -495,7 +495,6 @@ impl ComponentType {
                 ("valueChanged", Is(Boolean)),
                 ("selectMultiple", Is(Boolean)),
                 ("numSelectedIndices", Is(Integer)),
-                ("selectedPlaces", Is(Integer)),
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
             ],
@@ -521,6 +520,10 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
+                // A list response, live and as submitted: the places a
+                // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
+                ("responseIndices", ListOf(Integer)),
+                ("submittedIndices", ListOf(Integer)),
             ],
             Response => &[
                 ("response", ByElement),

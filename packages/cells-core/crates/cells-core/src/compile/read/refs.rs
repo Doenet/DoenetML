@@ -1849,6 +1849,33 @@ fn response_names(name: &str) -> Option<(bool, bool)> {
 }
 
 impl SourceReader<'_> {
+    /// Whether element `x` of template `t` records a list response: an
+    /// answer whose choice input selects several, by its own
+    /// `selectMultiple` or, the one its `<choice>`s are sugar for, the
+    /// answer's (ADR 0077, amended; ADR 0088).
+    fn records_list(&self, t: TemplateId, x: ElemId) -> bool {
+        let elems = &self.outlined(t).elems;
+        if elems[x.index()]
+            .component_type
+            .def()
+            .submit
+            .is_none_or(|s| s.lists.is_none())
+        {
+            return false;
+        }
+        self.elem_children(t, x).into_iter().any(|k| {
+            let row = &elems[k.index()];
+            let node = if row.node == NodeId::NONE {
+                elems[x.index()].node
+            } else {
+                row.node
+            };
+            row.component_type.plays(Role::ImplicitChoiceInput)
+                && node != NodeId::NONE
+                && self.attr_on(node, "selectMultiple")
+        })
+    }
+
     /// The response answer `e` of template `t` records, and its prop, for
     /// `$a.submittedResponses.mi` (`field`, the input's name, resolved as
     /// a reference from the answer is) or, with no field, its one response
@@ -1870,7 +1897,14 @@ impl SourceReader<'_> {
             .map_or(&[], Vec::as_slice);
         let prop_of = |x: ElemId| {
             let ty = self.outlined(t).elems[x.index()].component_type;
-            let name = if submitted { "submitted" } else { "response" };
+            // A list response, the whole list (D84 item 1, ADR 0077,
+            // amended).
+            let name = match (submitted, self.records_list(t, x)) {
+                (true, false) => "submitted",
+                (false, false) => "response",
+                (true, true) => "submittedIndices",
+                (false, true) => "responseIndices",
+            };
             ty.resolve_prop(name)
                 .map(|sel| (x, sel))
                 .ok_or_else(|| Error::Internal(format!("<{}> has no `{name}`", ty.tag())))

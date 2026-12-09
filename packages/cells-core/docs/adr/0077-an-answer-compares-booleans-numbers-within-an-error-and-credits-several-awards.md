@@ -166,26 +166,61 @@ is the text of its choice.
   and `selectedValue` are the first chosen. Without `selectMultiple`
   the lists hold the one `selectedIndex` names. `selectedValues` is a
   quiet sequence (`ListProp::quiet`): no renderer reads it, so a pruned
-  load keeps it only where a reference does. `selectMultiple` (0/1) and
-  `selectedPlaces` are props: `selectedPlaces` is the places and their
-  order as one number, each place `k` (as shown) holding its rank as
-  the digit of `(n + 1)^(k-1)`, exact in a float for at most 13
-  choices, so `selectMultiple` with more is refused
-  (`cells-unsupported`), as is `selectMultiple` with `selectedIndex`.
-- **Credit.** An answer of an input that selects several records
-  `selectedPlaces`, which the type declares a response too
-  (`response: Index(selectedIndex) or selectedPlaces`,
-  `ComponentDef::response_also`), so `Document::answer_recorded` finds
-  the input; what it submitted reads back in the order chosen. A place
-  was chosen when its digit is a rank: `floor(v / (n+1)^(k-1))` is more
-  than `n + 1` times `floor(v / (n+1)^k)` (whole numbers, exact). Each
-  place's choice is right when its credit is 1 (credit is held from 0
-  to 1, so a credit above 1 is right). With `matchPartial` (the
-  input's or the answer's) the credit is those chosen and right over
-  those chosen and right, chosen and wrong, and right and not chosen
-  (1 when that is 0 over 0); without it, 1 only when the chosen ones
-  are exactly the right ones, as the current core's `ChoiceInput`
-  grades: the order chosen does not change the credit.
+  load keeps it only where a reference does. `selectMultiple` (0/1) is
+  a prop. `selectMultiple` with `selectedIndex` is refused
+  (`cells-unsupported`), and so is `selectMultiple` with more than
+  `MAX_CHOICES` (63) choices, the bound every answer's choice input
+  has: its places are sorted and counted by vector operators.
+- **The answer records the list** (2026-12-09, the user's decision,
+  replacing an encoding of the places as one number). The current
+  core's `submittedResponses` for an input that selects several is the
+  array of its `selectedIndices`; here the answer records that list
+  itself (D84 item 1: a component with several values is one field
+  holding a list, not several responses; D84 item 9: `selectMultiple`
+  is literal and decided at load). A list response is two more named
+  sequences of the answer, one cell a choice (`n`, decided at load):
+  `responseIndices`, the input's `selectedIndices` entry by entry, and
+  `submittedIndices`, the essential copy its submit takes, each the
+  missing value past its length (an empty list until submitted). The
+  type declares them (`submit: Copies(response, submitted,
+  responseIndices, submittedIndices)`, `Submit::lists`), and
+  `submittedIndices` as a sequence an action writes (`sequence: [..]
+  written [..]`, `ListProp::written`, which `is_action_prop` reads, so
+  its cells are essential and the submit may write them). Every other
+  answer's list is empty: no cell. `response` and `submitted` are the
+  list's first entries (the input's `selectedIndex`, its response
+  prop, so `Document::answer_recorded` finds the input as for one that
+  selects one); with nothing chosen the first entry is missing, so
+  nothing was entered (D88 item 2, `Kind::Choice`).
+  - *Changed since submitted* is entry by entry: the answer's watch
+    (ADR 0097) holds each live entry's essential cells (the choices'
+    ranks), and the submitted entries are the submit's copies, so a
+    tick that changes the list, its order included, clears
+    `justSubmitted`, as any change of the current core's
+    `selectedIndices` does. Past the length both lists hold the
+    missing value, so the lists are equal exactly when every entry is.
+  - *Saved* entry by entry, each by its sequence's name and place
+    (`submittedIndices2`), as a public port is named (ADR 0032;
+    `ListShape::sequence_slot_named` finds the port again), a missing
+    entry as `null`.
+  - *Reached by name*, `$a.submittedResponse`, `$a.currentResponses.ci`
+    and the like name the whole list (the sequence), as
+    `$ci.selectedIndices` does; an index into a field (`.ci[2]`) is not
+    read yet.
+  - The adapter's `submittedResponses` reads the list
+    (`answer_submitted_list` in the wasm API) up to its first missing
+    entry.
+- **Credit.** From the submitted list, by the current core's
+  `ChoiceInput` rule: each entry's choice (its place's, through
+  `choiceOrder` when shuffled) is right when its credit is 1 (credit
+  is held from 0 to 1, so a credit above 1 is right); an entry is a
+  choice chosen when it is a place (missing past the length). With
+  `matchPartial` (the input's or the answer's) the credit is those
+  chosen and right over those chosen and right, chosen and wrong, and
+  right and not chosen (1 when that is 0 over 0); without it, 1 only
+  when the chosen ones are exactly the right ones: the order chosen
+  does not change the credit. A submit records distinct places, so
+  the entries count the choices.
 - **A bare `$ci`** reads as a text (`reads_as: Text`), its default prop
   `selectedValue`: in a text, a `<text>`, a condition (`$ci = dog`), an
   attribute (`labelPosition="$ci"`) and an answer, a reference is the

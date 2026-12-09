@@ -156,6 +156,44 @@ fn a_submitted_text_response_is_saved_as_text() {
     );
 }
 
+// A list response (ADR 0077, amended) is saved entry by entry, each by
+// its sequence's name and place (`submittedIndices2`), and comes back as
+// the list, its order kept.
+#[test]
+fn a_submitted_list_response_is_saved_entry_by_entry() {
+    let src = r#"<answer name="a"><choiceInput name="ci" selectMultiple>
+        <choice credit="1">cat</choice><choice>dog</choice><choice credit="1">monkey</choice>
+        </choiceInput></answer>"#;
+    let mut doc = load(src).unwrap();
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[3.0, 1.0]);
+    doc.submit(doc.resolve_path("a").unwrap());
+    let saved = doc.save_state();
+    let state: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    let props: Vec<&str> = state["state"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e[2].as_str())
+        .collect();
+    assert!(
+        props.contains(&"submittedIndices1") && props.contains(&"submittedIndices2"),
+        "{props:?}"
+    );
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let a = fresh.resolve_path("a").unwrap();
+    let list: Vec<f64> = fresh
+        .prop_cells(a, "submittedIndices")
+        .unwrap()
+        .iter()
+        .map(|c| fresh.cells[c.index()])
+        .collect();
+    assert_eq!(&list[..2], &[3.0, 1.0]);
+    assert!(list[2].is_nan());
+    assert_eq!(v(&fresh, "a", "credit"), 1.0);
+}
+
 // Saved state names an iteration by its path, not by the id a session gave
 // its scope, so repeats grown in another order restore to their own
 // iterations.
