@@ -203,6 +203,14 @@ export function hiddenByHide(
     c: number,
     read: ReadCell = (cell) => table.value(cell),
 ): boolean {
+    // A collect's copy is hidden as the collect's `hide` says, when it is
+    // written (the current core passes it to its copies).
+    const p = table.parent(c);
+    if (p !== null && table.componentType(p) === "collect") {
+        const cell = table.cell(p, "hide");
+        const v = cell === undefined ? NaN : read(cell);
+        if (!Number.isNaN(v)) return v !== 0;
+    }
     for (let k: number | null = c; k !== null; k = table.referent(k)) {
         const cell = table.cell(k, "hide");
         if (cell === undefined) return false;
