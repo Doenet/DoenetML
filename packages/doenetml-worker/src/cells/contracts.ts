@@ -1466,10 +1466,10 @@ export const CONTRACTS: Record<string, Contract> = {
     row: {
         props: (r, c) => {
             const { startBorder, valign } = rowLayout(r.table, c);
-            // The renderer's name for the middle.
+            // The renderer's names: `vAlign`, and `center` for the middle.
             return {
                 startBorder,
-                valign: valign === "middle" ? "center" : valign,
+                vAlign: valign === "middle" ? "center" : valign,
             };
         },
     },
@@ -1481,7 +1481,7 @@ export const CONTRACTS: Record<string, Contract> = {
                 bottomBorder,
                 endBorder,
                 colspan: colSpan,
-                halign,
+                hAlign: halign,
                 header: inHeader,
             };
         },

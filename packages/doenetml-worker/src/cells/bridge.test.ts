@@ -1854,22 +1854,22 @@ describe("the layout containers and the formatted values", () => {
             },
         ]);
         expect(props("row")).toEqual([
-            { startBorder: "minor", valign: "top" },
-            { startBorder: "none", valign: "center" },
+            { startBorder: "minor", vAlign: "top" },
+            { startBorder: "none", vAlign: "center" },
         ]);
         expect(props("cell")).toEqual([
             {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
-                halign: "end",
+                hAlign: "end",
                 header: true,
             },
             {
                 bottomBorder: "medium",
                 endBorder: "major",
                 colspan: 1,
-                halign: "center",
+                hAlign: "center",
                 header: true,
             },
             // Spanning both columns: the last one's end border.
@@ -1877,14 +1877,14 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "none",
                 endBorder: "major",
                 colspan: 2,
-                halign: "start",
+                hAlign: "start",
                 header: false,
             },
             {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
-                halign: "start",
+                hAlign: "start",
                 header: false,
             },
         ]);
