@@ -49,8 +49,6 @@ import { translateJsCoreActionName } from "./jsCoreActionNames";
 // The WASM is not inlined into this bundle: it is located and fetched at run
 // time. See the loading ladder documented in `./wasmLoading.ts`.
 import { resolveWasmInput } from "./wasmLoading";
-import type { RendererAction } from "./cells/bridge";
-import { CellsSession } from "./cells/session";
 
 /**
  * The correct type of `FlatDastRoot`. **This should be used instead of
@@ -67,10 +65,6 @@ export interface FlatDastRootWithErrors extends Omit<FlatDastRoot, "elements"> {
 export type Action = ActionsEnum & { componentIdx: number };
 
 type Flags = Record<string, unknown>;
-
-/** Which core runs the document. `"cells"` is the cells core
- * (`packages/cells-core`), reached through its bridge (`./cells`). */
-export type CoreType = "rust" | "javascript" | "cells";
 
 // Due to vite issue https://github.com/vitejs/vite/issues/17570 (related: https://github.com/vitejs/vite/issues/12611 )
 // vite assumes that globalThis.document is defined and relies on it when creating a WebWorker URL. Since it is not defined
@@ -220,13 +214,7 @@ export class CoreWorker {
      */
     _initializationDataReleased = false;
     flags_set = false;
-    core_type: CoreType = "rust";
-
-    /**
-     * The cells core (ADR 0020 in `packages/cells-core`): its document, and
-     * the bridge the renderer reaches the loaded core through.
-     */
-    _cells = new CellsSession();
+    core_type: "rust" | "javascript" = "rust";
 
     /**
      * Buffer of update batches pushed by the JS core's persistent
@@ -323,15 +311,8 @@ export class CoreWorker {
         }
     }
 
-    setCoreType(core_type: CoreType) {
+    setCoreType(core_type: "rust" | "javascript") {
         this.core_type = core_type;
-    }
-
-    /** Throw for a call the cells core does not support yet. */
-    _notForCells(call: string) {
-        if (this.core_type === "cells") {
-            throw Error(`${call} is not supported by the cells core`);
-        }
     }
 
     async setSource(args: { source: string; dast: DastRoot }) {
@@ -342,13 +323,6 @@ export class CoreWorker {
         await isProcessingPromise;
 
         try {
-            if (this.core_type === "cells") {
-                // Loaded by `returnDast`; the Rust core is not used.
-                this._cells.setSource(args.dast);
-                this.source_set = true;
-                return;
-            }
-
             if (!this.wasm_initialized) {
                 await ensureWasmInitialized();
                 this.wasm_initialized = true;
@@ -394,12 +368,6 @@ export class CoreWorker {
         await isProcessingPromise;
 
         try {
-            if (this.core_type === "cells") {
-                // The cells core takes no flags yet.
-                this.flags_set = true;
-                return;
-            }
-
             if (!this.wasm_initialized) {
                 await ensureWasmInitialized();
                 this.wasm_initialized = true;
@@ -714,19 +682,6 @@ export class CoreWorker {
 
         await isProcessingPromise;
 
-        if (this.core_type === "cells") {
-            try {
-                if (!this.source_set || !this.flags_set) {
-                    throw Error(
-                        "Cannot return dast before setting source and flags",
-                    );
-                }
-                return (await this._cells.load()) as FlatDastRootWithErrors;
-            } finally {
-                resolve();
-            }
-        }
-
         if (!this.source_set || !this.flags_set || !this.doenetCore) {
             throw Error("Cannot return dast before setting source and flags");
         }
@@ -753,7 +708,6 @@ export class CoreWorker {
      * entries in the post-expansion `returnDast` output (#1154).
      */
     async returnNormalizedDastRoot() {
-        this._notForCells("returnNormalizedDastRoot");
         if (!this.source_set || !this.doenetCore) {
             throw Error(
                 "Cannot return normalized dast root before setting source",
@@ -1109,14 +1063,6 @@ export class CoreWorker {
 
         await isProcessingPromise;
 
-        if (this.core_type === "cells") {
-            try {
-                return this._cells.resolvePath(args.path.path);
-            } finally {
-                resolve();
-            }
-        }
-
         if (!this.source_set || !this.flags_set || !this.doenetCore) {
             throw Error(
                 "Cannot resolve a path before setting source and flags",
@@ -1135,25 +1081,11 @@ export class CoreWorker {
     }
 
     async dispatchAction(action: Action): Promise<ActionResponse> {
-        // The prototype's renderers send actions the Rust core's `Action`
-        // type does not list (`updateBoolean`).
-        const current =
-            this.core_type === "cells"
-                ? this._cells.claim(action as RendererAction)
-                : null;
         const isProcessingPromise = this.isProcessingPromise;
         let { promise, resolve } = promiseWithResolver();
         this.isProcessingPromise = promise;
 
         await isProcessingPromise;
-
-        if (this.core_type === "cells") {
-            try {
-                return this._cells.dispatch(action as RendererAction, current!);
-            } finally {
-                resolve();
-            }
-        }
 
         if (!this.source_set || !this.flags_set || !this.doenetCore) {
             throw Error("Cannot handle action before setting source and flags");
@@ -1232,7 +1164,6 @@ export class CoreWorker {
 
         this.doenetCore?.free();
         this.doenetCore = undefined;
-        this._cells.free();
 
         // Since we store source and flags in doenetCore,
         // we lose source and flags when terminating it.
@@ -1264,7 +1195,6 @@ export class CoreWorker {
     }
 
     async returnAllStateVariables(consoleLogComponents = false) {
-        this._notForCells("returnAllStateVariables");
         if (this.javascriptCore) {
             return this.javascriptCore.returnAllStateVariables(
                 consoleLogComponents,
@@ -1283,21 +1213,9 @@ export class CoreWorker {
     }
 
     /**
-     * For the benchmark: where the cells core's load and its ticks since the
-     * last call spent their time in this worker (ADR 0020 in
-     * `packages/cells-core`), or null for another core.
-     */
-    cellsTimings() {
-        return this._cells.timings();
-    }
-
-    /**
      * Call submitAnswer on all answers in the document
      */
     async submitAllAnswers() {
-        if (this.core_type === "cells") {
-            return this._cells.submitAllAnswers();
-        }
         if (this.javascriptCore) {
             // Awaited, so that a rejection (such as a document stopped by a
             // circular dependency) reaches the caller rather than going
@@ -1311,7 +1229,6 @@ export class CoreWorker {
      * ignoring any timeouts
      */
     async saveImmediately() {
-        this._notForCells("saveImmediately");
         if (this.javascriptCore) {
             this.javascriptCore.saveImmediately();
         }
@@ -1326,7 +1243,6 @@ export class CoreWorker {
      * nothing to lose on teardown).
      */
     async flushState(): Promise<boolean> {
-        this._notForCells("flushState");
         if (this.javascriptCore) {
             return await this.javascriptCore.flushState();
         }

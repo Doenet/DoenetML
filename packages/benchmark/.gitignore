@@ -5,3 +5,5 @@ test-results/
 .perf-diff/
 # The trace layer's full Chrome traces, for DevTools (browser/trace.spec.ts).
 results/traces/
+# The measurement driver bundled by src/bundle-driver.mjs.
+.bench/

@@ -49,14 +49,13 @@ quickly; such a run is not one to keep.
 
 The driver, `src/run.mjs`, measures each core's adapter floor, then every
 fixture across the cores in turn, each in its own process running
-`src/measure-one.ts`, prebundled by `src/bundle-driver.mjs` into
-`packages/doenetml-worker-javascript/.bench/` (rebuilt when a source is
-newer) over that package's test utilities (`DOENET_TEST_CORE` selects the
-core; the Rust and cells adapters are `test-core-rust.ts` and
-`test-core-cells.ts` there). The cells core loads pruned, as a browser
-loads it (`CELLS_PRUNE=1`, ADR 0019): it computes only what a renderer or
-a grader reads, where the worker's tests, through the same adapter, load
-every prop. A record in `node.json`:
+`src/measure-one.ts`, prebundled by `src/bundle-driver.mjs` into `.bench/`
+(rebuilt when a source is newer). The JS and Rust cores run through the
+JavaScript worker's test utilities (`DOENET_TEST_CORE` selects the core;
+the Rust adapter is `test-core-rust.ts` there), the cells core through
+`src/cells-adapter/`. The cells core loads pruned, as a browser loads it
+(`CELLS_PRUNE=1`, ADR 0019): it computes only what a renderer or a grader
+reads, where the adapter otherwise loads every prop. A record in `node.json`:
 
 | Field                             | Meaning                                                                                                                                                                                                                                                                                                                  |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -78,15 +77,15 @@ actions its manifest drives and the values it checks. A real document is
 a DoenetML file and a manifest beside it, `fixtures/<name>.json`; the
 shapes' manifests are made by `src/generate.mjs`.
 
-| Field                     | Meaning                                                                                                                                                                                                                                                                                                                 |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                    | The fixture's name, the file's own.                                                                                                                                                                                                                                                                                     |
-| `tier`                    | `real`; a shape is `synthetic`, the adapter floor `floor`.                                                                                                                                                                                                                                                              |
-| `mechanism`, `notes`      | What the document exercises, and what a reader should know about it.                                                                                                                                                                                                                                                    |
-| `source`                  | Where the text is: `file`, relative to `fixtures/`; `path`, relative to the repository; or `generate`, a shape and size (`depth-1000`).                                                                                                                                                                                  |
+| Field                     | Meaning                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                    | The fixture's name, the file's own.                                                                                                                                                                                                                                                                                                      |
+| `tier`                    | `real`; a shape is `synthetic`, the adapter floor `floor`.                                                                                                                                                                                                                                                                               |
+| `mechanism`, `notes`      | What the document exercises, and what a reader should know about it.                                                                                                                                                                                                                                                                     |
+| `source`                  | Where the text is: `file`, relative to `fixtures/`; `path`, relative to the repository; or `generate`, a shape and size (`depth-1000`).                                                                                                                                                                                                  |
 | `steps`                   | The primary action, as steps taken in turn, each with its `target` (a name path, `p3.mi`): `movePoint` (`x`, `y`); `updateValue` (`value`, and `kind: "text"` for a text input, which the JS core takes differently from a math input); `submitAnswer`; `triggerActions`. The browser layer drags a `movePoint` target with the pointer. |
-| `in_graph`                | The first step's target is drawn in a graph and has no element of its own in the JS viewer, whose load waits for the board instead.                                                                                                                                                                                      |
-| `start`, `watch`, `check` | The shapes' own: where the dragged point starts, so a page can find it on screen without asking the core; a point the drag moves that the browser layer times too (`follow`); and the value check (`METHOD.md`).                                                                                                      |
+| `in_graph`                | The first step's target is drawn in a graph and has no element of its own in the JS viewer, whose load waits for the board instead.                                                                                                                                                                                                      |
+| `start`, `watch`, `check` | The shapes' own: where the dragged point starts, so a page can find it on screen without asking the core; a point the drag moves that the browser layer times too (`follow`); and the value check (`METHOD.md`).                                                                                                                         |
 
 ## The browser layer
 
@@ -109,13 +108,13 @@ through its viewer with `browser/cells-adapter.js`, and, as the core
 implement one `window.__bench` protocol (`load`, `locate`, `position`,
 `act`), served by `browser/serve.mjs`.
 
-| Field     | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `load_ms` | DoenetML text to first render: for the cells viewer its own `firstRender`; for the JS core from the render call to the first frame after the core is initialized and the fixture's target is in the DOM; for the Rust core to the first frame after its first flat DAST is in the viewer's store and the target is in the DOM.                                                                                                                                             |
-| `drag`    | 60 real pointer moves paced at 16 ms. `latency` is, for each frame in which the dragged point moved on screen, the time since the oldest pointer move it answers. `frames / moves` says how many moves got a frame. `fps` is the frames the page drew from the first move to the last, with the gaps between them (`frame_gap`). A shape whose drag moves other points (`follow`) names one to `watch`: its frames, how many a second, and its latency, measured the same way. For the cells core, `cells` adds the viewer's own per-tick core, commit and paint times. The prototype viewer lets JSXGraph move a dragged point before the core answers, so for the Rust core the point's position is the one the core last returned. |
-| `steps`   | An action that is not a drag goes through the core (`act`), timed to the next animation frame (`frame`) and to a task after it (`paint`).                                                                                                                                                                                                                                                                                                                                  |
-| `breakdown` | The cells core only (`cells`, `cells-prototype`): each tick of the drag or the steps split into `core`, `bridge`, `hop` (the worker round trip beyond the core and bridge, waiting behind earlier ticks included), `react` (to React's commit) and `redraw` (the boards), and their `total`, as quantiles. In the viewer the bridge and the hop are nil. |
-| `load_breakdown` | `cells-prototype` only: the worker's share of the load, split into `encode`, `core` and `bridge`. |
+| Field            | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load_ms`        | DoenetML text to first render: for the cells viewer its own `firstRender`; for the JS core from the render call to the first frame after the core is initialized and the fixture's target is in the DOM; for the Rust core to the first frame after its first flat DAST is in the viewer's store and the target is in the DOM.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `drag`           | 60 real pointer moves paced at 16 ms. `latency` is, for each frame in which the dragged point moved on screen, the time since the oldest pointer move it answers. `frames / moves` says how many moves got a frame. `fps` is the frames the page drew from the first move to the last, with the gaps between them (`frame_gap`). A shape whose drag moves other points (`follow`) names one to `watch`: its frames, how many a second, and its latency, measured the same way. For the cells core, `cells` adds the viewer's own per-tick core, commit and paint times. The prototype viewer lets JSXGraph move a dragged point before the core answers, so for the Rust core the point's position is the one the core last returned. |
+| `steps`          | An action that is not a drag goes through the core (`act`), timed to the next animation frame (`frame`) and to a task after it (`paint`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `breakdown`      | The cells core only (`cells`, `cells-prototype`): each tick of the drag or the steps split into `core`, `bridge`, `hop` (the worker round trip beyond the core and bridge, waiting behind earlier ticks included), `react` (to React's commit) and `redraw` (the boards), and their `total`, as quantiles. In the viewer the bridge and the hop are nil.                                                                                                                                                                                                                                                                                                                                                                              |
+| `load_breakdown` | `cells-prototype` only: the worker's share of the load, split into `encode`, `core` and `bridge`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 If this machine's Playwright is newer than its installed browsers, set
 `BENCH_CHROMIUM` to an installed executable.
@@ -147,12 +146,12 @@ waterfall of each visit (`trace-*.svg`), the steps' times side by side
 across visits, pages, CPU rates and sizes, and the glossary of what every
 step does and where its code is.
 
-| Variable            | Default         | Meaning                                                      |
-| ------------------- | --------------- | ------------------------------------------------------------ |
-| `BENCH_TRACE_RUNS`  | `5`             | untraced runs per scenario; one traced run is made besides   |
-| `BENCH_TRACE_CPU`   | `1,4`           | CPU throttling rates                                         |
-| `BENCH_TRACE_SIZES` | `1,4,16`        | the sizes of `homework-x<n>` on the editor page              |
-| `BENCH_TRACE_PAGES` | `editor,viewer` | the pages                                                    |
+| Variable            | Default         | Meaning                                                    |
+| ------------------- | --------------- | ---------------------------------------------------------- |
+| `BENCH_TRACE_RUNS`  | `5`             | untraced runs per scenario; one traced run is made besides |
+| `BENCH_TRACE_CPU`   | `1,4`           | CPU throttling rates                                       |
+| `BENCH_TRACE_SIZES` | `1,4,16`        | the sizes of `homework-x<n>` on the editor page            |
+| `BENCH_TRACE_PAGES` | `editor,viewer` | the pages                                                  |
 
 The traced runs' full Chrome traces are in `results/traces/<run>/`
 (ignored by git); open one in Chrome's DevTools (Performance, Load
@@ -177,12 +176,12 @@ calibrated, the budget, first paint, readable, usable, largest paint,
 blocking time, layout shift and bytes per scenario, the page's steps, and
 every file with its bytes on the wire and when it arrived.
 
-| Variable              | Default                         | Meaning                                                                         |
-| --------------------- | ------------------------------- | ------------------------------------------------------------------------------- |
-| `BENCH_LOAD_RUNS`     | `5`                             | runs per scenario, each in a new browser profile                                |
-| `BENCH_LOAD_DEVICES`  | `desktop,mid-phone,slow-phone`  | the devices                                                                     |
-| `BENCH_LOAD_NETWORKS` | each device's own               | networks to load every device over (`none`, `4g`, `slow-4g`, `3g`), instead     |
-| `BENCH_LOAD_PAGES`    | `viewer`                        | the pages: `viewer` (`?editor=0`) and `editor`                                  |
+| Variable              | Default                        | Meaning                                                                     |
+| --------------------- | ------------------------------ | --------------------------------------------------------------------------- |
+| `BENCH_LOAD_RUNS`     | `5`                            | runs per scenario, each in a new browser profile                            |
+| `BENCH_LOAD_DEVICES`  | `desktop,mid-phone,slow-phone` | the devices                                                                 |
+| `BENCH_LOAD_NETWORKS` | each device's own              | networks to load every device over (`none`, `4g`, `slow-4g`, `3g`), instead |
+| `BENCH_LOAD_PAGES`    | `viewer`                       | the pages: `viewer` (`?editor=0`) and `editor`                              |
 
 Load on a network of `none` to read a device's CPU alone, as in
 `BENCH_LOAD_NETWORKS=none,slow-4g`.

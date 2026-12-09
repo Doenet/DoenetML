@@ -1,8 +1,9 @@
 // Measure one fixture in one core, as JSON lines on stdout.
 //
-// Runs from packages/doenetml-worker-javascript, whose test utilities give
-// every core the same interface (DOENET_TEST_CORE selects it), prebundled
-// by `src/bundle-driver.mjs`. `src/run.mjs` spawns this once per (core,
+// Every core is driven through one interface: the JavaScript worker's test
+// utilities for the JS and Rust cores (DOENET_TEST_CORE selects which), and
+// `cells-adapter/` for the cells core; prebundled by
+// `src/bundle-driver.mjs`. `src/run.mjs` spawns this once per (core,
 // fixture), so each memory figure is a fresh process, and limits the time
 // between two lines (120 s up to the load and after the ticks, 15 s for a
 // tick): every stage and every tick reports as it ends, so a timeout bounds
@@ -12,13 +13,18 @@
 // stage's fields as it ends; `{"sample": ms}` per timed tick; `{"done":
 // true}` last. A failure is `{"part": {"status", "message"}}`.
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { createTestCore } from "../../doenetml-worker-javascript/src/test/utils/test-core";
+import { createTestCore as createTestCoreJs } from "../../doenetml-worker-javascript/src/test/utils/test-core";
+import { createTestCoreCells } from "./cells-adapter/test-core-cells";
 import { writeSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fixtureText, loadFixture } from "./fixtures.mjs";
 
 const core = process.env.DOENET_TEST_CORE || "javascript";
 const fixtureName = process.argv[2];
+const createTestCore: (args: {
+    doenetML: string;
+    flags?: Record<string, unknown>;
+}) => Promise<any> = core === "cells" ? createTestCoreCells : createTestCoreJs;
 
 /** Ticks before the samples, and samples; fewer when a tick is slow. */
 const WARMUP = 3;
@@ -60,9 +66,9 @@ function now() {
 }
 
 /**
- * Wasm linear memory. The Rust and cells adapters report their own module's;
- * the JS core has none of its own but its worker holds the Rust binding for
- * DAST normalization, whose memory counts against it too. A second init on an
+ * Wasm linear memory. The cells adapter reports its own module's; the Rust
+ * core's is the Rust binding's, which the JS core's worker also holds for
+ * DAST normalization, so its memory counts against both. A second init on an
  * initialized wasm-bindgen module returns its exports.
  */
 async function wasmBytes(api: any): Promise<number> {

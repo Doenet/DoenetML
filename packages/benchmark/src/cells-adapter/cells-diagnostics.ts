@@ -23,8 +23,8 @@
  */
 import { formatEnglishDiagnostic } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
-import { allComponentClasses } from "../../ComponentTypes";
-import { narrowPositionToOpeningTag } from "../../utils/sourceLocation";
+import { allComponentClasses } from "../../../doenetml-worker-javascript/src/ComponentTypes";
+import { narrowPositionToOpeningTag } from "../../../doenetml-worker-javascript/src/utils/sourceLocation";
 
 /** One entry of `diagnostics_json` (`cells-core/src/diagnostics.rs`). */
 type CellsDiagnostic = {

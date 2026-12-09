@@ -510,8 +510,8 @@ impl Core {
     // ---- by name ----------------------------------------------------------
     //
     // What the core resolves by name, for the bridge (ADR 0020) and for the
-    // JavaScript worker's test suites, which run against this core through
-    // an adapter (`test-core-cells.ts`). Everything the component table
+    // benchmark, which drives this core through an adapter
+    // (`packages/benchmark/src/cells-adapter`). Everything the component table
     // holds, the adapter reads from the bridge's view of the columns above
     // instead.
 

@@ -177,9 +177,11 @@ its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
 - `node scripts/wasm-memory.mjs [--pkg dir] fixture...`: how much wasm
   linear memory each fixture's load needs. Memory never shrinks, so this
   is what a page keeps; build `pkg/` first.
-- `npm run parity:cells` in `packages/doenetml-worker-javascript` runs the
-  JavaScript core's test suite against this core and writes the gap list to
-  `CELLS_CORE_PARITY.md` there.
+- `npm run node -w @doenet/benchmark` measures this core beside the
+  JavaScript and Rust cores, through the adapter in
+  `packages/benchmark/src/cells-adapter/`. (That adapter once also ran the
+  JavaScript core's test suite against this core, as `npm run parity:cells`;
+  the suite now runs on the JavaScript core alone.)
 
 `Cargo.lock` is committed, unlike the worker's in
 `packages/doenetml-worker-rust` (the root `.gitignore` makes an exception

@@ -13,12 +13,8 @@ import { dirname, extname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { packageRoot, repoRoot } from "./fixtures.mjs";
 
-/** Where the bundle is written: beside the JS core, whose test utilities
- * it is built over, and out of this package, which does not build. */
-const bundlePath = resolve(
-    repoRoot,
-    "packages/doenetml-worker-javascript/.bench/measure-one.mjs",
-);
+/** Where the bundle is written: a scratch directory this package ignores. */
+const bundlePath = resolve(packageRoot, ".bench/measure-one.mjs");
 const entry = resolve(packageRoot, "src/measure-one.ts");
 
 const sourceLocations = {
@@ -81,6 +77,7 @@ export async function ensureBundle() {
                     ),
                 ),
                 newest(resolve(repoRoot, "packages/doenetml/src")),
+                newest(resolve(repoRoot, "packages/doenetml-worker/src/cells")),
             );
     if (!stale) return bundlePath;
     const t = Date.now();

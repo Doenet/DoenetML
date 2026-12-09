@@ -1,12 +1,12 @@
 /**
- * A stand-in for `createTestCore` that runs the document on the cells
- * core (`packages/cells-core`, a candidate replacement for this core), so
- * the existing worker tests measure how far it is from parity.
- * `npm run parity:cells` runs the whole suite this way and writes the
- * gap list to `CELLS_CORE_PARITY.md`.
+ * The benchmark's cells core: a stand-in for the JavaScript worker's
+ * `createTestCore` that runs the document on the cells core
+ * (`packages/cells-core`), so `src/measure-one.ts` drives every core through
+ * one interface. It began as the adapter that ran the JavaScript worker's
+ * tests on the cells core, and lives here now that those tests no longer do.
  *
- * Enabled by `DOENET_TEST_CORE=cells`. The wasm package is read from
- * `CELLS_WASM_DIR` (default: `packages/cells-core/pkg`, written by
+ * The wasm package is read from `CELLS_WASM_DIR` (default:
+ * `packages/cells-core/pkg`, written by
  * `npm run build:rust -w @doenet/cells-core`).
  *
  * The cells core has no state variables: components own numeric cells by
@@ -20,18 +20,18 @@
  */
 import me from "math-expressions";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "../../CoreWorker";
+import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "../../../doenetml-worker-javascript/src/CoreWorker";
 // The bridge's view of the core's component table and cells (ADR 0001,
 // ADR 0020): what the core holds in columns is read from them here too,
 // so the core answers by name only what it resolves itself. A relative
 // path, as `test-core.ts` reads `doenetml/src/flags`: the worker's
 // package exports only its `dist/`.
-import { CellsTable, NONE } from "../../../../doenetml-worker/src/cells/table";
+import { CellsTable, NONE } from "../../../doenetml-worker/src/cells/table";
 import {
     resolveRendererAction,
     withValueChanged,
-} from "../../../../doenetml-worker/src/cells/actions";
-import { CellsBridge } from "../../../../doenetml-worker/src/cells/bridge";
+} from "../../../doenetml-worker/src/cells/actions";
+import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
 import {
     LIST_LIKE,
     Reads,
@@ -48,16 +48,19 @@ import {
     mdLatex,
     pointLatex,
     vertexCells,
-} from "../../../../doenetml-worker/src/cells/contracts";
-import { composeTitlePrefix, sectionNameWord } from "../../utils/sectionWords";
+} from "../../../doenetml-worker/src/cells/contracts";
+import {
+    composeTitlePrefix,
+    sectionNameWord,
+} from "../../../doenetml-worker-javascript/src/utils/sectionWords";
 import {
     latexToAst,
     latexToMathFactory,
     latexToText,
     stripAlignmentMarkers,
     superSubscriptsToUnicode,
-} from "../../utils/math";
-import { convertLatexWithBlanks } from "../../utils/embeddedMathInputs";
+} from "../../../doenetml-worker-javascript/src/utils/math";
+import { convertLatexWithBlanks } from "../../../doenetml-worker-javascript/src/utils/embeddedMathInputs";
 import { CellsDiagnostics } from "./cells-diagnostics";
 import { printDoenetMLrange, type DiagnosticRecord } from "@doenet/utils";
 import {
@@ -68,7 +71,7 @@ import {
     sbsGroupLayout,
     sideBySideLayout,
     tabularLayout,
-} from "../../../../doenetml-worker/src/cells/layout";
+} from "../../../doenetml-worker/src/cells/layout";
 
 /** The types whose children are their entries' rows (ADR 0041, decision
  * 4): each row is addressed as `list:k`. */
@@ -3380,7 +3383,7 @@ export async function createTestCoreCells({
 
     const wasmDir =
         process.env.CELLS_WASM_DIR ??
-        path.resolve(import.meta.dirname, "../../../../cells-core/pkg");
+        path.resolve(import.meta.dirname, "../../../cells-core/pkg");
     const mod = await import(
         pathToFileURL(path.join(wasmDir, "cells_wasm.js")).href
     );
