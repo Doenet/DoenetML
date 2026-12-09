@@ -78,6 +78,54 @@ spec! {
         expect { "a.coords" = (2, -1), "p.vertices" = [2, -1, 4, -1, 3, 2] }
     }
 
+    case "vertices of vector arithmetic: a vertex drag writes what it is of" {
+        // As the current core's `polygon.test.ts` ("polygon from vector
+        // operations", ADR 0083).
+        doenet r#"<math name="m" fixed>(-3,2)</math>
+                  <graph>
+                    <point name="P">(2,1)</point>
+                    <polygon vertices="2(2,-3)+(3,4) 3$P $P+2$m" name="p" />
+                  </graph>"#;
+        expect { "p.vertices" = [7, -2, 6, 3, -4, 5], "p.center" = (3, 2) }
+        request { "p.vertex1" = (3, 5) }
+        expect { "p.vertices" = [3, 5, 6, 3, -4, 5] }
+        request { "p.vertex2" = (-9, -6) }
+        expect { "p.vertices" = [3, 5, -9, -6, -9, 2] }
+        request { "p.vertex3" = (-3, 1) }
+        expect { "p.vertices" = [3, 5, 9, -9, -3, 1], "P.coords" = (3, -3) }
+    }
+
+    case "a whole drag one shift cannot make is dropped" {
+        // `3$P` and `$P+2$m` move by different shifts when `P` moves, so
+        // no value of `P` moves both by the shift asked: a request on the
+        // center, or every vertex asked at once, is dropped (ADR 0006),
+        // where the later write to `P` would land it elsewhere.
+        doenet r#"<math name="m" fixed>(-3,2)</math>
+                  <graph>
+                    <point name="P">(2,1)</point>
+                    <polygon vertices="2(2,-3)+(3,4) 3$P $P+2$m" name="p" />
+                  </graph>"#;
+        request { "p.center" = (100, -2) }
+        dropped(1)
+        request { "p.cx" = -3.7 }
+        dropped(1)
+        request { "p.vertex1" = (8, -1), "p.vertex2" = (7, 4), "p.vertex3" = (-3, 6) }
+        dropped(1)
+        expect { "p.vertices" = [7, -2, 6, 3, -4, 5], "p.center" = (3, 2) }
+    }
+
+    case "a whole drag moves a point two vertices share by one shift" {
+        // `$P` and `$P+(2,0)` move by the same shift as `P`: both write it
+        // the same value.
+        doenet r#"<graph>
+                    <point name="P">(1,1)</point>
+                    <polygon vertices="$P $P+(2,0) (0,4)" name="p" />
+                  </graph>"#;
+        expect { "p.center" = (4.0 / 3.0, 2) }
+        request { "p.center" = (7.0 / 3.0, 3) }
+        expect { "P.coords" = (2, 2), "p.vertices" = [2, 2, 4, 2, 1, 5] }
+    }
+
     case "a rigid polygon's center translates it" {
         doenet r#"<graph><polygon name="p" rigid vertices="(0,0) (3,0) (0,3)"/></graph>"#;
         expect { "p.center" = (1, 1) }
