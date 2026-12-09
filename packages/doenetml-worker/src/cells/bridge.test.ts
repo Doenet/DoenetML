@@ -128,7 +128,7 @@ describe("flat DAST", () => {
             { x: { math_object: "3" }, y: { math_object: "4" } },
             { x: { math_object: "9" }, y: { math_object: "10" } },
         ]);
-        expect(paragraphs(root).at(-1)).toEqual([
+        expect(paragraphs(root).slice(-1)[0]).toEqual([
             "<point>\\left( 1, 2 \\right)",
             ", ",
             "<point>\\left( 3, 4 \\right)",
@@ -774,7 +774,7 @@ describe("step 3 components", () => {
             payload: Record<number, ElementUpdate>,
             name: string,
             i = 0,
-        ) => payload[all(name)[i].data.id]?.changedState;
+        ) => payload[all(name)[i].data.id]?.changedState as Record<string, any>;
         return { bridge, root, all, props, send, changed };
     }
 
@@ -1999,7 +1999,7 @@ describe("random selections, sequences, reordering and list operators", () => {
         const [some, all] = (await open(source)).texts();
         const counts = some.split(", ").map(Number);
         expect(counts).toHaveLength(3);
-        expect(counts.reduce((a, c) => a + c, 0)).toBe(4);
+        expect(counts.reduce((a: number, c: number) => a + c, 0)).toBe(4);
         expect(all).toBe("5, 3, 2");
     });
 
@@ -2317,7 +2317,8 @@ describe("derived geometry", () => {
             throughPoint: [0, 0],
         });
         expect(
-            payload[spline.data.id]?.changedState?.numericalVertices[0],
+            (payload[spline.data.id]?.changedState as Record<string, any>)
+                ?.numericalVertices[0],
         ).toEqual([0, 0]);
         payload = send(eq.data.id, "polyline", "switchCurve", {});
         expect(payload[eq.data.id]?.changedState).toMatchObject({
