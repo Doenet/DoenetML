@@ -619,4 +619,29 @@ describe("Deep property chains @group4", async () => {
             ]);
         },
     );
+
+    it(
+        "a step an item lacks is a warning while the run-time index before it selects nothing, as the DoenetML decides it (D75, DIAG-1, DIAG-2)",
+        { tags: principle("DIAG-1", "DIAG-2") },
+        async () => {
+            const { text, diagnostics } = await load(`
+    <point name="P">(3,4)</point>
+    <line name="l" through="(1,2) (5,6)"/>
+    <mathInput name="n"/>
+    <p name="p0">$P.xs[$n].bad</p>
+    <p name="p1">$P.xs[$n].Latex</p>
+    <p name="p2">$l.points[$n].bad</p>
+    `);
+            for (const name of ["p0", "p1", "p2"]) {
+                expect(await text(name), name).eq("＿");
+            }
+            expect(diagnostics().toSorted()).eqls(
+                [
+                    "warning doenet-w0104: No referent found for reference: `$P.xs[$n].bad`",
+                    "warning doenet-w0104: No referent found for reference: `$P.xs[$n].Latex`. Did you mean `$P.xs[$n].latex`?",
+                    "warning doenet-w0104: No referent found for reference: `$l.points[$n].bad`",
+                ].toSorted(),
+            );
+        },
+    );
 });
