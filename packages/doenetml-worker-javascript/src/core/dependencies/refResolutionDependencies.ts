@@ -684,8 +684,11 @@ export class RefResolutionDependency extends Dependency {
             // when the case changes), so the triggers just above are on one
             // that is about to be deleted. Resolve again when `nodeIdx` is
             // made anew (Doenet/DoenetML#2654 item 4), so `$e2[2]` doesn't
-            // keep the blank it found while `nodeIdx` was gone.
+            // keep the blank it found while `nodeIdx` was gone. Listed with
+            // the other blockers so the trigger goes when this dependency
+            // does.
             this.addUpdateTriggerForMissingComponent(nodeIdx);
+            this.missingComponentBlockers.push(nodeIdx);
         }
 
         // A list made by a `copy` or `extend` (`convertToCopy.ts`) has its
@@ -1708,8 +1711,11 @@ export class RefResolutionDependency extends Dependency {
         if (severalAtLoad === "every") {
             return;
         }
+        // When some hold nothing and others something, which is picked or
+        // shown now is a value too (`emptyInSome`, `checkEmptyParts`)
         const decidedByDoenetML =
             severalAtLoad !== "some" &&
+            !composite.doenetAttributes?.emptyInSome &&
             !this.indexFromValue(composite) &&
             !(container && branchCanChange(container, changeContext(core)));
 

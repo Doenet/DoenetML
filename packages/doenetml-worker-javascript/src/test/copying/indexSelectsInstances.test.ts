@@ -300,7 +300,7 @@ describe("An index selects instances, not children @group4", async () => {
         expect(two.errors.map((e) => [e.code, e.message])).eqls([
             [
                 "doenet-e0095",
-                "`$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 1 holds several. To use a component inside, give it a name in each and refer to it by that name.",
+                '`$s[1]` can\'t be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 1 holds several. To use a component inside, write the group as `<group name="h" extend="$g"/>` in each, and refer to the component by both names, such as `$s.h.P`: a name inside `$g` is the copy\'s own, and isn\'t found from `s` alone.',
             ],
         ]);
     });
