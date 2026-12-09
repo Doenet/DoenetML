@@ -226,7 +226,9 @@ Known violations (from #2520):
   option beside one holding something) is an info in the variants that pick the empty one, as
   after an empty `<else>`; when every one holds nothing, or only text, it is a warning in every
   variant. `w0191`'s and `e0095`'s advice through a group read by reference names the group too
-  (`<group name="h" extend="$g"/>`, `$s.h.P.x`), as a name inside `g` is the copy's own.
+  (`<group name="h" extend="$g"/>`, `$s.h.P.x`), as a name inside `g` is the copy's own. Leftovers
+  #2854: a property after the empty pick (`$s.x`) is still a silent blank, `w0193`'s advice still
+  names `$s.P.x`, and the advice when the options hold different sources.
 
 Done by #2424 (instances) and #2431 (values). Diagnostics, each quoting what was written:
 - **`doenet-w0188`:** an index after a group or instance that doesn't hold one component (#2518;
@@ -547,8 +549,10 @@ Known violations:
   a `<p>`); where a value is read, a reference to a `<sort>`, `<shuffle>` or `<collect>` reads
   each point it makes as its value, and a `<sort>` of values made a list, one in error, or an
   `extend` of a `<module>` (or of an extend of one) setting a module attribute copies nothing,
-  so none of these is a cycle there;
-- **left** (#2669): `disabled` and `styleNumber` cycles report one of two (a `<p>` in a
+  so none of these is a cycle there. Leftovers #2854 (an index into an extend of a
+  `<module>`, and a copy of a `<callAction>` or `<updateValue>` with its label, still run away;
+  a run-time guard is proposed there);
+- **left** (#2854): `disabled` and `styleNumber` cycles report one of two (a `<p>` in a
   `<panel>` threw; `<panel>` is removed by #2681);
 - a loop where no composite can be singled out still stops the document (#2425).
 

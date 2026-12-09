@@ -3157,9 +3157,10 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    boolean answer no longer credits "false"; `convertBoolean` counts every boolean (D67 decision
    1), with **`doenet-w0208`** for a comparison of a boolean with a number there (`$b = 1`, which
    works but reads better as `$b`); `$n = true` and `$b + 1 = 2` in a `<boolean>` are mixes; a
-   named boolean in a `<math>` keeps its value. Left (#2669): `true` split into letters in a
-   `<boolean>`'s logic (`(1 < 2) = true` is `false`), a group reached by reference not judged at
-   load, and booleans side by side. **Done by #2850:** `elementof` and `notelementof` count
+   named boolean in a `<math>` keeps its value. Left: `true` split into letters in a
+   `<boolean>`'s logic (`(1 < 2) = true` is `false`; #2669 item 10, PR 56), and, in #2854, a
+   group reached by reference not judged at load, booleans side by side (`$b $c` is a product, so
+   a mix with `w0203` by this decision) and `elementof` with a boolean operand. **Done by #2850:** `elementof` and `notelementof` count
    under `convertBoolean` (`in` is no relation: `i` times `n`), and `w0203` calls a math a math
    and spells an operator as written (`!=`, `not`, not `≠`, `¬`).
 
