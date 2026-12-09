@@ -367,7 +367,12 @@ describe("An index after options or cases that hold several, decided at load (Do
                     errors.map((x) => x.message),
                     second,
                 ).eqls([
-                    "`$s[2]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 2 holds several. To use a component inside, give it a name in each and refer to it by that name.",
+                    "`$s[2]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 2 holds several. " +
+                        // through a group made from a reference, the advice
+                        // names the group too (Doenet/DoenetML#2669 item 8)
+                        (/\$g\d/.test(second)
+                            ? `To use a component inside, write the group as \`<group name="h" extend="${second.match(/\$g\d/)![0]}"/>\` in each, and refer to the component by both names, such as \`$s.h.P\`: a name inside \`${second.match(/\$g\d/)![0]}\` is the copy's own, and isn't found from \`s\` alone.`
+                            : "To use a component inside, give it a name in each and refer to it by that name."),
                 ]);
                 expect(errors.map((x) => x.code)).eqls(["doenet-e0095"]);
                 expect(warnings).eqls([]);

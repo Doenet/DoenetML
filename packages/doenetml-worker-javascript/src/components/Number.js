@@ -982,7 +982,6 @@ export default class NumberComponent extends InlineComponent {
                             // counts its booleans as an expression does
                             const number = numberFromString(text, {
                                 valueOnNaN: NaN,
-                                componentInfoObjects,
                             });
                             if (!Number.isNaN(number)) {
                                 return {
@@ -1016,7 +1015,6 @@ export default class NumberComponent extends InlineComponent {
                         }
                         const number = numberFromString(text, {
                             valueOnNaN: dependencyValues.valueOnNaN,
-                            componentInfoObjects,
                         });
                         return { setValue: { value: plainComplex(number) } };
                     } else {

@@ -311,15 +311,9 @@ export function literalAttributeValue(
         case "text":
             return textFromChildren([text]);
         case "number":
-            return plainComplex(
-                numberFromString(text, { componentInfoObjects } as any),
-            );
+            return plainComplex(numberFromString(text));
         case "integer":
-            return Math.round(
-                plainComplex(
-                    numberFromString(text, { componentInfoObjects } as any),
-                ),
-            );
+            return Math.round(plainComplex(numberFromString(text)));
     }
     throw Error(
         `An attribute of type ${attribute.componentType} cannot be a literal.`,

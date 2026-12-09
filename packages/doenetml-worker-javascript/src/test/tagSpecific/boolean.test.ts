@@ -191,7 +191,7 @@ describe("Boolean tag tests @group1", async () => {
             ).eqls([
                 [
                     4,
-                    "`$mi` is a number, not true or false, so it is a blank here. To test it, write a comparison such as `$mi != 0`.",
+                    "`$mi` is a math, not true or false, so it is a blank here. To test it, write a comparison such as `$mi != 0`.",
                 ],
             ]);
 

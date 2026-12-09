@@ -1329,8 +1329,10 @@ export async function normalizedDastToSerializedComponents(
         if (code === "doenet-w0191") {
             // the component the index would select, when it has the same
             // name in each (`$s[1].q` for `$s[1][1]`), else a name to give it
+            // through a group made from a reference, the group's name too
+            const source = (args as any).source ?? "";
             const naming =
-                childName !== undefined
+                childName !== undefined && source === ""
                     ? referenceNamingTheChild(
                           ref,
                           childName,
@@ -1345,6 +1347,7 @@ export async function normalizedDastToSerializedComponents(
                     kind,
                     reference,
                     normalized_root.sources,
+                    source === "" ? "P" : "h.P",
                 );
             extra.suggestion = suggestion ?? "";
             extra.hasSuggestion =
@@ -1352,7 +1355,9 @@ export async function normalizedDastToSerializedComponents(
                     ? "named"
                     : suggestion === undefined
                       ? "false"
-                      : "true";
+                      : source === ""
+                        ? "true"
+                        : "reference";
         }
         diagnostics.push(
             codedDiagnostic({
@@ -1370,6 +1375,17 @@ export async function normalizedDastToSerializedComponents(
     // Before the cycle check, which follows a reference to a section's
     // number to the composites its numbering does wait for.
     markCompositesMakingNoSectioning({
+        serializedComponents: sugarResult.components,
+        componentInfoObjects,
+    });
+
+    // A `<sort>` or `<shuffle>` takes items of one type, decided from what
+    // is written (COLL-4, D41 decision 4): one that does not is an error,
+    // marked on it, and reported below, wherever it is (DIAG-7). After
+    // sugar, which splits its text into the items it reads, and before the
+    // list forms, which leave one in error a composite, and the cycles, as
+    // one in error makes nothing (`referenceCycles.ts`).
+    const reorderedItemsDiagnostics = checkReorderedItemsAtLoad({
         serializedComponents: sugarResult.components,
         componentInfoObjects,
     });
@@ -1420,17 +1436,9 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // A `<sort>` or `<shuffle>` takes items of one type, decided from what
-    // is written (COLL-4, D41 decision 4): one that does not is an error,
-    // marked on it and reported now, wherever it is (DIAG-7). After sugar,
-    // which splits its text into the items it reads, and before the list
-    // forms, which leave one in error a composite.
-    diagnostics.push(
-        ...checkReorderedItemsAtLoad({
-            serializedComponents: sugarResult.components,
-            componentInfoObjects,
-        }),
-    );
+    // The errors of a `<sort>` or `<shuffle>` whose items are not of one
+    // type, marked above.
+    diagnostics.push(...reorderedItemsDiagnostics);
 
     // A boolean where a number or a math is wanted, or a number where a
     // boolean is, is a type mix: a warning at load and a blank in its place

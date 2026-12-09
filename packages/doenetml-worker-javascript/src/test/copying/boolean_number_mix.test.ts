@@ -45,8 +45,8 @@ function numberListAsBooleans(source: string) {
 }
 
 /** `doenet-w0203` for a number read as a boolean (`numberAsBoolean`). */
-function numberAsBoolean(source: string) {
-    return `\`${source}\` is a number, not true or false, so it is a blank here. To test it, write a comparison such as \`${source} != 0\`.`;
+function numberAsBoolean(source: string, kind = "number") {
+    return `\`${source}\` is a ${kind}, not true or false, so it is a blank here. To test it, write a comparison such as \`${source} != 0\`.`;
 }
 
 /** `doenet-w0203` for a literal number read as a boolean. */
@@ -171,7 +171,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
             [5, numberAsBoolean("$n")],
-            [6, numberAsBoolean("$m")],
+            [6, numberAsBoolean("$m", "math")],
             [7, literalAsBoolean("2")],
             [8, numberAsBoolean("$n")],
             [9, literalAsBoolean("1")],
@@ -465,7 +465,7 @@ describe("Booleans and numbers kept apart @group2", () => {
             ],
             [
                 5,
-                "This `<math>` is a number, not true or false, so it is a blank here. To test it, write a comparison, such as one with `!= 0`.",
+                "This `<math>` is a math, not true or false, so it is a blank here. To test it, write a comparison, such as one with `!= 0`.",
             ],
             [6, numberAsBoolean("$n + 1")],
         ]);
@@ -489,7 +489,7 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect((await sv("b")).value).eq(false);
         expect((await sv("m")).value.tree).eqls(["+", "x", 1]);
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
-            [depth + 3, numberAsBoolean("$g0")],
+            [depth + 3, numberAsBoolean("$g0", "math")],
         ]);
     }, 15000);
 
