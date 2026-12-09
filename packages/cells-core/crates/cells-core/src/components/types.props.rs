@@ -594,7 +594,10 @@ impl ComponentType {
                 ("head", Is(Point)),
                 ("displacement", Is(Vector)),
             ],
-            Polygon | Polyline | Triangle => &[("vertices", ListOf(Point))],
+            Polygon | Polyline | Triangle => &[
+                ("vertices", ListOf(Point)),
+                ("allowReflection", Is(Boolean)),
+            ],
             // Its vertices are the iterations' points (ADR 0075).
             PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
             ConsiderAsResponses => &[("numResponses", Is(Integer))],

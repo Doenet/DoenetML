@@ -144,4 +144,9 @@ spec! {
         request { "p.vertex2" = (-8, -4) }
         expect { "p.area" = 36.5, "p.perimeter" = 80f64.sqrt() + 221f64.sqrt() + 2f64.sqrt() + 89f64.sqrt() + 10.0 }
     }
+
+    case "whether its reflect action may reflect it" {
+        doenet r#"<graph><polygon name="p" vertices="(0,0) (1,0) (0,1)" allowReflection="false"/><triangle name="t"/><polyline name="l"/></graph>"#;
+        expect { "p.allowReflection" = 0, "t.allowReflection" = 1, "l.allowReflection" = 1 }
+    }
 }

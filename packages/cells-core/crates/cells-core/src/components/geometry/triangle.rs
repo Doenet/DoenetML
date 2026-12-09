@@ -29,6 +29,8 @@ component! {
         // 0107).
         perimeter: by_planner,
         area: by_planner,
+        // Whether its reflect action may reflect it (ADR 0107).
+        allowReflection: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -62,6 +64,7 @@ component! {
         allowDilation: Bool(true),
         allowRotation: Bool(true),
         allowTranslation: Bool(true),
+        allowReflection: Bool(true),
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
@@ -88,7 +91,7 @@ const _: () = assert!(
 /// Plans a triangle: a polygon whose three vertices have defaults.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     use param::*;
-    plan_vertices(
+    let mut wiring = plan_vertices(
         ctx,
         ComponentType::Triangle,
         &[
@@ -96,7 +99,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ([ESS2X, ESS2Y], [1.0, 0.0]),
             ([ESS3X, ESS3Y], [0.0, 0.0]),
         ],
-    )
+    )?;
+    let allowed = Attrs::of(ctx.record()).allowReflection;
+    wiring.set_planned([(Props::PORTS.allowReflection, super::polygon::flag(allowed))]);
+    Ok(wiring)
 }
 
 #[cfg(all(test, feature = "testing"))]

@@ -32,6 +32,8 @@ component! {
         // 0107).
         perimeter: by_planner,
         area: by_planner,
+        // Whether its reflect action may reflect it (ADR 0107).
+        allowReflection: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -67,6 +69,7 @@ component! {
         allowDilation: Bool(true),
         allowRotation: Bool(true),
         allowTranslation: Bool(true),
+        allowReflection: Bool(true),
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
@@ -93,7 +96,15 @@ pub const AREA: usize = Props::AT.area;
 /// Plans a polygon from its `vertices` and, when it is `rigid` or
 /// `preserveSimilarity`, how a drag may move it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    plan_vertices(ctx, ComponentType::Polygon, &[])
+    let mut wiring = plan_vertices(ctx, ComponentType::Polygon, &[])?;
+    let allowed = Attrs::of(ctx.record()).allowReflection;
+    wiring.set_planned([(Props::PORTS.allowReflection, flag(allowed))]);
+    Ok(wiring)
+}
+
+/// A flag as its constant cell: 1 when it holds.
+pub(super) fn flag(on: bool) -> Wire {
+    Wire::constant(if on { 1.0 } else { 0.0 })
 }
 
 /// Plans an element of `component_type`, which declares the polygon's
