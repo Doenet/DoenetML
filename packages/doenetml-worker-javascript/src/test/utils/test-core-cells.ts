@@ -281,22 +281,17 @@ function selectedPlacesOf(cells: Cells, ci: number): number[] {
     return Number.isInteger(k) && k >= 1 ? [k] : [];
 }
 
-/** The texts at the places a submitted `selectedPlaces` holds, in the
- * order chosen: each place `k` (as shown) of `n` holds its rank as the
- * digit of `(n + 1)^(k-1)`, 0 when it was not chosen (ADR 0077,
- * amended). */
-function placesResponses(cells: Cells, ci: number, places: number): string[] {
-    if (!Number.isInteger(places)) return [];
-    const n = cells.propCells(ci, "choiceOrder").length;
-    const ranked: [number, number][] = [];
-    for (let k = 1; k <= n && places > 0; k++) {
-        const rank = places % (n + 1);
-        if (rank > 0) ranked.push([rank, k]);
-        places = Math.floor(places / (n + 1));
-    }
-    return ranked
-        .sort((a, b) => a[0] - b[0])
-        .flatMap(([, k]) => choiceResponses(cells, ci, k));
+/** The texts at the places an answer's submitted list response holds,
+ * in the order chosen: its `submittedIndices`, each a place as shown, up
+ * to the first missing entry (ADR 0077, amended). */
+function listResponses(cells: Cells, answer: number, ci: number): string[] {
+    const places = Array.from(
+        cells.core.answer_submitted_list(answer) as Uint32Array,
+    ).map((cell) => cells.value(cell));
+    const end = places.findIndex((k) => !Number.isInteger(k));
+    return places
+        .slice(0, end < 0 ? places.length : end)
+        .flatMap((k) => choiceResponses(cells, ci, k));
 }
 
 /** An answer's current responses: each input's, a choice input's the
@@ -368,7 +363,7 @@ const answerReaders: Record<string, Reader> = {
                   ? x.cells.value(
                         x.cells.propCells(inputs[k], "selectMultiple")[0],
                     ) === 1
-                      ? placesResponses(x.cells, inputs[k], x.cells.value(cell))
+                      ? listResponses(x.cells, x.idx, inputs[k])
                       : choiceResponses(x.cells, inputs[k], x.cells.value(cell))
                   : [
                         x.cells.table.tag(inputs[k]) === "booleanInput"

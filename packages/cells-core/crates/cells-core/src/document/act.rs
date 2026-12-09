@@ -125,6 +125,19 @@ impl ActionView<'_> {
             .collect()
     }
 
+    /// Requests copying named sequence `from` of the component into named
+    /// sequence `to`, entry by entry, which must be one an action writes
+    /// ([`crate::components::ListProp::written`]): what an answer's submit
+    /// records of a list response.
+    pub fn copy_sequence(&self, from: usize, to: usize) -> Vec<Request> {
+        let n = self.doc.comp_cells(self.comp).len();
+        let ty = self.doc.component_type(self.comp);
+        ty.sequence_slots(n, from)
+            .zip(ty.sequence_slots(n, to))
+            .map(|(f, t)| self.request(t, self.value(f)))
+            .collect()
+    }
+
     /// The components under the component, in document order, whose type
     /// lists the action `name`, not looking inside one (an answer's
     /// descendants: ADR 0097).

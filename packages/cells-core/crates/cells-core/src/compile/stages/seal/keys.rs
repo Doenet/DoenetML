@@ -296,6 +296,14 @@ impl Keys {
         if let Some(port) = public.filter(|&p| p < self.n_public[key.index()]) {
             return Some(port);
         }
+        // A named sequence's entry (an answer's `submittedIndices2`).
+        if component_type.given_coords().is_some()
+            && let Some(port) = component_type
+                .shape()
+                .sequence_slot_named(self.n_public[key.index()] as usize, name)
+        {
+            return Some(port as u32);
+        }
         self.hidden
             .iter()
             .find(|(at, n)| at.0 == key && &***n == name)
