@@ -199,15 +199,41 @@ export function indexAfterPropertyChainOf({
     } else {
         const info =
             componentInfoObjects.publicStateVariableInfo[prefix.componentType];
-        const description =
-            info?.stateVariableDescriptions[varName] ??
-            info?.stateVariableDescriptions[info?.aliases?.[varName]?.target];
-        hasEntries =
-            description?.isArray === false &&
-            typeHasEntries(
-                description.createComponentOfType ?? propertyTypes?.[varName],
-                componentInfoObjects,
-            );
+        const name = info?.aliases?.[varName]?.target ?? varName;
+        const description = info?.stateVariableDescriptions[name];
+        if (description) {
+            hasEntries =
+                description.isArray === false &&
+                typeHasEntries(
+                    description.createComponentOfType ??
+                        propertyTypes?.[varName],
+                    componentInfoObjects,
+                );
+        } else if (name !== undefined) {
+            // An entry of an array with no dimensions left, named or through
+            // an alias (`x` for `x1`, `selectedValue` for `selectedValue1`):
+            // the array's type is its entries' (D80; #2518's record that
+            // `$P.x[2]` is `x2` is superseded).
+            const entryPrefix = Object.keys(info?.arrayEntryPrefixes ?? {})
+                .filter(
+                    (p) =>
+                        name.startsWith(p) &&
+                        /^[1-9]\d*(_[1-9]\d*)*$/.test(name.slice(p.length)),
+                )
+                .sort((a, b) => b.length - a.length)[0];
+            const entry =
+                entryPrefix !== undefined &&
+                info.arrayEntryPrefixes[entryPrefix];
+            const arrayName = entry?.arrayVariableName;
+            hasEntries =
+                Boolean(entry) &&
+                entry.numDimensions === 0 &&
+                typeHasEntries(
+                    info.stateVariableDescriptions[arrayName]
+                        ?.createComponentOfType ?? propertyTypes?.[arrayName],
+                    componentInfoObjects,
+                );
+        }
     }
     // The value made is read by D27's rule for its type, which reports an
     // index into a value with no entries: a subset's (`$sri.subsetValue[1]`

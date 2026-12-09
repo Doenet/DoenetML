@@ -264,6 +264,12 @@ Evidence: `T/copying/indexSelectsInstances.test.ts`, `T/copying/index_into_value
 missing at load follows it as it appears. Past the end, `$nl[4][1]` gives `w0100` (the entry type
 decides), while `$ml[4][1]` stays silent. An alias of an array's first entry still selects among
 the entries (`$P.x[2]`, `$P.x1[2]` is `x2`, `$ode.numericalSolution[2]`), as before.
+**Superseded by D80** (the maintainer's decision on #2844; done by #2844): an index after an
+alias of an array's entry, or after the entry named directly, selects the entries of that
+entry's value, never the array's other entries. `$P.x[2]`, `$P.x1[2]` and `$P.x[1]` of a point
+name nothing (`w0100`; an info where the reader can change the value, DIAG-2);
+`$ci.selectedValue[2]` of a choice holding `(7,8)` is `8`; `$ode.numericalSolution[2]` names
+nothing, and `$ode.numericalSolutions[2]` is the second solution.
 
 Known violations:
 - `w0181` is a warning even when the count comes from a value that can change, such as a repeat

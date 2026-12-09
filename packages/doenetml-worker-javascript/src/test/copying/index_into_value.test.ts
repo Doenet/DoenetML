@@ -237,19 +237,38 @@ describe("An index into a value with entries @group4", async () => {
             ],
             arrays,
         );
-        // An entry that a property stands for (`x` for `x1`) arrives under
-        // the entry's name, so an index after the entry named directly
-        // selects among the array's entries, as an index after the property
-        // does, as before (#2478)
-        await expectShownSilently(
-            [
-                ["$P.x1[2]", "5"],
-                ["$P.x[2]", "5"],
-                ["$v.x1[2]", "7"],
-            ],
-            `<setup><point name="P">(4,5)</point><vector name="v">(6,7)</vector></setup>`,
-        );
     });
+
+    it(
+        "an index after an entry of an array, named or through its alias, indexes the entry's value (D80)",
+        { tags: [...principle("NAME-2", "DIAG-1"), "changed:D80"] },
+        async () => {
+            // An entry that a property stands for (`x` for `x1`) arrives
+            // under the entry's name. An index after either reads the
+            // entry's value, a scalar here, so it names nothing, where it
+            // selected among the array's entries before (#2478, #2518's
+            // record; superseded by D80 on the maintainer's decision, #2844)
+            for (const reference of [
+                "$P.x1[2]",
+                "$P.x[2]",
+                "$P.x[1]",
+                "$P.y[1]",
+                "$v.x1[2]",
+            ]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(
+                        reference,
+                        `<setup><point name="P">(4,5)</point><vector name="v">(6,7)</vector></setup>`,
+                    );
+                expect(text, reference).eq("[＿]");
+                expect([...errors, ...infos], reference).eqls([]);
+                expect(
+                    warnings.map((w) => w.code),
+                    reference,
+                ).eqls(["doenet-w0100"]);
+            }
+        },
+    );
 
     it("writes nothing through an index past the dimensions of an entry of an array (#2478)", async () => {
         const doenetML = `<line name="line" through="(1,2) (3,4)"/>

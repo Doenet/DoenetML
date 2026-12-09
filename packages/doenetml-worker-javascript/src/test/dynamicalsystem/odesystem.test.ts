@@ -3,6 +3,7 @@ import { createTestCore } from "../utils/test-core";
 import { componentOrListEntry } from "../utils/list-entries";
 import { createFunctionFromDefinition } from "@doenet/utils";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     movePoint,
     updateBooleanInputValue,
@@ -995,36 +996,57 @@ describe("odeSystem Tag Tests @group4", async () => {
         expect(ode2Latex).contain("0.000000000007");
         expect(ode2Latex).contain("2000000000000000000000");
     });
-    it("an index after numericalSolution selects a solution, as after numericalSolutions", async () => {
-        // `numericalSolution` stands for `numericalSolution1`, and an index
-        // after it selects among the solutions, as the docs use it
-        // (`$ode.numericalSolution[2]`), not an index into the first.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an index after numericalSolutions selects a solution; after numericalSolution it indexes that function, which has no entries (D80)",
+        { tags: [...principle("NAME-2", "DIAG-1"), "changed:D80"] },
+        async () => {
+            // `numericalSolution` stands for `numericalSolution1`, the first
+            // solution, so an index after it indexes that function's value,
+            // which has no entries (D80; it selected among the solutions
+            // before, by #2518's record). `numericalSolutions[2]` selects one.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <odeSystem name="ode" initialConditions="1 3">
     <rightHandSide>-0.2y</rightHandSide>
     <rightHandSide>0.1x + 0.3y</rightHandSide>
   </odeSystem>
-  <function extend="$ode.numericalSolution[1]" name="f1" />
-  <function extend="$ode.numericalSolution[2]" name="f2" />
+  <function extend="$ode.numericalSolutions[1]" name="f1" />
+  <function extend="$ode.numericalSolutions[2]" name="f2" />
   <p><evaluate name="e1" function="$f1" input="2" /> <evaluate name="e2" function="$f2" input="2" /></p>
+  <p name="p2">$ode.numericalSolution[2]</p>
 `,
-        });
+            });
 
-        let expectedFx = (t) => 8 * Math.exp(0.1 * t) - 7 * Math.exp(0.2 * t);
-        let expectedFy = (t) => -4 * Math.exp(0.1 * t) + 7 * Math.exp(0.2 * t);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const e1 =
-            stateVariables[await resolvePathToNodeIdx("e1")].stateValues.value
-                .tree;
-        const e2 =
-            stateVariables[await resolvePathToNodeIdx("e2")].stateValues.value
-                .tree;
-        expect(e1).closeTo(expectedFx(2), 1e-6);
-        expect(e2).closeTo(expectedFy(2), 1e-6);
+            let expectedFx = (t) =>
+                8 * Math.exp(0.1 * t) - 7 * Math.exp(0.2 * t);
+            let expectedFy = (t) =>
+                -4 * Math.exp(0.1 * t) + 7 * Math.exp(0.2 * t);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const e1 =
+                stateVariables[await resolvePathToNodeIdx("e1")].stateValues
+                    .value.tree;
+            const e2 =
+                stateVariables[await resolvePathToNodeIdx("e2")].stateValues
+                    .value.tree;
+            expect(e1).closeTo(expectedFx(2), 1e-6);
+            expect(e2).closeTo(expectedFy(2), 1e-6);
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.warnings).toEqual([]);
-        expect(diagnosticsByType.infos).toEqual([]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("＿");
+
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.warnings.map((w) => w.message)).toEqual([
+                expect.stringContaining("$ode.numericalSolution[2]"),
+            ]);
+            expect(diagnosticsByType.warnings.map((w) => w.code)).toEqual([
+                "doenet-w0100",
+            ]);
+            expect(diagnosticsByType.infos).toEqual([]);
+        },
+    );
 });
