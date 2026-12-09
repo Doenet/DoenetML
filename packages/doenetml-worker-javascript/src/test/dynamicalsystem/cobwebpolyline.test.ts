@@ -19,7 +19,7 @@ describe("cobwebPolyline Tag Tests @group2", async () => {
   <number hide="true" name="numPoints">1</number>
 
   <point name="P1" hide="true" x="-1.5" y="0">
-    <attractToGrid dx="0.2" xthreshold="0.05"/>
+    <attractToGrid dx="0.2" xThreshold="0.05"/>
   </point>
 
     
@@ -38,10 +38,10 @@ describe("cobwebPolyline Tag Tests @group2", async () => {
     <label>Delete line</label>
   </updateValue>
   
-  <graph xmin="-2" xmax="5" ymin="-2.2" ymax="4.5" width="500px" name="graph1">
+  <graph xMin="-2" xMax="5" yMin="-2.2" yMax="4.5" width="500px" name="graph1">
     <xLabel>x_n</xLabel>
     <yLabel>x_{n+1}</yLabel>
-    <cobwebPolyline name="cobweb" stylenumber="4" attractThreshold="0.2" numPoints="$numPoints" function="$f" initialPoint="$P1" numIterationsRequired='3' />
+    <cobwebPolyline name="cobweb" styleNumber="4" attractThreshold="0.2" numPoints="$numPoints" function="$f" initialPoint="$P1" numIterationsRequired='3' />
   </graph> 
 
 
@@ -466,7 +466,7 @@ describe("cobwebPolyline Tag Tests @group2", async () => {
   </setup>
   <p name="p1">Initial point: <mathInput name="x0" /></p>
   <graph>
-    <cobwebPolyline name="cobweb" stylenumber="4" numPoints="100" function="$f" initialPoint="$x0" lockToSolution />
+    <cobwebPolyline name="cobweb" styleNumber="4" numPoints="100" function="$f" initialPoint="$x0" lockToSolution />
   </graph>
   `,
         });
@@ -562,5 +562,51 @@ describe("cobwebPolyline Tag Tests @group2", async () => {
             core,
         });
         expect(await correctOf()).eqls([true, false]);
+    });
+
+    it("moved vertices are kept through a reload", async () => {
+        // no `initialPoint`, so moving the first vertex writes the initial
+        // point's own saved value rather than the attribute's
+        const doenetML = `
+  <function name="f">x/2</function>
+  <graph>
+    <cobwebPolyline name="cw" function="$f" numPoints="3" />
+  </graph>
+  `;
+
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+        });
+        await movePolyline({
+            componentIdx: await resolvePathToNodeIdx("cw"),
+            pointCoords: { 0: [2, 0], 1: [2, 1], 2: [1, 1] },
+            core,
+        });
+
+        async function check() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("cw")
+                ].stateValues.vertices.map((v: any) =>
+                    v.map((x: any) => x.tree),
+                ),
+            ).eqls([
+                [2, 0],
+                [2, 1],
+                [1, 1],
+            ]);
+        }
+        await check();
+
+        await core.saveImmediately();
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+        await check();
     });
 });

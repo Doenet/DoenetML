@@ -723,12 +723,14 @@ describe("Math tag tests @group3", async () => {
 
     it("create vectors and intervals", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
+            // a tuple of them: a math is one value, so they can't be
+            // written with commas alone (D81, `doenet-e0098`)
             doenetML: `
-    <p>Default: <math name="m1">(1,2,3),(4,5),[6,7],(8,9],[10,11)</math></p>
-    <p>Create vectors: <math name="m2" createvectors="true">(1,2,3),(4,5),[6,7],(8,9],[10,11)</math></p>
-    <p>Create intervals: <math name="m3" createintervals="true">(1,2,3),(4,5),[6,7],(8,9],[10,11)</math></p>
-    <p>Create vectors and intervals: <math name="m4" createvectors createintervals>(1,2,3),(4,5),[6,7],(8,9],[10,11)</math></p>
-    <p>Alt vectors: <math name="m5">⟨1,2,3⟩,⟨4,5⟩,[6,7],(8,9],[10,11)</math></p>
+    <p>Default: <math name="m1">((1,2,3),(4,5),[6,7],(8,9],[10,11))</math></p>
+    <p>Create vectors: <math name="m2" createVectors="true">((1,2,3),(4,5),[6,7],(8,9],[10,11))</math></p>
+    <p>Create intervals: <math name="m3" createIntervals="true">((1,2,3),(4,5),[6,7],(8,9],[10,11))</math></p>
+    <p>Create vectors and intervals: <math name="m4" createVectors createIntervals>((1,2,3),(4,5),[6,7],(8,9],[10,11))</math></p>
+    <p>Alt vectors: <math name="m5">(⟨1,2,3⟩,⟨4,5⟩,[6,7],(8,9],[10,11))</math></p>
     `,
         });
 
@@ -739,37 +741,37 @@ describe("Math tag tests @group3", async () => {
                 stateVariables[await resolvePathToNodeIdx("m1")].stateValues
                     .latex,
             ),
-        ).eq("(1,2,3),(4,5),[6,7],(8,9],[10,11)");
+        ).eq("((1,2,3),(4,5),[6,7],(8,9],[10,11))");
         expect(
             cleanLatex(
                 stateVariables[await resolvePathToNodeIdx("m2")].stateValues
                     .latex,
             ),
-        ).eq("(1,2,3),(4,5),[6,7],(8,9],[10,11)");
+        ).eq("((1,2,3),(4,5),[6,7],(8,9],[10,11))");
         expect(
             cleanLatex(
                 stateVariables[await resolvePathToNodeIdx("m3")].stateValues
                     .latex,
             ),
-        ).eq("(1,2,3),(4,5),[6,7],(8,9],[10,11)");
+        ).eq("((1,2,3),(4,5),[6,7],(8,9],[10,11))");
         expect(
             cleanLatex(
                 stateVariables[await resolvePathToNodeIdx("m4")].stateValues
                     .latex,
             ),
-        ).eq("(1,2,3),(4,5),[6,7],(8,9],[10,11)");
+        ).eq("((1,2,3),(4,5),[6,7],(8,9],[10,11))");
         expect(
             cleanLatex(
                 stateVariables[await resolvePathToNodeIdx("m5")].stateValues
                     .latex,
             ),
-        ).eq("\\langle1,2,3\\rangle,\\langle4,5\\rangle,[6,7],(8,9],[10,11)");
+        ).eq("(\\langle1,2,3\\rangle,\\langle4,5\\rangle,[6,7],(8,9],[10,11))");
 
         expect(
             stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value
                 .tree,
         ).eqls([
-            "list",
+            "tuple",
             ["tuple", 1, 2, 3],
             ["tuple", 4, 5],
             ["array", 6, 7],
@@ -780,7 +782,7 @@ describe("Math tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value
                 .tree,
         ).eqls([
-            "list",
+            "vector",
             ["vector", 1, 2, 3],
             ["vector", 4, 5],
             ["array", 6, 7],
@@ -791,7 +793,7 @@ describe("Math tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("m3")].stateValues.value
                 .tree,
         ).eqls([
-            "list",
+            "tuple",
             ["tuple", 1, 2, 3],
             ["interval", ["tuple", 4, 5], ["tuple", false, false]],
             ["interval", ["tuple", 6, 7], ["tuple", true, true]],
@@ -802,7 +804,7 @@ describe("Math tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("m4")].stateValues.value
                 .tree,
         ).eqls([
-            "list",
+            "vector",
             ["vector", 1, 2, 3],
             ["vector", 4, 5],
             ["interval", ["tuple", 6, 7], ["tuple", true, true]],
@@ -813,7 +815,7 @@ describe("Math tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("m5")].stateValues.value
                 .tree,
         ).eqls([
-            "list",
+            "tuple",
             ["altvector", 1, 2, 3],
             ["altvector", 4, 5],
             ["array", 6, 7],
@@ -825,10 +827,10 @@ describe("Math tag tests @group3", async () => {
     it("display small numbers as zero by default", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p><math name="m1" parseScientificNotation displaysmallaszero="false">2x + (1E-15)y</math></p>
+  <p><math name="m1" parseScientificNotation displaySmallAsZero="false">2x + (1E-15)y</math></p>
   <p><math name="m2" parseScientificNotation>2x + (1E-15)y</math></p>
-  <p><math name="m3" parseScientificNotation displaysmallaszero>2x + (1E-13)y</math></p>
-  <p><math name="m4" parseScientificNotation displaysmallaszero="1E-12">2x + (1E-13)y</math></p>
+  <p><math name="m3" parseScientificNotation displaySmallAsZero>2x + (1E-13)y</math></p>
+  <p><math name="m4" parseScientificNotation displaySmallAsZero="1E-12">2x + (1E-13)y</math></p>
   `,
         });
 
@@ -3180,11 +3182,13 @@ describe("Math tag tests @group3", async () => {
 
     it("merge lists with other containers", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
+            // a list in brackets is its items written there (D82); a
+            // `<math>` holding them would be `doenet-e0098` (D81)
             doenetML: `
-  <p><math name="set">{<math>a,b,c</math>}</math></p>
-  <!--<p><math name="tuple">(<math>a,b,c</math>,)</math></p>-->
-  <p><math name="combinedSet">{<math>a,b,c</math>,d,<math>e,f</math>}</math></p>
-  <p><math name="combinedTuple">(<math>a,b,c</math>,d,<math>e,f</math>)</math></p>
+  <p><math name="set">{<mathList>a,b,c</mathList>}</math></p>
+  <!--<p><math name="tuple">(<mathList>a,b,c</mathList>,)</math></p>-->
+  <p><math name="combinedSet">{<mathList>a,b,c</mathList>,d,<mathList>e,f</mathList>}</math></p>
+  <p><math name="combinedTuple">(<mathList>a,b,c</mathList>,d,<mathList>e,f</mathList>)</math></p>
   `,
         });
 
@@ -3406,14 +3410,15 @@ describe("Math tag tests @group3", async () => {
         });
         await check_values(["s", "t", "u"], "vector");
 
-        // change to 4D list
+        // change to 4D tuple (a plain `<mathInput>` takes one value, so a
+        // list, `v,w,x,y`, is refused, D81 item 3)
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("m"),
-            latex: "v,w,x,y",
+            latex: "(v,w,x,y)",
             core,
         });
 
-        await check_values(["v", "w", "x", "y"], "list");
+        await check_values(["v", "w", "x", "y"], "tuple");
 
         // change x1x2x3x4 1
         await updateMathInputValue({
@@ -3436,7 +3441,7 @@ describe("Math tag tests @group3", async () => {
             latex: "c",
             core,
         });
-        await check_values(["z", "a", "b", "c"], "list");
+        await check_values(["z", "a", "b", "c"], "tuple");
 
         // change x1x2x3x4 2
         await updateMathInputValue({
@@ -3459,7 +3464,7 @@ describe("Math tag tests @group3", async () => {
             latex: "g",
             core,
         });
-        await check_values(["d", "e", "f", "g"], "list");
+        await check_values(["d", "e", "f", "g"], "tuple");
 
         // change to 3D alt vector
         await updateMathInputValue({
@@ -3505,8 +3510,8 @@ describe("Math tag tests @group3", async () => {
   <math name="tuple">(<group extend="$grp" asList />)</math>
   <math name="doubleNoList">2$grp</math>
   <math name="doubleTuple">2<group extend="$grp" asList /></math>
-  <math name="appendNoList">$grp, sin(x)</math>
-  <math name="appendToList"><group extend="$grp" asList />, sin(x)</math>
+  <math name="appendNoList">($grp, sin(x))</math>
+  <math name="appendToList">(<group extend="$grp" asList />, sin(x))</math>
   <math name="functionNoList">f($grp)</math>
   <math name="functionOfList">f(<group extend="$grp" asList />)</math>
   
@@ -3571,20 +3576,20 @@ describe("Math tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("appendNoList")]
                 .stateValues.value.tree,
-        ).eqls(["list", ["*", "a", "b", "c"], ["apply", "sin", "x"]]);
+        ).eqls(["tuple", ["*", "a", "b", "c"], ["apply", "sin", "x"]]);
         expect(
             stateVariables[await resolvePathToNodeIdx("appendNoList")]
                 .stateValues.text,
-        ).eq("a b c, sin(x)");
+        ).eq("(a b c, sin(x))");
 
         expect(
             stateVariables[await resolvePathToNodeIdx("appendToList")]
                 .stateValues.value.tree,
-        ).eqls(["list", "a", "b", "c", ["apply", "sin", "x"]]);
+        ).eqls(["tuple", "a", "b", "c", ["apply", "sin", "x"]]);
         expect(
             stateVariables[await resolvePathToNodeIdx("appendToList")]
                 .stateValues.text,
-        ).eq("a, b, c, sin(x)");
+        ).eq("(a, b, c, sin(x))");
 
         expect(
             stateVariables[await resolvePathToNodeIdx("functionNoList")]
@@ -3605,12 +3610,29 @@ describe("Math tag tests @group3", async () => {
         ).eq("f(a, b, c)");
     });
 
-    it("aslist inside math, sequence", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-  
-  <sequence name="seq" to="4" />
+    // A list in a math outside brackets is a type mismatch, a blank with
+    // `doenet-w0203`, whatever its `asList` (D81 item 5, PR F decisions of
+    // #2509): `asList="false"` shows the items without commas, but they are
+    // still several values, not a product. In brackets, and as a function's
+    // arguments, a list is its items as separate entries, whatever its
+    // `asList` (D82, COMP-2).
+    async function listsInMath(doenetML: string) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const tree = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value
+                .tree;
+        const mismatches = core.core!.diagnostics.filter(
+            (diagnostic: any) => diagnostic.code === "doenet-w0203",
+        ).length;
+        return { tree, mismatches };
+    }
 
+    it("aslist inside math, sequence", async () => {
+        const { tree, mismatches } = await listsInMath(`
+  <sequence name="seq" to="4" />
 
   <math name="list" simplify>$seq</math>
   <math name="nolist" simplify><sequence extend="$seq" asList="false" /></math>
@@ -3618,71 +3640,40 @@ describe("Math tag tests @group3", async () => {
   <math name="nolist2" simplify>(<sequence extend="$seq" asList="false" />)</math>
   <math name="doubleTuple" simplify>2$seq</math>
   <math name="doubleNoList" simplify>2<sequence extend="$seq" asList="false" /></math>
-  <math name="appendToList" simplify>$seq, sin(x)</math>
-  <math name="appendNoList" simplify><sequence extend="$seq" asList="false" />, sin(x)</math>
+  <math name="appendToList" simplify>$seq + sin(x)</math>
+  <math name="appendNoList" simplify><sequence extend="$seq" asList="false" /> + sin(x)</math>
   <math name="functionOfList" simplify>sum($seq)</math>
   <math name="functionNoList" simplify>sum(<sequence extend="$seq" asList="false" />)</math>
-  
-  `,
-        });
+  `);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("list")].stateValues.value
-                .tree,
-        ).eqls(["list", 1, 2, 3, 4]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nolist")].stateValues
-                .value.tree,
-        ).eq(24);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("tuple")].stateValues
-                .value.tree,
-        ).eqls(["tuple", 1, 2, 3, 4]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nolist2")].stateValues
-                .value.tree,
-        ).eq(24);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("doubleTuple")]
-                .stateValues.value.tree,
-        ).eqls(["tuple", 2, 4, 6, 8]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("doubleNoList")]
-                .stateValues.value.tree,
-        ).eq(48);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("appendToList")]
-                .stateValues.value.tree,
-        ).eqls(["list", 1, 2, 3, 4, ["apply", "sin", "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("appendNoList")]
-                .stateValues.value.tree,
-        ).eqls(["list", 24, ["apply", "sin", "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("functionOfList")]
-                .stateValues.value.tree,
-        ).eq(10);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("functionNoList")]
-                .stateValues.value.tree,
-        ).eq(24);
+        expect(await tree("list")).eq("＿");
+        expect(await tree("nolist")).eq("＿");
+        expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
+        // in brackets, the items as separate entries whatever `asList`,
+        // which says only how a list is shown (D82, COMP-2): a tuple
+        expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
+        expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
+        expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
+        // beside an operator, the mismatch (a comma would make the math
+        // several values, `doenet-e0098`)
+        expect(await tree("appendToList")).eqls([
+            "+",
+            "＿",
+            ["apply", "sin", "x"],
+        ]);
+        expect(await tree("appendNoList")).eqls([
+            "+",
+            "＿",
+            ["apply", "sin", "x"],
+        ]);
+        expect(await tree("functionOfList")).eq(10);
+        // as a function's arguments too, whatever `asList` (D82, COMP-2)
+        expect(await tree("functionNoList")).eq(10);
+        expect(mismatches).eq(6);
     });
 
     it("aslist inside math, repeat", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-  
+        const { tree, mismatches } = await listsInMath(`
   <repeat name="repeat" valueName="v" for="1 2 3">
 
       <number>$v^2</number>
@@ -3697,52 +3688,38 @@ describe("Math tag tests @group3", async () => {
   <math name="nolist2" simplify>(<repeat extend="$repeat" asList="false" />)</math>
   <math name="doubleTuple" simplify>2$repeat</math>
   <math name="doubleNoList" simplify>2<repeat extend="$repeat" asList="false" /></math>
-  
-  `,
-        });
+  `);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("list")].stateValues.value
-                .tree,
-        ).eqls(["list", "x", ["*", 4, "x"], ["*", 9, "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nolist")].stateValues
-                .value.tree,
-        ).eqls(["*", 36, ["^", "x", 3]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("tuple")].stateValues
-                .value.tree,
-        ).eqls(["tuple", "x", ["*", 4, "x"], ["*", 9, "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nolist2")].stateValues
-                .value.tree,
-        ).eqls(["*", 36, ["^", "x", 3]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("doubleTuple")]
-                .stateValues.value.tree,
-        ).eqls(["tuple", ["*", 2, "x"], ["*", 8, "x"], ["*", 18, "x"]]);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("doubleNoList")]
-                .stateValues.value.tree,
-        ).eqls(["*", 72, ["^", "x", 3]]);
+        expect(await tree("list")).eq("＿");
+        expect(await tree("nolist")).eq("＿");
+        expect(await tree("tuple")).eqls([
+            "tuple",
+            "x",
+            ["*", 4, "x"],
+            ["*", 9, "x"],
+        ]);
+        // its iterations are separate entries whatever `asList` (D82,
+        // COMP-2)
+        expect(await tree("nolist2")).eqls([
+            "tuple",
+            "x",
+            ["*", 4, "x"],
+            ["*", 9, "x"],
+        ]);
+        expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
+        expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
+        expect(mismatches).eq(4);
     });
 
     it("math inherits unordered of children", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-          <math name="unordered1"><math unordered>2,3</math></math>
+          <math name="unordered1"><math unordered>(2,3)</math></math>
           <math name="unordered2">4<math unordered>(2,3)</math></math>
           <math name="unordered3" unordered><math>4</math><math unordered>(2,3)</math></math>
-          <math name="ordered1">2,3</math>
+          <math name="ordered1">(2,3)</math>
           <math name="ordered2"><math>4</math><math unordered>(2,3)</math></math>
-          <math name="ordered3" unordered="false"><math unordered>2,3</math></math>
+          <math name="ordered3" unordered="false"><math unordered>(2,3)</math></math>
         
           `,
         });
@@ -3778,19 +3755,19 @@ describe("Math tag tests @group3", async () => {
     it("copy math and overwrite unordered", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-          <math name="ordered1">2,3</math>
+          <math name="ordered1">(2,3)</math>
           <math extend="$ordered1" unordered name="unordered1" />
           <math extend="$unordered1" unordered="false" name="ordered2" />
         
-          <math name="unordered2" unordered>2,3</math>
+          <math name="unordered2" unordered>(2,3)</math>
           <math extend="$unordered2" unordered="false" name="ordered3" />
           <math extend="$ordered3" unordered name="unordered3" />
         
-          <math name="unordered4"><math unordered>2,3</math></math>
+          <math name="unordered4"><math unordered>(2,3)</math></math>
           <math extend="$unordered4" unordered="false" name="ordered4" />
           <math extend="$ordered4" unordered name="unordered5" />
         
-          <math name="ordered5" unordered="false"><math unordered>2,3</math></math>
+          <math name="ordered5" unordered="false"><math unordered>(2,3)</math></math>
           <math extend="$ordered5" unordered name="unordered6" />
           <math extend="$unordered6" unordered="false" name="ordered6" />
         
@@ -3857,7 +3834,7 @@ describe("Math tag tests @group3", async () => {
           <booleanInput name="b3" prefill="true" />
         
           <p name="p1">
-            <math name="m1" unordered="$b1">2,3</math>
+            <math name="m1" unordered="$b1">(2,3)</math>
             <math extend="$m1" unordered="$b2" name="m2" />
             <math extend="$m2" unordered="$b3" name="m3" />
           </p>
@@ -6893,7 +6870,8 @@ describe("Math tag tests @group3", async () => {
           <math name="v3">(1,2)</math>
           <math name="v4">(1,2)'</math>
           <math name="v5">(1,2)^T</math>
-          <math name="v6">1,2</math>
+          <!-- 1,2 before D81, now doenet-e0098: a tuple, as v3 -->
+          <math name="v6">(1,2)</math>
           <math name="v7" createVectors>(1,2)</math>
           <math name="v8" createVectors>(1,2)'</math>
           <math name="v9" createVectors>(1,2)^T</math>
@@ -7449,7 +7427,7 @@ describe("Math tag tests @group3", async () => {
                 stateVariables[await resolvePathToNodeIdx("v6")].stateValues
                     .latex,
             ),
-        ).eq("1,2");
+        ).eq("(1,2)");
         expect(
             cleanLatex(
                 stateVariables[await resolvePathToNodeIdx("v7")].stateValues
@@ -9973,7 +9951,7 @@ describe("Math tag tests @group3", async () => {
                 stateVariables[await resolvePathToNodeIdx("v6")].stateValues
                     .latex,
             ),
-        ).eq("2,6");
+        ).eq("(2,6)");
         expect(
             cleanLatex(
                 stateVariables[await resolvePathToNodeIdx("v7")].stateValues
@@ -10242,7 +10220,7 @@ describe("Math tag tests @group3", async () => {
                 stateVariables[await resolvePathToNodeIdx("v6")].stateValues
                     .latex,
             ),
-        ).eq("3,-6");
+        ).eq("(3,-6)");
         expect(
             cleanLatex(
                 stateVariables[await resolvePathToNodeIdx("v7")].stateValues
@@ -11955,12 +11933,12 @@ describe("Math tag tests @group3", async () => {
             <p>Style number: <mathInput prefill="1" name="sn" /></p>
         
             <p><math name="no_style">x^2</math> is <text name="tsd_no_style">$no_style.textStyleDescription</text>, i.e., the text color is <text name="tc_no_style">$no_style.textColor</text> and the background color is <text name="bc_no_style">$no_style.backgroundColor</text>.</p>
-            <p><math name="fixed_style" stylenumber="2">x^3</math> is <text name="tsd_fixed_style">$fixed_style.textStyleDescription</text>, i.e., the text color is <text name="tc_fixed_style">$fixed_style.textColor</text> and the background color is <text name="bc_fixed_style">$fixed_style.backgroundColor</text>.</p>
-            <p><math name="variable_style" stylenumber="$sn">x^4</math> is <text name="tsd_variable_style">$variable_style.textStyleDescription</text>, i.e., the text color is <text name="tc_variable_style">$variable_style.textColor</text> and the background color is <text name="bc_variable_style">$variable_style.backgroundColor</text>.</p>
+            <p><math name="fixed_style" styleNumber="2">x^3</math> is <text name="tsd_fixed_style">$fixed_style.textStyleDescription</text>, i.e., the text color is <text name="tc_fixed_style">$fixed_style.textColor</text> and the background color is <text name="bc_fixed_style">$fixed_style.backgroundColor</text>.</p>
+            <p><math name="variable_style" styleNumber="$sn">x^4</math> is <text name="tsd_variable_style">$variable_style.textStyleDescription</text>, i.e., the text color is <text name="tc_variable_style">$variable_style.textColor</text> and the background color is <text name="bc_variable_style">$variable_style.backgroundColor</text>.</p>
         
             <graph>
-              $no_style{anchor="(1,2)"}
-              $fixed_style{anchor="(3,4)"}
+              $no_style
+              $fixed_style
               $variable_style
             </graph>
         
@@ -12784,7 +12762,9 @@ describe("Math tag tests @group3", async () => {
             <math name="math2">$math.latex</math>
             <math name="l2">$l.latex</math>
             <math name="al2">$al.latex</math>
-            <math name="ml2">$ml.latex</math>
+            <!-- a list's LaTeX is not a property of its own (D59): read each entry's,
+                 in a tuple, as a math is one value (D81) -->
+            <math name="ml2">($ml[1].latex, $ml[2].latex)</math>
           </p>
           `,
         });
@@ -12822,7 +12802,7 @@ describe("Math tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("ml2")].stateValues.value
                 .tree,
-        ).eqls(["list", ["apply", "tan", "x"], ["apply", "cot", "y"]]);
+        ).eqls(["tuple", ["apply", "tan", "x"], ["apply", "cot", "y"]]);
     });
 
     it("Don't divide by vectors when inverting math", async () => {
@@ -13059,7 +13039,9 @@ describe("Math tag tests @group3", async () => {
     it("numListItems and list", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <p><math name="m">2x, 3y, 4z</math>!</p>
+    <!-- a written math is one value (D81), so a math whose value is a
+         list is computed: a set converted to a list -->
+    <p><convertSetToList name="m">{2x, 3y, 4z}</convertSetToList>!</p>
 
     <p name="p2">Number of list items is $m.numListItems.</p>
     <p name="p3">list items: $m.list.</p>
@@ -13136,7 +13118,7 @@ describe("Math tag tests @group3", async () => {
     <math name="m1b" simplify extend="$m1" assumptions="x > 0" />
     <math name="m1c" simplify extend="$m1" assumptions="x elementof R" />
 
-    <math name name="m2">sqrt(x^4)</math>
+    <math name="m2">sqrt(x^4)</math>
     <math name="m2a" simplify extend="$m2" />
     <math name="m2b" simplify extend="$m2" assumptions="x > 0" />
     <math name="m2c" simplify extend="$m2" assumptions="x elementof R" />
@@ -13144,7 +13126,7 @@ describe("Math tag tests @group3", async () => {
     <math name="m3">sqrt(32 x^2 y^5)</math>
     <math name="m3a" simplify extend="$m3" />
     <math name="m3b" simplify extend="$m3" assumptions="x > 0 and y > 0" />
-    <math name="m3c" simplify extend="$m3" assumptions="x > 0, y > 0" />
+    <math name="m3c" simplify extend="$m3" assumptions="x > 0 and y > 0" />
     `,
         });
 
@@ -13221,7 +13203,7 @@ describe("Math tag tests @group3", async () => {
     <math name="m3">cbrt(32 x^2 y^5)</math>
     <math name="m3a" simplify extend="$m3" />
     <math name="m3b" simplify extend="$m3" assumptions="x > 0 and y > 0" />
-    <math name="m3c" simplify extend="$m3" assumptions="x > 0, y > 0" />
+    <math name="m3c" simplify extend="$m3" assumptions="x > 0 and y > 0" />
     `,
         });
 
@@ -13311,7 +13293,7 @@ describe("Math tag tests @group3", async () => {
     <math name="m3">nthroot(32 x^2 y^5, 4)</math>
     <math name="m3a" simplify extend="$m3" />
     <math name="m3b" simplify extend="$m3" assumptions="x > 0 and y > 0" />
-    <math name="m3c" simplify extend="$m3" assumptions="x > 0, y > 0" />
+    <math name="m3c" simplify extend="$m3" assumptions="x > 0 and y > 0" />
 
     <math name="m4">nthroot(a^(7) b^(6) c^(28), 5)</math>
     <math name="m4b" simplify extend="$m4" assumptions="a > 0 and b > 0 and c > 0" />
@@ -13702,5 +13684,156 @@ describe("Math tag tests @group3", async () => {
             args: { x: 7 },
         });
         expect(await anchorOf("t")).eqls(["vector", 7, 5, 3]);
+    });
+
+    it("a math with no children written through an input reloads as a math", async () => {
+        const doenetML = `
+    <math name="m"/>
+    <mathInput name="mi" bindValueTo="$m"/>
+    <math extend="$m" name="m2" />
+    <math copy="$m" name="m3" />
+    `;
+
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+        });
+        await updateMathInputValue({
+            latex: "5x",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+
+        async function check() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["m", "m2"]) {
+                const { value, number } =
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect(value.tree).eqls(["*", 5, "x"]);
+                expect(number).eqls(NaN);
+            }
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(["*", 5, "x"]);
+            // an unlinked copy keeps the blank it was made with
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3")].stateValues
+                    .value.tree,
+            ).eq("\uff3f");
+        }
+        await check();
+
+        await core.saveImmediately();
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+        await check();
+    });
+
+    it("a math with no children whose value is a number reloads as a math", async () => {
+        const doenetML = `
+    <math name="m"/>
+    <mathInput name="mi" bindValueTo="$m"/>
+    <number name="n">$m.number</number>
+    `;
+
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+        });
+        await updateMathInputValue({
+            latex: "5",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+
+        await core.saveImmediately();
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const m = stateVariables[await resolvePathToNodeIdx("m")].stateValues;
+        expect(m.value.tree).eq(5);
+        expect(m.number).eq(5);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
+        ).eq(5);
+    });
+
+    // A boolean is not a number or a math (D47 decision 3, #2582, revising
+    // #2572): everything that takes a math but not a boolean reads one as a
+    // blank, with a warning at load that suggests `<number convertBoolean>`,
+    // the one place a boolean is 1 or 0. More in
+    // `copying/boolean_number_mix.test.ts`.
+    it("what takes a math reads a boolean as a blank, with a warning", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <boolean name="b">true</boolean>
+    <boolean name="f">false</boolean>
+    <booleanList name="bl">true false true</booleanList>
+    <isNumber name="in">$b</isNumber>
+    <count name="c1">$b $f</count>
+    <max name="mx">$b 3</max>
+    <mean name="mn">$b 3</mean>
+    <function name="fn">$b x</function>
+    <interval name="iv">($f, $b)</interval>
+    <matrix name="mat"><row>$b $f</row></matrix>
+    <math name="mbl1">$bl[1]</math>
+    <mathInput name="mibl1" bindValueTo="$bl[1]"><label>mibl1</label></mathInput>
+    `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const sv = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+
+        expect((await sv("in")).value).eq(false);
+        // `<count>` counts a blank
+        expect((await sv("c1")).value.tree).eq(2);
+        expect((await sv("mx")).value.tree).eqls([
+            "apply",
+            "max",
+            ["tuple", "＿", 3],
+        ]);
+        expect((await sv("mn")).value.tree).eqls(["/", ["+", "＿", 3], 2]);
+        expect((await sv("fn")).formula.tree).eqls(["*", "＿", "x"]);
+        expect((await sv("iv")).value.tree).eqls([
+            "interval",
+            ["tuple", "＿", "＿"],
+            ["tuple", false, false],
+        ]);
+        expect((await sv("mat")).value.tree).eqls([
+            "matrix",
+            ["tuple", 1, 2],
+            ["tuple", ["tuple", "＿", "＿"]],
+        ]);
+        expect((await sv("mbl1")).value.tree).eq("＿");
+
+        expect(
+            core
+                .core!.diagnostics.filter((d: any) => d.code === "doenet-w0203")
+                .map((d: any) => d.position.start.line),
+        ).eqls([5, 6, 6, 7, 8, 9, 10, 10, 11, 11, 12, 13]);
+        expect(
+            core.core!.diagnostics.filter((d: any) =>
+                ["doenet-w0106", "doenet-w0107"].includes(d.code),
+            ),
+        ).eqls([]);
+
+        // the input bound to the entry doesn't write to it
+        await updateMathInputValue({
+            latex: "0",
+            componentIdx: await resolvePathToNodeIdx("mibl1"),
+            core,
+        });
+        const after = await core.returnAllStateVariables(false, true);
+        expect(
+            after[await resolvePathToNodeIdx("bl")].stateValues.booleans,
+        ).eqls([true, false, true]);
     });
 });

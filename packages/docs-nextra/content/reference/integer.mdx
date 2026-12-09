@@ -11,6 +11,8 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<integer>{:dn}` is a [Math](../concepts/essentialConcepts#component-types) 
 component that rounds its content to the nearest integer.
 
+As a [`<number>{:dn}`](number.mdx) is, an `<integer>{:dn}` is one number, so a comma outside brackets in one, such as `<integer>1, 2</integer>{:dn}` or `<integer>1,000</integer>{:dn}`, is an error. Several numbers are a [`<list>{:dn}`](list.mdx) written in its place.
+
 <AttrPropDisplay name='integer'/>
 
 ## Examples
@@ -46,4 +48,23 @@ The named `<integer>{:dn}` stores the enclosed number as the nearest integer val
 The named `<mathInput/>{:dn}` is stored by the `<integer>{:dn}` component as 
 the nearest integer value.
 
+
+
+---
+
+### Attribute Example: valueOnBlank
+
+
+```doenet-editor-horiz
+<p><mathInput name="userN"><label>Enter a number</label></mathInput></p>
+<p>Plain: <integer>$userN</integer></p>
+<p>With valueOnBlank: <integer valueOnBlank="0">$userN</integer></p>
+```
+
+
+
+While the input is empty, a plain `<integer>{:dn}` of it is blank, `＿`. With
+`valueOnBlank`, it is that value instead, rounded to an integer, and an
+ordinary number. As on a [`<number>{:dn}`](number), `valueOnBlank` replaces
+only a blank, not a `NaN` from a computation; `valueOnNaN` covers that.
 

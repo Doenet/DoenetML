@@ -17,16 +17,19 @@ function adapterOf(core: any, componentIdx: number) {
 }
 
 // Saved reader state is keyed by `stateId`, and for everything written in the
-// document that id is just the component's index. The index is minted while
+// document that id was just the component's index. The index is minted while
 // walking an element's attributes, and those arrived in the iteration order of
-// a Rust `HashMap` -- which Rust deliberately randomizes. So the same document
-// handed `x` and `y` different indices from one build to the next, and a point
-// the reader had dragged came back with its coordinates swapped roughly a third
-// of the time (Doenet/DoenetML#1944). Silent corruption, not an error.
+// a Rust `HashMap`. That order is arbitrary, and std gives every new map a
+// different one, even within one process, so it depended on how many maps had
+// been built before. So the same document could hand `x` and `y` different
+// indices from one build to the next, and a point the reader had dragged came
+// back with its coordinates swapped (Doenet/DoenetML#1944). Silent corruption,
+// not an error.
 //
-// Because it was a race, a single observation says almost nothing: three
-// separate investigations each drew a confident mechanism from one run and all
-// three were wrong. Every test here that turns on that race therefore repeats.
+// Because the order depended on what had been built before, a single
+// observation says almost nothing: three separate investigations each drew a
+// confident mechanism from one run and all three were wrong. Every test here
+// that turns on that order therefore repeats.
 
 const REPEATS = 20;
 
@@ -332,7 +335,9 @@ describe("saved state is keyed by an identifier a rebuild reproduces @group4", (
         await first.core.saveImmediately();
         const saved = first.scoreState.state as string;
         expect(
-            Object.keys(JSON.parse(saved)),
+            Object.keys(JSON.parse(saved)).filter(
+                (key) => !key.startsWith("__"),
+            ),
             "the drag was not saved, so the reload proves nothing",
         ).eqls(["/~b@@adapt0"]);
 

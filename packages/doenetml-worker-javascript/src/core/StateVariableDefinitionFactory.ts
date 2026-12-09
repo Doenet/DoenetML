@@ -7,6 +7,7 @@ import {
 } from "../utils/attributes";
 import type { AttributeDefinition } from "../utils/dast/types";
 import { normalizeArrayStateVariableDefaults } from "./StateVariableInitializer";
+import { attributesAsProperties } from "../utils/numItems";
 
 /**
  * Map from `attributeSpecification.createPrimitiveOfType` codes to the
@@ -256,7 +257,10 @@ function createAttributeStateVariableDefinitions({
     stateVariableDefinitions: Record<string, any>;
 }) {
     let attributes = preprocessAttributesObject(
-        componentClass.createAttributesObject(),
+        attributesAsProperties(
+            componentClass,
+            componentClass.createAttributesObject(),
+        ),
     );
 
     for (let attrName in attributes) {
@@ -272,6 +276,12 @@ function createAttributeStateVariableDefinitions({
             hasEssential: true,
             provideEssentialValuesInDefinition: true,
         });
+
+        // An attribute that decides something made once, such as how many
+        // a select chooses, keeps the value it had then (`immutable`)
+        if (attributeSpecification.immutable) {
+            (stateVarDef as Record<string, unknown>).immutable = true;
+        }
 
         if (attributeSpecification.public) {
             _setShadowingInstructionsFromAttribute(
@@ -343,7 +353,10 @@ function createAdapterStateVariableDefinitions({
         ];
 
     let attributes = preprocessAttributesObject(
-        componentClass.createAttributesObject(),
+        attributesAsProperties(
+            componentClass,
+            componentClass.createAttributesObject(),
+        ),
     );
 
     for (let attrName in attributes) {
@@ -548,7 +561,10 @@ async function createReferenceShadowStateVariableDefinitions({
     // - then on targetComponent (if not copying a prop and attribute exists in targetComponent)
 
     let attributes = preprocessAttributesObject(
-        componentClass.createAttributesObject(),
+        attributesAsProperties(
+            componentClass,
+            componentClass.createAttributesObject(),
+        ),
     );
 
     for (let attrName in attributes) {
@@ -869,13 +885,6 @@ function shadowReturnDependencies(this: any, args: any) {
         componentIdx: this.shadowOfComponentIdx,
         variableName: this.shadowVarNameInTarget,
     };
-    if (this.shadowCopyComponentType) {
-        dependencies.targetVariableComponentType = {
-            dependencyType: "stateVariableComponentType",
-            componentIdx: this.shadowOfComponentIdx,
-            variableName: this.shadowVarNameInTarget,
-        };
-    }
     return dependencies;
 }
 
@@ -885,13 +894,6 @@ function shadowDefinition(
 ): Record<string, any> {
     const varName = this.shadowVarName;
     let result: Record<string, any> = {};
-
-    // TODO: how do we make it do this just once?
-    if ("targetVariableComponentType" in dependencyValues) {
-        result.setCreateComponentOfType = {
-            [varName]: dependencyValues.targetVariableComponentType,
-        };
-    }
 
     if (
         usedDefault.targetVariable &&
@@ -929,6 +931,24 @@ function shadowInverseDefinition(
 }
 
 function shadowReturnArrayDependenciesByKey(this: any, { arrayKeys }: any) {
+    // An array marked `shadowReadsWholeArray` is read whole from the target,
+    // in one dependency, rather than entry by entry: a list's per-entry
+    // settings (`entryDisplaySettings`), which a shadow of the list reads
+    // whole, would otherwise make an entry of the target for each of its
+    // entries.
+    if (this.shadowReadsWholeArray && !this.shadowOverrideVarName) {
+        return {
+            globalDependencies: {
+                targetArray: {
+                    dependencyType: "stateVariable",
+                    componentIdx: this.shadowOfComponentIdx,
+                    variableName: this.shadowVarName,
+                },
+            },
+            dependenciesByKey: {},
+        };
+    }
+
     let dependenciesByKey: Record<string, any> = {};
 
     for (let key of arrayKeys) {
@@ -944,14 +964,6 @@ function shadowReturnArrayDependenciesByKey(this: any, { arrayKeys }: any) {
     }
 
     let globalDependencies: Record<string, any> = {};
-
-    if (this.shadowCopyComponentType) {
-        globalDependencies.targetVariableComponentType = {
-            dependencyType: "stateVariableComponentType",
-            componentIdx: this.shadowOfComponentIdx,
-            variableName: this.shadowVarName,
-        };
-    }
 
     if (this.inverseShadowToSetEntireArray) {
         globalDependencies.targetArray = {
@@ -971,6 +983,16 @@ function shadowArrayDefinitionByKey(
     const varName = this.shadowVarName;
     let newEntries: Record<string, any> = {};
 
+    if (this.shadowReadsWholeArray && !this.shadowOverrideVarName) {
+        const targetArray = globalDependencyValues.targetArray;
+        for (let arrayKey of arrayKeys) {
+            newEntries[arrayKey] = Array.isArray(targetArray)
+                ? targetArray[Number(arrayKey)]
+                : this.defaultValueByArrayKey?.(arrayKey);
+        }
+        return { setValue: { [varName]: newEntries } };
+    }
+
     for (let arrayKey of arrayKeys) {
         if ("targetVariable" in dependencyValuesByKey[arrayKey]) {
             newEntries[arrayKey] =
@@ -985,13 +1007,6 @@ function shadowArrayDefinitionByKey(
     let result: Record<string, any> = {
         setValue: { [varName]: newEntries },
     };
-
-    // TODO: how do we make it do this just once?
-    if ("targetVariableComponentType" in globalDependencyValues) {
-        result.setCreateComponentOfType = {
-            [varName]: globalDependencyValues.targetVariableComponentType,
-        };
-    }
 
     return result;
 }
@@ -1140,17 +1155,12 @@ export function applyPendingShadowModification(stateVarObj: any) {
             stateVarObj.stateVariablesDeterminingDependencies = undefined;
         }
 
-        let copyComponentType =
-            stateVarObj.public &&
-            stateVarObj.shadowingInstructions.hasVariableComponentType;
-
         // Parameters for the shared shadow definition functions (see the
         // module-level `shadow*` functions above), stored on the
         // per-instance state-variable object instead of captured in
         // per-variable closures.
         stateVarObj.shadowOfComponentIdx = params.targetComponentIdx;
         stateVarObj.shadowVarName = varName;
-        stateVarObj.shadowCopyComponentType = copyComponentType;
 
         if (stateVarObj.isArray) {
             stateVarObj.shadowOverrideVarName = params.overrideVarName;
@@ -1569,11 +1579,11 @@ function _copyPassthroughAttributes(
     const attributesToCopy = [
         "forRenderer",
         "defaultValue",
-        "propagateToProps",
         ...(includeTriggerActionOnChange ? ["triggerActionOnChange"] : []),
         "ignoreFixed",
         "isLocation",
         "essentialVarName",
+        "nullIsMissing",
     ];
     for (const attrName2 of attributesToCopy) {
         if (attrName2 in attributeSpecification) {
@@ -1600,10 +1610,11 @@ function _copyPassthroughAttributes(
  * The `definition` resolves the attribute value from one of the four
  * dependency shapes (`attributeComponent` / `attributePrimitive` /
  * `attributeRefResolutions` / fall-back), then validates it via
- * `validateAttributeValue`. The fall-back consults the source composite
- * before the parent, so a more-local setting (e.g. a `<group>` the
- * component sits in) wins over a more-distant one (e.g. the surrounding
- * `<graph>`).
+ * `validateAttributeValue`. An attribute component holding a default
+ * gives way to a fall-back that is set (`readsAttributeComponent`). The
+ * fall-back consults the source composite before the parent, so a
+ * more-local setting (e.g. a `<group>` the component sits in) wins over a
+ * more-distant one (e.g. the surrounding `<graph>`).
  *
  * The `inverseDefinition` (used unless `noInverse` is set) routes a
  * desired value back to the same source — propagating to the
@@ -1625,13 +1636,41 @@ function _buildAttributeDerivedDefinitions({
     definition: (args: any) => any;
     inverseDefinition: (args: any) => Promise<any>;
 } {
+    // An attribute component whose value is a default, such as one
+    // shadowing an entry of a list that neither the list nor the entry's
+    // source sets a style for (`<point extend="$l[2]"/>`), sets nothing: a
+    // fall-back (where the component is) is read in its place, when there is
+    // one to read. Both `definition` and `inverseDefinition` use this, so a
+    // desired value goes back to the source that was read.
+    //
+    // A size it can't read (`width="$w px"` with `w` negative, or not a
+    // number) is `null`, and is read as if the attribute weren't written, so
+    // the component has its default, as when that size is written out and
+    // dropped at load (VAL-3, #1788, `componentSizeUnits.ts`).
+    const readsAttributeComponent = (dependencyValues: any, usedDefault: any) =>
+        Boolean(dependencyValues.attributeComponent) &&
+        !(
+            attributeSpecification.createComponentOfType === "componentSize" &&
+            dependencyValues.attributeComponent.stateValues[
+                stateVariableForAttributeValue!
+            ] === null
+        ) &&
+        !(
+            usedDefault.attributeComponent?.[stateVariableForAttributeValue!] &&
+            ((dependencyValues.sourceCompositeValue != null &&
+                !usedDefault.sourceCompositeValue) ||
+                (dependencyValues.parentValue != null &&
+                    !usedDefault.parentValue))
+        );
+
     const definition = function ({
         dependencyValues,
         usedDefault,
         essentialValues,
     }: any) {
         let attributeValue;
-        if (dependencyValues.attributeComponent) {
+        let readsPrimitive = false;
+        if (readsAttributeComponent(dependencyValues, usedDefault)) {
             // The `attributeComponent` dependency is wired only when
             // `createComponentOfType` is set (see the call sites'
             // `returnDependencies`), which is exactly when
@@ -1643,6 +1682,7 @@ function _buildAttributeDerivedDefinitions({
                 ];
         } else if (dependencyValues.attributePrimitive != null) {
             attributeValue = dependencyValues.attributePrimitive;
+            readsPrimitive = true;
         } else if (
             dependencyValues.attributeRefResolutions != null &&
             !usedDefault.attributeRefResolutions
@@ -1701,10 +1741,27 @@ function _buildAttributeDerivedDefinitions({
             attribute: attrName,
         });
 
+        // A primitive attribute is written as text in the DoenetML and can't
+        // be a reference or be written to, so a value it can't take, which is
+        // replaced by the default (`doenet-i0048`), is the author's: a
+        // warning (DIAG-2, #2506), as `type="banana"` on a `<slider>`. One
+        // read from an attribute component can come from a value that changes
+        // (`format="$t"`, or `$m.format` bound to an input), so it stays an
+        // info. (A value dropped for a default of `null`, `doenet-i0051`, is
+        // left an info: where it is reached, as `<answer type="bad">`, the
+        // component warns of it itself.)
+        const diagnostics = readsPrimitive
+            ? res.diagnostics.map((diagnostic: any) =>
+                  diagnostic.code === "doenet-i0048"
+                      ? { ...diagnostic, type: "warning" }
+                      : diagnostic,
+              )
+            : res.diagnostics;
+
         return {
             setValue: { [varName]: res.value },
             checkForActualChange: { [varName]: true },
-            sendDiagnostics: res.diagnostics,
+            sendDiagnostics: diagnostics,
         };
     };
 
@@ -1714,7 +1771,7 @@ function _buildAttributeDerivedDefinitions({
         usedDefault,
         essentialValues,
     }: any) {
-        if (!dependencyValues.attributeComponent) {
+        if (!readsAttributeComponent(dependencyValues, usedDefault)) {
             if (dependencyValues.attributePrimitive != null) {
                 // can't invert if have primitive
                 return { success: false };

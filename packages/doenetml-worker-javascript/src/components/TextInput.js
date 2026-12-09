@@ -27,6 +27,10 @@ export default class Textinput extends Input {
         defineSubmitAnswerExternalAction(this);
     }
     static componentType = "textInput";
+    // An edit not yet entered (`immediateValue`) is committed when the input
+    // is made, or shown again, unless it is the input the reader is editing
+    // (`Core.commitUnenteredEdits`, D50).
+    static holdsUnenteredEdit = true;
 
     static componentDocs = {
         summary: "An interactive text input",
@@ -171,7 +175,13 @@ export default class Textinput extends Input {
                 },
             }),
             definition({ dependencyValues }) {
-                if (dependencyValues.widthAttr) {
+                // a size it can't read is `null`, and is read as if the
+                // attribute weren't written (`ComponentSize.js`)
+                if (
+                    dependencyValues.widthAttr &&
+                    dependencyValues.widthAttr.stateValues.componentSize !==
+                        null
+                ) {
                     return {
                         setValue: {
                             width: dependencyValues.widthAttr.stateValues
@@ -200,7 +210,11 @@ export default class Textinput extends Input {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
-                if (dependencyValues.widthAttr) {
+                if (
+                    dependencyValues.widthAttr &&
+                    dependencyValues.widthAttr.stateValues.componentSize !==
+                        null
+                ) {
                     return {
                         success: true,
                         instructions: [
@@ -287,6 +301,14 @@ export default class Textinput extends Input {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
+                // A text input holds text. A value of another type, such as
+                // the math an `<updateValue>` without `type="text"` sends,
+                // is refused rather than stored, where reading it as text
+                // would throw (DIAG-5, #2607).
+                if (typeof desiredStateVariableValues.value !== "string") {
+                    return { success: false };
+                }
+
                 let instructions = [
                     {
                         setDependency: "valueChanged",

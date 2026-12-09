@@ -3,14 +3,20 @@ import {
     reorderedValueListClass,
 } from "./abstract/ReorderedValueList";
 import { entryKind } from "./abstract/ValueListComponent";
-import { returnSortAttributes } from "./Sort";
-import { compareExtractedValues } from "../utils/listValues";
+import Sort, { returnSortAttributes } from "./Sort";
+import {
+    compareForSorting,
+    isBlankMath,
+    isRealNumber,
+    numberBlankMark,
+} from "../utils/listValues";
 import { coordinatesOf, coordinatesValue } from "./abstract/GraphicalValueList";
 
 /**
  * The list form of `<sort>` (`reorderedValueListClass`): the values of its
- * children, sorted as `<sort>` sorts them (`compareExtractedValues`), by
- * value when every value is a number and as text otherwise; points and
+ * children, sorted as `<sort>` sorts them (`compareForSorting`): by value
+ * when every value is a number, and otherwise those with a numerical value by
+ * it, before the rest by their text; points and
  * vectors by one coordinate (`sortByComponent`), of a vector's displacement
  * or, with `sortVectorsBy="tail"`, its tail. Equal values keep the order of
  * the children.
@@ -18,6 +24,10 @@ import { coordinatesOf, coordinatesValue } from "./abstract/GraphicalValueList";
 function sortListClass(Base) {
     return class SortList extends reorderedValueListClass(Base) {
         static componentType = "_sortList";
+
+        static get collectionCompositeClass() {
+            return Sort;
+        }
 
         static createAttributesObject() {
             let attributes = super.createAttributesObject();
@@ -45,6 +55,10 @@ function sortListClass(Base) {
                             dependencyType: "stateVariable",
                             variableName: "sortByComponent",
                         },
+                        childOrderMissing: {
+                            dependencyType: "stateVariable",
+                            variableName: "childOrderMissing",
+                        },
                         ...(entryType === "vector" &&
                         stateValues.sortVectorsBy === "tail"
                             ? {
@@ -59,18 +73,27 @@ function sortListClass(Base) {
                         const sortedValues =
                             dependencyValues.childOrderTails ??
                             dependencyValues.childOrderValues;
-                        const comparables = sortedValues.map((value) =>
-                            entryType === "point" || entryType === "vector"
-                                ? comparableCoordinate(
-                                      value,
-                                      dependencyValues.sortByComponent,
-                                  )
-                                : comparableEntryValue(value, kind),
+                        const comparables = sortedValues.map((value, ind) =>
+                            dependencyValues.childOrderMissing[ind]
+                                ? // a blank, placed last (`compareForSorting`)
+                                  {
+                                      numericalValue: NaN,
+                                      textValue: "",
+                                      numeric: true,
+                                      missing: true,
+                                  }
+                                : entryType === "point" ||
+                                    entryType === "vector"
+                                  ? comparableCoordinate(
+                                        value,
+                                        dependencyValues.sortByComponent,
+                                    )
+                                  : comparableEntryValue(value, kind),
                         );
                         const numeric = comparables.every((x) => x.numeric);
                         const entryOrder = [...comparables.keys()].sort(
                             (a, b) =>
-                                compareExtractedValues(
+                                compareForSorting(
                                     comparables[a],
                                     comparables[b],
                                     numeric,
@@ -82,6 +105,47 @@ function sortListClass(Base) {
                         };
                     },
                 },
+            };
+            // Whether each entry, in the order of the children, is blank:
+            // a reference that names nothing or past the end of a list, a
+            // child that is missing, or a blank entry of a list among the
+            // children (VAL-5, D40), which `<sort>` places last.
+            definitions.childOrderMissing = {
+                returnDependencies: () => ({
+                    entryStructure: {
+                        dependencyType: "stateVariable",
+                        variableName: "childOrderEntryStructure",
+                    },
+                    children: {
+                        dependencyType: "child",
+                        childGroups: componentGroups,
+                        variableNames: ["valueMissing", "contentMissing"],
+                        variablesOptional: true,
+                    },
+                }),
+                definition: ({ dependencyValues }) => ({
+                    setValue: {
+                        childOrderMissing: dependencyValues.entryStructure.map(
+                            (source) => {
+                                if (source.missing) {
+                                    return true;
+                                }
+                                if (source.componentInd === undefined) {
+                                    return false;
+                                }
+                                const child =
+                                    dependencyValues.children[
+                                        source.componentInd
+                                    ];
+                                return Boolean(
+                                    child?.componentType === "_missing" ||
+                                    child?.stateValues?.valueMissing ||
+                                    child?.stateValues?.contentMissing,
+                                );
+                            },
+                        ),
+                    },
+                }),
             };
             if (entryType === "vector") {
                 // The tail of each vector, in the order of the children, by
@@ -123,8 +187,9 @@ function sortListClass(Base) {
 /**
  * What an entry of `kind` is compared by, as `extractComparableValue`
  * compares a component of its type: a number by its value, a math by the
- * number it evaluates to (or as text, if any value is not a number), a text
- * and a boolean as text.
+ * number it evaluates to (`compareForSorting` orders one with none, such as
+ * `x` or `i`, after those with one, by its text), a text and a boolean as
+ * text.
  */
 function comparableEntryValue(value, kind) {
     if (kind === "number") {
@@ -132,6 +197,8 @@ function comparableEntryValue(value, kind) {
             numericalValue: value,
             textValue: String(value),
             numeric: true,
+            // a number with no value is a blank (D10), placed last
+            ...numberBlankMark(value),
         };
     }
     if (kind === "math") {
@@ -139,7 +206,9 @@ function comparableEntryValue(value, kind) {
         return {
             numericalValue,
             textValue: value.toString(),
-            numeric: !Number.isNaN(numericalValue),
+            numeric: isRealNumber(numericalValue),
+            // a blank, placed last (`compareForSorting`)
+            ...(isBlankMath(value) ? { blank: true } : {}),
         };
     }
     return {
@@ -164,7 +233,7 @@ function comparableCoordinate(value, sortByComponent) {
     return {
         numericalValue,
         textValue: coordinate.toString(),
-        numeric: !Number.isNaN(numericalValue),
+        numeric: isRealNumber(numericalValue),
     };
 }
 

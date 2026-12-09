@@ -12,6 +12,10 @@ import {
     functionEvaluator,
     invertRepeatTemplate,
 } from "../../utils/repeatTemplate";
+import {
+    arrayKeysInFirstWriteOrder,
+    inFirstWriteOrder,
+} from "../../utils/firstWriteOrder";
 
 /**
  * What a repeat made a list (`RepeatValueList`, `RepeatPointList`) shares,
@@ -154,6 +158,10 @@ export function addRepeatListDefinitions(stateVariableDefinitions) {
                     dependencyType: "stateVariable",
                     variableName: "step",
                 },
+                last: {
+                    dependencyType: "stateVariable",
+                    variableName: "last",
+                },
                 exclude: {
                     dependencyType: "stateVariable",
                     variableName: "exclude",
@@ -161,6 +169,10 @@ export function addRepeatListDefinitions(stateVariableDefinitions) {
                 lowercase: {
                     dependencyType: "stateVariable",
                     variableName: "lowercase",
+                },
+                validSequence: {
+                    dependencyType: "stateVariable",
+                    variableName: "validSequence",
                 },
             };
         },
@@ -177,6 +189,11 @@ export function addRepeatListDefinitions(stateVariableDefinitions) {
                         0,
                     );
                 return { setValue: { numIterates, forValues: [] } };
+            }
+            // An invalid sequence (a letters `from` that is not letters)
+            // has no iterations, as the repeat shows none (#2173).
+            if (!dependencyValues.validSequence) {
+                return { setValue: { numIterates: 0, forValues: [] } };
             }
             const forValues = returnSequenceValues(dependencyValues);
             return {
@@ -294,9 +311,7 @@ export function addRepeatListDefinitions(stateVariableDefinitions) {
 
     // Whether the entries of each of those lists take a write, read only when
     // a value is written, apart from what the values depend on, as it may
-    // read the values (`<numberList fixed="$r[1]=1">`). As a reference to an
-    // entry (`ValueRef`), which reads its list's `modifyIndirectly` too, so
-    // that a write the template can take elsewhere goes there.
+    // read the values (`<numberList fixed="$r[1]=1">`).
     stateVariableDefinitions.entryListsCanBeModified = {
         stateVariablesDeterminingDependencies: ["templateAnalysis"],
         returnDependencies({ stateValues }) {
@@ -311,12 +326,6 @@ export function addRepeatListDefinitions(stateVariableDefinitions) {
                     variableName: "entriesCanBeModified",
                     variablesOptional: true,
                 };
-                dependencies[`modifyIndirectly${e}`] = {
-                    dependencyType: "stateVariable",
-                    componentIdx,
-                    variableName: "modifyIndirectly",
-                    variablesOptional: true,
-                };
             }
             return dependencies;
         },
@@ -324,8 +333,7 @@ export function addRepeatListDefinitions(stateVariableDefinitions) {
             const entryListsCanBeModified = [];
             for (let e = 0; `canBeModified${e}` in dependencyValues; e++) {
                 entryListsCanBeModified.push(
-                    (dependencyValues[`canBeModified${e}`] ?? false) &&
-                        dependencyValues[`modifyIndirectly${e}`] !== false,
+                    dependencyValues[`canBeModified${e}`] ?? false,
                 );
             }
             return { setValue: { entryListsCanBeModified } };
@@ -547,7 +555,10 @@ export function repeatTemplateEntriesDefinition({
             }
             const writability = await readWritability(stateValues);
             const instructions = [];
-            for (const arrayKey in desiredStateVariableValues[arrayName]) {
+            // the first entry's writes, and the first of each, land last
+            for (const arrayKey of arrayKeysInFirstWriteOrder(
+                desiredStateVariableValues[arrayName],
+            )) {
                 const dependencyValues = dependencyValuesByKey[arrayKey];
                 if (!dependencyValues) {
                     continue;
@@ -575,7 +586,9 @@ export function repeatTemplateEntriesDefinition({
                         },
                     });
                 }
-                for (const { code, desiredValue } of inverse.writes) {
+                for (const { code, desiredValue } of inFirstWriteOrder(
+                    inverse.writes,
+                )) {
                     if (code.entry !== undefined) {
                         instructions.push({
                             setDependency:

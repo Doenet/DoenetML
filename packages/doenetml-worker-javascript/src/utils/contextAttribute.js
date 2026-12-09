@@ -11,8 +11,9 @@ import { copyOfLiteralAttribute } from "./literalAttribute";
  * attribute, where it has one, decides. Otherwise it is fixed when anything
  * it sits in or stands for is: its parent, the composite that made it, the
  * component it is an adapter of, the component it is a reference to (its
- * shadow source, or the referent of a value reference), and the source of
- * the list entry it was made from. An unlinked copy, which is its source's
+ * shadow source, or the referent of a value reference, or, for one an
+ * `extend` made of another type, its source, `typeChangedFrom`), and the
+ * source of the list entry it was made from. An unlinked copy, which is its source's
  * DoenetML pasted where it sits, takes the attribute written on its source
  * as its own (`serialize`), and nothing else from it. A
  * setting of false in any of these only stops that one from fixing it. When
@@ -47,6 +48,8 @@ function contextAttributeDependencies({
     attributeName,
     source,
     ownAttribute,
+    listEntrySource,
+    sourceIsProperty,
 }) {
     const dependencies = {
         parent: {
@@ -61,8 +64,36 @@ function contextAttributeDependencies({
             dependencyType: "adapterSourceStateVariable",
             variableName: attributeName,
         },
-        ...listEntrySourceDependencies(component, attributeName),
+        ...listEntrySourceDependencies(
+            listEntrySource
+                ? { doenetAttributes: { listEntrySource } }
+                : component,
+            attributeName,
+        ),
     };
+    // A component an `extend` made of another type, holding what it is made
+    // from (`wrapAsWrittenType` in `utils/copy.js`), reads its source as a
+    // reference does. Made from a property or a list entry, it reads the
+    // variable that property names on its source, through the component it
+    // holds, as that one does (not that one's own, which reads its parent).
+    const typeChangedFrom = component?.doenetAttributes?.typeChangedFrom;
+    if (typeChangedFrom?.ofProp !== undefined) {
+        if (typeChangedFrom.ofProp !== attributeName) {
+            dependencies.typeChangedFrom = {
+                dependencyType: "shadowSourceStateVariable",
+                componentIdx: typeChangedFrom.componentIdx,
+                variableName: attributeName,
+                contextVariableOfProp: true,
+            };
+        }
+    } else if (typeChangedFrom?.variables?.[attributeName]) {
+        dependencies.typeChangedFrom = {
+            dependencyType: "stateVariable",
+            componentIdx: typeChangedFrom.componentIdx,
+            variableName: typeChangedFrom.variables[attributeName],
+            variablesOptional: true,
+        };
+    }
     if (ownAttribute) {
         dependencies.own = {
             dependencyType: "stateVariable",
@@ -73,6 +104,13 @@ function contextAttributeDependencies({
     if (source !== undefined) {
         if (source) {
             dependencies.source = source;
+            if (sourceIsProperty) {
+                // what it names is a property of its source (D65 decision 1)
+                dependencies.sourceIsProperty = {
+                    dependencyType: "value",
+                    value: true,
+                };
+            }
         }
     } else if (component?.doenetAttributes?.extendsList !== undefined) {
         // A list made by an `extend` of a list (`convertToCopy`) reads the
@@ -139,6 +177,7 @@ function contextAttributeValue({ dependencyValues, usedDefault }) {
         "sourceComposite",
         "adapterSource",
         "referenceSource",
+        "typeChangedFrom",
         "source",
     ]) {
         if (
@@ -171,13 +210,21 @@ function contextAttributeValue({ dependencyValues, usedDefault }) {
  * `sourceDependency(component, stateValues)`, when given, returns the
  * dependency on what the component is a reference to (`null` for none), in
  * place of its shadow source, from the variables in
- * `stateVariablesDeterminingDependencies`. Without `ownAttribute`, the
- * component has no attribute for it.
+ * `stateVariablesDeterminingDependencies`. `listEntrySourceOf(component,
+ * stateValues)`, when given, returns the list entry the component reads the
+ * variable of the entry's source from (`listEntrySource`), in place of the
+ * one recorded on the component. `sourceIsPropertyOf(component,
+ * stateValues)`, when given, returns whether what `sourceDependency` names
+ * is a property of its source, through which `fixed` and `fixLocation`
+ * can't be written.
+ * Without `ownAttribute`, the component has no attribute for it.
  */
 export function contextAttributeDefinition({
     attributeName,
     base,
     sourceDependency,
+    sourceIsPropertyOf,
+    listEntrySourceOf,
     stateVariablesDeterminingDependencies,
     ownAttribute = true,
 }) {
@@ -189,6 +236,14 @@ export function contextAttributeDefinition({
                 attributeName,
                 source: sourceDependency?.(this.svComponent, stateValues),
                 ownAttribute,
+                listEntrySource: listEntrySourceOf?.(
+                    this.svComponent,
+                    stateValues,
+                ),
+                sourceIsProperty: sourceIsPropertyOf?.(
+                    this.svComponent,
+                    stateValues,
+                ),
             });
         },
         definition({ dependencyValues, usedDefault }) {
@@ -210,21 +265,64 @@ export function contextAttributeDefinition({
             // it off again. A component inside a copied one keeps the value
             // its source is given (`EssentialValueWriter`), so the write
             // changes it wherever it sits.
-            const attribute = this?.svComponent?.attributes?.[attributeName];
+            //
+            // A reference to a property (`$m.value`, `$P.x`) has no `fixed`
+            // or `fixLocation` of its own to change, and its source's is not
+            // its to change either: a property is a value, not the
+            // component. So a write to either is refused, as one through a
+            // list entry is (D65 decision 1, #2750 item 2).
+            //
+            // That is a shadow of a prop, a component an `extend` made of
+            // another type from a prop or a list entry (`typeChangedFrom`,
+            // which reads its source as `typeChangedFrom`, not `source`), and
+            // a list made by an `extend` of a property (`$P.xs`,
+            // `sourceIsProperty`).
+            const component = this?.svComponent;
+            const attribute = component?.attributes?.[attributeName];
             const written =
                 attribute?.component !== undefined ||
                 attribute?.primitive !== undefined ||
                 attribute?.type === "literal";
+            const hasSource =
+                dependencyValues.source !== null &&
+                dependencyValues.source !== undefined;
             if (
                 !written &&
-                dependencyValues.source !== null &&
-                dependencyValues.source !== undefined
+                ((hasSource &&
+                    (component?.shadows?.propVariable !== undefined ||
+                        dependencyValues.sourceIsProperty === true)) ||
+                    component?.doenetAttributes?.typeChangedFrom?.ofProp !==
+                        undefined)
             ) {
+                return { success: false };
+            }
+            if (!written && hasSource) {
                 return {
                     success: true,
                     instructions: [
                         {
                             setDependency: "source",
+                            desiredValue:
+                                desiredStateVariableValues[attributeName],
+                        },
+                    ],
+                };
+            }
+            // A component an `extend` made of another type from a component
+            // (`<number extend="$m"/>`) reads its source as
+            // `typeChangedFrom`, and passes the write there likewise.
+            if (
+                !written &&
+                component?.doenetAttributes?.typeChangedFrom?.variables?.[
+                    attributeName
+                ] === attributeName &&
+                "typeChangedFrom" in dependencyValues
+            ) {
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setDependency: "typeChangedFrom",
                             desiredValue:
                                 desiredStateVariableValues[attributeName],
                         },
@@ -282,7 +380,8 @@ export function addContextAttributeDefinitions({
 /**
  * What `component` shadows, when it is a reference or a component inside one
  * (a shadow, not of a prop), or the list it names, when it is a list made by
- * an `extend` of a list (`extendsList`), or the unlinked copy of the list it
+ * an `extend` of a list (`extendsList`, or, through a path resolved only at
+ * run time, what its `_copy` names), or the unlinked copy of the list it
  * names, when it is a list made by a `copy` of a list (`copyListViaComposite`),
  * or the composite it names, when that copy copied the composite's
  * replacements, so that a copy of it, pasted as the DoenetML it is linked
@@ -298,6 +397,22 @@ export async function pastedShadowSource(component, components) {
         const listIdx = component?.doenetAttributes?.extendsList;
         if (listIdx !== undefined) {
             return components?.[listIdx];
+        }
+        // or, through a path not resolved when the extend was planned
+        // (`$r[1].ml`), the list its `_copy` names now (#2244)
+        const extendComposite =
+            components?.[component?.doenetAttributes?.extendListViaComposite];
+        if (extendComposite) {
+            const extendIdx = await extendComposite.stateValues.extendIdx;
+            const unresolvedPath =
+                await extendComposite.stateValues.unresolvedPath;
+            const named =
+                typeof extendIdx === "number" && !(unresolvedPath?.length > 0)
+                    ? components[extendIdx]
+                    : undefined;
+            return named?.constructor.listEntryComponentType === undefined
+                ? undefined
+                : named;
         }
         // a list made by a `copy` of a list stands for the unlinked copy of
         // that list its `_copy` makes, which has the list's attributes as
@@ -373,9 +488,9 @@ async function writtenAttributeComponent(component, attributeName, components) {
  * fixes its entries, or else the one written on the entry's source (`<point
  * fixed="$b">` in a `<pointList>` or found by a `<collect>`, or, for an entry
  * of a list among the list's children, `<pointList>$pl</pointList>`, that
- * list's entry). Only a list of points or vectors records its entries'
- * sources (`entryChildren`); for another list, as a `<mathList>`, it is only
- * the one written on the list, as for a reference to the entry.
+ * list's entry). A list of points or vectors records its entries' sources
+ * as `entryChildren`; another list, as a `<mathList>`, a `<booleanList>` or
+ * a `<collect>` of maths, as `entryGraphSources` (#2239, #2526).
  */
 export async function writtenEntryAttributeComponent({
     list,
@@ -388,8 +503,24 @@ export async function writtenEntryAttributeComponent({
         attributeName,
         components,
     );
-    if (fromList || !list?.state?.entryChildren) {
+    if (fromList) {
         return fromList;
+    }
+    if (!list?.state?.entryChildren) {
+        // a list that records the component each entry comes from
+        // (`entryGraphSources`), a `<mathList>`, a `<booleanList>` or a
+        // `<collect>` of maths: the one entry `index` comes from (#2239)
+        if (!list?.state?.entryGraphSources) {
+            return fromList;
+        }
+        const sourceIdx = (await list.stateValues.entryGraphSources)[index];
+        return typeof sourceIdx === "number"
+            ? writtenAttributeComponent(
+                  components?.[sourceIdx],
+                  attributeName,
+                  components,
+              )
+            : fromList;
     }
     const entrySource = (await list.stateValues.entryChildren)[index];
     const source = components?.[entrySource?.componentIdx];

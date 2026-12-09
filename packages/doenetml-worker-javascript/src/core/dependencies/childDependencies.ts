@@ -9,6 +9,12 @@ import { Dependency, INITIAL_CHANGE_RECORD } from "./Dependency";
 import { gatherDescendants } from "../../utils/descendants";
 import { LIST_ENTRY_ARRAY_PREFIX } from "../../utils/listEntryReference";
 import { ensureListEntryPropertyArray } from "../listEntryPropertyArrays";
+import { isWrapperOfSeveral } from "../../utils/wrappers";
+import {
+    compositesParametersOf,
+    listIsReferenced,
+    listIsWrittenInBrackets,
+} from "../../utils/math";
 
 export class ChildDependency extends Dependency {
     static dependencyType = "child";
@@ -47,6 +53,18 @@ export class ChildDependency extends Dependency {
             );
         }
 
+        // `childIndices` count the children as they are, a list component
+        // among them one child, rather than once the lists are expanded into
+        // their entries, so that a parent that knows where an entry is (a
+        // list's `entryStructure`) reads that child alone, not every child
+        // to place it (D79).
+        this.childIndicesBeforeExpansion =
+            this.definition.childIndicesBeforeExpansion;
+        // With `childIndicesBeforeExpansion`, the entry of a list component
+        // at those indices that is given, alone, of the entries it is
+        // expanded into.
+        this.listEntryIndex = this.definition.listEntryIndex;
+
         this.skipComponentIndices = this.definition.skipComponentIndices;
         this.skipPlaceholders = this.definition.skipPlaceholders;
 
@@ -60,6 +78,14 @@ export class ChildDependency extends Dependency {
         // as for a parent that keys its children's text by the composite
         // the text came from.
         this.reportCompositeChanges = this.definition.reportCompositeChanges;
+
+        // Whether each composite the children are replacements of is marked
+        // as a wrapper holding several components (`wrapperOfSeveral` of
+        // `compositeReplacementRange`, `isWrapperOfSeveral`): a `<group>`, as
+        // written or made for an iteration, a pick or a case, holding
+        // several, which a `<shuffle>` moves as one item (COLL-4).
+        // A bare reference to a group (`$g`) stands for it, and is marked.
+        this.markWrappersOfSeveral = this.definition.markWrappersOfSeveral;
     }
 
     async determineDownstreamComponents() {
@@ -145,13 +171,15 @@ export class ChildDependency extends Dependency {
         // if childIndices specified, filter out just those indices
         // Note: indices are relative to the selected ones
         // (not actual index in activeChildren)
-        // so filter uses the i argument, not the x argument
+        // so filter uses the i argument, not the x argument.
+        // A negative index counts from the end: `-1` is the last.
         // A list component is several children of the value, one per
         // entry, so with one among the children the indices pick from the
         // value once the lists are expanded (`expandListChildren`).
         this.childIndicesAfterExpansion = false;
         if (this.childIndices) {
             if (
+                !this.childIndicesBeforeExpansion &&
                 activeChildrenIndices.some(
                     (x: any) =>
                         parent.activeChildren[x]?.constructor
@@ -161,8 +189,11 @@ export class ChildDependency extends Dependency {
             ) {
                 this.childIndicesAfterExpansion = true;
             } else {
+                const numSelected = activeChildrenIndices.length;
                 activeChildrenIndices = activeChildrenIndices.filter(
-                    (x: any, i: number) => this.childIndices.includes(i),
+                    (x: any, i: number) =>
+                        this.childIndices.includes(i) ||
+                        this.childIndices.includes(i - numSelected),
                 );
             }
         }
@@ -300,7 +331,7 @@ export class ChildDependency extends Dependency {
                                 compositeNotReady
                             ];
                         if (
-                            compositeComp.attributes.createComponentOfType
+                            compositeComp.attributes._createComponentOfType
                                 ?.primitive
                         ) {
                             compositesBlockingWithComponentType.push(
@@ -430,8 +461,18 @@ export class ChildDependency extends Dependency {
                             firstInd: translatedFirstInd,
                             lastInd: translatedLastInd,
                             asList: compositeInfo.asList,
+                            ...(compositeInfo.isList ? { isList: true } : {}),
                             potentialListComponents:
                                 translatedPotentialListComponents,
+                            ...(this.markWrappersOfSeveral
+                                ? {
+                                      wrapperOfSeveral: isWrapperOfSeveral(
+                                          this.dependencyHandler._components[
+                                              compositeInfo.compositeIdx
+                                          ],
+                                      ),
+                                  }
+                                : {}),
                         });
                     }
                 }
@@ -588,6 +629,8 @@ export class ChildDependency extends Dependency {
             }
         }
 
+        this.markEmptyCollections(resultValueWithPrimitives);
+
         resultValueWithPrimitives.compositeReplacementRange =
             compositeReplacementRange;
 
@@ -683,21 +726,31 @@ export class ChildDependency extends Dependency {
         }
 
         // An entry answers to the aliases of the type it presents as.
+        const presentedClass =
+            this.dependencyHandler.componentInfoObjects.allComponentClasses[
+                presented.componentType
+            ];
         const names: string[] = this.dependencyHandler.core.substituteAliases({
             stateVariables: originalVarNames,
-            componentClass:
-                this.dependencyHandler.componentInfoObjects.allComponentClasses[
-                    presented.componentType
-                ],
+            componentClass: presentedClass,
         });
+        // The value of the type presented as, after its aliases: a point's
+        // `value` is its `coords`.
+        const valueName =
+            presented.adapterVariable === undefined
+                ? undefined
+                : this.dependencyHandler.core.substituteAliases({
+                      stateVariables: ["value"],
+                      componentClass: presentedClass,
+                  })[0];
 
         const mapped = names.map((name) => {
             // An entry presenting as an adapter's type reads, as its value,
-            // the variable of the entry that the adapter would have read.
+            // the variable of the entry that the adapter would have read
+            // (a math of a `<mathList>` in a `<pointList>` is a point whose
+            // `coords` are the math's value).
             const entryVariable =
-                presented.adapterVariable !== undefined && name === "value"
-                    ? presented.adapterVariable
-                    : name;
+                name === valueName ? presented.adapterVariable! : name;
             const listVariable =
                 listClass.listEntryStateVariables[entryVariable];
             if (listVariable !== undefined) {
@@ -824,7 +877,18 @@ export class ChildDependency extends Dependency {
 
             const firstInd = expanded.length;
 
-            if (numEntries === 0 && this.listMustHaveAnEntry(comp)) {
+            // One entry alone (`listEntryIndex`), when the list has it.
+            const entryIndices =
+                this.listEntryIndex === undefined
+                    ? undefined
+                    : this.listEntryIndex < numEntries
+                      ? [this.listEntryIndex]
+                      : [];
+            if (
+                entryIndices === undefined &&
+                numEntries === 0 &&
+                this.listMustHaveAnEntry(comp)
+            ) {
                 expanded.push(
                     this.blankListEntry({ comp, item, isArray, presented }),
                 );
@@ -840,13 +904,15 @@ export class ChildDependency extends Dependency {
                     firstInd,
                     lastInd: firstInd,
                     asList: true,
+                    isList: true,
                     potentialListComponents: [true],
                 });
                 downInd++;
                 continue;
             }
 
-            for (let entryInd = 0; entryInd < numEntries; entryInd++) {
+            for (const entryInd of entryIndices ??
+                Array.from({ length: numEntries }, (_, i) => i)) {
                 const entry: any = {
                     componentType: presented.componentType,
                     listEntryIndex: entryInd,
@@ -881,29 +947,31 @@ export class ChildDependency extends Dependency {
                 newDownInd++;
             }
 
-            // The list was one child at `firstInd` and is now `numEntries`.
+            // The list was one child at `firstInd` and is now `numMade`.
+            const numMade = expanded.length - firstInd;
             for (const range of ranges) {
                 if (range.firstInd <= firstInd && range.lastInd >= firstInd) {
                     range.potentialListComponents.splice(
                         firstInd - range.firstInd,
                         1,
-                        ...Array(numEntries).fill(true),
+                        ...Array(numMade).fill(true),
                     );
-                    range.lastInd += numEntries - 1;
+                    range.lastInd += numMade - 1;
                 } else if (range.firstInd > firstInd) {
-                    range.firstInd += numEntries - 1;
-                    range.lastInd += numEntries - 1;
+                    range.firstInd += numMade - 1;
+                    range.lastInd += numMade - 1;
                 }
             }
             ranges.push({
                 compositeIdx: componentIdx,
                 firstInd,
-                lastInd: firstInd + numEntries - 1,
+                lastInd: firstInd + numMade - 1,
                 asList:
                     "asList" in comp.state
                         ? await comp.stateValues.asList
                         : true,
-                potentialListComponents: Array(numEntries).fill(true),
+                isList: true,
+                potentialListComponents: Array(numMade).fill(true),
             });
 
             downInd++;
@@ -920,6 +988,11 @@ export class ChildDependency extends Dependency {
         }
 
         expanded.compositeReplacementRange = ranges;
+        // where each child comes from: a primitive, or a component among
+        // the children as they are (`downstreamInd`), and for an entry of a
+        // list, its index there (`entryIndex`), which a parent reading one
+        // entry alone names (`childIndicesBeforeExpansion`)
+        expanded.expandedChildSources = childSources;
 
         if (valuesChanged) {
             result.changes.valuesChanged = newValuesChanged;
@@ -933,18 +1006,18 @@ export class ChildDependency extends Dependency {
 
     /**
      * Whether a list with no entries is seen as one blank child: a reference
-     * to the list (the replacement of a `_copy`) where composites must have a
+     * to the list (`listIsReferenced`) where composites must have a
      * replacement, as a copy of an empty composite gets one there
-     * (`utils/copy.js`).
+     * (`utils/copy.js`); or a list written directly in a `<math>` (or a
+     * `<boolean>`) between brackets or commas (`listIsWrittenInBrackets`),
+     * which gives the brackets no items (D82).
      */
     listMustHaveAnEntry(comp: any) {
-        if (comp.replacementOf?.componentType !== "_copy") {
-            return false;
-        }
         const listParent = this.dependencyHandler._components[comp.parentIdx];
-        return Boolean(
-            listParent?.sharedParameters?.compositesMustHaveAReplacement,
-        );
+        if (!listIsReferenced(comp)) {
+            return listIsWrittenInBrackets(listParent, comp);
+        }
+        return compositesParametersOf(listParent).mustHaveAReplacement;
     }
 
     /**
@@ -965,10 +1038,25 @@ export class ChildDependency extends Dependency {
     }) {
         const listParent = this.dependencyHandler._components[comp.parentIdx];
         const componentType =
-            listParent?.sharedParameters?.compositesDefaultReplacementType ??
+            compositesParametersOf(listParent).defaultReplacementType ??
             presented.componentType;
         const blank = comp.constructor.listBlankEntryStateValues(componentType);
-        const entry: any = { componentType };
+        // `emptyList`: the blank stands for a list with no entries, which a
+        // parent that writes its children out, a `<math>`, reads as no items
+        // (D82): `{$l}` of an empty list is `{}`, not `{＿}`. Where the list
+        // was referenced (`$l`), for what the parent says about it.
+        // (A list written in the math, not referenced, is marked where it
+        // is written.)
+        const reference = listIsReferenced(comp)
+            ? comp.replacementOf
+            : undefined;
+        const entry: any = {
+            componentType,
+            emptyList: this.emptyListMark({
+                position: reference?.position ?? comp.position,
+                sourceDoc: reference ? reference.sourceDoc : comp.sourceDoc,
+            }),
+        };
         if (item.componentIdx !== undefined) {
             entry.componentIdx = item.componentIdx;
         }
@@ -983,6 +1071,49 @@ export class ChildDependency extends Dependency {
             }
         }
         return entry;
+    }
+
+    /**
+     * The `emptyList` mark of a child standing for a list with no entries,
+     * written or referenced at `position`: where it is, and the reference
+     * as written, when it is one (`$l`), for what the parent says about it.
+     */
+    emptyListMark({ position, sourceDoc }: { position: any; sourceDoc: any }) {
+        const source =
+            this.dependencyHandler.core.allDoenetMLs?.[sourceDoc ?? 0];
+        const written =
+            position?.start?.offset !== undefined &&
+            position?.end?.offset !== undefined
+                ? source?.slice(position.start.offset, position.end.offset)
+                : undefined;
+        return {
+            position,
+            sourceDoc,
+            reference: written?.startsWith("$") ? written : undefined,
+        };
+    }
+
+    /**
+     * Mark each child that is the blank made in place of a collection built
+     * as a composite that made nothing (`emptyCollection`, set by
+     * `verifyReplacementsMatchSpecifiedType`), as a list with no entries is
+     * marked (`blankListEntry`): it gives the parent no items (D82).
+     */
+    markEmptyCollections(values: any[]) {
+        for (const [ind, item] of values.entries()) {
+            if (typeof item !== "object" || item?.componentIdx === undefined) {
+                continue;
+            }
+            const emptyCollection =
+                this.dependencyHandler._components[item.componentIdx]
+                    ?.doenetAttributes?.emptyCollection;
+            if (emptyCollection) {
+                values[ind] = {
+                    ...item,
+                    emptyList: this.emptyListMark(emptyCollection),
+                };
+            }
+        }
     }
 
     /**
@@ -1014,7 +1145,10 @@ export class ChildDependency extends Dependency {
             if (isComponent) {
                 downInd++;
             }
-            if (!this.childIndices.includes(ind)) {
+            if (
+                !this.childIndices.includes(ind) &&
+                !this.childIndices.includes(ind - expanded.length)
+            ) {
                 continue;
             }
             if (isComponent) {
@@ -1441,7 +1575,16 @@ export class DescendantDependency extends Dependency {
         return result;
     }
 
-    gatherUnexpandedComposites(component: any) {
+    gatherUnexpandedComposites(
+        component: any,
+        visited: Set<number> = new Set(),
+    ) {
+        // A composite and its replacements are both among the children of
+        // its parent, and the replacements are searched again from the
+        // composite, so each component is checked once (what it finds is
+        // merged into the same result the first time it is reached).
+        visited.add(component.componentIdx);
+
         let unexpandedCompositesReadyByParentName: Record<string, any> = {};
         let unexpandedCompositesNotReadyByParentName: Record<string, any> = {};
         let haveUnexpandedCompositeReady = false;
@@ -1497,10 +1640,31 @@ export class DescendantDependency extends Dependency {
             }
         }
 
-        for (const childIdxStr in component.allChildren) {
-            let child = component.allChildren[childIdxStr].component;
-            if (typeof child === "object") {
-                let result = this.gatherUnexpandedComposites(child);
+        const toCheck = Object.values(component.allChildren ?? {}).map(
+            (child: any) => child.component,
+        );
+        // The replacements of a composite are searched
+        // (`useReplacementsForComposites`, `gatherDescendants`), so a
+        // composite among them that is not expanded, which stands as a
+        // placeholder, is waited for as one among the children is. The
+        // replacements of a composite that is a child are also children of
+        // its parent, so are checked there too.
+        if (this.useReplacementsForComposites && component.replacements) {
+            toCheck.push(
+                ...component.replacements.slice(
+                    0,
+                    component.replacements.length -
+                        (component.replacementsToWithhold ?? 0),
+                ),
+            );
+        }
+        for (const child of toCheck) {
+            if (
+                typeof child === "object" &&
+                child !== null &&
+                !visited.has(child.componentIdx)
+            ) {
+                let result = this.gatherUnexpandedComposites(child, visited);
                 if (result.haveUnexpandedCompositeReady) {
                     Object.assign(
                         unexpandedCompositesReadyByParentName,
@@ -1533,12 +1697,12 @@ export class DescendantDependency extends Dependency {
         let adjustedUnexpanded = [];
         for (let compositeIdx of unexpandedComposites) {
             let composite = this.dependencyHandler._components[compositeIdx];
-            if (composite.attributes.createComponentOfType) {
+            if (composite.attributes._createComponentOfType) {
                 let placeholderType =
-                    this.dependencyHandler.componentInfoObjects
-                        .componentTypeLowerCaseMapping[
-                        composite.attributes.createComponentOfType.primitive.value.toLowerCase()
-                    ];
+                    this.dependencyHandler.componentInfoObjects.componentTypeAsWritten(
+                        composite.attributes._createComponentOfType.primitive
+                            .value,
+                    );
 
                 let matches = this.componentTypes.some((ct: any) =>
                     this.dependencyHandler.componentInfoObjects.isInheritedComponentType(

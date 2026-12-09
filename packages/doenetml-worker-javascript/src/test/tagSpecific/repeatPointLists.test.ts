@@ -150,8 +150,8 @@ describe("Repeats whose template is one point @group4", () => {
 <number name="c">2</number>
 <graph name="g"><repeatForSequence name="r" from="1" to="3" indexName="i"><point name="P">($i, $l[$i]/10 + $c)</point></repeatForSequence></graph>
 <p name="p">$r</p>
-<p name="p2">$r[2] $r[2].P $r[3].P.x $r.x</p>
-<p name="p3"><sum>$r.y</sum></p>
+<p name="p2">$r[2] $r[2].P $r[3].P.x <repeat for="$r" valueName="ev">$ev.x</repeat></p>
+<p name="p3"><sum><repeat for="$r" valueName="ev">$ev.y</repeat></sum></p>
 `,
             names: ["p", "p2", "p3"],
             graphs: ["g"],
@@ -268,10 +268,10 @@ describe("Repeats whose template is one point @group4", () => {
         ]);
     });
 
-    it("a drag through a coordinate past an entry's dimensions writes it, as of a list outside", async () => {
-        // The composite's copy of `$x[2]` of `3` has nothing to write to, and
-        // its point leaves the list; the list writes the entry as
-        // `$l[2][2]` outside a repeat does.
+    it("a drag through an index into a scalar entry is refused, as of a list outside", async () => {
+        // `$x[2]` and `$x[1]` of `3` name nothing (D27, #2438), as `$l2[2][2]`
+        // and `$l2[2][1]` do outside a repeat, so the point is blank and a
+        // drag of it writes nothing: it no longer lengthens the entry.
         const doenetML = `
 <mathList name="l">(1,2) 3</mathList>
 <graph name="g">
@@ -305,14 +305,14 @@ describe("Repeats whose template is one point @group4", () => {
         });
         expect(
             await textsOf(core, resolvePathToNodeIdx, ["pl", "pl2"]),
-        ).toEqual({ pl: "(1, 2), (8, 7)", pl2: "(1, 2), (8, 7)" });
+        ).toEqual({ pl: "(1, 2), 3", pl2: "(1, 2), 3" });
         expect(
             (await pointsDrawnIn(core, resolvePathToNodeIdx, "g")).map(
                 (p) => p.coords,
             ),
         ).toEqual([
             [2, 1],
-            [7, 8],
+            [NaN, NaN],
         ]);
     });
 
@@ -524,11 +524,13 @@ describe("Repeats whose template is one point @group4", () => {
 
     it("a coordinate reads the entries' other coordinate", async () => {
         // Each coordinate array is computed from its coordinate alone, so the
-        // y of each point can read the x of the points.
+        // y of each point can read the x of the points. (Read by index:
+        // `$r.x` was each point's x (D41); a property after a repeat is its
+        // own (D59), and a repeat over `r` would read whole points.)
         const result = await compare({
             doenetML: `
 <numberList name="l">1.2 3.9 4.1</numberList>
-<numberList name="xs">$r.x</numberList>
+<numberList name="xs">$r[1].P.x $r[2].P.x $r[3].P.x</numberList>
 <graph name="g">
   <repeatForSequence from="1" to="3" indexName="i" name="r"><point name="P">($l[$i], <number fixed>$xs[$i] + 1</number>)<constrainToGrid dx="1" /></point></repeatForSequence>
 </graph>
@@ -558,14 +560,15 @@ describe("Repeats whose template is one point @group4", () => {
 
     it("a value outside read by one coordinate reads the other", async () => {
         // Each coordinate depends only on the values outside that it reads,
-        // so `c`, read by the y of each point, can read their x.
+        // so `c`, read by the y of each point, can read their x (by index,
+        // as above).
         const result = await compare({
             doenetML: `
 <number name="a">1</number>
 <graph name="g">
-  <repeatForSequence name="r" length="3" indexName="i"><point>($i + $a, $c)</point></repeatForSequence>
+  <repeatForSequence name="r" length="3" indexName="i"><point name="P">($i + $a, $c)</point></repeatForSequence>
 </graph>
-<number name="c"><sum>$r.x</sum></number>
+<number name="c"><sum>$r[1].P.x $r[2].P.x $r[3].P.x</sum></number>
 <p name="pa">$a</p>
 <p name="pc">$c</p>
 `,
@@ -677,8 +680,8 @@ describe("Repeats whose template is one point @group4", () => {
   <point name="Q">($r[3].P.x, $r[3].P.y)</point>
 </graph>
 <p name="pl">$l</p>
-<p name="px">$r.x</p>
-<p name="py">$r.y</p>
+<p name="px"><repeat for="$r" valueName="ev">$ev.x</repeat></p>
+<p name="py"><repeat for="$r" valueName="ev">$ev.y</repeat></p>
 <p name="pq">$Q</p>
 <mathInput name="mx" bindValueTo="$r[2].P.x" />
 <mathInput name="my" bindValueTo="$r[3].P.y" />
@@ -719,19 +722,24 @@ describe("Repeats whose template is one point @group4", () => {
             doenetML: `
 <graph name="g"><repeatForSequence from="1" to="3" indexName="i" name="r"><point name="P">($i)</point></repeatForSequence></graph>
 <graph name="g2"><repeatForSequence from="1" to="3" indexName="i" name="r2"><point name="Q">($i, 2)</point></repeatForSequence></graph>
-<p name="px">$r.x</p>
-<p name="py">$r.y</p><p name="py2">$r[2].P.y</p><p name="sy"><sum>$r.y</sum></p>
-<p name="pz">$r2.z</p><p name="pz2">$r2[2].Q.z</p>
+<p name="px"><repeat for="$r" valueName="ev">$ev.x</repeat></p>
+<p name="py"><repeat for="$r" valueName="ev">$ev.y</repeat></p><p name="py2">$r[2].P.y</p><p name="sy"><sum><repeat for="$r" valueName="ev">$ev.y</repeat></sum></p>
+<p name="pz"><repeat for="$r2" valueName="ev">$ev.z</repeat></p><p name="pz2">$r2[2].Q.z</p>
 `,
             names: ["px", "py", "py2", "sy", "pz", "pz2"],
             graphs: ["g", "g2"],
+            // a point of one coordinate keeps the composite (#2221)
+            repeatName: "r2",
         });
+        // a coordinate a point does not have is missing (D37), read of each
+        // point by a repeat over `r` (`$r.y` was nothing of every point, D41;
+        // a property after a repeat is its own, D59)
         expect(result).toMatchObject({
             px: "1, 2, 3",
-            py: "",
-            py2: "",
-            pz: "",
-            pz2: "",
+            py: "＿, ＿, ＿",
+            py2: "＿",
+            pz: "＿, ＿, ＿",
+            pz2: "＿",
         });
     });
 
@@ -871,6 +879,18 @@ describe("Repeats whose template is one point @group4", () => {
         }
     });
 
+    it("a point of one coordinate whose value is a vector takes it as its coordinates (#2221)", async () => {
+        const result = await compare({
+            doenetML: `
+<p name="p"><repeatForSequence name="r" from="1" to="2" valueName="v"><point>(<math>($v, 2)</math>)</point></repeatForSequence></p>
+<p name="p2">$r</p>
+`,
+            names: ["p", "p2"],
+            becomesList: false,
+        });
+        expect(result.p2).toBe("(1, 2), (2, 2)");
+    });
+
     it("stays a composite where an entry cannot stand in for an iteration", async () => {
         for (const doenetML of [
             // a label
@@ -879,14 +899,18 @@ describe("Repeats whose template is one point @group4", () => {
             `<graph><repeatForSequence name="r" from="1" to="2" valueName="v"><point styleNumber="$v">($v, 0)</point></repeatForSequence></graph>`,
             // a constraint that reads the index
             `<graph><repeatForSequence name="r" from="1" to="2" valueName="v"><point>($v, 0)<constrainToGrid dx="$v"/></point></repeatForSequence></graph>`,
+            // one coordinate, whose value can be a vector, which the point
+            // takes as its coordinates (#2221)
+            `<graph name="g"><repeatForSequence name="r" from="1" to="2" valueName="v"><point>($v)</point></repeatForSequence></graph>`,
             // coordinates as attributes
             `<graph><repeatForSequence name="r" from="1" to="2" valueName="v"><point x="$v" y="0" /></repeatForSequence></graph>`,
             // a sampler
             `<graph><repeatForSequence name="r" from="1" to="2" valueName="v"><point>($v, <selectFromSequence from="1" to="5"/>)</point></repeatForSequence></graph>`,
             // a constraint with a sampler, which draws for each iteration
             `<graph name="g"><repeatForSequence name="r" length="4" valueName="v"><point>($v, 3)<constrainTo><point>(<selectFromSequence from="1" to="50"/>, 0)</point></constrainTo></point></repeatForSequence></graph>`,
-            // a constraint with an input, which each iteration has its own of
-            `<graph name="g"><repeatForSequence name="r" length="2" valueName="v"><point>($v, 3)<constrainTo><point>(<mathInput prefill="5"/>, 0)</point></constrainTo></point></repeatForSequence></graph>`,
+            // a constraint reading an input, which each iteration has its
+            // own of (an input written in the `<point>` is `doenet-e0100`)
+            `<graph name="g"><repeatForSequence name="r" length="2" valueName="v"><mathInput name="mi" prefill="5"/><point>($v, 3)<constrainTo><point>($mi, 0)</point></constrainTo></point></repeatForSequence></graph>`,
             // reference attributes that do not take an entry as a target
             `<graph><repeatForSequence name="r" from="1" to="2" valueName="v"><point>($v, 0)</point></repeatForSequence></graph><collect from="$r" componentType="point" />`,
             `<graph><repeatForSequence name="r" from="1" to="2" valueName="v"><point name="P">($v, 0)</point></repeatForSequence></graph><number name="n">1</number><updateValue target="$n" newValue="2" triggerWith="$r[1].P.x" />`,

@@ -111,7 +111,7 @@ describe("Function tag tests @group4", async () => {
     it("function with single minimum, change x-scale", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <function xscale="3" minima="(2)" name="f" />
+    <function xScale="3" minima="(2)" name="f" />
     `,
         });
 
@@ -129,7 +129,7 @@ describe("Function tag tests @group4", async () => {
     it("function with single minimum, change x-scale and y-scale", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <function xscale="3" yscale="5" minima="(2)" name="f" />
+    <function xScale="3" yScale="5" minima="(2)" name="f" />
     `,
         });
 
@@ -165,7 +165,7 @@ describe("Function tag tests @group4", async () => {
     it("function with single maximum, change x-scale", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <function xscale="3" maxima="(3)" name="f" />
+    <function xScale="3" maxima="(3)" name="f" />
     `,
         });
 
@@ -183,7 +183,7 @@ describe("Function tag tests @group4", async () => {
     it("function with single maximum, change x-scale and y-scale", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <function xscale="3" yscale="5" maxima="(3)" name="f" />
+    <function xScale="3" yScale="5" maxima="(3)" name="f" />
     `,
         });
 
@@ -1108,7 +1108,7 @@ describe("Function tag tests @group4", async () => {
             doenetML: `
     <function through="(0,2) (2,1) (3,2)" name="f" styleNumber="1" />
     <function extend="$f" through="(1,5) (4,2)" name="g" styleNumber="2" />
-    <function extend="$f" throughslopes="1 2 -3" name="h" styleNumber="3" />
+    <function extend="$f" throughSlopes="1 2 -3" name="h" styleNumber="3" />
     `,
         });
 
@@ -3761,7 +3761,7 @@ describe("Function tag tests @group4", async () => {
 
     it("extrema at domain endpoints, function from formula, unlinked copy", async () => {
         // Note: checking to see if rounding attributes are properly copied
-        // for wrapped array state variables when link="false"
+        // for wrapped array state variables of an unlinked copy
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function name="f1" domain="(-pi,2pi)" displayDecimals="5" displaySmallAsZero="10^(-6)">cos(x)</function>
@@ -3979,9 +3979,9 @@ describe("Function tag tests @group4", async () => {
     <point name="P2">(3,4)</point>
     <point name="P3">(-5,7)</point>
     <point name="P4">(8,-1)</point>
-    <function name="f1" yscale="5" maxima="($f2.numMaxima,$f2.numMinima)" through="(-8,5) (9,10)" />
+    <function name="f1" yScale="5" maxima="($f2.numMaxima,$f2.numMinima)" through="(-8,5) (9,10)" />
     
-    <function name="f2" yscale="$f1.yscale" through="$P1 $P2 $P3 $P4 " maxima="(0, )" />
+    <function name="f2" yScale="$f1.yScale" through="$P1 $P2 $P3 $P4 " maxima="(0, )" />
          `,
         });
 
@@ -4012,10 +4012,10 @@ describe("Function tag tests @group4", async () => {
             expect(f1.maxima[0][0]).eq(maxf1[0]);
             expect(f1.maxima[0][1]).eq(maxf1[1]);
 
-            expect(f1.xscale).eq(1);
-            expect(f1.yscale).eq(5);
-            expect(f2.xscale).eq(1);
-            expect(f2.yscale).eq(5);
+            expect(f1.xScale).eq(1);
+            expect(f1.yScale).eq(5);
+            expect(f2.xScale).eq(1);
+            expect(f2.yScale).eq(5);
         }
 
         await check_items({ numMaxf2: 2, numMinf2: 1, maxf1: [2, 1] });
@@ -4051,12 +4051,12 @@ describe("Function tag tests @group4", async () => {
     <mathInput name="mi1" />
     <mathInput name="mi2" />
     
-    <function xscale="$mi1" name="f1">$mi2 x^3+1</function>
+    <function xScale="$mi1" name="f1">$mi2 x^3+1</function>
     
     <function extend="$f1" name="f1a" />
     
-    <p name="p1">$f1a.xscale</p>
-    <p name="p2">$f1.xscale</p>
+    <p name="p1">$f1a.xScale</p>
+    <p name="p2">$f1.xScale</p>
     
     `,
         });
@@ -4511,7 +4511,7 @@ describe("Function tag tests @group4", async () => {
     <function extend="$f" name="f2" />
     <function name="f3">$f</function>
     <function name="g" maxima="(1,2) (4,3)" />
-    <function name="$g" name="g2" />
+    <function extend="$g" name="g2" />
     <function name="g3">$g</function>
     `,
         });
@@ -5581,65 +5581,78 @@ describe("Function tag tests @group4", async () => {
         let diagnosticsByType = getDiagnosticsByType(core);
 
         expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(7);
+
+        // The domain written as `(` is a list whose brackets don't balance
+        // (Doenet/DoenetML#2492). An interval can't hold an unbalanced
+        // bracket, so the list warns (DIAG-1); only a list of texts, where
+        // such a bracket is valid text, gives an info.
+        const unmatched = diagnosticsByType.warnings.filter(
+            (warning) => warning.code === "doenet-i0058",
+        );
+        expect(unmatched.length).eq(1);
+        expect(unmatched[0].position.start.line).eq(3);
+        const warnings = diagnosticsByType.warnings.filter(
+            (warning) => warning.code !== "doenet-i0058",
+        );
+        expect(warnings.length).eq(7);
 
         // The domain written as `(` is reported by the list it makes, as it
         // reads it, before the function finds it has no interval.
-        expect(diagnosticsByType.warnings[0].message).contain(
+        expect(warnings[0].message).contain(
             `Invalid format for attribute domain of \`<function>\``,
         );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(25);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(35);
+        expect(warnings[0].position.start.line).eq(3);
+        expect(warnings[0].position.start.column).eq(25);
+        expect(warnings[0].position.end.line).eq(3);
+        expect(warnings[0].position.end.column).eq(35);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
+        expect(warnings[1].message).contain(
             `Insufficient dimensions for domain for function. Domain has 0 intervals but the function has 1 input.`,
         );
-        expect(diagnosticsByType.warnings[1].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[1].position.start.column).eq(25);
-        expect(diagnosticsByType.warnings[1].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(35);
+        expect(warnings[1].position.start.line).eq(3);
+        expect(warnings[1].position.start.column).eq(25);
+        expect(warnings[1].position.end.line).eq(3);
+        expect(warnings[1].position.end.column).eq(35);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
+        expect(warnings[2].message).contain(
             `Invalid format for domain for function`,
         );
-        expect(diagnosticsByType.warnings[2].position.start.line).eq(4);
-        expect(diagnosticsByType.warnings[2].position.start.column).eq(25);
-        expect(diagnosticsByType.warnings[2].position.end.line).eq(4);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(41);
+        expect(warnings[2].position.start.line).eq(4);
+        expect(warnings[2].position.start.column).eq(25);
+        expect(warnings[2].position.end.line).eq(4);
+        expect(warnings[2].position.end.column).eq(41);
 
-        expect(diagnosticsByType.warnings[3].message).contain(
+        expect(warnings[3].message).contain(
             `Insufficient dimensions for domain for function. Domain has 0 intervals but the function has 1 input.`,
         );
-        expect(diagnosticsByType.warnings[3].position.start.line).eq(5);
-        expect(diagnosticsByType.warnings[3].position.start.column).eq(25);
-        expect(diagnosticsByType.warnings[3].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[3].position.end.column).eq(34);
+        expect(warnings[3].position.start.line).eq(5);
+        expect(warnings[3].position.start.column).eq(25);
+        expect(warnings[3].position.end.line).eq(5);
+        expect(warnings[3].position.end.column).eq(34);
 
-        expect(diagnosticsByType.warnings[4].message).contain(
+        expect(warnings[4].message).contain(
             `Insufficient dimensions for domain for function. Domain has 1 interval but the function has 2 inputs.`,
         );
-        expect(diagnosticsByType.warnings[4].position.start.line).eq(14);
-        expect(diagnosticsByType.warnings[4].position.start.column).eq(39);
-        expect(diagnosticsByType.warnings[4].position.end.line).eq(14);
-        expect(diagnosticsByType.warnings[4].position.end.column).eq(53);
+        expect(warnings[4].position.start.line).eq(14);
+        expect(warnings[4].position.start.column).eq(39);
+        expect(warnings[4].position.end.line).eq(14);
+        expect(warnings[4].position.end.column).eq(53);
 
-        expect(diagnosticsByType.warnings[5].message).contain(
+        expect(warnings[5].message).contain(
             `Invalid format for domain for function`,
         );
-        expect(diagnosticsByType.warnings[5].position.start.line).eq(16);
-        expect(diagnosticsByType.warnings[5].position.start.column).eq(39);
-        expect(diagnosticsByType.warnings[5].position.end.line).eq(16);
-        expect(diagnosticsByType.warnings[5].position.end.column).eq(61);
+        expect(warnings[5].position.start.line).eq(16);
+        expect(warnings[5].position.start.column).eq(39);
+        expect(warnings[5].position.end.line).eq(16);
+        expect(warnings[5].position.end.column).eq(61);
 
-        expect(diagnosticsByType.warnings[6].message).contain(
+        expect(warnings[6].message).contain(
             `Insufficient dimensions for domain for function. Domain has 0 intervals but the function has 2 inputs.`,
         );
-        expect(diagnosticsByType.warnings[6].position.start.line).eq(17);
-        expect(diagnosticsByType.warnings[6].position.start.column).eq(39);
-        expect(diagnosticsByType.warnings[6].position.end.line).eq(17);
-        expect(diagnosticsByType.warnings[6].position.end.column).eq(48);
+        expect(warnings[6].position.start.line).eq(17);
+        expect(warnings[6].position.start.column).eq(39);
+        expect(warnings[6].position.end.line).eq(17);
+        expect(warnings[6].position.end.column).eq(48);
     });
 
     it("copy function and overwrite numInputs", async () => {
@@ -6637,10 +6650,10 @@ describe("Function tag tests @group4", async () => {
       <point name="max" extend="$f.maximum1" />
       <point name="min" extend="$f.minimum1" />
       <pointList extend="$f.extrema" name="ext" />
-      <point name="gmax" extend="$f.globalmaximum" />
-      <point name="gmin" extend="$f.globalminimum" />
-      <point name="sup" extend="$f.globalsupremum" />
-      <point name="inf" extend="$f.globalinfimum" />
+      <point name="gmax" extend="$f.globalMaximum" />
+      <point name="gmin" extend="$f.globalMinimum" />
+      <point name="sup" extend="$f.globalSupremum" />
+      <point name="inf" extend="$f.globalInfimum" />
     `,
         });
 
@@ -7742,6 +7755,148 @@ describe("Function tag tests @group4", async () => {
         // spelled `NaN`. Not `null` and not a complex object — a consumer that
         // does arithmetic on the result would turn the first into 0.
         expect(fsqrt(-9)).to.be.NaN;
+    });
+
+    it("global extremum entries have no keys when there is no such extremum", async () => {
+        // A global extremum array has size [2] (location, value) when the
+        // extremum exists and [0] when it doesn't, and its location and
+        // value entries must not ask for keys outside that size
+        // (Doenet/DoenetML#2266).
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<mathInput name="ai" prefill="1" />
+<function name="f">$ai x^2</function>
+<p name="p">$f.globalMinimumLocation, $f.globalMinimumValue, $f.globalMaximumLocation, $f.globalMaximumValue</p>
+<p name="p2">$f.globalInfimumLocation, $f.globalInfimumValue, $f.globalSupremumLocation, $f.globalSupremumValue</p>
+`,
+        });
+        const components = core.core!.components!;
+        const p = components[await resolvePathToNodeIdx("p")];
+        const p2 = components[await resolvePathToNodeIdx("p2")];
+        const f = components[await resolvePathToNodeIdx("f")];
+
+        async function check(text: string) {
+            expect(await p.stateValues.text).toBe(text);
+            await p2.stateValues.text;
+            for (const extremum of [
+                "Minimum",
+                "Maximum",
+                "Infimum",
+                "Supremum",
+            ]) {
+                const exists =
+                    (await f.state[`global${extremum}`].arraySize)[0] > 0;
+                expect(
+                    await f.state[`global${extremum}Location`].arrayKeys,
+                ).toEqual(exists ? ["0"] : []);
+                expect(
+                    await f.state[`global${extremum}Value`].arrayKeys,
+                ).toEqual(exists ? ["1"] : []);
+            }
+        }
+
+        await check("0, 0, ＿, ＿");
+        const aiIdx = await resolvePathToNodeIdx("ai");
+        await updateMathInputValue({ latex: "-1", componentIdx: aiIdx, core });
+        await check("＿, ＿, 0, 0");
+        await updateMathInputValue({ latex: "2", componentIdx: aiIdx, core });
+        await check("0, 0, ＿, ＿");
+    });
+
+    it("domain from a function child has one interval per input", async () => {
+        // A function's domain from its function child is taken at its own
+        // inputs, not copied whole, as the child can have more or fewer
+        // inputs (Doenet/DoenetML#2266).
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<function name="f" variables="x y z" domain="(0,1) (0,2) (0,3)">x+y+z</function>
+<function name="g" numInputs="2">$f</function>
+<function name="h" variables="x y z w">$f</function>
+<piecewiseFunction name="pw"><function domain="(s,t)">x^2</function></piecewiseFunction>
+<function name="k">$pw</function>
+`,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        async function domainOf(name: string) {
+            return stateVariables[
+                await resolvePathToNodeIdx(name)
+            ].stateValues.domain.map((interval: any) => interval.tree);
+        }
+        const interval = (a: number, b: number) => [
+            "interval",
+            ["tuple", a, b],
+            ["tuple", false, false],
+        ];
+
+        expect(await domainOf("f")).eqls([
+            interval(0, 1),
+            interval(0, 2),
+            interval(0, 3),
+        ]);
+        expect(await domainOf("g")).eqls([interval(0, 1), interval(0, 2)]);
+        expect(await domainOf("h")).eqls([
+            interval(0, 1),
+            interval(0, 2),
+            interval(0, 3),
+            interval(-Infinity, Infinity),
+        ]);
+        // A piecewise function whose pieces have symbolic bounds has a null
+        // domain, so its input gets the unrestricted domain.
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pw")].stateValues.domain,
+        ).eq(null);
+        expect(await domainOf("k")).eqls([interval(-Infinity, Infinity)]);
+    });
+
+    it("inputs beyond a function child's get default variables", async () => {
+        // A function given more inputs than its function child used to have
+        // undefined variables for the extra inputs, so the document failed
+        // to load (Doenet/DoenetML#2382). They now get default names that
+        // differ from the child's variables.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<function name="f">x^2</function>
+<function name="g" numInputs="2">$f</function>
+<function name="f3" variables="x y z">x+y+z</function>
+<function name="g3" numInputs="4">$f3</function>
+<function name="fy" variable="y">y^2</function>
+<function name="gy" numInputs="2">$fy</function>
+<p name="p">$$g(3,5), $$g3(1,2,3,4), $$gy(3,5)</p>
+`,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        async function variablesOf(name: string) {
+            return stateVariables[
+                await resolvePathToNodeIdx(name)
+            ].stateValues.variables.map((v: any) => v.tree);
+        }
+
+        expect(await variablesOf("g")).eqls(["x", "y"]);
+        expect(await variablesOf("g3")).eqls(["x", "y", "z", ["_", "x", 4]]);
+        expect(await variablesOf("gy")).eqls(["y", ["_", "x", 2]]);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
+        ).eq("9, 6, 9");
+    });
+
+    it("graph a function whose child is a piecewise function with symbolic bounds", async () => {
+        // The function's domain used to be undefined, and a curve graphing
+        // it read the endpoints of that undefined interval, so the document
+        // failed to load. Its domain is now unrestricted, so it is graphed
+        // across the graph, as a function with no domain is.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<piecewiseFunction name="pw"><function domain="(s,t)">x^2</function></piecewiseFunction>
+<graph>
+  <function name="k">$pw</function>
+  <curve name="c"><function>$pw</function></curve>
+</graph>
+`,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const c = stateVariables[await resolvePathToNodeIdx("c")].stateValues;
+        expect(c.parMin).eq(-12);
+        expect(c.parMax).eq(12);
     });
 
     describe("a formula with no symbolic derivative", () => {

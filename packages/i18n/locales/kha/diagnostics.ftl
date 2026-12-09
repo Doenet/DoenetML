@@ -72,13 +72,9 @@ line-equation-invalid-format = Format ba ym beit ïa ka equation jong ka lain ha
 
 ray-overprescribed-through = Ka ray ka la pyni da through, endpoint, bad direction.  Ym pdiang ïa ka through ba la pyni.
 
-ray-dimension-mismatch = numDimensions ym iaseng ha ka ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ka vector ka la pyni da head, tail, bad displacement.  Ym pdiang ïa ka head ba la pyni.
-
-vector-dimension-mismatch = numDimensions ym iaseng ha ka vector.
 
 ## Attracting and constraining
 

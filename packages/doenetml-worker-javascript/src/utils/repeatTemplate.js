@@ -46,6 +46,7 @@ import {
     roundValue,
 } from "./valueFunctions/mathOperators";
 import { numberToMathExpression, plainComplex } from "./math";
+import { holdsBlank, holdsNaN } from "./missing";
 import {
     coordinatesOf,
     vectorOf,
@@ -301,7 +302,7 @@ export function functionEvaluator({ symbolically, functionValues }) {
     if (functionValues === undefined) {
         return undefined;
     }
-    return symbolically
+    const f = symbolically
         ? returnSymbolicFunctionForEvaluate({
               numInputs: functionValues.numInputs,
               symbolicfs: functionValues.symbolicfs,
@@ -310,6 +311,18 @@ export function functionEvaluator({ symbolically, functionValues }) {
               numInputs: functionValues.numInputs,
               numericalfs: functionValues.numericalfs,
           });
+    // A numeric function at a blank input computes a number, which can't
+    // hold the blank, so the value is missing (D40, #2596), as `<evaluate>`
+    // gives; a symbolic one holds the blank (`f(＿)`, `1 + ＿`). So is a
+    // `NaN` a blank input causes.
+    return (inputs) => {
+        const blankInput = inputs.some(holdsBlank);
+        if (blankInput && !symbolically) {
+            return BLANK;
+        }
+        const value = f(inputs);
+        return blankInput && holdsNaN(value) ? BLANK : value;
+    };
 }
 
 /**
@@ -379,18 +392,10 @@ export function evaluateRepeatTemplate({
     if (node.type === "evaluate" || isMathNode(node)) {
         let value;
         if (node.type === "evaluate") {
-            let inputs = node.codes.map((code) => asMath(valueOf(code)));
-            // One input whose value is a list (`1, 2`) is one input per
-            // item, as a `<mathList>` reads its only child.
-            if (
-                inputs.length === 1 &&
-                Array.isArray(inputs[0].tree) &&
-                inputs[0].tree[0] === "list"
-            ) {
-                inputs = inputs[0].tree
-                    .slice(1)
-                    .map((tree) => me.fromAst(tree));
-            }
+            // Each input is one math, as each is one entry of the
+            // `<evaluate>`'s `<mathList>`: one whose value is a list
+            // (`1, 2`) is one input, never split (a math is one value).
+            const inputs = node.codes.map((code) => asMath(valueOf(code)));
             const evaluator = evaluators?.[ind];
             value = evaluator ? evaluator(inputs) : BLANK;
         } else if (node.expressionWithCodes === null) {
@@ -504,8 +509,7 @@ export function invertRepeatTemplate({
             const result = writeCode(code, desired, context);
             if (result.success) {
                 wroteOne = true;
-                writes.push(...result.writes);
-                Object.assign(newTexts, result.texts);
+                addFirstWrites({ writes, texts: newTexts }, result);
             }
         }
         return wroteOne || !changesOne
@@ -579,7 +583,6 @@ export function invertRepeatTemplate({
         expressionWithCodes: node.expressionWithCodes,
         codePre: node.codePre,
         childCanBeModified,
-        modifyIndirectly: true,
         fixed: false,
         fixLocation: false,
     });
@@ -625,10 +628,35 @@ export function invertRepeatTemplate({
         if (!result.success) {
             return result;
         }
-        writes.push(...result.writes);
-        Object.assign(newTexts, result.texts);
+        addFirstWrites({ writes, texts: newTexts }, result);
     }
     return { success: true, writes, texts: newTexts };
+}
+
+/**
+ * Add the `writes` and `texts` of `result` to those of `into`, skipping a
+ * code or text written already: when one write reaches a value twice, as a
+ * point at `($x, $x)` does, the first write wins (D65 decision 2), as it does
+ * for a point that is not in a list.
+ */
+function addFirstWrites(into, result) {
+    for (const write of result.writes) {
+        if (!into.writes.some(({ code }) => sameCode(code, write.code))) {
+            into.writes.push(write);
+        }
+    }
+    for (const ind in result.texts) {
+        if (!(ind in into.texts)) {
+            into.texts[ind] = result.texts[ind];
+        }
+    }
+}
+
+/** Whether `a` and `b` are one entry or constant code. */
+function sameCode(a, b) {
+    return a.entry !== undefined
+        ? a.entry === b.entry
+        : a.constant !== undefined && a.constant === b.constant;
 }
 
 /** Write `desiredValue` to `code`, through the node it is if one. */
@@ -694,7 +722,6 @@ function canBeModified(code, context) {
         childCanBeModified: node.codes.map((inner) =>
             canBeModified(inner, context),
         ),
-        modifyIndirectly: true,
         fixed: false,
         fixLocation: false,
     }).canBeModified;

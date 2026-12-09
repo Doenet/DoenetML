@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { updateBooleanInputValue } from "../utils/actions";
+import {
+    updateBooleanInputValue,
+    updateMathInputValue,
+} from "../utils/actions";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -22,7 +26,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
     <mathList name="ml" displayDigits="5" hide fixed>1.23456789 2</mathList>
     <p name="p1"><mathList extend="$ml" name="e1" /></p>
     <p name="p2"><mathList extend="$ml" name="e2" hide="false" displayDigits="2" fixed="false" /></p>
-    <p name="p3"><mathList extend="$ml" name="e3" hide="false"><math>7.123456</math></mathList></p>
+    <p name="p3"><mathList copy="$ml" name="e3" hide="false"><math>7.123456</math></mathList></p>
     <p name="p4"><textList extend="$ml" name="e4" hide="false" /></p>
     `,
         });
@@ -41,7 +45,8 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         expect((await sv("e2")).fixed).eq(false);
         expect((await sv("p2")).text).eq("1.2, 2");
 
-        // an entry it adds is shown with the digits it takes
+        // the entries written on a copy are added after the source's (D71
+        // item 8, D78 decision 2), shown with the digits it takes
         expect((await sv("p3")).text).eq("1.2346, 2, 7.1235");
         expect((await sv("e3")).fixed).eq(true);
 
@@ -290,17 +295,35 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         }
     });
 
+    // Found when the document loads, at each extend on the cycle, and the
+    // rest of the document renders (D14, `utils/dast/referenceCycles.ts`).
     it("an extend of a list that names itself is reported as circular", async () => {
-        await expect(
-            createTestCore({
-                doenetML: `<mathList name="a" extend="$a">1</mathList>`,
-            }),
-        ).rejects.toThrow("Circular dependency involving these components");
-        await expect(
-            createTestCore({
-                doenetML: `<mathList name="a" extend="$b" /><mathList name="b" extend="$a" />`,
-            }),
-        ).rejects.toThrow("Circular dependency involving these components");
+        for (const [doenetML, columns] of [
+            [`<mathList name="a" extend="$a">1</mathList>`, ["1-44"]],
+            [
+                `<mathList name="a" extend="$b" /><mathList name="b" extend="$a" />`,
+                ["1-34", "34-67"],
+            ],
+        ] as const) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `${doenetML}<p name="p">rest</p>`,
+            });
+            const errors = getDiagnosticsByType(core).errors;
+            expect(
+                errors.map(
+                    (error) =>
+                        `${error.code} ${error.position?.start.column}-${error.position?.end.column}`,
+                ),
+            ).eqls(columns.map((column) => `doenet-e0005 ${column}`));
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("rest");
+        }
     });
     it("a copy of a list takes the list's attributes, as a copy of any component does", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -330,8 +353,8 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="ml" maxNumber="3" splitSymbols="false" functionSymbols="g" parseScientificNotation>a b</mathList>
-    <p name="p1"><mathList extend="$ml" name="e">xy g(x) 1E3</mathList></p>
-    <p name="p2"><mathList extend="$ml" name="eo" maxNumber="5">xy g(x) 1E3</mathList></p>
+    <p name="p1"><mathList copy="$ml" name="e">xy g(x) 1E3 z</mathList></p>
+    <p name="p2"><mathList copy="$ml" name="eo" maxNumber="5">xy g(x) 1E3 z</mathList></p>
     `,
         });
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -339,7 +362,10 @@ describe("Attributes of an extend or copy of a list @group4", () => {
             stateVariables[
                 await resolvePathToNodeIdx(name)
             ].stateValues.maths.map((m: any) => m.tree);
-        // only three entries, and `xy` is one symbol, `g` a function, 1E3 a number
+        // The entries written are added after the source's (D71 item 8, D78
+        // decision 2), and are parsed as the source parses its text: `xy`
+        // is one symbol, `g` a function, 1E3 a number; only three entries
+        // in all, the source's `maxNumber`, unless the copy writes its own.
         expect(await trees("e")).eqls(["a", "b", "xy"]);
         expect(await trees("eo")).eqls([
             "a",
@@ -411,5 +437,57 @@ describe("Attributes of an extend or copy of a list @group4", () => {
             m: [true, true],
             cm: [false, true],
         });
+    });
+    it("an extend through a path resolved only at run time takes the attributes of the list it names, and follows it (#2244)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <booleanInput name="h" prefill="true" />
+    <repeat for="1" name="r">
+      <mathList name="ml" unordered hide="$h" fixed displayDigits="2">1.2345 2</mathList>
+    </repeat>
+    <mathList extend="$r[1].ml" name="e" />
+    <mathList copy="$e" name="ce" />
+    <mathInput name="i" prefill="1"/>
+    <repeatForSequence length="2" name="r2" indexName="k">
+      <mathList name="ml" unordered="$k=1" hide="$k=1" fixed="$k=1" displayDigits="$k+1">1.2345 2</mathList>
+    </repeatForSequence>
+    <mathList extend="$r2[$i].ml" name="e2" />
+    `,
+        });
+        async function attributes(name: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv =
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            return [sv.unordered, sv.hidden, sv.fixed, sv.displayDigits];
+        }
+        // as `<mathList extend="$ml"/>` of the list named directly, and a
+        // copy of the extend pastes that list
+        expect(await attributes("e")).eqls([true, true, true, 2]);
+        expect(await attributes("ce")).eqls([true, true, true, 2]);
+        expect(await attributes("e2")).eqls([true, true, true, 2]);
+
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("h"),
+            core,
+        });
+        expect(await attributes("e")).eqls([true, false, true, 2]);
+
+        // what the path names changes
+        await updateMathInputValue({
+            latex: "2",
+            componentIdx: await resolvePathToNodeIdx("i"),
+            core,
+        });
+        expect(await attributes("e2")).eqls([false, false, false, 3]);
+        await updateMathInputValue({
+            latex: "1",
+            componentIdx: await resolvePathToNodeIdx("i"),
+            core,
+        });
+        expect(await attributes("e2")).eqls([true, true, true, 2]);
     });
 });

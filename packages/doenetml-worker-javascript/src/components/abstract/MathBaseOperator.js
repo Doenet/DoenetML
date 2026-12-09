@@ -4,25 +4,42 @@ import me from "math-expressions";
 import {
     mathOperatorInputsFromChildren,
     returnBreakStringsIntoMathsBySpacesSugarInstruction,
+    someNumberIsComplex,
 } from "../../utils/mathOperatorChildren";
 import { isNumericConstant } from "../../utils/math";
+import { holdsNaN, isMissingInput } from "../../utils/missing";
 
 /**
  * The children an operator takes as operands, each with its index among
- * `children` (which a write through the operator addresses): all but a value
- * reference with nothing to read (`valueMissing`, `ValueRef.js`), such as
- * `$l[$i]` with `$i` past the end of the list. The copy such a reference
- * replaced made nothing here, so `<sum>$l[$i] 5</sum>` is 5 and
- * `<count>$l[$i] 5</count>` is 1 while the entry is missing.
+ * `children` (which a write through the operator addresses). A missing
+ * operand (`valueMissing`: a value reference with nothing to read, such as
+ * `$l[$i]` with `$i` past the end of the list, or a missing component) is a
+ * blank, as it is in a `<math>` (D37): `<sum>$l[$i] 5</sum>` is `＿ + 5`,
+ * not 5, and `<count>$l[$i] 5</count>` is 2.
  */
 function operandChildren(children) {
-    const operands = [];
-    for (const [childIndex, child] of children.entries()) {
-        if (!child.stateValues.valueMissing) {
-            operands.push({ child, childIndex });
-        }
-    }
-    return operands;
+    return children.map((child, childIndex) => ({
+        child: child.stateValues.valueMissing ? blankOperand(child) : child,
+        childIndex,
+    }));
+}
+
+/**
+ * The missing operand `child` as a blank math, which cannot be written
+ * through.
+ */
+function blankOperand(child) {
+    return {
+        ...child,
+        componentType: "math",
+        stateValues: {
+            ...child.stateValues,
+            value: me.fromAst("\uff3f"),
+            isNumber: false,
+            canBeModified: false,
+            unordered: false,
+        },
+    };
 }
 
 export default class MathOperator extends MathComponent {
@@ -33,6 +50,13 @@ export default class MathOperator extends MathComponent {
     // composites with no replacement should be ignored.
     // turn off this flag set in math
     static descendantCompositesMustHaveAReplacement = false;
+
+    /**
+     * Whether the operator counts its operands rather than computing from
+     * their values (`<count>`), so a missing operand is counted (VAL-5)
+     * rather than making the result missing (D40).
+     */
+    static countsMissingOperands = false;
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -62,7 +86,9 @@ export default class MathOperator extends MathComponent {
         let sugarInstructions = super.returnSugarInstructions();
 
         sugarInstructions.push(
-            returnBreakStringsIntoMathsBySpacesSugarInstruction(),
+            returnBreakStringsIntoMathsBySpacesSugarInstruction(
+                this.componentType,
+            ),
         );
 
         return sugarInstructions;
@@ -72,7 +98,10 @@ export default class MathOperator extends MathComponent {
         return [
             {
                 group: "maths",
-                componentTypes: ["math"],
+                // `_missing`: a bare reference to one thing that names
+                // nothing (`$nothing`), a blank operand (`operandChildren`,
+                // D37), as `<math extend="$nothing"/>` is
+                componentTypes: ["math", "_missing"],
             },
             {
                 group: "numbers",
@@ -83,6 +112,7 @@ export default class MathOperator extends MathComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+        const countsMissingOperands = this.countsMissingOperands;
 
         let roundingDefinitions = returnNumberDisplayStateVariableDefinitions({
             childGroupsIfSingleMatch: ["maths", "numbers"],
@@ -140,6 +170,12 @@ export default class MathOperator extends MathComponent {
                     variableNames: ["isNumber", "valueMissing"],
                     variablesOptional: true,
                 },
+                numberChildren: {
+                    dependencyType: "child",
+                    childGroups: ["numbers"],
+                    variableNames: ["valueMissing", "value"],
+                    variablesOptional: true,
+                },
                 shadowSource: {
                     dependencyType: "shadowSource",
                     variableNames: ["isNumericOperator"],
@@ -153,6 +189,15 @@ export default class MathOperator extends MathComponent {
                 if (dependencyValues.forceNumeric) {
                     isNumericOperator = true;
                 } else if (dependencyValues.forceSymbolic) {
+                    isNumericOperator = false;
+                } else if (
+                    someNumberIsComplex(
+                        operandChildren(dependencyValues.numberChildren).map(
+                            ({ child }) => child,
+                        ),
+                    )
+                ) {
+                    // numeric operators are real arithmetic (#2207)
                     isNumericOperator = false;
                 } else if (mathChildren.length === 0) {
                     isNumericOperator =
@@ -208,7 +253,12 @@ export default class MathOperator extends MathComponent {
                 mathNumberChildren: {
                     dependencyType: "child",
                     childGroups: ["maths", "numbers"],
-                    variableNames: ["value", "canBeModified", "valueMissing"],
+                    variableNames: [
+                        "value",
+                        "canBeModified",
+                        "valueMissing",
+                        "isNumber",
+                    ],
                     variablesOptional: true,
                 },
                 isNumericOperator: {
@@ -242,28 +292,72 @@ export default class MathOperator extends MathComponent {
                     };
                 }
 
+                const blank = {
+                    setValue: { unnormalizedValue: me.fromAst("\uff3f") },
+                };
+                const isNumberChild = (child) =>
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: child.componentType,
+                        baseComponentType: "number",
+                    });
+                const children = dependencyValues.mathNumberChildren;
+
+                // A numeric operator computes a number, which can't hold a
+                // blank, so a missing number operand makes it missing (D40,
+                // VAL-5, #2460): `<sum>` or `<mean>` of `<numberList>1
+                // $nothing 3</numberList>` is `＿`, not `NaN`, while every
+                // other operand is a number too. An operator forced symbolic,
+                // or one with a symbolic operand, holds the blank (`<sum>$nothing
+                // x</sum>` is `＿ + x`), as a `<math>` does, and so does one
+                // whose missing operand has no type (`<sum>$nothing 3</sum>` is
+                // `＿ + 3`).
+                if (
+                    dependencyValues.isNumericOperator &&
+                    !countsMissingOperands &&
+                    children.some(
+                        (child) =>
+                            child.stateValues.valueMissing &&
+                            isNumberChild(child),
+                    ) &&
+                    children.every(
+                        (child) =>
+                            isNumberChild(child) ||
+                            (!child.stateValues.valueMissing &&
+                                child.stateValues.isNumber),
+                    )
+                ) {
+                    return blank;
+                }
+
                 let inputs = mathOperatorInputsFromChildren({
                     children: operands.map(({ child }) => child),
                     isNumeric: dependencyValues.isNumericOperator,
                     componentInfoObjects,
                 });
 
+                let unnormalizedValue;
                 if (dependencyValues.isNumericOperator) {
-                    return {
-                        setValue: {
-                            unnormalizedValue: me.fromAst(
-                                dependencyValues.numericOperator(inputs),
-                            ),
-                        },
-                    };
+                    unnormalizedValue = me.fromAst(
+                        dependencyValues.numericOperator(inputs),
+                    );
+                } else {
+                    unnormalizedValue = dependencyValues.mathOperator(inputs);
                 }
 
-                return {
-                    setValue: {
-                        unnormalizedValue:
-                            dependencyValues.mathOperator(inputs),
-                    },
-                };
+                // A `NaN` caused by a missing or blank operand is missing
+                // (D40, #2460): `<median><math>＿</math></median>`. A `NaN`
+                // from present operands (`<median>1 2 x</median>`) stays. An
+                // operator of one input does the same
+                // (`MathBaseOperatorOneInput`).
+                if (
+                    !countsMissingOperands &&
+                    children.some(isMissingInput) &&
+                    holdsNaN(unnormalizedValue)
+                ) {
+                    return blank;
+                }
+
+                return { setValue: { unnormalizedValue } };
             },
             inverseDefinition: function ({
                 desiredStateVariableValues,
@@ -415,10 +509,6 @@ export default class MathOperator extends MathComponent {
         // and we have a inverseMathOperator/inverseNumberOperator
         stateVariableDefinitions.canBeModified = {
             returnDependencies: () => ({
-                modifyIndirectly: {
-                    dependencyType: "stateVariable",
-                    variableName: "modifyIndirectly",
-                },
                 fixed: {
                     dependencyType: "stateVariable",
                     variableName: "fixed",
@@ -444,7 +534,6 @@ export default class MathOperator extends MathComponent {
             }),
             definition: function ({ dependencyValues }) {
                 let canBeModified =
-                    dependencyValues.modifyIndirectly &&
                     !dependencyValues.fixed &&
                     Boolean(
                         dependencyValues.isNumericOperator

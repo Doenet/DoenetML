@@ -42,13 +42,9 @@ line-equation-invalid-format = Format nunvalid per l'equaziun d'ina retta en las
 
 ray-overprescribed-through = La semiretta è determinada da through, endpoint e direction. Il through inditgà vegn ignorà.
 
-ray-dimension-mismatch = numDimensions na correspunda betg en ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Il vectur è determinà da head, tail e displacement. Il head inditgà vegn ignorà.
-
-vector-dimension-mismatch = numDimensions na correspunda betg en vector.
 
 ## Attracting and constraining
 

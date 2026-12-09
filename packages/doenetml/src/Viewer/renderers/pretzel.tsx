@@ -25,6 +25,7 @@ export default React.memo(function Pretzel(props: UseDoenetRendererProps) {
     let {
         componentIdx,
         id,
+        rootName,
         SVs,
         docId,
         activityId,
@@ -70,11 +71,11 @@ export default React.memo(function Pretzel(props: UseDoenetRendererProps) {
     if (showAnswerResponseButton) {
         answerResponseButton = (
             <AnswerResponseButton
-                answerId={id}
+                answerId={rootName}
                 answerComponentIdx={componentIdx}
                 docId={docId}
                 activityId={activityId}
-                numResponses={answerResponseCounts?.[id]}
+                numResponses={answerResponseCounts?.[rootName]}
                 flags={flags}
             />
         );

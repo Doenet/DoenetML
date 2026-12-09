@@ -6,6 +6,10 @@ impl Resolver {
     /// Compactify the resolver so that it corresponds to the new indices
     /// of the compactified dast.
     pub fn compactify(&mut self, node_is_referenced: &[bool], old_to_new_indices: &[usize]) {
+        let remap = |ref_: &Ref| match ref_ {
+            Ref::Branches(idx) => Ref::Branches(old_to_new_indices[*idx]),
+            ref_ => Ref::Unique(old_to_new_indices[ref_.single_idx().unwrap()]),
+        };
         // Note: the first entry, which corresponds to the flat_root, is always present
         let new_node_resolver_data: Vec<NodeResolverData> = self
             .node_resolver_data
@@ -19,16 +23,14 @@ impl Resolver {
                     node_data
                         .name_map
                         .iter()
-                        .map(|(key, ref_)| match ref_ {
-                            Ref::Unique(idx) => {
-                                (key.clone(), Ref::Unique(old_to_new_indices[*idx]))
-                            }
-                            Ref::Ambiguous(vec_idx) => (
-                                key.clone(),
-                                Ref::Ambiguous(
-                                    vec_idx.iter().map(|idx| old_to_new_indices[*idx]).collect(),
-                                ),
-                            ),
+                        .map(|(key, ref_)| {
+                            let ref_ = match ref_ {
+                                Ref::Ambiguous(refs) => {
+                                    Ref::Ambiguous(refs.iter().map(remap).collect())
+                                }
+                                ref_ => remap(ref_),
+                            };
+                            (key.clone(), ref_)
                         })
                         .collect(),
                 );
@@ -43,8 +45,15 @@ impl Resolver {
                     NodeResolverData {
                         node_parent: NodeParent::None,
                         name_map,
+                        copied_names: node_data.copied_names.clone(),
                         index_resolutions,
+                        index_kind: node_data.index_kind,
                         source_sequence: node_data.source_sequence.clone(),
+                        branch_kind: node_data.branch_kind,
+                        iteration_aliases: node_data.iteration_aliases,
+                        setup: node_data.setup,
+                        names_per_item: node_data.names_per_item,
+                        names_per_item_if_ambiguous: node_data.names_per_item_if_ambiguous,
                     }
                 } else {
                     NodeResolverData {
@@ -53,8 +62,15 @@ impl Resolver {
                             NodeParent::Node(idx) => NodeParent::Node(old_to_new_indices[idx]),
                         },
                         name_map,
+                        copied_names: node_data.copied_names.clone(),
                         index_resolutions,
+                        index_kind: node_data.index_kind,
                         source_sequence: node_data.source_sequence.clone(),
+                        branch_kind: node_data.branch_kind,
+                        iteration_aliases: node_data.iteration_aliases,
+                        setup: node_data.setup,
+                        names_per_item: node_data.names_per_item,
+                        names_per_item_if_ambiguous: node_data.names_per_item_if_ambiguous,
                     }
                 }
             })

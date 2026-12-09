@@ -1,11 +1,21 @@
+import {
+    makeCollectionSettingsOwn,
+    numItemsDefinition,
+} from "../utils/numItems";
 import CompositeComponent from "./abstract/CompositeComponent";
 import { postProcessCopy } from "../utils/copy";
-import { enumerateCombinations, enumeratePermutations } from "@doenet/utils";
-import { setUpVariantSeedAndRng } from "../utils/variants";
+import { combinationAtIndex, permutationAtIndex } from "@doenet/utils";
+import {
+    setUpVariantSeedAndRng,
+    variantDescendantComponentTypes,
+} from "../utils/variants";
 import { createNewComponentIndices } from "../utils/componentIndices";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { returnBreakStringsIntoTypeSugarInstruction } from "../utils/listValues";
 import { listEntryReplacement } from "./Sort";
+import { isWrapperOfSeveral } from "../utils/wrappers";
+import { returnReplacementsToHideDefinitions } from "../utils/replacementsToHide";
+import { reorderErrorReplacements } from "../utils/reorderErrors";
 
 /**
  * What the shuffle copies for `key`, one of its `originalComponentIndices`:
@@ -21,8 +31,41 @@ function shuffledSource(key, components) {
     return components[key];
 }
 
+/**
+ * The wrappers of several components among the children of a `<shuffle>`,
+ * which it moves as one item each, from the ranges of its children that
+ * composites made (`compositeReplacementRange`, with `wrapperOfSeveral`): by
+ * the index of the first child of each, the outermost where they are
+ * nested.
+ */
+function wrapperUnits(ranges = []) {
+    const wrappers = ranges
+        .filter(
+            (range) =>
+                range.wrapperOfSeveral && range.lastInd >= range.firstInd,
+        )
+        .sort(
+            (a, b) =>
+                a.firstInd - b.firstInd ||
+                b.lastInd - b.firstInd - (a.lastInd - a.firstInd),
+        );
+    const units = new Map();
+    let coveredTo = -1;
+    for (const range of wrappers) {
+        if (range.firstInd <= coveredTo) {
+            continue;
+        }
+        units.set(range.firstInd, range);
+        coveredTo = range.lastInd;
+    }
+    return units;
+}
+
 export default class Shuffle extends CompositeComponent {
     static componentType = "shuffle";
+
+    // A collection: its attributes are not properties (D41 decision 2).
+    static attributesAreProperties = false;
 
     static componentDocs = {
         summary: "Randomly shuffles its children",
@@ -32,6 +75,16 @@ export default class Shuffle extends CompositeComponent {
     static allowInSchemaAnywhere = true;
 
     static createsVariants = true;
+
+    // Adding a child (any component, `returnChildGroups`) to a
+    // `copyWithState` of it is an error, as it would change the order
+    // chosen, which a `copyWithState` keeps
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    static choiceChildTypes = ["_base"];
+    // Text added is also an error, as its pieces become children to shuffle
+    // (`returnBreakStringsIntoTypeSugarInstruction`), as are those of its
+    // list form (`_shuffleList`); whitespace is not.
+    static choiceTextChildren = true;
 
     static stateVariableToEvaluateAfterReplacements =
         "readyToExpandWhenResolved";
@@ -43,7 +96,7 @@ export default class Shuffle extends CompositeComponent {
             highlighted: true,
             createPrimitiveOfType: "string",
             description:
-                "Component type to read bare string children as. Omit it and they are read as what they look like: every piece naming a number makes them numbers, anything else makes them text.",
+                'Component type to read bare string children as. Omit it and, beside components of one type written as tags, they are read as that type where they read as it (only text with coordinates as a point or vector, only `true` or `false` as a boolean); otherwise they are maths, as in a `<list>`. Write `type="text"` to shuffle words.',
             validValues: [
                 {
                     value: "number",
@@ -77,7 +130,9 @@ export default class Shuffle extends CompositeComponent {
         let sugarInstructions = super.returnSugarInstructions();
 
         sugarInstructions.push(
-            returnBreakStringsIntoTypeSugarInstruction(this.componentType),
+            returnBreakStringsIntoTypeSugarInstruction(this.componentType, {
+                allowComponents: true,
+            }),
         );
 
         return sugarInstructions;
@@ -95,6 +150,9 @@ export default class Shuffle extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        // A collection's settings are its own (COLL-2).
+        makeCollectionSettingsOwn(stateVariableDefinitions);
+
         stateVariableDefinitions.originalComponentIndices = {
             additionalStateVariablesDefined: ["numComponents"],
             returnDependencies: () => ({
@@ -103,12 +161,28 @@ export default class Shuffle extends CompositeComponent {
                     childGroups: ["anything"],
                     variableNames: ["componentIndicesInList"],
                     variablesOptional: true,
+                    markWrappersOfSeveral: true,
+                    reportCompositeChanges: true,
                 },
             }),
             definition({ dependencyValues }) {
                 let originalComponentIndices = [];
                 const diagnostics = [];
-                for (let child of dependencyValues.children) {
+                const children = dependencyValues.children;
+                // A wrapper of several components (a `<group>`, an
+                // iteration, a pick, a case shown) is not flattened: it is
+                // moved as one item, and its components stay together
+                // (COLL-4, D41 decision 4). The outermost one, where they
+                // are nested.
+                const units = wrapperUnits(children.compositeReplacementRange);
+                for (let ind = 0; ind < children.length; ind++) {
+                    const unit = units.get(ind);
+                    if (unit) {
+                        originalComponentIndices.push(unit.compositeIdx);
+                        ind = unit.lastInd;
+                        continue;
+                    }
+                    const child = children[ind];
                     if (typeof child === "string") {
                         diagnostics.push(
                             codedDiagnostic({
@@ -144,6 +218,11 @@ export default class Shuffle extends CompositeComponent {
         };
 
         stateVariableDefinitions.componentOrder = {
+            // A shuffle that extends another (`<shuffle extend="$sh">`) shows
+            // the replacements of its source, so it takes its source's order
+            // rather than drawing one from a seed of its own, which no
+            // variant records (Doenet/DoenetML#2359).
+            shadowVariable: true,
             returnDependencies({ sharedParameters }) {
                 let dependencies = {
                     variantSeed: {
@@ -240,6 +319,38 @@ export default class Shuffle extends CompositeComponent {
             },
         };
 
+        // What each replacement copies, in order, as
+        // `createSerializedReplacements` makes them.
+        stateVariableDefinitions.replacementSourceKeys = {
+            returnDependencies: () => ({
+                originalComponentIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "originalComponentIndices",
+                },
+                componentOrder: {
+                    dependencyType: "stateVariable",
+                    variableName: "componentOrder",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    replacementSourceKeys: dependencyValues.componentOrder
+                        .map(
+                            (ind) =>
+                                dependencyValues.originalComponentIndices[
+                                    ind - 1
+                                ],
+                        )
+                        .filter((key) => key !== undefined),
+                },
+            }),
+        };
+
+        Object.assign(
+            stateVariableDefinitions,
+            returnReplacementsToHideDefinitions("replacementSourceKeys"),
+        );
+
         stateVariableDefinitions.readyToExpandWhenResolved = {
             returnDependencies: () => ({
                 sortedValues: {
@@ -267,16 +378,29 @@ export default class Shuffle extends CompositeComponent {
                     dependencyType: "stateVariable",
                     variableName: "componentOrder",
                 },
+                // The variant components among the shuffle's children, in
+                // the order they are written, which is the order
+                // `setUpVariant` hands a desired variant's subvariants back
+                // to them in (as `getUniqueVariant` lists them). The items
+                // shown are shadows of these children, in `componentOrder`,
+                // so they show the values recorded here. Read from the
+                // items, the subvariants would be in the shown order, so each
+                // item would be handed another item's values when the
+                // variant is passed back (as when a saved page is loaded
+                // again, or a container of the shuffle is copied), and would
+                // hold the items' own seeds, such as that of the copy of a
+                // `<repeat>`, which are not the ones the children drew.
+                // The list form (`_shuffleList`) shares this definition: its
+                // children are its entries, and read as a list's
+                // replacements, they would give no subvariants at all.
                 variantDescendants: {
                     dependencyType: "descendant",
-                    componentTypes: Object.keys(
-                        componentInfoObjects.componentTypesCreatingVariants,
-                    ),
+                    componentTypes:
+                        variantDescendantComponentTypes(componentInfoObjects),
                     variableNames: [
                         "isVariantComponent",
                         "generatedVariantInfo",
                     ],
-                    useReplacementsForComposites: true,
                     recurseToMatchedChildren: false,
                     variablesOptional: true,
                     includeNonActiveChildren: true,
@@ -313,6 +437,18 @@ export default class Shuffle extends CompositeComponent {
             },
         };
 
+        // The number of items, what it shuffles (COLL-2, D41 decision 2).
+        // Text it leaves out (`, ` between items, `doenet-w0015`) keeps an
+        // empty place among `originalComponentIndices`, which the order
+        // drawn for each variant counts, but it is not an item.
+        stateVariableDefinitions.numItems = numItemsDefinition({
+            variableName: "originalComponentIndices",
+            count: (value) =>
+                Array.isArray(value)
+                    ? value.filter((x) => x !== undefined).length
+                    : 0,
+        });
+
         return stateVariableDefinitions;
     }
 
@@ -335,6 +471,16 @@ export default class Shuffle extends CompositeComponent {
         workspace,
         nComponents,
     }) {
+        // Items not of one type, decided at load (COLL-4): the error.
+        const errorResult = reorderErrorReplacements({
+            component,
+            nComponents,
+        });
+        if (errorResult) {
+            workspace.componentsCopied = [];
+            return errorResult;
+        }
+
         let diagnostics = [];
 
         let replacements = [];
@@ -419,6 +565,31 @@ export default class Shuffle extends CompositeComponent {
             );
             nComponents = res.nComponents;
 
+            if (
+                replacementSource.componentType === "_copy" &&
+                isWrapperOfSeveral(replacementSource)
+            ) {
+                // A reference to a group of several (`$g`) makes the group's
+                // components in its place, so its copy is put in a group,
+                // to be one item, as a group written in the shuffle is
+                // (`$sh[1]` is the whole of it).
+                replacements.push({
+                    type: "serialized",
+                    componentType: "group",
+                    componentIdx: nComponents++,
+                    stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
+                    attributes: {},
+                    // what it is the copy of, for
+                    // `recreateMissingReplacements`
+                    doenetAttributes: {
+                        shuffledUnitOf: replacementSource.componentIdx,
+                    },
+                    state: {},
+                    children: res.components,
+                });
+                continue;
+            }
+
             replacements.push(...res.components);
         }
 
@@ -465,7 +636,9 @@ export default class Shuffle extends CompositeComponent {
             if (
                 typeof sourceIdx === "string"
                     ? replacement !== undefined
-                    : replacement?.shadows?.componentIdx === sourceIdx
+                    : replacement?.shadows?.componentIdx === sourceIdx ||
+                      replacement?.doenetAttributes?.shuffledUnitOf ===
+                          sourceIdx
             ) {
                 replacementInd++;
                 continue;
@@ -510,6 +683,11 @@ export default class Shuffle extends CompositeComponent {
         nComponents,
     }) {
         let diagnostics = [];
+
+        if (component.doenetAttributes?.reorderErrorAtLoad) {
+            // the error, which does not change
+            return { replacementChanges: [], diagnostics, nComponents };
+        }
 
         let componentsToCopy = [];
 
@@ -567,8 +745,8 @@ export default class Shuffle extends CompositeComponent {
     /**
      * The number of children of `serializedComponent` that are shuffled, as
      * known from the document, or `undefined` when it is not known there (a
-     * list component among them, or a composite that does not say how many
-     * components it makes).
+     * list component among them, or a composite not given a type, which may
+     * make any number of components).
      */
     static numberOfShuffledChildren({
         serializedComponent,
@@ -577,6 +755,23 @@ export default class Shuffle extends CompositeComponent {
         let numComponents = 0;
 
         for (let child of serializedComponent.children) {
+            if (
+                typeof child === "object" &&
+                child.componentType === "group" &&
+                !child.extending
+            ) {
+                // A group of several components is one item (COLL-4). A
+                // group of one stands for its component, which is left
+                // undecided here, as before.
+                const held = child.children.filter(
+                    (x) => typeof x !== "string" || x.trim() !== "",
+                );
+                if (held.length > 1) {
+                    numComponents++;
+                    continue;
+                }
+                return undefined;
+            }
             // A list component (`<sequence>`) is as many children as it
             // has entries, which are not known from the document.
             if (
@@ -591,24 +786,9 @@ export default class Shuffle extends CompositeComponent {
                     baseComponentType: "_composite",
                 })
             ) {
-                if (child.attributes.createComponentOfType?.primitive) {
-                    if (
-                        child.attributes.numComponents?.primitive !== undefined
-                    ) {
-                        let newComponents = Number(
-                            child.attributes.numComponents?.primitive.value,
-                        );
-                        if (
-                            Number.isInteger(newComponents) &&
-                            newComponents >= 0
-                        ) {
-                            numComponents += newComponents;
-                        } else {
-                            return undefined;
-                        }
-                    } else {
-                        numComponents++;
-                    }
+                // A composite given a type makes exactly one component.
+                if (child.attributes._createComponentOfType?.primitive) {
+                    numComponents++;
                 } else {
                     return undefined;
                 }
@@ -699,10 +879,10 @@ export default class Shuffle extends CompositeComponent {
         let numbersOfOptions = [...numVariantsByDescendant];
         numbersOfOptions.push(numberOfPermutations);
 
-        let indicesForEachOption = enumerateCombinations({
+        let indicesForEachOption = combinationAtIndex({
             numberOfOptionsByIndex: numbersOfOptions,
-            maxNumber: variantIndex,
-        })[variantIndex - 1].map((x) => x + 1);
+            index: variantIndex - 1,
+        }).map((x) => x + 1);
 
         let permutationsIndex = indicesForEachOption.pop();
 
@@ -713,10 +893,10 @@ export default class Shuffle extends CompositeComponent {
             (x) => x + 1,
         );
 
-        let permutedIndices = enumeratePermutations({
+        let permutedIndices = permutationAtIndex({
             values: indicesToPermute,
-            maxNumber: permutationsIndex,
-        })[permutationsIndex - 1];
+            index: permutationsIndex - 1,
+        });
 
         // for each descendant, get unique variant corresponding
         // to the selected variant number and include that as a subvariant

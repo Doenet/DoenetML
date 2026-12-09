@@ -42,13 +42,9 @@ line-equation-invalid-format = Formadu non vàlidu pro s'ecuatzione de una reta 
 
 ray-overprescribed-through = Sa semireta est determinada dae through, endpoint e direction. Su through indicadu benit ignoradu.
 
-ray-dimension-mismatch = numDimensions non currispondet in ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Su vetore est determinadu dae head, tail e displacement. Su head indicadu benit ignoradu.
-
-vector-dimension-mismatch = numDimensions non currispondet in vector.
 
 ## Attracting and constraining
 

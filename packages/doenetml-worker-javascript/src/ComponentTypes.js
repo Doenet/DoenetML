@@ -22,6 +22,7 @@ import * as FeedbackDefinitions from "./components/FeedbackDefinitions";
 import * as StyleDefinitions from "./components/StyleDefinitions";
 import * as StylePalette from "./components/StylePalette";
 import * as ComponentWithSelectableType from "./components/abstract/ComponentWithSelectableType";
+import * as SelectionParameter from "./components/abstract/SelectionParameter";
 import * as SideBySide from "./components/SideBySide";
 import * as Indexing from "./components/Indexing";
 import * as Divisions from "./components/Divisions";
@@ -34,8 +35,8 @@ import * as Solution from "./components/Solution";
 import Document from "./components/Document";
 import Text from "./components/Text";
 import TextList from "./components/TextList";
-import RandomizedTextList from "./components/RandomizedTextList";
 import MathList from "./components/MathList";
+import List from "./components/List";
 import TupleList from "./components/TupleList";
 import NumberList from "./components/NumberList";
 import P from "./components/P";
@@ -71,6 +72,7 @@ import Answer from "./components/Answer";
 import Award from "./components/Award";
 import When from "./components/When";
 import MathInput from "./components/MathInput";
+import MathListInput from "./components/MathListInput";
 import TextInput from "./components/TextInput";
 import BooleanInput from "./components/BooleanInput";
 import ChoiceInput from "./components/ChoiceInput";
@@ -93,7 +95,6 @@ import RepeatPointList from "./components/RepeatPointList";
 import Slider from "./components/Slider";
 import Markers from "./components/Markers";
 import Pegboard from "./components/Pegboard";
-import Constraints from "./components/Constraints";
 import ConstrainToGrid from "./components/ConstrainToGrid";
 import ConstrainToGraph from "./components/ConstrainToGraph";
 import AttractToGrid from "./components/AttractToGrid";
@@ -104,11 +105,11 @@ import AttractToConstraint from "./components/AttractToConstraint";
 import ConstrainToInterior from "./components/ConstrainToInterior";
 // import AttractSegmentTo from "./components/AttractSegmentTo";
 import Intersection from "./components/Intersection";
-import Panel from "./components/Panel";
 import ConstrainToAngles from "./components/ConstrainToAngles";
 import AttractToAngles from "./components/AttractToAngles";
 import ConditionalContent from "./components/ConditionalContent";
 import AsList from "./components/AsList";
+import * as Parsons from "./components/Parsons";
 import Spreadsheet from "./components/Spreadsheet";
 import DiscreteSimulationResultList from "./components/DiscreteSimulationResultList";
 import DiscreteSimulationResultPolyline from "./components/DiscreteSimulationResultPolyline";
@@ -141,8 +142,6 @@ import Hint from "./components/Hint";
 import IntComma from "./components/IntComma";
 import Pluralize from "./components/Pluralize";
 import Feedback from "./components/Feedback";
-import CollaborateGroups from "./components/CollaborateGroups";
-import CollaborateGroupSetup from "./components/CollaborateGroupSetup";
 import ConsiderAsResponses from "./components/ConsiderAsResponses";
 import Case from "./components/Case";
 import Lorem from "./components/Lorem";
@@ -179,6 +178,7 @@ import SummaryStatistics from "./components/SummaryStatistics";
 import Legend from "./components/Legend";
 import Label from "./components/Label";
 import MatchesPattern from "./components/MatchesPattern";
+import IsBlank from "./components/IsBlank";
 import Matrix from "./components/Matrix";
 import EigenDecomposition from "./components/linearAlgebra/EigenDecomposition";
 import Latex from "./components/Latex";
@@ -221,6 +221,7 @@ import VariableName from "./components/abstract/VariableName";
 import ListOfNumberLists from "./components/abstract/ListOfNumberLists";
 import DirectionComponent from "./components/abstract/DirectionComponent";
 import ErrorComponent from "./components/abstract/Error";
+import Missing from "./components/abstract/Missing";
 import Comment from "./components/abstract/Comment";
 
 const componentTypeArray = [
@@ -249,6 +250,7 @@ const componentTypeArray = [
     ...Object.values(StylePalette),
     ...Object.values(SideBySide),
     ...Object.values(ComponentWithSelectableType),
+    ...Object.values(SelectionParameter),
     ...Object.values(Indexing),
     ...Object.values(Divisions),
     ...Object.values(Verbatim),
@@ -259,12 +261,12 @@ const componentTypeArray = [
     Document,
     Text,
     TextList,
-    RandomizedTextList,
     P,
     BooleanComponent,
     BooleanList,
     MathComponent,
     MathList,
+    List,
     TupleList,
     NumberList,
     Copy,
@@ -293,6 +295,7 @@ const componentTypeArray = [
     Award,
     When,
     MathInput,
+    MathListInput,
     TextInput,
     BooleanInput,
     ChoiceInput,
@@ -320,7 +323,6 @@ const componentTypeArray = [
     Table,
     Figure,
     Markers,
-    Panel,
     Repeat,
     RepeatForSequence,
     RepeatValues,
@@ -328,7 +330,6 @@ const componentTypeArray = [
     RepeatPointList,
     RepeatIndices,
     Pegboard,
-    Constraints,
     ConstrainToGrid,
     ConstrainToGraph,
     AttractToGrid,
@@ -343,6 +344,7 @@ const componentTypeArray = [
     AttractToAngles,
     ConditionalContent,
     AsList,
+    ...Object.values(Parsons),
     VariantControl,
     TextListFromString,
     SelectFromSequence,
@@ -364,8 +366,6 @@ const componentTypeArray = [
     IntComma,
     Pluralize,
     Feedback,
-    CollaborateGroups,
-    CollaborateGroupSetup,
     ConsiderAsResponses,
     Case,
     Lorem,
@@ -402,6 +402,7 @@ const componentTypeArray = [
     Legend,
     Label,
     MatchesPattern,
+    IsBlank,
     Matrix,
     EigenDecomposition,
     Latex,
@@ -446,6 +447,7 @@ const componentTypeArray = [
     ListOfNumberLists,
     DirectionComponent,
     ErrorComponent,
+    Missing,
     Comment,
 ];
 

@@ -52,13 +52,9 @@ line-equation-invalid-format = წრფის განტოლების �
 
 ray-overprescribed-through = სხივი მოცემულია through-ით, endpoint-ით და direction-ით. მითითებული through იგნორირდება.
 
-ray-dimension-mismatch = numDimensions არ ემთხვევა სხივში.
-
 ## `<vector>`
 
 vector-overprescribed-head = ვექტორი მოცემულია head-ით, tail-ით და displacement-ით. მითითებული head იგნორირდება.
-
-vector-dimension-mismatch = numDimensions არ ემთხვევა ვექტორში.
 
 ## Attracting and constraining
 

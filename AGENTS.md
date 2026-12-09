@@ -27,6 +27,7 @@ Both use Redux for state management (`packages/doenetml/src/state/`) and share a
 ### Connected Packages
 - **`@doenet/prefigure`** — backend for executing Python/computation-heavy activities
 - **`@doenet/standalone`, `@doenet/doenetml-iframe`** — bundled variants of the main library for different hosting scenarios
+- **`@doenet/doenetml-headless`** — runs a document in plain Node, with no browser: grades a saved state, checks a document, drives its inputs; a CLI too. It depends only on the `HeadlessCore` interface in `@doenet/utils`, which the JavaScript worker implements (`@doenet/doenetml-worker-javascript/headless`). See [`packages/doenetml-headless/README.md`](packages/doenetml-headless/README.md)
 - **`@doenet/codemirror`** — code editor integration
 - **`@doenet/ui-components`** — reusable UI components (used across doenetml, prefigure, etc.)
 - **`@doenet/i18n`** — message catalogs (Fluent `.ftl`) and the translator/locale-negotiation utilities shared by the viewer, the worker, and the LSP. See [`packages/i18n/README.md`](packages/i18n/README.md); run `npm run lint:i18n` after touching a catalog.
@@ -116,6 +117,32 @@ Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) 
 - **Performance harness** (`packages/doenetml-worker-javascript/src/test/perf/`): a component census of twelve one-construct documents, snapshotted in the ordinary test groups, and an opt-in bench (`PERFBENCH_RESULT=<path>`) over the slow-document fixtures, with drag timing on a 50-point dot plot, that CI writes to the `Perf Bench` job summary. A change to what a reference, attribute or repeat creates shows up as a snapshot change: update it deliberately and paste the before/after bench rows in the PR. See the README there.
 - Tests are grouped; run by group number to parallelize CI
 
+### Tagging tests by principle
+
+The principles in [`docs/principles/`](docs/principles/README.md) each have an id (`INT-4`, `VAL-7`) and a tier. In `doenetml-worker-javascript`, a Vitest test that checks a principle carries its id as a native Vitest tag, so the suite can be run, and a new core judged, principle by principle ([`testing-principles.md`](docs/principles/testing-principles.md) §2.2). **Tag each test you add or change:**
+
+```ts
+import { principle } from "../principles/principle";
+
+it("drags a polygon rigidly", { tags: principle("INT-4") }, async () => { … });
+```
+
+- `principle("INT-4")` gives `["INT-4", "tier1"]`: the id and its tier, read from `src/test/principles/registry.ts`. Several ids give all of them and the lowest tier: `principle("ANS-5", "DIAG-4")`.
+- Tag what the test **checks**, not every id its name or comments mention in passing.
+- A split principle ("Tier 1 to read, Tier 2 to write") names its second-tier part: `principle("VAL-7", "write")` gives `["VAL-7", "VAL-7.write", "tier2"]`. The parts are in `registry.ts`.
+- A test that reads private state (`core.core`, `componentInfoObjects`, a state variable that is not a public property in the schema, census counts) also gets `internal`: `{ tags: [...principle("ANS-5"), "internal"] }`, or `{ tags: ["internal"] }` alone.
+- A test of behavior a decision deliberately changed gets `changed:D88`; add the decision to `changedDecisions` in `registry.ts` first. A `D…` decision is never a principle tag: tag the principle it serves.
+- Tags are strict: an unknown id or part throws when the file loads.
+- A changed principle in `docs/principles/`, heading or bold bullet (a new id, a new statement, a new tier), needs the same change in `registry.ts`; `src/test/principles/registry.test.ts` fails until they agree, and prints how many `principle()` calls name each id.
+
+Run by tag with `--tags-filter`, which takes `!`, `&&`, `||` and `*`:
+
+```bash
+npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter tier1
+npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INT-4
+npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VAL-* && !internal'
+```
+
 ### Common Test Commands
 
 ```bash
@@ -196,7 +223,11 @@ When an agent posts a PR comment, opens an issue, or comments on an issue, end t
 
 Match the footer to the agent that authored the content (and update the link/label accordingly for any other agent system).
 
-This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget.
+This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget. A PR description written with `gh api` (creating a PR, or editing one with `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`, the one PATCH the safety hook allows) needs the footer too.
+
+## Agent Skills
+
+Project skills live in `.claude/skills/<name>/SKILL.md`, where both Claude Code and GitHub Copilot find them; `.agents/skills` is a symlink to the same folder for agents that look there. They cover changesets, DoenetML and PreTeXt authoring, docs authoring, and fetching the DoenetML behind a doenet.org activity link. Add new skills there too.
 
 ## Releasing
 
@@ -206,7 +237,7 @@ Two things worth knowing before touching anything here: a backport PR is based o
 
 ## Changesets
 
-The repo uses Changesets for version management. Configuration is in `.changeset/config.json`. **When creating or editing a file under `.changeset/`, invoke the [`changesets`](.github/skills/changesets/SKILL.md) skill** — it documents which `@doenet/*` packages a changeset must list, which must never appear, how version propagation works (one-directional, forward to consumers only), the private-flag trap, and the changeset file format. Don't pattern-match the package list from a sibling `.changeset/*.md` without consulting the skill — recurring mistakes have crept in that way, always the same shape: listing an internal package (`@doenet/utils`, `@doenet/lsp-tools`, `@doenet/static-assets`, …) instead of the published packages that carry the change to users. Only six packages are ever published; every other `@doenet/*` package is bundled into `@doenet/doenetml`.
+The repo uses Changesets for version management. Configuration is in `.changeset/config.json`. **When creating or editing a file under `.changeset/`, invoke the [`changesets`](.claude/skills/changesets/SKILL.md) skill** — it documents which `@doenet/*` packages a changeset must list, which must never appear, how version propagation works (one-directional, forward to consumers only), the private-flag trap, and the changeset file format. Don't pattern-match the package list from a sibling `.changeset/*.md` without consulting the skill — recurring mistakes have crept in that way, always the same shape: listing an internal package (`@doenet/utils`, `@doenet/lsp-tools`, `@doenet/static-assets`, …) instead of the published packages that carry the change to users. Only seven packages are ever published; every other `@doenet/*` package is bundled into `@doenet/doenetml` (and the core, into `@doenet/doenetml-headless` too).
 
 ## Key State & Data Flow
 
@@ -227,7 +258,7 @@ The worker receives serialized updates and returns rendered component states. Re
 2. Implement the **UI renderer** in `packages/doenetml/src/Viewer/renderers` or similar
 3. Register the component in `componentInfoObjects` so the worker knows about it; if the component appears in the DAST/normalized-DAST schema, update the relevant schema definitions too
 4. Add **tests** in both Vitest and Cypress
-5. Add a **changeset** if user-facing (see the [`changesets`](.github/skills/changesets/SKILL.md) skill for which packages to list)
+5. Add a **changeset** if user-facing (see the [`changesets`](.claude/skills/changesets/SKILL.md) skill for which packages to list)
 
 ### Debug a rendering issue
 1. Start `npm run dev` and inspect the browser console

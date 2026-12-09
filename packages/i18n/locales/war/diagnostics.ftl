@@ -42,13 +42,9 @@ line-equation-invalid-format = Imbalido nga pormat han ekwasyon han linya ha mga
 
 ray-overprescribed-through = An sinag gintakda pinaagi han through, endpoint ngan direction.  Ginsasalikway an gintakda nga through.
 
-ray-dimension-mismatch = diri nagkakaurusa an numDimensions ha sinag.
-
 ## `<vector>`
 
 vector-overprescribed-head = An bektor gintakda pinaagi han head, tail ngan displacement.  Ginsasalikway an gintakda nga head.
-
-vector-dimension-mismatch = diri nagkakaurusa an numDimensions ha bektor.
 
 ## Attracting and constraining
 

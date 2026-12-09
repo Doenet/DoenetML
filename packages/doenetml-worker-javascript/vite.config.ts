@@ -2,6 +2,7 @@
 import dts from "vite-plugin-dts";
 import { defineConfig } from "vite";
 import { suppressLogPlugin } from "../../scripts/vite-plugins";
+import { principleTagDefinitions } from "./src/test/principles/registry";
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -13,16 +14,32 @@ export default defineConfig({
         lib: {
             entry: {
                 index: "./src/index.ts",
+                // The `HeadlessCore` implementation for
+                // `@doenet/doenetml-headless`, kept out of the main entry so
+                // none of it reaches the browser worker bundle.
+                headless: "./src/headless/index.ts",
             },
             formats: ["es"],
         },
         rollupOptions: {
             // `math-expressions` is also pulled in by `doenetml-worker`; we don't need two copies.
-            external: ["math-expressions"],
+            // `lib-doenetml-worker` (the Rust resolver's wasm-bindgen glue) is
+            // imported only by the headless entry; the package that ships it
+            // bundles the glue beside the WASM it loads, so it is left to that
+            // build rather than compiled into this one.
+            external: ["math-expressions", "lib-doenetml-worker"],
         },
     },
     test: {
         testTimeout: 180000,
         pool: "threads",
+        // Fail a test whose document reports an error after load (DIAG-7).
+        setupFiles: ["./src/test/setupErrorsAfterLoad.ts"],
+        // Every principle id, its second-tier parts (`VAL-7.write`), `tier1`
+        // to `tier3`, `internal`, `rendering`, `math` and the `changed:D…`
+        // tags, from `src/test/principles/registry.ts`. Tags are strict, so a
+        // test tagged with anything else fails. Tag a test with
+        // `{ tags: principle("ID") }`; run them with `--tags-filter tier1`.
+        tags: principleTagDefinitions(),
     },
 });

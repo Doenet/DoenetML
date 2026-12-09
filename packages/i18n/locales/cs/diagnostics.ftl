@@ -41,13 +41,9 @@ line-equation-invalid-format = Neplatný formát rovnice přímky v proměnných
 
 ray-overprescribed-through = Polopřímka je zadána pomocí through, endpoint i direction.  Zadané through je ignorováno.
 
-ray-dimension-mismatch = Nesoulad numDimensions v polopřímce.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor je zadán pomocí head, tail i displacement.  Zadané head je ignorováno.
-
-vector-dimension-mismatch = Nesoulad numDimensions ve vektoru.
 
 ## Attracting and constraining
 

@@ -1,4 +1,5 @@
 import BaseComponent from "./BaseComponent";
+import { codedDiagnostic } from "../../utils/diagnostics";
 import me from "math-expressions";
 import {
     convertValueToMathExpression,
@@ -23,8 +24,18 @@ import {
     numberDisplayString,
     numberValueForDisplay,
 } from "../../utils/valueFunctions/number";
-import { returnMathVectorMatrixStateVariableDefinitions } from "../../utils/mathVectorMatrixStateVariables";
+import {
+    returnMathVectorMatrixStateVariableDefinitions,
+    VALUE_ENTRY_PREFIX,
+    selectValueEntry,
+    withValueEntry,
+    indicesIntoScalar,
+} from "../../utils/mathVectorMatrixStateVariables";
 import { booleanFromWord, booleanWord } from "../../utils/booleanWords";
+import {
+    COLLECTION_OWN_SETTINGS,
+    numItemsDefinition,
+} from "../../utils/numItems";
 import {
     contentTranslator,
     returnContentLocaleDependencies,
@@ -63,6 +74,9 @@ import {
  */
 export default class ValueListComponent extends BaseComponent {
     static componentType = "_valueList";
+
+    // A collection: its attributes are not properties (D41 decision 2).
+    static attributesAreProperties = false;
     // The list is drawn as its entries, each by the renderer of its type
     // (`RendererInstructionBuilder`), so it has no renderer of its own; this
     // is the type its entries need.
@@ -229,6 +243,10 @@ export default class ValueListComponent extends BaseComponent {
             value: this.listValuesArrayName,
             ...typeVariables,
             hidden: "hidden",
+            // what a parent that ignores its own hiding (a `<choice>`'s
+            // text, an `<li>`'s lead) counts as drawn: an entry is hidden
+            // with the list (#2375)
+            hiddenIgnoreParent: "hiddenIgnoreParent",
             fixed: "entriesFixed",
             canBeModified: "entriesCanBeModified",
             unordered: "entriesUnordered",
@@ -263,10 +281,12 @@ export default class ValueListComponent extends BaseComponent {
 
     // A reference to the whole list reads these of the list itself
     // (`$l.styleNumber` is the style of the list as a whole).
+    // A list is a collection: its count (`numItems`) and the settings every
+    // component has are its own, not each entry's (COLL-2).
     static listOwnProperties = [
         "styleNumber",
-        "hide",
-        "modifyIndirectly",
+        ...COLLECTION_OWN_SETTINGS,
+        "numItems",
         "isResponse",
         "permid",
         "doenetML",
@@ -292,10 +312,43 @@ export default class ValueListComponent extends BaseComponent {
         if (derived !== undefined) {
             return derived;
         }
-        // `x1`, `x2`, … are made here, one for each index asked for.
-        const match = /^x([1-9]\d*)$/.exec(name);
-        if (match && entryKind(this.listEntryComponentType) === "math") {
+        if (entryKind(this.listEntryComponentType) !== "math") {
+            return undefined;
+        }
+        // `x1`, `x2`, … are made here, one for each index asked for, and
+        // `listItem1`, … (`$l[2].list[1]`), the same items of the entry read
+        // as a list, as `$m.list[1]` is `$m.x1` of a `<math>` (#2684).
+        const match = /^(?:x|listItem)([1-9]\d*)$/.exec(name);
+        if (match) {
             return entryCoordinateProperty(Number(match[1]));
+        }
+        // A row, a column or an entry of the entry read as a matrix
+        // (`$l[2].matrix[1]`, `$l[2].matrix[1][2]`), as `row1`, `column1`
+        // and `matrixEntry1_2` are of a `<math>` (Doenet/DoenetML#2699
+        // item 5).
+        const matrixPart =
+            /^(row|column)([1-9]\d*)$/.exec(name) ??
+            /^(matrixEntry)([1-9]\d*)_([1-9]\d*)$/.exec(name);
+        if (matrixPart) {
+            return entryMatrixPartProperty(
+                matrixPart[1],
+                matrixPart.slice(2).map(Number),
+            );
+        }
+        // What an index into the entry reads (`$l[2][1]`), as `$m[1]` reads
+        // of a `<math>` (D27).
+        // Further indices index that entry in turn (`$l[2][1][2]`,
+        // `__valueEntry1_2`), as `$m[1][2]` does.
+        if (name.startsWith(VALUE_ENTRY_PREFIX)) {
+            const indices = name
+                .slice(VALUE_ENTRY_PREFIX.length)
+                .split("_")
+                .map(Number);
+            if (
+                indices.every((index) => Number.isInteger(index) && index > 0)
+            ) {
+                return entryValueEntryProperty(indices);
+            }
         }
         return undefined;
     }
@@ -386,111 +439,14 @@ export default class ValueListComponent extends BaseComponent {
         const writeBasisVariable = this.listEntryWriteBasisVariable;
         const arrayName = this.listValuesArrayName;
         const entryPrefix = this.listValuesEntryPrefix;
-
-        // A reference to the whole list (`$l`), and a `<collect>` that
-        // gathers the list by the type of its entries, show the entries,
-        // which the list's own `hide` does not hide, as the copies of a
-        // composite's replacements were not hidden by the composite's `hide`.
-        // So does a copy of such a reference, made by referencing something
-        // that holds it (`$p` for `<p name="p">$l</p>`, or `$g` for
-        // `<group name="g">$l</group>`). Such a list is hidden only by a
-        // `hide` of its own, its parent or its source composite. A copy that
-        // is another list of this type (`<cumulativeSum extend="$l">`,
-        // `<collect componentType="cumulativeSum">`), or a reference to
-        // something holding the list itself (`$g` for
-        // `<group name="g"><cumulativeSum hide>…</cumulativeSum></group>`),
-        // is hidden with the list.
         const listComponentType = this.componentType;
-        stateVariableDefinitions.hideIsOwn = {
-            returnDependencies: () => ({
-                shadowSource: {
-                    dependencyType: "shadowSource",
-                },
-                shadowSourceHideIsOwn: {
-                    dependencyType: "shadowSourceStateVariable",
-                    variableName: "hideIsOwn",
-                },
-                sourceComposite: {
-                    dependencyType: "sourceCompositeIdentity",
-                },
-                sourceCompositeExtends: {
-                    dependencyType: "sourceCompositeStateVariable",
-                    variableName: "extendIdx",
-                },
-                sourceCompositeCreatesType: {
-                    dependencyType: "sourceCompositeStateVariable",
-                    variableName: "createComponentOfType",
-                },
-                sourceCompositeCollectsType: {
-                    dependencyType: "sourceCompositeStateVariable",
-                    variableName: "componentTypeToCollect",
-                },
-            }),
-            definition({ dependencyValues, componentInfoObjects }) {
-                let hideIsOwn = false;
-                if (dependencyValues.shadowSource !== null) {
-                    const sourceType =
-                        dependencyValues.sourceComposite?.componentType;
-                    const shadowsShownList = Boolean(
-                        dependencyValues.shadowSourceHideIsOwn,
-                    );
-                    if (sourceType === "_copy") {
-                        hideIsOwn =
-                            dependencyValues.sourceCompositeCreatesType ==
-                                null &&
-                            (dependencyValues.sourceCompositeExtends ===
-                                dependencyValues.shadowSource.componentIdx ||
-                                shadowsShownList);
-                    } else if (sourceType === "collect") {
-                        const collected =
-                            dependencyValues.sourceCompositeCollectsType;
-                        hideIsOwn =
-                            collected != null &&
-                            !componentInfoObjects.isInheritedComponentType({
-                                inheritedComponentType: listComponentType,
-                                baseComponentType: collected,
-                            });
-                    } else {
-                        hideIsOwn = shadowsShownList;
-                    }
-                }
-                return { setValue: { hideIsOwn } };
-            },
-        };
 
-        const baseHidden = stateVariableDefinitions.hidden;
-        stateVariableDefinitions.hidden = {
-            ...baseHidden,
-            returnDependencies: (args) => ({
-                ...baseHidden.returnDependencies(args),
-                ownHide: {
-                    dependencyType: "attributeComponent",
-                    attributeName: "hide",
-                    variableNames: ["value"],
-                    dontRecurseToShadows: true,
-                },
-                hideIsOwn: {
-                    dependencyType: "stateVariable",
-                    variableName: "hideIsOwn",
-                },
-            }),
-            definition(args) {
-                const { dependencyValues } = args;
-                if (!dependencyValues.hideIsOwn) {
-                    return baseHidden.definition(args);
-                }
-                return baseHidden.definition({
-                    ...args,
-                    dependencyValues: {
-                        ...dependencyValues,
-                        hide: Boolean(
-                            dependencyValues.ownHide?.stateValues.value,
-                        ),
-                    },
-                });
-            },
-        };
-
+        // A list's own `hide` carries to every reference to it (`$l`), and to
+        // a `<collect>` that gathers it, as a plain component's does (D9,
+        // D66 decision 1, #246): a copy of the list shadows its `hide` with
+        // its other attributes. Hiding from the list's container does not
+        // carry, and an entry referenced on its own (`$l[1]`) follows its
+        // source's `hide`, not the list's (D29 rule 4).
         Object.assign(
             stateVariableDefinitions,
             returnSelectedStyleStateVariableDefinition(),
@@ -564,6 +520,13 @@ export default class ValueListComponent extends BaseComponent {
                 };
             },
         };
+
+        // The number of entries, which an index selects among: a property
+        // of every collection (COLL-2, D41 decision 2).
+        stateVariableDefinitions.numItems = numItemsDefinition({
+            variableName: "numEntries",
+            count: (numEntries) => numEntries ?? 0,
+        });
 
         // The prefix of the name of each entry of the array of values
         // (`math2`), by which a `<collect>` reads one entry of a list it
@@ -816,47 +779,124 @@ export default class ValueListComponent extends BaseComponent {
         };
 
         // Where a write to the coordinates of math entries (`x1`, `x2` of an
-        // entry read as a point) is gathered: one write can set several
-        // coordinates of an entry, each through an array of its own
-        // (`entryCoordinateProperty`), and the entry takes them together.
+        // entry read as a point, and an index into an entry, `$l[2][1]`) is
+        // gathered: one write can set several coordinates of an entry, each
+        // through an array of its own (`entryCoordinateProperty`,
+        // `entryValueEntryProperty`), and the entry takes them together.
+        // An array of an entry per entry, each reading that entry's value
+        // alone, so that a property of one entry (`$l[1].x`) reads only that
+        // entry (D79).
         if (kind === "math") {
+            const entryPrefix = this.listValuesEntryPrefix;
             stateVariableDefinitions.entryCoordinateWrites = {
-                returnDependencies: () => ({
-                    values: {
+                isArray: true,
+                entryPrefixes: ["entryCoordinateWrite"],
+                returnArraySizeDependencies: () => ({
+                    numEntries: {
                         dependencyType: "stateVariable",
-                        variableName: arrayName,
+                        variableName: this.listEntryCountVariable,
                     },
                 }),
-                definition: () => ({
-                    setValue: { entryCoordinateWrites: null },
+                returnArraySize({ dependencyValues }) {
+                    return [dependencyValues.numEntries];
+                },
+                returnArrayDependenciesByKey: ({ arrayKeys }) => ({
+                    dependenciesByKey: Object.fromEntries(
+                        arrayKeys.map((arrayKey) => [
+                            arrayKey,
+                            {
+                                value: {
+                                    dependencyType: "stateVariable",
+                                    variableName: `${entryPrefix}${Number(arrayKey) + 1}`,
+                                    variablesOptional: true,
+                                },
+                            },
+                        ]),
+                    ),
                 }),
-                inverseDefinition({
+                arrayDefinitionByKey: ({ arrayKeys }) => ({
+                    setValue: {
+                        entryCoordinateWrites: Object.fromEntries(
+                            arrayKeys.map((arrayKey) => [arrayKey, null]),
+                        ),
+                    },
+                }),
+                inverseArrayDefinitionByKey({
                     desiredStateVariableValues,
-                    dependencyValues,
+                    dependencyValuesByKey,
+                    dependencyNamesByKey,
                     workspace,
                 }) {
-                    if (!workspace.coordinates) {
-                        workspace.coordinates = {};
+                    if (!workspace.entryValues) {
+                        workspace.entryValues = {};
                     }
                     const desiredValue = {};
-                    for (const [entryKey, coordinates] of Object.entries(
+                    for (const [entryKey, written] of Object.entries(
                         desiredStateVariableValues.entryCoordinateWrites,
                     )) {
-                        workspace.coordinates[entryKey] = {
-                            ...workspace.coordinates[entryKey],
-                            ...coordinates,
-                        };
-                        desiredValue[entryKey] = withCoordinates(
-                            dependencyValues.values[entryKey],
-                            workspace.coordinates[entryKey],
-                        );
+                        // An index into an entry (`entryValueEntryProperty`)
+                        // writes what it selects in the entry's value, as a
+                        // write through `$m[i][j]` does; one that names
+                        // nothing there takes no write. A coordinate (`x2`)
+                        // is written as a point's is.
+                        const coordinates = {};
+                        const throughIndex = [];
+                        for (const [key, coordinate] of Object.entries(
+                            written,
+                        )) {
+                            if (key.startsWith(VALUE_ENTRY_PREFIX)) {
+                                throughIndex.push([key, coordinate]);
+                            } else {
+                                coordinates[key] = coordinate;
+                            }
+                        }
+                        // Writes to one entry in one update, through
+                        // coordinates and through indices alike, build on
+                        // each other (`$l[1].x1` and `$l[1][2]` of one
+                        // point).
+                        let entryValue =
+                            workspace.entryValues[entryKey] ??
+                            dependencyValuesByKey[entryKey]?.value;
+                        if (Object.keys(coordinates).length > 0) {
+                            entryValue = withCoordinates(
+                                entryValue,
+                                coordinates,
+                            );
+                        }
+                        let tree = entryValue?.tree;
+                        for (const [key, desired] of throughIndex) {
+                            tree =
+                                tree === undefined
+                                    ? undefined
+                                    : withValueEntry(
+                                          tree,
+                                          key
+                                              .slice(VALUE_ENTRY_PREFIX.length)
+                                              .split("_")
+                                              .map(Number),
+                                          convertValueToMathExpression(desired)
+                                              .tree,
+                                      );
+                        }
+                        if (tree === undefined) {
+                            continue;
+                        }
+                        if (throughIndex.length > 0) {
+                            entryValue = me.fromAst(tree);
+                        }
+                        workspace.entryValues[entryKey] = entryValue;
+                        desiredValue[entryKey] = entryValue;
                     }
-                    return {
-                        success: true,
-                        instructions: [
-                            { setDependency: "values", desiredValue },
-                        ],
-                    };
+                    const instructions = Object.entries(desiredValue)
+                        .filter(([entryKey]) => dependencyNamesByKey[entryKey])
+                        .map(([entryKey, desired]) => ({
+                            setDependency: dependencyNamesByKey[entryKey].value,
+                            desiredValue: desired,
+                        }));
+                    if (instructions.length === 0) {
+                        return { success: false };
+                    }
+                    return { success: true, instructions };
                 },
             };
         }
@@ -947,6 +987,19 @@ export default class ValueListComponent extends BaseComponent {
         } else if (kind === "text") {
             // A text entry's text is its value; its `math` and `number`
             // are the text parsed, as a `<text>` parses it.
+            //
+            // A list shows its entries separated by commas, so an entry
+            // holding a comma reads as several where the list is shown
+            // (`red, green` and `blue` show `red, green, blue`). Until a
+            // separator for such lists is chosen (with `<textInput list>`),
+            // that is an info at the list (`doenet-i0065`), one for each
+            // such entry, decided whenever the entries change: it goes away
+            // once no entry holds a comma. A list shown without commas
+            // (`asList` false) has none, nor does one in a `<setup>`, which
+            // is never shown (a reference to it, which shows it, has its
+            // own), one hidden, or one that is an item of another list,
+            // shown as its entries, which report it; an entry's property
+            // (`$l[1].text`) reads these texts.
             stateVariableDefinitions.entryTexts = {
                 forRenderer: true,
                 returnDependencies: () => ({
@@ -954,10 +1007,78 @@ export default class ValueListComponent extends BaseComponent {
                         dependencyType: "stateVariable",
                         variableName: arrayName,
                     },
+                    asList: {
+                        dependencyType: "stateVariable",
+                        variableName: "asList",
+                    },
+                    writtenAs: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "writtenAs",
+                    },
+                    setupAncestor: {
+                        dependencyType: "ancestor",
+                        componentType: "setup",
+                    },
+                    // a list that is an item of another list is shown as
+                    // that list's entries, which report it (DIAG-4).
+                    // `_valueList` is abstract, not a registered type, so
+                    // the parent's class is checked against this one.
+                    parent: {
+                        dependencyType: "parentIdentity",
+                    },
+                    hidden: {
+                        dependencyType: "stateVariable",
+                        variableName: "hidden",
+                    },
+                    shadowInfo: {
+                        dependencyType: "shadowInfo",
+                    },
                 }),
-                definition: ({ dependencyValues }) => ({
-                    setValue: { entryTexts: [...dependencyValues.values] },
-                }),
+                definition: ({ dependencyValues, componentInfoObjects }) => {
+                    const entryTexts = [...dependencyValues.values];
+                    // as written: `list` for a `<list>`, `sort` for the
+                    // list form a `<sort>` makes (`_sortList`, as
+                    // `TAGS_OF_LIST_FORMS` in `utils/copy.js` maps it);
+                    // `none` for a list a property makes
+                    // (`$ci.choiceTexts`), whose tag the author did not
+                    // write (DIAG-3)
+                    const component =
+                        dependencyValues.writtenAs ??
+                        (dependencyValues.shadowInfo?.propVariable
+                            ? "none"
+                            : listComponentType.startsWith("_")
+                              ? listComponentType.slice(1, -"List".length)
+                              : listComponentType);
+                    const withComma =
+                        dependencyValues.asList &&
+                        dependencyValues.setupAncestor === null &&
+                        !ValueListComponent.isPrototypeOf(
+                            componentInfoObjects.allComponentClasses[
+                                dependencyValues.parent?.componentType
+                            ],
+                        ) &&
+                        !dependencyValues.hidden
+                            ? [
+                                  ...new Set(
+                                      entryTexts.filter(
+                                          (text) =>
+                                              typeof text === "string" &&
+                                              text.includes(","),
+                                      ),
+                                  ),
+                              ]
+                            : [];
+                    return {
+                        setValue: { entryTexts },
+                        conditionDiagnostics: withComma.map((entry) =>
+                            codedDiagnostic({
+                                type: "info",
+                                code: "doenet-i0065",
+                                args: { entry, component },
+                            }),
+                        ),
+                    };
+                },
                 inverseDefinition: ({ desiredStateVariableValues }) =>
                     writeEntries(
                         desiredStateVariableValues.entryTexts,
@@ -1401,6 +1522,17 @@ function entryVector(value) {
     ]);
 }
 
+// The items of the entry as a list (`1, 2` of `(1,2)`, one item of a scalar),
+// as `list` of a `<math>` gives them.
+function entryItems(value) {
+    const numDimensions = entryNumDimensions(value);
+    const { vector } = mathStructure.vector.arrayDefinitionByKey({
+        globalDependencyValues: { value },
+        arraySize: [numDimensions],
+    }).setValue;
+    return Array.from({ length: numDimensions }, (_, i) => vector[i]);
+}
+
 // The entry as a matrix (a number is a 1 × 1 matrix).
 function entryMatrix(value) {
     const [numRows, numColumns] = entryMatrixSize(value);
@@ -1459,11 +1591,14 @@ const MATH_ENTRY_DERIVED_PROPERTIES = {
         companionsOf: "vector",
         compute: entryVector,
     },
+    // its items, as a list (`$l[2].list`), as `$m.list` gives a `<math>`'s
+    // items (D59, #2684); one item of it (`$l[2].list[2]`) is
+    // `listItem2` (`derivedEntryProperty`)
     list: {
         from: "value",
-        componentType: "math",
+        componentType: "mathList",
         companionsOf: "list",
-        compute: entryVector,
+        compute: entryItems,
     },
     matrix: {
         from: "value",
@@ -1524,6 +1659,94 @@ function entryCoordinateProperty(n) {
         });
     }
     return coordinatePropertiesByIndex.get(n);
+}
+
+const matrixPartPropertiesByName = new Map();
+
+/**
+ * A part of a `<math>` entry read as a matrix (`entryMatrix`, a number a 1 × 1
+ * matrix), as a `<math>` gives it of its `matrix`: `row` `i` (from 1), as a
+ * 1 × n matrix; `column` `j`, as an n × 1 matrix; or `matrixEntry` `i, j`.
+ * Past the matrix's rows or columns it names nothing, so a reference to it
+ * is missing (VAL-5), as `$m.matrix[3]` of a 1 × 1 `<math>` is.
+ */
+function entryMatrixPartProperty(part, indices) {
+    const key = `${part}${indices.join("_")}`;
+    if (!matrixPartPropertiesByName.has(key)) {
+        matrixPartPropertiesByName.set(key, {
+            from: "value",
+            componentType: "math",
+            companionsOf: "matrix",
+            compute(value) {
+                const matrix = entryMatrix(value);
+                const [numRows, numColumns] = matrix.tree[1].slice(1);
+                const rows = matrix.tree[2].slice(1);
+                const [i, j] = indices;
+                if (part === "row") {
+                    return i > numRows
+                        ? undefined
+                        : me.fromAst([
+                              "matrix",
+                              ["tuple", 1, numColumns],
+                              ["tuple", rows[i - 1]],
+                          ]);
+                }
+                if (part === "column") {
+                    return i > numColumns
+                        ? undefined
+                        : me.fromAst([
+                              "matrix",
+                              ["tuple", numRows, 1],
+                              [
+                                  "tuple",
+                                  ...rows.map((row) => ["tuple", row[i]]),
+                              ],
+                          ]);
+                }
+                return i > numRows || j > numColumns
+                    ? undefined
+                    : me.fromAst(rows[i - 1][j]);
+            },
+        });
+    }
+    return matrixPartPropertiesByName.get(key);
+}
+
+const valueEntryPropertiesByIndex = new Map();
+
+/**
+ * What `indices` (each from 1) select in the value of a `<math>` entry,
+ * which `$l[i][j]…` reads, as `$m[j]…` reads of a `<math>`
+ * (`selectValueEntry`): an entry of a tuple, a row of a matrix as a 1×n
+ * matrix, and so on while there are entries. Past the end, or in a scalar,
+ * which has no entries, it names nothing: the entry has no value there, so
+ * a reference to it is missing (VAL-5), as `$m[3]` of `<math>(1,2)</math>`
+ * is, and in a scalar it is reported (`indexIntoScalar`), as `$m[1]` of
+ * `<math>5</math>` is. A write through it is a write of what it selects
+ * (`entryCoordinateWrites`, `withValueEntry`), and where it names nothing,
+ * it takes none.
+ */
+function entryValueEntryProperty(indices) {
+    const key = indices.join("_");
+    if (!valueEntryPropertiesByIndex.has(key)) {
+        valueEntryPropertiesByIndex.set(key, {
+            from: "value",
+            componentType: "math",
+            companionsOf: "vector",
+            writeThrough: "entryCoordinateWrites",
+            writeThroughValue: (coordinate) => ({
+                [`${VALUE_ENTRY_PREFIX}${key}`]: coordinate,
+            }),
+            compute(value) {
+                const selected = selectValueEntry(value.tree, indices);
+                return typeof selected === "string"
+                    ? undefined
+                    : me.fromAst(selected.tree);
+            },
+            indexIntoScalar: (value) => indicesIntoScalar(value, indices),
+        });
+    }
+    return valueEntryPropertiesByIndex.get(key);
 }
 
 /**

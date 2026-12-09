@@ -22,7 +22,7 @@ describe(
     <p name="pc">Collected: <collect componentType="math" from="$s" name="c" />.</p>
     <p name="pcRef">Again: $c.</p>
     <p name="ps">Sorted: <sort name="srt">5 $mi 1</sort>.</p>
-    <p name="pt">Texts: <sort>kiwi apple fig</sort>.</p>
+    <p name="pt">Texts: <sort type="text">kiwi apple fig</sort>.</p>
     <p name="psh">Shuffled: <shuffle name="sh">x y z</shuffle>.</p>
     <mathInput name="mi2" bindValueTo="$srt[3]" />
     `;

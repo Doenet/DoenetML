@@ -8,6 +8,11 @@ import {
     ensureStateVariableMaterialized,
 } from "../StateVariableInitializer";
 import { doenetMLStringForReference } from "../../utils/sourceLocation";
+import { unexpandedCompositeHolding } from "../unexpandedCompositeHolding";
+import {
+    changeContext,
+    pathHasIndexThatCanChange,
+} from "../../utils/decidedByDoenetML";
 
 /**
  * Base class shared by every concrete dependency type. Concrete subclasses
@@ -120,10 +125,6 @@ export class Dependency {
 
         if (dependencyDefinition.publicStateVariablesOnly) {
             this.publicStateVariablesOnly = true;
-        }
-
-        if (dependencyDefinition.caseInsensitiveVariableMatch) {
-            this.caseInsensitiveVariableMatch = true;
         }
 
         if (dependencyDefinition.useMappedVariableNames) {
@@ -439,14 +440,6 @@ export class Dependency {
                 originalVarNames = this.originalDownstreamVariableNames;
             }
 
-            if (this.caseInsensitiveVariableMatch) {
-                originalVarNames =
-                    this.dependencyHandler.core.findCaseInsensitiveMatches({
-                        stateVariables: originalVarNames,
-                        componentClass: downComponent.constructor,
-                    });
-            }
-
             if (this.publicStateVariablesOnly) {
                 originalVarNames =
                     this.dependencyHandler.core.matchPublicStateVariables({
@@ -574,9 +567,16 @@ export class Dependency {
                     this.dependencyHandler.core._components[
                         this.upstreamComponentIdx
                     ];
-                const referenceText = doenetMLStringForReference(
+                // A step of a deep property chain is reported as the
+                // reference the author wrote (`utils/propertyChain.js`):
+                // `$P.coords[1][1]`, not the `[1][1]` read on `$P.coords`.
+                const referringPath =
                     this.definition.referenceOriginalPath ??
-                        referringComponent?.refResolution?.originalPath,
+                    referringComponent?.doenetAttributes
+                        ?.propertyChainWrittenPath ??
+                    referringComponent?.refResolution?.originalPath;
+                const referenceText = doenetMLStringForReference(
+                    referringPath,
                     this.dependencyHandler.core.allDoenetMLs,
                 );
                 mappedVarNames = await arrayEntryNamesFromPropIndex({
@@ -584,9 +584,27 @@ export class Dependency {
                     stateVariables: mappedVarNames,
                     component: downComponent,
                     propIndex: this.propIndex,
+                    // A reference written as a tag the document found in
+                    // error when it loaded (`typeChangeAtLoad`) reports that
+                    // error alone (DIAG-5)
+                    reportIndexIntoScalar:
+                        !this.definition.indexPastComposite &&
+                        !inErrorAtLoad(referringComponent),
+                    watch: {
+                        owner: this.upstreamComponentIdx,
+                        isCurrent: () =>
+                            this.readsComponent(downComponent.componentIdx),
+                    },
+                    indexIntoPropertyValueIsChain: Boolean(
+                        this.definition.indexIntoPropertyValueIsChain,
+                    ),
                     reference: referenceText
                         ? {
                               text: `$${referenceText}`,
+                              indexFromValue: pathHasIndexThatCanChange(
+                                  referringPath,
+                                  changeContext(this.dependencyHandler.core),
+                              ),
                               // Marked where the index was written. Read
                               // with `?.`: a path carried on the dependency
                               // yields text whether or not the component
@@ -1053,6 +1071,22 @@ export class Dependency {
 
     deleteFromUpdateTriggers() {}
 
+    /**
+     * Whether this dependency is still one of its upstream component's, and
+     * still reads component `componentIdx`: it is replaced when it is
+     * determined again (`deleteDependency`) and its components can change.
+     */
+    readsComponent(componentIdx: ComponentIdx): boolean {
+        const registered =
+            this.dependencyHandler.downstreamDependencies[
+                this.upstreamComponentIdx
+            ]?.[this.upstreamVariableNames[0]]?.[this.dependencyName] === this;
+        return (
+            registered &&
+            (this.downstreamComponentIndices?.includes(componentIdx) ?? false)
+        );
+    }
+
     async getValueNoProxy({
         verbose = false,
         consumeChanges = true,
@@ -1115,6 +1149,12 @@ export class Dependency {
                     componentObj.componentIdx = componentIdx;
                 }
 
+                // The id saved state is keyed by (SAVE-3), which, unlike
+                // the index, is the same each time the document is built.
+                if (this.includeStateIds) {
+                    componentObj.stateId = depComponent.stateId;
+                }
+
                 if (depComponent.position) {
                     componentObj.position =
                         this.dependencyHandler.frozenPositionCopy(
@@ -1140,6 +1180,18 @@ export class Dependency {
                     let usedDefaultObj: any = {};
                     let foundOneUsedDefault = false;
 
+                    // A component withheld from what is shown (a case not
+                    // shown, an iteration a repeat no longer has) is not
+                    // evaluated by a reader that asks only what it has, not
+                    // what it holds (`withheldValuesNotRead`): from outside,
+                    // withheld content acts as missing (SAVE-4, D40, #2152).
+                    // Its variables are named, with no value, and their
+                    // changes are left for when it is read once shown.
+                    const valuesNotRead =
+                        this.withheldValuesNotRead &&
+                        (await depComponent.state.isInactiveCompositeReplacement
+                            ?.value);
+
                     for (let [
                         varInd,
                         originalVarName,
@@ -1161,7 +1213,10 @@ export class Dependency {
                         ) {
                             let mappedStateVarObj =
                                 depComponent.state[mappedVarName];
-                            if (!mappedStateVarObj.deferred) {
+                            if (valuesNotRead) {
+                                componentObj.stateValues[nameForOutput] =
+                                    undefined;
+                            } else if (!mappedStateVarObj.deferred) {
                                 componentObj.stateValues[nameForOutput] =
                                     await mappedStateVarObj.value;
                                 // absent when already consumed and not
@@ -1527,6 +1582,33 @@ export class Dependency {
     }
 
     /**
+     * When the component `componentIdx` doesn't exist yet because it is
+     * written inside a composite that hasn't expanded, as `n` of
+     * `<group name="g"><number name="n">2</number></group>` before the group
+     * expands, block this dependency on expanding that composite, so it is
+     * resolved from the component, whatever order the document is written
+     * in (#2553), rather than without it. A random choice whose parameter
+     * reads `$g.n` then draws once, from what `n` gives, not before the
+     * group is there and again after (COMP-8, SEL-7).
+     *
+     * Whether there is such a composite. Must be awaited, as
+     * {@link Dependency.addBlockerForUnexpandedComposite}.
+     */
+    async addBlockerForCompositeHolding(
+        componentIdx: number,
+    ): Promise<boolean> {
+        const composite = unexpandedCompositeHolding(
+            this.dependencyHandler.core,
+            componentIdx,
+        );
+        if (!composite) {
+            return false;
+        }
+        await this.addBlockerForUnexpandedComposite(composite);
+        return true;
+    }
+
+    /**
      * Add a resolve blocker to this dependency based on `composite`
      * not yet being expanded.
      *
@@ -1603,4 +1685,15 @@ export class Dependency {
             }
         }
     }
+}
+
+/**
+ * Whether `component` is a reference written as a tag that the document
+ * found in error when it loaded (`doenetAttributes.typeChangeAtLoad`, D36):
+ * that error is all it reports (DIAG-5), not an index its reference leaves
+ * on what it reaches.
+ */
+export function inErrorAtLoad(component: any): boolean {
+    const code = component?.doenetAttributes?.typeChangeAtLoad?.code;
+    return typeof code === "string" && code.startsWith("doenet-e");
 }

@@ -143,6 +143,74 @@ async function referenceLabels(source: string): Promise<string[]> {
             });
         });
 
+        describe("autocomplete leaves out numItems after a one-shown-thing (D72)", () => {
+            /** The property labels offered at the end of `source`. */
+            async function propertyLabels(source: string) {
+                return (await completionItemsAtEnd(source))
+                    .filter((i) => i.kind === CompletionItemKind.Property)
+                    .map((i) => i.label);
+            }
+
+            it("of a select picking one, written or left out", async () => {
+                for (const attrs of ["", ' numToSelect="1"']) {
+                    const labels = await propertyLabels(
+                        `<select name="s"${attrs}><option><text name="t">a</text></option></select>\n$s.`,
+                    );
+                    expect(labels, attrs).toContain("hide");
+                    expect(labels, attrs).not.toContain("numItems");
+                }
+            });
+
+            it("of a selectFromSequence picking one and of a conditionalContent", async () => {
+                expect(
+                    await propertyLabels(
+                        `<selectFromSequence name="s" from="1" to="5"/>\n$s.`,
+                    ),
+                ).not.toContain("numItems");
+                expect(
+                    await propertyLabels(
+                        `<conditionalContent name="cc"><case condition="true"><text>a</text></case></conditionalContent>\n$cc.`,
+                    ),
+                ).not.toContain("numItems");
+            });
+
+            it("of a copy writing numToSelect as 1", async () => {
+                const labels = await propertyLabels(
+                    `<select name="s" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select><select name="s2" copy="$s" numToSelect="1"/>\n$s2.`,
+                );
+                expect(labels).not.toContain("numItems");
+            });
+
+            it("of a copy or extend of a select picking one, writing no numToSelect, and a copy of that", async () => {
+                // it picks one as its source does (#2698 item 2)
+                for (const how of ["copy", "extend"]) {
+                    const labels = await propertyLabels(
+                        `<select name="s"><option><text name="t">a</text></option></select><select name="s2" ${how}="$s"/>\n$s2.`,
+                    );
+                    expect(labels, how).toContain("hide");
+                    expect(labels, how).not.toContain("numItems");
+                }
+                const labels = await propertyLabels(
+                    `<select name="s"><option><text name="t">a</text></option></select><select name="s2" copy="$s"/><select name="s3" extend="$s2"/>\n$s3.`,
+                );
+                expect(labels).not.toContain("numItems");
+            });
+
+            it("but not of a copy of a select picking several, writing no numToSelect", async () => {
+                const source = `<select name="s" numToSelect="2"><option><text name="t">a</text></option><option><text name="t">b</text></option></select><select name="s2" copy="$s"/>\n$s2.`;
+                expect(await propertyLabels(source)).toContain("numItems");
+                // nor are the names in its picks offered without an index
+                expect(await referenceLabels(source)).not.toContain("t");
+            });
+
+            it("but not of a select picking several", async () => {
+                const labels = await propertyLabels(
+                    `<select name="s" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>\n$s.`,
+                );
+                expect(labels).toContain("numItems");
+            });
+        });
+
         describe("autocomplete continues to suppress descendants when the strict rule doesn't apply", () => {
             it('numToSelect="2"', async () => {
                 const source = `<select name="s" numToSelect="2"><option><text name="t">a</text></option><option><text name="t">b</text></option></select>\n$s.`;

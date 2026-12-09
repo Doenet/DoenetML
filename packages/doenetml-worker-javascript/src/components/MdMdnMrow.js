@@ -65,6 +65,8 @@ export class Md extends InlineComponent {
         });
     }
     static componentType = "md";
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "Display math with multiple aligned rows",
@@ -383,6 +385,7 @@ export class Md extends InlineComponent {
 
     async mathClicked({
         actionId,
+        gestureId,
         name,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -392,6 +395,7 @@ export class Md extends InlineComponent {
                 triggeringAction: "click",
                 componentIdx: name, // use name rather than this.componentIdx to get original name if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -400,6 +404,7 @@ export class Md extends InlineComponent {
 
     async mathFocused({
         actionId,
+        gestureId,
         name,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -409,6 +414,7 @@ export class Md extends InlineComponent {
                 triggeringAction: "focus",
                 componentIdx: name, // use name rather than this.componentIdx to get original name if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

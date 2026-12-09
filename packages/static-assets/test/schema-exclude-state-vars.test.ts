@@ -47,22 +47,9 @@ describe("excludeFromSchema on state variables (#1089)", () => {
     }
 
     describe("source (a): attribute excludeFromSchema (PR #1090 regression)", () => {
-        it("hides collaborateGroups on inputs (attribute is excludeFromSchema)", () => {
-            const props = getProperties("booleanInput");
-            expect(props.find((p) => p.name === "collaborateGroups")).toBe(
-                undefined,
-            );
-        });
-
-        it("hides modifyIndirectly globally (excluded on the base attribute)", () => {
-            // `modifyIndirectly` is defined on `BaseComponent` with
-            // `excludeFromSchema: true`. No element should expose it.
-            const schema = getSchema(infoObjects);
-            for (const el of schema.elements) {
-                expect(
-                    el.properties.find((p) => p.name === "modifyIndirectly"),
-                ).toBe(undefined);
-            }
+        it("hides xMin on subsetOfRealsInput (attribute is excludeFromSchema)", () => {
+            const props = getProperties("subsetOfRealsInput");
+            expect(props.find((p) => p.name === "xMin")).toBe(undefined);
         });
 
         it("hides permid and isPotentialResponse globally (both excluded on BaseComponent)", () => {
@@ -195,12 +182,6 @@ describe("excludeFromSchema on state variables (#1089)", () => {
                         (p) => p.name === "isPotentialResponse",
                     ),
                     `${name}.isPotentialResponse property should be excluded`,
-                ).toBe(undefined);
-                expect(
-                    aliased.properties.find(
-                        (p) => p.name === "modifyIndirectly",
-                    ),
-                    `${name}.modifyIndirectly property should be excluded`,
                 ).toBe(undefined);
             }
         });

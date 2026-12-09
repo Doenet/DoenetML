@@ -1,7 +1,10 @@
 import BaseComponent from "./BaseComponent";
 import me from "math-expressions";
-import { breakEmbeddedStringsIntoParensPieces } from "../commonsugar/breakstrings";
-import { returnGroupIntoComponentTypeSeparatedBySpacesOutsideParens } from "../commonsugar/lists";
+import {
+    breakIntoBracketedListEntries,
+    listBracketsUnmatchedDiagnostic,
+    returnGroupIntoListEntriesOfComponentType,
+} from "../commonsugar/lists";
 import { codedDiagnostic } from "../../utils/diagnostics";
 import { convertValueToType } from "../../utils/selectableType";
 
@@ -219,10 +222,14 @@ export class ComponentWithSelectableType extends BaseComponent {
                 ) {
                     diagnostics.push(
                         codedDiagnostic({
-                            // Info here, a warning at the other three call
-                            // sites. The code names the situation, not the
-                            // severity, so they share it.
-                            type: "info",
+                            // A warning, as at the other three call sites:
+                            // the type is a primitive, written in the
+                            // DoenetML, here or on the parent (DIAG-2). The
+                            // sugar above reports the same type first; this
+                            // catches a parent whose own `type` is not one,
+                            // which every current parent's `validValues`
+                            // rules out.
+                            type: "warning",
                             code: "doenet-w0016",
                             args: { type },
                         }),
@@ -238,9 +245,9 @@ export class ComponentWithSelectableType extends BaseComponent {
             description:
                 "The selected value, with type determined by the type attribute.",
             public: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // of its `type`, decided when the document loads (TYPE-1,
+            // `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {},
             shadowVariable: true,
             returnDependencies: () => ({
                 type: {
@@ -279,10 +286,7 @@ export class ComponentWithSelectableType extends BaseComponent {
                     }
                 }
 
-                return {
-                    setValue: { value },
-                    setCreateComponentOfType: { value: dependencyValues.type },
-                };
+                return { setValue: { value } };
             },
             inverseDefinition({
                 desiredStateVariableValues,
@@ -334,7 +338,10 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
                 matchedChildren,
                 componentAttributes,
                 parentAttributes,
+                parentComponentType,
+                componentInfoObjects,
                 nComponents,
+                stateIdInfo,
             }) {
                 let diagnostics = [];
 
@@ -361,16 +368,19 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
 
                 let componentType = type === "letters" ? "text" : type;
 
-                let groupIntoComponentTypesSeparatedBySpaces =
-                    returnGroupIntoComponentTypeSeparatedBySpacesOutsideParens({
+                const groupIntoListEntries =
+                    returnGroupIntoListEntriesOfComponentType({
                         componentType,
                     });
 
-                let result = groupIntoComponentTypesSeparatedBySpaces({
+                const result = groupIntoListEntries({
                     matchedChildren,
+                    componentInfoObjects,
                     nComponents,
+                    stateIdInfo,
+                    parentComponentType,
                 });
-                result.diagnostics = diagnostics;
+                result.diagnostics = [...diagnostics, ...result.diagnostics];
                 return result;
             },
         });
@@ -414,14 +424,43 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
             },
         };
 
+        // The component type each value came from, before it was converted
+        // to `type`: `text` for text written in the list, or the type of a
+        // component referenced on its own (`$c`). `<tally>` reads a category
+        // written as text as a math, but not a `<math>` it was given, whose
+        // own settings (`splitSymbols`) the text it converts to has lost.
+        stateVariableDefinitions.componentTypesOfValues = {
+            returnDependencies: () => ({
+                anythingForSelectedType: {
+                    dependencyType: "child",
+                    childGroups: ["anything"],
+                },
+                childForValue: {
+                    dependencyType: "stateVariable",
+                    variableName: "childForValue",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const children = dependencyValues.anythingForSelectedType;
+                return {
+                    setValue: {
+                        componentTypesOfValues:
+                            dependencyValues.childForValue.map(
+                                ({ child }) => children[child]?.componentType,
+                            ),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.values = {
             description:
                 "The list of values, with type determined by the type attribute.",
             public: true,
             isArray: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // of its `type`, decided when the document loads (TYPE-1,
+            // `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {},
             entryPrefixes: ["value"],
             stateVariablesDeterminingDependencies: ["childForValue"],
             returnArraySizeDependencies: () => ({
@@ -500,12 +539,7 @@ export class ComponentListWithSelectableType extends ComponentWithSelectableType
                     }
                 }
 
-                return {
-                    setValue: { values },
-                    setCreateComponentOfType: {
-                        values: globalDependencyValues.type,
-                    },
-                };
+                return { setValue: { values } };
             },
         };
 
@@ -538,14 +572,30 @@ export class ComponentListOfListsWithSelectableType extends ComponentWithSelecta
             parentAttributes,
             nComponents,
             stateIdInfo,
+            isAttributeComponent,
+            parentComponentType,
         }) {
-            let results = breakEmbeddedStringsIntoParensPieces({
+            let results = breakIntoBracketedListEntries({
                 componentList: matchedChildren,
-                removeParens: true,
+                removeBrackets: true,
             });
 
             if (results.success !== true) {
-                return { success: false };
+                // With its brackets ignored, the text is not a list of
+                // lists, which is reported as invalid; explain why.
+                return {
+                    success: false,
+                    diagnostics: results.unmatchedBrackets
+                        ? [
+                              listBracketsUnmatchedDiagnostic(
+                                  isAttributeComponent
+                                      ? parentComponentType
+                                      : "_componentListOfListsWithSelectableType",
+                                  componentAttributes.type?.value === "text",
+                              ),
+                          ]
+                        : [],
+                };
             }
 
             let diagnostics = [];

@@ -363,13 +363,14 @@ describe("Evaluate tag tests @group2", async () => {
   `,
         });
 
-        // initial state
+        // initial state: no response yet, so the input is one blank entry
+        // (D40), which takes part in the expression (D37)
 
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("eval")].stateValues.value
                 .tree,
-        ).eq("＿");
+        ).eqls(["+", 1, "＿"]);
 
         // submit answer
         await updateMathInputValue({
@@ -2494,10 +2495,11 @@ describe("Evaluate tag tests @group2", async () => {
     it("function of multiple variables", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p>Variables: <mathInput name="variablesOrig" prefill="x,y" /></p>
+  <p>Variables: <mathInput list name="variablesOrig" prefill="x,y" /></p>
   <p>Function: <mathInput name="formula" prefill="sin(x+y)"/></p>
-  <p>Input: <mathInput name="input" prefill="(0,0)" /></p>
-  <mathList mergeMathLists name="variables" hide>$variablesOrig</mathList>
+  <p>Input: <mathInput list name="inputOrig" prefill="0,0" /></p>
+  <mathList name="input" hide>$inputOrig.list</mathList>
+  <mathList name="variables" hide>$variablesOrig.list</mathList>
 
   <function name="f" variables="$variables" symbolic simplify>$formula</function>
 
@@ -2527,8 +2529,8 @@ describe("Evaluate tag tests @group2", async () => {
 
         // evaluate at (pi, pi/2)
         await updateMathInputValue({
-            latex: "(\\pi, \\pi/2)",
-            componentIdx: await resolvePathToNodeIdx("input"),
+            latex: "\\pi, \\pi/2",
+            componentIdx: await resolvePathToNodeIdx("inputOrig"),
             core,
         });
 
@@ -2563,8 +2565,8 @@ describe("Evaluate tag tests @group2", async () => {
 
         // change input to 3D
         await updateMathInputValue({
-            latex: "(\\pi, \\pi/2,3)",
-            componentIdx: await resolvePathToNodeIdx("input"),
+            latex: "\\pi, \\pi/2,3",
+            componentIdx: await resolvePathToNodeIdx("inputOrig"),
             core,
         });
 
@@ -2624,8 +2626,8 @@ describe("Evaluate tag tests @group2", async () => {
 
         // add 4th input
         await updateMathInputValue({
-            latex: "(\\pi, \\pi/2,3,3)",
-            componentIdx: await resolvePathToNodeIdx("input"),
+            latex: "\\pi, \\pi/2,3,3",
+            componentIdx: await resolvePathToNodeIdx("inputOrig"),
             core,
         });
 
@@ -2663,20 +2665,24 @@ describe("Evaluate tag tests @group2", async () => {
         ).eqls(["/", -3, 2]);
     });
 
+    // A tuple, written or entered, is one math, and so one argument (D81
+    // item 5): given alone to a function of two variables (forms 1, 5 and 7)
+    // it is missing the second, and the result is a blank. A list, or two
+    // maths, gives the two arguments.
     it("different input forms for function of two variables", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <function name="f" variables="x y" symbolic simplify>x^2/y^3</function>
   <p>Input as vector: <mathInput name="input1" prefill="(2,3)" /></p>
-  <p>Input as list: <mathInput name="input2Orig" prefill="2,3" /></p>
-  <mathList mergeMathLists name="input2" hide>$input2Orig</mathList>
+  <p>Input as list: <mathInput list name="input2Orig" prefill="2,3" /></p>
+  <mathList name="input2" hide>$input2Orig.list</mathList>
  
   <graph>
     <point name="A" x="2" y="5" />
     <point name="B" x="3" y="6" />
   </graph>
   <collect name="col" componentType="point" from="$_graph1" />
-  <mathList name="input3" extend="$col.x" />
+  <mathList name="input3"><repeat for="$col" valueName="cItem">$cItem.x</repeat></mathList>
 
   <p>Separate inputs: <mathInput name="input4a" prefill="2" /> 
   <mathInput name="input4b" prefill="3" /></p>
@@ -2690,6 +2696,8 @@ describe("Evaluate tag tests @group2", async () => {
   <p>Evaluate 2a: 
     <evaluate name="result2a" function="$f" input="$input2" />
   </p>
+  <!-- a list given as the one argument gives its items as the
+  arguments, as <evaluate input> reads it (D81) -->
   <p>Evaluate 2b:  <m name="result2b">$$f($input2)</m></p>
 
   <p>Evaluate 3a: 
@@ -2736,13 +2744,13 @@ describe("Evaluate tag tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result1a")].stateValues
                 .value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[
                 stateVariables[await resolvePathToNodeIdx("result1b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("result2a")].stateValues
                 .value.tree,
@@ -2782,23 +2790,23 @@ describe("Evaluate tag tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result5a")].stateValues
                 .value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[
                 stateVariables[await resolvePathToNodeIdx("result5b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[
                 stateVariables[await resolvePathToNodeIdx("result5c")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("result5d")].stateValues
                 .value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("result6a")].stateValues
                 .value.tree,
@@ -2818,23 +2826,23 @@ describe("Evaluate tag tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result7a")].stateValues
                 .value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[
                 stateVariables[await resolvePathToNodeIdx("result7b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[
                 stateVariables[await resolvePathToNodeIdx("result7c")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("result7d")].stateValues
                 .value.tree,
-        ).eqls(["/", 4, 27]);
+        ).eqls("＿");
 
         // change inputs, use altvector
         await updateMathInputValue({
@@ -2875,13 +2883,13 @@ describe("Evaluate tag tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result1a")].stateValues
                 .value.tree,
-        ).eqls(["/", 9, 125]);
+        ).eqls("＿");
         expect(
             stateVariables[
                 stateVariables[await resolvePathToNodeIdx("result1b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls(["/", 9, 125]);
+        ).eqls("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("result2a")].stateValues
                 .value.tree,
@@ -2921,23 +2929,23 @@ describe("Evaluate tag tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result5a")].stateValues
                 .value.tree,
-        ).eqls(["/", 9, 125]);
+        ).eqls("＿");
         expect(
             stateVariables[
                 stateVariables[await resolvePathToNodeIdx("result5b")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls(["/", 9, 125]);
+        ).eqls("＿");
         expect(
             stateVariables[
                 stateVariables[await resolvePathToNodeIdx("result5c")]
                     .activeChildren[0].componentIdx
             ].stateValues.value.tree,
-        ).eqls(["/", 9, 125]);
+        ).eqls("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("result5d")].stateValues
                 .value.tree,
-        ).eqls(["/", 9, 125]);
+        ).eqls("＿");
     });
 
     it("evaluate numeric and symbolic for vector-valued function of two variables", async () => {
@@ -3244,10 +3252,11 @@ describe("Evaluate tag tests @group2", async () => {
     it("vector-valued function of multiple variables", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p>Variables: <mathInput name="variablesOrig" prefill="x,y" /></p>
+  <p>Variables: <mathInput list name="variablesOrig" prefill="x,y" /></p>
   <p>Function: <mathInput name="formula" prefill="(x+y, x-y)"/></p>
-  <p>Input: <mathInput name="input" prefill="(0,0)" /></p>
-  <mathList mergeMathLists name="variables" hide>$variablesOrig</mathList>
+  <p>Input: <mathInput list name="inputOrig" prefill="0,0" /></p>
+  <mathList name="input" hide>$inputOrig.list</mathList>
+  <mathList name="variables" hide>$variablesOrig.list</mathList>
 
   <function name="f" variables="$variables" symbolic simplify displaySmallAsZero>$formula</function>
 
@@ -3290,8 +3299,8 @@ describe("Evaluate tag tests @group2", async () => {
 
         // evaluate at (7,3)
         await updateMathInputValue({
-            latex: "(7,3)",
-            componentIdx: await resolvePathToNodeIdx("input"),
+            latex: "7,3",
+            componentIdx: await resolvePathToNodeIdx("inputOrig"),
             core,
         });
 
@@ -3346,8 +3355,8 @@ describe("Evaluate tag tests @group2", async () => {
 
         // change input to 3D
         await updateMathInputValue({
-            latex: "(7,3,2)",
-            componentIdx: await resolvePathToNodeIdx("input"),
+            latex: "7,3,2",
+            componentIdx: await resolvePathToNodeIdx("inputOrig"),
             core,
         });
 
@@ -3469,8 +3478,8 @@ describe("Evaluate tag tests @group2", async () => {
 
         // add 4th input
         await updateMathInputValue({
-            latex: "(7,3,2,5)",
-            componentIdx: await resolvePathToNodeIdx("input"),
+            latex: "7,3,2,5",
+            componentIdx: await resolvePathToNodeIdx("inputOrig"),
             core,
         });
 
@@ -3508,6 +3517,86 @@ describe("Evaluate tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("result3")].stateValues
                 .value.tree,
         ).eqls(["vector", 17, 1, 210, 5]);
+    });
+
+    // A function whose formula evaluates a vector-valued function at its own
+    // variable has the outputs of that vector, one each, also when a tuple is
+    // the one argument that makes it a vector (`$$f2((x,1))` of `f2 = 2x`).
+    // Each output used to be the whole vector or a blank: `((6, 2), ＿)`.
+    it("function defined by evaluating a vector-valued function", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <function name="f1">(2x,2)</function>
+  <function name="f2">2x</function>
+  <function name="h" variables="s t">(s+t, s t)</function>
+  <function name="g1">$$f1(x)</function>
+  <function name="g2">$$f2((x,1))</function>
+  <function name="g3" variables="x y">$$h(x,y)</function>
+  <function name="g4">$$f1(x)+(1,1)</function>
+  <math name="r1">$$g1(3)</math>
+  <math name="r2">$$g2(3)</math>
+  <math name="r3">$$g3(2,3)</math>
+  <math name="r4">$$g4(3)</math>
+  <evaluate name="r5" function="$g1" input="3" forceSymbolic />
+  <function name="h1">x^2</function>
+  <function name="k">(x,x^2,x^3)</function>
+  <function name="g6" numOutputs="2">$$h1(x)</function>
+  <function name="g7" numOutputs="3">$$f1(x)</function>
+  <function name="g8" numOutputs="2">$$k(x)</function>
+  <math name="r6">$$g6(3)</math>
+  <math name="r7">$$g7(3)</math>
+  <math name="r8">$$g8(3)</math>
+  `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const value = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value
+                .tree;
+        expect(await value("r1")).eqls(["vector", 6, 2]);
+        expect(await value("r2")).eqls(["vector", 6, 2]);
+        expect(await value("r3")).eqls(["vector", 5, 6]);
+        expect(await value("r4")).eqls(["vector", 7, 3]);
+        expect(await value("r5")).eqls(["vector", 6, 2]);
+        // A `numOutputs` written different from the formula's: the same
+        // outputs as a formula without an `<evaluate>` gives.
+        expect(await value("r6")).eqls(["vector", 9, "\uff3f"]);
+        expect(await value("r7")).eqls(["vector", 6, 2, "\uff3f"]);
+        expect(await value("r8")).eqls(["vector", 3, 9]);
+    });
+
+    // The same, evaluated numerically: each output a number, not NaN
+    // (#2781).
+    it("function defined by evaluating a vector-valued function, numerically", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <function name="f1">(2x,2)</function>
+  <function name="h" variables="s t">(s+t, s t)</function>
+  <function name="h1">x^2</function>
+  <function name="g1" symbolic="false">$$f1(x)</function>
+  <function name="g3" variables="x y" symbolic="false">$$h(x,y)</function>
+  <function name="g5">$$f1(x)</function>
+  <function name="g6" numOutputs="2" symbolic="false">$$h1(x)</function>
+  <function name="g7" numOutputs="3" symbolic="false">$$f1(x)</function>
+  <math name="r1">$$g1(3)</math>
+  <math name="r3">$$g3(2,3)</math>
+  <evaluate name="r5" function="$g5" input="3" forceNumeric />
+  <math name="r6">$$g6(3)</math>
+  <math name="r7">$$g7(3)</math>
+  `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const value = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value
+                .tree;
+        expect(await value("r1")).eqls(["vector", 6, 2]);
+        expect(await value("r3")).eqls(["vector", 5, 6]);
+        expect(await value("r5")).eqls(["vector", 6, 2]);
+        // a `numOutputs` written different from the formula's: as the
+        // symbolic route gives, a number missing as NaN
+        expect(await value("r6")).eqls(["vector", 9, NaN]);
+        expect(await value("r7")).eqls(["vector", 6, 2, NaN]);
     });
 
     it("change variables of symbolic function", async () => {
@@ -5797,7 +5886,7 @@ describe("Evaluate tag tests @group2", async () => {
         }
     });
 
-    it("a function evaluating a one-input function at a vector has no value", async () => {
+    it("a one-input function evaluated at a tuple takes it as one argument", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <function name="g">x</function>
@@ -5812,8 +5901,12 @@ describe("Evaluate tag tests @group2", async () => {
             return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
         }
 
-        // Like evaluating `g` at a vector directly: no value
-        expect((await sv("p")).text).eq("＿");
+        // A tuple is one argument (D81 item 5), so `g` of it is the tuple.
+        // `f2`'s value, a tuple plus one, has no number at any point. `f` has
+        // two outputs, `x` and `1` (`$$f(2)` is `(2, 1)`), but the numeric
+        // route of a function made from an `<evaluate>` of a vector-valued
+        // function gives no number for its entries yet (`(NaN, NaN)`)
+        expect((await sv("p")).text).eq("(2, 1)");
         expect((await sv("f")).numericalfs[0](2)).toBeNaN();
         expect((await sv("f2")).numericalfs[0](2)).toBeNaN();
     });
@@ -6125,7 +6218,7 @@ describe("Evaluate tag tests @group2", async () => {
   <function name="f" symbolic="false">x^2</function>
   <function name="plain" extend="$f" />
   <function name="copyOfCopy" extend="$plain" />
-  <function name="unlinked" extend="$f" link="false" />
+  <function name="unlinked" copy="$f" />
   <function name="withDomain" extend="$f" domain="[0,1]" />
   <function name="withVariables" extend="$f" variables="y" />
   <function name="withVariable" extend="$f" variable="y" />
@@ -6137,8 +6230,8 @@ describe("Evaluate tag tests @group2", async () => {
   <function name="interpThrough" extend="$interp" through="(0,1) (1,0) (2,1)" />
   <function name="interpMaxima" extend="$interp" maxima="(1.5,3)" />
   <function name="interpExtrema" maxima="(1,1)" minima="(3,0)" />
-  <function name="interpXscale" extend="$interpExtrema" xscale="5" />
-  <function name="interpYscale" extend="$interpExtrema" yscale="5" />
+  <function name="interpXscale" extend="$interpExtrema" xScale="5" />
+  <function name="interpYscale" extend="$interpExtrema" yScale="5" />
   <graph>
     <curve><function name="inCurve" extend="$f" /></curve>
     <curve variable="t"><function name="inCurveT" extend="$f" /></curve>

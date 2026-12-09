@@ -30,7 +30,11 @@ the activity already loads detects that token and cooperates.
   iframe (`about:blank`) — the element, and therefore the page layout,
   stays. Scrolling back restores the activity; the rebooting viewer asks
   for its state (`SPLICE.getState`) and the coordinator answers from the
-  warehouse, so **the reader's work survives** with no interaction.
+  warehouse, so **the reader's work survives** with no interaction. (Not
+  while an activity is holding its saves because its saved work could not
+  be restored: it reports nothing, so the warehouse has nothing new, and
+  the work done during the hold is gone after a park. See the standalone
+  README's "A failed restore holds saving".)
 - **Shared core workers** (opt-in, `data-shared-core-workers="true"`):
   activities obtain their document cores from a coordinator-owned worker
   pool instead of each booting a dedicated worker — the dominant per-

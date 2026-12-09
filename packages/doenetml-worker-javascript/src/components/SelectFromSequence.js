@@ -2,34 +2,85 @@ import { serializedAttributeComponent } from "../utils/literalAttribute";
 import Sequence from "./Sequence";
 import {
     calculateSequenceParameters,
+    invalidSequenceAttribute,
     returnSequenceValueForIndex,
     returnSequenceValues,
 } from "../utils/sequence";
-import { lettersToNumber, enumerateSelectionCombinations } from "@doenet/utils";
+import { lettersToNumber, selectionCombinationAtIndex } from "@doenet/utils";
 
 import { textToMathFactory } from "../utils/math";
 import {
     extractConstantSortAttribute,
     pushVariantInfo,
 } from "../utils/variants";
-import {
-    checkForExcludedCombination,
-    estimateNumberOfDuplicateCombinations,
-    estimateNumberOfNumberCombinationsExcluded,
-    mergeContainingNumberCombinations,
-} from "../utils/excludeCombinations";
 import me from "math-expressions";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 import {
     NO_SELECT_ERROR,
+    choicesWrittenWithoutReference,
     returnSelectErrorReportDefinition,
     selectError,
     selectionResult,
     takeSelectError,
+    keptSelection,
+    NUM_TO_SELECT_VARIABLE,
+    withNumToSelect,
+    selectionWithRequested,
 } from "../utils/selectErrors";
-const { gcd } = me.math;
+import {
+    coprimeCombinations,
+    drawValidCombination,
+} from "../utils/validCombinations";
+import {
+    excludedCombinationsOf,
+    notANumberFailure,
+    numToSelectNotANumber,
+    sequenceSelectionFailure,
+    sequenceSpace,
+} from "../utils/selectionFailure";
+
+/**
+ * The attributes that decide what a `<selectFromSequence>` can select. When
+ * all are written without a reference, a fresh load reproduces its
+ * selection (`choicesWrittenWithoutReference`).
+ */
+const ATTRIBUTES_DECIDING_CHOICES = [
+    "from",
+    "to",
+    "step",
+    "length",
+    "exclude",
+    "numToSelect",
+    "withReplacement",
+    "excludeCombinations",
+    "coprime",
+];
 
 export default class SelectFromSequence extends Sequence {
+    constructor(args) {
+        super(args);
+        // so a fresh load reproduces its selection
+        this.doenetAttributes.choicesWrittenWithoutReference =
+            choicesWrittenWithoutReference({
+                component: this,
+                attributeNames: ATTRIBUTES_DECIDING_CHOICES,
+                componentInfoObjects: args.componentInfoObjects,
+            });
+    }
+
+    /**
+     * Whether a fresh load reproduces this select's selection, so a save
+     * can leave it out (`BaseComponent.definitionEssentialValuesAreReproducible`):
+     * only when the DoenetML alone decides what it chooses from. A value
+     * that decides it, such as an input, can have changed by the time the
+     * document is loaded again, and the select must keep the choices it was
+     * made with, never choosing again.
+     */
+    get definitionEssentialValuesReproducible() {
+        return this.doenetAttributes.choicesWrittenWithoutReference !== false;
+    }
+
     static componentType = "selectFromSequence";
 
     static componentDocs = {
@@ -47,18 +98,38 @@ export default class SelectFromSequence extends Sequence {
 
     static createsVariants = true;
 
+    // Writing one of these on a `copyWithState` is an error, as it would
+    // change what is chosen, which a `copyWithState` keeps
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    static attributesDeterminingChoices = [
+        "type",
+        "from",
+        "to",
+        "step",
+        "length",
+        "exclude",
+        "numToSelect",
+        "withReplacement",
+        "excludeCombinations",
+        "coprime",
+    ];
+
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
         attributes.numToSelect = {
             createComponentOfType: "integer",
-            createStateVariable: "numToSelect",
+            createStateVariable: "specifiedNumToSelect",
+            // fixed with the selection made from it; the public `numToSelect`
+            // is kept with the selection (`NUM_TO_SELECT_VARIABLE`)
+            immutable: true,
             defaultValue: 1,
-            public: true,
             description: "How many values to select from the sequence.",
         };
         attributes.withReplacement = {
             createComponentOfType: "boolean",
             createStateVariable: "withReplacement",
+            // fixed with the selection made from it
+            immutable: true,
             defaultValue: false,
             public: true,
             description:
@@ -98,6 +169,8 @@ export default class SelectFromSequence extends Sequence {
         attributes.coprime = {
             createComponentOfType: "boolean",
             createStateVariable: "coprime",
+            // fixed with the selection made from it
+            immutable: true,
             defaultValue: false,
             public: true,
             description:
@@ -109,7 +182,21 @@ export default class SelectFromSequence extends Sequence {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        // What the selection is made from is fixed with it, so a change to
+        // an attribute it came from (`to="$mi"`) is ignored, as a change to
+        // `numToSelect` is: the selection is never made again
+        stateVariableDefinitions.from.immutable = true;
+        stateVariableDefinitions.from.additionalStateVariablesDefined =
+            stateVariableDefinitions.from.additionalStateVariablesDefined.map(
+                (variableName) =>
+                    typeof variableName === "string"
+                        ? { variableName, immutable: true }
+                        : { ...variableName, immutable: true },
+            );
+        stateVariableDefinitions.lowercase.immutable = true;
+
         stateVariableDefinitions.excludedCombinations = {
+            immutable: true,
             returnDependencies: () => ({
                 excludeCombinations: {
                     dependencyType: "attributeComponent",
@@ -122,58 +209,54 @@ export default class SelectFromSequence extends Sequence {
                 },
                 numToSelect: {
                     dependencyType: "stateVariable",
-                    variableName: "numToSelect",
+                    variableName: "specifiedNumToSelect",
                 },
                 coprime: {
                     dependencyType: "stateVariable",
                     variableName: "coprime",
                 },
+                // whether `coprime` and the `type` it is ignored for are
+                // written in the DoenetML: a warning then, and an info when
+                // they come from values that can change (DIAG-2). Whether
+                // `excludeCombinations` is given is always written.
+                coprimeDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["coprime", "type"],
+                },
             }),
             definition: function ({ dependencyValues }) {
                 const diagnostics = [];
+                const levelDecided = dependencyValues.coprimeDecidedByDoenetML;
                 if (
                     dependencyValues.coprime &&
                     dependencyValues.type !== "number"
                 ) {
                     diagnostics.push(
                         codedDiagnostic({
-                            type: "warning",
+                            type: levelFromSource(levelDecided),
                             code: "doenet-w0051",
                         }),
                     );
                 }
                 if (dependencyValues.excludeCombinations !== null) {
-                    let excludedCombinations =
-                        dependencyValues.excludeCombinations.stateValues.lists
-                            .map((x) =>
-                                x.slice(0, dependencyValues.numToSelect),
-                            )
-                            .filter(
-                                (x) =>
-                                    x.length === dependencyValues.numToSelect,
-                            );
+                    // as the load-time check reads them
+                    // (`excludedCombinationsOf`)
+                    const excludedCombinations = excludedCombinationsOf(
+                        dependencyValues.excludeCombinations.stateValues.lists,
+                        dependencyValues.numToSelect,
+                        dependencyValues.type,
+                    );
 
-                    if (dependencyValues.type === "number") {
-                        while (true) {
-                            let result =
-                                mergeContainingNumberCombinations(
-                                    excludedCombinations,
-                                );
-                            if (result.merged) {
-                                excludedCombinations = result.combinations;
-                            } else {
-                                break;
-                            }
-                        }
-
-                        if (dependencyValues.coprime) {
-                            diagnostics.push(
-                                codedDiagnostic({
-                                    type: "warning",
-                                    code: "doenet-w0052",
-                                }),
-                            );
-                        }
+                    if (
+                        dependencyValues.type === "number" &&
+                        dependencyValues.coprime
+                    ) {
+                        diagnostics.push(
+                            codedDiagnostic({
+                                type: levelFromSource(levelDecided),
+                                code: "doenet-w0052",
+                            }),
+                        );
                     }
                     return {
                         setValue: { excludedCombinations },
@@ -204,6 +287,8 @@ export default class SelectFromSequence extends Sequence {
         stateVariableDefinitions.selectedValues = {
             immutable: true,
             hasEssential: true,
+            // to keep a selection already made (`keptSelection`)
+            provideEssentialValuesInDefinition: true,
             shadowVariable: true,
             additionalStateVariablesDefined: [
                 {
@@ -226,63 +311,21 @@ export default class SelectFromSequence extends Sequence {
                     shadowVariable: true,
                     immutable: true,
                 },
+                NUM_TO_SELECT_VARIABLE,
             ],
             returnDependencies: ({ sharedParameters }) => ({
-                numToSelect: {
-                    dependencyType: "stateVariable",
-                    variableName: "numToSelect",
-                },
-                withReplacement: {
-                    dependencyType: "stateVariable",
-                    variableName: "withReplacement",
-                },
-                length: {
-                    dependencyType: "stateVariable",
-                    variableName: "length",
-                },
-                from: {
-                    dependencyType: "stateVariable",
-                    variableName: "from",
-                },
-                step: {
-                    dependencyType: "stateVariable",
-                    variableName: "step",
-                },
-                exclude: {
-                    dependencyType: "stateVariable",
-                    variableName: "exclude",
-                },
-                excludedCombinations: {
-                    dependencyType: "stateVariable",
-                    variableName: "excludedCombinations",
-                },
-                coprime: {
-                    dependencyType: "stateVariable",
-                    variableName: "coprime",
-                },
-                type: {
-                    dependencyType: "stateVariable",
-                    variableName: "type",
-                },
-                lowercase: {
-                    dependencyType: "stateVariable",
-                    variableName: "lowercase",
-                },
-                sort: {
-                    dependencyType: "stateVariable",
-                    variableName: "sort",
-                },
-                variants: {
-                    dependencyType: "stateVariable",
-                    variableName: "variants",
-                },
+                ...selectionDependencies(),
                 variantRng: {
                     dependencyType: "value",
                     value: sharedParameters.variantRng,
                     doNotProxy: true,
                 },
             }),
-            definition: makeSelection,
+            definition: (args) =>
+                withNumToSelect(
+                    makeSelection(args),
+                    args.dependencyValues.numToSelect,
+                ),
         };
 
         stateVariableDefinitions.isVariantComponent = {
@@ -340,17 +383,34 @@ export default class SelectFromSequence extends Sequence {
             ) {
                 numToSelect = Number(numToSelectComponent.children[0]);
 
-                if (!(Number.isInteger(numToSelect) && numToSelect >= 0)) {
+                if (!Number.isInteger(numToSelect)) {
                     info({
                         code: "doenet-i0022",
                         component: "selectFromSequence",
                     });
                     return { success: false };
                 }
+                // A negative number selects nothing at run time, the same as 0,
+                // so it adds the single variant of selecting nothing
+                numToSelect = Math.max(numToSelect, 0);
             } else {
                 info({ code: "doenet-i0023", component: "selectFromSequence" });
                 return { success: false };
             }
+        }
+
+        // Selecting nothing has exactly one outcome, whatever withReplacement,
+        // the options or the range, so return before reading anything that
+        // might not be countable
+        if (numToSelect === 0) {
+            serializedComponent.variants.numVariants = 1;
+            serializedComponent.variants.uniqueVariantData = {
+                excludeIndices: [],
+                nOptions: 0,
+                numToSelect: 0,
+                withReplacement: false,
+            };
+            return { success: true, numVariants: 1 };
         }
 
         let coprimeCombinationsComponent = serializedAttributeComponent(
@@ -743,8 +803,8 @@ export default class SelectFromSequence extends Sequence {
         if (withReplacement || numToSelect === 1) {
             numVariants = Math.pow(nOptions, numToSelect);
         } else {
-            numVariants = nOptions;
-            for (let n = nOptions - 1; n > nOptions - numToSelect; n--) {
+            numVariants = 1;
+            for (let n = nOptions; n > nOptions - numToSelect; n--) {
                 numVariants *= n;
             }
         }
@@ -801,21 +861,198 @@ export default class SelectFromSequence extends Sequence {
             };
         }
 
-        let numbers = enumerateSelectionCombinations({
+        let numbers = selectionCombinationAtIndex({
             numberOfIndices: numToSelect,
             numberOfOptions: nOptions,
-            maxNumber: variantIndex,
             withReplacement,
-        })[variantIndex - 1];
+            index: variantIndex - 1,
+        });
         let indices = numbers.map(getSingleIndex).map((x) => x + 1);
         return { success: true, desiredVariant: { indices: indices } };
     }
 }
 
-function makeSelection({ dependencyValues }) {
-    // console.log(`make selection`)
-    // console.log(dependencyValues)
+/**
+ * What a `<selectFromSequence>` selects from, and how many: the dependencies
+ * of `selectedValues`, other than the generator.
+ */
+function selectionDependencies() {
+    return {
+        numToSelect: {
+            dependencyType: "stateVariable",
+            variableName: "specifiedNumToSelect",
+        },
+        withReplacement: {
+            dependencyType: "stateVariable",
+            variableName: "withReplacement",
+        },
+        length: {
+            dependencyType: "stateVariable",
+            variableName: "length",
+        },
+        from: {
+            dependencyType: "stateVariable",
+            variableName: "from",
+        },
+        step: {
+            dependencyType: "stateVariable",
+            variableName: "step",
+        },
+        last: {
+            dependencyType: "stateVariable",
+            variableName: "last",
+        },
+        exclude: {
+            dependencyType: "stateVariable",
+            variableName: "exclude",
+        },
+        excludedCombinations: {
+            dependencyType: "stateVariable",
+            variableName: "excludedCombinations",
+        },
+        coprime: {
+            dependencyType: "stateVariable",
+            variableName: "coprime",
+        },
+        type: {
+            dependencyType: "stateVariable",
+            variableName: "type",
+        },
+        lowercase: {
+            dependencyType: "stateVariable",
+            variableName: "lowercase",
+        },
+        sort: {
+            dependencyType: "stateVariable",
+            variableName: "sort",
+        },
+        variants: {
+            dependencyType: "stateVariable",
+            variableName: "variants",
+        },
+        // what is written, to name an attribute that isn't valid
+        // (`invalidSequenceAttribute`)
+        specifiedFrom: {
+            dependencyType: "stateVariable",
+            variableName: "specifiedFrom",
+        },
+        specifiedTo: {
+            dependencyType: "stateVariable",
+            variableName: "specifiedTo",
+        },
+        specifiedStep: {
+            dependencyType: "stateVariable",
+            variableName: "specifiedStep",
+        },
+        specifiedLength: {
+            dependencyType: "stateVariable",
+            variableName: "specifiedLength",
+        },
+    };
+}
 
+/**
+ * The indices the requested variant gives, wrapped onto the sequence, or
+ * `undefined` when it gives none. They are taken as given, whatever the
+ * select would choose now (`selectionWithRequested`): a select keeps the
+ * choices it was made with, as it keeps what it chose from, and never chooses
+ * again (#2389). `null`, which a select that could not select records in its
+ * variant (`generatedVariantInfo`), or `[]`, is a selection of nothing.
+ * Indices that aren't integers, which no select records, give none.
+ */
+function requestedIndices(dependencyValues) {
+    let desiredIndices = dependencyValues.variants?.desiredVariant?.indices;
+    if (desiredIndices === null) {
+        return [];
+    }
+    if (!Array.isArray(desiredIndices)) {
+        return undefined;
+    }
+    desiredIndices = desiredIndices.map(Number);
+    if (!desiredIndices.every(Number.isInteger)) {
+        return undefined;
+    }
+    let n = dependencyValues.length;
+    if (desiredIndices.length > 0 && !(n > 0)) {
+        return undefined;
+    }
+    return desiredIndices.map((x) => ((((x - 1) % n) + n) % n) + 1);
+}
+
+/**
+ * The selection of the indices `indices`, from 1, into the sequence: the
+ * value each names, whether or not it is excluded now.
+ */
+function selectionOfIndices(dependencyValues, indices) {
+    const selectedValues = indices.map((indexFrom1) =>
+        returnSequenceValueForIndex({
+            index: indexFrom1 - 1,
+            from: dependencyValues.from,
+            step: dependencyValues.step,
+            length: dependencyValues.length,
+            last: dependencyValues.last,
+            exclude: [],
+            type: dependencyValues.type,
+            lowercase: dependencyValues.lowercase,
+        }),
+    );
+    return selectionResult(NO_SELECT_ERROR, {
+        selectedValues,
+        selectedIndices: indices,
+    });
+}
+
+function makeSelection({ dependencyValues, essentialValues }) {
+    // A selection already made, as on a reload, is kept
+    const kept = keptSelection(
+        essentialValues,
+        [
+            "selectedValues",
+            "selectedIndices",
+            "errorMessage",
+            "errorDiagnostic",
+            "numToSelect",
+        ],
+        {
+            // a math is saved as its expression tree
+            selectedValues: (values) =>
+                dependencyValues.type === "math" && Array.isArray(values)
+                    ? values.map((value) =>
+                          value?.tree !== undefined ? value : me.fromAst(value),
+                      )
+                    : values,
+        },
+    );
+    if (kept) {
+        return kept;
+    }
+
+    return selectionWithRequested({
+        requested: requestedIndices(dependencyValues),
+        dependencyValues,
+        select: makeFreshSelection,
+        rngKey: "variantRng",
+        takeRequested: (indices) =>
+            selectionOfIndices(dependencyValues, indices),
+        emptySelection: selectionResult(NO_SELECT_ERROR, {
+            selectedValues: [],
+            selectedIndices: [],
+        }),
+    });
+}
+
+/** The selection a `<selectFromSequence>` makes itself, given no choices. */
+function makeFreshSelection(dependencyValues) {
+    const notANumber = (attribute, kind) =>
+        selectionResult(
+            selectError(
+                notANumberFailure("selectFromSequence", attribute, kind),
+            ),
+            { selectedValues: null, selectedIndices: null },
+        );
+    if (numToSelectNotANumber(dependencyValues.numToSelect)) {
+        return notANumber("numToSelect");
+    }
     if (dependencyValues.numToSelect < 1) {
         return selectionResult(NO_SELECT_ERROR, {
             selectedValues: [],
@@ -823,167 +1060,35 @@ function makeSelection({ dependencyValues }) {
         });
     }
 
-    let numUniqueRequired = 1;
-    if (!dependencyValues.withReplacement) {
-        numUniqueRequired = dependencyValues.numToSelect;
-    }
-
-    if (numUniqueRequired > dependencyValues.length) {
+    // Whether it can select is the test the load-time check makes for each
+    // value its parameters can take (`sequenceSelectionFailure`), decided
+    // before any draw, so a selection that can't be made fails the same way
+    // in every variant (SEL-4, DIAG-7).
+    const decision = sequenceSelectionFailure(dependencyValues);
+    if (decision.failure) {
         const error = selectError({
-            code: "doenet-e0036",
-            args: {
-                numToSelect: numUniqueRequired,
-                length: dependencyValues.length,
-            },
+            code: decision.failure.code,
+            args: decision.failure.args,
         });
         return selectionResult(error, {
             selectedValues: null,
             selectedIndices: null,
         });
     }
-
-    // if desiredIndices is specified, use those
-    if (
-        dependencyValues.variants &&
-        dependencyValues.variants.desiredVariant !== undefined
-    ) {
-        let desiredIndices = dependencyValues.variants.desiredVariant.indices;
-        if (desiredIndices !== undefined) {
-            if (desiredIndices.length !== dependencyValues.numToSelect) {
-                const error = selectError({ code: "doenet-e0037" });
-                return selectionResult(error, {
-                    selectedValues: null,
-                    selectedIndices: null,
-                });
-            }
-            desiredIndices = desiredIndices.map(Number);
-            if (!desiredIndices.every(Number.isInteger)) {
-                const error = selectError({ code: "doenet-e0038" });
-                return selectionResult(error, {
-                    selectedValues: null,
-                    selectedIndices: null,
-                });
-            }
-            let n = dependencyValues.length;
-            desiredIndices = desiredIndices.map(
-                (x) => ((((x - 1) % n) + n) % n) + 1,
-            );
-
-            let selectedValues = [];
-            for (let indexFrom1 of desiredIndices) {
-                let componentValue = returnSequenceValueForIndex({
-                    index: indexFrom1 - 1,
-                    from: dependencyValues.from,
-                    step: dependencyValues.step,
-                    length: dependencyValues.length,
-                    exclude: dependencyValues.exclude,
-                    type: dependencyValues.type,
-                    lowercase: dependencyValues.lowercase,
-                });
-
-                if (componentValue === null) {
-                    const error = selectError({ code: "doenet-e0039" });
-                    return selectionResult(error, {
-                        selectedValues: null,
-                        selectedIndices: null,
-                    });
-                }
-
-                selectedValues.push(componentValue);
-            }
-
-            if (
-                checkForExcludedCombination({
-                    type: dependencyValues.type,
-                    excludedCombinations: dependencyValues.excludedCombinations,
-                    values: selectedValues,
-                })
-            ) {
-                const error = selectError({ code: "doenet-e0040" });
-                return selectionResult(error, {
-                    selectedValues: null,
-                    selectedIndices: null,
-                });
-            }
-
-            return selectionResult(NO_SELECT_ERROR, {
-                selectedValues,
-                selectedIndices: desiredIndices,
-            });
-        }
+    // A sequence whose `from` or `step` isn't valid, counted by its
+    // `length`, has values that aren't numbers (or letters): it can't select
+    // as written, as the load-time check finds in each value. (One with no
+    // values fails above, `doenet-e0036`.)
+    const invalid = invalidSequenceAttribute(dependencyValues);
+    if (invalid) {
+        return notANumber(invalid.attribute, invalid.kind);
     }
+    const coprime = decision.coprime;
+    const numCombinationsExcluded = decision.numCombinationsExcluded;
 
-    let numCombinationsExcluded = dependencyValues.excludedCombinations.length;
-
-    let coprime = dependencyValues.coprime;
-
-    if (dependencyValues.type === "number") {
-        let error = null;
-        numCombinationsExcluded = estimateNumberOfNumberCombinationsExcluded({
-            excludedCombinations: dependencyValues.excludedCombinations,
-            numValues:
-                dependencyValues.length - dependencyValues.exclude.length,
-            withReplacement: dependencyValues.withReplacement,
-            numToSelect: dependencyValues.numToSelect,
-        });
-
-        if (coprime) {
-            const lastNumber =
-                dependencyValues.from +
-                (dependencyValues.length - 1) * dependencyValues.step;
-            if (numCombinationsExcluded > 0) {
-                // No need to send warning since already sent
-                // in definition of excludeCombinations
-                coprime = false;
-            } else if (
-                !Number.isInteger(dependencyValues.from) ||
-                !Number.isInteger(dependencyValues.step) ||
-                dependencyValues.from <= 0 ||
-                lastNumber <= 0
-            ) {
-                error = selectError({ code: "doenet-e0041" });
-            } else if (
-                gcd(dependencyValues.from, dependencyValues.step) !== 1
-            ) {
-                error = selectError({ code: "doenet-e0042" });
-            } else if (dependencyValues.numToSelect === 1) {
-                coprime = false;
-            } else if (
-                dependencyValues.length - dependencyValues.exclude.length <=
-                1
-            ) {
-                // It is possible that there is only one number to choose from,
-                // in which case, we cannot select coprime numbers, unless that number is 1.
-                // We have to verify that there is more than one number available only if 1 isn't a possibility.
-                if (
-                    dependencyValues.from > 1 ||
-                    dependencyValues.exclude.includes(1)
-                ) {
-                    // One situation and so one code, reached two ways: a
-                    // sequence short enough to tell from `length` alone, and
-                    // one whose values have to be generated to tell. The
-                    // short-circuit is what keeps the second from being
-                    // generated when the first already answered.
-                    if (
-                        dependencyValues.length <= 1 ||
-                        returnSequenceValues(dependencyValues).length <= 1
-                    ) {
-                        error = selectError({ code: "doenet-e0043" });
-                    }
-                }
-            }
-        }
-
-        if (error) {
-            return selectionResult(error, {
-                selectedValues: null,
-                selectedIndices: null,
-            });
-        }
-    } else {
-        // No need to send warning since already sent
-        // in definition of excludeCombinations
-        coprime = false;
+    let numUniqueRequired = 1;
+    if (!dependencyValues.withReplacement) {
+        numUniqueRequired = dependencyValues.numToSelect;
     }
 
     let selectedValues, selectedIndices;
@@ -1007,87 +1112,12 @@ function makeSelection({ dependencyValues }) {
         selectedValues = selectedObj.selectedValues;
         selectedIndices = selectedObj.selectedIndices;
     } else {
-        let numPossibilitiesLowerBound =
-            dependencyValues.length - dependencyValues.exclude.length;
+        // The combinations to draw from (`sequenceSpace`), of which one is
+        // valid, as found above.
+        const space = sequenceSpace(dependencyValues, coprime);
 
-        if (dependencyValues.withReplacement) {
-            numPossibilitiesLowerBound = Math.pow(
-                numPossibilitiesLowerBound,
-                dependencyValues.numToSelect,
-            );
-        } else {
-            let n = numPossibilitiesLowerBound;
-            for (let i = 1; i < dependencyValues.numToSelect; i++) {
-                numPossibilitiesLowerBound *= n - i;
-            }
-        }
-
-        if (numCombinationsExcluded > 0.7 * numPossibilitiesLowerBound) {
-            // may have excluded over 70% of combinations
-            // need to determine actual number of possibilities
-            // to see if really have excluded that many combinations
-
-            let numPossibilities = 0;
-            for (let index = 0; index < dependencyValues.length; index++) {
-                if (
-                    returnSequenceValueForIndex({
-                        index,
-                        from: dependencyValues.from,
-                        step: dependencyValues.step,
-                        length: dependencyValues.length,
-                        exclude: dependencyValues.exclude,
-                        type: dependencyValues.type,
-                    }) !== null
-                ) {
-                    numPossibilities++;
-                }
-            }
-
-            if (dependencyValues.withReplacement) {
-                numPossibilities = Math.pow(
-                    numPossibilities,
-                    dependencyValues.numToSelect,
-                );
-            } else {
-                let n = numPossibilities;
-                for (let i = 1; i < dependencyValues.numToSelect; i++) {
-                    numPossibilities *= n - i;
-                }
-            }
-
-            if (numCombinationsExcluded > 0.7 * numPossibilities) {
-                // A combination naming NaN can name the same one twice, so the
-                // estimate is revised down before the threshold is believed.
-                // Nothing else can revise it, so a count that survives — or
-                // one there was nothing to revise — is the same failure and
-                // the same code.
-                if (
-                    dependencyValues.type === "number" &&
-                    dependencyValues.excludedCombinations.some((x) =>
-                        x.some(Number.isNaN),
-                    )
-                ) {
-                    numCombinationsExcluded -=
-                        estimateNumberOfDuplicateCombinations(
-                            dependencyValues.excludedCombinations,
-                            dependencyValues.length -
-                                dependencyValues.exclude.length,
-                            dependencyValues.withReplacement,
-                        );
-                }
-
-                if (numCombinationsExcluded > 0.7 * numPossibilities) {
-                    const error = selectError({ code: "doenet-e0044" });
-                    return selectionResult(error, {
-                        selectedValues: null,
-                        selectedIndices: null,
-                    });
-                }
-            }
-        }
-
-        // with 200 chances with at least 70% success,
-        // prob of failure less than 10^(-30)
+        // Draw, and draw again when a combination isn't valid. When most
+        // are valid, a few draws find one.
         let foundValidCombination = false;
         for (let sampnum = 0; sampnum < 200; sampnum++) {
             let selectedObj = selectValuesAndIndices({
@@ -1105,39 +1135,41 @@ function makeSelection({ dependencyValues }) {
                 });
             }
 
-            selectedValues = selectedObj.selectedValues;
-            selectedIndices = selectedObj.selectedIndices;
-
-            // try again if hit excluded combination
-            if (
-                checkForExcludedCombination({
-                    type: dependencyValues.type,
-                    excludedCombinations: dependencyValues.excludedCombinations,
-                    values: selectedValues,
-                })
-            ) {
-                continue;
+            if (space.isValid(selectedObj.selectedValues)) {
+                selectedValues = selectedObj.selectedValues;
+                selectedIndices = selectedObj.selectedIndices;
+                foundValidCombination = true;
+                break;
             }
-
-            if (coprime && gcd(...selectedValues) !== 1) {
-                continue;
-            }
-
-            foundValidCombination = true;
-            break;
         }
 
         if (!foundValidCombination) {
-            // Without `coprime` this is the extremely unlikely fluke rather
-            // than a sequence that could never have supplied a pair: it
-            // won't happen, as it occurs with prob < 10^(-30).
-            const error = coprime
-                ? selectError({ code: "doenet-e0045" })
-                : selectError({ code: "doenet-e0052" });
-            return selectionResult(error, {
-                selectedValues: null,
-                selectedIndices: null,
-            });
+            // The draws found none, so valid combinations are rare: draw
+            // among them exactly, so the select never fails by chance
+            // (SEL-4). One exists, as found above. Coprime combinations are
+            // counted rather than gone through, as there can be far too many
+            // combinations to go through (1 and the even numbers to 2000,
+            // three at a time); `coprime` is never set with excluded
+            // combinations.
+            if (coprime) {
+                const possible = returnSequenceValues(dependencyValues, true);
+                const drawn = coprimeCombinations({
+                    values: possible.map((x) => x.value),
+                    numToSelect: dependencyValues.numToSelect,
+                    withReplacement: dependencyValues.withReplacement,
+                }).draw(dependencyValues.variantRng);
+                selectedValues = drawn.values;
+                selectedIndices = drawn.indices.map(
+                    (index) => possible[index].originalIndex + 1,
+                );
+            } else {
+                const drawn = drawValidCombination({
+                    ...space,
+                    rng: dependencyValues.variantRng,
+                });
+                selectedValues = drawn.values;
+                selectedIndices = drawn.indices.map((index) => index + 1);
+            }
         }
     }
 
@@ -1200,6 +1232,7 @@ function selectValuesAndIndices({
         // and use rejection method to resample if an excluded is hit
         // or repeat a value when withReplacement=false
 
+        let drewFromAll = true;
         for (let ind = 0; ind < numToSelect; ind++) {
             // with 100 chances with at least 50% success,
             // prob of failure less than 10^(-30)
@@ -1223,6 +1256,8 @@ function selectValuesAndIndices({
                     index: selectedIndex - 1,
                     from: stateValues.from,
                     step: stateValues.step,
+                    length: stateValues.length,
+                    last: stateValues.last,
                     exclude: stateValues.exclude,
                     type: stateValues.type,
                     lowercase: stateValues.lowercase,
@@ -1238,19 +1273,23 @@ function selectValuesAndIndices({
             }
 
             if (!foundValid) {
-                // this won't happen, as occurs with prob < 10^(-30)
-                return {
-                    ...selectError({ code: "doenet-e0053" }),
-                    selectedValues: null,
-                    selectedIndices: null,
-                };
+                // The draws found no valid value, which is very unlikely,
+                // but a choice never fails by chance (SEL-4): draw the whole
+                // selection again from the list of valid values, below. A
+                // selection either way is uniform among the valid ones.
+                drewFromAll = false;
+                break;
             }
 
             selectedValues.push(componentValue);
             selectedIndices.push(selectedIndex);
         }
 
-        return { selectedValues, selectedIndices };
+        if (drewFromAll) {
+            return { selectedValues, selectedIndices };
+        }
+        selectedValues = [];
+        selectedIndices = [];
     }
 
     // for cases when a large fraction might be excluded

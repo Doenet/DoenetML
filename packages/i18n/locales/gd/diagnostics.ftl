@@ -41,13 +41,9 @@ line-equation-invalid-format = Fòrmat mì-dhligheach airson co-aontar loidhne s
 
 ray-overprescribed-through = Tha an gath air a shònrachadh le through, endpoint agus direction.  A' leigeil seachad an through a chaidh a shònrachadh.
 
-ray-dimension-mismatch = Mì-fhreagairt numDimensions sa ghath.
-
 ## `<vector>`
 
 vector-overprescribed-head = Tha am beactar air a shònrachadh le head, tail agus displacement.  A' leigeil seachad an head a chaidh a shònrachadh.
-
-vector-dimension-mismatch = Mì-fhreagairt numDimensions sa bheactar.
 
 ## Attracting and constraining
 

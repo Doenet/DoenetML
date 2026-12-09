@@ -40,13 +40,9 @@ line-equation-invalid-format = Ongeldige formaat vir die vergelyking van 'n lyn 
 
 ray-overprescribed-through = Straal word deur through, endpoint en direction voorgeskryf. Die gespesifiseerde through word geïgnoreer.
 
-ray-dimension-mismatch = numDimensions stem nie ooreen in die straal nie.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor word deur head, tail en displacement voorgeskryf. Die gespesifiseerde head word geïgnoreer.
-
-vector-dimension-mismatch = numDimensions stem nie ooreen in die vektor nie.
 
 ## Attracting and constraining
 

@@ -40,13 +40,9 @@ line-equation-invalid-format = Ivakarau ni ikuwe ni laini e sega ni dodonu ena v
 
 ray-overprescribed-through = Na serau e vakatakilai ena through, endpoint kei na direction.  Sa beci na through e vakatakilai.
 
-ray-dimension-mismatch = e sega ni veiganiti na numDimensions ena serau.
-
 ## `<vector>`
 
 vector-overprescribed-head = Na vekita e vakatakilai ena head, tail kei na displacement.  Sa beci na head e vakatakilai.
-
-vector-dimension-mismatch = e sega ni veiganiti na numDimensions ena vekita.
 
 ## Attracting and constraining
 

@@ -39,13 +39,9 @@ line-equation-invalid-format = Ʌŋbay ka ikweshɔn ka kʌlayn kʌ bana bɔm ka 
 
 ray-overprescribed-through = Kʌre kʌ sɔŋɔ na through, endpoint na direction.  Ma bɔth through kʌ ma sɔŋɔ.
 
-ray-dimension-mismatch = numDimensions kʌ nɔŋ bɔm ka kʌre.
-
 ## `<vector>`
 
 vector-overprescribed-head = Kʌvɛkta kʌ sɔŋɔ na head, tail na displacement.  Ma bɔth head kʌ ma sɔŋɔ.
-
-vector-dimension-mismatch = numDimensions kʌ nɔŋ bɔm ka kʌvɛkta.
 
 ## Attracting and constraining
 

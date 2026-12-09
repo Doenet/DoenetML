@@ -1282,39 +1282,39 @@ describe("Curve Tag Bezier Tests @group3", async () => {
         <controlVectors>
           <vector>
             ($c1.controlPoints[1][1][1]
-             -<point extend="$c1.throughPoints[1][1]" fixed />,
+             -<math extend="$c1.throughPoints[1][1]" fixed />,
              $c1.controlPoints[1][1][2]
-             -<point extend="$c1.throughPoints[1][2]" fixed />)
+             -<math extend="$c1.throughPoints[1][2]" fixed />)
           </vector>
         </controlVectors>
         <controlVectors>
           <vector>
             ($c1.controlPoints[2][1][2]
-             -<point extend="$c1.throughPoints[2][2]" fixed />,
+             -<math extend="$c1.throughPoints[2][2]" fixed />,
              $c1.controlPoints[2][1][1]
-             -<point extend="$c1.throughPoints[2][1]" fixed />)
+             -<math extend="$c1.throughPoints[2][1]" fixed />)
           </vector>
         </controlVectors>
         <controlVectors direction="both">
           <vector>
             ($c1.controlPoints[3][1][1]
-             -<point extend="$c1.throughPoints[3][1]" fixed />,
+             -<math extend="$c1.throughPoints[3][1]" fixed />,
              $c1.controlPoints[3][1][2]
-             -<point extend="$c1.throughPoints[3][2]" fixed />)
+             -<math extend="$c1.throughPoints[3][2]" fixed />)
           </vector>
           <vector>
             ($c1.controlPoints[3][2][2]
-             -<point extend="$c1.throughPoints[3][2]" fixed />,
+             -<math extend="$c1.throughPoints[3][2]" fixed />,
              $c1.controlPoints[3][2][1]
-             -<point extend="$c1.throughPoints[3][1]" fixed />)
+             -<math extend="$c1.throughPoints[3][1]" fixed />)
           </vector>
         </controlVectors>
         <controlVectors>
           <vector>
             ($c1.controlPoints[4][1][2]
-             -<point extend="$c1.throughPoints[4][2]" fixed />,
+             -<math extend="$c1.throughPoints[4][2]" fixed />,
              $c1.controlPoints[4][1][1]
-             -<point extend="$c1.throughPoints[4][1]" fixed />)
+             -<math extend="$c1.throughPoints[4][1]" fixed />)
           </vector>
         </controlVectors>
       </bezierControls>
@@ -2062,11 +2062,15 @@ describe("Curve Tag Bezier Tests @group3", async () => {
                 core,
             });
 
+            // Both coordinates of the first control vector reach one value,
+            // its second coordinate (the first is a reference to the second
+            // of the opposite vector, its negative): the first coordinate's
+            // write wins (D65 decision 2).
             if (side === 1) {
                 // need to flip if side===1
-                controlVectors[0][0][1] = -newVec[1] + 0;
+                controlVectors[0][0][1] = newVec[0] + 0;
             } else {
-                controlVectors[0][0][1] = newVec[1];
+                controlVectors[0][0][1] = -newVec[0] + 0;
             }
 
             recalcControlVectors();
@@ -2310,40 +2314,40 @@ describe("Curve Tag Bezier Tests @group3", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("pt")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("px")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("py")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("pc")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1t")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1x")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1y")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1c")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1ta")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1xa")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1ya")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1ca")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
 
         // set propIndex to 4
         await updateMathInputValue({
@@ -2358,37 +2362,37 @@ describe("Curve Tag Bezier Tests @group3", async () => {
         ).eq("(-4, 7)");
         expect(
             stateVariables[await resolvePathToNodeIdx("px")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("py")].stateValues.text,
         ).eq("(6, 5)");
         expect(
             stateVariables[await resolvePathToNodeIdx("pc")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1t")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1x")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1y")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1c")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1ta")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1xa")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1ya")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
         expect(
             stateVariables[await resolvePathToNodeIdx("p1ca")].stateValues.text,
-        ).eq("");
+        ).eq("＿");
     });
 
     it("copy props with propIndex, control vectors and points, dot and array notation", async () => {
@@ -2458,18 +2462,16 @@ describe("Curve Tag Bezier Tests @group3", async () => {
 
         let stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pV")].stateValues.text,
-        ).eq("");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pP")].stateValues.text,
-        ).eq("");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pVb")].stateValues.text,
-        ).eq("");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pPb")].stateValues.text,
-        ).eq("");
+        // A list tag of an index that names nothing (`m` and `n` are blank)
+        // holds one blank entry (D40), as an index names one thing or
+        // nothing, even where it would name a row.
+        for (const name of ["pV", "pP", "pVb", "pPb"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .text,
+                name,
+            ).eq("＿");
+        }
 
         for (let m = 1; m <= 5; m++) {
             await updateMathInputValue({
@@ -2959,5 +2961,156 @@ describe("Curve Tag Bezier Tests @group3", async () => {
                 [NaN, NaN],
             ]);
         }
+    });
+});
+
+describe("Bezier controls through a reload @group3", async () => {
+    // The `<bezierControls>` is built before the `<curve>` it takes its number
+    // of controls and dimensions from, so the controls held only in its own
+    // state are restored while its arrays are still empty.
+    async function dragAndReload({
+        bezierControls,
+        drag,
+    }: {
+        bezierControls: string;
+        drag: (core: PublicDoenetMLCore, curveIdx: number) => Promise<void>;
+    }) {
+        const doenetML = `
+    <graph>
+        <curve name="c" through="(1,2) (3,4) (-5,6)">
+            ${bezierControls}
+        </curve>
+    </graph>
+    `;
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+        });
+        await drag(core, await resolvePathToNodeIdx("c"));
+
+        async function controlVectors() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const curve =
+                stateVariables[await resolvePathToNodeIdx("c")].stateValues;
+            return {
+                directions: curve.vectorControlDirections,
+                controlVectors: curve.controlVectors.map((pair: any[]) =>
+                    pair.map((vector: any[]) => vector.map((x) => x.tree)),
+                ),
+            };
+        }
+
+        const before = await controlVectors();
+        await core.saveImmediately();
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+        const after = await controlVectors();
+
+        // `controlVectors` reads from the reloaded core, which is returned so
+        // that a test can drag the controls again after the reload
+        const curveIdx = await resolvePathToNodeIdx("c");
+        return { before, after, core, curveIdx, controlVectors };
+    }
+
+    it("the second vector of a both-direction control given one vector", async () => {
+        const { before, after, core, curveIdx, controlVectors } =
+            await dragAndReload({
+                bezierControls: `<bezierControls><controlVectors direction="both">(-1,5)</controlVectors></bezierControls>`,
+                async drag(core, curveIdx) {
+                    await moveControlVector({
+                        componentIdx: curveIdx,
+                        controlVectorInds: [0, 1],
+                        controlVector: [7, 8],
+                        core,
+                    });
+                },
+            });
+
+        expect(before.controlVectors[0]).eqls([
+            [-1, 5],
+            [7, 8],
+        ]);
+        expect(after).eqls(before);
+
+        await moveControlVector({
+            componentIdx: curveIdx,
+            controlVectorInds: [0, 1],
+            controlVector: [-3, 2],
+            core,
+        });
+        expect((await controlVectors()).controlVectors[0]).eqls([
+            [-1, 5],
+            [-3, 2],
+        ]);
+    });
+
+    it("a symmetric control given no vector", async () => {
+        const { before, after, core, curveIdx, controlVectors } =
+            await dragAndReload({
+                bezierControls: `<bezierControls><controlVectors pointNumber="2" /></bezierControls>`,
+                async drag(core, curveIdx) {
+                    await moveControlVector({
+                        componentIdx: curveIdx,
+                        controlVectorInds: [1, 0],
+                        controlVector: [7, 8],
+                        core,
+                    });
+                },
+            });
+
+        expect(before.directions).eqls(["none", "symmetric", "none"]);
+        expect(before.controlVectors[1]).eqls([
+            [7, 8],
+            [-7, -8],
+        ]);
+        expect(after).eqls(before);
+
+        await moveControlVector({
+            componentIdx: curveIdx,
+            controlVectorInds: [1, 1],
+            controlVector: [-3, 2],
+            core,
+        });
+        expect((await controlVectors()).controlVectors[1]).eqls([
+            [3, -2],
+            [-3, 2],
+        ]);
+    });
+
+    it("a control whose direction was changed", async () => {
+        const { before, after } = await dragAndReload({
+            bezierControls: `<bezierControls />`,
+            async drag(core, curveIdx) {
+                await changeVectorControlDirection({
+                    core,
+                    componentIdx: curveIdx,
+                    throughPointInd: 2,
+                    direction: "both",
+                });
+                await moveControlVector({
+                    componentIdx: curveIdx,
+                    controlVectorInds: [2, 0],
+                    controlVector: [7, 8],
+                    core,
+                });
+                await moveControlVector({
+                    componentIdx: curveIdx,
+                    controlVectorInds: [2, 1],
+                    controlVector: [-3, 2],
+                    core,
+                });
+            },
+        });
+
+        expect(before.directions).eqls(["none", "none", "both"]);
+        expect(before.controlVectors[2]).eqls([
+            [7, 8],
+            [-3, 2],
+        ]);
+        expect(after).eqls(before);
     });
 });

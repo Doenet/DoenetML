@@ -10,6 +10,8 @@ export default class Caption extends BlockComponent {
         });
     }
     static componentType = "caption";
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
     static rendererType = "containerInline";
     static canDisplayChildErrors = true;
 
@@ -47,7 +49,7 @@ export default class Caption extends BlockComponent {
                 inlineChildren: {
                     dependencyType: "child",
                     childGroups: ["inlinesBlocks"],
-                    variableNames: ["text", "hidden"],
+                    variableNames: ["text", "hidden", "valueMissing"],
                     variablesOptional: true,
                 },
             }),

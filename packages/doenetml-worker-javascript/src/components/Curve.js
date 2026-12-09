@@ -13,8 +13,10 @@ import {
 } from "../utils/numberDisplay";
 import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
 import { evaluateToNumber, toNumberOrNaN } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Curve extends GraphicalComponent {
+    static missingWhenEntriesMissing = ["through"];
     constructor(args) {
         super(args);
 
@@ -29,6 +31,25 @@ export default class Curve extends GraphicalComponent {
         });
     }
     static componentType = "curve";
+
+    /**
+     * Of the children written on a copy or extend (`added`), those a curve
+     * does not use beside its source's: a `<function>` defines it only when
+     * it has no `through` points, and a `<bezierControls>` is used only with
+     * them (`addChildrenFromComposite`, #2486).
+     */
+    static childrenIgnoredBeside({ added, attributes, groupOf }) {
+        const hasThrough = attributes.through !== undefined;
+        return added.filter(
+            (child) =>
+                (groupOf(child) === "functions" && hasThrough) ||
+                (groupOf(child) === "bezierControls" && !hasThrough),
+        );
+    }
+
+    // missing while its content is only missing children (D40,
+    // `BaseComponent.missingWhenContentMissing`)
+    static missingWhenContentMissing = true;
     static styleOverrideCategories = ["line", "fill"];
 
     static componentDocs = {
@@ -995,7 +1016,11 @@ export default class Curve extends GraphicalComponent {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.throughPoints) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.throughPoints,
+                )) {
                     let [pointInd, dim] = arrayKey.split(",");
                     let varEnding =
                         Number(pointInd) + 1 + "_" + (Number(dim) + 1);
@@ -1725,7 +1750,11 @@ export default class Curve extends GraphicalComponent {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.controlVectors) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.controlVectors,
+                )) {
                     let arrayIndices = arrayKey
                         .split(",")
                         .map((x) => Number(x));
@@ -2064,7 +2093,11 @@ export default class Curve extends GraphicalComponent {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.controlPoints) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.controlPoints,
+                )) {
                     // if find the control on the control child,
                     // set its value to the desired value
                     let vectorX =
@@ -4116,6 +4149,7 @@ export default class Curve extends GraphicalComponent {
 
     async curveClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -4125,6 +4159,7 @@ export default class Curve extends GraphicalComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -4133,6 +4168,7 @@ export default class Curve extends GraphicalComponent {
 
     async curveFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -4142,6 +4178,7 @@ export default class Curve extends GraphicalComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

@@ -1,6 +1,7 @@
 import InlineComponent from "./abstract/InlineComponent";
 import me from "math-expressions";
-import { returnGroupIntoComponentTypeSeparatedBySpacesOutsideParens } from "./commonsugar/lists";
+import { convertValueToMathExpression } from "@doenet/utils";
+import { returnGroupIntoListEntriesOfComponentType } from "./commonsugar/lists";
 // Control components are read through `evaluateToNumber`. Each of these
 // readings is handed straight to `me.fromAst`, and the engine used to answer
 // `null` — not `NaN` — for a control vector that is still symbolic.
@@ -43,20 +44,24 @@ export default class BezierControls extends InlineComponent {
     static returnSugarInstructions() {
         let sugarInstructions = super.returnSugarInstructions();
 
-        let groupIntoVectorsSeparatedBySpacesOutsideParens =
-            returnGroupIntoComponentTypeSeparatedBySpacesOutsideParens({
-                componentType: "vector",
-            });
+        const groupIntoVectors = returnGroupIntoListEntriesOfComponentType({
+            componentType: "vector",
+            componentNameForDiagnostics: this.componentType,
+        });
 
         let createControlVectorsList = function ({
             matchedChildren,
             nComponents,
             stateIdInfo,
             componentInfoObjects,
+            parentComponentType,
         }) {
-            let results = groupIntoVectorsSeparatedBySpacesOutsideParens({
+            let results = groupIntoVectors({
                 matchedChildren,
+                componentInfoObjects,
                 nComponents,
+                stateIdInfo,
+                parentComponentType,
             });
 
             if (!results.success) {
@@ -91,8 +96,13 @@ export default class BezierControls extends InlineComponent {
                     }
                 }),
                 nComponents,
+                diagnostics: results.diagnostics,
             };
         };
+
+        // each child but a `<controlVectors>` is read as the vector of one,
+        // which a `copy` given children reads (`Copy.js`, `isNotTakenByCopy`)
+        createControlVectorsList.wrapsContentAs = "controlVectors";
 
         sugarInstructions.push({
             replacementFunction: createControlVectorsList,
@@ -395,6 +405,9 @@ export default class BezierControls extends InlineComponent {
             numDimensions: 2,
             hasEssential: true,
             isLocation: true,
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             defaultValueByArrayKey: () => me.fromAst(1),
             returnArraySizeDependencies: () => ({
                 numControls: {
@@ -461,6 +474,9 @@ export default class BezierControls extends InlineComponent {
             hasEssential: true,
             shadowVariable: true,
             isLocation: true,
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             defaultValueByArrayKey: () => me.fromAst(1),
             stateVariablesDeterminingDependencies: [
                 "pointIndMap",

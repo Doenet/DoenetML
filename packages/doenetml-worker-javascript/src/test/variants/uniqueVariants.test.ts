@@ -12,10 +12,48 @@ import {
     componentOrListEntry,
     childrenAsPresented,
 } from "../utils/list-entries";
+import { childOfInstanceAt, instanceOf } from "../utils/instance-children";
+import type { PublicDoenetMLCore } from "../../CoreWorker";
+import type { ResolvePathToNodeIdx } from "../utils/test-core";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
+
+/**
+ * The index of the component at `position` of the `k`th pick of the select
+ * that `path` names. An index after a one-pick `<select>` reaches into what it
+ * picked (D72), so no reference names the pick; the test reaches it this way.
+ */
+async function pickChild(
+    core: PublicDoenetMLCore,
+    resolvePathToNodeIdx: ResolvePathToNodeIdx,
+    path: string,
+    k = 1,
+    position = 1,
+) {
+    return childOfInstanceAt(
+        core,
+        await instanceOf(core, resolvePathToNodeIdx, path, k),
+        position,
+    );
+}
+
+/**
+ * As `pickChild`, of the one pick of the select whose index is `selectIdx`
+ * (a select with no name, held in a pick).
+ */
+function pickChildAt(
+    core: PublicDoenetMLCore,
+    selectIdx: number,
+    position = 1,
+) {
+    return childOfInstanceAt(
+        core,
+        childOfInstanceAt(core, selectIdx, 1),
+        position,
+    );
+}
 
 describe("Unique variant tests @group1", async () => {
     it("single select", async () => {
@@ -37,14 +75,8 @@ describe("Unique variant tests @group1", async () => {
                 true,
             );
             sampledValues.push(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "x[1][1]",
-                    )
-                ).stateValues.value.tree,
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "x")]
+                    .stateValues.value.tree,
             );
             expect(
                 stateVariables[await resolvePathToNodeIdx("_document1")]
@@ -189,14 +221,9 @@ describe("Unique variant tests @group1", async () => {
                     "w[1]",
                 )
             ).stateValues.value;
-            let newX = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "x[1][1]",
-                )
-            ).stateValues.value.tree;
+            let newX =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "x")]
+                    .stateValues.value.tree;
             let newY = (
                 await componentOrListEntry(
                     core,
@@ -205,14 +232,9 @@ describe("Unique variant tests @group1", async () => {
                     "y[1]",
                 )
             ).stateValues.value;
-            let newZ = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "z[1][1]",
-                )
-            ).stateValues.value.tree;
+            let newZ =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "z")]
+                    .stateValues.value.tree;
             let newValue = [newW, newX, newY, newZ].join(",");
             expect(values.includes(newValue)).eq(true);
             expect(valuesFound.includes(newValue)).eq(false);
@@ -249,14 +271,9 @@ describe("Unique variant tests @group1", async () => {
                     "w[1]",
                 )
             ).stateValues.value;
-            let newX = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "x[1][1]",
-                )
-            ).stateValues.value.tree;
+            let newX =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "x")]
+                    .stateValues.value.tree;
             let newY = (
                 await componentOrListEntry(
                     core,
@@ -265,14 +282,9 @@ describe("Unique variant tests @group1", async () => {
                     "y[1]",
                 )
             ).stateValues.value;
-            let newZ = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "z[1][1]",
-                )
-            ).stateValues.value.tree;
+            let newZ =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "z")]
+                    .stateValues.value.tree;
             let newValue = [newW, newX, newY, newZ].join(",");
 
             expect(newValue).eq(valuesFound[(ind - 1) % numVariants]);
@@ -882,13 +894,13 @@ describe("Unique variant tests @group1", async () => {
         let doenetML = `
       <select name="x">
         <option>
-          <selectFromSequence from="1" to="2" />
+          <selectFromSequence name="n" from="1" to="2" />
         </option>
         <option>
-          <selectFromSequence from="101" to="103" />
+          <selectFromSequence name="n" from="101" to="103" />
         </option>
         <option>
-          <selectFromSequence from="201" to="204" />
+          <selectFromSequence name="n" from="201" to="204" />
         </option>
       </select>
       `;
@@ -909,7 +921,7 @@ describe("Unique variant tests @group1", async () => {
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
-                    "x[1][1][1]",
+                    "x.n[1]",
                 )
             ).stateValues.value;
             expect(values.includes(newValue)).eq(true);
@@ -937,7 +949,7 @@ describe("Unique variant tests @group1", async () => {
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
-                    "x[1][1][1]",
+                    "x.n[1]",
                 )
             ).stateValues.value;
             expect(newValue).eq(valuesFound[(ind - 1) % numVariants]);
@@ -973,14 +985,13 @@ describe("Unique variant tests @group1", async () => {
                 false,
                 true,
             );
-            let newValue = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "x[1][1][1][1]",
-                )
-            ).stateValues.value.tree;
+            let newValue =
+                stateVariables[
+                    pickChildAt(
+                        core,
+                        await pickChild(core, resolvePathToNodeIdx, "x"),
+                    )
+                ].stateValues.value.tree;
             expect(values.includes(newValue)).eq(true);
             expect(valuesFound.includes(newValue)).eq(false);
             valuesFound.push(newValue);
@@ -1001,14 +1012,13 @@ describe("Unique variant tests @group1", async () => {
                 false,
                 true,
             );
-            let newValue = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "x[1][1][1][1]",
-                )
-            ).stateValues.value.tree;
+            let newValue =
+                stateVariables[
+                    pickChildAt(
+                        core,
+                        await pickChild(core, resolvePathToNodeIdx, "x"),
+                    )
+                ].stateValues.value.tree;
             expect(newValue).eq(valuesFound[(ind - 1) % numVariants]);
         }
     });
@@ -1049,12 +1059,10 @@ describe("Unique variant tests @group1", async () => {
                 "x.n[1]",
             );
             if (mathOrNumberComponent.componentType === "group") {
-                mathOrNumberComponent = await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "x.n[1][1]",
-                );
+                mathOrNumberComponent =
+                    stateVariables[
+                        await pickChild(core, resolvePathToNodeIdx, "x.n")
+                    ];
             }
 
             let newValue = mathOrNumberComponent.stateValues.value;
@@ -1088,12 +1096,10 @@ describe("Unique variant tests @group1", async () => {
                 "x.n[1]",
             );
             if (mathOrNumberComponent.componentType === "group") {
-                mathOrNumberComponent = await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "x.n[1][1]",
-                );
+                mathOrNumberComponent =
+                    stateVariables[
+                        await pickChild(core, resolvePathToNodeIdx, "x.n")
+                    ];
             }
 
             let newValue = mathOrNumberComponent.stateValues.value;
@@ -1144,22 +1150,20 @@ describe("Unique variant tests @group1", async () => {
                 false,
                 true,
             );
-            let newX = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[1][1][1][1]",
-                )
-            ).stateValues.value.tree;
-            let newY = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[2][1][1][1]",
-                )
-            ).stateValues.value.tree;
+            let newX =
+                stateVariables[
+                    pickChildAt(
+                        core,
+                        await pickChild(core, resolvePathToNodeIdx, "xs", 1),
+                    )
+                ].stateValues.value.tree;
+            let newY =
+                stateVariables[
+                    pickChildAt(
+                        core,
+                        await pickChild(core, resolvePathToNodeIdx, "xs", 2),
+                    )
+                ].stateValues.value.tree;
             let newValue = [newX, newY].join(",");
             expect(values.includes(newValue)).eq(true);
             expect(valuesFound.includes(newValue)).eq(false);
@@ -1177,22 +1181,20 @@ describe("Unique variant tests @group1", async () => {
                 false,
                 true,
             );
-            let newX = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[1][1][1][1]",
-                )
-            ).stateValues.value.tree;
-            let newY = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[2][1][1][1]",
-                )
-            ).stateValues.value.tree;
+            let newX =
+                stateVariables[
+                    pickChildAt(
+                        core,
+                        await pickChild(core, resolvePathToNodeIdx, "xs", 1),
+                    )
+                ].stateValues.value.tree;
+            let newY =
+                stateVariables[
+                    pickChildAt(
+                        core,
+                        await pickChild(core, resolvePathToNodeIdx, "xs", 2),
+                    )
+                ].stateValues.value.tree;
             let newValue = [newX, newY].join(",");
             expect(newValue).eq(valuesFound[(ind - 1) % numVariants]);
         }
@@ -1956,9 +1958,9 @@ describe("Unique variant tests @group1", async () => {
     <choice name="green">green</choice>
 
     <choiceInput name="ci" shuffleOrder>
-      <choice extend="$red" />
-      <choice extend="$blue" />
-      <choice extend="$green" />
+      <choice copy="$red" />
+      <choice copy="$blue" />
+      <choice copy="$green" />
     </choiceInput>
     `;
 
@@ -2587,14 +2589,8 @@ describe("Unique variant tests @group1", async () => {
             );
 
             sampledValues.push(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "x[1][1]",
-                    )
-                ).stateValues.value.tree,
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "x")]
+                    .stateValues.value.tree,
             );
             expect(
                 stateVariables[await resolvePathToNodeIdx("_document1")]
@@ -2606,6 +2602,187 @@ describe("Unique variant tests @group1", async () => {
         expect(sampledValues.slice(0, 3).sort()).eqls(values);
         // then that order is repeated
         expect(sampledValues[3]).eq(sampledValues[0]);
+    });
+
+    // A literal `numToSelect="0"` used to recurse without end while the
+    // document's variants were counted (#2356). Selecting nothing is one
+    // outcome, so the component adds a single variant, and it selects
+    // nothing, the same as it does when `numToSelect` is a reference to 0.
+    it("literal numToSelect=0 selects nothing and adds one variant", async () => {
+        const zeroSelects = [
+            `<select name="z" numToSelect="0">a b</select>`,
+            `<select name="z" numToSelect="0" withReplacement>a b</select>`,
+            `<select name="z" numToSelect="0"><option><p>a</p></option><option><p>b</p></option></select>`,
+            `<select name="z" numToSelect="0"><option><selectFromSequence from="1" to="2" /></option><option>c</option></select>`,
+            `<selectFromSequence name="z" numToSelect="0" from="1" to="5" />`,
+            `<selectFromSequence name="z" numToSelect="0" withReplacement from="1" to="5" />`,
+            `<selectPrimeNumbers name="z" numToSelect="0" minValue="2" maxValue="20" />`,
+            `<selectPrimeNumbers name="z" numToSelect="0" withReplacement minValue="2" maxValue="20" />`,
+            `<select name="z" numToSelect="0">a b</select><select extend="$z" name="z2" /> $z`,
+            `<group name="g"><select name="z" numToSelect="0">a b</select></group><group extend="$g" name="g2" />`,
+        ];
+
+        for (const zeroSelect of zeroSelects) {
+            const sampledValues: string[] = [];
+            for (let ind = 1; ind <= 3; ind++) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<p>${zeroSelect}</p><select name="x">u v w</select>`,
+                    requestedVariantIndex: ind,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants,
+                    zeroSelect,
+                ).eqls(["a", "b", "c"]);
+
+                const z = stateVariables[await resolvePathToNodeIdx("z")];
+                expect(z.replacements ?? [], zeroSelect).eqls([]);
+                if (z.componentType === "select") {
+                    expect(z.stateValues.selectedIndices).eqls([]);
+                } else {
+                    expect(z.stateValues.selectedValues).eqls([]);
+                }
+                expect(z.stateValues.errorMessage, zeroSelect).eq("");
+
+                sampledValues.push(
+                    stateVariables[
+                        await pickChild(core, resolvePathToNodeIdx, "x")
+                    ].stateValues.value.tree,
+                );
+            }
+            expect(sampledValues.sort(), zeroSelect).eqls(["u", "v", "w"]);
+        }
+    });
+
+    // A select of nothing (a literal `numToSelect` of 0 or a negative literal,
+    // which selects nothing at run time) has one outcome. Each case below used
+    // to switch off unique variants for the whole document, so a sibling
+    // select no longer cycled through its options (#2360).
+    it("selecting nothing adds one variant even when the options, range or withReplacement are empty or uncountable", async () => {
+        const emptySelects = [
+            // an empty range
+            `<selectFromSequence name="z" numToSelect="0" from="1" to="3" exclude="1 2 3" />`,
+            `<selectFromSequence name="z" numToSelect="0" from="5" to="1" />`,
+            `<selectFromSequence name="z" numToSelect="0" withReplacement from="5" to="1" />`,
+            `<selectPrimeNumbers name="z" numToSelect="0" minValue="24" maxValue="28" />`,
+            `<selectPrimeNumbers name="z" numToSelect="0" withReplacement minValue="24" maxValue="28" />`,
+            // a negative numToSelect
+            `<select name="z" numToSelect="-1">a b</select>`,
+            `<select name="z" numToSelect="-2" withReplacement>a b</select>`,
+            `<select name="z" numToSelect="-1"><option><select>c d</select></option><option>e</option></select>`,
+            `<selectFromSequence name="z" numToSelect="-1" from="1" to="5" />`,
+            `<selectFromSequence name="z" numToSelect="-1" from="5" to="1" />`,
+            `<selectPrimeNumbers name="z" numToSelect="-1" minValue="2" maxValue="20" />`,
+            `<selectPrimeNumbers name="z" numToSelect="-1" minValue="24" maxValue="28" />`,
+            // options or a range whose variants cannot be counted
+            `<number name="n">2</number><select name="z" numToSelect="0"><option><selectFromSequence from="$n" to="5" /></option><option>c</option></select>`,
+            `<number name="n">2</number><select name="z" numToSelect="-1"><option><selectFromSequence from="$n" to="5" /></option><option>c</option></select>`,
+            `<select name="z" numToSelect="0"><option selectWeight="2">a</option><option>b</option></select>`,
+            `<number name="n">2</number><selectFromSequence name="z" numToSelect="0" from="$n" to="5" />`,
+            `<number name="n">30</number><selectPrimeNumbers name="z" numToSelect="0" maxValue="$n" />`,
+            // a withReplacement that references another value
+            `<boolean name="b">true</boolean><select name="z" numToSelect="0" withReplacement="$b">a b</select>`,
+            `<boolean name="b">true</boolean><selectFromSequence name="z" numToSelect="0" withReplacement="$b" from="1" to="5" />`,
+            `<boolean name="b">true</boolean><selectPrimeNumbers name="z" numToSelect="0" withReplacement="$b" maxValue="20" />`,
+        ];
+
+        for (const emptySelect of emptySelects) {
+            const sampledValues: string[] = [];
+            for (let ind = 1; ind <= 3; ind++) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<p>${emptySelect}</p><select name="x">u v w</select>`,
+                    requestedVariantIndex: ind,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants,
+                    emptySelect,
+                ).eqls(["a", "b", "c"]);
+
+                const z = stateVariables[await resolvePathToNodeIdx("z")];
+                expect(z.replacements ?? [], emptySelect).eqls([]);
+                if (z.componentType === "select") {
+                    expect(z.stateValues.selectedIndices, emptySelect).eqls([]);
+                } else {
+                    expect(z.stateValues.selectedValues, emptySelect).eqls([]);
+                }
+                expect(z.stateValues.errorMessage, emptySelect).eq("");
+
+                sampledValues.push(
+                    stateVariables[
+                        await pickChild(core, resolvePathToNodeIdx, "x")
+                    ].stateValues.value.tree,
+                );
+            }
+            expect(sampledValues.sort(), emptySelect).eqls(["u", "v", "w"]);
+        }
+    });
+
+    // `selectForVariants` used to switch off unique variants. Selecting nothing
+    // now adds one variant, and the select still reports its error.
+    it("selecting nothing from options with selectForVariants adds one variant", async () => {
+        const sampledValues: string[] = [];
+        for (let ind = 1; ind <= 3; ind++) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<p><select name="z" numToSelect="0"><option selectForVariants="a">p</option><option selectForVariants="b c">q</option></select></p><select name="x">u v w</select>`,
+                requestedVariantIndex: ind,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .sharedParameters.allPossibleVariants,
+            ).eqls(["a", "b", "c"]);
+
+            const z = stateVariables[await resolvePathToNodeIdx("z")];
+            expect(z.stateValues.selectedIndices).eqls([]);
+            expect(z.stateValues.errorMessage).contains(
+                "appears in 1 options but number to select is 0",
+            );
+
+            sampledValues.push(
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "x")]
+                    .stateValues.value.tree,
+            );
+        }
+        expect(sampledValues.sort()).eqls(["u", "v", "w"]);
+    });
+
+    it("selectPrimeNumbers without replacement counts ordered selections", async () => {
+        // Two of the four primes 2, 3, 5, 7 in order: 4 * 3 = 12 variants
+        const doenetML = `<selectPrimeNumbers name="z" numToSelect="2" minValue="2" maxValue="7" />`;
+
+        const selections: string[] = [];
+        for (let ind = 1; ind <= 12; ind++) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: ind,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .sharedParameters.allPossibleVariants.length,
+            ).eq(12);
+            selections.push(
+                stateVariables[
+                    await resolvePathToNodeIdx("z")
+                ].stateValues.selectedValues.join(","),
+            );
+        }
+        expect(new Set(selections).size).eq(12);
     });
 
     it("no variant control, select and selectFromSequence", async () => {
@@ -2629,14 +2806,8 @@ describe("Unique variant tests @group1", async () => {
                 true,
             );
             sampledLetters.push(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "x[1][1]",
-                    )
-                ).stateValues.value.tree,
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "x")]
+                    .stateValues.value.tree,
             );
             sampledNumbers.push(
                 (
@@ -2973,30 +3144,15 @@ describe("Unique variant tests @group1", async () => {
                 false,
                 true,
             );
-            let a = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "a[1][1]",
-                )
-            ).stateValues.value;
-            let b = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "b[1][1]",
-                )
-            ).stateValues.value;
-            let c = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "c[1][1]",
-                )
-            ).stateValues.value;
+            let a =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
+                    .stateValues.value;
+            let b =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "b")]
+                    .stateValues.value;
+            let c =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "c")]
+                    .stateValues.value;
 
             let val = a * 100 + b * 10 + c;
             valuesFound.push(val);
@@ -3105,5 +3261,40 @@ describe("Unique variant tests @group1", async () => {
             stateVariables[await resolvePathToNodeIdx("_document1")]
                 .sharedParameters.allPossibleVariants.length,
         ).eq(100);
+    });
+
+    it("a variant far into millions of unique variants loads (#2598 item 3)", async () => {
+        // 9 × 970,200 unique variants: under the ten million there can be
+        // before variants are picked independently. Variant 2 is unique
+        // variant 7,042,939, and finding it built every combination before
+        // it, which ran the worker out of memory.
+        const doenetML = `
+<group name="g"><number name="n">$h.k+1</number></group>
+<group name="h"><number name="k">5</number><select name="sel">1 2 3 4 5 6 7 8 9</select></group>
+<p name="p3">$h.sel</p>
+<selectFromSequence name="last" to="100" numToSelect="3" />
+`;
+        for (const requestedVariantIndex of [1, 2]) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(6);
+            const selected =
+                stateVariables[await resolvePathToNodeIdx("last")].stateValues
+                    .selectedValues;
+            expect(selected.length).eq(3);
+            expect(new Set(selected).size).eq(3);
+            for (const value of selected) {
+                expect(value).gte(1).lte(100);
+            }
+        }
     });
 });

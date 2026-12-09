@@ -1,7 +1,10 @@
 import CompositeComponent from "./abstract/CompositeComponent";
 import me from "math-expressions";
-import { convertUnresolvedAttributesForComponentType } from "../utils/dast/convertNormalizedDast";
 import { codedDiagnostic } from "../utils/diagnostics";
+import {
+    branchCanChange,
+    numReplacementsCanChange,
+} from "../utils/decidedByDoenetML";
 export default class Intersection extends CompositeComponent {
     static componentType = "intersection";
 
@@ -15,12 +18,6 @@ export default class Intersection extends CompositeComponent {
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-
-        attributes.styleNumber = {
-            leaveRaw: true,
-            description:
-                "Style number applied to the resulting intersection components.",
-        };
 
         attributes.asList = {
             createPrimitiveOfType: "boolean",
@@ -151,32 +148,49 @@ export default class Intersection extends CompositeComponent {
 
         let diagnostics = [];
 
-        let lines = (await component.stateValues.lineChildren).map(
-            (x) => x.stateValues,
-        );
+        const lineChildren = await component.stateValues.lineChildren;
+        const circleChildren = await component.stateValues.circleChildren;
+        const polyChildren = await component.stateValues.polyChildren;
+
+        let lines = lineChildren.map((x) => x.stateValues);
         let numLines = lines.length;
 
-        let circles = (await component.stateValues.circleChildren).map(
-            (x) => x.stateValues,
-        );
+        let circles = circleChildren.map((x) => x.stateValues);
         let numCircles = circles.length;
 
-        let polys = (await component.stateValues.polyChildren).map(
-            (x) => x.stateValues,
-        );
+        let polys = polyChildren.map((x) => x.stateValues);
         let numPolys = polys.length;
 
         let totNums = numLines + numCircles + numPolys;
 
-        if (totNums < 2) {
-            return { replacements: [], diagnostics, nComponents };
-        } else if (totNums > 2) {
-            diagnostics.push(
+        // More than two items is a condition decided again each time the
+        // replacements are, so it is reported on the condition channel: it
+        // goes away when an item does, as when a case holding one is no
+        // longer shown (#958, B33). Its level follows where the items come
+        // from (DIAG-2): a warning when they are written, an info when one
+        // of them is in content that can come to be other content, or is
+        // made by a composite whose number of replacements can change.
+        let tooManyItems = [];
+        if (totNums > 2) {
+            const ctx = component.coreFunctions?.changeContext?.();
+            const countCanChange =
+                ctx !== undefined &&
+                [...lineChildren, ...circleChildren, ...polyChildren].some(
+                    (child) => itemCanGo(child, ctx),
+                );
+            tooManyItems.push(
                 codedDiagnostic({
-                    type: "warning",
+                    type: countCanChange ? "info" : "warning",
                     code: "doenet-w0055",
                 }),
             );
+        }
+        workspace.conditionDiagnostics = {
+            ...workspace.conditionDiagnostics,
+            moreThanTwoItems: tooManyItems,
+        };
+
+        if (totNums !== 2) {
             return { replacements: [], diagnostics, nComponents };
         }
 
@@ -223,31 +237,6 @@ export default class Intersection extends CompositeComponent {
             doenetAttributes: {},
             children: [],
         }));
-
-        let attributesToConvert = {};
-        if (component.attributes.styleNumber) {
-            attributesToConvert.styleNumber = component.attributes.styleNumber;
-        }
-
-        if (Object.keys(attributesToConvert).length > 0) {
-            for (let repl of serializedReplacements) {
-                const res = convertUnresolvedAttributesForComponentType({
-                    attributes: attributesToConvert,
-                    componentType: repl.componentType,
-                    componentInfoObjects,
-                    nComponents,
-                    stateIdInfo,
-                });
-
-                const attributesFromComposite = res.attributes;
-                nComponents = res.nComponents;
-
-                if (!repl.attributes) {
-                    repl.attributes = {};
-                }
-                Object.assign(repl.attributes, attributesFromComposite);
-            }
-        }
 
         workspace.replacementsCreated = stateIdInfo.num;
 
@@ -720,4 +709,37 @@ function intersectPolyAndCircle(poly, circle) {
     }
 
     return dedupPts(points);
+}
+
+/**
+ * Whether the item `child` of an intersection is in content that can come
+ * to be other content (`branchCanChange`), or is a reference to a component
+ * that is (`$cc.l3`, of a line in a case whose condition is from an input),
+ * or is made by a composite whose number of replacements can change
+ * (`numReplacementsCanChange`: a repeat whose `length` is from an input), so
+ * that the number of items can change as a reader works.
+ */
+function itemCanGo(child, ctx) {
+    const seen = new Set();
+    let current = ctx.components[child.componentIdx];
+    while (current && !seen.has(current.componentIdx)) {
+        seen.add(current.componentIdx);
+        if (branchCanChange(current, ctx)) {
+            return true;
+        }
+        // or made by a composite whose number of replacements can change
+        // (a repeat whose `length` is from an input)
+        let composite = current.replacementOf;
+        while (composite && !seen.has(composite.componentIdx)) {
+            seen.add(composite.componentIdx);
+            if (numReplacementsCanChange(composite, ctx)) {
+                return true;
+            }
+            composite = ctx.components[composite.componentIdx]?.replacementOf;
+        }
+        current = current.shadows
+            ? ctx.components[current.shadows.componentIdx]
+            : undefined;
+    }
+    return false;
 }

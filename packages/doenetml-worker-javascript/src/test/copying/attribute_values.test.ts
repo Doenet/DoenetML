@@ -7,6 +7,7 @@ import {
     updateMathInputValue,
 } from "../utils/actions";
 import { censusOfCore } from "../perf/census";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -265,9 +266,11 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             // (B3 replaces them). `$P.xs` in a paragraph is a list whose
             // display settings shadow P's. `$pg.vertex1` is an entry of an
             // array wrapped in a point, whose display settings go on the
-            // point. `$n.value` in the group is a value reference, and
-            // `$g[1]` names it, so `a` and `b` are made from the reference
-            // itself (`ValueRef.serialize`).
+            // point. `$n.value` in the paragraph is a value reference, and
+            // `$g[1]`, the first number a collect finds there, is it, so `a`
+            // and `b` are made from the reference itself
+            // (`ValueRef.serialize`). (An index never selects a child of a
+            // group, D27.)
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="k" prefill="4" />
@@ -276,7 +279,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <polygon name="pg" vertices="(1.23456,2.34567) (3,4) (5,6)" displayDigits="$k" />
     <p name="v">$pg.vertex1</p>
     <number name="n" displayDigits="$k">1.23456</number>
-    <p><group name="g">$n.value</group></p>
+    <p name="pn">$n.value</p>
+    <collect name="g" componentType="number" from="$pn" />
     <number extend="$g[1]" name="a" />
     <number copy="$g[1]" name="b" />
     `,
@@ -687,8 +691,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             );
         });
 
-        it("an unlinked copy of a repeat takes a write to a boolean literal in an iterate", async () => {
-            // The iterates of an unlinked copy take the essential state of
+        it("a copyWithState of a repeat takes a write to a boolean literal in an iterate", async () => {
+            // The iterates of a `copyWithState` take the essential state of
             // the source's iterates: a write to a boolean, but not one to a
             // number written as text, which the attribute component kept in
             // its text child.
@@ -699,7 +703,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <updateValue name="u" target="$r[1].g.xMin" newValue="-9" type="number" />
     <booleanInput name="show" />
     <conditionalContent condition="$show" name="cc">
-        <repeat copy="$r" name="rc" />
+        <repeat copyWithState="$r" name="rc" />
     </conditionalContent>
     `,
             });
@@ -732,9 +736,9 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             ]).eqls([-9, true, false, -3]);
         });
 
-        it("an unlinked copy of a repeat takes a dragged anchor written as numbers", async () => {
+        it("a copyWithState of a repeat takes a dragged anchor written as numbers", async () => {
             // the anchor's point kept a drag in the essential state of its
-            // coordinates, which the copy's iterates took
+            // coordinates, which the `copyWithState`'s iterates took
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <graph>
@@ -742,7 +746,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     </graph>
     <booleanInput name="show" />
     <conditionalContent condition="$show" name="cc">
-        <graph><repeat copy="$r" name="rc" /></graph>
+        <graph><repeat copyWithState="$r" name="rc" /></graph>
     </conditionalContent>
     `,
             });
@@ -772,33 +776,20 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             ]);
         });
 
-        it("a write to a literal attribute is not refused by its owner's modifyIndirectly", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
-    <point name="P" draggable="true" modifyIndirectly="false">(1,2)</point>
-    <updateValue name="u" target="$P.draggable" newValue="false" type="boolean" />
-    `,
-            });
-            await core.requestAction({
-                componentIdx: await resolvePathToNodeIdx("u"),
-                actionName: "updateValue",
-                args: {},
-            });
-            expect(
-                (await core.returnAllStateVariables(false, true))[
-                    await resolvePathToNodeIdx("P")
-                ].stateValues.draggable,
-            ).eq(false);
-        });
-
-        it("a write to a text literal that is not text is ignored", async () => {
+        it("a write to a text literal is a text", async () => {
+            // `newValue` is read as the target's type (D54): `type="number"`
+            // disagrees, an error at load, and is ignored, so `5` is written
+            // as a text.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <textInput name="ti" prefill="abc" />
     <updateValue name="u1" target="$ti.prefill" newValue="5" type="number" />
-    <updateValue name="u2" target="$ti.prefill" newValue="zz" type="text" />
+    <updateValue name="u2" target="$ti.prefill" newValue="zz" />
     `,
             });
+            expect(
+                getDiagnosticsByType(core).errors.map((e: any) => e.code),
+            ).eqls(["doenet-e0096"]);
             const prefill = async () =>
                 (await core.returnAllStateVariables(false, true))[
                     await resolvePathToNodeIdx("ti")
@@ -810,11 +801,11 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     args: {},
                 });
             await update("u1");
-            expect(await prefill()).eq("abc");
+            expect(await prefill()).eq("5");
             await update("u2");
             expect(await prefill()).eq("zz");
             await update("u1");
-            expect(await prefill()).eq("zz");
+            expect(await prefill()).eq("5");
         });
 
         it("an unlinked copy of a variable takes the literal attributes it shadows, with a write", async () => {
@@ -1036,8 +1027,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             // `b` its `hide`, from what they reference. The copies of the
             // repeat, made at the start and later in a conditionalContent,
             // show what the source's iterations show, as the settings and
-            // `hide` change. (Their `fixed` is not pinned: a reference to a
-            // list entry does not take the entry source's, #2239.)
+            // `hide` change. (Their `fixed` is pinned in
+            // `context_attributes.test.ts`, #2239.)
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="k" prefill="4" />

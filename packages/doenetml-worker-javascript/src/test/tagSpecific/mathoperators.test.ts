@@ -2131,28 +2131,28 @@ describe("Math operator tests @group2", async () => {
       <clampNumber name="clampNumber2">-55.3</clampNumber>
       <clampNumber name="clampNumber3">0.3</clampNumber>
 
-      <clampNumber name="clampNumber4" lowervalue="10" uppervalue="40">55.3</clampNumber>
-      <clampNumber name="clampNumber5" lowervalue="10" uppervalue="40">-55.3</clampNumber>
-      <clampNumber name="clampNumber6" lowervalue="10" uppervalue="40">12</clampNumber>
+      <clampNumber name="clampNumber4" lowerValue="10" upperValue="40">55.3</clampNumber>
+      <clampNumber name="clampNumber5" lowerValue="10" upperValue="40">-55.3</clampNumber>
+      <clampNumber name="clampNumber6" lowerValue="10" upperValue="40">12</clampNumber>
 
-      <clampNumber name="clampNumber7" lowervalue="10" uppervalue="40"><math>55.3</math></clampNumber>
-      <clampNumber name="clampNumber8" lowervalue="10" uppervalue="40"><number>-55.3</number></clampNumber>
-      <clampNumber name="clampNumber9" lowervalue="10" uppervalue="40"><number>12</number></clampNumber>
+      <clampNumber name="clampNumber7" lowerValue="10" upperValue="40"><math>55.3</math></clampNumber>
+      <clampNumber name="clampNumber8" lowerValue="10" upperValue="40"><number>-55.3</number></clampNumber>
+      <clampNumber name="clampNumber9" lowerValue="10" upperValue="40"><number>12</number></clampNumber>
 
-      <clampNumber name="clampNumber10" lowervalue="10" uppervalue="40">x+y</clampNumber>
-      <clampNumber name="clampNumber11" lowervalue="10" uppervalue="40"><math>x+y</math></clampNumber>
+      <clampNumber name="clampNumber10" lowerValue="10" upperValue="40">x+y</clampNumber>
+      <clampNumber name="clampNumber11" lowerValue="10" upperValue="40"><math>x+y</math></clampNumber>
 
       <number name="a">4</number>
 
-      <clampNumber name="clampNumber12" lowervalue="10" uppervalue="40">12$a</clampNumber>
-      <clampNumber name="clampNumber13" lowervalue="10" uppervalue="40">-12$a</clampNumber>
-      <clampNumber name="clampNumber14" lowervalue="10" uppervalue="40">3$a</clampNumber>
+      <clampNumber name="clampNumber12" lowerValue="10" upperValue="40">12$a</clampNumber>
+      <clampNumber name="clampNumber13" lowerValue="10" upperValue="40">-12$a</clampNumber>
+      <clampNumber name="clampNumber14" lowerValue="10" upperValue="40">3$a</clampNumber>
 
       <!-- Bounding an unbounded value at the bound is what a clamp is for, so
            an infinite input must reach the clamp rather than be rejected
            alongside the symbolic inputs above, which have no value at all. -->
-      <clampNumber name="clampNumber15" lowervalue="10" uppervalue="40">Infinity</clampNumber>
-      <clampNumber name="clampNumber16" lowervalue="10" uppervalue="40">-Infinity</clampNumber>
+      <clampNumber name="clampNumber15" lowerValue="10" upperValue="40">Infinity</clampNumber>
+      <clampNumber name="clampNumber16" lowerValue="10" upperValue="40">-Infinity</clampNumber>
 
       <clampNumber extend="$clampNumber1" name="clampNumber1b" />
       <clampNumber extend="$clampNumber5" name="clampNumber5b" />
@@ -2397,22 +2397,22 @@ describe("Math operator tests @group2", async () => {
       <wrapNumberPeriodic name="wrapNumberPeriodic2">-55.3</wrapNumberPeriodic>
       <wrapNumberPeriodic name="wrapNumberPeriodic3">0.3</wrapNumberPeriodic>
 
-      <wrapNumberPeriodic name="wrapNumberPeriodic4" lowervalue="10" uppervalue="40">55.3</wrapNumberPeriodic>
-      <wrapNumberPeriodic name="wrapNumberPeriodic5" lowervalue="10" uppervalue="40">-55.3</wrapNumberPeriodic>
-      <wrapNumberPeriodic name="wrapNumberPeriodic6" lowervalue="10" uppervalue="40">12</wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic4" lowerValue="10" upperValue="40">55.3</wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic5" lowerValue="10" upperValue="40">-55.3</wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic6" lowerValue="10" upperValue="40">12</wrapNumberPeriodic>
 
-      <wrapNumberPeriodic name="wrapNumberPeriodic7" lowervalue="10" uppervalue="40"><math>55.3</math></wrapNumberPeriodic>
-      <wrapNumberPeriodic name="wrapNumberPeriodic8" lowervalue="10" uppervalue="40"><number>-55.3</number></wrapNumberPeriodic>
-      <wrapNumberPeriodic name="wrapNumberPeriodic9" lowervalue="10" uppervalue="40"><number>12</number></wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic7" lowerValue="10" upperValue="40"><math>55.3</math></wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic8" lowerValue="10" upperValue="40"><number>-55.3</number></wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic9" lowerValue="10" upperValue="40"><number>12</number></wrapNumberPeriodic>
 
-      <wrapNumberPeriodic name="wrapNumberPeriodic10" lowervalue="10" uppervalue="40">x+y</wrapNumberPeriodic>
-      <wrapNumberPeriodic name="wrapNumberPeriodic11" lowervalue="10" uppervalue="40"><math>x+y</math></wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic10" lowerValue="10" upperValue="40">x+y</wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic11" lowerValue="10" upperValue="40"><math>x+y</math></wrapNumberPeriodic>
 
       <number name="a">4</number>
 
-      <wrapNumberPeriodic name="wrapNumberPeriodic12" lowervalue="10" uppervalue="40">12$a</wrapNumberPeriodic>
-      <wrapNumberPeriodic name="wrapNumberPeriodic13" lowervalue="10" uppervalue="40">-12$a</wrapNumberPeriodic>
-      <wrapNumberPeriodic name="wrapNumberPeriodic14" lowervalue="10" uppervalue="40">3$a</wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic12" lowerValue="10" upperValue="40">12$a</wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic13" lowerValue="10" upperValue="40">-12$a</wrapNumberPeriodic>
+      <wrapNumberPeriodic name="wrapNumberPeriodic14" lowerValue="10" upperValue="40">3$a</wrapNumberPeriodic>
 
       <wrapNumberPeriodic extend="$wrapNumberPeriodic1" name="wrapNumberPeriodic1b" />
       <wrapNumberPeriodic extend="$wrapNumberPeriodic5" name="wrapNumberPeriodic5b" />
@@ -2648,10 +2648,10 @@ describe("Math operator tests @group2", async () => {
       <graph name="graph1">
         <point name="P1" layer="1">(6,7)</point>
         <point name="P2">
-          (<clampNumber lowervalue="-2" uppervalue="5">
+          (<clampNumber lowerValue="-2" upperValue="5">
             $P1.x
           </clampNumber>,
-          <wrapNumberPeriodic lowervalue="-2" uppervalue="5">
+          <wrapNumberPeriodic lowerValue="-2" upperValue="5">
             $P1.y
           </wrapNumberPeriodic>
           )
@@ -3258,7 +3258,8 @@ describe("Math operator tests @group2", async () => {
             doenetML: `
       <p><math name="math1">{1,2,3,2,1}</math></p>
       <p><math name="math2">(1,2,3,2,1)</math></p>
-      <p><math name="math3">1,2,3,2,1</math></p>
+      <!-- a math holding a list is computed (a written one is doenet-e0098) -->
+      <p><convertSetToList name="math3">{1,2,3,1}</convertSetToList></p>
 
       <p><convertSetToList name="convertSetToList1">$math1</convertSetToList></p>
       <p><convertSetToList name="convertSetToList2">$math2</convertSetToList></p>
@@ -3284,7 +3285,7 @@ describe("Math operator tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("math3")].stateValues
                 .value.tree,
-        ).eqls(["list", 1, 2, 3, 2, 1]);
+        ).eqls(["list", 1, 2, 3]);
         expect(
             stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
                 .stateValues.value.tree,
@@ -3296,7 +3297,7 @@ describe("Math operator tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("convertSetToList3")]
                 .stateValues.value.tree,
-        ).eqls(["list", 1, 2, 3, 2, 1]);
+        ).eqls(["list", 1, 2, 3]);
         expect(
             stateVariables[await resolvePathToNodeIdx("r1")].stateValues.value
                 .tree,
@@ -3308,7 +3309,7 @@ describe("Math operator tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("r3")].stateValues.value
                 .tree,
-        ).eqls(["list", 1, 2, 3, 2, 1]);
+        ).eqls(["list", 1, 2, 3]);
         expect(
             stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
                 .stateValues.unordered,
@@ -10679,5 +10680,81 @@ describe("Math operator tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("abs")].stateValues.value
                 .tree,
         ).eqls(["apply", "abs", ["*", 8, "＿", 0]]);
+    });
+
+    // #2207: a complex `<number>` made a numeric operator do JavaScript
+    // arithmetic on an object (`[object Object]1`, `NaN`), and a sum of one
+    // stopped the document.
+    it("operators on complex numbers compute as on the same maths", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+      <numberList name="l">2+3i 1</numberList>
+      <sum name="sumN"><number>2+3i</number><number>1</number></sum>
+      <sum name="sumM"><math>2+3i</math><math>1</math></sum>
+      <sum name="sumSqrtN"><number>sqrt(-4)</number><number>1</number></sum>
+      <sum name="sumSqrtM"><math>2i</math><math>1</math></sum>
+      <sum name="sumListN">$l</sum>
+      <sum name="sumOneN"><number>2+3i</number></sum>
+      <sum name="sumOneM"><math>2+3i</math></sum>
+      <repeatForSequence name="r" length="2" valueName="v"><number>5+$v i</number></repeatForSequence>
+      <sum name="sumRepeatN">$r</sum>
+      <sum name="sumRepeatM"><math>5+i</math><math>5+2i</math></sum>
+      <product name="productN"><number>2+3i</number><number>2</number></product>
+      <product name="productM"><math>2+3i</math><math>2</math></product>
+      <mean name="meanN"><number>2+3i</number><number>1</number></mean>
+      <mean name="meanM"><math>2+3i</math><math>1</math></mean>
+      <cumulativeSum name="cumN"><number>2+3i</number><number>1</number></cumulativeSum>
+      <cumulativeSum name="cumM"><math>2+3i</math><math>1</math></cumulativeSum>
+      <sum name="sumReal"><number>2</number><number>1</number></sum>
+      <sum name="sumForceNumeric" forceNumeric><number>2+3i</number><number>1</number></sum>
+      <p name="after">The rest renders.</p>
+    `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        async function sv(name: string) {
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        }
+
+        expect((await sv("after")).text).eq("The rest renders.");
+
+        for (const [n, m] of [
+            ["sumN", "sumM"],
+            ["sumSqrtN", "sumSqrtM"],
+            ["sumListN", "sumM"],
+            ["sumOneN", "sumOneM"],
+            ["sumRepeatN", "sumRepeatM"],
+            ["productN", "productM"],
+            ["meanN", "meanM"],
+        ]) {
+            const nValue = (await sv(n)).value;
+            const mValue = (await sv(m)).value;
+            expect(
+                nValue.equals(mValue),
+                `${n}: ${JSON.stringify(nValue.tree)} vs ${JSON.stringify(mValue.tree)}`,
+            ).eq(true);
+            expect((await sv(n)).text, n).not.contains("object");
+            expect((await sv(n)).text, n).not.contains("NaN");
+        }
+        expect((await sv("sumN")).value.evaluate_to_constant()).eqls(
+            me.fromText("3+3i").evaluate_to_constant(),
+        );
+
+        const cumN = (await sv("cumN")).operatorResults;
+        const cumM = (await sv("cumM")).operatorResults;
+        expect(cumN.length).eq(2);
+        for (const [i, v] of cumN.entries()) {
+            expect(v.equals(cumM[i]), `cumN[${i}]`).eq(true);
+        }
+
+        // real numbers are still summed numerically
+        expect((await sv("sumReal")).value.tree).eq(3);
+        expect((await sv("sumReal")).isNumericOperator).eq(true);
+        expect((await sv("sumN")).isNumericOperator).eq(false);
+
+        // forced numeric, a complex number has no real value
+        expect((await sv("sumForceNumeric")).text).eq("NaN");
+
+        expect(getDiagnosticsByType(core).errors).eqls([]);
     });
 });

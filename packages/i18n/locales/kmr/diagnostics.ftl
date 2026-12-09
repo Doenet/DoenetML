@@ -73,13 +73,9 @@ line-equation-invalid-format = Formata hevkêşeya xêzê ya bi guhêrbarên { $
 
 ray-overprescribed-through = Tîrêj bi through, endpoint û direction ve hatiye diyarkirin.  Through ya diyarkirî tê paşguhkirin.
 
-ray-dimension-mismatch = Di tîrêjê de numDimensions li hev nake.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor bi head, tail û displacement ve hatiye diyarkirin.  Head ya diyarkirî tê paşguhkirin.
-
-vector-dimension-mismatch = Di vektorê de numDimensions li hev nake.
 
 ## Attracting and constraining
 

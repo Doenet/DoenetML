@@ -15,8 +15,7 @@ export function parseMacros(
 
 /**
  * Parse as much of `str` as could have continued a reference's path — further
- * indices, further path parts, a `{…}` block — and report the rest as
- * `remainder`.
+ * indices and further path parts — and report the rest as `remainder`.
  *
  * This exists because an element written between index brackets splits the text
  * the macro parser is handed, so `$a[<n/>].x` never reaches it as one string.

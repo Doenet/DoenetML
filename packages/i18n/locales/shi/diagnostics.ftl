@@ -50,13 +50,9 @@ line-equation-invalid-format = ⴰⵎⴰⵙⴰⵍ ⴰⵔⴰⵎⵖⵜⵓ ⵏ ⵜ�
 
 ray-overprescribed-through = ⴰⵣⵔⴰⵔ ⵢⵜⵜⵓⵙⴱⴷⴷⴰ ⵙ through, endpoint ⴷ direction.  through ⵢⵜⵜⵓⵣⴳⴰⵍ.
 
-ray-dimension-mismatch = numDimensions ⵓⵔ ⵜⵎⵙⴰⵙⴰ ⴳ ⵓⵣⵔⴰⵔ.
-
 ## `<vector>`
 
 vector-overprescribed-head = ⴰⴼⵉⴽⵜⵓⵔ ⵢⵜⵜⵓⵙⴱⴷⴷⴰ ⵙ head, tail ⴷ displacement.  head ⵢⵜⵜⵓⵣⴳⴰⵍ.
-
-vector-dimension-mismatch = numDimensions ⵓⵔ ⵜⵎⵙⴰⵙⴰ ⴳ ⵓⴼⵉⴽⵜⵓⵔ.
 
 ## Attracting and constraining
 
@@ -190,6 +186,34 @@ function-domain-insufficient-dimensions =
     }
 
 function-domain-invalid-format = ⴰⵎⴰⵙⴰⵍ ⴰⵔⴰⵎⵖⵜⵓ ⵏ ⵜⵖⵓⵍⵜ ⵏ ⵜⵡⵓⵔⵉ.
+
+# A function given another number of arguments than it takes. Built from
+# this catalog's own phrases (ⵓⵔ ⵉⵎⵙⴰⵙⴰ, "does not match"; ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ … ⵏ
+# ⵢⵉⵏⴽⵛⴰⵎⵏ, "the function has … inputs"; ⵏⵖ, "or"), the inputs counted
+# behind ⵏ as in `function-domain-insufficient-dimensions`. It says the count
+# the function takes and, for a tuple, the call that gives its entries
+# separately ($separate) or as a list ($list); $given is not used here.
+function-argument-count =
+    { $form ->
+        [call] `{ $reference }` ⵓⵔ ⵉⵎⵙⴰⵙⴰ: { $count ->
+            [0] ⵜⴰⵡⵓⵔⵉ ⵓⵔ ⴷⴰⵔⵙ ⴰⵏⴽⵛⵓⵎ.
+            [one] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵓⵏⴽⵛⵓⵎ.
+            [few] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⵏⴽⵛⴰⵎⵏ.
+           *[other] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⵏⴽⵛⴰⵎⵏ.
+        } { $kind ->
+            [tuple] { $list ->
+                [none] `{ $separate }`
+               *[other] `{ $separate }` ⵏⵖ `{ $list }`
+            }
+           *[other] {""}
+        }
+       *[tag] `<evaluate>` ⵓⵔ ⵉⵎⵙⴰⵙⴰ: { $count ->
+            [0] ⵜⴰⵡⵓⵔⵉ ⵓⵔ ⴷⴰⵔⵙ ⴰⵏⴽⵛⵓⵎ.
+            [one] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵓⵏⴽⵛⵓⵎ.
+            [few] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⵏⴽⵛⴰⵎⵏ.
+           *[other] ⵜⴰⵡⵓⵔⵉ ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⵏⴽⵛⴰⵎⵏ.
+        }
+    }
 
 function-ignoring-non-numerical =
     { $type ->
@@ -327,6 +351,32 @@ collect-no-source = ⵓⵔ ⵢⵜⵜⵓⴼ ⵓⵖⴱⴰⵍⵓ ⵉ collect.
 collect-invalid-component-type = ⵓⵔ ⵉⵣⴹⴰⵕ ⴰⴷ ⵉⵙⴷⵓⴽⴽⵍ ⵉⴼⵔⴷⵉⵙⵏ ⵏ ⵓⵏⴰⵡ `<{ $component }>` ⴰⵛⴽⵓ ⴷ ⴰⵏⴰⵡ ⵏ ⵓⴼⵔⴷⵉⵙ ⴰⵔⴰⵎⵖⵜⵓ.
 
 reference-index-unavailable = ⵓⵔ ⵉⵣⴹⴰⵕ ⴰⴷ ⵉⵎⵎⵍ ⴰⵎⴹⴰⵏ `{ $reference }`
+
+# An index past what a repeat, a select or a collect made. One noun, ⴰⴼⵔⴷⵉⵙ
+# (a component), for iterations, picks and items alike, counted behind ⵏ.
+
+reference-index-past-instances =
+    { $count ->
+        [0] `{ $reference }`: `<{ $component }>` ⵓⵔ ⴷⴰⵔⵙ ⴰⴼⵔⴷⵉⵙ.
+        [one] `{ $reference }`: `<{ $component }>` ⴷⴰⵔⵙ { $count } ⵏ ⵓⴼⵔⴷⵉⵙ ⵖⴰⵙ.
+        [few] `{ $reference }`: `<{ $component }>` ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⴼⵔⴷⵉⵙⵏ ⵖⴰⵙ.
+       *[other] `{ $reference }`: `<{ $component }>` ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⴼⵔⴷⵉⵙⵏ ⵖⴰⵙ.
+    }
+
+# An index after a group holding several components, or none, which names
+# nothing: a group passes an index on only to its one component. $component
+# is the tag name of what the author wrote the group as (`group`, or the
+# repeat, select or `<conditionalContent>` that made it); the components are
+# counted behind ⵏ as above. $suggestion and $child, which name the child to
+# write instead, are not used here.
+
+reference-index-selects-child =
+    { $count ->
+        [0] `{ $reference }`: `<{ $component }>` ⵓⵔ ⴷⴰⵔⵙ ⴰⴼⵔⴷⵉⵙ. ⴰⵎⴹⴰⵏ ⵉⵣⵔⵉ ⵖⴰⵙ ⵙ ⵓⴼⵔⴷⵉⵙ ⵢⴰⵏ.
+        [one] `{ $reference }`: `<{ $component }>` ⴷⴰⵔⵙ { $count } ⵏ ⵓⴼⵔⴷⵉⵙ. ⴰⵎⴹⴰⵏ ⵉⵣⵔⵉ ⵖⴰⵙ ⵙ ⵓⴼⵔⴷⵉⵙ ⵢⴰⵏ.
+        [few] `{ $reference }`: `<{ $component }>` ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⴼⵔⴷⵉⵙⵏ. ⴰⵎⴹⴰⵏ ⵉⵣⵔⵉ ⵖⴰⵙ ⵙ ⵓⴼⵔⴷⵉⵙ ⵢⴰⵏ.
+       *[other] `{ $reference }`: `<{ $component }>` ⴷⴰⵔⵙ { $count } ⵏ ⵢⵉⴼⵔⴷⵉⵙⵏ. ⴰⵎⴹⴰⵏ ⵉⵣⵔⵉ ⵖⴰⵙ ⵙ ⵓⴼⵔⴷⵉⵙ ⵢⴰⵏ.
+    }
 
 ## `<callAction>`
 

@@ -38,13 +38,9 @@ line-equation-invalid-format = चल { $variable1 } आनी { $variable2 } �
 
 ray-overprescribed-through = किरण through, endpoint आनी direction — तिनूय वरवीं थारायलां। दिल्लें through दुर्लक्षित।
 
-ray-dimension-mismatch = किरणांत numDimensions जुळना।
-
 ## `<vector>`
 
 vector-overprescribed-head = सदिश head, tail आनी displacement — तिनूय वरवीं थारायलां। दिल्लें head दुर्लक्षित।
-
-vector-dimension-mismatch = सदिशांत numDimensions जुळना।
 
 ## Attracting and constraining
 

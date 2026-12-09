@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { componentOrListEntry } from "../utils/list-entries";
+import { childOfInstanceAt, instanceOf } from "../utils/instance-children";
 import { cleanLatex } from "../utils/math";
 import {
     updateBooleanInputValue,
@@ -92,12 +93,12 @@ describe("MatchesPattern tag tests @group3", async () => {
   </matchesPattern></p>
   <p>Matches: <mathList extend="$requireNumeric.patternMatches" name="rnm" /></p>
 
-  <p>Require variable matches: <matchesPattern name="requireVariable" pattern="$pattern" requirevariableMatches>
+  <p>Require variable matches: <matchesPattern name="requireVariable" pattern="$pattern" requireVariableMatches>
     $expr
   </matchesPattern></p>
   <p>Matches: <mathList extend="$requireVariable.patternMatches" name="rvm" /></p>
 
-  <p>Variable except x: <matchesPattern name="excludeX" pattern="$pattern" excludeMatches="x" requirevariableMatches>
+  <p>Variable except x: <matchesPattern name="excludeX" pattern="$pattern" excludeMatches="x" requireVariableMatches>
     $expr
   </matchesPattern></p>
   <p>Matches: <mathList extend="$excludeX.patternMatches" name="exm" /></p>
@@ -326,12 +327,12 @@ describe("MatchesPattern tag tests @group3", async () => {
   </matchesPattern></p>
   <p>Matches: <mathList extend="$requireNumeric.patternMatches" name="rnm" /></p>
 
-  <p>Require variable matches: <matchesPattern name="requireVariable" pattern="$pattern" requirevariableMatches>
+  <p>Require variable matches: <matchesPattern name="requireVariable" pattern="$pattern" requireVariableMatches>
     $expr
   </matchesPattern></p>
   <p>Matches: <mathList extend="$requireVariable.patternMatches" name="rvm" /></p>
 
-  <p>Variable except x: <matchesPattern name="excludeX" pattern="$pattern" excludeMatches="x" requirevariableMatches>
+  <p>Variable except x: <matchesPattern name="excludeX" pattern="$pattern" excludeMatches="x" requireVariableMatches>
     $expr
   </matchesPattern></p>
   <p>Matches: <mathList extend="$excludeX.patternMatches" name="exm" /></p>
@@ -528,10 +529,13 @@ describe("MatchesPattern tag tests @group3", async () => {
   `,
         });
 
+        // The conditionalContent showing each set of matches. Its case holds
+        // several components, so no index names one of them (D72); reach them
+        // through the case shown.
         let matchNames = {
-            base: ["bm[1][1]", "bm[1][2]", "bm[1][3]"],
-            requireNumeric: ["rnm[1][1]", "rnm[1][2]", "rnm[1][3]"],
-            excludeX: ["exm[1][1]", "exm[1][2]", "exm[1][3]"],
+            base: "bm",
+            requireNumeric: "rnm",
+            excludeX: "exm",
         };
 
         let desiredResults = {
@@ -609,6 +613,16 @@ describe("MatchesPattern tag tests @group3", async () => {
 
             let dResults = desiredResults[expr];
 
+            async function matchAt(ccName: string, position: number) {
+                return stateVariables[
+                    childOfInstanceAt(
+                        core,
+                        await instanceOf(core, resolvePathToNodeIdx, ccName),
+                        position,
+                    )
+                ];
+            }
+
             for (let name in dResults) {
                 let res = dResults[name];
                 if (res) {
@@ -616,12 +630,7 @@ describe("MatchesPattern tag tests @group3", async () => {
                         stateVariables[await resolvePathToNodeIdx(`${name}`)]
                             .stateValues.value,
                     ).to.be.true;
-                    let match1 = await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        `${matchNames[name][0]}`,
-                    );
+                    let match1 = await matchAt(matchNames[name], 1);
 
                     if (match1.componentType === "copy") {
                         match1 =
@@ -630,12 +639,7 @@ describe("MatchesPattern tag tests @group3", async () => {
                             ];
                     }
                     expect(cleanLatex(match1.stateValues.latex)).eq(res[0]);
-                    let match2 = await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        `${matchNames[name][1]}`,
-                    );
+                    let match2 = await matchAt(matchNames[name], 2);
 
                     if (match2.componentType === "copy") {
                         match2 =
@@ -644,12 +648,7 @@ describe("MatchesPattern tag tests @group3", async () => {
                             ];
                     }
                     expect(cleanLatex(match2.stateValues.latex)).eq(res[1]);
-                    let match3 = await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        `${matchNames[name][2]}`,
-                    );
+                    let match3 = await matchAt(matchNames[name], 3);
                     if (match3.componentType === "copy") {
                         match3 =
                             stateVariables[
@@ -662,30 +661,9 @@ describe("MatchesPattern tag tests @group3", async () => {
                         stateVariables[await resolvePathToNodeIdx(`${name}`)]
                             .stateValues.value,
                     ).to.be.false;
-                    expect(
-                        await componentOrListEntry(
-                            core,
-                            stateVariables,
-                            resolvePathToNodeIdx,
-                            `${matchNames[name][0]}`,
-                        ),
-                    ).eq(undefined);
-                    expect(
-                        await componentOrListEntry(
-                            core,
-                            stateVariables,
-                            resolvePathToNodeIdx,
-                            `${matchNames[name][1]}`,
-                        ),
-                    ).eq(undefined);
-                    expect(
-                        await componentOrListEntry(
-                            core,
-                            stateVariables,
-                            resolvePathToNodeIdx,
-                            `${matchNames[name][2]}`,
-                        ),
-                    ).eq(undefined);
+                    expect(await matchAt(matchNames[name], 1)).eq(undefined);
+                    expect(await matchAt(matchNames[name], 2)).eq(undefined);
+                    expect(await matchAt(matchNames[name], 3)).eq(undefined);
                 }
             }
         }
@@ -1509,12 +1487,15 @@ describe("MatchesPattern tag tests @group3", async () => {
             expected: { "3x+3": false, "ax+a": ["＿"] },
         });
 
-        let warnings = getDiagnosticsByType(core).warnings;
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0117");
+        // The parameters come from an input, so a parameter the pattern
+        // lacks is an info, there while it lasts (DIAG-2, B33).
+        expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        let infos = getDiagnosticsByType(core).infos;
+        expect(infos.length).eq(1);
+        expect(infos[0].code).eq("doenet-w0117");
 
-        // Returning to `a` and back to `b` recomputes both ways without
-        // raising the same warning a second time.
+        // Returning to `a` and back to `b` recomputes both ways: the info
+        // goes away and comes back, once.
         await updateMathInputValue({
             latex: "a",
             componentIdx: await resolvePathToNodeIdx("params"),
@@ -1526,6 +1507,7 @@ describe("MatchesPattern tag tests @group3", async () => {
             numMatches: 1,
             expected: { "3x+3": ["3"] },
         });
+        expect(getDiagnosticsByType(core).infos.length).eq(0);
 
         await updateMathInputValue({
             latex: "b",
@@ -1538,7 +1520,8 @@ describe("MatchesPattern tag tests @group3", async () => {
             numMatches: 1,
             expected: { "3x+3": false },
         });
-        expect(getDiagnosticsByType(core).warnings.length).eq(1);
+        expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        expect(getDiagnosticsByType(core).infos.length).eq(1);
     });
 
     it("changing the pattern at runtime recomputes the match", async () => {
@@ -1572,8 +1555,8 @@ describe("MatchesPattern tag tests @group3", async () => {
             expected: { "3x+3": false, "3x^2+3": ["3"] },
         });
 
-        // A pattern that no longer mentions `a` warns; going back clears the
-        // way for a match again.
+        // A pattern from an input that no longer mentions `a` gives an info
+        // (DIAG-2); going back clears it, and the way for a match again.
         await updateMathInputValue({
             latex: "bx+b",
             componentIdx: await resolvePathToNodeIdx("pat"),
@@ -1585,8 +1568,9 @@ describe("MatchesPattern tag tests @group3", async () => {
             numMatches: 1,
             expected: { "3x+3": false },
         });
-        expect(getDiagnosticsByType(core).warnings.length).eq(1);
-        expect(getDiagnosticsByType(core).warnings[0].code).eq("doenet-w0117");
+        expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        expect(getDiagnosticsByType(core).infos.length).eq(1);
+        expect(getDiagnosticsByType(core).infos[0].code).eq("doenet-w0117");
 
         await updateMathInputValue({
             latex: "ax+a",
@@ -1599,5 +1583,6 @@ describe("MatchesPattern tag tests @group3", async () => {
             numMatches: 1,
             expected: { "3x+3": ["3"] },
         });
+        expect(getDiagnosticsByType(core).infos.length).eq(0);
     });
 });

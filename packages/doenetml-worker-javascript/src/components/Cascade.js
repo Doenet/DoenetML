@@ -25,7 +25,7 @@ import {
  * What it keeps of a section is what its steps read off their parent: the
  * `childrenToHideChildren` and `sectionToShowCascadeMessage` that hold a step
  * back and pick its message (`returnCascadeStepStateVariableDefinitions`), the
- * `childrenAggregateScores` that makes each step score itself, the heading-bar
+ * `childrenTrackProgress` that makes each step track its own progress, the heading-bar
  * colors a step shows its progress in, `boxAll`, and `asList`, passed through
  * so that a `<problems>` still numbers the problems inside a cascade as its
  * items. A cascade that is itself a step of another cascade reads the same
@@ -41,6 +41,8 @@ export default class Cascade extends BlockComponent {
     }
 
     static componentType = "cascade";
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary:
@@ -259,23 +261,28 @@ export default class Cascade extends BlockComponent {
             returnSequencePassThroughDefinitions(LIST_ITEM_SEQUENCE),
         );
 
-        stateVariableDefinitions.childrenAggregateScores = {
+        // Each step keeps track of its own progress, the credit of what is
+        // inside it, so the cascade can tell when it is complete. That is
+        // all: a step does not aggregate its scores unless the author says
+        // so (`aggregateScores`, or a `<problem>`), so a cascade changes
+        // only when its steps are shown, never how the document is scored.
+        stateVariableDefinitions.childrenTrackProgress = {
             returnDependencies: () => ({}),
-            definition: () => ({ setValue: { childrenAggregateScores: true } }),
+            definition: () => ({ setValue: { childrenTrackProgress: true } }),
         };
 
         // A cascade has no score of its own: a section around it is scored on
-        // the steps inside it directly, since the scored-descendant search
-        // looks through a cascade the way it looks through any container it
-        // does not list. What a cascade does keep is its progress, which an
-        // enclosing cascade reads to decide whether this one — as a step of
-        // it — is complete. That is the shared aggregate over the scored
-        // descendants, always aggregated, with nothing to weigh it by.
+        // what is inside its steps, exactly as without the cascade, since the
+        // scored-descendant search looks through a cascade the way it looks
+        // through any container it does not list. What a cascade does keep is
+        // its progress, which an enclosing cascade reads to decide whether
+        // this one — as a step of it — is complete. That is the shared aggregate over the scored
+        // descendants, always tracked, with nothing to weigh it by.
         const scoredSectionDefinitions =
             returnScoredSectionStateVariableDefinition();
-        stateVariableDefinitions.aggregateScores = {
+        stateVariableDefinitions.tracksProgress = {
             returnDependencies: () => ({}),
-            definition: () => ({ setValue: { aggregateScores: true } }),
+            definition: () => ({ setValue: { tracksProgress: true } }),
         };
         stateVariableDefinitions.scoredDescendants =
             scoredSectionDefinitions.scoredDescendants;
@@ -283,11 +290,14 @@ export default class Cascade extends BlockComponent {
             scoredSectionDefinitions.creditAchievedForProgress;
 
         // Progress reads `creditAchievedForProgress` rather than
-        // `creditAchieved`, and the two differ in exactly one place: a
-        // hand-graded answer. Its `creditAchieved` stays 0 until an instructor
-        // grades it, long after the reader has moved on, so scoring the cascade
-        // on it would strand the reader at that step for good. Progress counts
-        // such an answer as correct once the reader has actually responded.
+        // `creditAchieved`. A step that does not aggregate has `creditAchieved`
+        // 0 whatever its answers, so only progress can tell when it is
+        // complete. Otherwise the two differ in exactly one place: a
+        // hand-graded answer. Its `creditAchieved` stays 0 until an
+        // instructor grades it, long after the reader has moved on, so scoring
+        // the cascade on it would strand the reader at that step for good.
+        // Progress counts such an answer as correct once the reader has
+        // actually responded.
         stateVariableDefinitions.childCreditAchieved = {
             returnDependencies: () => ({
                 children: {

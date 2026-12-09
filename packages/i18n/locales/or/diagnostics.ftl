@@ -36,13 +36,9 @@ line-equation-invalid-format = ଚଳ { $variable1 } ଓ { $variable2 } ରେ �
 
 ray-overprescribed-through = ରଶ୍ମି through, endpoint ଓ direction ତିନୋଟିଙ୍କ ଦ୍ୱାରା ନିର୍ଦ୍ଦିଷ୍ଟ। ଦିଆଯାଇଥିବା through ଅଣଦେଖା କରାଯାଉଛି।
 
-ray-dimension-mismatch = ରଶ୍ମିରେ numDimensions ମେଳ ଖାଉ ନାହିଁ।
-
 ## `<vector>`
 
 vector-overprescribed-head = ଭେକ୍ଟର head, tail ଓ displacement ତିନୋଟିଙ୍କ ଦ୍ୱାରା ନିର୍ଦ୍ଦିଷ୍ଟ। ଦିଆଯାଇଥିବା head ଅଣଦେଖା କରାଯାଉଛି।
-
-vector-dimension-mismatch = ଭେକ୍ଟରରେ numDimensions ମେଳ ଖାଉ ନାହିଁ।
 
 ## Attracting and constraining
 

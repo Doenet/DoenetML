@@ -194,6 +194,8 @@ describe("AutoCompleter", () => {
               "code": "doenet-w0112",
               "data": {
                 "args": {
+                  "hasSuggestion": "false",
+                  "suggestion": "",
                   "tag": "e",
                 },
               },
@@ -214,74 +216,132 @@ describe("AutoCompleter", () => {
         `);
     });
 
-    it("Can detect schema violations for elements with differently capitalized names", async () => {
-        let source: string;
-        let autoCompleter: AutoCompleter;
+    it("Reports a tag in another case as no element, suggesting the right spelling", async () => {
+        // Tag names are matched exactly (NAME-0, D51), as the core matches
+        // them (`<A>` is `doenet-e0002` there, suggesting `<a>`). So each tag
+        // below is no element, and its attributes and children are not
+        // checked against the element it differs from only in case.
+        const messagesOf = async (source: string) =>
+            (
+                await new AutoCompleter(
+                    source,
+                    schema.elements,
+                ).getSchemaViolations()
+            ).map((d) => [d.code, d.message]);
 
-        source = `<A>
+        expect(
+            await messagesOf(`<A>
             <B  foo="true">
             </B>
             <C>hi</C>
-        </A>`;
-        autoCompleter = new AutoCompleter(source, schema.elements);
-        expect(await autoCompleter.getSchemaViolations()).toHaveLength(0);
+        </A>`),
+        ).toEqual([
+            [
+                "doenet-w0112",
+                "Element `<A>` is not a recognized Doenet element. Did you mean `<a>`?",
+            ],
+            [
+                "doenet-w0112",
+                "Element `<B>` is not a recognized Doenet element. Did you mean `<b>`?",
+            ],
+            [
+                "doenet-w0112",
+                "Element `<C>` is not a recognized Doenet element. Did you mean `<c>`?",
+            ],
+        ]);
 
-        source = `<C></C>`;
-        autoCompleter = new AutoCompleter(source, schema.elements);
-        expect(await autoCompleter.getSchemaViolations())
-            .toMatchInlineSnapshot(`
-          [
-            {
-              "code": "doenet-w0113",
-              "data": {
-                "args": {
-                  "tag": "c",
-                },
-              },
-              "message": "Element \`<c>\` is not allowed at the root of the document.",
-              "range": {
-                "end": {
-                  "character": 7,
-                  "line": 0,
-                },
-                "start": {
-                  "character": 0,
-                  "line": 0,
-                },
-              },
-              "severity": 2,
-            },
-          ]
-        `);
+        // No "not allowed at the root" for `<C>`, and no check of `<c>`
+        // inside `<B>`: neither is the element it would be in its own case.
+        expect(await messagesOf(`<C></C>`)).toEqual([
+            [
+                "doenet-w0112",
+                "Element `<C>` is not a recognized Doenet element. Did you mean `<c>`?",
+            ],
+        ]);
+        expect(await messagesOf(`<B><c></c></B>`)).toEqual([
+            [
+                "doenet-w0112",
+                "Element `<B>` is not a recognized Doenet element. Did you mean `<b>`?",
+            ],
+        ]);
 
-        source = `<B><C></C></B>`;
-        autoCompleter = new AutoCompleter(source, schema.elements);
-        expect(await autoCompleter.getSchemaViolations())
-            .toMatchInlineSnapshot(`
-          [
-            {
-              "code": "doenet-w0114",
-              "data": {
-                "args": {
-                  "parent": "b",
-                  "tag": "c",
-                },
-              },
-              "message": "Element \`<c>\` is not allowed inside of \`<b>\`.",
-              "range": {
-                "end": {
-                  "character": 10,
-                  "line": 0,
-                },
-                "start": {
-                  "character": 3,
-                  "line": 0,
-                },
-              },
-              "severity": 2,
+        const [diagnostic] = await new AutoCompleter(
+            `<C></C>`,
+            schema.elements,
+        ).getSchemaViolations();
+        expect(diagnostic.data).toEqual({
+            args: { tag: "C", suggestion: "c", hasSuggestion: "true" },
+        });
+    });
+
+    it("Suggests no spelling when a tag matches several in another case", async () => {
+        const ac = new AutoCompleter(`<ab />`, [
+            { ...schema.elements[0], name: "aB" },
+            { ...schema.elements[0], name: "Ab" },
+        ]);
+        expect((await ac.getSchemaViolations()).map((d) => d.message)).toEqual([
+            "Element `<ab>` is not a recognized Doenet element.",
+        ]);
+    });
+
+    it("Applies an attribute in another case, for now, with the parser's warning", async () => {
+        // Attribute names are matched exactly, but for one release one
+        // written in another case is still applied, under the element's
+        // spelling, with `doenet-w0197` (`dast-normalize/attribute-name-case.ts`
+        // in the parser, which the LSP's unnormalized DAST has not run). So
+        // the LSP reports that warning, not an unknown attribute, and checks
+        // the value under the element's spelling.
+        const violations = async (source: string) =>
+            new AutoCompleter(source, schema.elements).getSchemaViolations();
+
+        const [caseWarning, ...rest] = await violations(`<a X="1" />`);
+        expect(rest).toEqual([]);
+        expect(caseWarning).toMatchObject({
+            code: "doenet-w0197",
+            message:
+                "Attribute names are case-sensitive: write `x`, not `X`, on a `<a>`. It is applied for now, but will be an error in a later release.",
+            data: {
+                args: { attribute: "X", suggestion: "x", componentType: "a" },
             },
-          ]
-        `);
+            severity: 2,
+            range: {
+                start: { line: 0, character: 3 },
+                end: { line: 0, character: 8 },
+            },
+        });
+
+        // Checked under the element's spelling: an allowed value passes, and
+        // one that isn't is reported with the attribute as the element
+        // spells it.
+        expect((await violations(`<a XYX="B" />`)).map((d) => d.code)).toEqual([
+            "doenet-w0197",
+        ]);
+        expect(
+            (await violations(`<a XYX="c" />`)).map((d) => [d.code, d.message]),
+        ).toEqual([
+            ["doenet-w0197", expect.stringContaining("write `xyx`, not `XYX`")],
+            [
+                "doenet-w0116",
+                'Attribute `xyx` of element `<a>` must be one of: "a", "B"',
+            ],
+        ]);
+
+        // Left as written, an unknown attribute, when the element's own
+        // spelling is written too, as the parser leaves it.
+        expect(
+            (await violations(`<a x="1" X="2" />`)).map((d) => [
+                d.code,
+                d.message,
+            ]),
+        ).toEqual([
+            [
+                "doenet-w0115",
+                "Element `<a>` doesn't have an attribute called `X`.",
+            ],
+        ]);
+
+        // An attribute exact as written is no matter of case.
+        expect(await violations(`<a x="1" />`)).toEqual([]);
     });
 
     it("Can detect schema violations for attributes", async () => {
@@ -506,6 +566,13 @@ describe("AutoCompleter", () => {
             "[]",
         );
 
+        // Separated by commas, as any list can be (Doenet/DoenetML#2492).
+        source = `<a aligns="top, middle, bottom" />`;
+        autoCompleter = new AutoCompleter(source, schema.elements);
+        expect(await autoCompleter.getSchemaViolations()).toMatchInlineSnapshot(
+            "[]",
+        );
+
         // A single allowed item is fine too.
         source = `<a aligns="middle" />`;
         autoCompleter = new AutoCompleter(source, schema.elements);
@@ -610,6 +677,161 @@ describe("AutoCompleter", () => {
 
         const diagnostics = await autoCompleter.getSchemaViolations();
         expect(diagnostics).toMatchInlineSnapshot("[]");
+    });
+
+    it("reports a value naming a tag in another case as the core's w0197, and names a type as the core reads it (#2731 item 24)", async () => {
+        const violations = async (source: string) =>
+            (
+                await new AutoCompleter(
+                    source,
+                    doenetSchema.elements,
+                ).getSchemaViolations()
+            ).map((d) => [d.code, d.message]);
+        const caseWarning = (
+            attribute: string,
+            value: string,
+            suggestion: string,
+            tag: string,
+        ) => [
+            "doenet-w0197",
+            `Names are case-sensitive: write \`${attribute}="${suggestion}"\`, not \`${attribute}="${value}"\`, on a \`<${tag}>\`. It is applied for now, but will be an error in a later release.`,
+        ];
+        // as the core's `correctValueNameCase`, for any attribute naming a
+        // tag (`valueNamesComponentType`)
+        expect(await violations(`<list type="Math">1 2</list>`)).toEqual([
+            caseWarning("type", "Math", "math", "list"),
+        ]);
+        expect(
+            await violations(
+                `<point name="P"/><collect componentType="Point" from="$P"/>`,
+            ),
+        ).toEqual([caseWarning("componentType", "Point", "point", "collect")]);
+        // a content tag in another case: the warning, then the error for
+        // the tag it is read as
+        const p = await violations(`<list type="P"><p/></list>`);
+        expect(p.map(([code]) => code)).toEqual([
+            "doenet-w0197",
+            "doenet-e0099",
+        ]);
+        expect(p[1][1]).toContain('`type="p"` names no type of list');
+        // the type as the core names it, entities decoded
+        const [[code, message]] = await violations(
+            `<list type="&amp;">1</list>`,
+        );
+        expect(code).toEqual("doenet-e0099");
+        expect(message).toContain('`type="&"` names no type of list');
+    });
+
+    it("reports a `<list>` type naming no type of list as the core's error, not a warning", async () => {
+        const violations = async (source: string) =>
+            (
+                await new AutoCompleter(
+                    source,
+                    doenetSchema.elements,
+                ).getSchemaViolations()
+            ).map((d) => [d.code, d.severity, d.message, d.range]);
+        const allowed = '"math", "number", "text", "boolean", "content"';
+        // as the core's `doenet-e0099`, at the attribute, with its args
+        expect(await violations(`<list type="banana">1 2</list>`)).toEqual([
+            [
+                "doenet-e0099",
+                1,
+                `\`type="banana"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}, or the tag of an object, such as \`point\` or \`atom\`. It is ignored, and the list's type is decided from what it holds.`,
+                {
+                    start: { line: 0, character: 6 },
+                    end: { line: 0, character: 19 },
+                },
+            ],
+        ]);
+        const [diagnostic] = await new AutoCompleter(
+            `<list type="banana">1 2</list>`,
+            doenetSchema.elements,
+        ).getSchemaViolations();
+        expect(diagnostic.data).toEqual({
+            args: { type: "banana", allowed, suggestion: "none" },
+        });
+        // `integer` suggests `number`, a content tag `content` (D83)
+        expect(await violations(`<list type="integer">1</list>`)).toEqual([
+            [
+                "doenet-e0099",
+                1,
+                `\`type="integer"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}, or the tag of an object, such as \`point\` or \`atom\`. Write \`type="number"\`: integers, numbers and maths are one type. It is ignored, and the list's type is decided from what it holds.`,
+                {
+                    start: { line: 0, character: 6 },
+                    end: { line: 0, character: 20 },
+                },
+            ],
+        ]);
+        for (const tag of ["p", "section", "P"]) {
+            const found = await violations(`<list type="${tag}"><p/></list>`);
+            // `P` is first the core's `doenet-w0197`, then read as `p`
+            const [code, , message] = found[found.length - 1];
+            expect(found.map(([code]) => code)).toEqual(
+                tag === "P"
+                    ? ["doenet-w0197", "doenet-e0099"]
+                    : ["doenet-e0099"],
+            );
+            expect(code).toEqual("doenet-e0099");
+            expect(message).toContain(
+                'Write `type="content"`: all content is one type.',
+            );
+        }
+        // a tag that is neither a value type, an object nor content, with no
+        // suggestion
+        for (const tag of ["group", "mathInput", "repeat", "sum", "textList"]) {
+            const found = await violations(`<list type="${tag}">1</list>`);
+            expect(
+                found.map(([code]) => code),
+                tag,
+            ).toEqual(["doenet-e0099"]);
+            expect(found[0][2], tag).not.toContain("Write `type=");
+        }
+        // a name matched exactly: spaces around it, or an empty value, name
+        // no type, as in the core
+        for (const value of [" math ", "math ", " ", ""]) {
+            expect(
+                (await violations(`<list type="${value}">1</list>`)).map(
+                    ([code]) => code,
+                ),
+            ).toEqual(["doenet-e0099"]);
+        }
+        // each type a list may be, with none
+        for (const type of [
+            "math",
+            "number",
+            "text",
+            "boolean",
+            "content",
+            "point",
+            "vector",
+            "interval",
+            "polygon",
+            "triangle",
+            "atom",
+            "line",
+        ]) {
+            expect(await violations(`<list type="${type}">1</list>`)).toEqual(
+                [],
+            );
+        }
+        // a value in another case is the core's `doenet-w0197`, not this
+        // error (#2731 item 24); a reference (`doenet-e0090`) and no value
+        // (`doenet-e0072`) are the core's other diagnostics, not reported
+        // here
+        for (const type of ["Math", "MATH", "Atom"]) {
+            expect(
+                (await violations(`<list type="${type}">1</list>`)).map(
+                    ([code]) => code,
+                ),
+                type,
+            ).toEqual(["doenet-w0197"]);
+        }
+        expect(await violations(`<list type="$t">1</list>`)).toEqual([]);
+        expect(await violations(`<list type>1</list>`)).toEqual([]);
+        // another tag's enumerated attribute is still `doenet-w0116`
+        expect(
+            (await violations(`<p hide="maybe">hi</p>`)).map(([code]) => code),
+        ).toEqual(["doenet-w0116"]);
     });
 
     describe("childContextHelp alias-aware validation (#1174, #1092)", () => {

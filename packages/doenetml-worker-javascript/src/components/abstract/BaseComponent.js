@@ -1,7 +1,15 @@
 import createStateProxyHandler from "../../StateProxyHandler";
+import {
+    BLANK_RENDERER_TYPE,
+    missingWhenContentMissingDefinitions,
+    missingWhileEntryEmptyDefinition,
+    missingWhileSourceMissingDefinition,
+    missingWhileAdaptedMissingDefinition,
+    contentMissingDefinition,
+} from "../../utils/missing";
 import { SHARED_STATE_VARIABLE_DEFINITIONS } from "../../core/StateVariableDefinitionFactory";
 import { flattenDeep, mapDeep } from "@doenet/utils";
-import { deepClone, enumerateCombinations } from "@doenet/utils";
+import { deepClone, combinationAtIndex } from "@doenet/utils";
 import { gatherVariantComponents } from "../../utils/variants";
 import { variableRefSnapshot } from "../../utils/variableRefAttribute";
 import { copyOfLiteralAttribute } from "../../utils/literalAttribute";
@@ -16,6 +24,10 @@ import {
     returnDefaultArrayVarNameFromPropIndex,
     returnDefaultGetArrayKeysFromVarName,
 } from "../../utils/stateVariables";
+import {
+    attributesAsProperties,
+    stateVariablesAsProperties,
+} from "../../utils/numItems";
 
 export const SERIALIZE_ENCOUNTERED_COMPONENT_PREFIX = "Encountered ";
 
@@ -111,6 +123,28 @@ export default class BaseComponent {
         if (serializedComponent.state) {
             this.essentialState = deepClone(serializedComponent.state);
         }
+        if (serializedComponent.authoredPrimitiveChildren) {
+            // the text as authored of what it was made from (`serialize`)
+            this.authoredPrimitiveChildren = deepClone(
+                serializedComponent.authoredPrimitiveChildren,
+            );
+        }
+        // What it was made with, before a reader's change or a value drawn
+        // at random was kept, which a `copy` of it starts from
+        // (`withoutReaderState` in `serialize`, D33). One made with state
+        // carried from another component (a `copyWithState`, an `extend`, a
+        // snapshot applied on a reload) is given the initial state of what
+        // it was made from (`serialize`), so a `copy` of it starts as that
+        // was written, not with the state carried.
+        const initialEssentialState =
+            serializedComponent.initialEssentialState ??
+            serializedComponent.state;
+        if (
+            initialEssentialState &&
+            Object.keys(initialEssentialState).length > 0
+        ) {
+            this.initialEssentialState = deepClone(initialEssentialState);
+        }
 
         this.doenetAttributes = {};
         if (serializedComponent.doenetAttributes !== undefined) {
@@ -118,6 +152,44 @@ export default class BaseComponent {
                 this.doenetAttributes,
                 serializedComponent.doenetAttributes,
             );
+        }
+
+        if (this.constructor.neverBlank) {
+            // A boolean is never blank (D88, `neverBlank`): one made for a
+            // reference that names nothing, or whose source is missing, has
+            // no `valueMissing`, and holds the value `<boolean/>` holds.
+        } else if (this.doenetAttributes.missing) {
+            this.state.valueMissing = missingDefinition();
+            // made for a reference that names nothing
+            // (`contentNamesNothingDefinition`)
+            this.state.namesNothing = {
+                returnDependencies: () => ({}),
+                definition: () => ({ setValue: { namesNothing: true } }),
+            };
+        } else if (this.doenetAttributes.missingWhileEntryEmpty) {
+            this.state.valueMissing = missingWhileEntryEmptyDefinition();
+        } else if (
+            this.doenetAttributes.missingWhileSourceMissing ||
+            this.doenetAttributes.missingWhileListEntryMissing
+        ) {
+            // A linked copy of one missing while what it shadows is missing
+            // shadows it instead, as a whole.
+            this.state.valueMissing = missingWhileSourceMissingDefinition();
+        } else if (this.doenetAttributes.missingWhileAdaptedMissing) {
+            this.state.valueMissing = missingWhileAdaptedMissingDefinition();
+            // it names nothing while what it adapts does: the `coords` of
+            // `<point>$pl[2]</point>` of a blank entry (#2544)
+            this.state.namesNothing =
+                missingWhileAdaptedMissingDefinition("namesNothing");
+        } else if (
+            this.doenetAttributes.missingWhenContentMissing &&
+            !this.constructor.missingWhenContentMissing
+        ) {
+            const definitions = missingWhenContentMissingDefinitions();
+            if (!this.state.contentMissing) {
+                this.state.contentMissing = contentMissingDefinition();
+            }
+            this.state.valueMissing = definitions.valueMissing;
         }
 
         if (serializedComponent.variants !== undefined) {
@@ -189,7 +261,9 @@ export default class BaseComponent {
      * computes from another entry property (`from`) with `compute`, as a
      * component of the entries' type computes them from its value
      * (`$l[2].numDimensions`), held in a component of `componentType`
-     * (`utils/listEntryReference.ts`).
+     * (`utils/listEntryReference.ts`). One marked `isFrom` is the property it
+     * derives from under another name (`$vl[2].displacement` is the entry's
+     * value), so a write to it is a write to that property.
      */
     static listEntryDerivedProperties = {};
 
@@ -212,20 +286,29 @@ export default class BaseComponent {
     static listOwnProperties = [];
 
     /**
+     * Whether the attributes of this component are properties an author
+     * reads (`$P.draggable`). A collection's are not (D41 decision 2,
+     * COLL-2): a property after a collection applies to each item, so an
+     * attribute of the collection must not shadow the items' properties
+     * (`$c.maxNumber` of a `<collect>`). The settings every component has
+     * stay properties, with those in `attributePropertiesKept`
+     * (`utils/numItems.ts`, `attributeNamesNotProperties`).
+     */
+    static attributesAreProperties = true;
+
+    /**
+     * For a collection, the properties named as its attributes that stay
+     * properties, as they are documented for authors and computed beyond
+     * what is written (a `<tally>`'s `categories`).
+     */
+    static attributePropertiesKept = [];
+
+    /**
      * Whether a linked copy of this component (a shadow, `serialize`
      * without `copyAll`) is made without its children, since everything it
      * shows is shadowed from the component it copies.
      */
     static serializeChildrenOnlyIfUnlinked = false;
-
-    /**
-     * For a list component, whether an unlinked copy of it (`copy=`) is made
-     * holding the list's values as they are, in the state variable that
-     * takes the values of a shadowed array (`primaryStateVariableForDefinition`),
-     * without its children, as the copies of a composite's replacements
-     * were.
-     */
-    static serializeUnlinkedAsValues = false;
 
     /**
      * The class a component serialized as `serializedComponent` is created
@@ -255,8 +338,141 @@ export default class BaseComponent {
         }
     }
 
+    /**
+     * The renderer this component is drawn by: its class's, or, for a
+     * missing component (`isMissing`), the blank renderer, which shows `＿`
+     * inline, is not drawn in a graph, and draws none of its children (D37,
+     * VAL-5).
+     */
     get rendererType() {
+        if (
+            (this.isMissing || this.drawnMissing) &&
+            this.constructor.rendererType !== undefined &&
+            !this.constructor.neverBlank
+        ) {
+            return BLANK_RENDERER_TYPE;
+        }
         return this.constructor.rendererType;
+    }
+
+    /**
+     * Whether this component can be missing for a while and then not, so
+     * whether it is drawn as a blank is decided each time its parent's
+     * children are drawn (`RendererInstructionBuilder.updateDrawnMissing`,
+     * which sets `drawnMissing`): a component of a type that is missing while
+     * its content is only missing children (`missingWhenContentMissing`), or
+     * made so by an `extend` of another type around what it extends
+     * (`doenetAttributes.missingWhenContentMissing`), one made for an array
+     * entry that is missing while the entry holds no value
+     * (`doenetAttributes.missingWhileEntryEmpty`), and one that shadows a
+     * property of a component that can be missing
+     * (`doenetAttributes.missingWhileSourceMissing`), or an entry of a list
+     * that can be a blank entry
+     * (`doenetAttributes.missingWhileListEntryMissing`), or adapts one
+     * (`doenetAttributes.missingWhileAdaptedMissing`). A missing component
+     * (`isMissing`) is missing for as long as it exists.
+     */
+    get canBecomeMissing() {
+        return (
+            !this.isMissing &&
+            !this.constructor.neverBlank &&
+            (this.constructor.missingWhenContentMissing ||
+                this.constructor.missingWhenComputedFromMissing ||
+                this.constructor.missingWhenEntriesMissing.length > 0 ||
+                this.constructor.missingWhenPointsMissing.length > 0 ||
+                this.constructor.missingWhenContentNamesNothing ||
+                Boolean(
+                    this.doenetAttributes.missingWhenContentMissing ||
+                    this.doenetAttributes.missingWhileEntryEmpty ||
+                    this.doenetAttributes.missingWhileSourceMissing ||
+                    this.doenetAttributes.missingWhileListEntryMissing ||
+                    this.doenetAttributes.missingWhileAdaptedMissing,
+                ))
+        );
+    }
+
+    /**
+     * Whether a component of this type is missing while its content is only
+     * missing children (D40, VAL-5, #2461; `missingWhenContentMissingDefinitions`):
+     * `<number>$nothing</number>` is a missing number, `＿`, not `NaN`. Set
+     * on the types whose value is made from their children (`<number>`,
+     * `<function>` and the shapes), not on a `<math>` or a
+     * `<text>`, in which a blank takes part (`<math>$nothing + 1</math>` is
+     * `＿ + 1`), nor on a container (`<p>`), which shows the blank inline.
+     */
+    static missingWhenContentMissing = false;
+
+    /**
+     * Whether a component of this type is never blank (D88): set on
+     * `<boolean>`, so on every tag whose value is a boolean, which is true or
+     * false whatever it is computed from. It has no `valueMissing`, so it is
+     * never drawn as a blank and equals what its value equals, also when it
+     * is made for a reference that names nothing (`isMissing`).
+     */
+    static neverBlank = false;
+
+    /**
+     * Whether a component of this type takes `valueOnBlank` (D88 item 7):
+     * the value it has instead of a blank, given by the attribute, so that
+     * it is not missing while one is given
+     * (`missingWhenContentMissingDefinitions`). Set on `<number>`,
+     * `<integer>`, `<math>` and `<text>`.
+     */
+    static takesValueOnBlank = false;
+
+    /**
+     * Whether a component of this type is missing while its value is
+     * computed from a missing input (D40, VAL-5, #2460;
+     * `missingWhenContentMissingDefinitions`): a number can't hold a blank,
+     * so `<number>$nothing + 1</number>` is missing, not `NaN`. (A boolean
+     * is never blank instead, `neverBlank`, D88.) A type that sets it
+     * defines `computedFromMissing`.
+     */
+    static missingWhenComputedFromMissing = false;
+
+    /**
+     * The attributes giving a shape its points (`vertices`, `through`,
+     * `endpoints`, each a `pointList`) whose missing entry makes it missing
+     * (D40, VAL-5): `<polygon vertices="(1,0) (0,0) $pl[3]"/>` while `pl` has
+     * two points is a missing polygon, not drawn, rather than one with a
+     * vertex at the origin, and is made from its points again when the
+     * entry is there (`missingWhenContentMissingDefinitions`).
+     */
+    static missingWhenEntriesMissing = [];
+
+    /**
+     * The attributes giving a shape one point (`center`, `vertex`, a ray's
+     * `endpoint` and `through`) whose missing point makes it missing (D40,
+     * VAL-5): `<circle center="$pl[3]"/>` while `pl` has two points is a
+     * missing circle, as `missingWhenEntriesMissing` is for a list of points.
+     */
+    static missingWhenPointsMissing = [];
+
+    /**
+     * Whether a component of this type is missing while what it holds is
+     * only references that name nothing now, or a blank entry of a list
+     * (`contentNamesNothing`; D40, VAL-5, #2544): `<point>$pl[$i]</point>`
+     * while `i` is past the end of `pl` is a missing point, not `(＿, 0)`.
+     * Set on `<point>` and `<vector>`, which can't use
+     * `missingWhenContentMissing`: that reads whether a reference's source is
+     * missing, which for a point and a vector defined from each other reads
+     * each other's missingness, a real cycle.
+     */
+    static missingWhenContentNamesNothing = false;
+
+    /**
+     * Whether this component is missing (D37): a tag whose source is
+     * missing (`<math extend="$nothing"/>`, `<p extend="$r[$i]">` while the
+     * index names nothing, `<point extend="$m"/>` while `m` is not a tuple),
+     * which a copy makes with `doenetAttributes.missing` (`Copy.js`,
+     * `convertNormalizedDast.ts`). It is a component of its type, holding the
+     * value `<T/>` holds, but it is not `<T/>`: its `valueMissing` is `true`,
+     * so it never equals anything, a reference to it reads as missing, and it
+     * is drawn as a blank. It is decided when it is made and does not change:
+     * a copy makes it again from its source when the source is there again.
+     */
+    get isMissing() {
+        return Boolean(this.doenetAttributes.missing);
     }
 
     /**
@@ -266,7 +482,8 @@ export default class BaseComponent {
     get allPotentialRendererTypes() {
         // `_error` is seeded here rather than contributed by a component: the
         // viewer needs the error renderer available for any document at all.
-        const rendererTypes = new Set(["_error"]);
+        // So is the blank renderer, which draws whatever is missing (D37).
+        const rendererTypes = new Set(["_error", BLANK_RENDERER_TYPE]);
         this.addPotentialRendererTypes(rendererTypes, new Set());
         return [...rendererTypes];
     }
@@ -311,6 +528,15 @@ export default class BaseComponent {
     addOwnPotentialRendererTypes(rendererTypes, visited) {
         if (this.rendererType) {
             rendererTypes.add(this.rendererType);
+        }
+        // A missing component is drawn as its type once its source is there
+        // again, and one missing for a while (`canBecomeMissing`, drawn as a
+        // blank now through `drawnMissing`) once it is not.
+        if (
+            (this.isMissing || this.canBecomeMissing) &&
+            this.constructor.rendererType
+        ) {
+            rendererTypes.add(this.constructor.rendererType);
         }
 
         // include any potential renderer type that could be
@@ -581,16 +807,6 @@ export default class BaseComponent {
                 description:
                     "Whether this component's location is fixed (preventing it from being moved while still allowing other modifications).",
             },
-            modifyIndirectly: {
-                createComponentOfType: "boolean",
-                createStateVariable: "modifyIndirectly",
-                defaultValue: true,
-                public: true,
-                propagateToProps: true,
-                excludeFromSchema: true,
-                description:
-                    "Whether this component can be modified indirectly through a property reference.",
-            },
             styleNumber: {
                 createComponentOfType: "integer",
                 createStateVariable: "styleNumber",
@@ -627,8 +843,8 @@ export default class BaseComponent {
                     "A persistent identifier for this component, stable across edits (currently unused but present for compatibility).",
             },
 
-            // Adding `extend` and `copy` attributes so they are in the schema for all components.
-            // These attributes are unused, as the `extend` and `copy` attributes are removed
+            // Adding `extend`, `copy` and `copyWithState` attributes so they are in the schema for all components.
+            // These attributes are unused, as the `extend`, `copy` and `copyWithState` attributes are removed
             // from the dast when references are expanded.
             extend: {
                 createReferences: true,
@@ -638,7 +854,12 @@ export default class BaseComponent {
             copy: {
                 createReferences: true,
                 description:
-                    "Create an independent copy of another component by reference. Enter a references a `$name`.",
+                    "Create an independent copy of another component by reference, as if its DoenetML were written here: it starts fresh, without the reader's changes, and makes its own random choices. Enter a reference as `$name`.",
+            },
+            copyWithState: {
+                createReferences: true,
+                description:
+                    "Create an independent copy of another component by reference that starts with that component's current state, including the reader's changes and its random choices. Enter a reference as `$name`.",
             },
         };
     }
@@ -780,6 +1001,10 @@ export default class BaseComponent {
                     dependencyType: "parentStateVariable",
                     variableName: "childrenToHide",
                 },
+                sourceCompositeReplacementsToHide: {
+                    dependencyType: "sourceCompositeStateVariable",
+                    variableName: "replacementsToHide",
+                },
             }),
             definition: ({ dependencyValues, componentIdx }) => {
                 return {
@@ -787,6 +1012,9 @@ export default class BaseComponent {
                         hidden: Boolean(
                             dependencyValues.parentHidden ||
                             dependencyValues.sourceCompositeHidden ||
+                            dependencyValues.sourceCompositeReplacementsToHide?.includes(
+                                componentIdx,
+                            ) ||
                             dependencyValues.adapterSourceHidden ||
                             dependencyValues.hide ||
                             (Array.isArray(
@@ -843,12 +1071,19 @@ export default class BaseComponent {
                     dependencyType: "adapterSourceStateVariable",
                     variableName: "hiddenIgnoreParent",
                 },
+                sourceCompositeReplacementsToHide: {
+                    dependencyType: "sourceCompositeStateVariable",
+                    variableName: "replacementsToHide",
+                },
             }),
-            definition: ({ dependencyValues }) => {
+            definition: ({ dependencyValues, componentIdx }) => {
                 return {
                     setValue: {
                         hiddenIgnoreParent: Boolean(
                             dependencyValues.sourceCompositeHidden ||
+                            dependencyValues.sourceCompositeReplacementsToHide?.includes(
+                                componentIdx,
+                            ) ||
                             dependencyValues.adapterSourceHidden ||
                             dependencyValues.hide,
                         ),
@@ -1069,6 +1304,26 @@ export default class BaseComponent {
             },
         };
 
+        if (
+            this.missingWhenContentMissing ||
+            this.missingWhenComputedFromMissing ||
+            this.missingWhenEntriesMissing.length > 0 ||
+            this.missingWhenPointsMissing.length > 0 ||
+            this.missingWhenContentNamesNothing
+        ) {
+            Object.assign(
+                stateVariableDefinitions,
+                missingWhenContentMissingDefinitions({
+                    contentMissing: this.missingWhenContentMissing,
+                    entriesAttributes: this.missingWhenEntriesMissing,
+                    pointAttributes: this.missingWhenPointsMissing,
+                    computedMissing: this.missingWhenComputedFromMissing,
+                    contentNamesNothing: this.missingWhenContentNamesNothing,
+                    valueOnBlank: this.takesValueOnBlank,
+                }),
+            );
+        }
+
         return stateVariableDefinitions;
     }
 
@@ -1172,6 +1427,9 @@ export default class BaseComponent {
             }
         }
 
+        // A collection's attributes are not properties (D41 decision 2).
+        stateVariablesAsProperties(this, stateVariableDefinitions);
+
         return stateVariableDefinitions;
     }
 
@@ -1179,7 +1437,10 @@ export default class BaseComponent {
         onlyPublic = false,
         onlyForRenderer = false,
     } = {}) {
-        let attributeObject = this.createAttributesObject();
+        let attributeObject = attributesAsProperties(
+            this,
+            this.createAttributesObject(),
+        );
 
         let stateVariableDescriptions = {};
         let arrayEntryPrefixes = {};
@@ -1301,6 +1562,15 @@ export default class BaseComponent {
                 if (theStateDef.description !== undefined) {
                     stateVariableDescriptions[varName].description =
                         theStateDef.description;
+                }
+                // The variable naming the component a reference to this one
+                // copies in place of making one from its value
+                // (`componentToCopyVariable`, `Copy.js`).
+                if (
+                    theStateDef.shadowingInstructions?.componentToCopyVariable
+                ) {
+                    stateVariableDescriptions[varName].componentToCopyVariable =
+                        theStateDef.shadowingInstructions.componentToCopyVariable;
                 }
                 // The name its essential value is kept under, where it is not
                 // its own (`primaryEssentialStateVariableOf`).
@@ -1450,6 +1720,31 @@ export default class BaseComponent {
         return descendants;
     }
 
+    /**
+     * Whether a name is given to one of this component's defining children
+     * or anything beneath them, also to a child written with `extend` or
+     * `copy` (`<math name="h" extend="$m"/>`), whose `_copy` passes its name
+     * on (`_createComponentName`). The `_copy` that fills a list written with
+     * `extend` or `copy` (`forList`) counts as holding one, as the copy of
+     * the list it makes may hold the names of that list's children
+     * (`$E.e.h` for a `<mathList name="e" extend="$l"/>` in `E`'s source).
+     * Whether it does is not read from what it made, as it may not have
+     * expanded yet, and the answer must not depend on when it is asked: a
+     * shadow must be made with the same children as the copy holding it
+     * (`namesReachedThroughCopy`, `utils/copy.js`).
+     */
+    childrenHoldAName() {
+        const holdsAName = (component) =>
+            typeof component === "object" &&
+            component !== null &&
+            (component.attributes?.name !== undefined ||
+                component.attributes?._createComponentName !== undefined ||
+                (component.componentType === "_copy" &&
+                    component.doenetAttributes?.forList !== undefined) ||
+                component.definingChildren?.some(holdsAName));
+        return this.definingChildren.some(holdsAName);
+    }
+
     async serialize(parameters = {}) {
         if (parameters.errorIfEncounterComponent?.includes(this.componentIdx)) {
             throw Error(
@@ -1459,17 +1754,18 @@ export default class BaseComponent {
 
         // A component whose linked copy reads everything it shows from the
         // component it copies (`serializeChildrenOnlyIfUnlinked`) is copied
-        // without its children unless the copy is unlinked (`copyAll`).
-        // Only the list that is copied; a list inside a copied component
-        // (the coordinates of a `<point>`) is copied with its children.
-        const unlinkedAsValues =
-            this.constructor.serializeUnlinkedAsValues &&
-            Boolean(parameters.copyAll) &&
-            !parameters.serializingDescendant;
+        // without its children unless the copy is unlinked (`copyAll`), or
+        // the copy is made in an `extend`, whose descendants are reached
+        // through its name (`namesReachedThroughCopy`, `utils/copy.js`), and
+        // a child holds a name: the copy's children are then where that
+        // name is reached (`$e.h` of `<mathList name="e" extend="$l"/>`), as
+        // for `<p extend>`. A reference (`$l`) has no name to reach them
+        // through, so it is still made without them.
         let includeDefiningChildren =
-            (!this.constructor.serializeChildrenOnlyIfUnlinked ||
-                Boolean(parameters.copyAll)) &&
-            !unlinkedAsValues;
+            !this.constructor.serializeChildrenOnlyIfUnlinked ||
+            Boolean(parameters.copyAll) ||
+            (Boolean(parameters.namesReachedThroughCopy) &&
+                this.childrenHoldAName());
         // let stateVariablesToInclude = [];
 
         const serializedComponent = {
@@ -1523,9 +1819,17 @@ export default class BaseComponent {
                     }
                 }
             } else {
-                for (let child of this.definingChildren) {
+                for (const [ind, child] of this.definingChildren.entries()) {
                     if (typeof child !== "object") {
-                        serializedChildren.push(child);
+                        // A `copy` takes the text as authored, not as a
+                        // reader rewrote it (dragging `<point>(1,2)</point>`)
+                        serializedChildren.push(
+                            parameters.withoutReaderState &&
+                                this.authoredPrimitiveChildren &&
+                                ind in this.authoredPrimitiveChildren
+                                ? this.authoredPrimitiveChildren[ind]
+                                : child,
+                        );
                     } else {
                         serializedChildren.push(
                             await child.serialize(parametersForChildren),
@@ -1533,17 +1837,30 @@ export default class BaseComponent {
                     }
                 }
 
+                // The text as authored, for a component made from this
+                // serialization with the text as the reader rewrote it, so a
+                // `copy` of that one takes the text as authored (D33)
+                if (
+                    !parameters.withoutReaderState &&
+                    this.authoredPrimitiveChildren
+                ) {
+                    serializedComponent.authoredPrimitiveChildren = deepClone(
+                        this.authoredPrimitiveChildren,
+                    );
+                }
+
                 if (this.serializedChildren !== undefined) {
-                    // if this component has `copyInChildren` set,
+                    // if this component has `_copyInChildren` set,
                     // then its serialized children will have actual components made from them,
                     // so they should be shadowed.
                     let shadowComponents =
-                        this.attributes.copyInChildren?.primitive?.value;
+                        this.attributes._copyInChildren?.primitive?.value;
                     for (let child of this.serializedChildren) {
                         serializedChildren.push(
                             this.copySerializedComponent(
                                 child,
                                 shadowComponents,
+                                parameters.copyVariants,
                             ),
                         );
                     }
@@ -1568,13 +1885,11 @@ export default class BaseComponent {
                     !componentSourceAttributesToIgnore.includes(attrName)
                     //  || this.constructor.copyComponentAttributes?.includes(attrName)
                 ) {
-                    serializedComponent.attributes[attrName] = {
-                        type: "component",
-                        component: await attribute.component.serialize(
+                    serializedComponent.attributes[attrName] =
+                        await serializeAttributeComponent(
+                            attribute,
                             parametersForChildren,
-                        ),
-                        sourceDoc: attribute.component.sourceDoc,
-                    };
+                        );
                 }
             } else if (attribute.type === "literal") {
                 // Like the attribute component it stands for: a linked copy
@@ -1586,7 +1901,11 @@ export default class BaseComponent {
                     !componentSourceAttributesToIgnore.includes(attrName)
                 ) {
                     serializedComponent.attributes[attrName] =
-                        copyOfLiteralAttribute(attribute, this);
+                        copyOfLiteralAttribute(
+                            attribute,
+                            this,
+                            !parameters.withoutReaderState,
+                        );
                 }
             } else if (attribute.type === "expression") {
                 // Like the attribute component it stands for: a linked copy
@@ -1598,7 +1917,11 @@ export default class BaseComponent {
                     !componentSourceAttributesToIgnore.includes(attrName)
                 ) {
                     serializedComponent.attributes[attrName] =
-                        copyOfExpressionAttribute(attribute, this);
+                        copyOfExpressionAttribute(
+                            attribute,
+                            this,
+                            !parameters.withoutReaderState,
+                        );
                 }
             } else if (attribute.type === "variableRef") {
                 // Like the attribute component it stands for: copied only
@@ -1641,9 +1964,24 @@ export default class BaseComponent {
                     serializedComponent.attributes[attrName] = JSON.parse(
                         JSON.stringify(attribute),
                     );
+                    // What was written on a `_copy` in place of a value a
+                    // `copyWithState` kept (`authoredChildren`, as
+                    // `authoredComponent` of an attribute component, in
+                    // `Copy.js`), which a `copy` writes again (D33)
+                    const serializedAttribute =
+                        serializedComponent.attributes[attrName];
+                    if (
+                        serializedAttribute.type === "unresolved" &&
+                        serializedAttribute.authoredChildren &&
+                        parameters.withoutReaderState
+                    ) {
+                        serializedAttribute.children =
+                            serializedAttribute.authoredChildren;
+                        delete serializedAttribute.authoredChildren;
+                    }
                     // // set to create a new componentIdx
-                    // if (attrName === "createComponentIdx") {
-                    //     serializedComponent.attributes.createComponentIdx.primitive.value =
+                    // if (attrName === "_createComponentIdx") {
+                    //     serializedComponent.attributes._createComponentIdx.primitive.value =
                     //         nComponents++;
                     // }
                 }
@@ -1665,11 +2003,15 @@ export default class BaseComponent {
         // would otherwise decide over where a reference made after it sits,
         // as one made before it is not given it. A component inside the copy
         // keeps it, as one made before it does (`EssentialValueWriter`).
-        if (
-            this.essentialState &&
-            Object.keys(this.essentialState).length > 0
-        ) {
-            serializedComponent.state = deepClone(this.essentialState);
+        // A `copy` (`withoutReaderState`) starts as written content does,
+        // from the essential state its source was made with
+        // (`initialEssentialState`), not what the reader did since or what
+        // was drawn at random (D33).
+        const essentialState = parameters.withoutReaderState
+            ? this.initialEssentialState
+            : this.essentialState;
+        if (essentialState && Object.keys(essentialState).length > 0) {
+            serializedComponent.state = deepClone(essentialState);
             for (const varName in serializedComponent.state) {
                 if (
                     !parameters.serializingDescendant &&
@@ -1684,14 +2026,14 @@ export default class BaseComponent {
             delete serializedComponent.state.literalAttributeWrites;
         }
 
-        if (unlinkedAsValues) {
-            serializedComponent.state[
-                this.constructor.primaryStateVariableForDefinition
-            ] = [
-                ...(await this.stateValues[
-                    this.constructor.listValuesArrayName
-                ]),
-            ];
+        // What this component was made with, which a component made from
+        // this serialization with the state carried keeps as its own
+        // (`initialEssentialState` in the constructor), so a `copy` of that
+        // one starts as this one was written (D33)
+        if (!parameters.withoutReaderState) {
+            serializedComponent.initialEssentialState = deepClone(
+                this.initialEssentialState ?? {},
+            );
         }
 
         // An unlinked copy of a reference (`copyPrimaryEssentialIfShadow`)
@@ -1700,15 +2042,24 @@ export default class BaseComponent {
         // (`attributesDefiningPrimaryValue`, the `xs` of
         // `<point>($a, 0)</point>`): pasted as the referent's DoenetML, it
         // computes the value from that attribute, as the referent does.
+        // A `copy` (`withoutReaderState`) holds it only for a reference to
+        // a property or a list entry, which has no DoenetML of its own
+        // (CPY-5); of a reference to a component, it is that component's
+        // DoenetML written again, which starts as that was written (D33).
         const definedByAttribute =
             this.constructor.attributesDefiningPrimaryValue?.some(
                 (name) => serializedComponent.attributes?.[name],
             );
+        const shadowsValue =
+            this.shadows &&
+            (this.shadows.propVariable !== undefined ||
+                this.doenetAttributes.listEntrySource !== undefined);
         if (
             parameters.copyPrimaryEssential ||
             (parameters.copyPrimaryEssentialIfShadow &&
                 this.shadows &&
-                !definedByAttribute)
+                !definedByAttribute &&
+                (!parameters.withoutReaderState || shadowsValue))
         ) {
             let primaryEssentialStateVariable = "value";
             if (this.constructor.primaryEssentialStateVariable) {
@@ -1753,9 +2104,18 @@ export default class BaseComponent {
             }
         }
 
+        // A component made from a property or a list entry has no DoenetML
+        // of its own: what it holds is the value, which a `copy` takes too
+        // (CPY-5, `snapshotListEntrySource`)
+        const holdsValue = parameters.copyAll && shadowsValue;
+        if (holdsValue) {
+            // which a `copy` holds through a reload (`copySnapshotOf`)
+            serializedComponent.holdsValue = true;
+        }
         if (
             parameters.copyEssentialState ||
-            (parameters.copyEssentialStateIfShadow && this.shadows)
+            (parameters.copyEssentialStateIfShadow && this.shadows) ||
+            holdsValue
         ) {
             for (let varName in this.state) {
                 let stateVar = this.state[varName];
@@ -1775,6 +2135,24 @@ export default class BaseComponent {
                             serializedComponent.state[essentialName] = value;
                         }
                     }
+                }
+            }
+        }
+
+        // The value captured from a property or a list entry (CPY-5) is what
+        // a component made from this with the state carried is defined
+        // with, not a reader's change to it: it keeps it as what it was
+        // made with (`initialEssentialState`), which a `copy` of it starts
+        // from (D33)
+        if (
+            !parameters.withoutReaderState &&
+            shadowsValue &&
+            serializedComponent.state
+        ) {
+            for (const varName in serializedComponent.state) {
+                if (!(varName in (this.essentialState ?? {}))) {
+                    serializedComponent.initialEssentialState[varName] =
+                        deepClone(serializedComponent.state[varName]);
                 }
             }
         }
@@ -1822,12 +2200,39 @@ export default class BaseComponent {
                     nodesInResolvedPath: deepClone(
                         this.refResolution.nodesInResolvedPath,
                     ),
+                    ...(this.refResolution.standIn
+                        ? { standIn: { ...this.refResolution.standIn } }
+                        : {}),
+                    ...(this.refResolution.responseSlot
+                        ? {
+                              responseSlot: {
+                                  ...this.refResolution.responseSlot,
+                              },
+                          }
+                        : {}),
                 },
             };
         }
 
         // delete serializedComponent.attributes.name;
         delete serializedComponent.doenetAttributes.prescribedName;
+        if (
+            parameters.copyAll &&
+            (this.doenetAttributes.missingWhileEntryEmpty ||
+                this.doenetAttributes.missingWhileSourceMissing ||
+                this.doenetAttributes.missingWhileListEntryMissing)
+        ) {
+            // An unlinked copy follows neither the entry nor the source, so
+            // it is missing if this is now, and for good (D37).
+            delete serializedComponent.doenetAttributes.missingWhileEntryEmpty;
+            delete serializedComponent.doenetAttributes
+                .missingWhileSourceMissing;
+            delete serializedComponent.doenetAttributes
+                .missingWhileListEntryMissing;
+            if (await this.stateValues.valueMissing) {
+                serializedComponent.doenetAttributes.missing = true;
+            }
+        }
         if (parameters.copyAll) {
             await snapshotListEntrySource(
                 serializedComponent,
@@ -1878,7 +2283,20 @@ export default class BaseComponent {
         return newPath;
     }
 
-    copySerializedComponent(serializedComponent, shadowComponents = false) {
+    /**
+     * A copy of `serializedComponent`, one of this component's serialized
+     * children, made into a new component of its own. With `copyVariants`, it
+     * keeps the variant the component was given (`variants.desiredVariant`),
+     * as `serialize` gives a created component its `generatedVariantInfo`:
+     * the children of a composite not yet expanded (a `<group>`) hold the
+     * random choices that composite's own `generatedVariantInfo` does not yet
+     * report, so an unlinked copy of it makes the same choices.
+     */
+    copySerializedComponent(
+        serializedComponent,
+        shadowComponents = false,
+        copyVariants = false,
+    ) {
         if (typeof serializedComponent !== "object") {
             return serializedComponent;
         }
@@ -1887,7 +2305,9 @@ export default class BaseComponent {
         if (serializedComponent.children !== undefined) {
             // XXX: should we set `shadowComponents` recursively here?
             for (let child of serializedComponent.children) {
-                serializedChildren.push(this.copySerializedComponent(child));
+                serializedChildren.push(
+                    this.copySerializedComponent(child, false, copyVariants),
+                );
             }
         }
 
@@ -1945,6 +2365,25 @@ export default class BaseComponent {
         if (serializedComponent.state !== undefined) {
             // shallow copy of state
             Object.assign(serializedCopy.state, serializedComponent.state);
+        }
+        for (const field of [
+            "initialEssentialState",
+            "authoredPrimitiveChildren",
+        ]) {
+            if (serializedComponent[field] !== undefined) {
+                serializedCopy[field] = deepClone(serializedComponent[field]);
+            }
+        }
+
+        if (
+            copyVariants &&
+            serializedComponent.variants?.desiredVariant !== undefined
+        ) {
+            serializedCopy.variants = {
+                desiredVariant: deepClone(
+                    serializedComponent.variants.desiredVariant,
+                ),
+            };
         }
 
         return serializedCopy;
@@ -2216,10 +2655,10 @@ export default class BaseComponent {
         let subvariants = [];
 
         if (descendantVariantComponents.length > 0) {
-            let indicesForEachDescendant = enumerateCombinations({
+            let indicesForEachDescendant = combinationAtIndex({
                 numberOfOptionsByIndex: numVariantsByDescendant,
-                maxNumber: variantIndex,
-            })[variantIndex - 1].map((x) => x + 1);
+                index: variantIndex - 1,
+            }).map((x) => x + 1);
 
             // for each descendant, get unique variant corresponding
             // to the selected variant number and include that as a subvariant
@@ -2294,6 +2733,8 @@ async function serializeShadowedAttributes({
     // an extend of a list that names itself makes a cycle
     // (`pastedShadowSource`)
     const visited = new Set([component]);
+    // each step from `component` along what it shadows, as [from, comp]
+    const hops = [];
     for (
         let from = component,
             comp = await pastedShadowSource(component, components);
@@ -2301,6 +2742,7 @@ async function serializeShadowedAttributes({
         from = comp, comp = await pastedShadowSource(comp, components)
     ) {
         visited.add(comp);
+        hops.push([from, comp]);
         // past a list made by an `extend` of what it names, which may not
         // be a list (`<mathList extend="$P"/>`), only the attributes it has
         // too, as it takes only those
@@ -2334,27 +2776,149 @@ async function serializeShadowedAttributes({
             }
             if (attribute.type === "literal") {
                 // a literal written on `comp`, with what a reader wrote over
-                // it, as an attribute component is copied with its state
+                // it, as an attribute component is copied with its state,
+                // except for a `copy`, which carries no reader state (D33)
                 serializedComponent.attributes[attrName] =
-                    copyOfLiteralAttribute(attribute, comp);
+                    copyOfLiteralAttribute(
+                        attribute,
+                        comp,
+                        !parametersForChildren.withoutReaderState,
+                    );
                 continue;
             }
             if (attribute.type === "expression") {
                 // text and references held by `comp`, with the text written
-                // to it, its references resolved from the copy
+                // to it (not for a `copy`), its references resolved from the
+                // copy
                 serializedComponent.attributes[attrName] =
-                    copyOfExpressionAttribute(attribute, comp);
+                    copyOfExpressionAttribute(
+                        attribute,
+                        comp,
+                        !parametersForChildren.withoutReaderState,
+                    );
                 continue;
             }
-            serializedComponent.attributes[attrName] = {
-                type: "component",
-                component: await attribute.component.serialize(
+            serializedComponent.attributes[attrName] =
+                await serializeAttributeComponent(
+                    attribute,
                     parametersForChildren,
-                ),
-                sourceDoc: attribute.component.sourceDoc,
-            };
+                    // what was written for a value a `copyWithState` kept
+                    // refers to components around `comp` (its module
+                    // attributes), which, for `component`, are their shadows
+                    // around it
+                    shadowIdxMap([...hops], components),
+                );
         }
     }
+}
+
+/**
+ * Renumber, by `idxMap`, the components the references in `serialized` (a
+ * serialized component, which nothing is made from yet) resolve to: each
+ * reference resolution (`nodeIdx`, `nodesInResolvedPath`) in it, wherever it
+ * is held (an `extending`, an expression's slots, an index). Its own
+ * components are renumbered when it is copied (`createNewComponentIndices`).
+ */
+function remapReferents(serialized, idxMap) {
+    if (Array.isArray(serialized)) {
+        for (const item of serialized) {
+            remapReferents(item, idxMap);
+        }
+        return;
+    }
+    if (typeof serialized !== "object" || serialized === null) {
+        return;
+    }
+    if (
+        typeof serialized.nodeIdx === "number" &&
+        Array.isArray(serialized.nodesInResolvedPath)
+    ) {
+        serialized.nodeIdx = idxMap[serialized.nodeIdx] ?? serialized.nodeIdx;
+        serialized.nodesInResolvedPath = serialized.nodesInResolvedPath.map(
+            (idx) => idxMap[idx] ?? idx,
+        );
+    }
+    for (const value of Object.values(serialized)) {
+        remapReferents(value, idxMap);
+    }
+}
+
+/**
+ * An index map (for `remapReferents`), looked up lazily, from a component
+ * shadowed along `hops` (each a component and what it shadows, starting at
+ * the component being copied), such as the module attribute `$k` of the last
+ * `comp` refers to, to its shadow made with the first, by following its
+ * shadows back along `hops`. An index with no such shadow is left as it is.
+ */
+function shadowIdxMap(hops, components) {
+    return new Proxy(
+        {},
+        {
+            get(_target, key) {
+                let idx = Number(key);
+                if (typeof key !== "string" || !Number.isInteger(idx)) {
+                    return undefined;
+                }
+                for (let i = hops.length - 1; i >= 0; i--) {
+                    const shadow = shadowAround(components[idx], hops[i][0]);
+                    if (!shadow) {
+                        return undefined;
+                    }
+                    idx = shadow.componentIdx;
+                }
+                return idx;
+            },
+        },
+    );
+}
+
+/**
+ * The shadow of `component` made with `from`, by the same composite (a
+ * reference, such as `<module extend="$mw"/>`, whose `$k` stands in place
+ * of the `$k` of `mw`).
+ */
+function shadowAround(component, from) {
+    const compositeIdx = from.shadows?.compositeIdx;
+    if (!component || compositeIdx === undefined) {
+        return undefined;
+    }
+    return component.shadowedBy?.find(
+        (shadow) => shadow.shadows?.compositeIdx === compositeIdx,
+    );
+}
+
+/**
+ * Serialize the attribute component `attribute`. A value a `copyWithState`
+ * kept in place of what was written (`authoredComponent` in `Copy.js`) a
+ * `copy` (`withoutReaderState`) writes again, so computes the value from it
+ * (D33); otherwise it is serialized as it is, keeping what was written with
+ * it, for a `copy` of what is made from it. `idxMap`, for an attribute taken
+ * from what the component shadows, renumbers what that refers to.
+ */
+async function serializeAttributeComponent(attribute, parameters, idxMap) {
+    let authoredComponent;
+    if (attribute.authoredComponent) {
+        authoredComponent = deepClone(attribute.authoredComponent);
+        if (idxMap) {
+            remapReferents(authoredComponent, idxMap);
+        }
+    }
+    if (authoredComponent && parameters.withoutReaderState) {
+        return {
+            type: "component",
+            component: authoredComponent,
+            sourceDoc: attribute.component.sourceDoc,
+        };
+    }
+    const serialized = {
+        type: "component",
+        component: await attribute.component.serialize(parameters),
+        sourceDoc: attribute.component.sourceDoc,
+    };
+    if (authoredComponent) {
+        serialized.authoredComponent = authoredComponent;
+    }
+    return serialized;
 }
 
 /**
@@ -2422,4 +2986,16 @@ async function snapshotListEntrySource(serializedComponent, parameters) {
             };
         }
     }
+}
+
+/**
+ * The definition of `valueMissing` of a missing component (`isMissing`):
+ * always `true`. A component that is not missing has no `valueMissing`, and
+ * a dependency that asks for it optionally reads it as `undefined`.
+ */
+function missingDefinition() {
+    return {
+        returnDependencies: () => ({}),
+        definition: () => ({ setValue: { valueMissing: true } }),
+    };
 }

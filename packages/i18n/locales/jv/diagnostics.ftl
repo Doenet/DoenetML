@@ -39,13 +39,9 @@ line-equation-invalid-format = Format persamaan garis ing variabel { $variable1 
 
 ray-overprescribed-through = Sinar ditemtokaké déning through, endpoint lan direction. through sing ditemtokaké ora digatèkaké.
 
-ray-dimension-mismatch = numDimensions ing sinar ora cocog.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vèktor ditemtokaké déning head, tail lan displacement. head sing ditemtokaké ora digatèkaké.
-
-vector-dimension-mismatch = numDimensions ing vèktor ora cocog.
 
 ## Attracting and constraining
 

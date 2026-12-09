@@ -516,7 +516,7 @@ describe("BooleanList tag tests @group3", async () => {
         await check_items(maxNum);
     });
 
-    it("booleanList within booleanLists, ignore child hide", async () => {
+    it("booleanList within booleanLists, a hidden child keeps its value but is not shown", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><booleanList hide="true" name="bl1">true true false</booleanList></p>
@@ -539,7 +539,10 @@ describe("BooleanList tag tests @group3", async () => {
             name: "bl2",
             booleans: [false, true, true, false, true, true, true, false],
             pName: "p2",
-            text: "false, true, true, false, true, true, true, false",
+            // the hidden child is not drawn, but keeps its place (D29)
+            // a reference to the hidden list is hidden with it (D9,
+            // D66 decision 1); the `extend` with `hide="false"` is shown
+            text: "false, true, true, false",
         });
 
         await test_booleanList({
@@ -548,15 +551,20 @@ describe("BooleanList tag tests @group3", async () => {
             name: "bl3",
             booleans: [false, true, true, false, true, true],
             pName: "p3",
-            text: "false, true, true, false, true, true",
+            text: "false, true",
         });
     });
 
     it("booleanList does not force composite replacement, even in boolean", async () => {
+        // `$nothing` is a blank entry (D40), which equals nothing, so the
+        // lists differ; without it they are equal
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b">
       <booleanList>$nothing true</booleanList> = <booleanList>true</booleanList>
+    </boolean>
+    <boolean name="b2">
+      <booleanList>true</booleanList> = <booleanList>true</booleanList>
     </boolean>
     `,
         });
@@ -564,6 +572,9 @@ describe("BooleanList tag tests @group3", async () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("b")].stateValues.value,
+        ).eq(false);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
         ).eq(true);
     });
 
@@ -572,7 +583,9 @@ describe("BooleanList tag tests @group3", async () => {
             doenetML: `
     <booleanList name="bl">true true false</booleanList>
 
-    <p name="pText">Text: $bl.text</p>
+    <p name="pText">Text: <text>$bl</text></p>
+    <p name="pEntry">$bl[3].text</p>
+    <p name="pOld">$bl.text</p>
 
     `,
         });
@@ -582,5 +595,14 @@ describe("BooleanList tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("pText")].stateValues
                 .text,
         ).eq("Text: true, true, false");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
+                .text,
+        ).eq("false");
+        // A list's text is not a property of its own (D59): `$bl.text` names
+        // nothing.
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pOld")].stateValues.text,
+        ).eq("＿");
     });
 });

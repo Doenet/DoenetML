@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import {
     submitAnswer,
@@ -515,7 +516,7 @@ describe("Graph tag tests @group2", async () => {
     it("set xScale and yScale keeps non-zero midpoint", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph name="g" xmin="2" xmax="8" ymin="-3" ymax="7" />
+    <graph name="g" xMin="2" xMax="8" yMin="-3" yMax="7" />
 
     <p>Change xScale: <mathInput name="xScaleInput" bindValueTo="$g.xScale" /></p>
     <p>Change yScale: <mathInput name="yScaleInput" bindValueTo="$g.yScale" /></p>
@@ -664,7 +665,7 @@ describe("Graph tag tests @group2", async () => {
     it("set xScale and yScale rejects non-finite values", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph name="g" xmin="2" xmax="8" ymin="-3" ymax="7" />
+    <graph name="g" xMin="2" xMax="8" yMin="-3" yMax="7" />
 
     <p>Change xScale: <mathInput name="xScaleInput" bindValueTo="$g.xScale" /></p>
     <p>Change yScale: <mathInput name="yScaleInput" bindValueTo="$g.yScale" /></p>
@@ -712,7 +713,7 @@ describe("Graph tag tests @group2", async () => {
     it("set xScale and yScale rejects non-positive values", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph name="g" xmin="2" xmax="8" ymin="-3" ymax="7" />
+    <graph name="g" xMin="2" xMax="8" yMin="-3" yMax="7" />
 
     <p>Change xScale: <mathInput name="xScaleInput" bindValueTo="$g.xScale" /></p>
     <p>Change yScale: <mathInput name="yScaleInput" bindValueTo="$g.yScale" /></p>
@@ -761,7 +762,7 @@ describe("Graph tag tests @group2", async () => {
     it("set xScale and yScale through graph-parent limits", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph name="g" xmin="1" xmax="7" ymin="-5" ymax="3">
+    <graph name="g" xMin="1" xMax="7" yMin="-5" yMax="3">
         <graph name="child" />
     </graph>
 
@@ -846,29 +847,22 @@ describe("Graph tag tests @group2", async () => {
             doenetML: `
 
     <graph name="g1"/>
-    <p>Graph 1 has grid: <text extend="$g1.grid" name="sg1" /></p>
 
     <graph name="g2" grid="none"/>
-    <p>Graph 2 has grid: <text extend="$g2.grid" name="sg2" /></p>
 
     <graph name="g3" grid/>
-    <p>Graph 3 has grid: <text extend="$g3.grid" name="sg3" /></p>
 
     <graph name="g4" grid="medium"/>
-    <p>Graph 4 has grid: <text extend="$g4.grid" name="sg4" /></p>
 
     <graph name="g5" grid="dense"/>
-    <p>Graph 5 has grid: <text extend="$g5.grid" name="sg5" /></p>
 
 
     <p>Show grid: <booleanInput name="bi" /></p>
     <graph name="g6" grid="$bi"/>
-    <p>Graph 6 has grid: <text extend="$g6.grid" name="sg6" /></p>
 
 
     <p>Show grid: <textInput name="ti" /></p>
     <graph name="g7" grid="$ti"/>
-    <p>Graph 7 has grid: <text extend="$g7.grid" name="sg7" /></p>
 
     `,
         });
@@ -877,25 +871,25 @@ describe("Graph tag tests @group2", async () => {
 
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg1")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g1")].stateValues.grid,
         ).eq("none");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg2")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g2")].stateValues.grid,
         ).eq("none");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg3")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g3")].stateValues.grid,
         ).eq("medium");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg4")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g4")].stateValues.grid,
         ).eq("medium");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg5")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g5")].stateValues.grid,
         ).eq("dense");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg6")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g6")].stateValues.grid,
         ).eq("none");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg7")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g7")].stateValues.grid,
         ).eq("none");
 
         await updateBooleanInputValue({
@@ -905,7 +899,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg6")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g6")].stateValues.grid,
         ).eq("medium");
 
         await updateTextInputValue({
@@ -915,7 +909,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg7")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g7")].stateValues.grid,
         ).eq("medium");
 
         await updateTextInputValue({
@@ -925,7 +919,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg7")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g7")].stateValues.grid,
         ).eq("none");
 
         await updateTextInputValue({
@@ -935,7 +929,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg7")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g7")].stateValues.grid,
         ).eq("dense");
 
         await updateTextInputValue({
@@ -945,7 +939,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg7")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g7")].stateValues.grid,
         ).eq("none");
 
         await updateTextInputValue({
@@ -955,7 +949,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg7")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g7")].stateValues.grid,
         ).eq("medium");
 
         await updateTextInputValue({
@@ -965,7 +959,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg7")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("g7")].stateValues.grid,
         ).eq("none");
     });
 
@@ -1133,51 +1127,41 @@ describe("Graph tag tests @group2", async () => {
             doenetML: `
 
     <graph name="g1" grid="1 pi/2" displayDigits="4" />
-    <p>Graph 1 has grid: <numberList extend="$g1.grid" name="sg1" /></p>
 
     <p>grid x: <mathInput name="g2x" /></p>
     <p>grid y: <mathInput name="g2y" /></p>
     <graph name="g2" grid="$g2x $g2y" />
-    <p>Graph 2 has grid: <numberList extend="$g2.grid" name="sg2" /></p>
 
     <p>grid x: <mathInput name="g3x" /> <number name="g3xa" hide>$g3x</number></p>
     <p>grid y: <mathInput name="g3y" /> <number name="g3ya" hide>$g3y</number></p>
     <graph name="g3" grid="$g3xa $g3ya" />
-    <p>Graph 3 has grid: <numberList extend="$g3.grid" name="sg3" /></p>
 
     <p>grid x: <mathInput name="g4x" prefill="1" /></p>
     <p>grid y: <mathInput name="g4y" prefill="1" /></p>
     <graph name="g4" grid="2$g4x 3$g4y" displayDecimals="2" />
-    <p>Graph 4 has grid: <numberList extend="$g4.grid" name="sg4" /></p>
 
     <p>grid x: <mathInput name="g5x" prefill="1" /> <number name="g5xa">$g5x</number></p>
     <p>grid y: <mathInput name="g5y" prefill="1" /> <number name="g5ya">$g5y</number></p>
     <graph name="g5" grid="2$g5xa 3$g5ya" displayDecimals="2" />
-    <p>Graph 5 has grid: <numberList extend="$g5.grid" name="sg5" /></p>
 
     `,
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg1")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g1")].stateValues.grid,
         ).eqls([1, Math.PI / 2]);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg2")].stateValues
-                .numbers,
-        ).eqls([NaN]);
+            stateVariables[await resolvePathToNodeIdx("g2")].stateValues.grid,
+        ).eq("none");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg3")].stateValues
-                .numbers,
-        ).eqls([NaN]);
+            stateVariables[await resolvePathToNodeIdx("g3")].stateValues.grid,
+        ).eq("none");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg4")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g4")].stateValues.grid,
         ).eqls([2, 3]);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg5")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g5")].stateValues.grid,
         ).eqls([2, 3]);
 
         await updateMathInputValue({
@@ -1192,8 +1176,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg2")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g2")].stateValues.grid,
         ).eqls([3, 1.5]);
 
         await updateMathInputValue({
@@ -1208,8 +1191,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg3")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g3")].stateValues.grid,
         ).eqls([3, 1.5]);
 
         await updateMathInputValue({
@@ -1224,8 +1206,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg4")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g4")].stateValues.grid,
         ).eqls([3 * 2, 1.5 * 3]);
 
         await updateMathInputValue({
@@ -1240,8 +1221,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg5")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g5")].stateValues.grid,
         ).eqls([3 * 2, 1.5 * 3]);
 
         await updateMathInputValue({
@@ -1256,8 +1236,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg2")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g2")].stateValues.grid,
         ).eqls([(3 * Math.E) / 2, 1.5 * Math.PI]);
 
         await updateMathInputValue({
@@ -1272,8 +1251,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg3")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g3")].stateValues.grid,
         ).eqls([(3 * Math.E) / 2, 1.5 * Math.PI]);
 
         await updateMathInputValue({
@@ -1288,8 +1266,7 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg4")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g4")].stateValues.grid,
         ).eqls([((3 * Math.PI) / 5) * 2, ((1.5 * Math.E) / 6) * 3]);
 
         await updateMathInputValue({
@@ -1304,21 +1281,21 @@ describe("Graph tag tests @group2", async () => {
         });
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("sg5")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g5")].stateValues.grid,
         ).eqls([((3 * Math.PI) / 5) * 2, ((1.5 * Math.E) / 6) * 3]);
     });
 
     it("an unusable grid value warns instead of crashing", async () => {
-        // `grid` takes two positive numbers separated by a space. Everything
-        // here is a way of getting that wrong, including values whose pieces
-        // `me.fromText` cannot parse at all: `grid="(1, 2)"` splits on its
-        // space into `(1,` and `2)`, which used to throw out of the state
-        // variable and take down the whole document.
+        // `grid` takes two positive numbers, separated as any list is
+        // (Doenet/DoenetML#2492). Everything here is a way of getting that
+        // wrong, including values whose pieces `me.fromText` cannot parse at
+        // all (`(1`), which used to throw out of the state variable and take
+        // down the whole document, and an empty entry (`1,,2`).
         const unusableValues = [
             "(1, 2)",
             "(1,2) (3,4)",
-            "1, 2",
+            "(1 2",
+            "1,,2",
             "0 1",
             "1 -2",
             "foo bar",
@@ -1343,14 +1320,23 @@ describe("Graph tag tests @group2", async () => {
 
             const diagnostics = getDiagnosticsByType(core);
             expect(diagnostics.errors.length, `grid="${gridValue}"`).eq(0);
-            expect(diagnostics.warnings.length, `grid="${gridValue}"`).eq(1);
-            expect(diagnostics.warnings[0].code, `grid="${gridValue}"`).eq(
-                "doenet-w0119",
+            // Brackets that don't balance (`(1 2`) also give their own
+            // warning, `doenet-i0058`, which says why the value was read as
+            // it was.
+            const gridWarnings = diagnostics.warnings.filter(
+                (w) => w.code !== "doenet-i0058",
             );
             expect(
-                diagnostics.warnings[0].message,
+                diagnostics.warnings.length - gridWarnings.length,
                 `grid="${gridValue}"`,
-            ).contain(`cannot interpret grid="${gridValue}"`);
+            ).eq(gridValue === "(1 2" ? 1 : 0);
+            expect(gridWarnings.length, `grid="${gridValue}"`).eq(1);
+            expect(gridWarnings[0].code, `grid="${gridValue}"`).eq(
+                "doenet-w0119",
+            );
+            expect(gridWarnings[0].message, `grid="${gridValue}"`).contain(
+                `cannot interpret grid="${gridValue}"`,
+            );
         }
     });
 
@@ -1367,6 +1353,8 @@ describe("Graph tag tests @group2", async () => {
             ["1 pi/2", [1, Math.PI / 2]],
             ["  2   3  ", [2, 3]],
             ["2/3 3/4", [2 / 3, 3 / 4]],
+            ["1, 2", [1, 2]],
+            ["pi / 2, 1", [Math.PI / 2, 1]],
         ];
 
         for (const [gridValue, expectedGrid] of usableValues) {
@@ -1402,13 +1390,19 @@ describe("Graph tag tests @group2", async () => {
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
     });
 
-    it("a grid value from a reference stays quiet", async () => {
+    it("a grid value from a reference is an info, not a warning", async () => {
         // An unusable value coming from a reference is normally an input the
         // reader has not filled in yet, so it must not warn on load — only a
         // value the author spelled out in full does. A reference is also how a
         // graph gets a grid the reader chooses, so an unusable one is not even
         // reliably a mistake: `$ti` below is unusable until the reader types
-        // `dense` into it.
+        // `dense` into it. So it is an info, there while the value is
+        // unusable and gone when it is not (DIAG-2).
+        const gridInfos = () =>
+            getDiagnosticsByType(core)
+                .infos.filter((d: any) => d.code === "doenet-w0119")
+                .map((d: any) => d.position?.start.line)
+                .sort();
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="gx" />
@@ -1431,6 +1425,7 @@ describe("Graph tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("g3")].stateValues.grid,
         ).eq("none");
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        expect(gridInfos()).eqls([4, 5, 7]);
 
         // Filling the inputs in still produces the grid it always did.
         await updateMathInputValue({
@@ -1452,9 +1447,11 @@ describe("Graph tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("g2")].stateValues.grid,
         ).eqls([6, 4.5]);
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        expect(gridInfos()).eqls([7]);
 
         // A reader who types a value the graph cannot use gets no grid and
-        // still no warning: the mistake is not the author's to fix.
+        // still no warning, only an info: the mistake is not the author's to
+        // fix.
         await updateMathInputValue({
             latex: "-1",
             componentIdx: await resolvePathToNodeIdx("gx"),
@@ -1466,6 +1463,7 @@ describe("Graph tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
         ).eq("none");
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        expect(gridInfos()).eqls([4, 5, 7]);
 
         // A single reference is the one way an author gets a reader-chosen
         // `none`/`medium`/`dense`, so it must not be reported as unusable just
@@ -1481,6 +1479,7 @@ describe("Graph tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("g3")].stateValues.grid,
         ).eq("dense");
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        expect(gridInfos()).eqls([4, 5]);
     });
 
     it("a grid the attribute cannot hold is not quoted back at the author", async () => {
@@ -1507,60 +1506,46 @@ describe("Graph tag tests @group2", async () => {
         );
     });
 
-    it("correctly shadow references to number list grid", async () => {
+    it("a graph's grid is kept by a copy of what holds it, and is not a property (D45)", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <section name="sec">
         <graph grid="1 2" name="g" />
-
-        <p>Grid: <numberList extend="$g.grid" name="gr" /></p>
-        <p>Grid2: <number extend="$gr[1]" name="gr2a" /> <number extend="$gr[2]" name="gr2b" /></p>
-        <p>Grid3: <numberList extend="$gr" name="gr3" /></p>
     </section>
 
     <section extend="$sec" name="sec2" />
+    <p name="p">$g.grid</p>
     `,
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("gr")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
         ).eqls([1, 2]);
         expect(
-            stateVariables[await resolvePathToNodeIdx("gr2a")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("gr2b")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("gr3")].stateValues
-                .numbers,
+            stateVariables[await resolvePathToNodeIdx("sec2.g")].stateValues
+                .grid,
         ).eqls([1, 2]);
+
+        // Its type would follow its value (a text or a list of numbers), so
+        // it is not a property until someone asks for it (D45 decision 4).
         expect(
-            stateVariables[await resolvePathToNodeIdx("sec2.gr")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
+            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
+        ).eq("＿");
         expect(
-            stateVariables[await resolvePathToNodeIdx("sec2.gr2a")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec2.gr2b")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec2.gr3")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
+            (core as any).core.diagnostics
+                .filter((d: any) => d.type !== "accessibility")
+                .map((d: any) => d.code),
+        ).eqls(["doenet-w0104"]);
     });
 
     // check for bug in placeholder adapter
-    it("graph with label as submitted response, createComponentOfType specified", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "graph with label as submitted response, createComponentOfType specified (ANS-2, D88)",
+        { tags: [...principle("ANS-2"), "changed:D88"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
       <xLabel><math extend="$x.submittedResponse" /></xLabel>
       <yLabel>y</yLabel>
@@ -1568,37 +1553,42 @@ describe("Graph tag tests @group2", async () => {
 
     <answer name="x">x</answer>
     `,
-        });
+            });
 
-        // not sure what to test as don't know how to check renderer...
-        // but main thing is that don't have an error
+            // not sure what to test as don't know how to check renderer...
+            // but main thing is that don't have an error
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
-                .xLabel,
-        ).eq("\\(\uff3f\\)");
+            // the submitted response is a blank math before a submission (D88)
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
+                    .xLabel,
+            ).eq("\\(\uff3f\\)");
 
-        let mathinputIdx =
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                .inputChildren[0].componentIdx;
+            let mathinputIdx =
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .inputChildren[0].componentIdx;
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: mathinputIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: mathinputIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
-                .xLabel,
-        ).eq("\\(x\\)");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("graph1")].stateValues
+                    .xLabel,
+            ).eq("\\(x\\)");
+        },
+    );
 
     it("display tick labels", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2148,7 +2138,7 @@ describe("Graph tag tests @group2", async () => {
     it("display digits and decimals, overwrite in copies", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph name="g" size="small" xmin="-45.03232523423" xmax="8.2857234234" ymin="-5.582342383823423" ymax="7.83710375032" />
+    <graph name="g" size="small" xMin="-45.03232523423" xMax="8.2857234234" yMin="-5.582342383823423" yMax="7.83710375032" />
     <graph name="gdg3" displayDigits="5" extend="$g" />
     <graph name="gdc5" displayDecimals="5" extend="$g" />
     <graph name="gdg3a" displayDigits="5" extend="$gdc5" />
@@ -2242,14 +2232,14 @@ describe("Graph tag tests @group2", async () => {
             doenetML: `
     <graph name="g1">
       <vector tail="(3,4)">(4,-5)</vector>
-      <graph name="g1inner" xmin="-2" xmax="5" ymin="-3" ymax="4">
+      <graph name="g1inner" xMin="-2" xMax="5" yMin="-3" yMax="4">
         <point>(6,9)
             <constrainToGraph />
         </point>
       </graph>
     </graph>
     
-    <graph xmin="-15" xmax="15" ymin="-15" ymax="15" name="g2">
+    <graph xMin="-15" xMax="15" yMin="-15" yMax="15" name="g2">
       <circle center="(-5,-4)" />
       $g1
     </graph>
@@ -2390,7 +2380,7 @@ describe("Graph tag tests @group2", async () => {
 
         // Read initial values once, then perform back-to-back actions.
         let initialCenter = evaluateCoordinatePair(rgStateVars.center);
-        let initialCircumradius = rgStateVars.circumradius;
+        let initialCircumradius = rgStateVars.circumRadius;
 
         // Move center to (-1, initialCenter[1])
         await movePolygonCenter({
@@ -2410,7 +2400,7 @@ describe("Graph tag tests @group2", async () => {
         rgStateVars = stateVariables[rgIdx].stateValues;
 
         let center2 = evaluateCoordinatePair(rgStateVars.center);
-        let circumradius2 = rgStateVars.circumradius;
+        let circumradius2 = rgStateVars.circumRadius;
 
         expect(center2[0]).toBeCloseTo(-2, 5);
         expect(center2[1]).toBeCloseTo(initialCenter[1], 5);

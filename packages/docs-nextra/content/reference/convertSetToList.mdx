@@ -40,16 +40,16 @@ set as a comma-separated list and discards repeated values.
 ```doenet-editor-horiz
 <setup>
   <math name="t">(1, 2, 3, 2, 1)</math>
-  <math name="l">1, 2, 3, 2, 1</math>
+  <math name="x">x + 1</math>
 </setup>
 
 <p>A tuple <m>(1,2,3,2,1)</m>: <convertSetToList>$t</convertSetToList></p>
-<p>A list <m>1,2,3,2,1</m>: <convertSetToList>$l</convertSetToList></p>
+<p>An expression <m>x+1</m>: <convertSetToList>$x</convertSetToList></p>
 ```
 
 
 
-When the input is already a tuple or list (or any non-set math), the
+When the input is a tuple (or any other math that isn't a set), the
 component returns the input untouched — duplicates are **not** removed, since
 duplicate removal only applies to set inputs.
 

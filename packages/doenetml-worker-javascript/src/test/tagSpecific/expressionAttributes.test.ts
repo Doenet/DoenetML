@@ -288,7 +288,9 @@ describe("Coordinates held by their point @group4", () => {
             act: drag("r2[1].Q", 5, 6),
             reload: true,
         });
-        expect(texts.p).toBe("(1, 2) (2, 4) (3, 6) (1, 6) (2, 0) (1, 6)");
+        // `r3` is a `copy`, which starts as `r2` was written, whatever the
+        // reader did to it (D33)
+        expect(texts.p).toBe("(1, 2) (2, 4) (3, 6) (1, 6) (2, 0) (1, 0)");
     });
 
     it("points made for an attribute (a polygon's vertices, a label's anchor), and a vector", async () => {
@@ -780,7 +782,7 @@ describe("Lists held by what searches for them @group4", () => {
 <indexOf name="ofOperator" target="$sp">1 2 3</indexOf>
 <textList name="tl">b c</textList>
 <indexOf name="asText" type="text" target="$tl">a b c</indexOf>
-<indexOf name="textAsNumbers" target="$tl">a b c</indexOf>
+<indexOf name="textAsMaths" target="$tl">a b c</indexOf>
 <mathList name="ml">x 2</mathList>
 <indexOf name="asMath" type="math" target="$ml">2 x</indexOf>
 <booleanList name="bl">true false</booleanList>
@@ -797,7 +799,7 @@ describe("Lists held by what searches for them @group4", () => {
                 "ss",
                 "ofOperator",
                 "asText",
-                "textAsNumbers",
+                "textAsMaths",
                 "asMath",
                 "asBoolean",
                 "ofLetters",
@@ -809,7 +811,7 @@ describe("Lists held by what searches for them @group4", () => {
                 "ss",
                 "ofOperator",
                 "asText",
-                "textAsNumbers",
+                "textAsMaths",
                 "asMath",
                 "asBoolean",
                 "ofLetters",
@@ -820,7 +822,9 @@ describe("Lists held by what searches for them @group4", () => {
         expect(values.sp.targets).toEqual(["1", "2", "3"]);
         expect(values.ofOperator.targets).toEqual(["3", "1", "2"]);
         expect(values.asText.targets).toEqual(["b", "c"]);
-        expect(values.textAsNumbers.targets).toEqual(["NaN", "NaN"]);
+        // with no `type`, the targets are maths, as text pieces are (D46
+        // part 1 item 8)
+        expect(values.textAsMaths.targets).toEqual(["b", "c"]);
         expect(values.asMath.targets).toEqual(["x", "2"]);
         expect(values.ofLetters.targets).toEqual(["b", "c", "d"]);
         expect(values.ofCapped.targets).toEqual(["3", "1"]);
@@ -875,9 +879,12 @@ describe("Lists held by what searches for them @group4", () => {
         });
         expect(steps[0].ofDyn.targets).toEqual(["1", "3"]);
         expect(steps[1].ofDyn.targets).toEqual(["1", "5"]);
-        expect(steps[0].ofShown.targets).toEqual([]);
+        // While its case is not active, `$cc.shown` names nothing: one
+        // thing, missing, so the target is a blank (D37), which never
+        // equals anything.
+        expect(steps[0].ofShown.targets).toEqual(["＿"]);
         expect(steps[1].ofShown.targets).toEqual(["4", "5"]);
-        expect(steps[2].ofShown.targets).toEqual([]);
+        expect(steps[2].ofShown.targets).toEqual(["＿"]);
         expect(steps[0].ofIteration.targets).toEqual(["2", "9"]);
         expect(steps[0]["rp[1].ri"].targets).toEqual(["1", "7"]);
         expect(steps[0]["rp[2].ri"].targets).toEqual(["2", "7"]);
@@ -890,7 +897,7 @@ describe("Lists held by what searches for them @group4", () => {
   <numberList name="q">$v 9</numberList>
   <indexOf name="io" target="$q">9 1 2</indexOf>
 </repeatForSequence>
-<number name="x" extend="$r[2].io" />
+<number name="x">$r[2].io[1]</number>
 `;
         const setTo =
             (latex: string) => async (core: any, resolvePathToNodeIdx: any) =>
@@ -921,7 +928,64 @@ describe("Lists held by what searches for them @group4", () => {
         ).toEqual([]);
     });
 
-    it("copies of what holds the list resolve it from where they are", async () => {
+    // Doenet/DoenetML#2430: with no expression attributes, the extend was
+    // made missing again on every update while the iteration was withheld,
+    // which updated the iteration again, until it was reported as circular
+    // (`doenet-e0005`) and stayed `NaN`.
+    it("an extend of a value of a withheld iteration is missing while it is withheld, then shows it again", async () => {
+        const doenetML = `
+<mathInput name="mi" prefill="2" />
+<repeatForSequence name="r" from="1" to="$mi" valueName="v">
+  <numberList name="q">$v 9</numberList>
+  <indexOf name="io" target="$q">9 1 2</indexOf>
+</repeatForSequence>
+<number name="x" extend="$r[2].io[1]" />
+`;
+        for (const enabled of [true, false]) {
+            setExpressionAttributesEnabled(enabled);
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            setExpressionAttributesEnabled(true);
+            const xIdx = await resolvePathToNodeIdx("x");
+            const steps: { value: unknown; missing: boolean }[] = [];
+            const diagnostics: string[][] = [];
+            for (const latex of [undefined, "1", "2"]) {
+                if (latex !== undefined) {
+                    await updateMathInputValue({
+                        latex,
+                        componentIdx: await resolvePathToNodeIdx("mi"),
+                        core,
+                    });
+                }
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                steps.push({
+                    value: stateVariables[xIdx].stateValues.value,
+                    missing: Boolean(core.core!._components[xIdx].isMissing),
+                });
+                diagnostics.push(
+                    core
+                        .core!.diagnostics.filter(
+                            (d: any) => d.type !== "accessibility",
+                        )
+                        .map((d: any) => `${d.type} ${d.code}`),
+                );
+            }
+            // missing while the iteration is withheld (D37), with the info
+            // an index that names nothing gives, as when it loads withheld
+            expect(steps).toEqual([
+                { value: 3, missing: false },
+                { value: NaN, missing: true },
+                { value: 3, missing: false },
+            ]);
+            expect(diagnostics).toEqual([[], ["info doenet-i0054"], []]);
+        }
+    });
+
+    it("copies of what holds the list keep the list it names", async () => {
         const [values] = await compare({
             doenetML: `
 <numberList name="l">3 1</numberList>
@@ -938,9 +1002,10 @@ describe("Lists held by what searches for them @group4", () => {
         });
         expect(values.linked.targets).toEqual(["3", "1"]);
         expect(values.unlinked.targets).toEqual(["3", "1"]);
-        // pasted in an iteration, `$l` names the iteration's list
-        expect(values["rp[1].copied"].targets).toEqual(["1", "5"]);
-        expect(values["rp[2].copied"].targets).toEqual(["2", "5"]);
+        // pasted in an iteration, `$l` still names the `l` it names in
+        // `io`, not the iteration's list (D1)
+        expect(values["rp[1].copied"].targets).toEqual(["3", "1"]);
+        expect(values["rp[2].copied"].targets).toEqual(["3", "1"]);
     });
 
     it("keeps the attribute component of a target that is not one whole value list", async () => {
@@ -1216,7 +1281,7 @@ describe("Lists of points held by a polyline @group4", () => {
         ]);
     });
 
-    it("copies of what holds the list resolve it from where they are", async () => {
+    it("copies of what holds the list keep the list it names", async () => {
         const [values] = await compare({
             doenetML: `
 <graph>
@@ -1239,10 +1304,11 @@ describe("Lists of points held by a polyline @group4", () => {
             [1, 2],
             [3, 4],
         ]);
-        // pasted in an iteration, `$L` names the iteration's list
+        // pasted in an iteration, `$L` still names the `L` it names in
+        // `pg`, not the iteration's list (D1)
         expect(values["rp[2].copied"]).toEqual([
-            [2, 0],
-            [0, 2],
+            [1, 2],
+            [3, 4],
         ]);
     });
 

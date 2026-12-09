@@ -14,6 +14,37 @@ Conditions may be defined directly on the `<conditionalContent>{:dn}` tag using 
 Alternatively, one can use one or more [`<case>{:dn}`](case.mdx) children with an 
 optional [`<else>{:dn}`](else.mdx) child.
 
+From outside, the content of a case that is not shown acts as missing: a
+reference to it, such as `$cc.ans.creditAchieved`, is blank (`＿`), an action
+that targets it does nothing, and reading it does not change it. It keeps what
+a reader did in it, and when the case is shown again, it comes back with it,
+following any change made meanwhile to what it depends on.
+
+A reference to the `<conditionalContent>{:dn}`, `$cc`, stands for what it
+shows: while no case is shown, or the case shown holds nothing, it shows
+nothing, as the `<conditionalContent>{:dn}` does where it is written. It is not
+a collection, and has no `numItems`. An index after it reaches into what the
+case shown holds, as after a `<group>{:dn}` of one: with a case holding
+`<math>(1,2)</math>{:dn}`, `$cc[2]` is `2`. That index, and a name inside the
+cases such as `$cc.x`, must mean the same thing whichever case is shown:
+every case (and the `<else>{:dn}`) must hold at most one component, all of one
+type, for the index, and must declare `x` with one type, for the name. An
+`<integer>{:dn}`, a `<number>{:dn}` and a `<math>{:dn}` count as one type.
+A collection counts by the type of what it holds: a `<repeat>{:dn}` of maths in
+one case and a `<select>{:dn}` of maths in another are of one type, so `$cc.x`
+shows the list and `$cc.x[2]` is a math, while a property only one of them has
+is an error. Two collections of different item types, such as a
+`<repeat>{:dn}` of maths and a `<repeat>{:dn}` of texts, are of different
+types, even with the same tag: `$cc.x` and `$cc.x[2]` are an error, while
+`$cc.x.numItems` works. A `<repeat>{:dn}` whose iterations each hold more than
+one component is a collection of iterations, not of maths, and a name inside
+the items, such as `$cc.x[1].y`, must have one type too. When the type of what
+a collection holds can't be known until the document runs, as for a
+`<collect>{:dn}` with no `componentType`, DoenetML gives a warning that
+suggests writing it, rather than an error. A reference that breaks these rules is an error,
+decided when the document loads, also when the `<conditionalContent>{:dn}` is
+reached through an iteration or a copy (`$outer[1].cc.x`, `$sec2.cc.x`).
+
 <AttrPropDisplay name='conditionalContent'/>
 
 

@@ -11,6 +11,8 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<interval>{:dn}` is a [Math](../concepts/essentialConcepts#component-types) 
 component that treats its math expression as an interval of real numbers.
 
+An interval is one value, so its endpoints are written in brackets, as `[2, 5)`; a comma outside brackets, as in `<interval>2, 5</interval>{:dn}`, is an error. It has two endpoints: an interval written with more, as `[1, 2, 7)`, is a blank, with a warning. Brackets of one kind around more values, as `(1, 2, 7)` or `[1, 2, 7]`, are a tuple or an array.
+
 <AttrPropDisplay name='interval'/>
 
 ## Examples

@@ -2,6 +2,7 @@ import BaseComponent from "./abstract/BaseComponent";
 import {
     determineVariantsForSection,
     getVariantsForDescendantsForUniqueVariants,
+    variantDescendantComponentTypes,
 } from "../utils/variants";
 import { returnStyleDefinitionStateVariables } from "@doenet/utils";
 import { SUPPORTED_LOCALES, resolveDocumentLocale } from "@doenet/i18n";
@@ -16,7 +17,7 @@ import { codedDiagnostic } from "../utils/diagnostics";
 import { returnSubmitLabelStateVariableDefinitions } from "../utils/answer";
 import {
     DIVISION_SEQUENCE,
-    returnSequenceNumbersOfChildrenDefinition,
+    returnSequenceStartDefinition,
 } from "../utils/sequenceNumbering";
 
 export default class Document extends BaseComponent {
@@ -29,6 +30,8 @@ export default class Document extends BaseComponent {
         });
     }
     static componentType = "document";
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary:
@@ -48,7 +51,6 @@ export default class Document extends BaseComponent {
 
         delete attributes.hide;
         delete attributes.disabled;
-        delete attributes.modifyIndirectly;
         delete attributes.fixed;
         delete attributes.styleNumber;
         delete attributes.isResponse;
@@ -133,13 +135,13 @@ export default class Document extends BaseComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // How the document numbers the top-level divisions, counting through
-        // any `<div>` or `<cascade>` among them, from the `initializeCounters`
-        // the hosting page passed in. See `utils/sequenceNumbering.js`.
-        stateVariableDefinitions.divisionNumbersOfChildren =
-            returnSequenceNumbersOfChildrenDefinition(DIVISION_SEQUENCE, {
-                isDocument: true,
-            });
+        // The document numbers the top-level divisions, counting through any
+        // `<div>` or `<cascade>` among them, from the `initializeCounters` the
+        // hosting page passed in. See `utils/sequenceNumbering.js`.
+        stateVariableDefinitions.divisionOffset = returnSequenceStartDefinition(
+            DIVISION_SEQUENCE,
+            { isDocument: true },
+        );
 
         // Note: style definition state variables allow one to redefine the style
         // via styledefinitions inside a setup in the document
@@ -164,11 +166,19 @@ export default class Document extends BaseComponent {
         // state variable.
         delete stateVariableDefinitions.aggregateScores;
 
-        // `creditAchievedForProgress` exists so a `<cascade>` can ask whether a
-        // step is complete. A document is never a step of one, and the shared
-        // definition is written against the `aggregateScores` just deleted, so
-        // it goes too rather than being overridden the way `creditAchieved` is.
+        // `tracksProgress` and the credits it gates exist so a `<cascade>` can
+        // ask whether a step is complete, and a heading bar can show it. A
+        // document is never a step of one and has no heading bar, and
+        // `tracksProgress` is written against the `aggregateScores` just
+        // deleted, so they go too rather than being overridden the way
+        // `creditAchieved` is.
+        delete stateVariableDefinitions.tracksProgress;
         delete stateVariableDefinitions.creditAchievedForProgress;
+        delete stateVariableDefinitions.creditAchievedForTrackedProgress;
+
+        // Nor does it carry a weight: it has no `weight` attribute, and no
+        // container around it to weigh it in.
+        delete stateVariableDefinitions.weight;
 
         // The shared submit labels read the *enclosing* document's language,
         // which is right for everything inside a document and wrong for the
@@ -650,7 +660,10 @@ export default class Document extends BaseComponent {
                         weight;
                     totalWeight += weight;
                 }
-                let creditAchievedIfSubmit = creditSum / totalWeight;
+                // Same rule as `creditAchieved`: full credit when the total
+                // weight is not positive (no scored items, or all weight 0).
+                let creditAchievedIfSubmit =
+                    totalWeight > 0 ? creditSum / totalWeight : 1;
 
                 return { setValue: { creditAchievedIfSubmit } };
             },
@@ -672,9 +685,8 @@ export default class Document extends BaseComponent {
                 },
                 variantDescendants: {
                     dependencyType: "descendant",
-                    componentTypes: Object.keys(
-                        componentInfoObjects.componentTypesCreatingVariants,
-                    ),
+                    componentTypes:
+                        variantDescendantComponentTypes(componentInfoObjects),
                     variableNames: [
                         "isVariantComponent",
                         "generatedVariantInfo",

@@ -12,23 +12,27 @@ import {
     adjustForCreateComponentIdxName,
     componentAndRenderedDescendants,
     expandCompositeComponent,
+    shadowReplacementsStateIdPrefix,
 } from "./CompositeExpander";
 import { deleteComponents } from "./DeletionEngine";
 import {
     addReplacementsToResolver,
     determineParentAndIndexResolutionForResolver,
     gatherDiagnosticsAndAssignDoenetMLRange,
+    reportConditionDiagnostics,
     refreshRootNames,
 } from "./ResolverAdapter";
-import { postProcessCopy } from "../utils/copy";
-import { preprocessAttributesObject } from "../utils/attributes";
-import { convertUnresolvedAttributesForComponentType } from "../utils/dast/convertNormalizedDast";
 import {
-    createComponentIndicesFromSerializedChildren,
-    createNewComponentIndices,
-} from "../utils/componentIndices";
+    addShadowingCompositeResponseMark,
+    namesReachedThroughCopy,
+    postProcessCopy,
+} from "../utils/copy";
+import { createComponentIndicesForShadowedReplacements } from "../utils/componentIndices";
 import { rethrowIfCircular } from "./dependencies/CircularDependencyError";
-import { giveListEntriesToIndexParent } from "./listEntryResolverNodes";
+import {
+    giveListEntriesToIndexParent,
+    giveReferenceContentToIndexParent,
+} from "./listEntryResolverNodes";
 
 /**
  * Loose-typed bag describing one entry in the `componentChanges` array
@@ -163,7 +167,7 @@ export class CompositeReplacementUpdater {
         // componentInfoObjects
         // flags
         // resolveItem: a function that the composite can use to resolve any state variables
-        // publicCaseInsensitiveAliasSubstitutions: a function that can be used to find a case insensitive match
+        // publicAliasSubstitutions: a function that can be used to find a case insensitive match
         //   to a public state variable, substituting aliases if necessary
         let initialNComponents;
         let replacementResults;
@@ -180,14 +184,13 @@ export class CompositeReplacementUpdater {
                     nComponents: this.core._components.length,
                     workspace: component.replacementsWorkspace,
                     componentInfoObjects: this.core.componentInfoObjects,
+                    allDoenetMLs: this.core.allDoenetMLs,
                     flags: this.core.flags,
                     resolveItem: this.core.dependencies.resolveItem.bind(
                         this.core.dependencies,
                     ),
-                    publicCaseInsensitiveAliasSubstitutions:
-                        this.core.publicCaseInsensitiveAliasSubstitutions.bind(
-                            this.core,
-                        ),
+                    publicAliasSubstitutions:
+                        this.core.publicAliasSubstitutions.bind(this.core),
                 });
 
             replacementResults = {
@@ -236,6 +239,8 @@ export class CompositeReplacementUpdater {
                 sourceDoc: parent.sourceDoc,
             });
         }
+
+        reportConditionDiagnostics({ core: this.core, component });
 
         // iterate through all replacement changes
         for (let change of replacementResults.replacementChanges) {
@@ -618,6 +623,26 @@ export class CompositeReplacementUpdater {
             core: this.core,
             composite: component,
         });
+        // What an index after a group holding only a reference does with what
+        // the reference made, now that it changed
+        await giveReferenceContentToIndexParent({
+            core: this.core,
+            composite: component,
+        });
+        // The shadows of the composite got their new replacements with it
+        // (`createShadowedReplacements`), so their index parents, such as a
+        // `<group extend="$r[1]">` of an iteration holding `$cc.x`, are told
+        // the same (#2520 item 5).
+        for (const shadow of allExpandableShadows(component)) {
+            await giveListEntriesToIndexParent({
+                core: this.core,
+                composite: shadow,
+            });
+            await giveReferenceContentToIndexParent({
+                core: this.core,
+                composite: shadow,
+            });
+        }
 
         const results = {
             success: true,
@@ -788,6 +813,8 @@ export class CompositeReplacementUpdater {
                 core: this.core,
                 components: replacementsToDelete,
                 skipProcessingChildrenOfParents: [composite.parentIdx!],
+                keepSavedStateFor:
+                    change.keepSavedState === true ? composite : undefined,
             });
 
             if (processNewChildren) {
@@ -950,49 +977,45 @@ export class CompositeReplacementUpdater {
                 shadowingComponent.replacementsWorkspace.replacementsCreated = 0;
 
                 const stateIdInfo = {
-                    prefix: `${shadowingComponent.stateId}|`,
+                    prefix: await shadowReplacementsStateIdPrefix(
+                        shadowingComponent,
+                        componentToShadow,
+                    ),
                     num: shadowingComponent.replacementsWorkspace
                         .replacementsCreated,
                 };
 
                 let nComponents = this.core._components.length;
                 let newNComponents = nComponents;
-                for (let [idx, repl] of replacementsToShadow.entries()) {
+                // as the mediating copy was made (`namesReachedThroughCopy`)
+                const namesReached = namesReachedThroughCopy(
+                    this.core._components[
+                        shadowingComponent.shadows.compositeIdx
+                    ],
+                );
+                const serializedReplacementsToShadow = [];
+                for (const repl of replacementsToShadow) {
                     if (typeof repl === "object") {
-                        const serializedComponent = await repl.serialize();
-
-                        if (
-                            shadowingComponent.constructor
-                                .useSerializedChildrenComponentIndices
-                        ) {
-                            const res =
-                                createComponentIndicesFromSerializedChildren(
-                                    [serializedComponent],
-                                    [
-                                        shadowingComponent.serializedChildren[
-                                            idx
-                                        ],
-                                    ],
-                                    newNComponents,
-                                    stateIdInfo,
-                                );
-                            newNComponents = res.nComponents;
-
-                            newSerializedReplacements.push(...res.components);
-                        } else {
-                            const res = createNewComponentIndices(
-                                [serializedComponent],
-                                newNComponents,
-                                stateIdInfo,
-                            );
-                            newNComponents = res.nComponents;
-
-                            newSerializedReplacements.push(...res.components);
-                        }
+                        serializedReplacementsToShadow.push(
+                            await repl.serialize({
+                                namesReachedThroughCopy: namesReached,
+                            }),
+                        );
                     } else {
-                        newSerializedReplacements.push(repl);
+                        serializedReplacementsToShadow.push(repl);
                     }
                 }
+                const replacementsResult =
+                    createComponentIndicesForShadowedReplacements({
+                        serializedReplacements: serializedReplacementsToShadow,
+                        shadowingComponent,
+                        nComponents: newNComponents,
+                        stateIdInfo,
+                    });
+                newNComponents = replacementsResult.nComponents;
+                newSerializedReplacements.push(
+                    ...replacementsResult.components,
+                );
 
                 shadowingComponent.replacementsWorkspace.replacementsCreated =
                     stateIdInfo.num;
@@ -1030,48 +1053,16 @@ export class CompositeReplacementUpdater {
                         componentIdx: shadowingComponent.shadows.compositeIdx,
                     });
 
-                    // TODO: is isResponse the only attribute to convert?
-                    if (shadowingComponent.attributes.isResponse) {
-                        let compositeAttributesObj = preprocessAttributesObject(
-                            shadowingComponent.constructor.createAttributesObject(),
-                        );
-
-                        for (let repl of newSerializedReplacements) {
-                            if (typeof repl !== "object") {
-                                continue;
-                            }
-
-                            // add attributes
-                            if (!repl.attributes) {
-                                repl.attributes = {};
-                            }
-                            let nComponents = this.core._components.length;
-                            const res =
-                                convertUnresolvedAttributesForComponentType({
-                                    attributes: {
-                                        isResponse:
-                                            shadowingComponent.attributes
-                                                .isResponse,
-                                    },
-                                    componentType: repl.componentType,
-                                    componentInfoObjects:
-                                        this.core.componentInfoObjects,
-                                    compositeAttributesObj,
-                                    nComponents,
-                                });
-
-                            const attributesFromComposite = res.attributes;
-                            nComponents = res.nComponents;
-                            if (nComponents > this.core._components.length) {
-                                this.core._components[nComponents - 1] =
-                                    undefined;
-                            }
-
-                            Object.assign(
-                                repl.attributes,
-                                attributesFromComposite,
-                            );
-                        }
+                    // the mark an award's `referencesAreResponses` gave
+                    // this shadow
+                    const nComponents = addShadowingCompositeResponseMark({
+                        shadowingComponent,
+                        serializedReplacements: newSerializedReplacements,
+                        componentInfoObjects: this.core.componentInfoObjects,
+                        nComponents: this.core._components.length,
+                    });
+                    if (nComponents > this.core._components.length) {
+                        this.core._components[nComponents - 1] = undefined;
                     }
                 } catch (e: any) {
                     rethrowIfCircular(e);
@@ -1385,6 +1376,10 @@ export class CompositeReplacementUpdater {
     }) {
         let replacementsToWithhold = change.replacementsToWithhold;
 
+        // What is shown changes, and with it which conditions report
+        // (`Core.isComponentShown`).
+        this.core.diagnosticsManager.markShownChanged();
+
         let changeInReplacementsToWithhold;
         if (component.replacementsToWithhold !== undefined) {
             changeInReplacementsToWithhold =
@@ -1451,8 +1446,9 @@ export class CompositeReplacementUpdater {
             //
             // `addBlockersFromChangedReplacements` is deliberately *outside*
             // the guard. It reaches `addBlocker`, whose cycle check throws
-            // the `CircularDependencyError` that reports a cycle (#387) and
-            // is what several documents rely on to fail to build at all.
+            // the `CircularDependencyError` that reports a cycle (#387): at
+            // load, the document is built again around it (D57); after load,
+            // the document stops.
             // Catching that here would turn a reported cycle into a document
             // that carries on resolving one.
             let indexParentComposite: any = null;
@@ -1665,6 +1661,22 @@ function findExpandableShadowByCompositeIdx(
         }
     }
     return undefined;
+}
+
+/**
+ * The components that shadow `component`, and those that shadow them, in
+ * turn (`iterateExpandableShadows`), each once.
+ */
+function allExpandableShadows(component: any, seen = new Set<any>()): any[] {
+    const found: any[] = [];
+    for (const shadow of iterateExpandableShadows(component)) {
+        if (seen.has(shadow)) {
+            continue;
+        }
+        seen.add(shadow);
+        found.push(shadow, ...allExpandableShadows(shadow, seen));
+    }
+    return found;
 }
 
 function calculateAllComponentsShadowing(component: any): ComponentIdx[] {

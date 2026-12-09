@@ -49,13 +49,9 @@ line-equation-invalid-format = Neveljavna oblika enačbe premice v spremenljivka
 
 ray-overprescribed-through = Poltrak je podan z through, endpoint in direction. Podano through se prezre.
 
-ray-dimension-mismatch = Neujemanje numDimensions pri poltraku.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor je podan s head, tail in displacement. Podano head se prezre.
-
-vector-dimension-mismatch = Neujemanje numDimensions pri vektorju.
 
 ## Attracting and constraining
 

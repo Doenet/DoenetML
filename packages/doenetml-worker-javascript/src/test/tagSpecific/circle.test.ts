@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import {
     moveCircle,
@@ -2474,23 +2475,15 @@ describe("Circle tag tests @group3", async () => {
         await check_circle1_exact({ cx, cy, r: 2, core, resolvePathToNodeIdx });
 
         // move circle
+        // The center and the through point read each other, so their writes
+        // disagree: the center's, the circle's first point, wins (D65
+        // decision 2) and the circle deforms, with no follow-up moving the
+        // through point by how far the center missed (INT-4, #2781
+        // decision 5). The through point is then twice as high as the
+        // center.
         let desiredCy = 5;
-        cy = 11 / 4;
+        cy = 5;
         cx = -3;
-        // Note: the following isn't the desired behavior, but it is a result of the situation
-        // appearing to be that of a constrained center and a free through point when moving the circle.
-        // (The through point ends up where requested but the center got altered.)
-        // Since we care about that situation (see test "circle with center and through point, center constrained")
-        // but don't care as much about this contrived situation,
-        // we live with this more complicated behavior in the case where we have this strange relationship
-        // between the through point and the center.
-        // The attempt to move the through point a second time to preserve the radius yield this result:
-        // Given previous radius is 2, would move through point to (-3, 5+2),
-        // so that center of circle would initially be (-3,(5+2)/2).
-        // Since center changed from given value but through point didn't,
-        // it will attempt to move through point back to radius 2 above center,
-        // i.e., to (-3, (5+2)/2+2)) = (-3, 11/2)
-        // which will make the center be (-3, 11/4)
         await moveCircle({
             componentIdx: await resolvePathToNodeIdx("circle1"),
             cx,
@@ -2524,15 +2517,10 @@ describe("Circle tag tests @group3", async () => {
         });
 
         // move circle below x-axis
+        // (the center's write wins, as above)
         desiredCy = -31;
-        cy = -5 / 2;
+        cy = -31;
         cx = 4;
-        // Note: Given previous radius is 7, would move through point to (4, -24),
-        // so that center of circle would initially be (4,-12).
-        // Since center changed from given value but through point didn't,
-        // it will attempt to move through point back to radius 7 above center,
-        // i.e., to (4, -5)
-        // which will make the center be (4, -5/2)
         await moveCircle({
             componentIdx: await resolvePathToNodeIdx("circle1"),
             cx,
@@ -2566,38 +2554,46 @@ describe("Circle tag tests @group3", async () => {
         });
     }
 
-    it("circle where center depends on through point", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "circle where center depends on through point (INT-4)",
+        { tags: principle("INT-4") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
         <circle name="circle1" through="(1,4)" center="($circle1.throughPointX1_1, $circle1.throughPointX1_2/2)"/>
         <point extend="$circle1.center" name="centerCopy" />
     </graph>
   `,
-        });
+            });
 
-        await test_circle_center_and_through_point_interdependent({
-            core,
-            resolvePathToNodeIdx,
-        });
-    });
+            await test_circle_center_and_through_point_interdependent({
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
-    it("circle where through point depends on center", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "circle where through point depends on center (INT-4)",
+        { tags: principle("INT-4") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
         <circle name="circle1" through="($circle1.centerX1,$(circle1.centerX2)2)" center="(1,2)" />
         <point extend="$circle1.center" name="centerCopy" />
     </graph>
 
   `,
-        });
+            });
 
-        await test_circle_center_and_through_point_interdependent({
-            core,
-            resolvePathToNodeIdx,
-        });
-    });
+            await test_circle_center_and_through_point_interdependent({
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
     it("circle where through point 2 depends on through point 1", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6021,23 +6017,23 @@ $c7.radius
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
-        <styleDefinition stylenumber="1" lineColor="blue" fillColor="blue" lineWidth="2" lineStyle="solid" />
-        <styleDefinition stylenumber="2" lineColor="red" fillColor="green" lineWidth="2" lineStyle="solid" fillStyle="horizontal" />
+        <styleDefinition styleNumber="1" lineColor="blue" fillColor="blue" lineWidth="2" lineStyle="solid" />
+        <styleDefinition styleNumber="2" lineColor="red" fillColor="green" lineWidth="2" lineStyle="solid" fillStyle="horizontal" />
 
-        <styleDefinition stylenumber="3" lineColor="blue" fillColor="blue" lineWidth="5" lineStyle="solid" />
-        <styleDefinition stylenumber="4" lineColor="red" fillColor="green" lineWidth="1" lineStyle="dotted" fillStyle="dots" />
+        <styleDefinition styleNumber="3" lineColor="blue" fillColor="blue" lineWidth="5" lineStyle="solid" />
+        <styleDefinition styleNumber="4" lineColor="red" fillColor="green" lineWidth="1" lineStyle="dotted" fillStyle="dots" />
     </setup>
 
     <graph>
       <circle center="(-8,0)" name="c1" />
       <circle center="(-8,4)" name="c2" filled fillStyle="vertical" />
-      <circle center="(-4,0)" name="c3" stylenumber="2" />
-      <circle center="(-4,4)" name="c4" stylenumber="2" filled />
+      <circle center="(-4,0)" name="c3" styleNumber="2" />
+      <circle center="(-4,4)" name="c4" styleNumber="2" filled />
 
-      <circle center="(0,0)" name="c5" stylenumber="3"/>
-      <circle center="(0,4)" name="c6" stylenumber="3" filled />
-      <circle center="(4,0)" name="c7" stylenumber="4" />
-      <circle center="(4,4)" name="c8" stylenumber="4" filled />
+      <circle center="(0,0)" name="c5" styleNumber="3"/>
+      <circle center="(0,4)" name="c6" styleNumber="3" filled />
+      <circle center="(4,0)" name="c7" styleNumber="4" />
+      <circle center="(4,4)" name="c8" styleNumber="4" filled />
 
     </graph>
 
@@ -6407,5 +6403,62 @@ $c7.radius
         const circle = stateVariables[await resolvePathToNodeIdx("c")];
         expect(circle.stateValues.radius.tree).eq("a");
         expect(circle.stateValues.numericalRadius).eqls(NaN);
+    });
+
+    it("a circle, parabola, regular polygon or rectangle made from one missing point is missing", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<pointList name="pl">(1,2) (3,4)</pointList>
+<graph>
+  <circle name="c1" center="$nothing" radius="2"/>
+  <circle name="c2" center="$pl[3]"/>
+  <circle name="c3" center="$pl[1]"/>
+  <parabola name="pa1" vertex="$nothing"/>
+  <parabola name="pa2" vertex="$pl[3]"/>
+  <parabola name="pa3" vertex="$pl[1]"/>
+  <regularPolygon name="rp1" center="$nothing"/>
+  <regularPolygon name="rp2" center="$pl[3]" numVertices="4"/>
+  <regularPolygon name="rp3" center="$pl[1]" numVertices="4"/>
+  <rectangle name="re1" center="$pl[3]"/>
+  <rectangle name="re2" center="$pl[1]"/>
+  <triangle name="t1" vertices="(1,2) $nothing (3,4)"/>
+</graph>
+`,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const missing: Record<string, boolean> = {};
+        for (const name of [
+            "c1",
+            "c2",
+            "c3",
+            "pa1",
+            "pa2",
+            "pa3",
+            "rp1",
+            "rp2",
+            "rp3",
+            "re1",
+            "re2",
+            "t1",
+        ]) {
+            missing[name] =
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.valueMissing;
+        }
+        expect(missing).eqls({
+            c1: true,
+            c2: true,
+            c3: false,
+            pa1: true,
+            pa2: true,
+            pa3: false,
+            rp1: true,
+            rp2: true,
+            rp3: false,
+            re1: true,
+            re2: false,
+            t1: true,
+        });
     });
 });

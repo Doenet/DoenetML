@@ -36,13 +36,9 @@ line-equation-invalid-format = Tsy mety ny endriky ny equation-n'ny tsipika amin
 
 ray-overprescribed-through = Voafaritry ny through, endpoint ary direction ny taratra. Tsy raharahaina ny through voafaritra.
 
-ray-dimension-mismatch = Tsy mifanaraka ny numDimensions ao amin'ny taratra.
-
 ## `<vector>`
 
 vector-overprescribed-head = Voafaritry ny head, tail ary displacement ny vektera. Tsy raharahaina ny head voafaritra.
-
-vector-dimension-mismatch = Tsy mifanaraka ny numDimensions ao amin'ny vektera.
 
 ## Attracting and constraining
 

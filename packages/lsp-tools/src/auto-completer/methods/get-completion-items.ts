@@ -22,7 +22,7 @@ import type {
 import type { DastElement } from "@doenet/parser";
 import { AutoCompleter } from "../index";
 import { walkIndexAliases } from "../index-aliases";
-import { hasImplicitSingleIndex } from "../select-family";
+import { hasImplicitIndex, isOneShownThing } from "../select-family";
 import { mergeDeclaredIntoSchemaAttributes } from "../module-attributes";
 import { getElementAttributeValue } from "../dast-attribute-utils";
 import { generateAnnotationSkeletonSnippet } from "./generate-annotation-skeleton";
@@ -724,9 +724,9 @@ function indexAliasCompletionItems(
         autoCompleter.sourceObj.getParentElementName(containerNode),
     );
     const arrayName = unresolvedPathParts[0];
-    const arrayProp = helpSchema?.properties?.find(
-        (p) => p.name.toLowerCase() === arrayName.toLowerCase(),
-    );
+    // Property names are matched exactly (NAME-0, D51), as the core
+    // resolves them: `$v.HEAD` names nothing (`doenet-w0104`).
+    const arrayProp = helpSchema?.properties?.find((p) => p.name === arrayName);
     if (!arrayProp) return null;
 
     // Locate the array-prop segment in the caller's path. `pathParts` is
@@ -866,9 +866,11 @@ function createQuoteWrapCompletionItems({
  * This function analyzes the cursor context to determine what type of completions
  * are appropriate and returns a combination of:
  * - Ref-name completions after `$` in text content or attribute values, including
- *   `$name[]` snippet completions for takesIndex elements
+ *   `$name[]` snippet completions for takesIndex elements,
+ *   and names every branch of a `<conditionalContent>` or one-pick `<select>` declares
  * - Ref-member completions after `.` on a resolved ref chain, filtered by addressability
- *   and visibility rules (ChildrenInvisibleToTheirGrandparents, sugar hiding, etc.)
+ *   and visibility rules (ChildrenInvisibleToTheirGrandparents, the names every
+ *   branch of a branch container shares, etc.)
  * - Additional injected ref names (e.g., repeat valueName/indexName) from
  *   rustResolverAdapter.getDerivedRepeatNames()
  * - Schema-based element completions (allowed elements based on parent/context)
@@ -977,8 +979,22 @@ export async function getCompletionItems(
         // Inject additional names (e.g. repeat valueName/indexName) that
         // don't exist in the raw DAST but are valid at runtime.
         const additionalNames = this.getAdditionalRefNames(offset);
+        // Names every branch of a `<conditionalContent>` or one-pick
+        // `<select>` declares, which the walk above drops for being declared
+        // more than once, but which resolve through the container to the
+        // active branch's (issue #2455). `isNameAddressable` below decides
+        // whether each is reachable from here.
+        const branchNames =
+            this._rustResolverAdapter &&
+            typeof this._rustResolverAdapter.getBranchSharedNames === "function"
+                ? this._rustResolverAdapter.getBranchSharedNames()
+                : [];
         const uniqueNames = [
-            ...new Set([...addressableNames, ...additionalNames]),
+            ...new Set([
+                ...addressableNames,
+                ...additionalNames,
+                ...branchNames,
+            ]),
         ];
         const isAddressableFlags = await Promise.all(
             uniqueNames.map((name) => this.isNameAddressable(offset, name)),
@@ -1001,8 +1017,18 @@ export async function getCompletionItems(
             labelInfo: RefCompletionLabelInfo;
         };
         const referentInfoByName = new Map<string, ReferentInfo>();
-        for (const name of filteredNames) {
-            const resolved = this.resolveRefNameForHelp(offset, name);
+        // A branch-shared name misses the AST-only lookup and falls back to
+        // a worker round trip; issue those concurrently rather than one per
+        // completion item in turn.
+        const resolvedByName = await Promise.all(
+            filteredNames.map(
+                (name) =>
+                    this.resolveRefNameForHelp(offset, name) ??
+                    this.resolveBranchNameForHelp(offset, name),
+            ),
+        );
+        for (const [i, name] of filteredNames.entries()) {
+            const resolved = resolvedByName[i];
             if (!resolved) continue;
             const { referent, line, ownEntry, effectiveEntry } = resolved;
             const detail =
@@ -1157,11 +1183,21 @@ export async function getCompletionItems(
             ] ?? false;
         // Strict-rule shorthand from issue #1181: a select-family container
         // whose count attribute is absent or literal "1" lets `$s.t` resolve
-        // descendants like `$s[1].t`.  We surface the predicate to
+        // the descendants in its pick.  We surface the predicate to
         // `determineVisibleNames` rather than collapsing it into
         // `resolvedPartHasIndex` so the shorthand offers descendants AND keeps
         // the composite's own properties (e.g. `$s.numToSelect`) accessible.
-        const implicitSingleIndex = hasImplicitSingleIndex(resolvedNode);
+        // A select written with `copy` or `extend` and no `numToSelect`
+        // picks as many as its source, which the resolver adapter follows.
+        const adapter = this._rustResolverAdapter;
+        const copyPicksOne = (element: DastElement) =>
+            typeof adapter?.copyPicksOne === "function"
+                ? adapter.copyPicksOne(element)
+                : undefined;
+        const implicitSingleIndex = hasImplicitIndex(
+            resolvedNode,
+            copyPicksOne,
+        );
 
         // When the resolved element does NOT take an index but the user
         // wrote one (e.g. $sec[1].), the access is invalid — return nothing.
@@ -1181,10 +1217,38 @@ export async function getCompletionItems(
         const filteredDescendantNames = [...descendantNames].filter((name) =>
             prefix ? name.toLowerCase().startsWith(prefix) : true,
         );
+        const hiddenMemberNames = new Set(resolved.hiddenMemberNames ?? []);
+        // A one-shown-thing has no `numItems` (D72): `$s.numItems` of a
+        // one-pick select names nothing, though its schema, shared with a
+        // select of several, lists it.
+        if (
+            !resolvedPartHasIndex &&
+            isOneShownThing(resolvedNode, copyPicksOne)
+        ) {
+            hiddenMemberNames.add("numItems");
+        }
+        // A name the branches declare as collections of different tags:
+        // only the properties every one's tag has (#2745 item 7)
+        const otherPropertySets = resolvedPartHasIndex
+            ? []
+            : (resolved.otherDeclarations ?? []).map(
+                  (other) =>
+                      new Set(
+                          (
+                              this.schemaElementsByName[
+                                  this.normalizeElementName(other.name)
+                              ]?.properties ?? []
+                          ).map((prop) => prop.name.toLowerCase()),
+                      ),
+              );
         const filteredPropertyNames = propertyNames.filter(
             (name) =>
                 (!prefix || name.toLowerCase().startsWith(prefix)) &&
-                !descendantNames.has(name),
+                !descendantNames.has(name) &&
+                !hiddenMemberNames.has(name) &&
+                otherPropertySets.every((props) =>
+                    props.has(name.toLowerCase()),
+                ),
         );
 
         const propertyDescriptions = new Map<string, string>();

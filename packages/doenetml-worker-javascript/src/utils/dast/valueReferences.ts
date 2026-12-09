@@ -26,6 +26,7 @@ import {
     staticValueReferenceTarget,
 } from "../valueReference";
 import { sequenceEntryComponentType } from "../sequence";
+import { itemReader } from "./reorderedItemsAtLoad";
 
 /**
  * Turn, in place, every `_copy` that can be a value reference into a `_ref`.
@@ -55,7 +56,7 @@ import { sequenceEntryComponentType } from "../sequence";
  *
  * The referent's type is read from the document: the component under the
  * resolution's `nodeIdx`, the type an `extend` or `copy` will make for the
- * component it names (`createComponentIdx`), or, for the placeholder a
+ * component it names (`_createComponentIdx`), or, for the placeholder a
  * `<repeatForSequence>` makes for its `valueName`, the repeat's `type`.
  *
  * A repeat's value and index (`$v` and `$i` in its template) are planned
@@ -76,7 +77,10 @@ import { sequenceEntryComponentType } from "../sequence";
  * When the award is built it gives each reference to `$val` among its
  * descendants an unresolved `isResponse` (`Award.js`), which a copy resolves
  * for its replacement and a `_ref` does not read; a `_ref` made from one is
- * given the mark here, as a primitive.
+ * given the mark here, as a primitive. (An award made by `copy`, or inside an
+ * extend of what holds it, copies the source award's references, made here
+ * without the mark, and `Award.js` gives a `_ref` among them the mark as a
+ * primitive.)
  */
 export function convertCopiesToValueReferences({
     serializedComponents,
@@ -274,7 +278,7 @@ export function convertCopiesToValueReferences({
                 // (the one its replacement would have had), keeping only the
                 // response marks an answer gave it.
                 component.componentIdx = Number(
-                    (component.attributes.createComponentIdx as any).primitive
+                    (component.attributes._createComponentIdx as any).primitive
                         .value,
                 );
                 component.attributes = separateResponseMarks(
@@ -640,15 +644,25 @@ function forEachReference(
  *
  * The referent's type is read from the document: the component under
  * `nodeIdx`, the type an `extend` or `copy` will make for the component it
- * names (`createComponentIdx`), or, for the placeholder a
- * `<repeatForSequence>` makes for its `valueName`, the repeat's `type`.
+ * names (`_createComponentIdx`), or, for the placeholder a
+ * `<repeatForSequence>` makes for its `valueName`, the repeat's `type`, and
+ * for the one a `<repeat>` makes, with `typeRepeatValues`, the type its
+ * `for` holds (COLL-5, `itemReader`'s `repeatValueType`).
  */
 export function documentReferents({
     serializedComponents,
     componentInfoObjects,
+    typeRepeatValues = false,
 }: {
     serializedComponents: (SerializedComponent | string)[];
     componentInfoObjects: ComponentInfoObjects;
+    /**
+     * Whether the value of a `<repeat>` has the type its `for` decides
+     * (COLL-5), for the checks at load of what a reference is made into
+     * (REF-5, COLL-4). The passes that make references into value
+     * references or a repeat into a list read it as untyped, as it is made.
+     */
+    typeRepeatValues?: boolean;
 }) {
     const componentsByIdx = new Map<number, SerializedComponent>();
     const parentByIdx = new Map<number, SerializedComponent | undefined>();
@@ -657,7 +671,7 @@ export function documentReferents({
     walk(serializedComponents, undefined, [], (component, parent) => {
         componentsByIdx.set(component.componentIdx, component);
         parentByIdx.set(component.componentIdx, parent);
-        const createdIdx = component.attributes.createComponentIdx;
+        const createdIdx = component.attributes._createComponentIdx;
         if (
             component.componentType === "_copy" &&
             createdIdx?.type === "primitive"
@@ -686,6 +700,9 @@ export function documentReferents({
                 setup?.componentType === "_repeatSetup"
                     ? parentByIdx.get(setup.componentIdx)
                     : undefined;
+            if (repeat?.componentType === "repeat") {
+                return typeRepeatValues ? repeatValueType(repeat) : undefined;
+            }
             if (repeat?.componentType !== "repeatForSequence") {
                 return undefined;
             }
@@ -726,23 +743,41 @@ export function documentReferents({
         return componentClass.classForSerializedComponent(node);
     }
 
+    // The type of the value of each `<repeat>`, as its `for` decides it
+    // (COLL-5), by the repeat's index; `null` while it is being decided, so
+    // that a `for` reaching its own value is not decided.
+    const repeatValueTypes = new Map<number, string | undefined | null>();
+    let reader: ReturnType<typeof itemReader> | undefined;
+    function repeatValueType(repeat: SerializedComponent) {
+        const idx = repeat.componentIdx;
+        if (repeatValueTypes.has(idx)) {
+            return repeatValueTypes.get(idx) ?? undefined;
+        }
+        repeatValueTypes.set(idx, null);
+        reader ??= itemReader({ componentInfoObjects, referents });
+        const type = reader.repeatValueType(repeat);
+        repeatValueTypes.set(idx, type);
+        return type;
+    }
+
     function typeMadeByCopy(copy: SerializedComponent | undefined) {
-        const typeAttribute = copy?.attributes.createComponentOfType;
+        const typeAttribute = copy?.attributes._createComponentOfType;
         if (typeAttribute?.type !== "primitive") {
             return undefined;
         }
-        return componentInfoObjects.componentTypeLowerCaseMapping[
-            String(typeAttribute.primitive.value).toLowerCase()
-        ];
+        return componentInfoObjects.componentTypeAsWritten(
+            String(typeAttribute.primitive.value),
+        );
     }
 
-    return {
+    const referents = {
         componentsByIdx,
         parentByIdx,
         copiesByCreatedIdx,
         referentType,
         referentClass,
     };
+    return referents;
 }
 
 /**
@@ -763,14 +798,14 @@ type NamedReference = {
  */
 function hasOnlyResponseMarks(component: SerializedComponent) {
     return Object.keys(component.attributes).every((name) =>
-        RESPONSE_MARKS.has(name.toLowerCase()),
+        RESPONSE_MARKS.has(name),
     );
 }
 
 /**
  * The type an `extend` with nothing written on it but the reference names
  * (`<math extend="$m"/>`), which `convertRefsToCopies` made a `_copy` with
- * only `createComponentOfType`, `createComponentIdx`, `copyInChildren` and
+ * only `_createComponentOfType`, `_createComponentIdx`, `_copyInChildren` and
  * the name the document generated for it, and no children; `undefined` for
  * anything else (a name the author wrote, another attribute, a child, a
  * `copy`). The `isPotentialResponse="true"` an `<answer>` with no input
@@ -789,10 +824,10 @@ function unadornedExtendType(component: SerializedComponent) {
         !Object.entries(component.attributes).every(
             ([name, attribute]) =>
                 [
-                    "createComponentOfType",
-                    "createComponentIdx",
-                    "createComponentName",
-                    "copyInChildren",
+                    "_createComponentOfType",
+                    "_createComponentIdx",
+                    "_createComponentName",
+                    "_copyInChildren",
                 ].includes(name) ||
                 (name === "isPotentialResponse" &&
                     attribute.type === "unresolved" &&
@@ -804,7 +839,7 @@ function unadornedExtendType(component: SerializedComponent) {
         return undefined;
     }
     // a name the document generated (`_math2`), not one the author wrote
-    const nameAttribute = component.attributes.createComponentName;
+    const nameAttribute = component.attributes._createComponentName;
     if (
         nameAttribute !== undefined &&
         !(
@@ -814,8 +849,8 @@ function unadornedExtendType(component: SerializedComponent) {
     ) {
         return undefined;
     }
-    const typeAttribute = component.attributes.createComponentOfType;
-    const idxAttribute = component.attributes.createComponentIdx;
+    const typeAttribute = component.attributes._createComponentOfType;
+    const idxAttribute = component.attributes._createComponentIdx;
     if (
         typeAttribute?.type !== "primitive" ||
         idxAttribute?.type !== "primitive" ||
@@ -828,11 +863,11 @@ function unadornedExtendType(component: SerializedComponent) {
 
 /**
  * Whether the one attribute of `component` is the
- * `createComponentOfType="integer"` that `convertRefsToCopies` gives a bare
+ * `_createComponentOfType="integer"` that `convertRefsToCopies` gives a bare
  * reference written between the brackets of another reference's path.
  */
 function asksOnlyForAnInteger(component: SerializedComponent) {
-    const typeAttribute = component.attributes.createComponentOfType;
+    const typeAttribute = component.attributes._createComponentOfType;
     return (
         Object.keys(component.attributes).length === 1 &&
         typeAttribute?.type === "primitive" &&

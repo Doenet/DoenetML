@@ -36,13 +36,9 @@ line-equation-invalid-format = E lē saʻo le faʻatulagaga o le faʻatusa laina
 
 ray-overprescribed-through = Ua faʻamaoti le aū e ala i le through, endpoint ma le direction. E lē amanaʻia le through na faʻamaoti.
 
-ray-dimension-mismatch = E lē fetaui le numDimensions i le aū.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ua faʻamaoti le veta e ala i le head, tail ma le displacement. E lē amanaʻia le head na faʻamaoti.
-
-vector-dimension-mismatch = E lē fetaui le numDimensions i le veta.
 
 ## Attracting and constraining
 

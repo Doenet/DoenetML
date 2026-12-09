@@ -706,8 +706,11 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         ).eq(num2);
     });
 
-    it("select doesn't change dynamically", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
+    it("numToSelect and the range from an input are an error at load", async () => {
+        // What a selection chooses from can't come from an input
+        // (D39, SEL-1): an error at load in every variant, and the choice
+        // chooses nothing.
+        const { core } = await createTestCore({
             doenetML: `
     <mathInput prefill="5" name="numToSelect"/>
     <mathInput prefill="3" name="maxNum"/>
@@ -722,74 +725,8 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
     </p>
     `,
         });
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let sample1replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample1"),
-        );
-        let sample2replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample2"),
-        );
-        expect(sample1replacements.length).eq(5);
-        expect(sample2replacements.length).eq(2);
-        let sample1numbers = sample1replacements.map(
-            (x) => x.stateValues.value,
-        );
-        let sample2numbers = sample2replacements.map(
-            (x) => x.stateValues.value,
-        );
-
-        for (let num of sample1numbers) {
-            expect([2, 3].includes(num)).eq(true);
-        }
-        for (let num of sample2numbers) {
-            expect([2, 3, 5, 7].includes(num)).eq(true);
-        }
-
-        // Nothing changes when change mathInputs
-        await updateMathInputValue({
-            latex: "7",
-            componentIdx: await resolvePathToNodeIdx("numToSelect"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "11",
-            componentIdx: await resolvePathToNodeIdx("maxNum"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "16",
-            componentIdx: await resolvePathToNodeIdx("numToSelect2"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "18",
-            componentIdx: await resolvePathToNodeIdx("maxNum2"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        sample1replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample1"),
-        );
-        sample2replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample2"),
-        );
-
-        expect(sample1replacements.map((x) => x.stateValues.value)).eqls(
-            sample1numbers,
-        );
-        expect(sample2replacements.map((x) => x.stateValues.value)).eqls(
-            sample2numbers,
-        );
+        const errors = getDiagnosticsByType(core).errors;
+        expect(errors.map((e) => e.code)).eqls(Array(2).fill("doenet-e0070"));
     });
 
     it("select doesn't resample in dynamic repeat", async () => {
@@ -1104,9 +1041,8 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         expect(secondNumbers).eqls(originalNumbers);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the selectPrimeNumbers is hidden
+    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // #246), so the second paragraph shows what the first does.
     it("selectPrimeNumbers hides dynamically", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -1148,7 +1084,7 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
 
         await updateBooleanInputValue({
             boolean: true,
@@ -1167,7 +1103,7 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         ).eq(`, ${d}`);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`, ${d}`);
 
         await updateBooleanInputValue({
             boolean: false,
@@ -1186,7 +1122,7 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
     });
 
     it("numToSelect from selectFromSequence", async () => {
@@ -1294,11 +1230,11 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         nums4.length = 5;
         nums5.length = 5;
 
-        nums1.fill("", n1);
-        nums2.fill("", n2);
-        nums3.fill("", n3);
-        nums4.fill("", n4);
-        nums5.fill("", n5);
+        nums1.fill("＿", n1);
+        nums2.fill("＿", n2);
+        nums3.fill("＿", n3);
+        nums4.fill("＿", n4);
+        nums5.fill("＿", n5);
 
         let l = ["a", "b", "c", "d", "e"];
 

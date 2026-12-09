@@ -9,6 +9,11 @@ and the API equivalents of blocked CLI commands (`gh api --method PUT .../merge`
 This hook parses the whole command instead, so it enforces the same intent
 regardless of surface form.
 
+One mutating `gh api` call is allowed: editing a pull request's title or
+description, when the WHOLE command is exactly that call and nothing else
+(`PR_TEXT_EDIT`). Anything that deviates from that form is checked by the
+rules as if there were no exception.
+
 Contract (identical to the other PreToolUse hooks in this dir): read the hook
 JSON on stdin, inspect `.tool_input.command`; on a match, print an explanation
 to stderr and exit 2 (which blocks the tool call). Otherwise exit 0. Parsing
@@ -82,10 +87,18 @@ RULES = [
         "Managing repository/CI secrets is out of bounds for agents.",
     ),
     (
-        rf"\bgh\b{GAP}\bapi\b{GAP}(?:-X|--method[= ])\s*(?:PUT|PATCH|DELETE)\b",
+        # `-X PATCH`, `-XPATCH`, `-X=PATCH`, a cluster such as `-iX PATCH`,
+        # `--method PATCH`; and gh also takes them before `api`
+        # (`gh -X PATCH api ...`).
+        rf"\bgh\b{GAP}(?:\bapi\b{GAP})?(?:(?<![-\w])(?-i:-[A-Za-z]*X)=?|--method[= ])\s*(?:PUT|PATCH|DELETE)\b",
         "A mutating `gh api` call (PUT/PATCH/DELETE) is the API equivalent of "
         "merging a PR or deleting/editing a repo/secret/release. Use a read-only "
-        "(GET) or comment-posting (POST) call instead.",
+        "(GET) or comment-posting (POST) call instead. The one exception is "
+        "editing a pull request's title or description, as a command of its "
+        "own in exactly this form: `gh api -X PATCH "
+        "repos/<owner>/<repo>/pulls/<number> -F body=@<file>` (and/or "
+        "`-F title=@<file>`), single spaces, each field once, with an "
+        "absolute plain file path.",
     ),
     (
         rf"\b(?:npm|pnpm|yarn)\b{GAP}\bpublish\b",
@@ -128,6 +141,32 @@ RULES = [
 
 COMPILED = [(re.compile(pat, re.IGNORECASE), reason) for pat, reason in RULES]
 
+# The one mutating `gh api` call agents may make: editing a pull request's title
+# or description after review. Allowed only when it is the whole command, in
+# exactly this form (single spaces), with each field read from a file whose
+# path is absolute and plain (letters, digits, `_ . / + -`): no quotes, `$`,
+# backticks, `~`, whitespace, `#` or shell operators anywhere, so there is
+# nothing for the shell to read differently from this pattern. Only `title`
+# and `body`, each at most once: no `state` (closing the PR), `base`
+# (retargeting it) or `--input`. The footer and title hooks check the files'
+# contents, which is why the paths are absolute and each field appears once.
+_PLAIN_PATH = r"/[\w./+-]+"
+_PR_TEXT_FIELD = rf" (?:-F|--field)[ =](?:title|body)=@{_PLAIN_PATH}"
+PR_TEXT_EDIT = re.compile(
+    r"gh api (?:-X ?PATCH|--method[ =]PATCH)"
+    r" repos/[\w.-]+/[\w.-]+/pulls/[0-9]+"
+    rf"(?:{_PR_TEXT_FIELD}){{1,2}}"
+    r"(?: (?:--jq|-q) \.[\w.]+)?"
+    r"\n?"
+)
+
+
+def _is_pr_text_edit(command: str) -> bool:
+    return bool(PR_TEXT_EDIT.fullmatch(command)) and all(
+        len(re.findall(rf"[ =]{field}=@", command)) <= 1
+        for field in ("title", "body")
+    )
+
 # The command a shell actually executes is unquoted; text passed as data
 # (commit messages, echo/printf, PR `--body`, heredocs) is quoted. Scrub quoted
 # spans and heredoc bodies before pattern-matching so a message that merely
@@ -141,8 +180,10 @@ COMPILED = [(re.compile(pat, re.IGNORECASE), reason) for pat, reason in RULES]
 # `-m "$(printf "... npm publish ...")"`, can still trip a rule. Write such
 # messages/bodies with a heredoc (handled) or `git commit -F <file>` /
 # `--body-file <file>` instead.
-_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1.*?^\s*\2\b",
-                      re.DOTALL | re.MULTILINE)
+_HEREDOC = re.compile(
+    r"<<-?[ \t]*(['\"]?)([A-Za-z_]\w*)\1(?P<rest>[^\n]*)\n.*?^[ \t]*\2(?=[ \t]*(?:\)|$))",
+    re.DOTALL | re.MULTILINE,
+)
 _SQUOTE = re.compile(r"'[^']*'")
 _DQUOTE = re.compile(r'"(?:[^"\\]|\\.)*"')
 
@@ -156,7 +197,13 @@ def _scrub(command: str) -> str:
     # `git checkout main` reads as two commands, not a spurious "push … main".
     s = re.sub(r"\\\n", " ", command)
     s = re.sub(r"(&&|\|\||\|)[ \t]*\n", r"\1 ", s)
-    s = _HEREDOC.sub(" ", s)
+    # The heredoc's body is data; the rest of its opening line is a command.
+    # A comment there (`<<'EOF' # it's`) is dropped, so its quotes can't pair
+    # with later ones.
+    s = _HEREDOC.sub(
+        lambda m: " " + re.sub(r"(^|[ \t])#.*", r"\1", m.group("rest")) + "\n",
+        s,
+    )
     s = _SQUOTE.sub(" ", s)
     s = _DQUOTE.sub(" ", s)
     return s
@@ -355,6 +402,9 @@ def main() -> int:
     if not command:
         return 0
     cwd = payload.get("cwd") or None
+
+    if _is_pr_text_edit(command):
+        return 0
 
     scrubbed = _scrub(command)
     for pattern, reason in COMPILED:

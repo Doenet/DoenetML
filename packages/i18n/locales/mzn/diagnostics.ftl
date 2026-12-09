@@ -65,13 +65,9 @@ line-equation-invalid-format = { $variable1 } و { $variable2 } متغیرون �
 
 ray-overprescribed-through = نیم‌خط ره through و endpoint و direction، هرسه‌تا، مشخص هاکردنه. مشخص‌بَیی through نادیده گرفته بونه.
 
-ray-dimension-mismatch = نیم‌خط دله numDimensions نمی‌خوانه.
-
 ## `<vector>`
 
 vector-overprescribed-head = بردار ره head و tail و displacement، هرسه‌تا، مشخص هاکردنه. مشخص‌بَیی head نادیده گرفته بونه.
-
-vector-dimension-mismatch = بردار دله numDimensions نمی‌خوانه.
 
 ## Attracting and constraining
 

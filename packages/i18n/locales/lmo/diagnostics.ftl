@@ -72,13 +72,9 @@ line-equation-invalid-format = Format minga valid per l'equazion de la linea in 
 
 ray-overprescribed-through = La semiretta l'è definida de through, endpoint e direction.  El through daa el ven ignoraa.
 
-ray-dimension-mismatch = numDimensions el corispond minga in la semiretta.
-
 ## `<vector>`
 
 vector-overprescribed-head = El vettor l'è definii de head, tail e displacement.  El head daa el ven ignoraa.
-
-vector-dimension-mismatch = numDimensions el corispond minga in del vettor.
 
 ## Attracting and constraining
 

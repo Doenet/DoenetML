@@ -11,7 +11,9 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 components that accept a `<numberList>{:dn}` as an input include `<function>{:dn}`, `<repeat>{:dn}`, 
 and `<award>{:dn}`.
 
-When creating a `<numberList>{:dn}`, separate items by **spaces**, not commas.
+When creating a `<numberList>{:dn}`, separate items by **commas** or by
+**spaces**, as for any [list](../concepts/essentialConcepts#lists): `1 2 3` and `1, 2, 3` are the same list, and
+with commas an entry can hold spaces (`1 + 1, 3`).
 The component will default to displaying the list with commas.
 
 <AttrPropDisplay name='numberList'/>
@@ -102,6 +104,37 @@ Here, a `<numberList>{:dn}` stores multiple input values to be used in the subse
 
 
 
+---
+
+### Example: Entries made from earlier entries
+
+
+```doenet-editor-horiz
+<p><mathInput name="total" prefill="20"><label>Total:</label></mathInput></p>
+
+<numberList name="parts">
+  <number>round(0.5$total)</number>
+  <number>round(0.6($total - $parts[1]))</number>
+  <number>$total - $parts[1] - $parts[2]</number>
+</numberList>
+
+<p>The parts: $parts</p>
+```
+
+
+
+An entry can read another entry of the same list, as each entry here reads the
+ones before it. Two entries that each read the other depend on each other, which
+is an error.
+
+In a list that also holds a `<sequence>{:dn}` or another list, an entry can read
+a number written directly in the list, outside any tag, such as the `3` in
+`<numberList name="l">3 <number>$l[1]+1</number> <sequence length="2"/></numberList>{:dn}`,
+when each tag before that number is a `<number>{:dn}`. An entry written as a tag,
+such as `<number>3</number>{:dn}`, can't be read by another entry of that list.
+
+
+
 ## Attribute Examples
 
 ### Attribute Example: unordered
@@ -138,7 +171,7 @@ comparisons (for validation in an `<award>{:dn}` or a `<boolean>{:dn}` for examp
 ```doenet-editor-horiz
 <p><mathInput name="mi1"><label>Enter a list of 3 or more numbers (separated by commas):</label></mathInput></p>
 
-<p><mathList name="mL">$mi1</mathList></p>
+<p><mathList name="mL">$mi1.list</mathList></p>
 
 <p>
   <numberList name="nL" maxNumber="2">

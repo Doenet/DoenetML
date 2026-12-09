@@ -379,7 +379,7 @@ engine once the seam was externalized everywhere.
   <mathInput name="mi" />
   <graph>
     <polygon name="poly" vertices="(0,0) (4,0) (4,4) (0,4)" />
-    <point name="P" x="$mi" y="9"><constraints><constrainTo>$poly</constrainTo></constraints></point>
+    <point name="P" x="$mi" y="9"><constrainTo>$poly</constrainTo></point>
   </graph>
   <answer><award><when>$P = (0,4)</when></award></answer>
   ```

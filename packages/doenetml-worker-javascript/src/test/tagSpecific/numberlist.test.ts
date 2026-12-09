@@ -5,6 +5,7 @@ import {
     updateMathInputValue,
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -536,99 +537,54 @@ describe("NumberList tag tests @group4", async () => {
         await check_items(maxNum);
     });
 
-    it("always merge math lists when have one math child", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
+    // A math is one value; several values are a list (option D): a `<math>`
+    // written with a comma outside brackets in a list is an error at load,
+    // suggesting the items be written in the list.
+    it("a math written with commas as the only child is an error", async () => {
+        let { core } = await createTestCore({
             doenetML: `
     <p name="p1"><numberList name="nl1">
       <math>1,2,3,4,5</math>
     </numberList></p>
-
-    <p name="p2">Third number: $nl1[3]</p>
-    <p name="p3">Fifth number: $nl1[5]</p>
-
-    <p>Change values:
-      <mathInput name="mi1">$nl1[1]</mathInput>
-      <mathInput name="mi2">$nl1[2]</mathInput>
-      <mathInput name="mi3">$nl1[3]</mathInput>
-      <mathInput name="mi4">$nl1[4]</mathInput>
-      <mathInput name="mi5">$nl1[5]</mathInput>
-    </p>
     `,
         });
-
-        async function check_items(vals: number[]) {
-            await test_numberList({
-                core,
-                resolvePathToNodeIdx,
-                name: "nl1",
-                numbers: vals,
-                pName: "p1",
-                text: vals.join(", "),
-            });
-
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
-                    .text,
-            ).eq(`Third number: ${vals[2]}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
-                    .text,
-            ).eq(`Fifth number: ${vals[4]}`);
-        }
-
-        let vals = [1, 2, 3, 4, 5];
-
-        await check_items(vals);
-
-        vals = [6, 7, 8, 9, 10];
-        for (let [i, v] of vals.entries()) {
-            await updateMathInputValue({
-                latex: v.toString(),
-                componentIdx: await resolvePathToNodeIdx(`mi${i + 1}`),
-                core,
-            });
-        }
-        await check_items(vals);
+        const errors = getDiagnosticsByType(core).errors;
+        expect(errors.map((e: any) => e.code)).eqls(["doenet-e0098"]);
+        expect(errors[0].message).toContain(
+            "`<numberList>1,2,3,4,5</numberList>`",
+        );
     });
 
-    it("maxNumber with when have one math child", async () => {
+    // A math whose value is a list (from outside the list) is one entry,
+    // which is not a number (option D).
+    it("maxNumber, with a math whose value is a list as one entry", async () => {
+        // a math whose value is a list is computed: a written one would be
+        // `doenet-e0098` (D81)
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
+    <convertSetToList name="m">{1,2,3,4,5}</convertSetToList>
     <p name="p1"><numberList maxNumber="3" name="nl">
-      <math name="m">1,2,3,4,5</math>
+      $m 6 7 8
     </numberList></p>
 
     <p name="p2">Copied math: $m</p>
 
-    <p name="p3">Copied numberList: $nl</p>
+    <p name="p3">$nl.numComponents</p>
 
     `,
         });
 
-        let vals = [1, 2, 3, 4, 5];
-
-        await test_numberList({
-            core,
-            resolvePathToNodeIdx,
-            name: "nl",
-            numbers: vals.slice(0, 3),
-            pName: "p1",
-            text: vals.slice(0, 3).join(", "),
-        });
-
         let stateVariables = await core.returnAllStateVariables(false, true);
-
+        expect(
+            stateVariables[await resolvePathToNodeIdx("nl")].stateValues
+                .numbers,
+        ).eqls([NaN, 6, 7]);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`Copied math: ${vals.join(", ")}`);
+        ).eq(`Copied math: 1, 2, 3, 4, 5`);
         expect(
             stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).eq(`Copied numberList: ${vals.slice(0, 3).join(", ")}`);
+        ).eq("3");
     });
 
     it("maxNumber with mathList or numberList child", async () => {
@@ -691,7 +647,7 @@ describe("NumberList tag tests @group4", async () => {
         await check_items(maxN);
     });
 
-    it("numberList within numberLists, ignore child hide", async () => {
+    it("numberList within numberLists, a hidden child keeps its value but is not shown", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><numberList hide="true" name="nl1">1 2 3</numberList></p>
@@ -714,7 +670,10 @@ describe("NumberList tag tests @group4", async () => {
             name: "nl2",
             numbers: [4, 1, 2, 3, 5, 1, 2, 3],
             pName: "p2",
-            text: "4, 1, 2, 3, 5, 1, 2, 3",
+            // the hidden child is not drawn, but keeps its place (D29)
+            // a reference to the hidden list is hidden with it (D9,
+            // D66 decision 1); the `extend` with `hide="false"` is shown
+            text: "4, 1, 2, 3",
         });
 
         await test_numberList({
@@ -723,15 +682,20 @@ describe("NumberList tag tests @group4", async () => {
             name: "nl3",
             numbers: [4, 1, 2, 3, 5, 1],
             pName: "p3",
-            text: "4, 1, 2, 3, 5, 1",
+            text: "4, 1",
         });
     });
 
     it("numberList does not force composite replacement, even in boolean", async () => {
+        // `$nothing` is a blank entry (D40), which equals nothing, so the
+        // lists differ; without it they are equal
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b">
       <numberList>$nothing 3</numberList> = <numberList>3</numberList>
+    </boolean>
+    <boolean name="b2">
+      <numberList>3</numberList> = <numberList>3</numberList>
     </boolean>
     `,
         });
@@ -739,6 +703,9 @@ describe("NumberList tag tests @group4", async () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("b")].stateValues.value,
+        ).eq(false);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
         ).eq(true);
     });
 
@@ -1104,7 +1071,7 @@ describe("NumberList tag tests @group4", async () => {
             doenetML: `
     <numberList name="nl"><number>1</number> <number>2</number><number>3</number></numberList>
 
-    <p>Number list as math: <math name="m">$nl</math></p>
+    <p>Number list as math: <math name="m">($nl)</math></p>
     <p>Number list as text: <text name="t">$nl</text></p>
 
     `,
@@ -1114,7 +1081,7 @@ describe("NumberList tag tests @group4", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
                 .tree,
-        ).eqls(["list", 1, 2, 3]);
+        ).eqls(["tuple", 1, 2, 3]);
         expect(
             stateVariables[await resolvePathToNodeIdx("t")].stateValues.value,
         ).eq("1, 2, 3");
@@ -1183,8 +1150,9 @@ describe("NumberList tag tests @group4", async () => {
             doenetML: `
     <numberList name="nl">7 -8</numberList>
 
-    <p name="pText">Text: $nl.text</p>
-    <p name="pLatex">Latex: $nl.latex</p>
+    <p name="pText">Text: <text>$nl</text></p>
+    <p name="pLatex">Latex: $nl[1].latex, $nl[2].latex</p>
+    <p name="pOld">$nl.text $nl.latex</p>
 
     `,
         });
@@ -1198,6 +1166,11 @@ describe("NumberList tag tests @group4", async () => {
             stateVariables[await resolvePathToNodeIdx("pLatex")].stateValues
                 .text,
         ).eq("Latex: 7, -8");
+        // A list's text and LaTeX are not properties of its own (D59):
+        // `$nl.text` and `$nl.latex` name nothing.
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pOld")].stateValues.text,
+        ).eq("＿ ＿");
     });
 
     it("definition and inverse based on shadowed value from a numberList prop", async () => {
@@ -1207,7 +1180,7 @@ describe("NumberList tag tests @group4", async () => {
     <regionBetweenCurves boundaryValues="-5 8" name="rbc" />
 
     <p name="p"><numberList extend="$rbc.boundaryValues" name="nl" /></p>
-    <mathInput name="mi">$rbc.boundaryValues</mathInput>
+    <mathInput list name="mi">$rbc.boundaryValues</mathInput>
 
     `,
         });

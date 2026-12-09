@@ -40,13 +40,9 @@ line-equation-invalid-format = Huru tano ʻore nō te faʻataʻaraʻa o te reni 
 
 ray-overprescribed-through = Ua haʻapāpūhia te hihi e te through, te endpoint ʻe te direction.  ʻAita te through i haʻapāpūhia e faʻaohipahia.
 
-ray-dimension-mismatch = ʻaita te numDimensions e tuʻati i roto i te hihi.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ua haʻapāpūhia te vetetera e te head, te tail ʻe te displacement.  ʻAita te head i haʻapāpūhia e faʻaohipahia.
-
-vector-dimension-mismatch = ʻaita te numDimensions e tuʻati i roto i te vetetera.
 
 ## Attracting and constraining
 

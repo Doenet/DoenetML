@@ -3,6 +3,11 @@ import GraphicalComponent from "./abstract/GraphicalComponent";
 export default class Legend extends GraphicalComponent {
     static componentType = "legend";
 
+    // Only a `<graph>` reads it: placed where it is taken only as any component
+    // (`<section>`), it does nothing, and is an invalid child there
+    // (`doenet-w0107`, `placedWhereNoParentUsesIt` in `ChildMatcher.ts`).
+    static usedOnlyWhereListed = true;
+
     static componentDocs = {
         summary: "A legend describing the contents of a graph",
     };

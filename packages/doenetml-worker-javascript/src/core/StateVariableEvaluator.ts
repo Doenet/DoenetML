@@ -106,9 +106,32 @@ export class StateVariableEvaluator {
         }
 
         let justUpdatedForNewComponent = false;
+        let justRestoredAtLoad = false;
 
-        for (let varName of allStateVariablesAffected) {
-            if (!component.state[varName].isResolved) {
+        // Resolving one of the variables can leave another unresolved again,
+        // one resolved earlier in this loop: resolving can expand a composite
+        // whose new replacements change what a variable of this group depends
+        // on (a reference through a chooser inside a chooser, whose path
+        // resolves further as each expands). So resolve until every variable
+        // of the group is resolved at once, as the definition sets them all.
+        // Each pass expands what was left to expand, so few passes are
+        // needed; the bound only keeps a fault from looping forever.
+        for (let pass = 0; ; pass++) {
+            const unresolved = allStateVariablesAffected.filter(
+                (varName) => !component.state[varName].isResolved,
+            );
+            if (unresolved.length === 0) {
+                break;
+            }
+            if (pass >= 100) {
+                throw Error(
+                    `Can't get value of ${stateVariable} of ${component.componentIdx} as ${unresolved[0]} couldn't be resolved.`,
+                );
+            }
+            for (let varName of unresolved) {
+                if (component.state[varName].isResolved) {
+                    continue;
+                }
                 let result = await this.core.dependencies.resolveItem({
                     componentIdx: component.componentIdx,
                     type: "stateVariable",
@@ -122,10 +145,19 @@ export class StateVariableEvaluator {
                     );
                 }
             }
+        }
 
-            if (component.state[varName].justUpdatedForNewComponent) {
+        for (let varName of allStateVariablesAffected) {
+            const restored =
+                component.state[varName].justUpdatedForNewComponent;
+            if (restored) {
                 delete component.state[varName].justUpdatedForNewComponent;
                 justUpdatedForNewComponent = true;
+                // restored as the document loaded, rather than into a
+                // component made later (`restoredFlag`, `ComponentBuilder`)
+                if (restored !== "afterLoad") {
+                    justRestoredAtLoad = true;
+                }
             }
         }
 
@@ -135,6 +167,7 @@ export class StateVariableEvaluator {
         });
         definitionArgs.componentInfoObjects = this.core.componentInfoObjects;
         definitionArgs.justUpdatedForNewComponent = justUpdatedForNewComponent;
+        definitionArgs.justRestoredAtLoad = justRestoredAtLoad;
         definitionArgs.initialAddPhase = this.core.initialAddPhase;
 
         definitionArgs.freshnessInfo = stateVarObj.freshnessInfo;
@@ -661,94 +694,6 @@ export class StateVariableEvaluator {
             }
         }
 
-        if (result.setCreateComponentOfType) {
-            for (let varName in result.setCreateComponentOfType) {
-                if (
-                    !component.state[varName].shadowingInstructions
-                        ?.hasVariableComponentType
-                ) {
-                    throw Error(
-                        `Cannot set type of ${varName} of ${component.componentIdx} as it it does not have the hasVariableComponentType attribute.`,
-                    );
-                }
-                let changedComponentType = false;
-                let shadowingInstructions =
-                    component.state[varName].shadowingInstructions;
-                if (!shadowingInstructions) {
-                    shadowingInstructions = component.state[
-                        varName
-                    ].shadowingInstructions = {};
-                }
-                let originalCreateComponentOfType =
-                    shadowingInstructions.createComponentOfType;
-                let newCreateComponentOfType =
-                    result.setCreateComponentOfType[varName];
-                if (Array.isArray(originalCreateComponentOfType)) {
-                    if (Array.isArray(newCreateComponentOfType)) {
-                        if (
-                            originalCreateComponentOfType.length !==
-                            newCreateComponentOfType.length
-                        ) {
-                            changedComponentType = true;
-                        } else if (
-                            originalCreateComponentOfType.some(
-                                (v, i) => v != newCreateComponentOfType[i],
-                            )
-                        ) {
-                            changedComponentType = true;
-                        }
-                    } else {
-                        changedComponentType = true;
-                    }
-                } else if (Array.isArray(newCreateComponentOfType)) {
-                    changedComponentType = true;
-                } else {
-                    changedComponentType =
-                        originalCreateComponentOfType !==
-                        newCreateComponentOfType;
-                }
-                if (changedComponentType) {
-                    valuesChanged[varName] = true;
-                }
-                shadowingInstructions.createComponentOfType =
-                    result.setCreateComponentOfType[varName];
-                if (
-                    component.state[varName].isArray &&
-                    component.state[varName].arrayEntryNames
-                ) {
-                    let arrayComponentType =
-                        result.setCreateComponentOfType[varName];
-                    let arrayComponentTypeIsArray =
-                        Array.isArray(arrayComponentType);
-                    for (let arrayEntryName of component.state[varName]
-                        .arrayEntryNames) {
-                        // TODO: address multidimensional arrays
-                        if (arrayComponentTypeIsArray) {
-                            let arrayKeys =
-                                await component.state[arrayEntryName].arrayKeys;
-                            let componentType = [];
-                            for (let arrayKey of arrayKeys) {
-                                let ind =
-                                    component.state[varName].keyToIndex(
-                                        arrayKey,
-                                    );
-                                componentType.push(arrayComponentType[ind]);
-                            }
-                            component.state[
-                                arrayEntryName
-                            ].shadowingInstructions.createComponentOfType =
-                                componentType;
-                        } else {
-                            component.state[
-                                arrayEntryName
-                            ].shadowingInstructions.createComponentOfType =
-                                arrayComponentType;
-                        }
-                    }
-                }
-            }
-        }
-
         if (result.arraySizeChanged) {
             for (let varName of result.arraySizeChanged) {
                 await component.state[varName].adjustArrayToNewArraySize();
@@ -789,6 +734,20 @@ export class StateVariableEvaluator {
                     });
                 }
             }
+        }
+
+        if (
+            result.conditionDiagnostics ||
+            result.conditionDiagnosticsByKey ||
+            this.core.diagnosticsManager._conditionDiagnostics.has(
+                component.componentIdx,
+            )
+        ) {
+            this.setDefinitionConditionDiagnostics({
+                component,
+                stateVariables: allStateVariablesAffected,
+                result,
+            });
         }
 
         for (const [varName, received] of receivedValue) {
@@ -862,6 +821,102 @@ export class StateVariableEvaluator {
         }
 
         return await stateVarObj.value;
+    }
+
+    /**
+     * Report the diagnostics a definition gives on a condition of values that
+     * can change (`result.conditionDiagnostics`): those it gives now, replacing
+     * what it gave the last time it ran, so they go away when the definition
+     * runs again and gives none (B33, DIAG-2). Unlike `sendDiagnostics`, which
+     * stay once added. A definition that returns nothing, as when nothing it
+     * depends on changed (`noChanges`), leaves them as they are.
+     *
+     * Keyed by the definition, through the first of the state variables it
+     * defines, so it is the same whichever of them asked for it. An array's
+     * definition gives them by array key (`conditionDiagnosticsByKey`), as
+     * it recalculates only some keys, and is keyed through the array, not
+     * the array entry that asked for it (`point1` of `points`), so a key is
+     * the same condition whichever entry recalculates it.
+     */
+    setDefinitionConditionDiagnostics({
+        component,
+        stateVariables,
+        result,
+    }: {
+        component: ComponentInstance;
+        stateVariables: string[];
+        result: any;
+    }) {
+        const definedBy = stateVariables.map(
+            (varName) =>
+                component.state[varName]?.arrayStateVariable ?? varName,
+        );
+        const condition = `stateVariable:${definedBy.sort()[0]}`;
+        if (result.conditionDiagnosticsByKey) {
+            // an array's definition, which recalculates some of its keys
+            // (`arrayDefinitionByKey`): each key's diagnostics are replaced
+            // only when the key is recalculated
+            for (const arrayKey in result.conditionDiagnosticsByKey) {
+                this.setConditionDiagnosticsOf({
+                    component,
+                    condition: `${condition}[${arrayKey}]`,
+                    diagnostics: result.conditionDiagnosticsByKey[arrayKey],
+                });
+            }
+            return;
+        }
+        if (
+            (result.noChanges && !result.conditionDiagnostics) ||
+            stateVariables.some(
+                (varName) =>
+                    component.state[varName]?.isArray ||
+                    component.state[varName]?.isArrayEntry,
+            )
+        ) {
+            // nothing was decided again, or only some keys of an array were
+            return;
+        }
+        this.setConditionDiagnosticsOf({
+            component,
+            condition,
+            diagnostics: result.conditionDiagnostics ?? [],
+        });
+    }
+
+    /**
+     * Report `diagnostics` as what `condition` of `component` gives now,
+     * located at the component unless they say where.
+     */
+    setConditionDiagnosticsOf({
+        component,
+        condition,
+        diagnostics,
+    }: {
+        component: ComponentInstance;
+        condition: string;
+        diagnostics: any[];
+    }) {
+        if (
+            diagnostics.length === 0 &&
+            !this.core.diagnosticsManager._conditionDiagnostics
+                .get(component.componentIdx)
+                ?.has(condition)
+        ) {
+            return;
+        }
+        const { position, sourceDoc } =
+            diagnostics.length > 0
+                ? this.core.getSourceLocationForComponent(component)
+                : { position: undefined, sourceDoc: undefined };
+        this.core.diagnosticsManager.setConditionDiagnostics(
+            component.componentIdx,
+            condition,
+            diagnostics.map((diagnostic) => ({
+                position,
+                sourceDoc,
+                ...diagnostic,
+            })),
+        );
     }
 
     /**
@@ -1058,7 +1113,7 @@ export class StateVariableEvaluator {
 
     // The five state-variable name-resolution helpers below live as pure
     // functions in StateVariableNameResolver.ts. The wrappers preserve the
-    // public surface (`core.findCaseInsensitiveMatches`, etc., plus the
+    // public surface (`core.matchPublicStateVariables`, etc., plus the
     // by-reference passes used in composite sugar functions) by injecting
     // `componentInfoObjects` and delegating.
 }

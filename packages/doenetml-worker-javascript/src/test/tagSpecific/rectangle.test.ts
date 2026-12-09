@@ -1059,9 +1059,11 @@ describe("Rectangle tag tests @group3", async () => {
             t4y = 4;
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[1]")]).eq(
-            undefined,
-        );
+        // an index that names nothing gives one blank point (D40)
+        expect(
+            stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
         expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
             undefined,
         );
@@ -1071,22 +1073,16 @@ describe("Rectangle tag tests @group3", async () => {
         expect(stateVariables[await resolvePathToNodeIdx("Ps[4]")]).eq(
             undefined,
         );
+        // a list of values over an index that names nothing holds one blank
+        // entry (D40)
         expect(
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "x[1]",
-            ),
-        ).eq(undefined);
+            stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
         expect(
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "xa[1]",
-            ),
-        ).eq(undefined);
+            stateVariables[await resolvePathToNodeIdx("xa")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
 
         await updateMathInputValue({
             latex: "1",
@@ -1190,22 +1186,16 @@ describe("Rectangle tag tests @group3", async () => {
         expect(stateVariables[await resolvePathToNodeIdx("Ps[4]")]).eq(
             undefined,
         );
+        // a list of values over an index that names nothing holds one blank
+        // entry (D40)
         expect(
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "x[1]",
-            ),
-        ).eq(undefined);
+            stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
         expect(
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "xa[1]",
-            ),
-        ).eq(undefined);
+            stateVariables[await resolvePathToNodeIdx("xa")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
 
         await updateMathInputValue({
             latex: "4",
@@ -1227,22 +1217,16 @@ describe("Rectangle tag tests @group3", async () => {
         expect(stateVariables[await resolvePathToNodeIdx("Ps[4]")]).eq(
             undefined,
         );
+        // a list of values over an index that names nothing holds one blank
+        // entry (D40)
         expect(
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "x[1]",
-            ),
-        ).eq(undefined);
+            stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
         expect(
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "xa[1]",
-            ),
-        ).eq(undefined);
+            stateVariables[await resolvePathToNodeIdx("xa")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
 
         await updateMathInputValue({
             latex: "5",
@@ -1250,9 +1234,11 @@ describe("Rectangle tag tests @group3", async () => {
             core,
         });
         stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[1]")]).eq(
-            undefined,
-        );
+        // an index that names nothing gives one blank point (D40)
+        expect(
+            stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
         expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
             undefined,
         );
@@ -1262,22 +1248,16 @@ describe("Rectangle tag tests @group3", async () => {
         expect(stateVariables[await resolvePathToNodeIdx("Ps[4]")]).eq(
             undefined,
         );
+        // a list of values over an index that names nothing holds one blank
+        // entry (D40)
         expect(
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "x[1]",
-            ),
-        ).eq(undefined);
+            stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
         expect(
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "xa[1]",
-            ),
-        ).eq(undefined);
+            stateVariables[await resolvePathToNodeIdx("xa")].stateValues
+                .entriesMissing,
+        ).eqls([true]);
     });
 
     it("draggable, vertices draggable", async () => {
@@ -1751,5 +1731,48 @@ describe("Rectangle tag tests @group3", async () => {
         const rect = stateVariables[await resolvePathToNodeIdx("r")];
         expect(rect.stateValues.width).eqls(NaN);
         expect(rect.stateValues.height).eqls(NaN);
+    });
+
+    it("a rectangle with no vertices specified keeps a moved vertex through a reload", async () => {
+        const doenetML = `
+  <graph>
+    <rectangle name="r" />
+  </graph>
+  `;
+
+        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+            doenetML,
+        });
+        await movePolygon({
+            componentIdx: await resolvePathToNodeIdx("r"),
+            pointCoords: { 0: [1, 2], 1: [5, 2], 2: [5, 7], 3: [1, 7] },
+            core,
+        });
+
+        async function check() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const rect = stateVariables[await resolvePathToNodeIdx("r")];
+            expect(
+                rect.stateValues.vertices.map((v: any) =>
+                    v.map((x: any) => x.tree),
+                ),
+            ).eqls([
+                [1, 2],
+                [5, 2],
+                [5, 7],
+                [1, 7],
+            ]);
+        }
+        await check();
+
+        await core.saveImmediately();
+        ({ core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+            initialState: scoreState.state,
+        }));
+        await check();
     });
 });

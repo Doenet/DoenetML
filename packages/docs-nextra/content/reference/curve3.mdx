@@ -267,8 +267,8 @@ at each end of the bezier control handles.
         (3,1) (0,2) (7,3) (3,3)
       </bezierControls>
   </curve> 
-  $curve1.xCriticalPoints{styleNumber="2"}
-  $curve1.yCriticalPoints{styleNumber="3"}
+  <pointList extend="$curve1.xCriticalPoints" styleNumber="2"/>
+  <pointList extend="$curve1.yCriticalPoints" styleNumber="3"/>
 </graph>
 
 <p><c>numXCriticalPoints</c> = $curve1.numXCriticalPoints</p>
@@ -292,8 +292,8 @@ at each end of the bezier control handles.
         (3,1) (0,2) (7,3) (3,3)
       </bezierControls>
   </curve> 
-  $curve1.xCriticalPoints{styleNumber="2"}
-  $curve1.yCriticalPoints{styleNumber="3"}
+  <pointList extend="$curve1.xCriticalPoints" styleNumber="2"/>
+  <pointList extend="$curve1.yCriticalPoints" styleNumber="3"/>
 </graph>
 
 <p><c>xCriticalPoints</c> = $curve1.xCriticalPoints</p>
@@ -317,7 +317,7 @@ at each end of the bezier control handles.
       (3,1) (0,2) (5,3) (3,3)
     </bezierControls>
   </curve> 
-  $curve1.curvatureChangePoints{styleNumber="2"}
+  <pointList extend="$curve1.curvatureChangePoints" styleNumber="2"/>
 </graph>
 
 <p><c>numCurvatureChangePoints</c> = $curve1.numCurvatureChangePoints</p>
@@ -344,7 +344,7 @@ The `numCurvatureChangePoints` property returns the number of inflection points 
         (3,1) (0,2) (5,3) (3,3)
       </bezierControls>
   </curve> 
-  $curve1.curvatureChangePoints{styleNumber="2"}
+  <pointList extend="$curve1.curvatureChangePoints" styleNumber="2"/>
 </graph>
 
 <p><c>curvatureChangePoints</c> = $curve1.curvatureChangePoints</p>

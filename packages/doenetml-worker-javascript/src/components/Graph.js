@@ -1,3 +1,5 @@
+import { splitListItems } from "@doenet/parser/list-separation";
+import { listBracketsUnmatchedDiagnostic } from "./commonsugar/lists";
 import BlockComponent from "./abstract/BlockComponent";
 import me from "math-expressions";
 import {
@@ -27,18 +29,23 @@ import {
 // see src/utils/prefigure/README.md
 import { returnGraphPrefigureStateVariableDefinitions } from "../utils/prefigure/stateVariable";
 import { codedDiagnostic } from "../utils/diagnostics";
+import {
+    returnChildErrorsLeftOutDefinition,
+    returnErrorsLeftOutBelowDefinition,
+} from "../utils/childErrorsLeftOut";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 import { returnShortDescriptionStateVariableDefinition } from "../utils/shortDescription";
 
 /**
- * Evaluates one whitespace-separated group of the `grid` attribute to the
- * positive spacing it stands for, or null when it does not stand for one.
+ * Evaluates one group of the `grid` attribute (`groupGridAttrChildren`) to
+ * the positive spacing it stands for, or null when it does not stand for one,
+ * as an empty group (`grid="1,,2"`) does not.
  *
  * A group can hold more than one piece: `grid="2$a 3$b"` puts `2` and `$a` in
  * the same group, and their product is the spacing.
  *
- * `me.fromText` throws on text it cannot parse — `grid="(1, 2)"` splits on the
- * space into `(1,` and `2)`, neither of which parses — so every parse is
- * guarded. An unparseable piece makes its group unusable rather than taking
+ * `me.fromText` throws on text it cannot parse (`grid="(1"`), so every parse
+ * is guarded. An unparseable piece makes its group unusable rather than taking
  * the whole document down with it.
  *
  * A non-string piece is read out of `dependencyValues`, which carries both the
@@ -46,6 +53,9 @@ import { returnShortDescriptionStateVariableDefinition } from "../utils/shortDes
  * its index) and one `childAdapter<index>` per child.
  */
 function gridSpacingFromGroup(group, dependencyValues) {
+    if (group.length === 0) {
+        return null;
+    }
     let spacing = 1;
 
     for (let piece of group) {
@@ -75,46 +85,21 @@ function gridSpacingFromGroup(group, dependencyValues) {
 }
 
 /**
- * Splits the `grid` attribute's children into whitespace-separated groups.
- *
- * Whitespace only ever appears inside string children, so a group runs until a
- * string child contributes a space. Non-string children join whatever group is
- * open around them.
+ * Splits the `grid` attribute's children into groups by the one rule for
+ * lists (Doenet/DoenetML#2492): `grid="1 2"` or `grid="1, 2"`. Only text
+ * separates; a non-string child joins the group it is written in. Also
+ * returns whether the text's brackets don't balance, so were ignored.
  */
 function groupGridAttrChildren(attrChildren) {
-    const groupedChildren = [];
-    let pieces = [];
-
-    // Closes the group being built, if anything is in it.
-    const endGroup = () => {
-        if (pieces.length > 0) {
-            groupedChildren.push(pieces);
-            pieces = [];
-        }
-    };
-
-    for (const child of attrChildren) {
-        if (typeof child !== "string") {
-            pieces.push(child);
-            continue;
-        }
-
-        for (const [ind, piece] of child.split(/\s+/).entries()) {
-            // A space preceded every piece but the first, and an empty first
-            // piece means the child led with one. Either way the group that
-            // was open ends at that space.
-            if (ind > 0 || piece === "") {
-                endGroup();
-            }
-            if (piece !== "") {
-                pieces.push(piece);
-            }
-        }
-    }
-
-    endGroup();
-
-    return groupedChildren;
+    const { entries, unmatchedBrackets } = splitListItems(attrChildren);
+    const groups = entries.map((parts) =>
+        parts.map((part) =>
+            part.start === undefined
+                ? attrChildren[part.item]
+                : attrChildren[part.item].slice(part.start, part.end),
+        ),
+    );
+    return { groups, unmatchedBrackets };
 }
 
 export default class Graph extends BlockComponent {
@@ -129,6 +114,8 @@ export default class Graph extends BlockComponent {
         });
     }
     static componentType = "graph";
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A 2D coordinate-axis graph",
@@ -512,6 +499,11 @@ export default class Graph extends BlockComponent {
         return attributes;
     }
 
+    // A child in error (an unknown tag, a component in error) is left out
+    // of what the graph draws and shown below it, and the rest of the graph
+    // is drawn, rather than the graph becoming the error itself (DIAG-5).
+    static leavesOutChildErrors = true;
+
     static returnChildGroups() {
         return [
             returnAxisLabelChildGroup({ axis: "x" }),
@@ -551,11 +543,26 @@ export default class Graph extends BlockComponent {
                 group: "annotations",
                 componentTypes: ["annotations"],
             },
+            // a child in error, left out of what it draws, and shown below
+            // it (`leavesOutChildErrors`)
+            {
+                group: "childErrors",
+                componentTypes: ["_error"],
+            },
         ];
     }
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // Its own children in error, which it renders below its board, and
+        // those the points and graphs in it left out, which it shows there
+        // too (DIAG-5). A graph inside a graph shows neither: the outermost
+        // graph does.
+        stateVariableDefinitions.childErrorsLeftOut =
+            returnChildErrorsLeftOutDefinition();
+        stateVariableDefinitions.errorsLeftOutBelow =
+            returnErrorsLeftOutBelowDefinition();
 
         Object.assign(
             stateVariableDefinitions,
@@ -743,7 +750,7 @@ export default class Graph extends BlockComponent {
             returnDependencies: () => ({
                 graphicalOrGraphChildren: {
                     dependencyType: "child",
-                    childGroups: ["graphical", "graphs"],
+                    childGroups: ["graphical", "graphs", "childErrors"],
                 },
                 allChildren: {
                     dependencyType: "child",
@@ -1814,14 +1821,10 @@ export default class Graph extends BlockComponent {
             },
         };
 
+        // Not a property (D45 decision 4): its type, a text or a list of
+        // numbers, would follow its value, and every property's type is
+        // decided from the DoenetML (TYPE). Public again if someone asks.
         stateVariableDefinitions.grid = {
-            description: "Grid line spacing on the graph.",
-            public: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-                addAttributeComponentsShadowingStateVariables:
-                    returnNumberDisplayAttributeComponentShadowing(),
-            },
             forRenderer: true,
             stateVariablesDeterminingDependencies: [
                 "gridAttrCompName",
@@ -1834,17 +1837,16 @@ export default class Graph extends BlockComponent {
                             dependencyType: "stateVariable",
                             variableName: "gridAttrCompChildren",
                         },
-                        // Every child of the attribute, used only to tell a
-                        // value the author spelled out from one that came from
-                        // elsewhere. It has to be every child rather than
-                        // `gridAttrCompChildren`, because a child a text
-                        // attribute cannot accept at all — `grid="$aPoint"` —
-                        // is missing from `gridAttrCompChildren` and from the
-                        // attribute's value alike. Judged on what survives, the
-                        // value would look authored, and the warning below
-                        // would quote the empty remnant the dropped child left
-                        // behind, on top of the "invalid format" warning that
-                        // child already raised.
+                        // Every child of the attribute, used only to tell
+                        // whether a child was dropped. It has to be every
+                        // child rather than `gridAttrCompChildren`, because a
+                        // child a text attribute cannot accept at all —
+                        // `grid="$aPoint"` — is missing from
+                        // `gridAttrCompChildren` and from the attribute's
+                        // value alike, and the diagnostic below would quote
+                        // the empty remnant the dropped child left behind, on
+                        // top of the "invalid format" warning that child
+                        // already raised.
                         allGridAttrChildren: {
                             dependencyType: "child",
                             parentIdx: stateValues.gridAttrCompName,
@@ -1854,6 +1856,12 @@ export default class Graph extends BlockComponent {
                             dependencyType: "attributeComponent",
                             attributeName: "grid",
                             variableNames: ["value"],
+                        },
+                        // whether the grid is decided by the DoenetML: written
+                        // as a literal, or a reference to what cannot change
+                        gridDecidedByDoenetML: {
+                            dependencyType: "decidedByDoenetML",
+                            attributeNames: ["grid"],
                         },
                     };
 
@@ -1877,38 +1885,49 @@ export default class Graph extends BlockComponent {
                 if (!dependencyValues.gridAttrCompChildren) {
                     return {
                         setValue: { grid: "none" },
-                        setCreateComponentOfType: { grid: "text" },
                     };
                 }
 
                 const attrChildren = dependencyValues.gridAttrCompChildren;
                 const attrValue = dependencyValues.gridAttr.stateValues.value;
 
-                // Only a value the author spelled out can be reported as
-                // invalid. Once the attribute contains a reference, an unusable
-                // value is not reliably a mistake: it is usually a `<mathInput>`
-                // the reader has not filled in yet — warning about that would
-                // fire on every load — or one they have filled in badly, which
-                // is not the author's to fix. The cost is that a reference to a
-                // value the author got wrong, as in `grid="1 $negativeNumber"`,
-                // goes unreported.
-                const authoredInFull =
-                    dependencyValues.allGridAttrChildren.every(
-                        (child) => typeof child === "string",
-                    );
+                // A value decided by the DoenetML is a mistake to warn
+                // about. One that can change, such as a `<mathInput>` the
+                // reader has not filled in yet or has filled in badly, is not
+                // the author's to fix. So it is an info, there while the
+                // value is unusable and gone when it is not (DIAG-2, B33).
+                const gridDecided = dependencyValues.gridDecidedByDoenetML;
+
+                // A child the attribute could not hold (`grid="$aPoint"`) is
+                // dropped from its value, and its format is reported already
+                // (`doenet-w0106`), so the remnant is not quoted back too.
+                const droppedAChild = dependencyValues.allGridAttrChildren.some(
+                    (child) =>
+                        typeof child !== "string" &&
+                        !attrChildren.some(
+                            (kept) => kept?.componentIdx === child.componentIdx,
+                        ),
+                );
+
+                // Brackets that don't balance are ignored in splitting the
+                // value, which `doenet-i0058` explains whether or not the
+                // grid is then usable. Only written text has brackets, so
+                // they are the author's even beside a reference.
+                let bracketsDiagnostics = [];
 
                 const noGrid = () => ({
                     setValue: { grid: "none" },
-                    setCreateComponentOfType: { grid: "text" },
-                    sendDiagnostics: authoredInFull
-                        ? [
+                    conditionDiagnostics: droppedAChild
+                        ? []
+                        : [
                               codedDiagnostic({
-                                  type: "warning",
+                                  type: levelFromSource(gridDecided),
                                   code: "doenet-w0119",
                                   args: { grid: attrValue },
                               }),
-                          ]
-                        : [],
+                          ],
+                    // brackets the author wrote, decided by the DoenetML
+                    sendDiagnostics: bracketsDiagnostics,
                 });
 
                 let grid = attrValue.toLowerCase().trim();
@@ -1920,14 +1939,20 @@ export default class Graph extends BlockComponent {
                 if (["medium", "dense", "none"].includes(grid)) {
                     return {
                         setValue: { grid },
-                        setCreateComponentOfType: { grid: "text" },
+                        conditionDiagnostics: [],
                     };
                 }
 
-                const groupedChildren = groupGridAttrChildren(attrChildren);
+                const { groups: groupedChildren, unmatchedBrackets } =
+                    groupGridAttrChildren(attrChildren);
+                if (unmatchedBrackets) {
+                    bracketsDiagnostics = [
+                        listBracketsUnmatchedDiagnostic("graph", false),
+                    ];
+                }
 
                 if (groupedChildren.length < 2) {
-                    // if don't have at least two pieces separated by spaces, it isn't valid
+                    // if don't have at least two pieces, it isn't valid
                     return noGrid();
                 }
 
@@ -1949,7 +1974,8 @@ export default class Graph extends BlockComponent {
 
                 return {
                     setValue: { grid },
-                    setCreateComponentOfType: { grid: "numberList" },
+                    conditionDiagnostics: [],
+                    sendDiagnostics: bracketsDiagnostics,
                 };
             },
         };

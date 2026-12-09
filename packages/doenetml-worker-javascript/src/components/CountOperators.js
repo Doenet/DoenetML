@@ -3,11 +3,17 @@ import CountingBaseListOperator from "./abstract/CountingBaseListOperator";
 import {
     comparableValueFromRaw,
     compareExtractedValues,
+    compareForOrdering,
+    isBlankMath,
+    isRealNumber,
+    valuesAreEqual,
     returnBreakStringsIntoTypeSugarInstruction,
 } from "../utils/listValues";
 import { returnListTypeAttribute } from "../utils/listIndexOperators";
 import { returnBreakStringsIntoMathsBySpacesSugarInstruction } from "../utils/mathOperatorChildren";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { mathValue } from "../utils/dast/choiceValuesAsRunTime";
+import { MISSING_TEXT } from "../utils/missing";
 import { countValuesInBins, cutPointsAscend } from "../utils/binning";
 
 /**
@@ -22,8 +28,15 @@ import { countValuesInBins, cutPointsAscend } from "../utils/binning";
  * See `CountingBaseListOperator` for the shared machinery.
  */
 
-/** A label an author can read back, recovered from a comparable value. */
+/**
+ * A label an author can read back, recovered from a comparable value: the
+ * math itself for a math (its category is a math, as the items are), else
+ * the number when the list was compared numerically, else the text.
+ */
 function labelForValue(value, numeric) {
+    if (value.mathValue !== undefined) {
+        return value.mathValue;
+    }
     return numeric ? value.numericalValue : value.textValue;
 }
 
@@ -32,7 +45,7 @@ function labelForValue(value, numeric) {
  * the counting is. Quadratic in the number of *declared* categories, which the
  * author wrote out, so it is bounded by the size of an attribute.
  */
-function hasRepeatedCategory(categories, numeric) {
+function hasRepeatedCategory(categories, numeric, typeWritten) {
     for (let i = 0; i < categories.length; i++) {
         const category = categories[i];
         if (category === null) {
@@ -42,17 +55,75 @@ function hasRepeatedCategory(categories, numeric) {
             const other = categories[j];
             if (
                 other !== null &&
-                compareExtractedValues(
-                    category,
-                    other,
-                    numeric && category.isNumeric && other.isNumeric,
-                ) === 0
+                categoriesAreEqual(category, other, numeric, typeWritten)
             ) {
                 return true;
             }
         }
     }
     return false;
+}
+
+/**
+ * Whether two declared categories are the same: as values are
+ * (`valuesAreEqual`), pair by pair, so `categories="1 1.0"` names one number
+ * twice, whatever else the list holds. A category written as text is the math
+ * it reads as (`categoryAsMath`), as it is when counting, so
+ * `categories="2x 2*x"` names one math twice, and a blank none
+ * (`categories="＿ ＿"`, D37). With a `type` written on the
+ * `<tally>`, two written as text are the same only as text: with
+ * `type="text"`, `categories="1 1.0"` are two.
+ */
+function categoriesAreEqual(category, other, numeric, typeWritten) {
+    if (typeWritten && category.fromText && other.fromText) {
+        return compareExtractedValues(category, other, false) === 0;
+    }
+    return valuesAreEqual(
+        categoryAsMath(category),
+        categoryAsMath(other),
+        numeric && category.isNumeric && other.isNumeric,
+    );
+}
+
+/**
+ * A declared category as compared with a math: a category written as text
+ * with no `type` on the `<tally>` carries the text of the math it reads as
+ * (`mathText`, see `comparableCategory`), which is the text a math is
+ * compared by (`valuesAreEqual`), so `x+1` is `x + 1` and `2*x` is `2 x`;
+ * one that reads as a blank (`mathBlank`) is a blank, which equals nothing.
+ * Any other category is itself.
+ */
+function categoryAsMath(category) {
+    if (category.mathBlank) {
+        return { ...category, blank: true };
+    }
+    return category.mathText === undefined
+        ? category
+        : { ...category, textValue: category.mathText };
+}
+
+/**
+ * Whether `value` is counted in `category`. A category written as text that
+ * names a number (`comparableCategory`) is that number for a value with a
+ * numerical value, the math it reads as for a math without one, and its text
+ * for a text, so `categories="x 1"` counts the maths `x` and `1`,
+ * `categories="x+1"` the math `x+1` (shown `x + 1`), and the texts `x` and `1`
+ * of a `<tally type="text">`. Otherwise as `valuesAreEqual`, pair by pair.
+ * A blank math is in no category, and a category that is a blank math, or
+ * reads as one for a math, counts nothing (D37).
+ */
+function valueIsInCategory(value, category, numeric) {
+    if (category.fromText && !isRealNumber(value.numericalValue)) {
+        // A math is compared with the math the category reads as, so
+        // `categories="x+1"` counts the math `x+1`, whose text is `x + 1`.
+        const compared =
+            value.mathValue !== undefined ? categoryAsMath(category) : category;
+        if (value.blank || compared.blank) {
+            return false;
+        }
+        return compareExtractedValues(value, compared, false) === 0;
+    }
+    return valuesAreEqual(value, category, numeric && category.isNumeric);
 }
 
 /** A value that is a number by type but does not parse to one. */
@@ -84,6 +155,10 @@ function isMalformedNumber(value) {
  * out here and go uncounted, exactly as `<binCounts>` leaves them out of every
  * bin.
  *
+ * A blank math (`isBlankMath`) is no category either, and goes uncounted:
+ * it equals nothing, not even another blank (D37), so each would otherwise
+ * be a category of its own counted zero times, as a `NaN` would.
+ *
  * The test is per value rather than per list. Gating it on the list being
  * compared numerically would let a malformed number through the moment any
  * text was mixed in, where it would survive as the text `NaN`, form a category
@@ -97,7 +172,7 @@ function isMalformedNumber(value) {
  * `tallyValues` scans the categories once per value. An all-distinct list is
  * therefore quadratic.
  *
- * Left that way deliberately. Equality is `compareExtractedValues`, so that what
+ * Left that way deliberately. Equality is `valuesAreEqual`, so that what
  * `<tally>` calls "the same value" is exactly what `<sort>` calls equal — the
  * stated goal of the family, and the reason this shares `utils/listValues`
  * rather than comparing for itself. A `Map` or a hash would need a canonical
@@ -114,23 +189,22 @@ function isMalformedNumber(value) {
 function distinctValues(values, numeric) {
     const distinct = [];
     for (const value of values) {
-        if (isMalformedNumber(value)) {
+        if (isMalformedNumber(value) || value.blank) {
             continue;
         }
-        if (
-            !distinct.some(
-                (seen) => compareExtractedValues(seen, value, numeric) === 0,
-            )
-        ) {
+        if (!distinct.some((seen) => valuesAreEqual(seen, value, numeric))) {
             distinct.push({ ...value, isNumeric: numeric });
         }
     }
-    distinct.sort((a, b) => compareExtractedValues(a, b, numeric));
+    distinct.sort((a, b) => compareForOrdering(a, b, numeric));
     return distinct;
 }
 
 export class Tally extends CountingBaseListOperator {
     static componentType = "tally";
+
+    // The categories that turned up, documented as a property (`tally.mdx`).
+    static attributePropertiesKept = ["categories"];
 
     static componentDocs = {
         summary: "How many times each category appears in a list",
@@ -156,12 +230,12 @@ export class Tally extends CountingBaseListOperator {
         //
         // Bare string children are a separate question with a separate answer:
         // they are read by the sugar below, from the attribute rather than
-        // from this state variable, and when it is absent they are read as
-        // whatever their content is. Writing `type` overrides that.
+        // from this state variable, and when it is absent they are maths
+        // (D46 part 1 item 8). Writing `type` overrides that.
         attributes.type = {
             ...returnListTypeAttribute(),
             description:
-                "Component type to interpret bare string children as. Omit it and they are read as what they look like: every piece naming a number makes the list numeric, anything else makes it text. Also overrides how `categories` is read, which is otherwise text.",
+                'Component type to interpret bare string children as. Omit it and they are maths, as in a `<list>`; write `type="text"` to count words. Also overrides how `categories` is read, which is otherwise text.',
         };
 
         attributes.categories = {
@@ -201,10 +275,9 @@ export class Tally extends CountingBaseListOperator {
         // of them may be advertised. `categories` resolves this variable
         // through `parentStateVariable`, and falls back to text — the reading
         // that survives comparison against values of any type. Bare string
-        // children resolve the *attribute*, in sugar, and fall back to what
-        // their content looks like, so `<tally>1 2 10</tally>` counts three
-        // numbers while `<tally>a b</tally>` counts two words, neither of them
-        // needing a `type`.
+        // children resolve the *attribute*, in sugar, and fall back to maths
+        // (D46 part 1 item 8), so `<tally>1 2 10</tally>` counts three maths
+        // by their values, and `<tally type="text">a b</tally>` two words.
         //
         // Declaring text as the attribute's default would publish it to the
         // schema, and the generated reference would then promise bare children
@@ -231,7 +304,13 @@ export class Tally extends CountingBaseListOperator {
                     // `type` as well as `values`: it is the type the author's
                     // categories were actually read as, and so the type they
                     // have to be reported back as by `.categories`.
-                    variableNames: ["values", "type"],
+                    variableNames: ["values", "type", "componentTypesOfValues"],
+                },
+                // under a `type` written on the tally, two categories
+                // written as text are the same only as text
+                typeAttr: {
+                    dependencyType: "attributePrimitive",
+                    attributeName: "type",
                 },
             }),
             definition({ dependencyValues }) {
@@ -240,6 +319,11 @@ export class Tally extends CountingBaseListOperator {
                     attr === null ? null : attr.stateValues.values;
                 const declaredType =
                     attr === null ? null : attr.stateValues.type;
+                const declaredFrom =
+                    attr === null
+                        ? null
+                        : attr.stateValues.componentTypesOfValues;
+                const typeWritten = dependencyValues.typeAttr != null;
 
                 return {
                     setValue: {
@@ -249,6 +333,8 @@ export class Tally extends CountingBaseListOperator {
                                 numeric,
                                 declaredCategories,
                                 declaredType,
+                                declaredFrom,
+                                typeWritten,
                             }),
                     },
                 };
@@ -260,9 +346,8 @@ export class Tally extends CountingBaseListOperator {
                 "The categories the counts are counts of, in the same order.",
             public: true,
             isArray: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // of the type decided when the document loads (below)
+            shadowingInstructions: {},
             entryPrefixes: ["category"],
             returnArraySizeDependencies: () => ({
                 countLabels: {
@@ -279,25 +364,58 @@ export class Tally extends CountingBaseListOperator {
                         dependencyType: "stateVariable",
                         variableName: "countLabels",
                     },
+                    // Their type, decided from what is written when the
+                    // document loaded (TYPE, D45, `propertyTypesAtLoad.ts`):
+                    // with `categories` written, the type they are read as;
+                    // else the type of the values: a number when every
+                    // value is a number by its tag, a math when they are
+                    // numbers and maths (D44: one type), else a text.
+                    propertyTypes: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "propertyTypes",
+                    },
                 },
             }),
             arrayDefinitionByKey({ globalDependencyValues, arrayKeys }) {
                 const labels = globalDependencyValues.countLabels;
+                const type =
+                    globalDependencyValues.propertyTypes?.categories ??
+                    labels?.componentType ??
+                    "number";
                 const categories = {};
                 for (const arrayKey of arrayKeys) {
-                    categories[arrayKey] = labels?.values[arrayKey];
+                    categories[arrayKey] = categoryOfType(
+                        labels?.values[arrayKey],
+                        type,
+                    );
                 }
-                return {
-                    setValue: { categories },
-                    setCreateComponentOfType: {
-                        categories: labels?.componentType ?? "number",
-                    },
-                };
+                return { setValue: { categories } };
             },
         };
 
         return stateVariableDefinitions;
     }
+}
+
+/**
+ * A category `value`, as counted, held as the type `type` its categories are
+ * of: a number counted among numbers is the text it shows when they are
+ * texts, and a math when they are maths (a `<number>` beside `<math>`s).
+ */
+function categoryOfType(value, type) {
+    const isMath = typeof value?.evaluate_to_constant === "function";
+    if (type === "text") {
+        if (typeof value === "number" || isMath) {
+            return value.toString();
+        }
+    } else if (type === "math") {
+        if (typeof value === "number") {
+            return me.fromAst(value);
+        }
+    } else if (type === "number" && isMath) {
+        return value.evaluate_to_constant();
+    }
+    return value;
 }
 
 /**
@@ -307,17 +425,37 @@ export class Tally extends CountingBaseListOperator {
  * so every value that has a category at all is counted and nothing can be
  * missed. With declared categories a value matching none of them is not
  * counted, which is reported — but only as info, since a list fed by an input
- * legitimately holds non-categories while a student is still typing, and the
- * diagnostics queue is append-only.
+ * legitimately holds non-categories while a student is still typing. It is
+ * reported while it holds and goes away once it ends (B33).
  *
  * `declaredType` is the type the declared categories were read as, and is
- * `null` exactly when `declaredCategories` is.
+ * `null` exactly when `declaredCategories` is; `declaredFrom` the component
+ * type each declared category came from (`componentTypesOfValues`).
+ * `typeWritten` is whether the
+ * `<tally>` has a `type` written, under which two categories written as text
+ * are the same only as text (`categoriesAreEqual`).
  */
-function tallyValues({ values, numeric, declaredCategories, declaredType }) {
+function tallyValues({
+    values,
+    numeric,
+    declaredCategories,
+    declaredType,
+    declaredFrom,
+    typeWritten,
+}) {
+    // A category is reread as a math only when it was text: a `<math>`
+    // referenced on its own (`categories="$c"`) arrives as its text, which
+    // has lost its settings (`splitSymbols="false"`), and is compared by it.
     const comparableCategories =
         declaredCategories === null
             ? distinctValues(values, numeric)
-            : declaredCategories.map((raw) => comparableCategory(raw, numeric));
+            : declaredCategories.map((raw, ind) => {
+                  const from = declaredFrom?.[ind] ?? "text";
+                  return comparableCategory(raw, {
+                      readAsMath: !typeWritten && from === "text",
+                      fromComponent: !typeWritten && from !== "text",
+                  });
+              });
 
     const counts = comparableCategories.map(() => 0);
     let anyUncounted = false;
@@ -343,11 +481,7 @@ function tallyValues({ values, numeric, declaredCategories, declaredType }) {
             // nothing is equal to rather than a comparison to attempt.
             if (
                 category !== null &&
-                compareExtractedValues(
-                    value,
-                    category,
-                    numeric && category.isNumeric,
-                ) === 0
+                valueIsInCategory(value, category, numeric)
             ) {
                 counts[ind]++;
                 matched = true;
@@ -376,23 +510,24 @@ function tallyValues({ values, numeric, declaredCategories, declaredType }) {
     const diagnostics = [];
 
     // Reported only for declared categories, which is what the message speaks
-    // of. With inferred ones the only value that can go uncounted is a `NaN`
-    // that `distinctValues` deliberately made no category for, and calling that
-    // a value outside the declared categories would misdescribe it twice over.
+    // of. With inferred ones the only values that can go uncounted are a
+    // `NaN` and a blank, which `distinctValues` deliberately made no category
+    // for, and calling one a value outside the declared categories would
+    // misdescribe it twice over.
     if (anyUncounted && declaredCategories !== null) {
         diagnostics.push(
             codedDiagnostic({ type: "info", code: "doenet-i0050" }),
         );
     }
 
-    // A warning rather than info: unlike a stray *value*, a repeated category
-    // is a property of what the author wrote, so it stays true of a settled
-    // document. Inferred categories are distinct by construction, so only
-    // declared ones can repeat. The message carries no count, so the
-    // append-only diagnostics queue holds at most one of it.
+    // A warning when the categories are written in the DoenetML: unlike a
+    // stray *value*, a repeated category is a property of what the author
+    // wrote. An info when they come from a value that can change (DIAG-2,
+    // set by `countingResults`). Inferred categories are distinct by
+    // construction, so only declared ones can repeat.
     if (
         declaredCategories !== null &&
-        hasRepeatedCategory(comparableCategories, numeric)
+        hasRepeatedCategory(comparableCategories, numeric, typeWritten)
     ) {
         diagnostics.push(
             codedDiagnostic({ type: "warning", code: "doenet-w0142" }),
@@ -406,21 +541,53 @@ function tallyValues({ values, numeric, declaredCategories, declaredType }) {
  * The comparable form of one declared category.
  *
  * Categories are read as text by default, which keeps a word a word. A number
- * written as text is not a number the values can equal, so when the values are
- * numeric a textual category is read again the way `<number>` reads its own
- * content: `categories="1/2 1"` then names a half rather than a piece of text
- * no number can match. That is what lets `categories="apple fig"` and
+ * written as text is not a number the values can equal, so a textual category
+ * is also read the way `<number>` reads its own content, for the values that
+ * have a numerical value (`valueIsInCategory`): `categories="1/2 1"` then names a half rather than a piece of text
+ * no number can match. With no `type` on the `<tally>` (`readAsMath`), it is
+ * also the math it reads as, for a math with no numerical value, as the text
+ * pieces among the values are: `categories="x+1"` counts the math `x+1`,
+ * shown `x + 1`. That is what lets `categories="apple fig"` and
  * `categories="1/2 1"` each count what they say with nothing to declare.
  *
  * Only text is reread. A category that arrived as a component —
  * `categories="$someList"` — already is the value it names, and rereading its
  * displayed form would lose the digits the display rounded away.
  */
-function comparableCategory(raw, numeric) {
+function comparableCategory(
+    raw,
+    { readAsMath = false, fromComponent = false } = {},
+) {
     const value = comparableValueFromRaw(raw);
 
-    if (!numeric || value === null || typeof raw !== "string") {
+    if (value === null || typeof raw !== "string") {
         return value;
+    }
+    // Which of the readings is compared is decided per value
+    // (`valueIsInCategory`), as equality is (`valuesAreEqual`).
+    value.fromText = true;
+
+    // The text of the math the category reads as, as a text piece among the
+    // values is read (D46 part 1 item 8), for a math value with no numerical
+    // value: `x+1` is the math `x + 1`, `apple` the math `a p p l e`. Not
+    // with a `type` written on the `<tally>`, which reads the categories
+    // only as it says.
+    // Read by the one function that gives a `<math>`'s value, so the
+    // category and the piece are parsed alike, decimals and intervals
+    // included. Text that reads as a math holding a blank (`＿`, `x²`, which
+    // does not parse) counts no math (`mathBlank`, D37), and is compared by
+    // its text with a text.
+    if (readAsMath) {
+        const math = mathValue([raw]);
+        if (isBlankMath(math)) {
+            value.mathBlank = true;
+        } else {
+            value.mathText = math.toString();
+        }
+    } else if (fromComponent && raw.includes(MISSING_TEXT)) {
+        // The text of a `<math>` (or input) holding a blank, which arrives
+        // as its text (`categories="$e"` of an empty `<math>`): a blank too.
+        value.mathBlank = true;
     }
 
     let numericalValue;
@@ -442,7 +609,14 @@ function comparableCategory(raw, numeric) {
     // repeated. Only a real number is worth comparing numerically; anything
     // else keeps the text it was written as, which at least compares.
     return typeof numericalValue === "number" && !Number.isNaN(numericalValue)
-        ? { numericalValue, textValue: raw, isNumeric: true }
+        ? {
+              numericalValue,
+              textValue: raw,
+              isNumeric: true,
+              fromText: true,
+              mathText: value.mathText,
+              mathBlank: value.mathBlank,
+          }
         : value;
 }
 
@@ -463,6 +637,9 @@ function labelComponentType({ declaredType, comparableCategories, numeric }) {
     if (declaredType !== null) {
         // `letters` is a way of writing text, not a component type.
         return declaredType === "letters" ? "text" : declaredType;
+    }
+    if (comparableCategories.some((value) => value.mathValue !== undefined)) {
+        return "math";
     }
     return numeric && comparableCategories.length > 0 ? "number" : "text";
 }
@@ -517,7 +694,9 @@ export class BinCounts extends CountingBaseListOperator {
         // three numbers. There is nothing for a `type` to choose here: a value
         // that is not a number falls in no bin, whatever it was read as.
         sugarInstructions.push(
-            returnBreakStringsIntoMathsBySpacesSugarInstruction(),
+            returnBreakStringsIntoMathsBySpacesSugarInstruction(
+                this.componentType,
+            ),
         );
 
         return sugarInstructions;

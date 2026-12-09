@@ -10,7 +10,10 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<indexOf>{:dn}` is a [General Operator](../concepts/essentialConcepts#component-types)
 component that renders, for each value given by the `target` attribute, the position of the
 first of its arguments equal to that value. Indices start at 1, and a target that does not
-occur in the list gives 0. To find where a value *belongs* in a sorted list rather than
+occur in the list gives 0. A value with a numerical value equals another by that value
+(`1/2` equals `0.5`), and one without equals another by its text (`x` equals `x`); a
+value of one kind never equals one of the other. A blank (`＿`, unless `type="text"`) and a
+number with no value (`NaN`) equal nothing, not even another blank. To find where a value *belongs* in a sorted list rather than
 whether it is there at all, use [`<searchSorted>{:dn}`](searchSorted).
 
 <AttrPropDisplay name='indexOf'/>
@@ -51,7 +54,7 @@ gives 0, which is a position no list entry has.
 
 
 `type="text"` tells `<indexOf>{:dn}` to read the target as text rather than as a
-number.
+math, as it reads any text written in it.
 
 
 

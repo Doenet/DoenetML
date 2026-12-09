@@ -13,6 +13,11 @@ import { entryKind, entryValueOfType } from "./abstract/ValueListComponent";
 import { RegisteredNumberEntries } from "./abstract/ReorderedValueList";
 import { returnNumberDisplayAttributes } from "../utils/numberDisplay";
 import Collect from "./Collect";
+import {
+    keepOnlyAttributePropertiesOfComposite,
+    keepOnlyPropertiesOfComposite,
+    listOwnPropertiesOfComposite,
+} from "../utils/numItems";
 import NumberList from "./NumberList";
 import MathList from "./MathList";
 import TextList from "./TextList";
@@ -28,7 +33,6 @@ import {
     coordinatesOf,
     coordinatesValue,
     entryVariableName,
-    withNumDimensions,
 } from "./abstract/GraphicalValueList";
 
 /**
@@ -71,12 +75,26 @@ function collectListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
-        // A `copy=` of the list is made from the same children and
-        // attributes, so it reads the same sources.
-        static serializeUnlinkedAsValues = false;
+        // It takes no write as a whole (D85 item 3).
+        static listTakesWholeWrite = false;
+
+        // Its `entryDisplaySettings` and `entryPresentation` are read from
+        // what it collects, as a whole (below), and so are its `entryFixed`
+        // and `entryFixLocation`, as a list of points holds them.
+        static listEntrySettingsPerEntry = false;
 
         // The type collected, which the document pass records.
         static listEntryTypeAttribute = "componentType";
+
+        // Its properties of its own are those of the composite `<collect>`,
+        // so the two builds agree (COMP-4, COLL-2).
+        // Built as a list, it keeps none of the attributes of the authored
+        // list it is built on as properties, as the composite (COMP-4).
+        static attributePropertiesKept = [];
+
+        static get listOwnProperties() {
+            return listOwnPropertiesOfComposite(Collect);
+        }
 
         static listEntryTypeFromAttribute(attribute) {
             const type =
@@ -116,6 +134,7 @@ function collectListClass(Base) {
                 createPrimitiveOfType: "string",
                 description: collectAttributes.componentType.description,
             };
+            keepOnlyAttributePropertiesOfComposite(attributes, Collect);
             return attributes;
         }
 
@@ -135,6 +154,7 @@ function collectListClass(Base) {
             for (const name of [
                 "sourceComponentIdx",
                 "sourceComponent",
+                "sourceInactive",
                 "sourceName",
             ]) {
                 stateVariableDefinitions[name] = collectDefinitions[name];
@@ -343,6 +363,49 @@ function collectListClass(Base) {
                 },
             };
 
+            // Whether each entry is missing (D40): an entry of a list
+            // collected that is a blank entry (`entryMissing` of that list),
+            // which the list form keeps as a blank entry, drawn as a blank,
+            // and of which a reference (`$c[1]`) is missing. A component
+            // collected is not missing, as one that is is not collected.
+            stateVariableDefinitions.entriesMissing = {
+                ...stateVariableDefinitions.entriesMissing,
+                stateVariablesDeterminingDependencies: [
+                    "entryStructure",
+                    "collectedSources",
+                ],
+                returnArrayDependenciesByKey({ arrayKeys, stateValues }) {
+                    const dependenciesByKey = {};
+                    for (const arrayKey of arrayKeys) {
+                        const collected =
+                            stateValues.collectedSources[
+                                stateValues.entryStructure[arrayKey]
+                                    ?.collectedInd
+                            ];
+                        if (collected?.listInd !== undefined) {
+                            dependenciesByKey[arrayKey] = {
+                                entryMissing: {
+                                    dependencyType: "stateVariable",
+                                    componentIdx: collected.componentIdx,
+                                    variableName: `entryMissing${collected.listInd + 1}`,
+                                    variablesOptional: true,
+                                },
+                            };
+                        }
+                    }
+                    return { dependenciesByKey };
+                },
+                arrayDefinitionByKey({ dependencyValuesByKey, arrayKeys }) {
+                    const entriesMissing = {};
+                    for (const arrayKey of arrayKeys) {
+                        entriesMissing[arrayKey] = Boolean(
+                            dependencyValuesByKey[arrayKey]?.entryMissing,
+                        );
+                    }
+                    return { setValue: { entriesMissing } };
+                },
+            };
+
             // The display settings each entry is shown with, `null` for the
             // list's: those of the component it comes from, or of the entry
             // of the list, where the `<collect>` does not set them, as the
@@ -506,10 +569,9 @@ function collectListClass(Base) {
 
             // How each entry's source shows itself: a component as it does
             // (`sourcePresentation`); an entry of a list as the list shows
-            // that entry. An entry of an authored list is in the list's style
-            // and not hidden by the list's own `hide`, as a list collected by
-            // the type of its entries was not; an entry of a list form is
-            // shown as that list's arrays say, with its `hide` and style.
+            // that entry, in the style of the entry's source, else the
+            // list's, and with the `hide` and `renderMode` of the list's
+            // arrays. The list's own `hide` hides the list, not the entry.
             stateVariableDefinitions.entryPresentation = {
                 shadowVariable: true,
                 stateVariablesDeterminingDependencies: ["collectedSources"],
@@ -538,16 +600,15 @@ function collectListClass(Base) {
                                           "entryPresentation",
                                           "selectedStyle",
                                           "styleNumber",
-                                          ...Object.values(
-                                              ENTRY_PRESENTATION_ARRAYS,
-                                          ),
+                                          ENTRY_PRESENTATION_ARRAYS.hide,
+                                          ENTRY_PRESENTATION_ARRAYS.renderMode,
                                       ],
                             variablesOptional: true,
                         };
                     }
                     return dependencies;
                 },
-                definition({ dependencyValues }) {
+                definition({ dependencyValues, usedDefault }) {
                     const { entryStructure, collectedSources } =
                         dependencyValues;
                     const entryPresentation = entryStructure.map(
@@ -558,31 +619,42 @@ function collectListClass(Base) {
                             if (!stateValues) {
                                 return {};
                             }
+                            const sourceUsedDefault =
+                                usedDefault[`source${collectedInd}`];
                             const listInd =
                                 collectedSources[collectedInd].listInd;
                             if (listInd === undefined) {
-                                return sourcePresentation(stateValues);
+                                return sourcePresentation(
+                                    stateValues,
+                                    sourceUsedDefault,
+                                );
                             }
-                            // A list shown as its sources shows the entry
-                            // as its arrays say (`ENTRY_PRESENTATION_ARRAYS`),
-                            // with its own `hide` and style where it sets
-                            // them (`<collect hide="false">`).
+                            // An entry of a list is shown as that list shows
+                            // it (`ENTRY_PRESENTATION_ARRAYS`): the `hide` of
+                            // the entry's source (D29), and the style of the
+                            // entry's source where it sets one, else the
+                            // list's where the list sets one. Neither setting
+                            // a style leaves it to this list.
                             const ofEntry =
                                 stateValues.entryPresentation?.[listInd] ?? {};
                             const ofList = (name) =>
                                 stateValues[ENTRY_PRESENTATION_ARRAYS[name]]?.[
                                     listInd
                                 ];
+                            const listSetsStyle =
+                                !sourceUsedDefault?.styleNumber;
                             return {
                                 hide: ofList("hide") ?? ofEntry.hide,
                                 selectedStyle:
-                                    ofList("selectedStyle") ??
                                     ofEntry.selectedStyle ??
-                                    stateValues.selectedStyle,
+                                    (listSetsStyle
+                                        ? stateValues.selectedStyle
+                                        : undefined),
                                 styleNumber:
-                                    ofList("styleNumber") ??
                                     ofEntry.styleNumber ??
-                                    stateValues.styleNumber,
+                                    (listSetsStyle
+                                        ? stateValues.styleNumber
+                                        : undefined),
                                 renderMode:
                                     ofList("renderMode") ?? ofEntry.renderMode,
                             };
@@ -596,7 +668,7 @@ function collectListClass(Base) {
             // (`graphSourceOf`): a component collected, or the referent of a
             // reference to a whole component; for an entry of a list, the
             // component that list places its entry as.
-            if (this.listEntriesAnchoredBySources) {
+            if (this.listEntriesHaveSources) {
                 stateVariableDefinitions.entryGraphSources = {
                     shadowVariable: true,
                     stateVariablesDeterminingDependencies: ["collectedSources"],
@@ -671,6 +743,8 @@ function collectListClass(Base) {
                 );
             }
 
+            keepOnlyPropertiesOfComposite(stateVariableDefinitions, Collect);
+
             return stateVariableDefinitions;
         }
     };
@@ -686,8 +760,8 @@ const VECTOR_WRITTEN_VARIABLES = ["tail", "head", "displacement"];
  * The definitions a list form of `<collect>` of points or vectors replaces
  * those of `GraphicalValueList` with, which read the list's children, by
  * reading the components it collects instead (`collectedSources`): the
- * number of dimensions, the largest of theirs; the values, with that many
- * coordinates each; each entry's source as the child its renderer is drawn
+ * number of dimensions, the largest of theirs; the values, each with its
+ * own coordinates, or for vectors with that many; each entry's source as the child its renderer is drawn
  * as (`entryChildren`: label, style, `draggable`, `fixed`, `hide`, and the
  * source a click or a drag of a vector goes to); and, for vectors, the tail
  * and head of each (`entryChildEndpoints`), a write to which goes to the
@@ -734,30 +808,69 @@ function returnCollectedGraphicalDefinitions(listClass, definitions) {
         },
     };
 
-    // Each value has the list's number of dimensions, as a point or vector
-    // list's does.
+    // The number of dimensions of each entry, its source's: the component
+    // collected, or the entry of a list collected.
+    collected.entryNumDimensions = {
+        stateVariablesDeterminingDependencies: ["collectedSources"],
+        returnDependencies({ stateValues }) {
+            const dependencies = {
+                entryStructure: {
+                    dependencyType: "stateVariable",
+                    variableName: "entryStructure",
+                },
+                collectedSources: {
+                    dependencyType: "stateVariable",
+                    variableName: "collectedSources",
+                },
+            };
+            for (const [
+                ind,
+                source,
+            ] of stateValues.collectedSources.entries()) {
+                dependencies[`source${ind}`] = {
+                    dependencyType: "stateVariable",
+                    componentIdx: source.componentIdx,
+                    variableName:
+                        source.listInd === undefined
+                            ? "numDimensions"
+                            : "entryNumDimensions",
+                    variablesOptional: true,
+                };
+            }
+            return dependencies;
+        },
+        definition({ dependencyValues }) {
+            return {
+                setValue: {
+                    entryNumDimensions: dependencyValues.entryStructure.map(
+                        ({ collectedInd }) => {
+                            let n = dependencyValues[`source${collectedInd}`];
+                            if (Array.isArray(n)) {
+                                n =
+                                    n[
+                                        dependencyValues.collectedSources[
+                                            collectedInd
+                                        ]?.listInd
+                                    ];
+                            }
+                            return Number.isFinite(n) ? n : 1;
+                        },
+                    ),
+                },
+            };
+        },
+    };
+
+    // Each value has its own number of dimensions, as a point or vector
+    // list's does (D53 item 1).
     const values = definitions[arrayName];
     collected[arrayName] = {
         ...values,
-        returnArrayDependenciesByKey(args) {
-            const dependencies = values.returnArrayDependenciesByKey(args);
-            dependencies.globalDependencies = {
-                ...dependencies.globalDependencies,
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
-            };
-            return dependencies;
-        },
         arrayDefinitionByKey(args) {
             const result = values.arrayDefinitionByKey(args);
             const entries = result.setValue[arrayName];
             for (const arrayKey in entries) {
-                entries[arrayKey] = withNumDimensions(
-                    entries[arrayKey],
-                    args.globalDependencyValues.numDimensions,
-                );
+                entries[arrayKey] = coordinatesValue(entries[arrayKey]);
             }
             return result;
         },

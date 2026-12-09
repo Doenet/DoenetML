@@ -31,9 +31,13 @@ import {
     roundForDisplay,
     mergeListsIfNeeded,
     superSubscriptsToUnicode,
+    withoutEmptyLists,
 } from "../math";
 import { buildNumberDisplayParameters } from "../numberDisplay";
-import { createInputStringFromChildren } from "../parseMath";
+import {
+    createInputStringFromChildren,
+    withBracketsSpelledOneWay,
+} from "../parseMath";
 
 const vectorAndListOperators = ["list", ...vectorOperators];
 
@@ -143,6 +147,52 @@ export function mathExpressionWithCodes({
 }
 
 /**
+ * How many endpoints the content has when it is written as an interval with
+ * more than two, which the parser can't read (`[1, 2, 7)`, and `[$l, 7)` of
+ * a list of two, whose items are written there, D82): brackets of two
+ * kinds, `(` with `]` or `[` with `)`, around the whole content, holding
+ * three or more values. `null` for anything else. The content is a blank
+ * then, which `doenet-w0225` reports (VAL-5).
+ *
+ * @param {object} args
+ * @param {any[]} args.content
+ * @param {string} args.codePre
+ * @param {"text"|"latex"} args.format
+ * @returns {number|null}
+ */
+export function endpointsOfIntervalWritten({ content, codePre, format }) {
+    if (!content.some((child) => typeof child === "string")) {
+        return null;
+    }
+    const text = withBracketsSpelledOneWay(
+        createInputStringFromChildren({ children: content, codePre, format })
+            .string,
+    ).trim();
+    const chars = [...text];
+    const open = chars[0];
+    const close = chars[chars.length - 1];
+    if (!((open === "(" && close === "]") || (open === "[" && close === ")"))) {
+        return null;
+    }
+    let depth = 0;
+    let commas = 0;
+    for (const [ind, char] of chars.entries()) {
+        if ("([{⟨".includes(char)) {
+            depth++;
+        } else if (")]}⟩".includes(char)) {
+            depth--;
+            if (depth === 0 && ind !== chars.length - 1) {
+                // the first bracket closes before the end
+                return null;
+            }
+        } else if (char === "," && depth === 1) {
+            commas++;
+        }
+    }
+    return depth === 0 && commas >= 2 ? commas + 1 : null;
+}
+
+/**
  * The value: `expressionWithCodes` with each code replaced by the value of
  * its math child, and lists merged. Not yet normalized (see
  * `normalizeMathExpression`).
@@ -164,6 +214,17 @@ export function mathValueFromCodes({
             subsMapping[codePre + ind] = codeValue;
         }
         value = value.substitute(subsMapping);
+    }
+
+    // A child that is a list with no entries has the value `["list"]` and
+    // gives no items to the brackets around it (D82). Taken out before the
+    // lists are merged into the containers around them, which would leave
+    // `($l, 7)` of an empty `l` a tuple of one.
+    // (`tree` is read once: it can be a new object at each read)
+    const original = value.tree;
+    const tree = withoutEmptyLists(original);
+    if (tree !== original) {
+        value = me.fromAst(tree);
     }
 
     return mergeListsIfNeeded(value);
@@ -366,7 +427,6 @@ const CANNOT_BE_MODIFIED = {
  * @param {any} args.expressionWithCodes
  * @param {string} args.codePre
  * @param {boolean[]} args.childCanBeModified - for each math child
- * @param {boolean} args.modifyIndirectly
  * @param {boolean} args.fixed
  * @param {boolean} args.fixLocation - whether the value is a location kept by
  *   `fixLocation` (a `<coords>`'s; a math's value is not a location)
@@ -375,11 +435,10 @@ export function mathInverseAnalysis({
     expressionWithCodes,
     codePre,
     childCanBeModified,
-    modifyIndirectly,
     fixed,
     fixLocation,
 }) {
-    if (!modifyIndirectly || fixed || fixLocation) {
+    if (fixed || fixLocation) {
         return { ...CANNOT_BE_MODIFIED };
     }
 

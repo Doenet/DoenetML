@@ -1,5 +1,6 @@
 import me from "math-expressions";
-import { isNumericConstant } from "./math";
+import { isNumericConstant, numberToMathExpression } from "./math";
+import { returnGroupIntoListEntriesOfComponentType } from "../components/commonsugar/lists";
 
 /**
  * Shared machinery for the two families of math operators: the ones that
@@ -15,44 +16,45 @@ import { isNumericConstant } from "./math";
  */
 
 /**
- * Sugar that splits bare string children on whitespace and wraps each piece in
- * a `<number>` when it parses as a number and a `<math>` otherwise, so that
- * `<sum>1 2 x</sum>` has three children rather than one string.
+ * Sugar that splits the children into the entries of a list by the one rule
+ * for lists (`returnGroupIntoListEntriesOfComponentType`, Doenet/DoenetML#2492)
+ * and wraps each in a `<number>` when it is text that parses as a number and
+ * a `<math>` otherwise, so that `<sum>1 2 x</sum>` and `<sum>1, 2, x + 1</sum>`
+ * have three children rather than one string. A reference is an operand of
+ * its own, wherever it is written (`<sum>$a$b</sum>` adds two).
+ *
+ * `componentName` is the component whose children these are, which a
+ * warning about its text names (`<sum>`).
  */
-export function returnBreakStringsIntoMathsBySpacesSugarInstruction() {
+export function returnBreakStringsIntoMathsBySpacesSugarInstruction(
+    componentName,
+) {
+    const groupIntoListEntries = returnGroupIntoListEntriesOfComponentType({
+        componentType: "math",
+        componentsAreEntries: true,
+        componentNameForDiagnostics: componentName,
+        // An empty entry (`1,,2`) is a blank math, not the `0` that
+        // `Number("")` is.
+        componentTypeOfText: (text) =>
+            text.trim() !== "" && Number.isFinite(Number(text))
+                ? "number"
+                : "math",
+    });
+
     function breakStringsIntoMathsBySpaces({
         matchedChildren,
+        componentInfoObjects,
         nComponents,
         stateIdInfo,
+        parentComponentType,
     }) {
-        let newChildren = matchedChildren.reduce(function (a, c) {
-            if (typeof c === "string") {
-                return [
-                    ...a,
-                    ...c
-                        .split(/\s+/)
-                        .filter((s) => s)
-                        .map((s) => ({
-                            type: "serialized",
-                            componentType: Number.isFinite(Number(s))
-                                ? "number"
-                                : "math",
-                            componentIdx: nComponents++,
-                            stateId: stateIdInfo
-                                ? `${stateIdInfo.prefix}${stateIdInfo.num++}`
-                                : undefined,
-                            children: [s],
-                            attributes: {},
-                            doenetAttributes: {},
-                            state: {},
-                        })),
-                ];
-            } else {
-                return [...a, c];
-            }
-        }, []);
-
-        return { success: true, newChildren, nComponents };
+        return groupIntoListEntries({
+            matchedChildren,
+            componentInfoObjects,
+            nComponents,
+            stateIdInfo,
+            parentComponentType,
+        });
     }
 
     return { replacementFunction: breakStringsIntoMathsBySpaces };
@@ -77,7 +79,18 @@ export function mathOperatorInputsFromChildren({
 
         if (isNumeric) {
             if (isNumberChild) {
-                return child.stateValues.value;
+                // A complex `<number>` (`2+3i`) has no real value, as a
+                // complex `<math>` doesn't below. Only `forceNumeric` gets
+                // here with one (`isNumericOperator` is false otherwise):
+                // JavaScript arithmetic on its `{re, im}` gave
+                // `[object Object]` or `NaN` (#2207).
+                const value = child.stateValues.value;
+                if (typeof value === "number") {
+                    return value;
+                }
+                return value?.im === 0 && typeof value.re === "number"
+                    ? value.re
+                    : NaN;
             }
             // The numeric operators are mathjs functions, and they accept
             // `NaN` while rejecting anything that is not a number:
@@ -89,9 +102,28 @@ export function mathOperatorInputsFromChildren({
             return isNumericConstant(value) ? value : NaN;
         }
 
+        // `numberToMathExpression`, as a `<number>` is shown: its value can
+        // be a complex `{re, im}`, which is no math tree (#2207)
         return isNumberChild
-            ? me.fromAst(child.stateValues.value)
+            ? numberToMathExpression(child.stateValues.value)
             : child.stateValues.value;
+    });
+}
+
+/**
+ * Whether one of `numberChildren` (with `value`) is a complex number. An
+ * operator then computes symbolically, as it does for a `<math>` that is not
+ * a real number, since its numeric operators are real arithmetic (#2207).
+ */
+export function someNumberIsComplex(numberChildren) {
+    return numberChildren.some((child) => {
+        const value = child.stateValues.value;
+        return (
+            value !== null &&
+            typeof value === "object" &&
+            typeof value.im === "number" &&
+            value.im !== 0
+        );
     });
 }
 

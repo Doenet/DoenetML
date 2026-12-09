@@ -7,9 +7,17 @@
 // shows the cause in place of the document. The worker side is covered in
 // `circularReferences.test.ts`; this is the join between the two.
 //
-// Unlike `documentBuildFailure.cy.js`, this uses a real document: a component
-// that extends itself is an authoring error, not a bug we intend to fix, so it
-// will go on creating a cycle when it is switched on.
+// Unlike `documentBuildFailure.cy.js`, this uses a real document: a number that
+// reads its own value is an authoring error, not a bug we intend to fix, so it
+// will go on creating a cycle when it is switched on. It reads a property of
+// itself that the check at load does not list (`$n.hide`): a cycle through
+// what is written, a property such as `$n.value`, an input's `prefill` or a
+// function evaluated at it (`$$f($n)`) is found when the document loads, in
+// every case, and is an error in place of the reference rather than a stopped
+// document (Doenet/DoenetML#2515). If that check comes to find this one too,
+// this needs another, as `circularReferences.test.ts` does. The number has
+// `convertBoolean`, the one way it reads a boolean (D47 decision 3): without
+// it, `$n.hide` would be a blank and no cycle.
 
 const FAIL_TIMEOUT = 20_000;
 
@@ -32,7 +40,7 @@ describe(
             renderDoenetML(`
 <p><booleanInput name="b"/></p>
 <p name="p">before</p>
-<conditionalContent condition="$b"><text name="t" extend="$t"/></conditionalContent>
+<conditionalContent condition="$b"><number name="n" convertBoolean>$n.hide</number></conditionalContent>
 `);
 
             cy.get("#p").should("have.text", "before");

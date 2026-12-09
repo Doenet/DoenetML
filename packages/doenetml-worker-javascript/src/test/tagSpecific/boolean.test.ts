@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import {
     updateBooleanInputValue,
@@ -12,9 +13,12 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Boolean tag tests @group1", async () => {
-    it("basic boolean evaluation", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "basic boolean evaluation (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>
     <boolean name="t1">true</boolean>
     <boolean name="t2">trUe</boolean>
@@ -91,74 +95,121 @@ describe("Boolean tag tests @group1", async () => {
     </p>
 
     `,
-        });
+            });
 
-        let nTrues = 37,
-            nFalses = 31;
+            let nTrues = 37,
+                nFalses = 31;
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        for (let i = 1; i <= nTrues; i++) {
+            // A number or a math where true or false is wanted is a type mix (D47
+            // decision 4, #2582): a blank in its place, with a warning at load,
+            // so the boolean is false, never blank (D88), and `not` of one is
+            // true (`not 1`, `not 0`). A `<boolean>` written in one is false, and
+            // compares as false. `true` and `false`, or a comparison, are the way
+            // to write them. So is a text (D68).
+            const mixes: Record<string, boolean> = {
+                t3: false, // 1
+                t4: false, // 10
+                t17: true, // not 0: not ＿
+                t20: false, // <math>1</math>
+                t21: false, // x-x+1
+                t22: false, // <math>x-x+1</math>
+                t26: false, // <boolean>1</boolean> = true
+                t27: true, // <boolean>0</boolean> = false: false = false
+                f5: false, // 0
+                f19: true, // not 1: not ＿
+                f21: false, // <math>2 > 1</math>
+                f24: true, // <boolean>1</boolean> != true: false != true
+                f25: false, // <boolean>0</boolean> != false
+                f26: false, // <text>true</text>: a text is not a boolean (D68)
+                f27: false, // <math>true</math>
+            };
+
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (let i = 1; i <= nTrues; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`t${i}`)]
+                        .stateValues.value,
+                    `expected t${i} to be true`,
+                ).eq(mixes[`t${i}`] ?? true);
+            }
+            for (let i = 1; i <= nFalses; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`f${i}`)]
+                        .stateValues.value,
+                    `expected f${i} to be false`,
+                ).eq(mixes[`f${i}`] ?? false);
+            }
             expect(
-                stateVariables[await resolvePathToNodeIdx(`t${i}`)].stateValues
-                    .value,
-                `expected t${i} to be true`,
-            ).to.be.true;
-        }
-        for (let i = 1; i <= nFalses; i++) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`f${i}`)].stateValues
-                    .value,
-                `expected f${i} to be false`,
-            ).to.be.false;
-        }
-    });
+                core.core!.diagnostics.filter(
+                    (d: any) => d.code === "doenet-w0203",
+                ).length,
+            ).eq(Object.keys(mixes).length);
+        },
+    );
 
-    it("boolean based on math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    // A math is not true or false: `<boolean>$mi</boolean>` is a type mix,
+    // false whatever `mi` holds, never blank (D88), with a warning at load
+    // that suggests a comparison (D47 decision 4, #2582). Before, a nonzero
+    // number was true.
+    it(
+        "boolean based on math is a type mix (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="0" />
 
     <boolean name="b">$mi</boolean>
-      Hello there!
-    </text>
+    <boolean name="c">$mi != 0</boolean>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx(`b`)].stateValues.value,
-        ).to.be.false;
+            async function check(c: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const b = stateVariables[await resolvePathToNodeIdx(`b`)];
+                expect(b.stateValues.valueMissing).not.eq(true);
+                expect(b.stateValues.value).eq(false);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`c`)].stateValues
+                        .value,
+                ).eq(c);
+            }
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx(`b`)].stateValues.value,
-        ).to.be.true;
+            await check(false);
+            expect(
+                core
+                    .core!.diagnostics.filter(
+                        (d: any) => d.code === "doenet-w0203",
+                    )
+                    .map((d: any) => [d.position.start.line, d.message]),
+            ).eqls([
+                [
+                    4,
+                    "`$mi` is a math, not true or false, so it is a blank here. To test it, write a comparison such as `$mi != 0`.",
+                ],
+            ]);
 
-        await updateMathInputValue({
-            latex: "2x",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx(`b`)].stateValues.value,
-        ).to.be.false;
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await check(true);
 
-        await updateMathInputValue({
-            latex: "2x-x-x",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx(`b`)].stateValues.value,
-        ).to.be.false;
-    });
+            await updateMathInputValue({
+                latex: "2x",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await check(true);
+        },
+    );
 
     it("boolean based on complex numbers", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -295,10 +346,10 @@ describe("Boolean tag tests @group1", async () => {
     it("boolean with lists and sequences", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <boolean name="t1"><math>1,2</math> = <mathList>1 2</mathList></boolean>
-    <boolean name="t2"><math>1,2</math> = <mathList unordered>2 1</mathList></boolean>
-    <boolean name="t3"><math unordered>1,2</math> = <mathList>2 1</mathList></boolean>
-    <boolean name="t4"><math unordered>1,2</math> = <mathList unordered>2 1</mathList></boolean>
+    <boolean name="t1"><mathList>1,2</mathList> = <mathList>1 2</mathList></boolean>
+    <boolean name="t2"><mathList>1,2</mathList> = <mathList unordered>2 1</mathList></boolean>
+    <boolean name="t3"><mathList unordered>1,2</mathList> = <mathList>2 1</mathList></boolean>
+    <boolean name="t4"><mathList unordered>1,2</mathList> = <mathList unordered>2 1</mathList></boolean>
     <boolean name="t5"><numberList>1 2</numberList> = <mathList>1 2</mathList></boolean>
     <boolean name="t6"><mathList unordered>1 2</mathList> = <mathList>2 1</mathList></boolean>
     <boolean name="t7"><numberList unordered>1 2</numberList> = <mathList>2 1</mathList></boolean>
@@ -314,13 +365,13 @@ describe("Boolean tag tests @group1", async () => {
     <boolean name="t17"><text>a,b</text> = <textList>a b</textList></boolean>
     <boolean name="t18"><mathList>1 2</mathList> = <sequence from="1" to="2" /></boolean>
     <boolean name="t19"><numberList>1 2</numberList> = <sequence from="1" to="2" /></boolean>
-    <boolean name="t20"><math>1, 2</math> = <sequence from="1" to="2" /></boolean>
+    <boolean name="t20"><mathList>1, 2</mathList> = <sequence from="1" to="2" /></boolean>
     <boolean name="t21"><textList>d f</textList> = <sequence type="letters" from="d" to="f" step="2" /></boolean>
     <boolean name="t22"><mathList>2x 3x</mathList> = <sequence type="math" from="2x" step="x" length="2" /></boolean>
 
 
 
-    <boolean name="f1"><math>1,2</math> = <mathList>2 1</mathList></boolean>
+    <boolean name="f1"><mathList>1,2</mathList> = <mathList>2 1</mathList></boolean>
     <boolean name="f2"><mathList>1 2</mathList> = <mathList>2 1</mathList></boolean>
     <boolean name="f3"><numberList>1 2</numberList> = <mathList>2 1</mathList></boolean>
     <boolean name="f4"><numberList>1 2</numberList> = <numberList>2 1</numberList></boolean>
@@ -385,7 +436,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "1",
-                set: "<math>1,2</math>",
+                set: "<mathList>1,2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -421,7 +472,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "<math>1</math>",
-                set: "<math>1,2</math>",
+                set: "<mathList>1,2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -457,7 +508,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "<number>1</number>",
-                set: "<math>1,2</math>",
+                set: "<mathList>1,2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -499,7 +550,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "3",
-                set: "<math>1,2</math>",
+                set: "<mathList>1,2</mathList>",
                 isElement: false,
                 isElementCaseInsensitive: false,
             },
@@ -614,7 +665,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "2x",
-                set: "<math>x+x, y/2</math>",
+                set: "<mathList>x+x, y/2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -644,7 +695,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "<math>2x</math>",
-                set: "<math>x+x, y/2</math>",
+                set: "<mathList>x+x, y/2</mathList>",
                 isElement: true,
                 isElementCaseInsensitive: true,
             },
@@ -680,7 +731,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "2x",
-                set: "<math>x+X, y/2</math>",
+                set: "<mathList>x+X, y/2</mathList>",
                 isElement: false,
                 isElementCaseInsensitive: true,
             },
@@ -704,7 +755,7 @@ describe("Boolean tag tests @group1", async () => {
             },
             {
                 element: "x",
-                set: "<math>x+X, y/2</math>",
+                set: "<mathList>x+X, y/2</mathList>",
                 isElement: false,
                 isElementCaseInsensitive: false,
             },
@@ -1252,9 +1303,12 @@ describe("Boolean tag tests @group1", async () => {
         }
     });
 
-    it("math errors and invalid targets are not equal", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math errors and invalid targets are not equal, so they are unequal (VAL-5, D88)",
+        { tags: [...principle("VAL-5"), "changed:D88"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <boolean name="f1"><math></math> = <math></math></boolean>
     <boolean name="t1"><math></math> != <math></math></boolean>
@@ -1267,26 +1321,34 @@ describe("Boolean tag tests @group1", async () => {
     <boolean name="t4">$nothing != $nada</boolean>
     
     `,
-        });
-        let nTrues = 4,
-            nFalses = 4;
+            });
+            // A blank (an empty math, something that names nothing) equals
+            // nothing, so `=` with one is false and `!=`, which is `not =`, is
+            // true (D88 item 9). A math holding blank parts (`/` and `-` that
+            // don't parse) equals nothing too.
+            let nTrues = 4,
+                nFalses = 4;
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        for (let i = 1; i <= nTrues; i++) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`t${i}`)].stateValues
-                    .value,
-                `expected t${i} to be true`,
-            ).to.be.true;
-        }
-        for (let i = 1; i <= nFalses; i++) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`f${i}`)].stateValues
-                    .value,
-                `expected f${i} to be false`,
-            ).to.be.false;
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (let i = 1; i <= nTrues; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`t${i}`)]
+                        .stateValues.value,
+                    `expected t${i} to be true`,
+                ).to.be.true;
+            }
+            for (let i = 1; i <= nFalses; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`f${i}`)]
+                        .stateValues.value,
+                    `expected f${i} to be false`,
+                ).to.be.false;
+            }
+        },
+    );
 
     it("boolean with number strings for text", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1647,7 +1709,7 @@ describe("Boolean tag tests @group1", async () => {
       <math>-5e^(-t)</math> = <math simplify>-5e^(-t)</math>
     </boolean>
     <boolean simplifyOnCompare symbolicEquality name="b2">
-      <math name="orig">-5e^(-t)</math> = $orig.value{simplify}
+      <math name="orig">-5e^(-t)</math> = <math extend="$orig.value" simplify />
     </boolean>
     `,
         });

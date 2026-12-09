@@ -281,6 +281,10 @@ impl DastAttribute {
 #[cfg_attr(feature = "web", derive(Tsify))]
 pub struct DastRef {
     pub path: Vec<PathPart>,
+    /// Always empty. A reference takes no `{…}` block (`$x{z}` is the reference
+    /// `$x` followed by the text `{z}`), but the parser still sends the field,
+    /// so it stays for the DAST to deserialize. Nothing reads it, and `FlatRef`
+    /// has no counterpart.
     pub attributes: HashMap<String, DastAttribute>,
 
     #[serde(skip_serializing_if = "Option::is_none")]

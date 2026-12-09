@@ -3,6 +3,7 @@ import me from "math-expressions";
 import {
     mathOperatorInputsFromChildren,
     returnBreakStringsIntoMathsBySpacesSugarInstruction,
+    someNumberIsComplex,
 } from "../../utils/mathOperatorChildren";
 
 /**
@@ -65,7 +66,9 @@ export default class MathBaseListOperator extends ValueListComponent {
         let sugarInstructions = super.returnSugarInstructions();
 
         sugarInstructions.push(
-            returnBreakStringsIntoMathsBySpacesSugarInstruction(),
+            returnBreakStringsIntoMathsBySpacesSugarInstruction(
+                this.componentType,
+            ),
         );
 
         return sugarInstructions;
@@ -103,12 +106,23 @@ export default class MathBaseListOperator extends ValueListComponent {
                     variableNames: ["isNumber"],
                     variablesOptional: true,
                 },
+                numberChildren: {
+                    dependencyType: "child",
+                    childGroups: ["numbers"],
+                    variableNames: ["value"],
+                    variablesOptional: true,
+                },
             }),
             definition({ dependencyValues }) {
                 let isNumericOperator;
                 if (dependencyValues.forceNumeric) {
                     isNumericOperator = true;
                 } else if (dependencyValues.forceSymbolic) {
+                    isNumericOperator = false;
+                } else if (
+                    someNumberIsComplex(dependencyValues.numberChildren)
+                ) {
+                    // numeric operators are real arithmetic (#2207)
                     isNumericOperator = false;
                 } else if (dependencyValues.mathChildren.length === 0) {
                     // A reference to the whole operator reads its results

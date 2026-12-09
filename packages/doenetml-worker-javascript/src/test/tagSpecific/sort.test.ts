@@ -531,7 +531,7 @@ describe("Sort tag tests @group4", async () => {
 
 
   <p>Coords for last point: <mathInput name="cs" /></p>
-  <p name="pList"><sort sortByProp="NUMDIMENSIONS">
+  <p name="pList"><sort sortByProp="numDimensions">
     <point>(a,b)</point>
     <point>x</point>
     <point xs="s t u v" />
@@ -622,31 +622,25 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort texts, numbers, maths", async () => {
+    it("sort texts", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort>
         <text>b</text>
-        <number>3</number>
-        <math>5</math>
+        <text>3</text>
         <textList>1 z 15 orange</textList>
-        <math>x</math>
-        <number>222</number>
-        <mathList>8 u</mathList>
-        <numberList>99 765</numberList>
+        <text>x</text>
+        <textList>222 u</textList>
     </sort></p>
   `,
         });
 
+        // texts sort alphabetically, digits and all
         const sorted_result = [
             "1",
             "15",
             "222",
             "3",
-            "5",
-            "765",
-            "8",
-            "99",
             "b",
             "orange",
             "u",
@@ -659,6 +653,30 @@ describe("Sort tag tests @group4", async () => {
             resolvePathToNodeIdx,
             sorted_result,
         });
+    });
+
+    it("texts, numbers and maths together are an error at load", async () => {
+        // A `<sort>` takes items of one type (COLL-4, D41): this used to sort
+        // them all as text.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <p name="pList"><sort>
+        <text>b</text>
+        <number>3</number>
+        <math>5</math>
+        <textList>1 z 15 orange</textList>
+        <math>x</math>
+        <numberList>99 765</numberList>
+    </sort></p>
+  `,
+        });
+
+        await test_sort({ core, resolvePathToNodeIdx, sorted_result: [""] });
+        const errors = getDiagnosticsByType(core).errors;
+        expect(errors.map((e) => e.code)).eqls(["doenet-e0076"]);
+        expect(errors[0].message).eq(
+            "`<sort>` takes items of one type, but it has a `<text>` and a `<number>`. Give each type a `<sort>` of its own.",
+        );
     });
 
     it("sort sugar type math", async () => {
@@ -819,31 +837,25 @@ describe("Sort tag tests @group4", async () => {
         expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(1);
     });
 
-    it("string children with no type are read as what they look like", async () => {
-        // Words are text and numbers are numbers, so neither needs saying.
-        // These used to warn and sort nothing at all.
+    it("string children with no type are maths", async () => {
+        // Pieces of text are maths unless `type` says otherwise (D46 part 1
+        // item 8, amended December 2026), as in a `<list>`. These used to
+        // warn and sort nothing at all, and then were read as numbers when
+        // every piece named one, and as texts otherwise.
         for (const [children, sorted] of [
             ["d a b", "a, b, d"],
             ["10 2 1", "1, 2, 10"],
-            // Read as numbers, so the half sorts by value and renders as one.
-            ["1/2 2 1", "0.5, 1, 2"],
-            // Read the way DoenetML reads a number, which is not the way
-            // JavaScript reads one. `parseScientificNotation` is declared on 42
-            // components and defaults to false, and it recognizes an uppercase
-            // exponent only, so `1e3` is never scientific notation and these
-            // are words. `0x10` and `0b101` are not a DoenetML notation at all;
-            // `<number>` accepts them only because it asks `Number()` first,
-            // which is #1849. An author who wants an exponent read can say so
-            // with `<math parseScientificNotation="true">`.
-            ["1e3 5e2 2e4", "1e3, 2e4, 5e2"],
-            ["0x10 9", "0x10, 9"],
-            // The math pass has to be Doenet's own reading of a function name,
-            // not just any math parser's. `nCr` is a function to both; `min`
-            // and `mean` are functions only to Doenet, so read by the other
-            // one these sorted as the words `min(1,2)` and `mean(1,2,3)`.
-            ["nCr(4,2) 3", "3, 6"],
-            ["min(1,2) 3", "1, 3"],
-            ["mean(1,2,3) 1", "1, 2"],
+            // A math, so the half sorts by value and is kept as written.
+            ["1/2 2 1", "1/2, 1, 2"],
+            // `parseScientificNotation` is off, so `1e3` is not a number: a
+            // math with no numerical value, ordered by its text.
+            ["1e3 5e2 2e4", "1 e3, 2 e4, 5 e2"],
+            ["0x10 9", "9, 0 x10"],
+            // Maths with a numerical value come first, by value, and those
+            // with none after them, by their text.
+            ["nCr(4,2) 3", "3, nCr(4, 2)"],
+            ["min(1,2) 3", "min(1, 2), 3"],
+            ["mean(1,2,3) 1", "1, mean(1, 2, 3)"],
         ] as [string, string][]) {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<p name="pList"><sort>${children}</sort></p>`,
@@ -861,17 +873,21 @@ describe("Sort tag tests @group4", async () => {
         }
     });
 
-    it("one non-numeric string sends the whole list to text", async () => {
-        // The same rule the values follow when they arrive as components: a
-        // list is numeric only if every one of them is, so `10` sorts before
-        // `2` here exactly as it would in a `<textList>`.
+    it("maths with a numerical value come before those without", async () => {
+        // `10 2 x` as maths: `2` and `10` by value, then `x` by its text.
+        // With `type="text"` the three are texts, ordered letter by letter.
         let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<p name="pList"><sort>10 2 x</sort></p>`,
+            doenetML: `<p name="pList"><sort>10 2 x</sort></p>
+<p name="pText"><sort type="text">10 2 x</sort></p>`,
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("pList")].stateValues
+                .text,
+        ).eq("2, 10, x");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pText")].stateValues
                 .text,
         ).eq("10, 2, x");
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
@@ -886,14 +902,14 @@ describe("Sort tag tests @group4", async () => {
 
         const sorted_result = ["a", "b", "d"];
 
-        // Read as text, which is what three words are — the invalid value is
+        // Read as maths, as text with no `type` is — the invalid value is
         // dropped rather than replaced by a guess, so the children are read as
         // though no type had been written.
         await test_sort({
             core,
             resolvePathToNodeIdx,
             sorted_result,
-            replacements_all_of_type: "text",
+            replacements_all_of_type: "math",
         });
 
         let diagnosticsByType = getDiagnosticsByType(core);
@@ -1045,7 +1061,8 @@ describe("Sort tag tests @group4", async () => {
         expect(stateIds.length).eq(3);
         for (const stateId of stateIds) {
             // Minted by the composite, off its own document-derived id — not
-            // the component index, which is reassigned on every build.
+            // the component index, a position in the build that moves
+            // whenever anything built ahead of the composite does.
             expect(
                 stateId,
                 `a sort replacement fell back to its component index: ${stateId}`,
@@ -1062,7 +1079,8 @@ describe("Sort tag tests @group4", async () => {
         expect((await replacementStateIds()).stateIds).eqls(stateIds);
     });
 
-    it("string children ignored when mixed with non-string children with warning", async () => {
+    it("text beside components is read as their type", async () => {
+        // It used to be left out, with a warning (#2525 item 3).
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort>
@@ -1071,24 +1089,14 @@ describe("Sort tag tests @group4", async () => {
   `,
         });
 
-        const sorted_result = ["b", "d"];
-
         await test_sort({
             core,
             resolvePathToNodeIdx,
-            sorted_result,
+            sorted_result: ["a", "b", "d"],
             replacements_all_of_type: "math",
         });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.warnings.length).gte(1);
-        expect(
-            diagnosticsByType.warnings.some((w) =>
-                w.message.includes(
-                    'String " a " is not a valid component to sort.',
-                ),
-            ),
-        ).eq(true);
+        expect(getDiagnosticsByType(core).warnings).eqls([]);
     });
     // A composite's replacements. A `<sort>` of points or values of one type
     // is a list (`listcomponentcollections.test.ts`); `hide="false"`, which
@@ -1112,7 +1120,7 @@ describe("Sort tag tests @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="m" prefill="3" />
-    <sort name="s">5 $m 1 20 30</sort>
+    <sort name="s" hide="false">5 $m 1 20 30</sort>
     <p name="pList">$s</p>
     <p name="pSecond">$s[2]</p>
   `,
@@ -1176,7 +1184,7 @@ describe("Sort tag tests @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="m" prefill="5" />
-    <sort name="s">1 2 3 4 $m</sort>
+    <sort name="s" hide="false">1 2 3 4 $m</sort>
     <p name="pList">$s</p>
   `,
             });
@@ -1249,7 +1257,7 @@ describe("Sort tag tests @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="m" prefill="3" />
-    <sort name="s">1 2 $m 4</sort>
+    <sort name="s" hide="false">1 2 $m 4</sort>
     <p name="pList">$s</p>
   `,
             });
@@ -1380,7 +1388,7 @@ describe("Sort tag tests @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="m" prefill="3" />
-    <sort name="s">5 $m 1 20 30</sort>
+    <sort name="s" hide="false">5 $m 1 20 30</sort>
     <p name="pList">$s</p>
     <p name="pCopy">$s</p>
     <p name="pCopySecond">$s[2]</p>
@@ -1433,6 +1441,8 @@ describe("Sort tag tests @group4", async () => {
             ).eq("5");
         });
 
+        // Each item by index: a property after the sort itself is the sort's
+        // own, so `$s.x` names nothing (D59).
         it("a prop reference follows the reorder", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1445,7 +1455,7 @@ describe("Sort tag tests @group4", async () => {
     </graph>
     <sort name="s" hide="false">$A $B $C $D $E</sort>
     <p name="pList">$s</p>
-    <p name="pProp">$s.x</p>
+    <p name="pProp">$s[1].x, $s[2].x, $s[3].x, $s[4].x, $s[5].x</p>
   `,
             });
 
@@ -1749,7 +1759,7 @@ describe("Sort tag tests @group4", async () => {
     });
 
     it("keeps a copy whose source is rebuilt under the same index", async () => {
-        // The first submission rebuilds `$ans.submittedResponse1` under the
+        // The first submission rebuilds `$ans.submittedResponse` under the
         // same component index, deleting its sorted copy, while the indices
         // sorted stay the same.
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1757,7 +1767,7 @@ describe("Sort tag tests @group4", async () => {
     <answer name="ans"><mathInput name="mi" /><award><math>x</math></award></answer>
     <p name="pList"><sort name="s">
         <math>1</math><math>2</math><math>3</math>
-        <math extend="$ans.submittedResponse1" />
+        <math extend="$ans.submittedResponse" />
         <math>4</math><math>5</math><math>6</math>
     </sort></p>
     <p name="pCopy">$s</p>
@@ -1797,5 +1807,29 @@ describe("Sort tag tests @group4", async () => {
 
         await submit("0");
         await check(["0", "1", "2", "3", "4", "5", "6"]);
+    });
+
+    // `sortByComponent` is an attribute of a `<sort>`, not a property (since
+    // #2565): `$s.sortByComponent` names nothing, as any name that isn't a
+    // property does. It was a number holding the string `"1"` (#2545).
+    it("sortByComponent is not a property", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <sort name="s" sortByComponent="2">3 1 2</sort>
+    <p name="p">[$s.sortByComponent]</p>
+    `,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
+        ).eq("[＿]");
+        const warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w) => [w.code, w.message])).eqls([
+            // not a property of the sort's own, so it names nothing (D59)
+            [
+                "doenet-w0200",
+                "`$s.sortByComponent` names nothing: a `<sort>` has no property `sortByComponent` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$s[1].sortByComponent`.",
+            ],
+        ]);
     });
 });

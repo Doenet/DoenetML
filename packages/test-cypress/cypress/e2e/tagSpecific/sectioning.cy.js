@@ -243,9 +243,7 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
         cy.get("#p2").should("have.text", "Good day!");
     });
 
-    // TODO: reinstate this test
-    // Temporarily skipping due to stopgap solution of reverting new type of section
-    it.skip("Add auto name to aside", () => {
+    it("Add auto name to aside", () => {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
@@ -297,11 +295,14 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
         cy.get("#aside31_title").should("contain.text", "Subpoint");
         cy.get("#aside31_title").should("not.contain.text", "1");
         cy.get("#aside31_title").should("not.contain.text", ":");
-        cy.get("#aside32_title").should("contain.text", "Aside 5 ");
+        // The asides inside an aside are numbered from 1 again, because a
+        // numbered division bounds the numbering of what it holds. D66
+        // decision 16 doesn't speak to a block inside a block.
+        cy.get("#aside32_title").should("contain.text", "Aside 2");
         cy.get("#aside32_title").should("not.contain.text", ":");
 
         cy.get("#title31").should("have.text", "Subpoint");
-        cy.get("#title32").should("have.text", "Aside 5");
+        cy.get("#title32").should("have.text", "Aside 2");
     });
 
     it("Aside with postpone rendering opens before initializing", () => {
@@ -627,9 +628,7 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
         cy.get("#proof2").should("contain.text", "The proof");
     });
 
-    // TODO: reinstate this test
-    // Temporarily skipping due to stopgap solution of reverting new type of section
-    it.skip("Sections number independently of other sectioning elements", () => {
+    it("Sections number independently of other sectioning elements", () => {
         cy.window().then(async (win) => {
             win.postMessage(
                 {
@@ -658,7 +657,7 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
   <activity name="act5">
     Final activity
   </activity>
-  <objectives renameTo="Outcomes" name="out6">
+  <objectives name="out6">
     <ul>
       <li>First</li>
       <li>Second</li>
@@ -685,24 +684,25 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
             );
         });
 
-        // Note: not sure if this is how we want numbering to work long term,
-        // but this test at least documents how it is working now.
+        // Sections are numbered among themselves, and the titled blocks of a
+        // section share their own counter (D66 decision 16).
 
         cy.get("#sec1_title").should("have.text", "Section 1");
 
         cy.get("#obj1_title").should("have.text", "Objectives 1");
         cy.get("#exp2_title").should("have.text", "Definition 2");
         cy.get("#sec1-1_title").should("have.text", "Section 1.1");
-        cy.get("#act3_title").should("have.text", "Activity 3");
+        cy.get("#act3_title").should("have.text", "Activity 1");
         cy.get("#sec1-2_title").should("have.text", "Section 1.2");
-        cy.get("#aside4_title").should("contain.text", "Aside 4");
-        cy.get("#act5_title").should("have.text", "Activity 5");
-        cy.get("#out6_title").should("have.text", "Outcomes 6");
+        cy.get("#aside4_title").should("contain.text", "Aside 1");
+        cy.get("#act5_title").should("have.text", "Activity 3");
+        cy.get("#out6_title").should("have.text", "Objectives 4");
 
         cy.get("#sec2_title").should("have.text", "Section 2");
 
-        cy.get("#obj7_title").should("have.text", "Objectives 7");
+        cy.get("#obj7_title").should("have.text", "Objectives 1");
         cy.get("#sec2-1_title").should("have.text", "Section 2.1");
+        cy.get("#exp8_title").should("have.text", "Definition 1");
     });
 
     it("Problems tag causes child sections to be rendered as a list", () => {

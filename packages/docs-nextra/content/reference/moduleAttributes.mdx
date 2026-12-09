@@ -12,6 +12,11 @@ component that is used to describe custom user-defined attributes when nested in
 Similar to the attributes of a built-in DoenetML component, the user-defined attributes defined with a `<moduleAttributes>{:dn}` block
 are then listed in the opening tag of the custom `<module>{:dn}` component.
 
+A value given in the opening tag replaces the default's whole value, including the
+attributes that give it: with `<point name="P" xs="1 2"/>{:dn}` (or `x="1" y="2"`,
+or `coords="(1,2)"`) in the `<moduleAttributes>{:dn}`, `P="(3,4)"` makes `P` the
+point `(3, 4)`. The default's other attributes, such as `displayDigits`, stay.
+
 
 <AttrPropDisplay name='module'/>
 
@@ -43,8 +48,8 @@ are then listed in the opening tag of the custom `<module>{:dn}` component.
 </setup>
 
 <graph 
-    ymin="-8" 
-    ymax="8" 
+    yMin="-8" 
+    yMax="8" 
     displayXAxis="false" 
     displayYAxis="false">
   <shortDescription>A graph of balloons</shortDescription>
@@ -71,4 +76,4 @@ are copied into the graph when the module is referenced.
 
 Referencing the module multiple times within the `<graph>{:dn}` and varying the
 attribute values has the effect of creating a "bunch" of balloons.
-Note the use of the `copy` attribute (rather than the `extend` attribute) so that each balloon is an independent copy.
+Note the use of the `copy` attribute (rather than the `extend` attribute) so that each balloon is an independent copy. Each `copy` of a module is its DoenetML written again, so any random components inside it make their own choices for each use. To duplicate a module along with its current state and random choices, use `copyWithState` instead.

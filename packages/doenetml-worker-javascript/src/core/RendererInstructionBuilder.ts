@@ -5,6 +5,7 @@ import {
 } from "./ChildMatcher";
 import { removeFunctionsMathExpressionClass } from "../utils/math";
 import { addOnDemandStateVariables } from "./StateVariableInitializer";
+import { BLANK_RENDERER_TYPE } from "../utils/missing";
 
 /**
  * How long a drag must go quiet before the deferred half of its renderer
@@ -82,6 +83,16 @@ export class RendererInstructionBuilder {
     core: Core;
     componentsToRender: Record<number, { children: any[] }>;
     componentsWithChangedChildrenToRender: Set<number>;
+    /**
+     * The components that can be drawn as a blank for a while
+     * (`BaseComponent.canBecomeMissing`) whose `valueMissing` was marked
+     * stale since the last batch (`markStale` returning `checkDrawnMissing`).
+     * Each one whose `valueMissing` no longer matches how it is drawn
+     * (`drawnMissing`) has its parent redraw its children
+     * (`checkDrawnMissing`), and no other does: typing in `x` with
+     * `<number>$x</number>` drawn redraws nothing (#2516).
+     */
+    componentsToCheckDrawnMissing: Set<number>;
     rendererState: Record<number, any>;
     /** Pending timer for `scheduleDeferredRendererUpdate`, if any. */
     _deferredRendererTimeout: ReturnType<typeof setTimeout> | null;
@@ -101,6 +112,12 @@ export class RendererInstructionBuilder {
     _lastDeferredRendererAck: unknown;
     /** Whether an idle-lane chunk is waiting for the viewer to draw it. */
     _awaitingRendererAck: boolean;
+    /**
+     * The actions whose first (non-deferred) renderer batch has been sent,
+     * until `Core.requestAction` reports it in the action's reply
+     * (`rendererUpdateSent`) and forgets it.
+     */
+    actionsWithRendererUpdate: Set<string>;
     /**
      * The renderer index of each entry of each list component drawn or
      * named so far, by the list's index and then the entry's (see
@@ -124,11 +141,18 @@ export class RendererInstructionBuilder {
      * the index of its node in the resolver.
      */
     listEntryIndexContent: Map<number, string>;
+    /**
+     * Whether the renderer of each list entry, by its renderer index, draws
+     * it as a blank, as an entry for a reference that names nothing is
+     * (D40, `entriesMissing`).
+     */
+    listEntryDrawnMissing: Map<number, boolean>;
 
     constructor({ core }: { core: Core }) {
         this.core = core;
         this.componentsToRender = {};
         this.componentsWithChangedChildrenToRender = new Set();
+        this.componentsToCheckDrawnMissing = new Set();
         this.rendererState = {};
         this._deferredRendererTimeout = null;
         this._deferredRendererArgs = { sourceInformation: {} };
@@ -136,10 +160,12 @@ export class RendererInstructionBuilder {
         this._idleRendererChunkSize = 16;
         this._lastDeferredRendererAck = undefined;
         this._awaitingRendererAck = false;
+        this.actionsWithRendererUpdate = new Set();
         this.listEntryRendererIndices = new Map();
         this.listEntryOfRendererIdx = new Map();
         this.listEntryNodesInResolver = new Set();
         this.listEntryIndexContent = new Map();
+        this.listEntryDrawnMissing = new Map();
     }
 
     /**
@@ -156,6 +182,7 @@ export class RendererInstructionBuilder {
         this.listEntryOfRendererIdx = new Map();
         this.listEntryNodesInResolver = new Set();
         this.listEntryIndexContent = new Map();
+        this.listEntryDrawnMissing = new Map();
     }
 
     /**
@@ -177,6 +204,8 @@ export class RendererInstructionBuilder {
         });
         if (args.deferred) {
             this._lastDeferredRendererAck = result;
+        } else if (args.actionId !== undefined && !init) {
+            this.actionsWithRendererUpdate.add(args.actionId);
         }
     }
 
@@ -223,6 +252,13 @@ export class RendererInstructionBuilder {
          */
         reconcileChangedChildren?: boolean | Set<number>;
     }): Promise<void> {
+        // A diagnostic that follows a value is decided again once the
+        // update that changed the value is done, so the batch carries it
+        // (`DiagnosticsManager.refreshWatchedConditions`).
+        await this.core.diagnosticsManager.refreshWatchedConditions();
+
+        await this.checkDrawnMissing();
+
         let deletedRenderers: any[] = [];
 
         let updateInstructions: any[] = [];
@@ -307,22 +343,28 @@ export class RendererInstructionBuilder {
                         )
                     ).items.entries()) {
                         if (item.listEntry) {
+                            // and whether the entry is drawn as a blank (D40)
                             currentChildIdentifiers.push(
                                 `nameType:${this.rendererIdxForListEntry(
                                     item.listEntry.list,
                                     item.listEntry.entryIndex,
-                                )};${item.listEntry.list.constructor.listEntryComponentType}`,
+                                )};${item.listEntry.list.constructor.listEntryComponentType}${blankSuffix(
+                                    item.listEntry.missing
+                                        ? BLANK_RENDERER_TYPE
+                                        : undefined,
+                                )}`,
                             );
                         } else if (item.child === null) {
                             currentChildIdentifiers.push("");
                         } else if (item.child.rendererType) {
                             // a value reference as the type it is drawn as,
-                            // which its instruction records
+                            // which its instruction records, and whether it
+                            // is drawn as a blank (D37)
                             currentChildIdentifiers.push(
                                 `nameType:${item.child.componentIdx};${
                                     item.child.presentedComponentType ??
                                     item.child.componentType
-                                }`,
+                                }${blankSuffix(item.child.rendererType)}`,
                             );
                         } else if (typeof item.child === "string") {
                             currentChildIdentifiers.push(
@@ -354,7 +396,7 @@ export class RendererInstructionBuilder {
                         previousChildIdentifiers.push("");
                     } else if (child.componentIdx != undefined) {
                         previousChildIdentifiers.push(
-                            `nameType:${child.componentIdx};${child.componentType}`,
+                            `nameType:${child.componentIdx};${child.componentType}${blankSuffix(child.rendererType)}`,
                         );
                     } else if (typeof child === "string") {
                         previousChildIdentifiers.push(`string${ind}:${child}`);
@@ -428,15 +470,20 @@ export class RendererInstructionBuilder {
                 const list = this.core._components[componentIdx];
                 for (const [entryIndex, entryIdx] of listEntryIndices) {
                     if (list && entryIdx in this.componentsToRender) {
+                        const missing =
+                            this.listEntryDrawnMissing.get(entryIdx) ?? false;
                         const stateValues = await this.listEntryRendererState(
                             list,
                             entryIndex,
+                            missing,
                         );
                         this.rendererState[entryIdx] = { stateValues };
                         rendererStatesToUpdate.push({
                             componentIdx: entryIdx,
                             stateValues,
-                            rendererType: list.rendererType,
+                            rendererType: missing
+                                ? BLANK_RENDERER_TYPE
+                                : list.rendererType,
                         });
                     }
                 }
@@ -621,6 +668,13 @@ export class RendererInstructionBuilder {
             componentIdx: componentIdx,
             effectiveIdx: component.componentOrAdaptedIdx,
             id: this.getRendererId(component),
+            // The name the core reports the component by on events, such as
+            // an answer's `submitted` event: its `rootName`, or else its
+            // `stateId`, the same on every load (D30, D65 decision 3). The
+            // DOM `id` above falls back to the index instead, so a renderer
+            // that names the component to the host (an answer's response
+            // button) uses this.
+            rootName: component.rootName,
             // a value reference as the type it is drawn as
             componentType:
                 component.presentedComponentType ?? component.componentType,
@@ -662,6 +716,22 @@ export class RendererInstructionBuilder {
     ): Promise<{ stateValues: Record<string, any>; alwaysUpdate: boolean }> {
         const stateValues: Record<string, any> = {};
         let alwaysUpdate = false;
+        if (component.rendererConstants && component.drawnMissing) {
+            // A reference drawn as a blank (D37, `updateDrawnMissing`), whose
+            // renderer reads only whether it is hidden: the rest of what the
+            // type it presents as draws is not calculated while it is. It is
+            // drawn anew, with all of it, once it has something to read
+            // (`blankSuffix`). A missing tag is still sent its type's state,
+            // which what acts on it reads (the value a missing
+            // `<mathInput>` is given).
+            addOnDemandStateVariables({
+                core: this.core,
+                component,
+                stateVariables: ["hidden"],
+            });
+            stateValues.hidden = await component.state.hidden.value;
+            return { stateValues, alwaysUpdate };
+        }
         if (component.rendererConstants) {
             Object.assign(stateValues, component.rendererConstants);
             const names = Object.keys(component.rendererVariables);
@@ -712,6 +782,12 @@ export class RendererInstructionBuilder {
             } else if (this.isListComponent(child)) {
                 const numEntries = await child.stateValues.numEntries;
                 const entriesHidden = await this.listEntriesHidden(child);
+                // an entry for a reference that names nothing is drawn as a
+                // blank (D40, `entriesMissing`)
+                const entriesMissing =
+                    "entriesMissing" in child.state
+                        ? await child.stateValues.entriesMissing
+                        : undefined;
                 for (
                     let entryIndex = 0;
                     entryIndex < numEntries;
@@ -720,14 +796,102 @@ export class RendererInstructionBuilder {
                     items.push(
                         entriesHidden?.[entryIndex]
                             ? { child: null }
-                            : { listEntry: { list: child, entryIndex } },
+                            : {
+                                  listEntry: {
+                                      list: child,
+                                      entryIndex,
+                                      missing: Boolean(
+                                          entriesMissing?.[entryIndex],
+                                      ),
+                                  },
+                              },
                     );
                 }
             } else {
+                await this.updateDrawnMissing(child);
                 items.push({ child });
             }
         }
         return { items };
+    }
+
+    /**
+     * Mark the nearest ancestor of `component` that is not a composite to
+     * redraw its children, if it renders them.
+     */
+    markParentRenderedChildrenChanged(component: any): void {
+        for (const ancestorObj of component.ancestors) {
+            if (
+                !this.core.componentInfoObjects.allComponentClasses._composite.isPrototypeOf(
+                    ancestorObj.componentClass,
+                )
+            ) {
+                if (ancestorObj.componentClass.renderChildren) {
+                    this.componentsWithChangedChildrenToRender.add(
+                        ancestorObj.componentIdx,
+                    );
+                }
+                return;
+            }
+        }
+    }
+
+    /**
+     * For each component in `componentsToCheckDrawnMissing`, have its parent
+     * redraw its children when whether it is missing (`valueMissing`) no
+     * longer matches how it was drawn (`drawnMissing`, `updateDrawnMissing`).
+     * One not drawn yet, or no longer there, is skipped: its parent decides
+     * when it draws it.
+     */
+    async checkDrawnMissing(): Promise<void> {
+        const toCheck = this.componentsToCheckDrawnMissing;
+        this.componentsToCheckDrawnMissing = new Set();
+        for (const componentIdx of toCheck) {
+            const component = this.core._components[componentIdx];
+            if (!component || component.drawnMissing === undefined) {
+                continue;
+            }
+            if (
+                Boolean(await component.stateValues.valueMissing) !==
+                component.drawnMissing
+            ) {
+                this.markParentRenderedChildrenChanged(component);
+            }
+        }
+    }
+
+    /**
+     * Record on `child`, when it is a drawn value reference, whether it has
+     * nothing to read now (`valueMissing`), so it is
+     * drawn as a blank while it has nothing (D37, `ValueRef.rendererType`).
+     * Its `hidden` reads `valueMissing`, so a change to it updates the
+     * children its parent renders, which calls this again. So too for a
+     * component that can be missing for a while
+     * (`BaseComponent.canBecomeMissing`, D40): `<number>$l[$i]</number>` while
+     * `i` is past the end of `l`. Once its `valueMissing` is marked stale,
+     * its parent redraws its children only if it changed
+     * (`checkDrawnMissing`).
+     */
+    async updateDrawnMissing(child: any): Promise<void> {
+        if (typeof child !== "object" || child === null) {
+            return;
+        }
+        if (child.rendererConstants) {
+            if (child.rendererType === undefined) {
+                return;
+            }
+            addOnDemandStateVariables({
+                core: this.core,
+                component: child,
+                stateVariables: ["valueMissing"],
+            });
+        } else if (
+            !child.canBecomeMissing ||
+            child.constructor.rendererType === undefined
+        ) {
+            return;
+        }
+        child.drawnMissing = Boolean(await child.stateValues.valueMissing);
     }
 
     /**
@@ -792,21 +956,17 @@ export class RendererInstructionBuilder {
     }
 
     /**
-     * Whether each entry of `list` is hidden, for a list that shows each
-     * entry as the component it comes from (`listEntriesShownAsSources`: a
-     * `<collect>`, `<sort>` or `<shuffle>` made a list) and whose `hidden`
-     * entry variable holds a value per entry (`listPerEntryVariables`);
-     * `undefined` for another list, which draws a hidden entry hidden. Such
-     * a hidden entry is not drawn, as the hidden copy of its source was not
-     * (`returnActiveChildrenIndicesToRender`).
+     * Whether each entry of `list` is hidden, for a list whose `hidden`
+     * entry variable holds a value per entry (`listPerEntryVariables`: an
+     * authored list, whose entry is hidden by its source's own `hide`);
+     * `undefined` for another list, whose entries are hidden only with the
+     * list. A hidden entry is not drawn, as a hidden component is not
+     * (`returnActiveChildrenIndicesToRender`; D29).
      */
     async listEntriesHidden(list: any): Promise<boolean[] | undefined> {
         const listClass = list.constructor;
         const hiddenVariable = listClass.listEntryStateVariables.hidden;
-        if (
-            !listClass.listEntriesShownAsSources ||
-            !listClass.listPerEntryVariables.includes(hiddenVariable)
-        ) {
+        if (!listClass.listPerEntryVariables.includes(hiddenVariable)) {
             return undefined;
         }
         return await list.stateValues[hiddenVariable];
@@ -831,6 +991,7 @@ export class RendererInstructionBuilder {
             return this.initializeListEntryInstruction(
                 item.listEntry.list,
                 item.listEntry.entryIndex,
+                item.listEntry.missing,
             );
         }
         const child = item.child;
@@ -884,22 +1045,28 @@ export class RendererInstructionBuilder {
      * What the renderer of entry `entryIndex` of `list` is sent: each
      * variable the renderer of the entry's type reads, from the list's
      * variable for it (`listEntryStateVariables`), the entry's own value of
-     * one that holds a value per entry (`listPerEntryVariables`).
+     * one that holds a value per entry (`listPerEntryVariables`). Of an
+     * entry drawn as a blank (`missing`), only whether it is hidden.
      */
     async listEntryRendererState(
         list: any,
         entryIndex: number,
+        missing = false,
     ): Promise<Record<string, any>> {
         const listClass = list.constructor;
         const stateValues: Record<string, any> = {};
-        for (const name of [
-            ...Object.keys(
-                this.core.rendererVariablesByComponentType[
-                    listClass.listEntryComponentType
-                ],
-            ),
-            ...listClass.listEntryAdditionalRendererVariables,
-        ]) {
+        // An entry drawn as a blank (D40) is sent only whether it is hidden,
+        // as a value reference drawn as one is (`rendererStateValuesOf`).
+        for (const name of missing
+            ? ["hidden"]
+            : [
+                  ...Object.keys(
+                      this.core.rendererVariablesByComponentType[
+                          listClass.listEntryComponentType
+                      ],
+                  ),
+                  ...listClass.listEntryAdditionalRendererVariables,
+              ]) {
             const listVariable = listClass.listEntryStateVariables[name];
             if (listVariable === undefined || !(listVariable in list.state)) {
                 continue;
@@ -924,9 +1091,15 @@ export class RendererInstructionBuilder {
     async initializeListEntryInstruction(
         list: any,
         entryIndex: number,
+        missing = false,
     ): Promise<any> {
         const entryIdx = this.rendererIdxForListEntry(list, entryIndex);
-        const stateValues = await this.listEntryRendererState(list, entryIndex);
+        this.listEntryDrawnMissing.set(entryIdx, missing);
+        const stateValues = await this.listEntryRendererState(
+            list,
+            entryIndex,
+            missing,
+        );
 
         this.rendererState[entryIdx] = {
             stateValues,
@@ -934,10 +1107,13 @@ export class RendererInstructionBuilder {
         };
         this.componentsToRender[entryIdx] = { children: [] };
 
+        // a blank takes no action: it is not drawn in a graph, and can't be
+        // dragged or clicked (VAL-5)
         const actions: Record<string, any> = {};
-        for (const actionName of LIST_ENTRY_ACTIONS[
-            list.constructor.listEntryComponentType
-        ] ?? []) {
+        for (const actionName of missing
+            ? []
+            : (LIST_ENTRY_ACTIONS[list.constructor.listEntryComponentType] ??
+              [])) {
             actions[actionName] = { actionName, componentIdx: entryIdx };
         }
 
@@ -947,7 +1123,7 @@ export class RendererInstructionBuilder {
                 effectiveIdx: entryIdx,
                 id: `${this.getRendererId(list)}:${entryIndex + 1}`,
                 componentType: list.constructor.listEntryComponentType,
-                rendererType: list.rendererType,
+                rendererType: missing ? BLANK_RENDERER_TYPE : list.rendererType,
                 actions,
                 position: list.position,
             },
@@ -1578,4 +1754,15 @@ export class RendererInstructionBuilder {
             { deferred: true },
         );
     }
+}
+
+/**
+ * What the identifier of a rendered child adds for a child drawn as a blank
+ * (D37), so a value reference that comes to have nothing to read, or comes
+ * to have something again, is drawn anew.
+ */
+function blankSuffix(rendererType: string | undefined): string {
+    return rendererType === BLANK_RENDERER_TYPE
+        ? `;${BLANK_RENDERER_TYPE}`
+        : "";
 }

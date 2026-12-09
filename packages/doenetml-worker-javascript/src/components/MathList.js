@@ -31,12 +31,6 @@ export default class MathList extends AuthoredValueList {
             description:
                 "Whether the order of items in this list should be treated as unordered (e.g. for matching).",
         };
-        attributes.mergeMathLists = {
-            createComponentOfType: "boolean",
-            description:
-                "Whether nested math-list children should be flattened into this list.",
-        };
-
         attributes.functionSymbols = {
             description:
                 "Symbols treated as function names when parsing items.",
@@ -88,12 +82,6 @@ export default class MathList extends AuthoredValueList {
         return parseMathText(text, settings);
     }
 
-    // Whether a math whose value is a list (`1, 2, 3`) is one entry per item:
-    // when asked to, or when it is the list's only child or piece of text.
-    static mergesMathChild({ sources, mergeAttribute }) {
-        return Boolean(mergeAttribute) || sources.length === 1;
-    }
-
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
@@ -115,17 +103,6 @@ export default class MathList extends AuthoredValueList {
             definition: ({ dependencyValues }) => ({
                 setValue: { textPieceParseSettings: { ...dependencyValues } },
             }),
-        };
-
-        const mergeMathLists = stateVariableDefinitions.mergeMathLists;
-        stateVariableDefinitions.mergeMathLists = {
-            ...mergeMathLists,
-            description:
-                "Whether nested math lists are merged into the parent list.",
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "boolean",
-            },
         };
 
         return stateVariableDefinitions;

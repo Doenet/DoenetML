@@ -1,3 +1,4 @@
+import { writtenComponentType } from "../listTypes";
 import { deepClone, DiagnosticRecord } from "@doenet/utils";
 import { ComponentInfoObjects } from "../componentInfoObjects";
 import {
@@ -32,6 +33,8 @@ export function applySugar({
     isAttributeComponent = false,
     nComponents,
     stateIdInfo,
+    childrenFromSource,
+    writtenAttributeNames,
 }: {
     serializedComponents: (string | SerializedComponent)[];
     parentParametersFromSugar?: Record<string, any>;
@@ -49,6 +52,25 @@ export function applySugar({
     isAttributeComponent?: boolean;
     nComponents: number;
     stateIdInfo?: { prefix: string; num: number };
+    /**
+     * For the children written on a copy (`addChildrenFromComposite` in
+     * `Copy.js`), the children its replacement has from its source, which
+     * their own sugar has read, so that the sugar of the replacement's type
+     * can see them beside the copy's (an `<answer copy>` with an `<award>`
+     * of its own adds no input when its source has one, #2657 item 9). Only
+     * for the components in `serializedComponents`, not what they hold.
+     */
+    childrenFromSource?: (string | SerializedComponent)[];
+    /**
+     * For the replacement of a copy with children written on it
+     * (`addChildrenFromComposite` in `Copy.js`), the attributes written on
+     * the copy, which its attributes from its source are not: those children
+     * replace the source's content (D78 decision 2), and a source's `xs` or
+     * `coords` with it, so only an attribute written on the copy overrides
+     * them (D49, D67). Only for the components in `serializedComponents`,
+     * not what they hold.
+     */
+    writtenAttributeNames?: string[];
 }): {
     components: (string | SerializedComponent)[];
     diagnostics: DiagnosticRecord[];
@@ -59,7 +81,7 @@ export function applySugar({
     const newComponents: (string | SerializedComponent)[] = [];
 
     for (let component of serializedComponents) {
-        if (typeof component === "string") {
+        if (typeof component === "string" || component.sugarApplied) {
             newComponents.push(component);
             continue;
         }
@@ -125,10 +147,20 @@ export function applySugar({
                         parentAttributes,
                         parentComponentType,
                         componentAttributes,
+                        // every attribute written, primitive or not: a
+                        // `<point>` whose `coords` is written uses none of
+                        // its content (D49)
+                        writtenAttributeNames:
+                            writtenAttributeNames ??
+                            Object.keys(component.attributes ?? {}),
+                        // the tag the author wrote, for a message: `list`
+                        // for a typed list made from a `<list>`
+                        writtenComponentType: writtenComponentType(component),
                         componentInfoObjects,
                         isAttributeComponent,
                         nComponents,
                         stateIdInfo,
+                        childrenFromSource,
                     });
 
                     if (sugarResults.diagnostics) {
@@ -199,6 +231,25 @@ export function applySugar({
 
                         newComponent = { ...newComponent };
 
+                        if (newChildren && component.position) {
+                            // an entry the list's sugar wrote out of its text
+                            // (`[3,4]` in `<pointList>[3,4] (1,2)</pointList>`)
+                            // is where the list is, so a message about it is
+                            // there, also inside a composite, which otherwise
+                            // gives its own place to what has none (DIAG-4,
+                            // #2778)
+                            for (const child of newChildren) {
+                                if (
+                                    typeof child !== "string" &&
+                                    child.doenetAttributes?.entryOfList &&
+                                    !child.position
+                                ) {
+                                    child.position = component.position;
+                                    child.sourceDoc = component.sourceDoc;
+                                }
+                            }
+                        }
+
                         if (newChildren) {
                             // Currently, we accept either serialized or unflattened children from the sugar.
                             // TODO: determine which type is the one to use in sugar and standardize on that.
@@ -244,6 +295,23 @@ export function applySugar({
                             newComponent.attributes = {
                                 ...newComponent.attributes,
                             };
+                            // What the sugar made of the children (a
+                            // point's `coords`), which children written on a
+                            // copy of it replace (D78 decision 2, `Copy.js`).
+                            // Not on an attribute component, which is not
+                            // copied with children of its own.
+                            if (!isAttributeComponent) {
+                                newComponent.doenetAttributes = {
+                                    ...newComponent.doenetAttributes,
+                                    attributesFromSugar: [
+                                        ...new Set([
+                                            ...(newComponent.doenetAttributes
+                                                ?.attributesFromSugar ?? []),
+                                            ...Object.keys(newAttributes),
+                                        ]),
+                                    ],
+                                };
+                            }
                             // Currently, we accept either serialized or unflattened attributes from the sugar.
                             // TODO: determine which type is the one to use in sugar and standardize on that.
                             if (

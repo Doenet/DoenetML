@@ -1,9 +1,38 @@
 import { returnNumberDisplayStateVariableDefinitions } from "../utils/numberDisplay";
 import MathComponent from "./Math";
 import me from "math-expressions";
+import { convertValueToMathExpression } from "@doenet/utils";
+import { codedDiagnostic } from "../utils/diagnostics";
 
 export default class Matrix extends MathComponent {
     static componentType = "matrix";
+    // An object, not a value, though built on `<math>` (D46).
+    static isValue = false;
+
+    /**
+     * A matrix uses one `<math>` child, the last one written (REF-4a), so a
+     * `<math>` written on a copy replaces its source's, and one written on
+     * an extend is ignored (`addChildrenFromComposite`, #2546).
+     */
+    static childGroupsReadOnce = ["maths"];
+
+    /**
+     * Of the children written on a copy or extend (`added`), those a matrix
+     * does not use beside those from its source (`fromSource`): a `<math>`
+     * is its value only when it has no rows or columns. On a copy, rows or
+     * a `<math>` written replace the source's (D78 decision 2), so this is a
+     * `<math>` written on an extend. Rows written beside a `<math>` are the
+     * matrix's own, which it warns of itself (`doenet-w0194`), as when
+     * written without `copy`. (`addChildrenFromComposite`, #2486)
+     */
+    static childrenIgnoredBeside({ fromSource, added, groupOf }) {
+        const hasRowsOrColumns = fromSource.some((child) =>
+            ["rows", "columns"].includes(groupOf(child)),
+        );
+        return added.filter(
+            (child) => groupOf(child) === "maths" && hasRowsOrColumns,
+        );
+    }
 
     static componentDocs = {
         summary: "A matrix of math values",
@@ -14,6 +43,10 @@ export default class Matrix extends MathComponent {
         childAliases: { row: "matrixRow", column: "matrixColumn" },
     };
     static rendererType = "math";
+
+    // An index selects a row, as a 1×n matrix, and a second index an entry:
+    // `$M[i]` is `$M.matrix[i]` (D27).
+    static variableForIndexAsProp = "matrix";
 
     // Include children that can be added due to sugar
     static additionalSchemaChildren = ["row", "column"];
@@ -75,52 +108,216 @@ export default class Matrix extends MathComponent {
 
             let foundRowsOrColumns = false;
 
-            for (let child of matchedChildren) {
-                if (typeof child === "string") {
-                    continue;
-                }
+            function isMath(child) {
+                return (
+                    typeof child === "object" &&
+                    componentInfoObjects.componentIsSpecifiedType(child, "math")
+                );
+            }
+
+            /**
+             * Make a `<row>` or `<column>` (written, or made with `copy` or
+             * `extend`) a row or column of the matrix. Returns whether it
+             * was one.
+             */
+            function renameRowOrColumn(child) {
                 if (!child.doenetAttributes) {
                     child.doenetAttributes = {};
+                }
+                // Those written in the matrix were renamed when the document
+                // loaded, before their attributes were read
+                // (`matrixRowsAtLoad.ts`, #1186).
+                if (["row", "column"].includes(child.authoredComponentType)) {
+                    return true;
                 }
                 if (child.componentType === "column") {
                     child.doenetAttributes.createNameFromComponentType =
                         "column";
                     child.componentType = "matrixColumn";
-                    foundRowsOrColumns = true;
+                    return true;
                 } else if (child.componentType === "row") {
                     child.doenetAttributes.createNameFromComponentType = "row";
                     child.componentType = "matrixRow";
-                    foundRowsOrColumns = true;
+                    return true;
                 } else if (
-                    child.attributes?.createComponentOfType?.primitive.value ===
-                    "column"
+                    child.attributes?._createComponentOfType?.primitive
+                        .value === "column"
                 ) {
                     child.doenetAttributes.createNameFromComponentType =
                         "column";
-                    child.attributes.createComponentOfType.primitive.value =
+                    child.attributes._createComponentOfType.primitive.value =
                         "matrixColumn";
-                    foundRowsOrColumns = true;
+                    return true;
                 } else if (
-                    child.attributes?.createComponentOfType?.primitive.value ===
-                    "row"
+                    child.attributes?._createComponentOfType?.primitive
+                        .value === "row"
                 ) {
                     child.doenetAttributes.createNameFromComponentType = "row";
-                    child.attributes.createComponentOfType.primitive.value =
+                    child.attributes._createComponentOfType.primitive.value =
                         "matrixRow";
+                    return true;
+                }
+                return false;
+            }
+
+            /**
+             * Rows and columns a composite written in the matrix expands to
+             * are the matrix's rows and columns, as if written in its place
+             * (COMP-1, #1873): a `<repeat>` of rows, a `<group>`, a case or
+             * an option holding them. Each is renamed, at any depth through
+             * composites and the options and cases of a `<select>` or
+             * `<conditionalContent>`. Returns whether any was found.
+             *
+             * Those it shows are counted in `numRowsShown`, and a `<math>`
+             * beside them in `numMathsInComposites`; not those in a
+             * `<setup>`, which shows nothing. A row in a `<setup>` is still
+             * renamed, so that `$r` copies it into the matrix as a row.
+             */
+            function renameRowsAndColumnsInComposite(
+                composite,
+                inSetup = false,
+            ) {
+                const hidden =
+                    inSetup ||
+                    componentInfoObjects.componentIsSpecifiedType(
+                        composite,
+                        "setup",
+                    );
+                let found = false;
+                for (const child of composite.children ?? []) {
+                    if (typeof child !== "object") {
+                        continue;
+                    }
+                    if (renameRowOrColumn(child)) {
+                        found = true;
+                        if (!hidden) {
+                            numRowsShown++;
+                        }
+                    } else if (isMath(child)) {
+                        if (!hidden) {
+                            numMathsInComposites++;
+                        }
+                    } else if (
+                        isWrittenComposite(child) ||
+                        ["option", "case", "else"].some((type) =>
+                            componentInfoObjects.componentIsSpecifiedType(
+                                child,
+                                type,
+                            ),
+                        )
+                    ) {
+                        found =
+                            renameRowsAndColumnsInComposite(child, hidden) ||
+                            found;
+                    }
+                }
+                return found;
+            }
+
+            let numRowsShown = 0;
+            let numMathsInComposites = 0;
+
+            /** Whether `child` is a composite written out, not a reference or a copy. */
+            function isWrittenComposite(child) {
+                return (
+                    child.componentType !== "_copy" &&
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: child.componentType,
+                        baseComponentType: "_composite",
+                    })
+                );
+            }
+
+            for (let child of matchedChildren) {
+                if (typeof child === "string") {
+                    continue;
+                }
+                if (renameRowOrColumn(child)) {
+                    foundRowsOrColumns = true;
+                    numRowsShown++;
+                } else if (
+                    isWrittenComposite(child) &&
+                    renameRowsAndColumnsInComposite(child)
+                ) {
                     foundRowsOrColumns = true;
                 }
 
                 newChildren.push(child);
             }
 
-            if (!foundRowsOrColumns) {
+            const diagnostics = [];
+            const nonBlank = matchedChildren.filter(
+                (child) => typeof child !== "string" || child.trim() !== "",
+            );
+            const mathChildren = nonBlank.filter(isMath);
+
+            if (foundRowsOrColumns) {
+                // A `<math>` is the matrix's value only when it has no rows
+                // or columns.
+                // A `<math>` beside rows only in a `<setup>` is the matrix's
+                // value.
                 if (
-                    matchedChildren.length > 1 ||
-                    !componentInfoObjects.componentIsSpecifiedType(
-                        matchedChildren[0],
-                        "math",
-                    )
+                    numRowsShown > 0 &&
+                    (mathChildren.length > 0 || numMathsInComposites > 0)
                 ) {
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0194",
+                            args: { reason: "rows" },
+                        }),
+                    );
+                } else if (
+                    numRowsShown === 0 &&
+                    nonBlank.some((child) => typeof child === "string")
+                ) {
+                    // Rows only in a `<setup>`, which shows nothing: text
+                    // beside them is the matrix's value, made a `<math>`
+                    // as when there are no rows, and the `<setup>` is kept
+                    // beside it (`<matrix><setup><row name="r">1
+                    // 2</row></setup>x</matrix>` is `[[x]]`).
+                    function isSetup(child) {
+                        return (
+                            typeof child === "object" &&
+                            componentInfoObjects.componentIsSpecifiedType(
+                                child,
+                                "setup",
+                            )
+                        );
+                    }
+                    newChildren = [
+                        ...matchedChildren.filter(isSetup),
+                        {
+                            type: "serialized",
+                            componentType: "math",
+                            componentIdx: nComponents++,
+                            stateId: stateIdInfo
+                                ? `${stateIdInfo.prefix}${stateIdInfo.num++}`
+                                : undefined,
+                            children: matchedChildren.filter(
+                                (child) => !isSetup(child),
+                            ),
+                            attributes: {},
+                            doenetAttributes: {},
+                            state: {},
+                        },
+                    ];
+                }
+            } else if (nonBlank.length > 1 && nonBlank.every(isMath)) {
+                // A matrix uses one `<math>` child: of several written, the
+                // last (REF-4a). They are not joined into one expression, as
+                // the children of a `<math>` are (#2546). The matrix reads
+                // the last (`childIndices: [-1]`).
+                diagnostics.push(
+                    codedDiagnostic({
+                        type: "warning",
+                        code: "doenet-w0194",
+                        args: { reason: "several" },
+                    }),
+                );
+                newChildren = mathChildren;
+            } else {
+                if (matchedChildren.length > 1 || !isMath(matchedChildren[0])) {
                     newChildren = [
                         {
                             type: "serialized",
@@ -142,6 +339,7 @@ export default class Matrix extends MathComponent {
                 success: true,
                 newChildren,
                 nComponents,
+                diagnostics,
             };
         };
 
@@ -195,9 +393,11 @@ export default class Matrix extends MathComponent {
                     childGroups: ["columns"],
                     variableNames: ["numComponents"],
                 },
+                // the last `<math>`, the one a matrix uses (REF-4a)
                 mathChildren: {
                     dependencyType: "child",
                     childGroups: ["maths"],
+                    childIndices: [-1],
                     variableNames: ["matrixSize"],
                 },
                 numRowsAttr: {
@@ -287,6 +487,9 @@ export default class Matrix extends MathComponent {
             isArray: true,
             numDimensions: 2,
             hasEssential: true,
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             returnArraySizeDependencies: () => ({
                 matrixSizePre: {
                     dependencyType: "stateVariable",
@@ -331,7 +534,7 @@ export default class Matrix extends MathComponent {
                         mathChild: {
                             dependencyType: "child",
                             childGroups: ["maths"],
-                            childIndices: [0],
+                            childIndices: [-1],
                             variableNames: [
                                 "matrixEntry" +
                                     (Number(rowInd) + 1) +
@@ -501,6 +704,9 @@ export default class Matrix extends MathComponent {
                 },
             }),
             hasEssential: true,
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             defaultValue: me.fromAst(["matrix", ["tuple", 0, 0], ["tuple"]]), // 0x0 matrix
             definition({ dependencyValues }) {
                 let matrixValues = ["tuple"];
@@ -563,10 +769,6 @@ export default class Matrix extends MathComponent {
 
         stateVariableDefinitions.canBeModified = {
             returnDependencies: () => ({
-                modifyIndirectly: {
-                    dependencyType: "stateVariable",
-                    variableName: "modifyIndirectly",
-                },
                 fixed: {
                     dependencyType: "stateVariable",
                     variableName: "fixed",
@@ -575,9 +777,7 @@ export default class Matrix extends MathComponent {
             definition({ dependencyValues }) {
                 return {
                     setValue: {
-                        canBeModified:
-                            dependencyValues.modifyIndirectly &&
-                            !dependencyValues.fixed,
+                        canBeModified: !dependencyValues.fixed,
                     },
                 };
             },

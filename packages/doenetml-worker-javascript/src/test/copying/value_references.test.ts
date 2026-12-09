@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import {
     movePoint,
@@ -10,6 +11,7 @@ import {
 } from "../utils/actions";
 import { censusOfCore } from "../perf/census";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { responseTypes } from "../utils/responseTypes";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -445,6 +447,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 textList: `<textList name="c">a b c</textList>`,
                 booleanList: `<booleanList name="c">true false</booleanList>`,
                 intervalList: `<intervalList name="c">(1,2) [3,4]</intervalList>`,
+                functionIterates: `<functionIterates name="c" function="x+1" initialValue="0" numIterates="3"/>`,
             };
 
             let declared: string[] | undefined;
@@ -594,27 +597,24 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
         });
 
         it("an index that reads the component holding the reference is a circular dependency", async () => {
-            // `i`'s value is the entry its own value picks out: the document
-            // stops with the cycle, as `<number name="n">$n</number>` does
-            await expect(
-                createTestCore({
-                    doenetML: `<numberList name="l">1 2 3</numberList><number name="i">$l[$i]</number>`,
-                }),
-            ).rejects.toThrow(
-                "Circular dependency involving these components: <number> (line 1).",
-            );
-            // the same where the reference into a composite keeps its copy:
-            // the `$i` between its brackets is still read directly
-            await expect(
-                createTestCore({
-                    doenetML: `<group name="s"><number>1</number><number>2</number></group><number name="i">$s[$i]</number>`,
-                }),
-            ).rejects.toThrow(
-                "Circular dependency involving these components: <number> (line 1), <_copy> (line 1).",
-            );
+            // `i`'s value is the entry its own value picks out: a cycle,
+            // decided when the document loads, as for `<number
+            // name="n">$n</number>`, an error at the reference and at the
+            // `$i` between its brackets (#2473)
+            for (const doenetML of [
+                `<numberList name="l">1 2 3</numberList><number name="i">$l[$i]</number>`,
+                // the same where the reference into a composite keeps its
+                // copy: the `$i` between its brackets is still read directly
+                `<group name="s"><number>1</number><number>2</number></group><number name="i">$s[$i]</number>`,
+            ]) {
+                const { core } = await createTestCore({ doenetML });
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => e.code),
+                ).eqls(["doenet-e0005", "doenet-e0005"]);
+            }
         });
 
-        it("a reference is remade when the referenced variable changes type", async () => {
+        it("a reference to a choiceInput's value keeps the type its choices decide at load (TYPE, D45)", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <boolean name="b">false</boolean>
@@ -660,20 +660,18 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 selectedIndices: [1],
                 core,
             });
-            // every choice is a math, so `selectedValue` is one: the
-            // `<number>` and the `<boolean>` take a math directly, the
-            // `<text>` would need an adapter and keeps a full copy
+            // A text choice is written, so `selectedValue` is a text from
+            // the start, before the case holding it is shown: the type is
+            // the DoenetML's, never the value's, and the references are made
+            // once, as texts (TYPE, D45).
             expect(await state()).eqls({
                 x: 1,
                 y: true,
                 w: "1",
-                presented: ["math", "math"],
+                presented: ["text", "text", "text"],
             });
 
-            // a text choice appears and `selectedValue` becomes a text: the
-            // references in the `<number>` and the `<boolean>` are remade as
-            // texts, though old and new are both `_ref`s, and the `<text>`
-            // now takes a reference directly
+            // the text choice appears: nothing changes type
             await updateBooleanInputValue({
                 boolean: true,
                 componentIdx: biIdx,
@@ -712,7 +710,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 x: 2,
                 y: false,
                 w: "2",
-                presented: ["math", "math"],
+                presented: ["text", "text", "text"],
             });
         });
 
@@ -1118,21 +1116,24 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             ).eq(5);
         });
 
-        it("a referent that may not be modified indirectly is left alone, and the write goes to the other operand", async () => {
+        it("a fixed referent is left alone, and the write goes to the other operand", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
-    <mathInput name="a" modifyIndirectly="false">2</mathInput>
+    <mathInput name="a0">2</mathInput>
+    <math name="a" fixed>$a0</math>
     <mathInput name="b">3</mathInput>
     <mathInput name="s" bindValueTo="$a+$b" />
     <math name="p">2$a</math>
     <mathInput name="sp" bindValueTo="$p" />
     `,
             });
+            const a0Idx = await resolvePathToNodeIdx("a0");
             const aIdx = await resolvePathToNodeIdx("a");
             const bIdx = await resolvePathToNodeIdx("b");
 
             // the reference to `a` answers `canBeModified` from `a`'s
-            // `modifyIndirectly`, so the sum's inverse writes `b`
+            // `fixed`, so the sum's inverse writes `b`, and the input `a`
+            // reads keeps its value
             await updateMathInputValue({
                 latex: "10",
                 componentIdx: await resolvePathToNodeIdx("s"),
@@ -1142,6 +1143,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 false,
                 true,
             );
+            expect(stateVariables[a0Idx].stateValues.value.tree).eq(2);
             expect(stateVariables[aIdx].stateValues.value.tree).eq(2);
             expect(stateVariables[bIdx].stateValues.value.tree).eq(8);
 
@@ -1152,6 +1154,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 core,
             });
             stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[a0Idx].stateValues.value.tree).eq(2);
             expect(stateVariables[aIdx].stateValues.value.tree).eq(2);
             expect(
                 stateVariables[await resolvePathToNodeIdx("p")].stateValues
@@ -1210,8 +1213,9 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             });
             // each coordinate is a reference; between them the copy puts the
             // commas a list of inline components gets, so the math reads a
-            // list, not a product
-            expect(valueRefs(core)).toHaveLength(6);
+            // list, not a product. Outside brackets a list is a mismatch, a
+            // blank (D81 item 5), so `m` holds none.
+            expect(valueRefs(core)).toHaveLength(4);
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
@@ -1219,7 +1223,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             const value = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues
                     .value.tree;
-            expect(await value("m")).eqls(["list", 1, 2]);
+            expect(await value("m")).eq("＿");
             expect(await value("m2")).eqls(["tuple", 1, 2]);
             expect(await value("m3")).eqls(["apply", "f", ["tuple", 1, 2]]);
         });
@@ -1492,13 +1496,14 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             );
 
             // the sequence shrinks below the second item: `n2` is made with
-            // nothing to extend and holds `NaN`, and the reference follows it
+            // nothing to extend, so it is missing, a blank (D37), and the
+            // reference follows it
             await updateMathInputValue({
                 latex: "1",
                 componentIdx: kIdx,
                 core,
             });
-            expect(await mValue()).eqls(["+", NaN, 1]);
+            expect(await mValue()).eqls(["+", "＿", 1]);
             expect(refInM()).toBe(ref);
 
             await updateMathInputValue({
@@ -2106,8 +2111,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             // read. It shows the empty value of its type (`NaN`, `""`,
             // `false`, `＿`). As with the copy it replaced at document
             // level, a comparison takes it as a blank math, so that no two
-            // missing values are equal, and a math or boolean operator
-            // leaves it out of its operands.
+            // missing values are equal. A math or boolean operator takes it
+            // as a blank (D37).
 
             /** The `value` of each named component. */
             async function values(
@@ -2130,9 +2135,13 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 return result;
             }
 
-            it("is a blank math in a comparison, equal to nothing", async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                "is a blank math in a comparison, equal to nothing (VAL-5, D88)",
+                { tags: [...principle("VAL-5"), "changed:D88"] },
+                async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <choiceInput name="c1"><choice>a</choice><choice>b</choice></choiceInput>
     <choiceInput name="c2"><choice>a</choice><choice>b</choice></choiceInput>
     <numberList name="l">1 2 2</numberList>
@@ -2165,116 +2174,122 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <text name="txt">$tl[$i]</text>
     <boolean name="bool">$bl[$i]</boolean>
     `,
-                });
-                const comparisons = [
-                    "numEq",
-                    "numNe",
-                    "numNaN",
-                    "numBlank",
-                    "textEq",
-                    "textNe",
-                    "textNeText",
-                    "textEmpty",
-                    "textInput",
-                    "boolEq",
-                    "boolNotEq",
-                    "boolFalse",
-                    "boolInput",
-                    "choiceEq",
-                    "choiceNe",
-                ];
-                expect(censusOfCore(core).copies).eq(0);
+                        },
+                    );
+                    const comparisons = [
+                        "numEq",
+                        "numNe",
+                        "numNaN",
+                        "numBlank",
+                        "textEq",
+                        "textNe",
+                        "textNeText",
+                        "textEmpty",
+                        "textInput",
+                        "boolEq",
+                        "boolNotEq",
+                        "boolFalse",
+                        "boolInput",
+                        "choiceEq",
+                        "choiceNe",
+                    ];
+                    expect(censusOfCore(core).copies).eq(0);
 
-                // `=` is false for every missing value, and `!=` true between
-                // two of them, except that `matchBlanks` matches a blank to a
-                // blank input. A blank math and a text are not comparable, so
-                // `!=` with a text is false too.
-                expect(
-                    await values(core, resolvePathToNodeIdx, [
-                        ...comparisons,
-                        "num",
-                        "txt",
-                        "bool",
-                    ]),
-                ).eqls({
-                    numEq: false,
-                    numNe: true,
-                    numNaN: false,
-                    numBlank: true,
-                    textEq: false,
-                    textNe: true,
-                    textNeText: false,
-                    textEmpty: false,
-                    textInput: false,
-                    boolEq: false,
-                    boolNotEq: true,
-                    boolFalse: false,
-                    boolInput: false,
-                    choiceEq: false,
-                    choiceNe: true,
-                    // what the references show is the empty value of each type
-                    num: NaN,
-                    txt: "",
-                    bool: false,
-                });
+                    // A blank equals nothing, so a comparison with one is false
+                    // and `!=`, which is `not =`, true, as `not` of `=` is;
+                    // under `matchBlanks` a blank equals a blank input (D88).
+                    expect(
+                        await values(core, resolvePathToNodeIdx, [
+                            ...comparisons,
+                            "num",
+                            "txt",
+                            "bool",
+                        ]),
+                    ).eqls({
+                        numEq: false,
+                        numNe: true,
+                        numNaN: false,
+                        numBlank: true,
+                        textEq: false,
+                        textNe: true,
+                        textNeText: true,
+                        textEmpty: false,
+                        textInput: false,
+                        boolEq: false,
+                        boolNotEq: true,
+                        boolFalse: false,
+                        boolInput: false,
+                        choiceEq: false,
+                        choiceNe: true,
+                        // a number and a boolean hold the empty value of their
+                        // type, and a text reads a missing value as a blank (D37)
+                        num: NaN,
+                        txt: "＿",
+                        bool: false,
+                    });
 
-                // with the entries there, they compare by their values
-                await updateMathInputValue({
-                    latex: "2",
-                    componentIdx: await resolvePathToNodeIdx("k"),
-                    core,
-                });
-                for (const name of ["c1", "c2"]) {
-                    await updateSelectedIndices({
-                        selectedIndices: [2],
-                        componentIdx: await resolvePathToNodeIdx(name),
+                    // with the entries there, they compare by their values
+                    await updateMathInputValue({
+                        latex: "2",
+                        componentIdx: await resolvePathToNodeIdx("k"),
                         core,
                     });
-                }
-                expect(
-                    await values(core, resolvePathToNodeIdx, comparisons),
-                ).eqls({
-                    numEq: true,
-                    numNe: false,
-                    numNaN: false,
-                    numBlank: false,
-                    textEq: true,
-                    textNe: false,
-                    textNeText: true,
-                    textEmpty: false,
-                    textInput: false,
-                    boolEq: true,
-                    boolNotEq: false,
-                    boolFalse: true,
-                    boolInput: true,
-                    choiceEq: true,
-                    choiceNe: false,
-                });
+                    for (const name of ["c1", "c2"]) {
+                        await updateSelectedIndices({
+                            selectedIndices: [2],
+                            componentIdx: await resolvePathToNodeIdx(name),
+                            core,
+                        });
+                    }
+                    expect(
+                        await values(core, resolvePathToNodeIdx, comparisons),
+                    ).eqls({
+                        numEq: true,
+                        numNe: false,
+                        numNaN: false,
+                        numBlank: false,
+                        textEq: true,
+                        textNe: false,
+                        textNeText: true,
+                        textEmpty: false,
+                        textInput: false,
+                        boolEq: true,
+                        boolNotEq: false,
+                        boolFalse: true,
+                        boolInput: true,
+                        choiceEq: true,
+                        choiceNe: false,
+                    });
 
-                // and are blanks again once the index is past the end
-                await updateMathInputValue({
-                    latex: "4",
-                    componentIdx: await resolvePathToNodeIdx("k"),
-                    core,
-                });
-                expect(
-                    await values(core, resolvePathToNodeIdx, [
-                        "numEq",
-                        "textEq",
-                        "boolEq",
-                        "boolFalse",
-                    ]),
-                ).eqls({
-                    numEq: false,
-                    textEq: false,
-                    boolEq: false,
-                    boolFalse: false,
-                });
-            });
+                    // and are blanks again once the index is past the end
+                    await updateMathInputValue({
+                        latex: "4",
+                        componentIdx: await resolvePathToNodeIdx("k"),
+                        core,
+                    });
+                    expect(
+                        await values(core, resolvePathToNodeIdx, [
+                            "numEq",
+                            "textEq",
+                            "boolEq",
+                            "boolFalse",
+                        ]),
+                    ).eqls({
+                        numEq: false,
+                        textEq: false,
+                        boolEq: false,
+                        boolFalse: false,
+                    });
+                },
+            );
 
-            it("an answer gives no credit for two missing values, or one and a blank input", async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                "an answer gives no credit for two missing values, or one and a blank input",
+                { tags: [...principle("ANS-2"), "changed:D88"] },
+                async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <choiceInput name="c1"><choice>a</choice><choice>b</choice></choiceInput>
     <choiceInput name="c2"><choice>a</choice><choice>b</choice></choiceInput>
     <numberList name="l">1 2 3</numberList>
@@ -2298,64 +2313,75 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <answer name="s3"><booleanInput /><award>$bl[$i]</award></answer>
     <answer name="s4" type="text"><award>$tl[$i]</award></answer>
     `,
-                });
-                const names = ["a1", "a2", "a3", "a4", "s1", "s2", "s3", "s4"];
-                /** Submit every answer, and return the credit of each. */
-                async function credits() {
-                    for (const name of names) {
-                        await submitAnswer({
+                        },
+                    );
+                    const names = [
+                        "a1",
+                        "a2",
+                        "a3",
+                        "a4",
+                        "s1",
+                        "s2",
+                        "s3",
+                        "s4",
+                    ];
+                    /** Submit every answer, and return the credit of each. */
+                    async function credits() {
+                        for (const name of names) {
+                            await submitAnswer({
+                                componentIdx: await resolvePathToNodeIdx(name),
+                                core,
+                            });
+                        }
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        const result: Record<string, number> = {};
+                        for (const name of names) {
+                            result[name] =
+                                stateVariables[
+                                    await resolvePathToNodeIdx(name)
+                                ].stateValues.creditAchieved;
+                        }
+                        return result;
+                    }
+
+                    expect(await credits()).eqls({
+                        a1: 0,
+                        a2: 0,
+                        a3: 0,
+                        a4: 0,
+                        s1: 0,
+                        s2: 0,
+                        s3: 0,
+                        s4: 0,
+                    });
+
+                    // a choice made in both is credited, as an entry that is there
+                    for (const name of ["c1", "c2"]) {
+                        await updateSelectedIndices({
+                            selectedIndices: [1],
                             componentIdx: await resolvePathToNodeIdx(name),
                             core,
                         });
                     }
-                    const stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    const result: Record<string, number> = {};
-                    for (const name of names) {
-                        result[name] =
-                            stateVariables[
-                                await resolvePathToNodeIdx(name)
-                            ].stateValues.creditAchieved;
-                    }
-                    return result;
-                }
-
-                expect(await credits()).eqls({
-                    a1: 0,
-                    a2: 0,
-                    a3: 0,
-                    a4: 0,
-                    s1: 0,
-                    s2: 0,
-                    s3: 0,
-                    s4: 0,
-                });
-
-                // a choice made in both is credited, as an entry that is there
-                for (const name of ["c1", "c2"]) {
-                    await updateSelectedIndices({
-                        selectedIndices: [1],
-                        componentIdx: await resolvePathToNodeIdx(name),
+                    await updateTextInputValue({
+                        text: "b",
+                        componentIdx: await resolvePathToNodeIdx("ti"),
                         core,
                     });
-                }
-                await updateTextInputValue({
-                    text: "b",
-                    componentIdx: await resolvePathToNodeIdx("ti"),
-                    core,
-                });
-                await updateMathInputValue({
-                    latex: "2",
-                    componentIdx: await resolvePathToNodeIdx("i"),
-                    core,
-                });
-                const after = await credits();
-                expect([after.a1, after.a3]).eqls([1, 1]);
-            });
+                    await updateMathInputValue({
+                        latex: "2",
+                        componentIdx: await resolvePathToNodeIdx("i"),
+                        core,
+                    });
+                    // `a1`'s response, its own empty `<mathInput>`, is all it has:
+                    // nothing entered earns no credit (D88 item 2)
+                    const after = await credits();
+                    expect([after.a1, after.a3]).eqls([0, 1]);
+                },
+            );
 
-            it("a math operator leaves it out of its operands", async () => {
+            it("a math operator takes it as a blank", async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <numberList name="l">1 2 3</numberList>
@@ -2396,28 +2422,29 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     "meanNone",
                     "unorderedSum",
                 ];
-                expect(await values(core, resolvePathToNodeIdx, names)).eqls({
-                    sum: 5,
-                    product: 5,
-                    min: 5,
-                    max: 5,
-                    mean: 5,
-                    median: 6,
-                    variance: 2,
-                    count: 1,
-                    gcd: 2,
-                    // `<mod>` takes exactly two operands
-                    mod: NaN,
-                    sumMath: 5,
-                    // a missing math does not make the operator symbolic,
-                    // which would give `(1+2)/2`
-                    meanMath: 1.5,
-                    sumText: 5,
-                    // with no operand left, an operator is blank, as one with
-                    // no children is
+                // A missing number among numbers makes the operator, which
+                // computes a number, missing (D40, #2460). Among maths, the
+                // missing operand is a blank, as it is in a `<math>` (D37),
+                // so the operator is symbolic, holding the blank. `<count>`
+                // counts it.
+                const missing = await values(core, resolvePathToNodeIdx, names);
+                expect(missing).eqls({
+                    sum: "＿",
+                    product: "＿",
+                    min: "＿",
+                    max: "＿",
+                    mean: "＿",
+                    median: "＿",
+                    variance: "＿",
+                    count: 2,
+                    gcd: "＿",
+                    mod: "＿",
+                    sumMath: ["+", "＿", 5],
+                    meanMath: ["/", ["+", "＿", 1, 2], 3],
+                    sumText: ["+", "＿", 5],
                     meanNone: "＿",
-                    // the sum of the one operand left is unordered, as it is
-                    unorderedSum: true,
+                    // a blank is not equal to anything
+                    unorderedSum: false,
                 });
 
                 // once the entry is there, it is an operand again
@@ -2445,10 +2472,10 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 });
             });
 
-            it("a math operator takes the display settings of its one operand that is there", async () => {
+            it("a math operator takes the display settings of its one operand that is there, beside the blank", async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
-    <numberList name="l">1 2 3</numberList>
+    <mathList name="l">1 2 3</mathList>
     <mathInput name="i">5</mathInput>
     <number name="n" displayDigits="6">3.14159265</number>
     <sum name="sum">$l[$i] $n</sum>
@@ -2464,10 +2491,12 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         stateVariables[sumIdx].stateValues;
                     return { displayDigits, text };
                 }
-                // `n` is the only operand, and gives the sum its settings
+                // `n` is the only operand that is there, and gives the sum its
+                // settings; the missing math is a blank (D37). (A missing
+                // number would make the sum missing, D40.)
                 expect(await shown()).eqls({
                     displayDigits: 6,
-                    text: "3.14159",
+                    text: "＿ + 3.14159",
                 });
 
                 // with two operands, the sum has its own
@@ -2481,10 +2510,11 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
             it("a write through a math operator goes to the operand that is there", async () => {
                 // `<min>` writes to its one operand that can be changed; a
-                // missing reference is not an operand, so `n` is the one
+                // missing math is a blank, which cannot be written through,
+                // so `n` is the one
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
-    <numberList name="l">1 2 3</numberList>
+    <mathList name="l">1 2 3</mathList>
     <mathInput name="i">5</mathInput>
     <number name="n">4</number>
     <min name="min">$l[$i] $n</min>
@@ -2507,12 +2537,16 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 });
                 expect(
                     await values(core, resolvePathToNodeIdx, ["n", "min"]),
-                ).eqls({ n: 2, min: 2 });
+                ).eqls({ n: 2, min: ["apply", "min", ["tuple", "＿", 2]] });
             });
 
-            it("a boolean operator leaves it out of its operands", async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                "a boolean operator reads it as not true, and is never blank (VAL-5, D88)",
+                { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+                async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <booleanList name="bl">true false</booleanList>
     <mathInput name="k">5</mathInput>
     <number name="i">$k</number>
@@ -2523,46 +2557,72 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <iff name="iff">$bl[$i] true</iff>
     <implies name="implies">$bl[$i] $t</implies>
     `,
-                });
-                // `<or>` and `<xor>` count only the true operands, so an
-                // operand left out and one read as `false` agree there
-                const names = ["and", "andOnly", "andNone", "iff", "implies"];
-                expect(censusOfCore(core).copies).eq(0);
-                expect(await values(core, resolvePathToNodeIdx, names)).eqls({
-                    and: true,
-                    // with no operand left, as with no children
-                    andOnly: true,
-                    andNone: true,
-                    iff: true,
-                    // `<implies>` with one operand is its negation
-                    implies: false,
-                });
+                        },
+                    );
+                    // A boolean is never blank: a missing operand of a boolean
+                    // operator is not true, so `implies` with a true conclusion
+                    // is true (D88).
+                    const names = [
+                        "and",
+                        "andOnly",
+                        "andNone",
+                        "iff",
+                        "implies",
+                    ];
+                    expect(censusOfCore(core).copies).eq(0);
+                    expect(
+                        await values(core, resolvePathToNodeIdx, names),
+                    ).eqls({
+                        and: false,
+                        andOnly: false,
+                        andNone: false,
+                        iff: false,
+                        implies: true,
+                    });
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    for (const name of names) {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.valueMissing,
+                            name,
+                        ).not.eq(true);
+                    }
 
-                // once the entry is there, it is an operand again
-                await updateMathInputValue({
-                    latex: "2",
-                    componentIdx: await resolvePathToNodeIdx("k"),
-                    core,
-                });
-                expect(await values(core, resolvePathToNodeIdx, names)).eqls({
-                    and: false,
-                    andOnly: false,
-                    andNone: false,
-                    iff: false,
-                    implies: true,
-                });
-            });
+                    // once the entry is there, it is an operand again
+                    await updateMathInputValue({
+                        latex: "2",
+                        componentIdx: await resolvePathToNodeIdx("k"),
+                        core,
+                    });
+                    expect(
+                        await values(core, resolvePathToNodeIdx, names),
+                    ).eqls({
+                        and: false,
+                        andOnly: false,
+                        andNone: false,
+                        iff: false,
+                        implies: true,
+                    });
+                },
+            );
 
-            it("behaves the same in a repeat and a group as at document level", async () => {
-                const block = (prefix: string, i: string, j: string) => `
+            it(
+                "behaves the same in a repeat and a group as at document level (VAL-5, D88)",
+                { tags: [...principle("VAL-5"), "changed:D88"] },
+                async () => {
+                    const block = (prefix: string, i: string, j: string) => `
       <boolean name="${prefix}eq">$l[${i}] = $l[${j}]</boolean>
       <boolean name="${prefix}ne">$l[${i}] != $l[${j}]</boolean>
       <boolean name="${prefix}text">$tl[${i}] = $ti</boolean>
       <boolean name="${prefix}textNe">$tl[${i}] != $ti</boolean>
       <sum name="${prefix}sum">$l[${i}] 5</sum>
       <and name="${prefix}and">$bl[${i}] true</and>`;
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <numberList name="l">5 6</numberList>
     <textList name="tl">a b</textList>
     <booleanList name="bl">false false</booleanList>
@@ -2571,33 +2631,41 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <repeatForSequence name="r" from="3" to="3" valueName="v">${block("", "$v", "$v+1")}</repeatForSequence>
     <group name="g">${block("g", "3", "4")}</group>
     `,
-                });
-                // A blank math and a text are not comparable, so `textNe` is
-                // false. Inside a composite the copy made nothing, which
-                // made it true there and false at document level.
-                const expected = [false, true, false, false, 5, true];
-                for (const name of [
-                    (n: string) => "d" + n,
-                    (n: string) => "r[1]." + n,
-                    (n: string) => "g" + n,
-                ]) {
-                    const result = await values(
-                        core,
-                        resolvePathToNodeIdx,
-                        ["eq", "ne", "text", "textNe", "sum", "and"].map(name),
+                        },
                     );
-                    expect(Object.values(result)).eqls(expected);
-                }
-            });
+                    // A blank equals nothing, so `=` with one is false and `!=`,
+                    // which is `not =`, true (D88 item 9), the same inside a
+                    // composite (where the copy once made nothing) as at
+                    // document level. A missing number makes a sum of numbers
+                    // missing (D40).
+                    const expected = [false, true, false, true, "＿", false];
+                    for (const name of [
+                        (n: string) => "d" + n,
+                        (n: string) => "r[1]." + n,
+                        (n: string) => "g" + n,
+                    ]) {
+                        const result = await values(
+                            core,
+                            resolvePathToNodeIdx,
+                            ["eq", "ne", "text", "textNe", "sum", "and"].map(
+                                name,
+                            ),
+                        );
+                        expect(Object.values(result)).eqls(expected);
+                    }
+                },
+            );
 
-            it("a reference to a variable that holds no value is not missing", async () => {
-                // A variable that is there but holds no value is not missing:
-                // the copy made a component for it, holding the empty value of
-                // its type, and the reference compares and adds as that
-                // component did. Two such references: one a copy makes at run
-                // time to a `<choiceInput>`'s `selectedValue`, once the
-                // selected choice is withheld, and one to an attribute with no
-                // default.
+            it("a reference to a variable that holds no value: a withheld choice is not missing, a null is", async () => {
+                // A reference a copy makes at run time to a `<choiceInput>`'s
+                // `selectedValue`, once the selected choice is withheld, holds
+                // the empty value of its type and is not missing: it compares
+                // and adds as the copy's component did. A variable that holds
+                // `null`, as an attribute with no default (an `<award>`'s
+                // `feedbackText`) or `maxNumber` of a `<collect>` with no
+                // limit, has no value, so it is missing (D40, #2416, #2460):
+                // it never equals anything, and a missing number makes a sum
+                // of numbers missing.
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <boolean name="b">true</boolean>
@@ -2617,7 +2685,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <textInput name="ti" />
     <answer><mathInput /><award name="aw1">1</award><award name="aw2">2</award></answer>
     <graph name="g"><point>(1,2)</point></graph>
-    <collect name="col" componentType="point" from="$g" />
+    <graph><image name="im" source="./a.png"/></graph>
 
     <boolean name="choiceEq">$ct1.selectedValue = $ct2.selectedValue</boolean>
     <boolean name="choiceBlank">$ct1.selectedValue = $ti</boolean>
@@ -2625,7 +2693,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <count name="choiceCount">$ci.selectedValue 5</count>
     <boolean name="nullEq">$aw1.feedbackText = $aw2.feedbackText</boolean>
     <boolean name="nullBlank">$aw1.feedbackText = $ti</boolean>
-    <sum name="nullSum">$col.maxNumber 5</sum>
+    <sum name="nullSum">$im.aspectRatio 5</sum>
     `,
                 });
                 const names = [
@@ -2662,19 +2730,23 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     choiceBlank: true,
                     choiceSum: ["+", "＿", 5],
                     choiceCount: 2,
-                    nullEq: true,
-                    nullBlank: true,
-                    nullSum: NaN,
+                    nullEq: false,
+                    nullBlank: false,
+                    nullSum: "＿",
                 });
             });
 
-            it("is missing when its entry is withheld", async () => {
-                // When `numSamples` drops, `<sampleRandomNumbers>` withholds
-                // the samples it no longer has rather than removing them, so
-                // `$s[2]` still finds one. It is missing all the same, as the
-                // copy made nothing for a withheld entry.
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                "is missing when its entry is withheld (VAL-5, D88)",
+                { tags: [...principle("VAL-5"), "changed:D88"] },
+                async () => {
+                    // When `numSamples` drops, `<sampleRandomNumbers>` withholds
+                    // the samples it no longer has rather than removing them, so
+                    // `$s[2]` still finds one. It is missing all the same, as the
+                    // copy made nothing for a withheld entry.
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <mathInput name="n">3</mathInput>
     <sampleRandomNumbers name="s" numSamples="$n" type="discreteUniform" from="5" to="5" />
     <boolean name="eq">$s[2] = $s[3]</boolean>
@@ -2683,50 +2755,56 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <count name="count">$s[2] 5</count>
     <number name="num">$s[2]</number>
     `,
-                });
-                const names = ["eq", "ne", "sum", "count", "num"];
-                const present = {
-                    eq: true,
-                    ne: false,
-                    sum: 10,
-                    count: 2,
-                    num: 5,
-                };
-                expect(censusOfCore(core).copies).eq(0);
-                expect(await values(core, resolvePathToNodeIdx, names)).eqls(
-                    present,
-                );
+                        },
+                    );
+                    const names = ["eq", "ne", "sum", "count", "num"];
+                    const present = {
+                        eq: true,
+                        ne: false,
+                        sum: 10,
+                        count: 2,
+                        num: 5,
+                    };
+                    expect(censusOfCore(core).copies).eq(0);
+                    expect(
+                        await values(core, resolvePathToNodeIdx, names),
+                    ).eqls(present);
 
-                await updateMathInputValue({
-                    latex: "1",
-                    componentIdx: await resolvePathToNodeIdx("n"),
-                    core,
-                });
-                expect(await values(core, resolvePathToNodeIdx, names)).eqls({
-                    eq: false,
-                    ne: true,
-                    sum: 5,
-                    count: 1,
-                    num: NaN,
-                });
+                    await updateMathInputValue({
+                        latex: "1",
+                        componentIdx: await resolvePathToNodeIdx("n"),
+                        core,
+                    });
+                    // a missing number among numbers makes the sum missing (D40);
+                    // it equals nothing, so `!=`, which is `not =`, is true (D88)
+                    expect(
+                        await values(core, resolvePathToNodeIdx, names),
+                    ).eqls({
+                        eq: false,
+                        ne: true,
+                        sum: "＿",
+                        count: 2,
+                        num: NaN,
+                    });
 
-                await updateMathInputValue({
-                    latex: "3",
-                    componentIdx: await resolvePathToNodeIdx("n"),
-                    core,
-                });
-                expect(await values(core, resolvePathToNodeIdx, names)).eqls(
-                    present,
-                );
-            });
+                    await updateMathInputValue({
+                        latex: "3",
+                        componentIdx: await resolvePathToNodeIdx("n"),
+                        core,
+                    });
+                    expect(
+                        await values(core, resolvePathToNodeIdx, names),
+                    ).eqls(present);
+                },
+            );
 
             it("a function's global extremum when none is found is missing", async () => {
                 // The function `x` has no global minimum, and `-x^2` none
                 // either. No global extremum is found for a function of two
                 // variables, such as `k`, even an infimum. Their entries hold
-                // no value, so the references are missing: unequal, and left
-                // out of an operator. (The copy made a component holding
-                // `NaN` for them.)
+                // no value, so the references are missing: unequal, and a
+                // missing number makes a sum of numbers missing (D37, D40).
+                // (The copy made a component holding `NaN` for them.)
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <function name="f">x</function>
@@ -2754,8 +2832,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     location: false,
                     value: false,
                     present: true,
-                    sum: 5,
-                    infimum: 5,
+                    sum: "＿",
+                    infimum: "＿",
                     num: NaN,
                 });
             });
@@ -2768,13 +2846,14 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     false,
                     true,
                 );
-                const { submittedResponses, submittedResponsesComponentType } =
+                const { submittedResponses } =
                     stateVariables[ansIdx].stateValues;
                 return {
                     responses: submittedResponses.map((r: any) =>
                         r?.tree !== undefined ? r.tree : r,
                     ),
-                    types: submittedResponsesComponentType,
+                    // decided at load (TYPE-2)
+                    types: await responseTypes(core, ansIdx),
                     credit: stateVariables[ansIdx].stateValues.creditAchieved,
                     numResponses:
                         stateVariables[ansIdx].stateValues.numResponses,
@@ -2890,9 +2969,10 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             it("a missing entry is recorded and compared as an empty response", async () => {
                 // Before a choice is made, and while the index is blank or
                 // past the end of the list, a reference reads an entry that
-                // is not there. It is recorded as an empty math, and no two
-                // of them are equal. Once an entry is there, it is recorded
-                // and compared by its value.
+                // is not there. It is recorded as a missing value of its
+                // type (D52 decision 1), a number's `NaN` here, and no two of
+                // them are equal. Once an entry is there, it is recorded and
+                // compared by its value.
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <choiceInput name="c1"><choice>a</choice><choice>b</choice></choiceInput>
@@ -2913,8 +2993,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 await submitAnswer({ componentIdx: ans1Idx, core });
                 await submitAnswer({ componentIdx: ans2Idx, core });
                 const empty = {
-                    responses: ["＿", "＿"],
-                    types: ["math", "math"],
+                    responses: [NaN, NaN],
+                    types: ["number", "number"],
                     credit: 0,
                     numResponses: 2,
                 };
@@ -2946,7 +3026,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 for (const [i, responses, types, credit] of [
                     ["1", [1, 2], ["number", "number"], 0],
                     ["2", [2, 2], ["number", "number"], 1],
-                    ["3", [2, "＿"], ["number", "math"], 0],
+                    ["3", [2, NaN], ["number", "number"], 0],
                 ] as const) {
                     await updateMathInputValue({
                         latex: i,
@@ -2967,8 +3047,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // What the reference presents does not decide what is
                 // recorded: `$n` inside a `<math>` or a `<floor>` presents
                 // as a math, and is recorded as the number. A `selectedIndex`
-                // is recorded as a number once there is one, and as a blank
-                // math before.
+                // is a number, also before there is one, when it is a missing
+                // number, `NaN` (D52 decision 1).
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <mathInput name="mi" />
@@ -2985,8 +3065,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
                 await submitAnswer({ componentIdx: ansIdx, core });
                 expect(await submitted(core, ansIdx)).eqls({
-                    responses: ["＿", 3, 3, 2, "＿"],
-                    types: ["math", "number", "number", "number", "math"],
+                    responses: ["＿", 3, 3, 2, NaN],
+                    types: ["math", "number", "number", "number", "number"],
                     credit: 0,
                     numResponses: 5,
                 });
@@ -3042,9 +3122,12 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         (ref) => ref.doenetAttributes.fixedReferent,
                     ),
                 ).toHaveLength(1);
+                // The type of `$mc.values[1]` is known only once the module
+                // is made, so the answer's types aren't decided, and a
+                // reference to them would be an error at load (TYPE-3).
                 expect(await submitted(core, directIdx)).eqls({
                     responses: [1, 1],
-                    types: ["number", "math"],
+                    types: undefined,
                     credit: 1,
                     numResponses: 2,
                 });
@@ -3052,7 +3135,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // as the number it reads
                 expect(await submitted(core, inMathIdx)).eqls({
                     responses: [2, 1],
-                    types: ["number", "math"],
+                    types: undefined,
                     credit: 1,
                     numResponses: 2,
                 });
@@ -3060,9 +3143,10 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
             it("a function's missing global minimum is an empty response", async () => {
                 // Neither function has a global minimum, so each reference
-                // has nothing to read: an empty response, unequal to the
-                // other (#2153 makes them missing; the copy made a `NaN`
-                // number for each, and the answer gave credit).
+                // has nothing to read: a missing number, `NaN`, unequal to
+                // the other (#2153 makes them missing, D52 decision 1; the
+                // copy made a `NaN` number for each, and the answer gave
+                // credit).
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <function name="f">x</function>
@@ -3073,22 +3157,30 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 const ansIdx = await resolvePathToNodeIdx("ans");
                 await submitAnswer({ componentIdx: ansIdx, core });
                 expect(await submitted(core, ansIdx)).eqls({
-                    responses: ["＿", "＿"],
-                    types: ["math", "math"],
+                    responses: [NaN, NaN],
+                    types: ["number", "number"],
                     credit: 0,
                     numResponses: 2,
                 });
             });
 
-            it("a variable that holds no value is recorded as the empty value of its type", async () => {
-                // A variable that is there but holds no value is recorded as
-                // the copy's component holding it was, with the empty value
-                // of its type: an attribute with no default holds `null`,
-                // and a `selectedValue` a copy made the reference for holds
-                // nothing once the selected choice is withheld. The answer
-                // cannot record either as it is: submitting it fails.
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                "a variable that holds null is recorded as a blank, one with no value as the empty value of its type",
+                { tags: [...principle("ANS-2"), "changed:D88"] },
+                async () => {
+                    // A `selectedValue` a copy made the reference for holds
+                    // nothing once the selected choice is withheld, and is
+                    // recorded as the copy's component holding it was, with the
+                    // empty value of its type. The answer cannot record it as it
+                    // is: submitting it fails. A variable that holds `null` has no
+                    // value, as an attribute with no default (an `<award>`'s
+                    // `feedbackText`) and `maxNumber` of a `<collect>` with no
+                    // limit, so it is missing and recorded as a missing value of
+                    // its type, as a missing reference is (D40, #2416, #2460,
+                    // D52 decision 1).
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <boolean name="b">true</boolean>
     <booleanInput name="bi" bindValueTo="$b" />
     <choiceInput name="ct1">
@@ -3101,47 +3193,52 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     </choiceInput>
     <answer><mathInput /><award name="aw">1</award></answer>
     <graph name="g"><point>(1,2)</point></graph>
-    <collect name="col" componentType="point" from="$g" />
-    <answer name="nulls"><award><when>$aw.feedbackText = hello and $col.maxNumber = 1</when></award></answer>
+    <graph><image name="im" source="./a.png"/></graph>
+    <answer name="nulls"><award><when>$aw.feedbackText = hello and $im.aspectRatio = 1</when></award></answer>
     <answer name="noValue"><award><when>$ct1.selectedValue = $ct2.selectedValue</when></award></answer>
     `,
-                });
-                const nullsIdx = await resolvePathToNodeIdx("nulls");
-                await submitAnswer({ componentIdx: nullsIdx, core });
-                expect(await submitted(core, nullsIdx)).eqls({
-                    responses: ["", NaN],
-                    types: ["text", "number"],
-                    credit: 0,
-                    numResponses: 2,
-                });
+                        },
+                    );
+                    const nullsIdx = await resolvePathToNodeIdx("nulls");
+                    await submitAnswer({ componentIdx: nullsIdx, core });
+                    expect(await submitted(core, nullsIdx)).eqls({
+                        responses: ["＿", NaN],
+                        types: ["text", "number"],
+                        credit: 0,
+                        numResponses: 2,
+                    });
 
-                for (const name of ["ct1", "ct2"]) {
-                    await updateSelectedIndices({
-                        selectedIndices: [2],
-                        componentIdx: await resolvePathToNodeIdx(name),
+                    for (const name of ["ct1", "ct2"]) {
+                        await updateSelectedIndices({
+                            selectedIndices: [2],
+                            componentIdx: await resolvePathToNodeIdx(name),
+                            core,
+                        });
+                    }
+                    await updateBooleanInputValue({
+                        boolean: false,
+                        componentIdx: await resolvePathToNodeIdx("bi"),
                         core,
                     });
-                }
-                await updateBooleanInputValue({
-                    boolean: false,
-                    componentIdx: await resolvePathToNodeIdx("bi"),
-                    core,
-                });
-                const noValueIdx = await resolvePathToNodeIdx("noValue");
-                await submitAnswer({ componentIdx: noValueIdx, core });
-                expect(await submitted(core, noValueIdx)).eqls({
-                    responses: ["", ""],
-                    types: ["text", "text"],
-                    credit: 1,
-                    numResponses: 2,
-                });
-            });
+                    const noValueIdx = await resolvePathToNodeIdx("noValue");
+                    await submitAnswer({ componentIdx: noValueIdx, core });
+                    // two empty texts: nothing entered, no credit (D88 item 2)
+                    expect(await submitted(core, noValueIdx)).eqls({
+                        responses: ["", ""],
+                        types: ["text", "text"],
+                        credit: 0,
+                        numResponses: 2,
+                    });
+                },
+            );
 
             it("a missing entry inside an operator, a text or an award's own content is one empty response", async () => {
                 // The copy made nothing for a missing entry directly in an
                 // `<award>` or in an operator such as `<sum>` or `<and>`, and
                 // an empty text in a `<text>`, at the top of the document
-                // too. A reference is one empty math in each.
+                // too. A reference is one missing value of the entry's type
+                // in each (D52 decision 1): a number's `NaN`, a boolean's
+                // `false` (a boolean has no blank) and a text's `＿`.
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <numberList name="l">5 6</numberList>
@@ -3161,30 +3258,138 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     await submitAnswer({ componentIdx: ansIdx, core });
                     results[name] = await submitted(core, ansIdx);
                 }
-                const missingAndBlank = {
-                    responses: ["＿", "＿"],
-                    types: ["math", "math"],
+                const missingAndBlank = (missing: unknown, type: string) => ({
+                    responses: [missing, "＿"],
+                    types: [type, "math"],
                     credit: 0,
                     numResponses: 2,
-                };
+                });
                 expect(results).eqls({
-                    inSum: missingAndBlank,
-                    inAnd: missingAndBlank,
-                    inText: missingAndBlank,
+                    inSum: missingAndBlank(NaN, "number"),
+                    inAnd: missingAndBlank(false, "boolean"),
+                    inText: missingAndBlank("＿", "text"),
                     inAward: {
                         responses: ["", "＿"],
-                        types: ["text", "math"],
+                        types: ["text", "text"],
                         credit: 0,
                         numResponses: 2,
                     },
                 });
             });
 
+            it("a run-time reference to a missing component is one empty response", async () => {
+                // `$r[1].m.value` is a reference a copy makes at run time
+                // (`fixedReferent`); its referent `m` is missing (D37), so it
+                // is recorded as a missing boolean, `false`, as `<boolean/>`
+                // is (D52 decision 1). What it names is known only as the
+                // document runs, so the answer's types aren't decided
+                // (TYPE-3).
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+    <number name="n">3</number>
+    <repeatForSequence name="r" length="1"><boolean name="m" extend="$nothing"/><text>t</text></repeatForSequence>
+    <answer name="ans"><considerAsResponses>$n $r[1].m.value</considerAsResponses><award><when>$n = 3</when></award></answer>
+    `,
+                });
+                const ansIdx = await resolvePathToNodeIdx("ans");
+                await submitAnswer({ componentIdx: ansIdx, core });
+                expect(await submitted(core, ansIdx)).eqls({
+                    responses: [3, false],
+                    types: undefined,
+                    credit: 1,
+                    numResponses: 2,
+                });
+            });
+
+            it(
+                "a missing tag is one blank response, whether it is a considerAsResponses's child, in an award or the answer's input",
+                { tags: [...principle("ANS-2"), "changed:D88"] },
+                async () => {
+                    // A missing tag (D37) holds `<T/>`'s value (`false` for a
+                    // `<boolean>`), and is recorded as a missing value of its
+                    // type (D52 decision 1), as a value reference with nothing to
+                    // read is: `false` for a boolean, which has no blank, a blank
+                    // math for a `<mathInput>`, and a blank text for a
+                    // `<choiceInput>` with no choices, whose values are texts.
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
+    <number name="n">3</number>
+    <answer name="consider"><considerAsResponses><boolean extend="$nothing"/> $n</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <answer name="award"><award referencesAreResponses="$b"><when>$b</when></award></answer>
+    <boolean name="b" extend="$nothing"/>
+    <answer name="input"><mathInput extend="$nothing"/><award><when>$n = 3</when></award></answer>
+    <choiceInput name="cm" extend="$nothing"/>
+    <answer name="choices"><considerAsResponses>$cm $n</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <answer name="choiceInput"><choiceInput extend="$nothing"/><award><when>$n = 3</when></award></answer>
+    `,
+                        },
+                    );
+                    for (const [name, expected] of [
+                        [
+                            "consider",
+                            {
+                                responses: [false, 3],
+                                types: ["boolean", "number"],
+                                credit: 1,
+                                numResponses: 2,
+                            },
+                        ],
+                        [
+                            "award",
+                            {
+                                responses: [false],
+                                types: ["boolean"],
+                                credit: 0,
+                                numResponses: 1,
+                            },
+                        ],
+                        // its only response blank: nothing entered, no credit
+                        // (D88 item 2), whatever the condition
+                        [
+                            "input",
+                            {
+                                responses: ["＿"],
+                                types: ["math"],
+                                credit: 0,
+                                numResponses: 1,
+                            },
+                        ],
+                        // one response, though a choice input with nothing
+                        // selected has no values (referenced: an input written
+                        // in a `<considerAsResponses>` is `doenet-e0100`)
+                        [
+                            "choices",
+                            {
+                                responses: ["＿", 3],
+                                types: ["text", "number"],
+                                credit: 1,
+                                numResponses: 2,
+                            },
+                        ],
+                        [
+                            "choiceInput",
+                            {
+                                responses: ["＿"],
+                                types: ["text"],
+                                credit: 0,
+                                numResponses: 1,
+                            },
+                        ],
+                    ] as const) {
+                        const idx = await resolvePathToNodeIdx(name);
+                        await submitAnswer({ componentIdx: idx, core });
+                        expect(await submitted(core, idx), name).eqls(expected);
+                    }
+                },
+            );
+
             it("a missing entry among a considerAsResponses's children is one empty response", async () => {
                 // A `<considerAsResponses>` child that is a reference is
-                // recorded from its referent too: an empty math when there
-                // is nothing to read, at the top of the document and inside
-                // a `<group>` alike. (The reference used to record what it
+                // recorded from its referent too: a missing value of its type
+                // when there is nothing to read (D52 decision 1), a number's
+                // `NaN` here, at the top of the document and inside a
+                // `<group>` alike. (The reference used to record what it
                 // presents, a `NaN` number; the copy before it made nothing,
                 // so nothing was recorded.)
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3205,14 +3410,14 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 await submitAnswer({ componentIdx: docIdx, core });
                 await submitAnswer({ componentIdx: groupIdx, core });
                 expect(await submitted(core, docIdx)).eqls({
-                    responses: [3, "＿", "＿"],
-                    types: ["number", "math", "math"],
+                    responses: [3, NaN, NaN],
+                    types: ["number", "number", "number"],
                     credit: 1,
                     numResponses: 3,
                 });
                 expect(await submitted(core, groupIdx)).eqls({
-                    responses: [3, "＿"],
-                    types: ["number", "math"],
+                    responses: [3, NaN],
+                    types: ["number", "number"],
                     credit: 1,
                     numResponses: 2,
                 });
@@ -3259,8 +3464,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
                 await submitAnswer({ componentIdx: ansIdx, core });
                 expect(await submitted(core, ansIdx)).eqls({
-                    responses: ["＿", 3, 2, "＿"],
-                    types: ["math", "number", "number", "math"],
+                    responses: ["＿", 3, 2, NaN],
+                    types: ["math", "number", "number", "number"],
                     credit: 0,
                     numResponses: 4,
                 });
@@ -3287,7 +3492,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             it("a missing entry of a number or math list is one empty response wherever the answer is", async () => {
                 // At the top of the document, and inside a repeat iteration,
                 // a group, or a copy, a reference to a missing entry is one
-                // response, an empty math. The copy it replaced made nothing
+                // response, a missing value of the entry's type (D52
+                // decision 1). The copy it replaced made nothing
                 // inside those, and the answer counted no response there. (A
                 // reference into a `<pointList>`, a `<split>`, a `<sequence>`,
                 // a `<collect>` or a list in a copied `<module>` is still a
@@ -3337,18 +3543,23 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     );
                 }
                 const missingAndBlank = {
-                    responses: ["＿", "＿"],
-                    types: ["math", "math"],
+                    responses: [NaN, "＿"],
+                    types: ["number", "math"],
                     credit: 0,
                     numResponses: 2,
                 };
                 expect(results).eqls({
                     doc: missingAndBlank,
                     "r[3].numbers": missingAndBlank,
-                    "r[3].maths": missingAndBlank,
+                    "r[3].maths": {
+                        responses: ["＿", "＿"],
+                        types: ["math", "math"],
+                        credit: 0,
+                        numResponses: 2,
+                    },
                     "r2[1].fixed": {
-                        responses: ["＿"],
-                        types: ["math"],
+                        responses: [NaN],
+                        types: ["number"],
                         credit: 0,
                         numResponses: 1,
                     },
@@ -3487,12 +3698,12 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 ).eqls([2, 3]);
             });
 
-            it("a math holding an entry of a list that is not modified indirectly solves for its other operands", async () => {
-                // The list's `modifyIndirectly` refuses the write to the
-                // entry, so the math must not try it.
+            it("a math holding an entry of a fixed list solves for its other operands", async () => {
+                // The list's `fixed` refuses the write to the entry, so the
+                // math must not try it.
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
-    <numberList name="l" modifyIndirectly="false">2 3</numberList>
+    <numberList name="l" fixed>2 3</numberList>
     <graph>
       <point name="P">($q$l[1], 1)</point>
     </graph>

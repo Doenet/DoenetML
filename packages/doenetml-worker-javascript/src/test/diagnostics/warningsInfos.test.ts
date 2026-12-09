@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
+    movePoint,
     updateMathInputValue,
     updateTextInputValue,
     updateValue,
@@ -47,6 +48,38 @@ describe("Warning Tests @group4", async () => {
                 ),
             ),
         ).eq(true);
+    });
+
+    it("Deprecated modifyIndirectly attribute is ignored, suggesting fixed", async () => {
+        // `modifyIndirectly="false"` refused the writes that reached the
+        // input through the point. It is dropped, so dragging the point now
+        // changes the input; `fixed` on the point is what refuses them.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<mathInput name="mi" prefill="1" modifyIndirectly="false" />
+<graph><point name="P">($mi, 2)</point></graph>
+            `,
+        });
+
+        const diagnosticsByType = getDiagnosticsByType(core);
+
+        expect(diagnosticsByType.errors.length).eq(0);
+        expect(diagnosticsByType.warnings.length).eq(1);
+        expect(diagnosticsByType.warnings[0].message).eq(
+            "[deprecation] Attribute `modifyIndirectly` on `<mathInput>` is deprecated and ignored. To keep the components that use this value from changing it, add `fixed` to them. To keep users from changing an input, use `disabled`.",
+        );
+
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("P"),
+            x: 5,
+            y: 2,
+            core,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
+                .tree,
+        ).eq(5);
     });
 
     it("Deprecated odeSystem renderMode attribute", async () => {
@@ -243,7 +276,7 @@ describe("Warning Tests @group4", async () => {
     it("Deprecated tabular border attributes are migrated to logical names", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<tabular name="t" top="minor" left="medium" halign="right">
+<tabular name="t" top="minor" left="medium" hAlign="right">
   <row name="r" left="major">
     <cell name="c" right="minor" bottom="medium">hello</cell>
   </row>
@@ -276,10 +309,10 @@ describe("Warning Tests @group4", async () => {
         );
         // On the same element as the `left` → `startBorder` rename: the
         // attribute rename and the value rename are applied in one visit, and
-        // `left` as an attribute name and `left` as a `halign` value are
+        // `left` as an attribute name and `left` as an `hAlign` value are
         // migrated independently of each other.
         expect(messages).contains(
-            "[deprecation] Value `right` of attribute `halign` on `<tabular>` is deprecated; use `end` instead.",
+            "[deprecation] Value `right` of attribute `hAlign` on `<tabular>` is deprecated; use `end` instead.",
         );
 
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -292,7 +325,7 @@ describe("Warning Tests @group4", async () => {
                 .startBorder,
         ).eq("medium");
         expect(
-            stateVariables[await resolvePathToNodeIdx("t")].stateValues.halign,
+            stateVariables[await resolvePathToNodeIdx("t")].stateValues.hAlign,
         ).eq("end");
         expect(
             stateVariables[await resolvePathToNodeIdx("r")].stateValues
@@ -308,11 +341,11 @@ describe("Warning Tests @group4", async () => {
         ).eq("medium");
     });
 
-    it("Deprecated halign values are migrated to start/end", async () => {
+    it("Deprecated hAlign values are migrated to start/end", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<tabular halign="right">
-  <row><cell name="c" halign="left">hello</cell></row>
+<tabular hAlign="right">
+  <row><cell name="c" hAlign="left">hello</cell></row>
 </tabular>
             `,
         });
@@ -326,15 +359,15 @@ describe("Warning Tests @group4", async () => {
             (warning) => warning.message,
         );
         expect(messages).contains(
-            "[deprecation] Value `right` of attribute `halign` on `<tabular>` is deprecated; use `end` instead.",
+            "[deprecation] Value `right` of attribute `hAlign` on `<tabular>` is deprecated; use `end` instead.",
         );
         expect(messages).contains(
-            "[deprecation] Value `left` of attribute `halign` on `<cell>` is deprecated; use `start` instead.",
+            "[deprecation] Value `left` of attribute `hAlign` on `<cell>` is deprecated; use `start` instead.",
         );
 
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("c")].stateValues.halign,
+            stateVariables[await resolvePathToNodeIdx("c")].stateValues.hAlign,
         ).eq("start");
     });
 
@@ -476,55 +509,59 @@ describe("Warning Tests @group4", async () => {
         let diagnosticsByType = getDiagnosticsByType(core);
 
         expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(0);
-        expect(diagnosticsByType.infos.length).eq(5);
+        expect(diagnosticsByType.warnings.length).eq(1);
+        expect(diagnosticsByType.infos.length).eq(4);
 
+        // A primitive attribute (`type` of a `<sequence>`) is written as
+        // text and can't be a reference, so a value it can't take is a
+        // warning (#2506); `format` is read from a component, which can come
+        // from a value, so it stays an info.
         // Infos surface in evaluation order, which under on-demand
         // dependency setup follows document order.
-        expect(diagnosticsByType.infos[0].message).contain(
+        expect(diagnosticsByType.warnings[0].message).contain(
             "Invalid value `bad` for attribute `type`",
         );
+        expect(diagnosticsByType.warnings[0].type).eq("warning");
+        expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
+        expect(diagnosticsByType.warnings[0].position.start.column).eq(3);
+        expect(diagnosticsByType.warnings[0].position.end.line).eq(2);
+        expect(diagnosticsByType.warnings[0].position.end.column).eq(26);
+
+        expect(diagnosticsByType.infos[0].message).contain(
+            "Invalid value `new1` for attribute `format`",
+        );
         expect(diagnosticsByType.infos[0].type).eq("info");
-        expect(diagnosticsByType.infos[0].position.start.line).eq(2);
+        expect(diagnosticsByType.infos[0].position.start.line).eq(5);
         expect(diagnosticsByType.infos[0].position.start.column).eq(3);
-        expect(diagnosticsByType.infos[0].position.end.line).eq(2);
-        expect(diagnosticsByType.infos[0].position.end.column).eq(26);
+        expect(diagnosticsByType.infos[0].position.end.line).eq(5);
+        expect(diagnosticsByType.infos[0].position.end.column).eq(46);
 
         expect(diagnosticsByType.infos[1].message).contain(
-            "Invalid value `new1` for attribute `format`",
-        );
-        expect(diagnosticsByType.infos[1].type).eq("info");
-        expect(diagnosticsByType.infos[1].position.start.line).eq(5);
-        expect(diagnosticsByType.infos[1].position.start.column).eq(3);
-        expect(diagnosticsByType.infos[1].position.end.line).eq(5);
-        expect(diagnosticsByType.infos[1].position.end.column).eq(46);
-
-        expect(diagnosticsByType.infos[2].message).contain(
             "Invalid value `new2` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[2].type).eq("info");
-        expect(diagnosticsByType.infos[2].position.start.line).eq(7);
-        expect(diagnosticsByType.infos[2].position.start.column).eq(3);
-        expect(diagnosticsByType.infos[2].position.end.line).eq(7);
-        expect(diagnosticsByType.infos[2].position.end.column).eq(48);
+        expect(diagnosticsByType.infos[1].type).eq("info");
+        expect(diagnosticsByType.infos[1].position.start.line).eq(7);
+        expect(diagnosticsByType.infos[1].position.start.column).eq(3);
+        expect(diagnosticsByType.infos[1].position.end.line).eq(7);
+        expect(diagnosticsByType.infos[1].position.end.column).eq(48);
 
-        expect(diagnosticsByType.infos[3].message).contain(
+        expect(diagnosticsByType.infos[2].message).contain(
             "Invalid value `new1` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[3].type).eq("info");
-        expect(diagnosticsByType.infos[3].position.start.line).eq(9);
-        expect(diagnosticsByType.infos[3].position.start.column).eq(3);
-        expect(diagnosticsByType.infos[3].position.end.line).eq(9);
-        expect(diagnosticsByType.infos[3].position.end.column).eq(34);
+        expect(diagnosticsByType.infos[2].type).eq("info");
+        expect(diagnosticsByType.infos[2].position.start.line).eq(9);
+        expect(diagnosticsByType.infos[2].position.start.column).eq(3);
+        expect(diagnosticsByType.infos[2].position.end.line).eq(9);
+        expect(diagnosticsByType.infos[2].position.end.column).eq(34);
 
-        expect(diagnosticsByType.infos[4].message).contain(
+        expect(diagnosticsByType.infos[3].message).contain(
             "Invalid value `new3` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[4].type).eq("info");
-        expect(diagnosticsByType.infos[4].position.start.line).eq(10);
-        expect(diagnosticsByType.infos[4].position.start.column).eq(3);
-        expect(diagnosticsByType.infos[4].position.end.line).eq(10);
-        expect(diagnosticsByType.infos[4].position.end.column).eq(48);
+        expect(diagnosticsByType.infos[3].type).eq("info");
+        expect(diagnosticsByType.infos[3].position.start.line).eq(10);
+        expect(diagnosticsByType.infos[3].position.start.column).eq(3);
+        expect(diagnosticsByType.infos[3].position.end.line).eq(10);
+        expect(diagnosticsByType.infos[3].position.end.column).eq(48);
 
         // try to change format
         await updateTextInputValue({
@@ -597,13 +634,13 @@ describe("Warning Tests @group4", async () => {
         ).eq("sin(x)");
 
         expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(0);
-        expect(diagnosticsByType.infos.length).eq(15);
+        expect(diagnosticsByType.warnings.length).eq(1);
+        expect(diagnosticsByType.infos.length).eq(14);
 
-        expect(diagnosticsByType.infos[5].message).contain(
+        expect(diagnosticsByType.infos[4].message).contain(
             "Invalid value `try1` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[5].position.start.line).eq(4);
+        expect(diagnosticsByType.infos[4].position.start.line).eq(4);
 
         // One write reaches both `m2` and the `m6` that extends it, and each
         // reports the value it was given. Which of the two is evaluated
@@ -613,44 +650,44 @@ describe("Warning Tests @group4", async () => {
             indices
                 .map((i) => diagnosticsByType.infos[i].position.start.line)
                 .sort((a, b) => a - b);
-        for (const i of [6, 7]) {
+        for (const i of [5, 6]) {
             expect(diagnosticsByType.infos[i].message).contain(
                 "Invalid value `try2` for attribute `format`",
             );
         }
-        expect(infosByLine([6, 7])).eqls([5, 9]);
+        expect(infosByLine([5, 6])).eqls([5, 9]);
 
-        expect(diagnosticsByType.infos[8].message).contain(
+        expect(diagnosticsByType.infos[7].message).contain(
             "Invalid value `try3` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[8].position.start.line).eq(6);
+        expect(diagnosticsByType.infos[7].position.start.line).eq(6);
 
-        expect(diagnosticsByType.infos[9].message).contain(
+        expect(diagnosticsByType.infos[8].message).contain(
             "Invalid value `try4` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[9].position.start.line).eq(7);
+        expect(diagnosticsByType.infos[8].position.start.line).eq(7);
 
-        expect(diagnosticsByType.infos[10].message).contain(
+        expect(diagnosticsByType.infos[9].message).contain(
             "Invalid value `try5` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[10].position.start.line).eq(8);
+        expect(diagnosticsByType.infos[9].position.start.line).eq(8);
 
-        for (const i of [11, 12]) {
+        for (const i of [10, 11]) {
             expect(diagnosticsByType.infos[i].message).contain(
                 "Invalid value `try6` for attribute `format`",
             );
         }
-        expect(infosByLine([11, 12])).eqls([5, 9]);
+        expect(infosByLine([10, 11])).eqls([5, 9]);
 
-        expect(diagnosticsByType.infos[13].message).contain(
+        expect(diagnosticsByType.infos[12].message).contain(
             "Invalid value `try7` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[13].position.start.line).eq(10);
+        expect(diagnosticsByType.infos[12].position.start.line).eq(10);
 
-        expect(diagnosticsByType.infos[14].message).contain(
+        expect(diagnosticsByType.infos[13].message).contain(
             "Invalid value `try8` for attribute `format`",
         );
-        expect(diagnosticsByType.infos[14].position.start.line).eq(11);
+        expect(diagnosticsByType.infos[13].position.start.line).eq(11);
     });
 
     it("From action", async () => {
@@ -823,8 +860,8 @@ describe("Warning Tests @group4", async () => {
             doenetML: `
 
 
-    <collect from />
-    <collect from="$__s" />
+    <collect componentType="math" from />
+    <collect componentType="math" from="$__s" />
 
 
     `,
@@ -840,9 +877,9 @@ describe("Warning Tests @group4", async () => {
             "No referent found for reference: `$__s`",
         );
         expect(diagnosticsByType.warnings[0].position.start.line).eq(5);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(20);
+        expect(diagnosticsByType.warnings[0].position.start.column).eq(41);
         expect(diagnosticsByType.warnings[0].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(24);
+        expect(diagnosticsByType.warnings[0].position.end.column).eq(45);
 
         expect(diagnosticsByType.warnings[1].message).contain(
             "No source found for collect",
@@ -850,7 +887,7 @@ describe("Warning Tests @group4", async () => {
         expect(diagnosticsByType.warnings[1].position.start.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[1].position.end.line).eq(4);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(21);
+        expect(diagnosticsByType.warnings[1].position.end.column).eq(42);
 
         expect(diagnosticsByType.warnings[2].message).contain(
             "No source found for collect",
@@ -858,7 +895,7 @@ describe("Warning Tests @group4", async () => {
         expect(diagnosticsByType.warnings[2].position.start.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(28);
+        expect(diagnosticsByType.warnings[2].position.end.column).eq(49);
     });
 
     it("Evaluate function with invalid domain", async () => {
@@ -872,35 +909,32 @@ describe("Warning Tests @group4", async () => {
         let diagnosticsByType = getDiagnosticsByType(core);
 
         expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(2);
+        expect(diagnosticsByType.warnings.length).eq(1);
         expect(diagnosticsByType.infos.length).eq(0);
 
+        // Any closing bracket closes any opening one (Doenet/DoenetML#2492),
+        // so the list the domain makes reads `[0,2}` as one interval, and the
+        // function is the one to find it is not an interval it can use.
         expect(diagnosticsByType.warnings[0].message).contain(
-            "Invalid format for attribute domain of `<function>`",
+            "Invalid format for domain for function",
         );
         expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
         expect(diagnosticsByType.warnings[0].position.start.column).eq(20);
         expect(diagnosticsByType.warnings[0].position.end.line).eq(2);
         expect(diagnosticsByType.warnings[0].position.end.column).eq(34);
-
-        // The list the domain makes reports the text it cannot read as it
-        // reads it, before the function finds it has no interval.
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "Insufficient dimensions for domain for function.",
-        );
-        expect(diagnosticsByType.warnings[1].position.start.line).eq(2);
-        expect(diagnosticsByType.warnings[1].position.start.column).eq(20);
-        expect(diagnosticsByType.warnings[1].position.end.line).eq(2);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(34);
     });
 
     it("Correctly get reference text when extend with an index", async () => {
         // Note: since extending with an index, the reference cannot be resolved in the first pass before core is initialized.
-        // Instead, the warning is generated after core can determine what replacements the group has.
+        // Instead, the diagnostic is generated after core can determine what replacements the composite has.
         // This tests that the correct text is used for the reference in that case, where the text has to be rebuilt from the source and position info.
+        // A tag always makes that tag (D36): while its index names nothing,
+        // it is `<text/>`, with an info. The composite is a
+        // `<conditionalContent>` showing no case: an index after a `<group>`
+        // names nothing by a warning of its own (D27).
         let { core } = await createTestCore({
             doenetML: `
-<group name="g"></group>
+<conditionalContent name="g" condition="false"><text>a</text></conditionalContent>
 <text extend="$g[1]" />
     `,
         });
@@ -908,16 +942,16 @@ describe("Warning Tests @group4", async () => {
         let diagnosticsByType = getDiagnosticsByType(core);
 
         expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(1);
-        expect(diagnosticsByType.infos.length).eq(0);
+        expect(diagnosticsByType.warnings.length).eq(0);
+        expect(diagnosticsByType.infos.length).eq(1);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "No referent found for reference: `$g[1]`",
+        expect(diagnosticsByType.infos[0].message).eq(
+            "`$g[1]` names nothing now, so this `<text>` is missing until it does.",
         );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(1);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(24);
+        expect(diagnosticsByType.infos[0].position.start.line).eq(3);
+        expect(diagnosticsByType.infos[0].position.start.column).eq(1);
+        expect(diagnosticsByType.infos[0].position.end.line).eq(3);
+        expect(diagnosticsByType.infos[0].position.end.column).eq(24);
     });
 
     it("Warn if simplifyOnCompare or expandOnCompare are specified with symbolicEquality set to false", async () => {
@@ -1141,7 +1175,7 @@ describe("Warning Tests @group4", async () => {
         }
     });
 
-    it("warns about attributes and children an extend of a composite or list ignores", async () => {
+    it("an extend that would change what a tag makes is an error, located on it", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <sequence name="s" from="1" to="3" />
@@ -1152,53 +1186,52 @@ describe("Warning Tests @group4", async () => {
 <p name="p3"><repeat extend="$r2" for="c d e"><text>y</text></repeat></p>
 <select name="sel"><option><text>c</text></option></select>
 <p name="p4"><select extend="$sel" numToSelect="1" /></p>
+<p name="p5">after</p>
             `,
         });
 
+        // Each extend shows an error in place of the content; the rest of
+        // the document, its sources among it, renders.
         const stateVariables = await core.returnAllStateVariables(false, true);
         const texts: string[] = [];
-        for (const name of ["p1", "p2", "p3", "p4"]) {
+        for (const name of ["p1", "p2", "p3", "p4", "p5"]) {
             texts.push(
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues
                     .text,
             );
         }
-        expect(texts).eqls(["1, 2, 3", "1, 2", "a, b", "c"]);
+        expect(texts).eqls(["", "", "", "", "after"]);
 
         const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(
-            diagnosticsByType.warnings.map((warning) => warning.message),
-        ).eqls([
-            "The `to` attribute is ignored: a `<sequence>` with `extend` shows the same content as the component it extends.",
-            "The `step` attribute is ignored: a `<sequence>` with `extend` shows the same content as the component it extends.",
-            "The `to` attribute is ignored: a `<repeatForSequence>` with `extend` shows the same content as the component it extends.",
-            "Children written inside a `<repeatForSequence>` with `extend` are ignored: it shows the same content as the component it extends.",
-            "The `for` attribute is ignored: a `<repeat>` with `extend` shows the same content as the component it extends.",
-            "Children written inside a `<repeat>` with `extend` are ignored: it shows the same content as the component it extends.",
-            "The `numToSelect` attribute is ignored: a `<select>` with `extend` shows the same content as the component it extends.",
+        expect(diagnosticsByType.warnings).eqls([]);
+        expect(diagnosticsByType.errors.map((error) => error.message)).eqls([
+            "A `<sequence>` makes its content from `to`. An `extend` shows the same content as `$s`, so it can't change `to`. To show the content of `$s` again, remove `to`. To make a new `<sequence>` with a different `to`, use `copy`.",
+            "A `<sequence>` makes its content from `step`. An `extend` shows the same content as `$s`, so it can't change `step`. To show the content of `$s` again, remove `step`. To make a new `<sequence>` with a different `step`, use `copy`.",
+            "A `<repeatForSequence>` makes its content from `to`. An `extend` shows the same content as `$r`, so it can't change `to`. To show the content of `$r` again, remove `to`. To make a new `<repeatForSequence>` with a different `to`, use `copy`.",
+            "Children written inside an `extend` of a `<repeatForSequence>` would be a new template, but an extend shows the same content as `$r`. To repeat a different template, use `copy`.",
+            "A `<repeat>` makes its content from `for`. An `extend` shows the same content as `$r2`, so it can't change `for`. To show the content of `$r2` again, remove `for`. To make a new `<repeat>` with a different `for`, use `copy`.",
+            "Children written inside an `extend` of a `<repeat>` would be a new template, but an extend shows the same content as `$r2`. To repeat a different template, use `copy`.",
+            "A `<select>` makes its content from `numToSelect`. An `extend` shows the same content as `$sel`, so it can't change `numToSelect`. To show the content of `$sel` again, remove `numToSelect`. To make a new `<select>` with a different `numToSelect`, use `copy`.",
         ]);
-        expect(diagnosticsByType.warnings.map((warning) => warning.code)).eqls([
-            "doenet-w0168",
-            "doenet-w0168",
-            "doenet-w0168",
-            "doenet-w0169",
-            "doenet-w0168",
-            "doenet-w0169",
-            "doenet-w0168",
+        expect(diagnosticsByType.errors.map((error) => error.code)).eqls([
+            "doenet-e0056",
+            "doenet-e0056",
+            "doenet-e0056",
+            "doenet-e0057",
+            "doenet-e0056",
+            "doenet-e0057",
+            "doenet-e0056",
         ]);
         // Each points at the extend it is about.
         expect(
-            diagnosticsByType.warnings.map(
-                (warning) => warning.position?.start.line,
-            ),
+            diagnosticsByType.errors.map((error) => error.position?.start.line),
         ).eqls([3, 3, 5, 5, 7, 7, 9]);
     });
 
-    it("an extend keeps its source's type when another is written on it", async () => {
-        // `type` picks the class a list's values are made for, so it is
-        // left off the extend, which shows its source's values.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
+    it("an extend cannot be given a type other than its source's", async () => {
+        // `type` picks the class a list's values are made for, so it decides
+        // what the sequence makes.
+        const { core } = await createTestCore({
             doenetML: `
 <sequence name="s" from="1" to="3"/>
 <p name="p1"><sequence extend="$s" type="letters"/></p>
@@ -1207,23 +1240,11 @@ describe("Warning Tests @group4", async () => {
             `,
         });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const texts: string[] = [];
-        for (const name of ["p1", "p2"]) {
-            texts.push(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .text,
-            );
-        }
-        expect(texts).eqls(["1, 2, 3", "a, b, c"]);
-
         const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(
-            diagnosticsByType.warnings.map((warning) => warning.message),
-        ).eqls([
-            "The `type` attribute is ignored: a `<sequence>` with `extend` shows the same content as the component it extends.",
-            "The `type` attribute is ignored: a `<sequence>` with `extend` shows the same content as the component it extends.",
+        expect(diagnosticsByType.warnings.length).eq(0);
+        expect(diagnosticsByType.errors.map((error) => error.message)).eqls([
+            "A `<sequence>` makes its content from `type`. An `extend` shows the same content as `$s`, so it can't change `type`. To show the content of `$s` again, remove `type`. To make a new `<sequence>` with a different `type`, use `copy`.",
+            "A `<sequence>` makes its content from `type`. An `extend` shows the same content as `$t`, so it can't change `type`. To show the content of `$t` again, remove `type`. To make a new `<sequence>` with a different `type`, use `copy`.",
         ]);
     });
 
@@ -1293,9 +1314,10 @@ describe("Warning Tests @group4", async () => {
         expect(diagnosticsByType.warnings.length).eq(0);
     });
 
-    it("warns about a module parameter named as a number-display attribute on an extend", async () => {
+    it("a module parameter named as a number-display attribute on an extend is an error", async () => {
         // A `<module>` does not declare `displayDigits`, so here it is a
-        // parameter of the module, which its extend ignores as any other.
+        // parameter of the module, which its extend cannot change, as any
+        // other.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <module name="m"><moduleAttributes><text name="displayDigits">hi</text></moduleAttributes><text>$displayDigits</text></module>
@@ -1312,25 +1334,22 @@ describe("Warning Tests @group4", async () => {
                     .text,
             );
         }
-        expect(texts).eqls(["hi", "bye"]);
+        expect(texts).eqls(["", "bye"]);
 
         const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(
-            diagnosticsByType.warnings.map((warning) => warning.message),
-        ).eqls([
-            "The `displayDigits` attribute is ignored: a `<module>` with `extend` shows the same content as the component it extends.",
+        expect(diagnosticsByType.warnings.length).eq(0);
+        expect(diagnosticsByType.errors.map((error) => error.message)).eqls([
+            "A `<module>` makes its content from its attributes. An `extend` shows the same content as `$m`, so it can't change `displayDigits`. To make the module with a different `displayDigits`, use `copy`.",
         ]);
         expect(
-            diagnosticsByType.warnings.map(
-                (warning) => warning.position?.start.line,
-            ),
+            diagnosticsByType.errors.map((error) => error.position?.start.line),
         ).eqls([3]);
     });
 
-    it("warns about only the attributes an author wrote on an extend of a module", async () => {
-        // A `<module>` accepts any attribute, so it is handed the `_copy`'s
-        // own (`createComponentIdx`, `copyInChildren`, …) too.
+    it("reports only the attributes an author wrote on an extend of a module", async () => {
+        // A `<module>` accepts any attribute, but is not handed the `_copy`'s
+        // own (`createComponentIdx`, `copyInChildren`, …), so only `a` is
+        // reported.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <module name="m"><moduleAttributes><text name="a">hi</text></moduleAttributes><text>$a</text></module>
@@ -1348,23 +1367,19 @@ describe("Warning Tests @group4", async () => {
                     .text,
             );
         }
-        expect(texts).eqls(["hi", "hi", "bye"]);
+        expect(texts).eqls(["hi", "", "bye"]);
 
         const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(
-            diagnosticsByType.warnings.map((warning) => warning.message),
-        ).eqls([
-            "The `a` attribute is ignored: a `<module>` with `extend` shows the same content as the component it extends.",
+        expect(diagnosticsByType.warnings.length).eq(0);
+        expect(diagnosticsByType.errors.map((error) => error.message)).eqls([
+            "A `<module>` makes its content from its attributes. An `extend` shows the same content as `$m`, so it can't change `a`. To make the module with a different `a`, use `copy`.",
         ]);
         expect(
-            diagnosticsByType.warnings.map(
-                (warning) => warning.position?.start.line,
-            ),
+            diagnosticsByType.errors.map((error) => error.position?.start.line),
         ).eqls([4]);
     });
 
-    it("warns once about an extend's ignored attribute, wherever it is and however it updates", async () => {
+    it("reports an extend's error once, wherever it is and however its source updates", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <mathInput name="n" prefill="3" />
@@ -1372,6 +1387,7 @@ describe("Warning Tests @group4", async () => {
 <sequence name="e" extend="$s" />
 <p name="p1"><sequence extend="$e" to="5" /></p>
 <repeatForSequence from="1" to="2" name="outer"><p><sequence extend="$s" to="6" /></p></repeatForSequence>
+<p name="p2">$e</p>
             `,
         });
 
@@ -1383,14 +1399,28 @@ describe("Warning Tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("p1")].stateValues
                     .text,
+            ).eq("");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
             ).eq(text);
 
             const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.warnings.length).eq(0);
             expect(
-                diagnosticsByType.warnings.map((warning) => warning.message),
+                diagnosticsByType.errors.map((error) => [
+                    error.message,
+                    error.position?.start.line,
+                ]),
             ).eqls([
-                "The `to` attribute is ignored: a `<sequence>` with `extend` shows the same content as the component it extends.",
-                "The `to` attribute is ignored: a `<sequence>` with `extend` shows the same content as the component it extends.",
+                [
+                    "A `<sequence>` makes its content from `to`. An `extend` shows the same content as `$e`, so it can't change `to`. To show the content of `$e` again, remove `to`. To make a new `<sequence>` with a different `to`, use `copy`.",
+                    5,
+                ],
+                [
+                    "A `<sequence>` makes its content from `to`. An `extend` shows the same content as `$s`, so it can't change `to`. To show the content of `$s` again, remove `to`. To make a new `<sequence>` with a different `to`, use `copy`.",
+                    6,
+                ],
             ]);
         }
 
@@ -1420,5 +1450,35 @@ describe("Warning Tests @group4", async () => {
                     info.message.includes("must be a number"),
             ),
         ).eq(true);
+    });
+
+    it("warns when a repeat's valueName and indexName are the same (#2175)", async () => {
+        const { core } = await createTestCore({
+            doenetML: `
+<p name="p1"><repeatForSequence from="5" to="7" valueName="i" indexName="i">
+  <number>$i</number>
+</repeatForSequence></p>
+<p name="p2"><repeat for="a b" valueName="v" indexName="v">
+  <text>$v</text>
+</repeat></p>
+<conditionalContent condition="false">
+  <repeatForSequence length="2" valueName="j" indexName="j"><number>$j</number></repeatForSequence>
+</conditionalContent>
+<repeat for="1 2" valueName="v" indexName="k"><number>$v</number></repeat>
+<repeat for="1 2" valueName="v"><number>$v</number></repeat>
+<repeatForSequence length="2" valueName="Q" indexName="q"><number>$q</number></repeatForSequence>
+            `,
+        });
+        const { warnings } = getDiagnosticsByType(core);
+        const sameName = warnings.filter((w) => w.code === "doenet-w0189");
+        expect(sameName.map((w) => w.args)).eqls([
+            { componentType: "repeatForSequence", name: "i" },
+            { componentType: "repeat", name: "v" },
+            { componentType: "repeatForSequence", name: "j" },
+        ]);
+        expect(sameName[0].message).eq(
+            "`valueName` and `indexName` of `<repeatForSequence>` are both `i`. Give them different names.",
+        );
+        expect(sameName.map((w) => w.position?.start.line)).eqls([2, 5, 9]);
     });
 });

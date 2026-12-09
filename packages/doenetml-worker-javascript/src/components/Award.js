@@ -11,6 +11,8 @@ import {
     returnCreditAttributeAndStateVariableDefinition,
     returnSimplifyExpandOnCompareWarning,
 } from "../utils/answer";
+import { answerContentType } from "../utils/answerContentType";
+import { hasCommaOutsideBrackets } from "../utils/dast/listsInMathAtLoad";
 
 export default class Award extends BaseComponent {
     static componentType = "award";
@@ -19,6 +21,11 @@ export default class Award extends BaseComponent {
         summary: "Specifies conditions for awarding credit in an answer",
     };
     static rendererType = undefined;
+
+    // Only an `<answer>` reads it: placed where it is taken only as any component
+    // (`<section>`), it does nothing, and is an invalid child there
+    // (`doenet-w0107`, `placedWhereNoParentUsesIt` in `ChildMatcher.ts`).
+    static usedOnlyWhereListed = true;
 
     static includeBlankStringChildren = true;
     static removeBlankStringChildrenPostSugar = true;
@@ -200,6 +207,37 @@ export default class Award extends BaseComponent {
                 "References to components whose values should be treated as responses for this award.",
         };
 
+        // Set by the `<answer>` sugar, not by authors, on an `<award copy>`
+        // in an answer with no response, so that the references its copied
+        // children hold are potential responses, as those of the award
+        // written out are (ANS-2, CPY-1, `Answer.js`).
+        attributes._referencesArePotentialResponses = {
+            createPrimitiveOfType: "boolean",
+            excludeFromSchema: true,
+        };
+
+        // Set by `answerTypesAtLoad.ts`, not by authors: the type of the
+        // `<answer>` this award belongs to, for an award that is not a child
+        // of the answer as written (one held by a composite in the answer, or
+        // an `<award copy>`), so that its plain text is read as the answer's
+        // type, as that of an award written in the answer is (ANS-4, D55;
+        // #1874, #2657 item 5). The answer's sugar also sets it on the awards
+        // of an `<answer copy>`, written or made, whose own attributes may
+        // not carry the type (#2657 item 9).
+        attributes._answerType = {
+            createPrimitiveOfType: "string",
+            excludeFromSchema: true,
+        };
+
+        // Set by `answerTypesAtLoad.ts`, not by authors, as `_answerType`
+        // is: the `<answer>` this award belongs to compares a list of maths
+        // (D81 item 4, Doenet/DoenetML#2710), so plain text with a comma
+        // outside brackets is a `<mathList>`.
+        attributes._listAnswer = {
+            createPrimitiveOfType: "boolean",
+            excludeFromSchema: true,
+        };
+
         attributes.splitSymbols = {
             createComponentOfType: "boolean",
             createStateVariable: "splitSymbols",
@@ -224,6 +262,13 @@ export default class Award extends BaseComponent {
     }
 
     static preprocessSerializedChildren({ serializedChildren, attributes }) {
+        retypeCopiedContent(
+            serializedChildren,
+            attributes._answerType?.primitive?.value,
+        );
+        if (attributes._referencesArePotentialResponses?.primitive?.value) {
+            addPotentialResponsesToReferences(serializedChildren);
+        }
         if (attributes.referencesAreResponses?.type === "references") {
             const references = attributes.referencesAreResponses.references
                 .filter((child) => child.componentType === "_copy")
@@ -247,6 +292,7 @@ export default class Award extends BaseComponent {
         let wrapWithComponentTypeIfNeeded = function ({
             matchedChildren,
             parentAttributes,
+            componentAttributes,
             componentInfoObjects,
             nComponents,
             stateIdInfo,
@@ -286,32 +332,33 @@ export default class Award extends BaseComponent {
             for (let child of matchedChildren) {
                 if (typeof child !== "object") {
                     continue;
-                } else if (
-                    componentIsSpecifiedType(child, "math") ||
-                    componentIsSpecifiedType(child, "number") ||
-                    componentIsSpecifiedType(child, "mathList") ||
-                    componentIsSpecifiedType(child, "numberList")
-                ) {
+                }
+                const contentType = answerContentType((tag) =>
+                    componentIsSpecifiedType(child, tag),
+                );
+                if (contentType === "math") {
                     foundMath = true;
-                } else if (
-                    componentIsSpecifiedType(child, "text") ||
-                    componentIsSpecifiedType(child, "textList")
-                ) {
+                } else if (contentType === "text") {
                     foundText = true;
-                } else if (
-                    componentIsSpecifiedType(child, "boolean") ||
-                    componentIsSpecifiedType(child, "booleanList")
-                ) {
+                } else if (contentType !== undefined) {
+                    // a boolean, a `<booleanList>` or a `<when>`
                     foundBoolean = true;
                 }
             }
 
+            // The answer's type, decided at load from its input or its
+            // awards' typed content (D55, `answerTypesAtLoad.ts`), so that
+            // plain text in every award is read as one type: written on the
+            // answer, or on an award that isn't its child as written.
             let type;
-            if (parentAttributes.type) {
-                type = parentAttributes.type.value;
+            const answerType =
+                componentAttributes._answerType ?? parentAttributes.type;
+            if (answerType) {
+                type = answerType.value;
                 if (!["math", "text", "boolean"].includes(type)) {
-                    // Note: no need to send warning here, as answer sends a warning
-                    // (and is the location of the type attribute)
+                    // Note: no need to send warning here: a `type` that names
+                    // no type is reported at load, at the answer's `type`
+                    // attribute (`doenet-w0078`, `answerTypesAtLoad.ts`)
                     type = "math";
                 }
             } else {
@@ -327,6 +374,21 @@ export default class Award extends BaseComponent {
                 } else {
                     type = "math";
                 }
+            }
+
+            // In an answer that compares a list of maths, content with a
+            // comma outside brackets (`<award>2, -5</award>`) is a list of
+            // maths, one entry between each comma (D81 items 2 and 4), not
+            // a math holding a list.
+            const listAnswer = (
+                componentAttributes._listAnswer ?? parentAttributes._listAnswer
+            )?.value;
+            if (
+                type === "math" &&
+                listAnswer &&
+                hasCommaOutsideBrackets(matchedChildren)
+            ) {
+                type = "mathList";
             }
 
             return {
@@ -500,6 +562,10 @@ export default class Award extends BaseComponent {
                     childGroups: ["whens"],
                     variableNames: ["fractionSatisfied"],
                 },
+                nothingEntered: {
+                    dependencyType: "parentStateVariable",
+                    variableName: "nothingEntered",
+                },
                 answerInput: {
                     dependencyType: "parentStateVariable",
                     variableName: "inputChildWithValues",
@@ -622,6 +688,22 @@ export default class Award extends BaseComponent {
                     0,
                     Math.min(1, fractionSatisfiedIfSubmit),
                 );
+
+                // An answer with nothing entered (every response wholly blank,
+                // `Answer.nothingEntered`) earns no credit unless blanks are
+                // matched (D88 item 2). Otherwise an award credits exactly
+                // when its condition is true, the value it shows anywhere
+                // else: `<when>$mi != 1</when>` doesn't credit an empty `mi`,
+                // but credits `x + ＿`, or an empty `mi` beside a filled
+                // input. An award of no credit still triggers, so its
+                // feedback shows (`<when>isblank($mi)</when>`).
+                if (
+                    dependencyValues.nothingEntered &&
+                    dependencyValues.credit > 0 &&
+                    !dependencyValues.matchBlanks
+                ) {
+                    fractionSatisfiedIfSubmit = 0;
+                }
 
                 // `credit` is already clamped to [0, 1].
                 const creditAchievedIfSubmit =
@@ -981,7 +1063,41 @@ function evaluateLogicDirectlyFromChildren({ dependencyValues, usedDefault }) {
     });
 }
 
+/**
+ * An `<award copy>` holds its source's content as the source's sugar read it:
+ * plain text wrapped in the type of the source's answer, or a math outside
+ * one. A copy in an answer of another type reads that plain text as its own
+ * answer's type instead, as the award written out there would (CPY-1, ANS-4;
+ * #2657 item 5). Only a wrapper the sugar made is changed, never a tag the
+ * author wrote (which `doenet-w0205` reports).
+ */
+function retypeCopiedContent(serializedChildren, answerType) {
+    if (!["math", "text", "boolean"].includes(answerType)) {
+        return;
+    }
+    const nonBlank = serializedChildren.filter(
+        (child) => typeof child !== "string" || child.trim() !== "",
+    );
+    const wrapper = nonBlank[0];
+    if (
+        nonBlank.length === 1 &&
+        typeof wrapper === "object" &&
+        wrapper.doenetAttributes?.createdFromSugar &&
+        ["math", "text", "boolean"].includes(wrapper.componentType) &&
+        wrapper.componentType !== answerType
+    ) {
+        wrapper.componentType = answerType;
+    }
+}
+
 function addResponsesToDescendantsWithReference(components, reference) {
+    if (reference.nodeIdx < 0) {
+        // A reference that names nothing gets the placeholder resolution every
+        // unresolvable reference shares. It is a blank, which equals nothing,
+        // so it marks no reference as a response, not even another one that
+        // names nothing (VAL-5, D37; #1853).
+        return;
+    }
     for (let component of components) {
         if (component.type === "serialized") {
             if (component.extending) {
@@ -997,10 +1113,27 @@ function addResponsesToDescendantsWithReference(components, reference) {
                     if (!component.attributes) {
                         component.attributes = {};
                     }
-                    let foundIsResponse = Object.keys(component.attributes)
-                        .map((x) => x.toLowerCase())
-                        .includes("isresponse");
-                    if (!foundIsResponse) {
+                    let foundIsResponse = Object.hasOwn(
+                        component.attributes,
+                        "isResponse",
+                    );
+                    if (
+                        !foundIsResponse &&
+                        component.componentType === "_ref"
+                    ) {
+                        // A value reference resolves no attributes: it reads
+                        // its mark as a primitive (`ValueRef.js`). The
+                        // document makes one with the mark already
+                        // (`utils/dast/valueReferences.ts`), so this one is in
+                        // an award made by `copy`, or inside an extend of
+                        // what holds it, copied from the source award's
+                        // reference.
+                        component.attributes.isResponse = {
+                            type: "primitive",
+                            name: "isResponse",
+                            primitive: { type: "boolean", value: true },
+                        };
+                    } else if (!foundIsResponse) {
                         // Make it an unresolved attribute
                         // as the composite don't have the attribute isResponse
                         // but pass it on to their replacements
@@ -1019,6 +1152,40 @@ function addResponsesToDescendantsWithReference(components, reference) {
                     reference,
                 );
             }
+        }
+    }
+}
+
+/**
+ * Mark each reference among `components` that is not inside another reference
+ * a potential response (`isPotentialResponse`), as the `<answer>` sugar marks
+ * those of an award written out in an answer with no response
+ * (`addPotentialResponsesToReferenceDescendants` in `Answer.js`). Here they
+ * are those of an `<award copy>`, made from its source's.
+ */
+function addPotentialResponsesToReferences(components) {
+    for (const component of components) {
+        if (typeof component !== "object" || component === null) {
+            continue;
+        }
+        if (component.componentType === "_ref") {
+            // A value reference resolves no attributes: it reads its mark as
+            // a primitive (`ValueRef.js`).
+            component.attributes ??= {};
+            component.attributes.isPotentialResponse = {
+                type: "primitive",
+                name: "isPotentialResponse",
+                primitive: { type: "boolean", value: true },
+            };
+        } else if (component.componentType === "_copy") {
+            component.attributes ??= {};
+            component.attributes.isPotentialResponse = {
+                type: "unresolved",
+                name: "isPotentialResponse",
+                children: ["true"],
+            };
+        } else if (component.children) {
+            addPotentialResponsesToReferences(component.children);
         }
     }
 }

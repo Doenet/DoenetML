@@ -664,8 +664,11 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(num2);
     });
 
-    it("select doesn't change dynamically", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
+    it("numToSelect and the range from an input are an error at load", async () => {
+        // What a selection chooses from can't come from an input
+        // (D39, SEL-1): an error at load in every variant, and the choice
+        // chooses nothing.
+        const { core } = await createTestCore({
             doenetML: `
     <mathInput prefill="5" name="numToSelect"/>
     <mathInput prefill="3" name="maxNum"/>
@@ -680,74 +683,8 @@ describe("SelectFromSequence tag tests @group4", async () => {
     </p>
     `,
         });
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let sample1replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample1"),
-        );
-        let sample2replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample2"),
-        );
-        expect(sample1replacements.length).eq(5);
-        expect(sample2replacements.length).eq(2);
-        let sample1numbers = sample1replacements.map(
-            (x) => x.stateValues.value,
-        );
-        let sample2numbers = sample2replacements.map(
-            (x) => x.stateValues.value,
-        );
-
-        for (let num of sample1numbers) {
-            expect([1, 2, 3].includes(num)).eq(true);
-        }
-        for (let num of sample2numbers) {
-            expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(num)).eq(true);
-        }
-
-        // Nothing changes when change mathInputs
-        await updateMathInputValue({
-            latex: "7",
-            componentIdx: await resolvePathToNodeIdx("numToSelect"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "11",
-            componentIdx: await resolvePathToNodeIdx("maxNum"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "16",
-            componentIdx: await resolvePathToNodeIdx("numToSelect2"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "18",
-            componentIdx: await resolvePathToNodeIdx("maxNum2"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        sample1replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample1"),
-        );
-        sample2replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample2"),
-        );
-
-        expect(sample1replacements.map((x) => x.stateValues.value)).eqls(
-            sample1numbers,
-        );
-        expect(sample2replacements.map((x) => x.stateValues.value)).eqls(
-            sample2numbers,
-        );
+        const errors = getDiagnosticsByType(core).errors;
+        expect(errors.map((e) => e.code)).eqls(Array(2).fill("doenet-e0070"));
     });
 
     it("select doesn't resample in dynamic repeat", async () => {
@@ -1073,13 +1010,15 @@ describe("SelectFromSequence tag tests @group4", async () => {
     });
 
     it("select multiple numbers with excludeCombinations, handles round-off error", async () => {
-        // Third number selected will be 0.1*3, which isn't exactly 0.3 due to round off error.
-        // Even so, excluding 0.3 works successfully.
+        // The count, (0.3 - 0.1) / 0.1 + 1, is 2.9999999999999996, which is 3
+        // within floating point, so the third number is `to`, 0.3, not
+        // 0.1 + 0.1*2, 0.30000000000000004, which is past it. Excluding 0.3
+        // works.
         const doenetML = `<selectFromSequence from="0.1" to="0.3" step="0.1" numToSelect="2" excludeCombinations="(0.1 0.3) (0.2 0.3) (0.3 0.1)" name="s"/>`;
         const valid_combinations = [
             [0.1, 0.2],
             [0.2, 0.1],
-            [0.1 * 3, 0.2],
+            [0.3, 0.2],
         ];
         const componentName = "s";
 
@@ -1308,9 +1247,8 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(secondNumbers).eqls(originalNumbers);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the selectFromSequence is hidden
+    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // #246), so the second paragraph shows what the first does.
     it("selectFromSequence hides dynamically", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -1352,7 +1290,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
 
         await updateBooleanInputValue({
             boolean: true,
@@ -1371,7 +1309,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(`, ${d}`);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`, ${d}`);
 
         await updateBooleanInputValue({
             boolean: false,
@@ -1390,7 +1328,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
     });
 
     it("selectFromSequence defaults to fixed", async () => {
@@ -1408,9 +1346,9 @@ describe("SelectFromSequence tag tests @group4", async () => {
       <selectFromSequence name="c" fixed="$f2" type="letters" from="a" to="e"/>
     </p>
     <p>
-      <text extend="$a[1]" name="a2" />
-      <text extend="$b[1]" name="b2" />
-      <text extend="$c[1]" name="c2" />
+      <text extend="$a" name="a2" />
+      <text extend="$b" name="b2" />
+      <text extend="$c" name="c2" />
     </p>
     <p>
       <textInput name="a3">$a</textInput>
@@ -1421,16 +1359,6 @@ describe("SelectFromSequence tag tests @group4", async () => {
       <textInput name="a4">$a2</textInput>
       <textInput name="b4">$b2</textInput>
       <textInput name="c4">$c2</textInput>
-    </p>
-    <p>
-      <boolean extend="$a.fixed" name="af" />
-      <boolean extend="$b.fixed" name="bf" />
-      <boolean extend="$c.fixed" name="cf" />
-    </p>
-    <p>
-      <boolean extend="$a2.fixed" name="a2f" />
-      <boolean extend="$b2.fixed" name="b2f" />
-      <boolean extend="$c2.fixed" name="c2f" />
     </p>
     `,
         });
@@ -1474,23 +1402,49 @@ describe("SelectFromSequence tag tests @group4", async () => {
             stateVariables[await resolvePathToNodeIdx("c2")].stateValues.value,
         ).eq(c);
 
+        // The selected value is fixed unless `fixed` says otherwise. `$a[1]` of a
+        // one-value selectFromSequence names nothing and `$a.fixed` is the
+        // selectFromSequence's own (D72), so the test reads the value's `fixed`.
+        // A `<text extend="$a"/>` made from it, the form left for the value,
+        // takes that `fixed` (D7), as the entry `$a[1]` was.
         expect(
-            stateVariables[await resolvePathToNodeIdx("af")].stateValues.value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "a[1]",
+                )
+            ).stateValues.fixed,
         ).eq(true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("bf")].stateValues.value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "b[1]",
+                )
+            ).stateValues.fixed,
         ).eq(false);
         expect(
-            stateVariables[await resolvePathToNodeIdx("cf")].stateValues.value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "c[1]",
+                )
+            ).stateValues.fixed,
         ).eq(true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("a2f")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.fixed,
         ).eq(true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("b2f")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.fixed,
         ).eq(false);
         expect(
-            stateVariables[await resolvePathToNodeIdx("c2f")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.fixed,
         ).eq(true);
 
         await updateTextInputValue({
@@ -1620,22 +1574,43 @@ describe("SelectFromSequence tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
 
         expect(
-            stateVariables[await resolvePathToNodeIdx("af")].stateValues.value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "a[1]",
+                )
+            ).stateValues.fixed,
         ).eq(true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("bf")].stateValues.value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "b[1]",
+                )
+            ).stateValues.fixed,
         ).eq(true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("cf")].stateValues.value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "c[1]",
+                )
+            ).stateValues.fixed,
         ).eq(false);
         expect(
-            stateVariables[await resolvePathToNodeIdx("a2f")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.fixed,
         ).eq(true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("b2f")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.fixed,
         ).eq(true);
         expect(
-            stateVariables[await resolvePathToNodeIdx("c2f")].stateValues.value,
+            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.fixed,
         ).eq(false);
 
         await updateTextInputValue({
@@ -1858,11 +1833,11 @@ describe("SelectFromSequence tag tests @group4", async () => {
         nums4.length = 5;
         nums5.length = 5;
 
-        nums1.fill("", n1);
-        nums2.fill("", n2);
-        nums3.fill("", n3);
-        nums4.fill("", n4);
-        nums5.fill("", n5);
+        nums1.fill("＿", n1);
+        nums2.fill("＿", n2);
+        nums3.fill("＿", n3);
+        nums4.fill("＿", n4);
+        nums5.fill("＿", n5);
 
         let l = ["a", "b", "c", "d", "e"];
 
@@ -2564,25 +2539,68 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(secondNumbers).eqls(originalNumbers);
     });
 
-    // Doenet/DoenetML#1665: an attribute that refers back to the selection
-    // cannot be evaluated until the selection is made, which in turn needs the
-    // attribute. Both cases exhausted the worker's heap before the fix; the
-    // document now fails the way any circular reference fails one. The wider
-    // family of self-referential attributes is in
-    // `src/test/diagnostics/circularReferences.test.ts`.
-    it("self-referential exclude is reported as circular", async () => {
-        await expect(
-            createTestCore({
-                doenetML: `<selectFromSequence name="a" from="1" to="10" numToSelect="2" exclude="2$a[1]"/>`,
-            }),
-        ).rejects.toThrow("Circular dependency involving these components");
+    it("a count within floating point of a whole number is that number", async () => {
+        // `(1000.3 - 1000) / 0.1 + 1` is 3.99999999999954 in floating point:
+        // 4 values, also when `from` and `to` read another selection
+        for (const doenetML of [
+            `<selectFromSequence name="s" from="1000" to="1000.3" step="0.1" numToSelect="4"/>`,
+            `<selectFromSequence name="t" from="1000" to="1001"/><selectFromSequence name="s" from="$t" to="$t+0.3" step="0.1" numToSelect="4"/>`,
+        ]) {
+            for (const requestedVariantIndex of [1, 2]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex,
+                });
+                const { errors, infos } = getDiagnosticsByType(core);
+                expect(errors, doenetML).eqls([]);
+                expect(
+                    infos.map((i) => i.code),
+                    doenetML,
+                ).not.toContain("doenet-e0036");
+                const s = (await core.returnAllStateVariables(false, true))[
+                    await resolvePathToNodeIdx("s")
+                ].stateValues;
+                expect(s.length).eq(4);
+                expect(s.selectedValues).toHaveLength(4);
+            }
+        }
+        // a count that isn't near a whole number is rounded down
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<selectFromSequence name="s" from="1" to="1.25" step="0.1"/>`,
+        });
+        expect(
+            (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("s")
+            ].stateValues.length,
+        ).eq(3);
     });
 
-    it("self-referential sequence bound is reported as circular", async () => {
-        await expect(
-            createTestCore({
-                doenetML: `<selectFromSequence name="a" from="1" to="$a[1]" numToSelect="2"/>`,
-            }),
-        ).rejects.toThrow("Circular dependency involving these components");
-    });
+    // Doenet/DoenetML#1665: an attribute that refers back to the selection
+    // cannot be evaluated until the selection is made, which in turn needs the
+    // attribute. Both cases exhausted the worker's heap before the fix, and
+    // then stopped the document; the reference is now an error, decided when
+    // the document loads (#2473). The wider family of self-referential
+    // attributes is in `src/test/diagnostics/circularReferences.test.ts`.
+    for (const [description, doenetML, columns] of [
+        [
+            "self-referential exclude",
+            `<selectFromSequence name="a" from="1" to="10" numToSelect="2" exclude="2$a[1]"/>`,
+            "73-78",
+        ],
+        [
+            "self-referential sequence bound",
+            `<selectFromSequence name="a" from="1" to="$a[1]" numToSelect="2"/>`,
+            "43-48",
+        ],
+    ]) {
+        it(`${description} is reported as circular`, async () => {
+            const { core } = await createTestCore({ doenetML });
+            expect(
+                getDiagnosticsByType(core).errors.map(
+                    (e) =>
+                        `${e.code} ${e.position?.start.column}-${e.position?.end.column}`,
+                ),
+            ).eqls([`doenet-e0005 ${columns}`]);
+        });
+    }
 });

@@ -1,4 +1,5 @@
 import me from "math-expressions";
+import { convertValueToMathExpression } from "@doenet/utils";
 
 export function returnAnchorAttributes() {
     return {
@@ -103,6 +104,9 @@ export function returnAnchorStateVariableDefinition() {
             public: true,
             forRenderer: true,
             hasEssential: true,
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             isLocation: true,
             groupName: "positioning",
             shadowingInstructions: {
@@ -246,4 +250,21 @@ export async function moveGraphicalObjectWithAnchorAction({
             },
         });
     }
+}
+
+/**
+ * Whether every coordinate of `points` (arrays of numbers, or a number for
+ * a point of one dimension, as a 1D vector's ends) is finite. A
+ * move of a whole object (a line, segment, polygon, polyline, ray,
+ * rectangle, vector or circle) whose points aren't all numbers is refused,
+ * and the object snaps back (INT-1): a point it holds fixed that isn't
+ * numerical (`(x, 0)`, a blank) leaves no relative position for the others
+ * to keep (INT-4), which would otherwise be moved to `NaN`.
+ */
+export function allFinite(points) {
+    return points.every((point) =>
+        Array.isArray(point)
+            ? point.every(Number.isFinite)
+            : Number.isFinite(point),
+    );
 }

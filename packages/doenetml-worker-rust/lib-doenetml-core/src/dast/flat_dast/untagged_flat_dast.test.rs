@@ -300,12 +300,12 @@ fn flattens_attributes_in_source_order() {
 
 #[test]
 fn flattens_attributes_in_the_same_order_every_time() {
-    // `DastElement::attributes` is a `HashMap`, whose iteration order Rust
-    // randomizes per process -- so this is the shape of test that catches the
-    // defect. A single build proves nothing: before the fix, ten builds of this
-    // document gave five different orders, and saved reader state keyed on the
-    // resulting indices restored a dragged point with its coordinates swapped
-    // about a third of the time (Doenet/DoenetML#1944).
+    // `DastElement::attributes` is a `HashMap`, and std gives every new map a
+    // different iteration order, even within one process -- so repeating the
+    // build is what catches the defect. A single build proves nothing: before
+    // the fix, ten builds of this document gave five different orders, and
+    // saved reader state keyed on the resulting indices could restore a
+    // dragged point with its coordinates swapped (Doenet/DoenetML#1944).
     let source = r#"<point x="0" y="1" name="P" />"#;
     let first = flattened_attribute_names(source);
 

@@ -22,6 +22,8 @@ export default class Slider extends BaseComponent {
         });
     }
     static componentType = "slider";
+    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    static isValue = true;
     static renderChildren = true;
 
     static componentDocs = {
@@ -109,7 +111,12 @@ export default class Slider extends BaseComponent {
             public: true,
             forRenderer: true,
         };
+        // `from`, `to` and `step` give the values of a slider of numbers; one
+        // of texts takes its values from its children, so written with
+        // `type="text"` they do nothing, and are warned of at load
+        // (`doenet-w0217`, D76).
         attributes.from = {
+            appliesOnlyWhen: { attribute: "type", values: ["number"] },
             description: "Minimum value of the slider's range.",
             createComponentOfType: "number",
             createStateVariable: "from",
@@ -119,6 +126,7 @@ export default class Slider extends BaseComponent {
             highlighted: true,
         };
         attributes.to = {
+            appliesOnlyWhen: { attribute: "type", values: ["number"] },
             description: "Maximum value of the slider's range.",
             createComponentOfType: "number",
             createStateVariable: "to",
@@ -128,6 +136,7 @@ export default class Slider extends BaseComponent {
             highlighted: true,
         };
         attributes.step = {
+            appliesOnlyWhen: { attribute: "type", values: ["number"] },
             description: "Increment between successive slider positions.",
             createComponentOfType: "number",
             createStateVariable: "step",
@@ -183,12 +192,14 @@ export default class Slider extends BaseComponent {
         );
 
         stateVariableDefinitions.items = {
-            description: "The values the slider can take.",
+            description:
+                "The values the slider can take, as a list, when given by its children. Empty for a slider given by `from`, `to` and `step`.",
             forRenderer: true,
             public: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // a list of the slider's type, decided by its written `type`
+            // when the document loads (TYPE-1, #2545,
+            // `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {},
             // isArray: true,
             // entryPrefixes: ["item"],
             // entireArrayAtOnce: true,
@@ -246,10 +257,7 @@ export default class Slider extends BaseComponent {
                     }); //sort in number order
                 }
 
-                return {
-                    setValue: { items },
-                    setCreateComponentOfType: { items: dependencyValues.type },
-                };
+                return { setValue: { items } };
             },
         };
 
@@ -558,16 +566,13 @@ export default class Slider extends BaseComponent {
             description: "The current value of the slider.",
             forRenderer: true,
             public: true,
+            // of the slider's `type`, decided when the document loads
+            // (`propertyTypesAtLoad.ts`)
             shadowingInstructions: {
-                hasVariableComponentType: true,
                 addAttributeComponentsShadowingStateVariables:
                     returnNumberDisplayAttributeComponentShadowing(),
             },
             returnDependencies: () => ({
-                type: {
-                    dependencyType: "stateVariable",
-                    variableName: "type",
-                },
                 items: {
                     dependencyType: "stateVariable",
                     variableName: "items",
@@ -596,10 +601,7 @@ export default class Slider extends BaseComponent {
                         dependencyValues.step * dependencyValues.index;
                 }
 
-                return {
-                    setValue: { value },
-                    setCreateComponentOfType: { value: dependencyValues.type },
-                };
+                return { setValue: { value } };
             },
             inverseDefinition: invertSliderValue,
         };
@@ -690,26 +692,6 @@ export default class Slider extends BaseComponent {
                 return { setValue: { markers }, sendDiagnostics: diagnostics };
             },
         };
-
-        // stateVariableDefinitions.disabled = {
-        //   forRenderer: true,
-        //   returnDependencies: () => ({
-        //     // collaborateGroups: {
-        //     //   dependencyType: "stateVariable",
-        //     //   variableName: "collaborateGroups"
-        //     // },
-        //     // collaboration: {
-        //     //   dependencyType: "flag",
-        //     //   flagName: "collaboration"
-        //     // }
-        //   }),
-        //   definition: ({ dependencyValues }) => ({
-        //     setValue: {
-        //       // disabled: !dependencyValues.collaborateGroups.matchGroup(dependencyValues.collaboration)
-        //       disabled: false
-        //     }
-        //   })
-        // }
 
         return stateVariableDefinitions;
     }

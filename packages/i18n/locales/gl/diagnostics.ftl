@@ -44,13 +44,9 @@ line-equation-invalid-format = Formato non válido para a ecuación da liña nas
 
 ray-overprescribed-through = A semirrecta está determinada por through, endpoint e direction.  Ignórase o through especificado.
 
-ray-dimension-mismatch = Discrepancia de numDimensions na semirrecta.
-
 ## `<vector>`
 
 vector-overprescribed-head = O vector está determinado por head, tail e displacement.  Ignórase o head especificado.
-
-vector-dimension-mismatch = Discrepancia de numDimensions no vector.
 
 ## Attracting and constraining
 

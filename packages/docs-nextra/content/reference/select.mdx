@@ -33,7 +33,8 @@ variants instead of relying on random selection.
 ```
 
 The default selection type is `math`. If options are simple math expressions these can be 
-placed in a space-selected list between the opening and closing `<select>{:dn}` tags.
+written as a [list](../concepts/essentialConcepts#lists) between the opening and closing `<select>{:dn}` tags,
+separated by commas (`x + 1, y`) or by spaces (`x y z`).
 
 Select a new page variant from the pulldown menu at the top of the 
 editor to see different variants of the document.
@@ -89,13 +90,8 @@ editor to see different variants of the document.
 
 <p>The selected array = $groupSelect</p>
 <p>The second selected number: 
-  <c>groupSelect[2][2]</c> = $groupSelect[2][2]</p>
-<p>Another way to reference this: 
-  <c>groupSelect[2].num</c> = $groupSelect[2].num</p><hr/>
-
+  <c>groupSelect[2].num</c> = $groupSelect[2].num</p>
 <p>The first selected animal:
-  <c>groupSelect[1][1]</c> = $groupSelect[1][1]</p>
-<p>Another way to reference this:
   <c>groupSelect[1].animal</c> = $groupSelect[1].animal</p>
 ```
 
@@ -103,9 +99,14 @@ editor to see different variants of the document.
 
 Multiple component types can be selected together within a single option, as a group. In order to reference
 a child of an `<option>{:dn}` that has been selected, first use the index of the selection desired (in the
-case of muliple selections), then either (1) the desired child can be referenced by index or (2) the
-desired child can be given a name (make sure to create the same names for that particular child over
-the range of all possible options) and then referenced by name.
+case of multiple selections), then the name of the child. Give that child the same name in every option,
+so that the name refers to it whichever option is selected.
+
+An index selects among the selections, not among the children of an option: `$groupSelect[2][2]` does not
+mean the second child of the second selection. It names nothing, and DoenetML gives a warning that shows the
+name to use instead. (Earlier versions read it as that child.) A selection whose whole content is one
+component stands for it, and passes a further index on to it: with `<option><math>(1,2,3)</math></option>{:dn}`,
+`$s[1][2]` is `2`.
 
 
 Select a new page variant from the pulldown menu at the top of the 
@@ -126,14 +127,14 @@ editor to see different variants of the document.
 </select>
 
 <p>A pair of dice are rolled two times, and the goal is for the sum of the dice to equal 6 at least once. Did you succeed?</p>
-<p>Roll 1: ($roll[1][1], $roll[1][2]) 
+<p>Roll 1: ($roll[1].firstDie, $roll[1].secondDie) 
   <boolean name="b1">
-    $roll[1][1] + $roll[1][2] = 6
+    $roll[1].firstDie + $roll[1].secondDie = 6
   </boolean>
 </p>
-<p>Roll 2: ($roll[2][1], $roll[2][2]) 
+<p>Roll 2: ($roll[2].firstDie, $roll[2].secondDie) 
   <boolean name="b2">
-    $roll[2][1] + $roll[2][2] = 6
+    $roll[2].firstDie + $roll[2].secondDie = 6
   </boolean>
 </p>
 
@@ -144,12 +145,23 @@ editor to see different variants of the document.
 
 
 In this example, two pairs of values are assigned to each `<option>{:dn}` within 
-the `<select>{:dn}` component. In the references shown in this example, the first index
-refers to the selection made from the `<select>{:dn}` component, and the second index
+the `<select>{:dn}` component. In the references shown in this example, the index
+refers to the selection made from the `<select>{:dn}` component, and the name after it
 refers to the child component within the `<option>{:dn}` that was selected.
 
 Select a new page variant from the pulldown menu at the top of the 
 editor to see different variants of the document.
+
+A `<select>{:dn}` that picks several, as this one does, is reached by index:
+`$roll.firstDie`, with no index, names nothing, with a warning suggesting
+`$roll[1].firstDie`. A name or a property after it is the `<select>{:dn}`'s own,
+such as `numItems`. A `<select>{:dn}` that picks one stands for its pick, so a name
+after it, such as `$s.firstDie`, is that pick's, when every `<option>{:dn}`
+declares it with the same type; otherwise it is an error. It is not a
+collection: it has no `numItems`, and an index after it reaches into what its
+pick holds (with a pick holding a point, `$s[1]` is the first coordinate),
+which is an error unless every `<option>{:dn}` holds at most one component, all
+of one type.
 
 
 
@@ -164,7 +176,7 @@ editor to see different variants of the document.
   <number name="a" extend="$s[1]"/>
   <number name="b" extend="$s[2]"/>
 
-<select name="f" numToSelect="2" type="function">
+<select name="f" numToSelect="2">
   <option>
     <function>x^2</function>
   </option>
@@ -273,6 +285,33 @@ Different page variants (which can be accessed from the left-side menu) will hav
 
 
 The `numToSelect` attribute sets how many values are chosen from the options. The default value is `1`. When more than one is selected, the individual selections are accessed by index (for example, `$s[1]`). Without `withReplacement`, each option can be chosen at most once.
+
+`numToSelect`, like every attribute that decides what a random choice chooses
+from, may reference another random choice, such as `numToSelect="$n"` with
+`<selectFromSequence name="n" from="2" to="4"/>{:dn}`, or content that can't
+change, but not an input, a sampler such as
+[`<sampleRandomNumbers>`](sampleRandomNumbers), or anything else a reader can
+change. What a choice chooses from comes from what the author wrote, so such a
+reference is an error when the document loads, in every variant.
+
+The choice must be possible for every value such a reference can take, in
+every variant and every iteration of a repeat. This is checked when the
+document loads, never by trying variants: `numToSelect="$n"` with `n` chosen from 2 to 4 is an error for a `<select>{:dn}` of three options, since `n` can be 4. A reference may be combined
+with numbers and other references by `+`, `-`, `*`, `/`, `min`, `max`, `abs`,
+`floor`, `ceil` and `round`, written in the attribute or in a `<number>{:dn}`,
+`<integer>{:dn}` or `<math>{:dn}` it references. Anything else, such as a
+function evaluated or a property such as `$p.x`, is an error, since the check
+can't tell whether the choice can always be made. `withReplacement` may read another random choice only as one reference alone,
+and a `<number>{:dn}` or `<math>{:dn}` an attribute reads may have no attribute
+that changes its value, such as `valueOnNaN` or `simplify`.
+
+A selection that can't be made as written is always an error, never a selection
+of nothing: so is a `numToSelect` that isn't a number, such as `numToSelect="x"`
+or `numToSelect=""`. A `numToSelect` of `0` asks for nothing, and selects
+nothing with no error. An `<option copy="$g[$k]"/>{:dn}` whose index reads
+another random choice can be a different option in each variant, so beside
+options that name the variants they are for (`selectForVariants`), it is an
+error when the document loads.
 
 Select a new page variant from the pulldown menu at the top of the 
 editor to see different variants of the document.

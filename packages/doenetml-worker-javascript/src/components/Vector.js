@@ -1,4 +1,5 @@
 import GraphicalComponent from "./abstract/GraphicalComponent";
+import { contentNamesNothingDefinition } from "../utils/missing";
 import me from "math-expressions";
 import {
     breakEmbeddedStringByCommas,
@@ -7,7 +8,11 @@ import {
 import {
     roundForDisplay,
     markUnspecifiedComponents,
+    isUnspecifiedComponentValue,
     evaluateToNumber,
+    coordinatesValueOf,
+    editKeepsDimension,
+    numCoordinatesOf,
 } from "../utils/math";
 import {
     convertValueToMathExpression,
@@ -21,13 +26,30 @@ import {
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
+import {
+    contentHoldsMoreThanErrors,
+    contentGivesACoordinate,
+    contentUnusedDiagnostic,
+    nonTupleContentDimensions,
+    unusedContentAttribute,
+    COORDINATE_ATTRIBUTES,
+    contentAttributes,
+    contentDiagnosticsFromValue,
+    isNotCoordinates,
+    copyOfMismatch,
+} from "../utils/coordinateContent";
 import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 import {
     listEntrySourceDependencies,
     listEntrySourceValue,
 } from "../utils/listEntrySource";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Vector extends GraphicalComponent {
     constructor(args) {
@@ -41,6 +63,10 @@ export default class Vector extends GraphicalComponent {
         });
     }
     static componentType = "vector";
+
+    // Missing while what it holds is only references that name nothing, or
+    // a blank entry of a list (`contentNamesNothing`, D40, #2544).
+    static missingWhenContentNamesNothing = true;
     static styleOverrideCategories = ["line"];
 
     static componentDocs = {
@@ -97,6 +123,31 @@ export default class Vector extends GraphicalComponent {
         attributes.displacement = {
             createComponentOfType: "coords",
             description: "The vector's displacement (head minus tail).",
+        };
+        // Set by sugar, not by authors: content that `displacement` or
+        // `xs` overrides entirely, made but not read (D49, D67,
+        // `doenet-w0202`).
+        attributes._unusedContent = {
+            createComponentOfType: "coords",
+            excludeFromSchema: true,
+        };
+        // Set by sugar, not by authors: the attribute the content was put in
+        // (`displacement` or `xs`), so a message names the content as
+        // written (DIAG-3), and whether its number of coordinates is decided
+        // only by its value (`<vector x="3">$ml[$i]</vector>`), so whether
+        // `x`, `y` and `z` override it entirely is decided as it changes
+        // (D49 decision 3, `doenet-w0202`)
+        attributes._contentIn = {
+            createPrimitiveOfType: "string",
+            createStateVariable: "contentIn",
+            defaultValue: null,
+            excludeFromSchema: true,
+        };
+        attributes._contentSizeFromValue = {
+            createPrimitiveOfType: "boolean",
+            createStateVariable: "contentSizeFromValue",
+            defaultValue: false,
+            excludeFromSchema: true,
         };
         attributes.head = {
             createComponentOfType: "point",
@@ -170,6 +221,12 @@ export default class Vector extends GraphicalComponent {
         return attributes;
     }
 
+    // The attributes that give what its content gives, before it (D49,
+    // D67): on a copy, children written replace them with the source's
+    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // written on the copy too.
+    static attributesGivingContent = ["x", "y", "z", "xs", "displacement"];
+
     // Include children that can be added due to sugar
     static additionalSchemaChildren = ["number", "math", "string"];
 
@@ -181,22 +238,33 @@ export default class Vector extends GraphicalComponent {
             componentInfoObjects,
             nComponents,
             stateIdInfo,
+            writtenAttributeNames = [],
         }) {
             let componentIsSpecifiedType =
                 componentInfoObjects.componentIsSpecifiedType;
 
-            // Find potential component children, i.e., consecutive children that aren't constraints or labels
-            // Note: including constraints here in case we add constraints later to vectors
+            // The displacement takes `x`/`y`/`z` first, then
+            // `displacement` or a written `xs`, then the content, coordinate
+            // by coordinate, as a point's coordinates do (D49, D67). A
+            // written `displacement` or `xs` gives the vector's whole value,
+            // so the content is unused, with a warning, whatever form it
+            // takes, as is content that `x`, `y` and `z` override entirely.
+            const wholeValueAttribute = ["displacement", "xs"].find((name) =>
+                writtenAttributeNames.includes(name),
+            );
+            const coordinatesWritten = COORDINATE_ATTRIBUTES.map((name) =>
+                writtenAttributeNames.includes(name),
+            );
+            const diagnostics = [];
+
+            // Find potential component children, i.e., consecutive children that aren't labels
 
             let componentChildren = [],
                 nonComponentChildrenBegin = [],
                 nonComponentChildrenEnd = [];
 
             for (let child of matchedChildren) {
-                if (
-                    componentIsSpecifiedType(child, "constraints") ||
-                    componentIsSpecifiedType(child, "label")
-                ) {
+                if (componentIsSpecifiedType(child, "label")) {
                     if (componentChildren.length > 0) {
                         nonComponentChildrenEnd.push(child);
                     } else {
@@ -213,6 +281,18 @@ export default class Vector extends GraphicalComponent {
                 return { success: false };
             }
 
+            if (
+                wholeValueAttribute &&
+                contentHoldsMoreThanErrors(componentChildren)
+            ) {
+                diagnostics.push(
+                    contentUnusedDiagnostic({
+                        componentType: "vector",
+                        reason: wholeValueAttribute,
+                    }),
+                );
+            }
+
             if (componentChildren.length === 1) {
                 let child = componentChildren[0];
 
@@ -221,9 +301,32 @@ export default class Vector extends GraphicalComponent {
                     componentIsSpecifiedType(child, "vector")
                 ) {
                     // if have an isolated point or vector, don't use sugar
-                    // and that child will picked up by the point or vector child group
-                    return { success: false };
+                    // and that child will picked up by the point or vector
+                    // child group, which `displacement` and `xs` override
+                    // (`sourceOfDisplacement`)
+                    return { success: false, diagnostics };
                 }
+            }
+
+            if (wholeValueAttribute) {
+                // the content is made, so its references report what they
+                // do, but isn't read. (Tuple content would otherwise be
+                // written into `xs` over the author's.)
+                const result = unusedContentAttribute({
+                    children: componentChildren,
+                    nComponents,
+                    stateIdInfo,
+                });
+                return {
+                    success: true,
+                    newAttributes: { _unusedContent: result.attribute },
+                    newChildren: [
+                        ...nonComponentChildrenBegin,
+                        ...nonComponentChildrenEnd,
+                    ],
+                    nComponents: result.nComponents,
+                    diagnostics,
+                };
             }
 
             let nCompChildren = componentChildren.length;
@@ -255,6 +358,21 @@ export default class Vector extends GraphicalComponent {
                 });
 
                 if (breakResult.success) {
+                    if (
+                        !contentGivesACoordinate(
+                            coordinatesWritten,
+                            breakResult.pieces.length,
+                        )
+                    ) {
+                        // `<vector x="3" y="4">(5,6)</vector>`
+                        diagnostics.push(
+                            contentUnusedDiagnostic({
+                                componentType: "vector",
+                                reason: "coordinates",
+                                written: coordinatesWritten,
+                            }),
+                        );
+                    }
                     // wrap maths around each piece, wrap whole thing in mathList
                     // and use for xs attribute
                     const newAttributes = {
@@ -277,15 +395,27 @@ export default class Vector extends GraphicalComponent {
                                         : undefined,
                                     children: x,
                                     attributes: {},
-                                    doenetAttributes: {},
+                                    // its content is written between the
+                                    // brackets and commas
+                                    // (`listIsWrittenInBrackets`)
+                                    doenetAttributes: {
+                                        writtenInBrackets: true,
+                                    },
                                     state: {},
                                 })),
                                 skipSugar: true,
                                 state: {},
                                 attributes: {},
-                                doenetAttributes: {},
+                                // a list of coordinates (`coordinateChildren`
+                                // in `AuthoredValueList`)
+                                doenetAttributes: { coordinateChildren: true },
                             },
                         },
+                        ...contentAttributes({
+                            attributeName: "xs",
+                            contentDimensions: breakResult.pieces.length,
+                            coordinatesWritten,
+                        }),
                     };
                     return {
                         success: true,
@@ -295,11 +425,27 @@ export default class Vector extends GraphicalComponent {
                             ...nonComponentChildrenEnd,
                         ],
                         nComponents,
+                        diagnostics,
                     };
                 }
             }
 
             // if didn't succeed in breaking it into xs, then use the component children as a displacement
+            const contentDimensions =
+                nonTupleContentDimensions(componentChildren);
+            if (
+                contentDimensions !== undefined &&
+                !contentGivesACoordinate(coordinatesWritten, contentDimensions)
+            ) {
+                // `<vector x="3">5</vector>`
+                diagnostics.push(
+                    contentUnusedDiagnostic({
+                        componentType: "vector",
+                        reason: "coordinates",
+                        written: coordinatesWritten,
+                    }),
+                );
+            }
             return {
                 success: true,
                 newAttributes: {
@@ -319,14 +465,25 @@ export default class Vector extends GraphicalComponent {
                             doenetAttributes: {},
                         },
                     },
+                    ...contentAttributes({
+                        attributeName: "displacement",
+                        contentDimensions,
+                        coordinatesWritten,
+                    }),
                 },
                 newChildren: [
                     ...nonComponentChildrenBegin,
                     ...nonComponentChildrenEnd,
                 ],
                 nComponents,
+                diagnostics,
             };
         };
+
+        // the children but a label and a constraint are the math of the
+        // coordinates, which a `copy` given children reads (`Copy.js`,
+        // `isNotTakenByCopy`)
+        breakIntoXsOrCoords.wrapsContentAs = "math";
 
         sugarInstructions.push({
             replacementFunction: breakIntoXsOrCoords,
@@ -352,6 +509,88 @@ export default class Vector extends GraphicalComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // Whether it holds only references that name nothing, as its
+        // children or its `displacement` (`center="$nothing"`), which makes a shape
+        // it gives a point to missing (`BaseComponent.missingWhenPointsMissing`,
+        // D40), and makes the vector itself missing
+        // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
+        // where it gives a coordinate `x`, `y` and `z` don't, as for a point
+        // (D49, D67).
+        stateVariableDefinitions.contentNamesNothing =
+            contentNamesNothingDefinition("displacement", {
+                coordinateAttributes: COORDINATE_ATTRIBUTES,
+                listAttributes: ["xs"],
+            });
+
+        // Whether a `head` or `tail` it uses is missing (#2596 item 3):
+        // `<vector tail="$pl[$i]" head="(5,5)"/>` past the end of `pl`. A
+        // `head` overridden by a `tail` and a displacement (`doenet-w0007`)
+        // isn't used. It reads the points' own missingness, which reads
+        // only what they hold, never what their references read, so a
+        // vector whose `head` is a property of another (`head="$(v1.tail)"`)
+        // makes no cycle.
+        stateVariableDefinitions.endpointMissing = {
+            returnDependencies: () => ({
+                basedOnHead: {
+                    dependencyType: "stateVariable",
+                    variableName: "basedOnHead",
+                },
+                basedOnTail: {
+                    dependencyType: "stateVariable",
+                    variableName: "basedOnTail",
+                },
+                headAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "head",
+                    variableNames: ["valueMissing"],
+                    variablesOptional: true,
+                },
+                tailAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "tail",
+                    variableNames: ["valueMissing"],
+                    variablesOptional: true,
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        endpointMissing:
+                            (dependencyValues.basedOnHead &&
+                                Boolean(
+                                    dependencyValues.headAttr?.stateValues
+                                        .valueMissing,
+                                )) ||
+                            (dependencyValues.basedOnTail &&
+                                Boolean(
+                                    dependencyValues.tailAttr?.stateValues
+                                        .valueMissing,
+                                )),
+                    },
+                };
+            },
+        };
+        // So it is missing while one is (`valueMissing`, from
+        // `BaseComponent.missingWhenContentNamesNothing`).
+        const valueMissingDefinition = stateVariableDefinitions.valueMissing;
+        stateVariableDefinitions.valueMissing = {
+            ...valueMissingDefinition,
+            returnDependencies: (args) => ({
+                ...valueMissingDefinition.returnDependencies(args),
+                endpointMissing: {
+                    dependencyType: "stateVariable",
+                    variableName: "endpointMissing",
+                },
+            }),
+            definition(args) {
+                const result = valueMissingDefinition.definition(args);
+                if (args.dependencyValues.endpointMissing) {
+                    result.setValue.valueMissing = true;
+                }
+                return result;
+            },
+        };
 
         Object.assign(
             stateVariableDefinitions,
@@ -518,15 +757,30 @@ export default class Vector extends GraphicalComponent {
                     displacementShadow: true,
                 },
             }),
-            inverseDefinition: function ({ desiredStateVariableValues }) {
+            inverseDefinition: async function ({
+                desiredStateVariableValues,
+                stateValues,
+            }) {
+                // a value held, not shadowed, keeps its dimension (INT-1,
+                // D85 item 6)
+                const current = await stateValues.displacementShadow;
+                const desired = coordinatesValueOf(
+                    convertValueToMathExpression(
+                        desiredStateVariableValues.displacementShadow,
+                    ),
+                );
+                if (
+                    current !== null &&
+                    numCoordinatesOf(current) !== numCoordinatesOf(desired)
+                ) {
+                    return { success: false };
+                }
                 return {
                     success: true,
                     instructions: [
                         {
                             setEssentialValue: "displacementShadow",
-                            value: convertValueToMathExpression(
-                                desiredStateVariableValues.displacementShadow,
-                            ),
+                            value: desired,
                         },
                     ],
                 };
@@ -619,13 +873,19 @@ export default class Vector extends GraphicalComponent {
                 },
             }),
             definition({ dependencyValues }) {
+                // A written `displacement` or `xs` comes before the
+                // content, as a point's `coords` and `xs` do (D49, D67): the
+                // content is unused then, with a warning at load (the
+                // sugar's `doenet-w0202`). `x`, `y` and `z` come before any
+                // of them, coordinate by coordinate (`displacement`); they
+                // are the source only when there is no other.
                 let sourceOfDisplacement = null;
-                if (dependencyValues.pointOrVectorChild.length > 0) {
-                    sourceOfDisplacement = "pointOrVectorChild";
-                } else if (dependencyValues.displacementAttr !== null) {
+                if (dependencyValues.displacementAttr !== null) {
                     sourceOfDisplacement = "displacementAttr";
                 } else if (dependencyValues.xsAttr !== null) {
                     sourceOfDisplacement = "xsAttr";
+                } else if (dependencyValues.pointOrVectorChild.length > 0) {
+                    sourceOfDisplacement = "pointOrVectorChild";
                 } else if (
                     dependencyValues.xAttr !== null ||
                     dependencyValues.yAttr !== null ||
@@ -815,6 +1075,40 @@ export default class Vector extends GraphicalComponent {
                         attributeName: "xs",
                         variableNames: ["numComponents"],
                     },
+                    // what the content gives is judged as its value is (D49
+                    // decision 3, `contentDiagnosticsFromValue`): an info
+                    // when it can change, a warning when the DoenetML
+                    // decides it (DIAG-2)
+                    contentSizeFromValue: {
+                        dependencyType: "stateVariable",
+                        variableName: "contentSizeFromValue",
+                    },
+                    contentNamesNothing: {
+                        dependencyType: "stateVariable",
+                        variableName: "contentNamesNothing",
+                    },
+                    decidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["displacement"],
+                    },
+                    // a copy, linked or not (`copy="$v"`), shows its
+                    // source's content, which the source reports
+                    shadowSource: {
+                        dependencyType: "shadowSource",
+                    },
+                    unlinkedCopySource: {
+                        dependencyType: "unlinkedCopySource",
+                    },
+                    // an entry written in a list (`<vectorList>`)
+                    entryOfList: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "entryOfList",
+                    },
+                    // an attribute of another component (`<ray endpoint="[3,4]">`)
+                    isAttributeChildFor: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "isAttributeChildFor",
+                    },
                 };
 
                 if (!stateValues.basedOnDisplacement) {
@@ -835,6 +1129,7 @@ export default class Vector extends GraphicalComponent {
             },
             definition: function ({ dependencyValues }) {
                 let numDimDisplacement;
+                let conditionDiagnostics = [];
 
                 if (dependencyValues.basedOnDisplacement) {
                     switch (dependencyValues.sourceOfDisplacement) {
@@ -844,10 +1139,36 @@ export default class Vector extends GraphicalComponent {
                                     .stateValues.numDimensions;
                             break;
                         case "displacementAttr":
-                            let displacementTree1 =
+                            let displacementValue =
                                 dependencyValues.displacementAttr.stateValues.value
                                     .expand()
-                                    .simplify().tree;
+                                    .simplify();
+                            conditionDiagnostics = contentDiagnosticsFromValue({
+                                componentType: "vector",
+                                value: displacementValue,
+                                written: [
+                                    dependencyValues.xAttr !== null,
+                                    dependencyValues.yAttr !== null,
+                                    dependencyValues.zAttr !== null,
+                                ],
+                                sizeFromValue:
+                                    dependencyValues.contentSizeFromValue,
+                                isCopy:
+                                    dependencyValues.shadowSource !== null ||
+                                    dependencyValues.unlinkedCopySource != null,
+                                namesNothing:
+                                    dependencyValues.contentNamesNothing,
+                                entryOfList: Boolean(
+                                    dependencyValues.entryOfList,
+                                ),
+                                attribute:
+                                    dependencyValues.isAttributeChildFor ??
+                                    undefined,
+                                level: levelFromSource(
+                                    dependencyValues.decidedByDoenetML,
+                                ),
+                            });
+                            let displacementTree1 = displacementValue.tree;
                             if (
                                 Array.isArray(displacementTree1) &&
                                 vectorOperators.includes(displacementTree1[0])
@@ -864,13 +1185,11 @@ export default class Vector extends GraphicalComponent {
                                     .numComponents;
                             break;
                         case "componentAttrs":
-                            if (dependencyValues.zAttr !== null) {
-                                numDimDisplacement = 3;
-                            } else if (dependencyValues.yAttr !== null) {
-                                numDimDisplacement = 2;
-                            } else {
-                                numDimDisplacement = 1;
-                            }
+                            // `x`, `y` or `z` alone give at least two
+                            // coordinates, the others 0, as for a point:
+                            // `<vector x="3"/>` is `(3, 0)` (D49, #2778)
+                            numDimDisplacement =
+                                dependencyValues.zAttr !== null ? 3 : 2;
                             break;
                         default:
                             // since based on displacement and no source of displacement
@@ -889,6 +1208,25 @@ export default class Vector extends GraphicalComponent {
                             } else {
                                 numDimDisplacement = 1;
                             }
+                    }
+                    if (
+                        dependencyValues.sourceOfDisplacement !==
+                        "componentAttrs"
+                    ) {
+                        // `x`, `y` and `z` come first, coordinate by
+                        // coordinate (D49, D67), so `z` makes it 3D, and
+                        // `y` 2D, as for a point
+                        if (dependencyValues.zAttr !== null) {
+                            numDimDisplacement = Math.max(
+                                numDimDisplacement,
+                                3,
+                            );
+                        } else if (dependencyValues.yAttr !== null) {
+                            numDimDisplacement = Math.max(
+                                numDimDisplacement,
+                                2,
+                            );
+                        }
                     }
                 } else {
                     if (dependencyValues.basedOnHead) {
@@ -915,6 +1253,7 @@ export default class Vector extends GraphicalComponent {
                 return {
                     setValue: { numDimDisplacement },
                     checkForActualChange: { numDimDisplacement: true },
+                    conditionDiagnostics,
                 };
             },
         };
@@ -1107,6 +1446,35 @@ export default class Vector extends GraphicalComponent {
             },
         };
 
+        // whether `displacement` (or the content, which the sugar puts
+        // there), as written, isn't coordinates (an array, set or interval,
+        // `notCoordinatesKind`), so its coordinate is blank and the vector
+        // reports `doenet-i0053`: no `doenet-w0008` (this vector's) or
+        // `doenet-w0006` (a ray whose `direction` it is) for the count it
+        // gives, one cause giving one diagnostic (DIAG-4, #2778)
+        stateVariableDefinitions.coordsAreNotCoordinates = {
+            returnDependencies: () => ({
+                displacementAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "displacement",
+                    variableNames: ["value"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        coordsAreNotCoordinates:
+                            dependencyValues.displacementAttr !== null &&
+                            isNotCoordinates(
+                                dependencyValues.displacementAttr.stateValues.value
+                                    .expand()
+                                    .simplify(),
+                            ),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.numDimensions = {
             description: "Number of dimensions of the vector.",
             public: true,
@@ -1138,10 +1506,195 @@ export default class Vector extends GraphicalComponent {
                     dependencyType: "stateVariable",
                     variableName: "numDimTail",
                 },
+                // whether the displacement, head and tail are written in the
+                // DoenetML, so dimensions that don't match are a warning, or
+                // come from values that can change, so they are an info
+                // (DIAG-2); a label is none of them
+                decidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: [
+                        "displacement",
+                        "xs",
+                        "x",
+                        "y",
+                        "z",
+                        "head",
+                        "tail",
+                    ],
+                    childGroups: ["pointsAndVectors"],
+                },
+                // a missing vector, made from a head or tail that is
+                // missing, has no dimensions to disagree (#2596): the
+                // point's are those of its blank
+                valueMissing: {
+                    dependencyType: "stateVariable",
+                    variableName: "valueMissing",
+                },
+                // what gives the displacement, as written, which the
+                // message names
+                sourceOfDisplacement: {
+                    dependencyType: "stateVariable",
+                    variableName: "sourceOfDisplacement",
+                },
+                contentIn: {
+                    dependencyType: "stateVariable",
+                    variableName: "contentIn",
+                },
+                xAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "x",
+                },
+                yAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "y",
+                },
+                zAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "z",
+                },
+                // a `head`, `tail` or `displacement` that isn't coordinates
+                // (an array, `[1,2]`) already reports `doenet-i0053`, which
+                // explains the count it gives: one cause, one diagnostic
+                // (DIAG-4, #2778)
+                headAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "head",
+                    variableNames: ["coordsAreNotCoordinates"],
+                },
+                tailAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "tail",
+                    variableNames: ["coordsAreNotCoordinates"],
+                },
+                coordsAreNotCoordinates: {
+                    dependencyType: "stateVariable",
+                    variableName: "coordsAreNotCoordinates",
+                },
+                // a copy, linked or not (`copy="$v"`), of a vector whose
+                // pieces disagree: the source reports it (DIAG-4,
+                // `copyOfMismatch`)
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                    variableNames: ["numDimensions"],
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                    variableNames: ["numDimensions"],
+                },
             }),
             definition: function ({ dependencyValues }) {
                 // console.log(`numDimensions definition`)
                 // console.log(dependencyValues)
+
+                // no `doenet-w0008` when what disagrees is explained by its
+                // own diagnostic, or this vector is a copy of one that
+                // reports it
+                const mismatchReported =
+                    !copyOfMismatch(dependencyValues) &&
+                    !dependencyValues.headAttr?.stateValues
+                        .coordsAreNotCoordinates &&
+                    !dependencyValues.tailAttr?.stateValues
+                        .coordsAreNotCoordinates &&
+                    !(
+                        dependencyValues.sourceOfDisplacement ===
+                            "displacementAttr" &&
+                        dependencyValues.coordsAreNotCoordinates
+                    );
+
+                // `doenet-w0008`: two of what gives the vector its value
+                // have different numbers of coordinates. It names each as
+                // written (DIAG-3), and says what to write: with `x` alone
+                // beside a `head` of two, `y` (#2737)
+                const mismatch = (first, firstCount, second, secondCount) => {
+                    // `x`; `x` and `z`; `x`, `y` and `z`
+                    const listOf = (names) =>
+                        names.length > 1
+                            ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+                            : names.join("");
+                    let firstName = first;
+                    // how many attributes `firstName` names, for the verb
+                    let firstNames = 1;
+                    let add = "none";
+                    // unless `none`, the coordinate attributes to remove:
+                    // they give at least 2 coordinates, so a `head` or
+                    // `tail` of one can't be met by writing another (`x`
+                    // beside a `head` of 1)
+                    let remove = "none";
+                    if (first === "displacement") {
+                        const written = COORDINATE_ATTRIBUTES.filter(
+                            (name) => dependencyValues[`${name}Attr`] !== null,
+                        );
+                        switch (dependencyValues.sourceOfDisplacement) {
+                            case "componentAttrs":
+                                firstName = listOf(
+                                    written.map((name) => `\`${name}\``),
+                                );
+                                firstNames = written.length;
+                                if (
+                                    firstCount < secondCount &&
+                                    secondCount <= 3
+                                ) {
+                                    // the coordinates past those `x`,
+                                    // `y` and `z` give: with `y` alone, `z`
+                                    // (its `x` is already 0)
+                                    add = listOf(
+                                        COORDINATE_ATTRIBUTES.slice(
+                                            firstCount,
+                                            secondCount,
+                                        )
+                                            .filter(
+                                                (name) =>
+                                                    !written.includes(name),
+                                            )
+                                            .map((name) => `\`${name}\``),
+                                    );
+                                } else if (secondCount < 2) {
+                                    remove = firstName;
+                                }
+                                break;
+                            case "displacementAttr":
+                                firstName =
+                                    dependencyValues.contentIn ===
+                                    "displacement"
+                                        ? "content"
+                                        : "`displacement`";
+                                break;
+                            case "xsAttr":
+                                firstName =
+                                    dependencyValues.contentIn === "xs"
+                                        ? "content"
+                                        : "`xs`";
+                                break;
+                            case "pointOrVectorChild":
+                                firstName = "content";
+                                break;
+                        }
+                    } else {
+                        firstName = `\`${first}\``;
+                    }
+                    return codedDiagnostic({
+                        type: levelFromSource(
+                            dependencyValues.decidedByDoenetML,
+                        ),
+                        code: "doenet-w0008",
+                        args: {
+                            first: firstName,
+                            firstNames,
+                            firstCount,
+                            second,
+                            secondCount,
+                            add,
+                            remove,
+                        },
+                    });
+                };
+
+                if (dependencyValues.valueMissing) {
+                    return {
+                        setValue: { numDimensions: NaN },
+                        checkForActualChange: { numDimensions: true },
+                    };
+                }
 
                 let numDimensions;
                 if (dependencyValues.basedOnDisplacement) {
@@ -1151,13 +1704,17 @@ export default class Vector extends GraphicalComponent {
                             dependencyValues.numDimDisplacement !==
                             dependencyValues.numDimTail
                         ) {
-                            let warning = codedDiagnostic({
-                                type: "warning",
-                                code: "doenet-w0008",
-                            });
+                            let warning = mismatch(
+                                "displacement",
+                                dependencyValues.numDimDisplacement,
+                                "tail",
+                                dependencyValues.numDimTail,
+                            );
                             return {
                                 setValue: { numDimensions: NaN },
-                                sendDiagnostics: [warning],
+                                conditionDiagnostics: mismatchReported
+                                    ? [warning]
+                                    : [],
                             };
                         }
                     } else if (dependencyValues.basedOnHead) {
@@ -1165,13 +1722,17 @@ export default class Vector extends GraphicalComponent {
                             dependencyValues.numDimDisplacement !==
                             dependencyValues.numDimHead
                         ) {
-                            let warning = codedDiagnostic({
-                                type: "warning",
-                                code: "doenet-w0008",
-                            });
+                            let warning = mismatch(
+                                "displacement",
+                                dependencyValues.numDimDisplacement,
+                                "head",
+                                dependencyValues.numDimHead,
+                            );
                             return {
                                 setValue: { numDimensions: NaN },
-                                sendDiagnostics: [warning],
+                                conditionDiagnostics: mismatchReported
+                                    ? [warning]
+                                    : [],
                             };
                         }
                     }
@@ -1182,13 +1743,17 @@ export default class Vector extends GraphicalComponent {
                             dependencyValues.numDimTail !==
                             dependencyValues.numDimHead
                         ) {
-                            let warning = codedDiagnostic({
-                                type: "warning",
-                                code: "doenet-w0008",
-                            });
+                            let warning = mismatch(
+                                "tail",
+                                dependencyValues.numDimTail,
+                                "head",
+                                dependencyValues.numDimHead,
+                            );
                             return {
                                 setValue: { numDimensions: NaN },
-                                sendDiagnostics: [warning],
+                                conditionDiagnostics: mismatchReported
+                                    ? [warning]
+                                    : [],
                             };
                         }
                     }
@@ -1400,10 +1965,15 @@ export default class Vector extends GraphicalComponent {
                                 }
                             }
                         }
-                    } else {
-                        if (arrayKeys.includes("0")) {
-                            displacement[0] = prescribedDisplacement;
-                        }
+                    } else if (arrayKeys.includes("0")) {
+                        // an array, set or interval (`[5, 6]`, `{5, 6}`) isn't coordinates: the one it
+                        // gives is blank, with `doenet-i0053` (#2737)
+                        displacement[0] =
+                            globalDependencyValues.sourceOfDisplacement ===
+                                "displacementAttr" &&
+                            isNotCoordinates(prescribedDisplacement)
+                                ? me.fromAst("\uff3f")
+                                : prescribedDisplacement;
                     }
                 } else {
                     for (let arrayKey of arrayKeys) {
@@ -1422,12 +1992,14 @@ export default class Vector extends GraphicalComponent {
                                         ];
                                     break;
                                 case "xsAttr":
+                                    // undefined past its entries, for a
+                                    // coordinate `y` or `z` adds
                                     displacement[arrayKey] =
                                         dependencyValuesByKey[
                                             arrayKey
                                         ].xsAttr.stateValues[
                                             "math" + varEnding
-                                        ].simplify();
+                                        ]?.simplify();
                                     break;
                                 case "componentAttrs":
                                     let componentAttr =
@@ -1447,18 +2019,47 @@ export default class Vector extends GraphicalComponent {
                             }
                         } else if (globalDependencyValues.basedOnHead) {
                             // basedOnDisplacement is false and based on head
-                            // calculate displacement from head and tail
-                            displacement[arrayKey] = dependencyValuesByKey[
-                                arrayKey
-                            ].headX
-                                .subtract(dependencyValuesByKey[arrayKey].tailX)
-                                .simplify();
+                            // calculate displacement from head and tail;
+                            // a blank coordinate of either (`head="[3,4]"`,
+                            // an array, #2778) gives a blank, not `＿ - 0`
+                            const { headX, tailX } =
+                                dependencyValuesByKey[arrayKey];
+                            displacement[arrayKey] =
+                                headX.tree === "\uff3f" ||
+                                tailX.tree === "\uff3f"
+                                    ? me.fromAst("\uff3f")
+                                    : headX.subtract(tailX).simplify();
                         } else {
                             // not based on displacement or head, use essential value
                             essentialDisplacement[arrayKey] = {
                                 defaultValue: me.fromAst(
                                     arrayKey === "0" ? 1 : 0,
                                 ),
+                            };
+                        }
+                    }
+                }
+
+                if (
+                    globalDependencyValues.basedOnDisplacement &&
+                    globalDependencyValues.sourceOfDisplacement !==
+                        "componentAttrs"
+                ) {
+                    // `x`, `y` and `z` come before `displacement`, `xs` and
+                    // the content, coordinate by coordinate (D49, D67)
+                    for (let arrayKey of arrayKeys) {
+                        let componentAttr =
+                            dependencyValuesByKey[arrayKey].componentAttr;
+                        if (componentAttr) {
+                            displacement[arrayKey] =
+                                componentAttr.stateValues.value.simplify();
+                            delete essentialDisplacement[arrayKey];
+                        } else if (displacement[arrayKey] === undefined) {
+                            // a coordinate `z` or `y` adds past those of the
+                            // source
+                            delete displacement[arrayKey];
+                            essentialDisplacement[arrayKey] = {
+                                defaultValue: me.fromAst(0),
                             };
                         }
                     }
@@ -1491,37 +2092,117 @@ export default class Vector extends GraphicalComponent {
 
                 let instructions = [];
 
+                // A coordinate no instruction set is left as it is: a write
+                // through a copy of this vector of only some coordinates
+                // (`<vector x="3">$v</vector>`, whose `x` takes the first)
+                // marks the others unspecified (`markUnspecifiedComponents`)
+                let desiredGiven = {};
+                for (let arrayKey in desiredStateVariableValues.displacement) {
+                    let desiredValue =
+                        desiredStateVariableValues.displacement[arrayKey];
+                    if (!isUnspecifiedComponentValue(desiredValue)) {
+                        desiredGiven[arrayKey] = desiredValue;
+                    }
+                }
+
+                // `x`, `y` and `z` come first, coordinate by coordinate
+                // (D49, D67), so a coordinate one gives is written to it,
+                // and the others to the source
+                let desiredDisplacement = desiredGiven;
+                if (
+                    globalDependencyValues.basedOnDisplacement &&
+                    globalDependencyValues.sourceOfDisplacement !==
+                        "componentAttrs"
+                ) {
+                    desiredDisplacement = {};
+                    // the first coordinate lands last, and wins when two
+                    // reach one value (D65 decision 2)
+                    for (let arrayKey of arrayKeysInFirstWriteOrder(
+                        desiredGiven,
+                    )) {
+                        let desiredValue = desiredGiven[arrayKey];
+                        if (dependencyValuesByKey[arrayKey]?.componentAttr) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[arrayKey]
+                                        .componentAttr,
+                                desiredValue,
+                                variableIndex: 0,
+                            });
+                        } else {
+                            desiredDisplacement[arrayKey] = desiredValue;
+                        }
+                    }
+                    if (Object.keys(desiredDisplacement).length === 0) {
+                        return { success: true, instructions };
+                    }
+                }
+
                 if (globalDependencyValues.basedOnDisplacement) {
                     if (
                         globalDependencyValues.sourceOfDisplacement ===
                         "displacementAttr"
                     ) {
-                        if (arraySize[0] > 1) {
-                            let desiredDisplacement = ["vector"];
-                            for (let arrayKey in desiredStateVariableValues.displacement) {
-                                desiredDisplacement[Number(arrayKey) + 1] =
-                                    desiredStateVariableValues.displacement[
-                                        arrayKey
-                                    ].tree;
+                        // The source is written only the coordinates it
+                        // gives: those past them, which a written `z` or `y`
+                        // adds (`<vector z="7">$Q</vector>` of a 2D `Q`),
+                        // are the vector's own, as the definition reads
+                        // them, so a drag never asks `Q` for another
+                        // dimension (D85 item 6), as for a point
+                        // (`Point.unconstrainedXs`)
+                        const sourceValue =
+                            globalDependencyValues.displacementAttr.stateValues.value
+                                .expand()
+                                .simplify();
+                        // a source that isn't coordinates (an array,
+                        // `<vector>$arr</vector>` of `[5,6]`) gives a blank
+                        // coordinate, which takes no write (INT-1, #2778)
+                        const numSourceCoords = numCoordinatesOf(sourceValue);
+                        if (isNotCoordinates(sourceValue)) {
+                            for (let arrayKey in desiredDisplacement) {
+                                if (Number(arrayKey) < numSourceCoords) {
+                                    delete desiredDisplacement[arrayKey];
+                                }
                             }
-                            desiredDisplacement.length = arraySize[0] + 1;
+                            if (Object.keys(desiredDisplacement).length === 0) {
+                                return instructions.length > 0
+                                    ? { success: true, instructions }
+                                    : { success: false };
+                            }
+                        }
+                        for (let arrayKey in desiredDisplacement) {
+                            if (Number(arrayKey) >= numSourceCoords) {
+                                instructions.push({
+                                    setEssentialValue: "displacement",
+                                    value: {
+                                        [arrayKey]:
+                                            convertValueToMathExpression(
+                                                desiredDisplacement[arrayKey],
+                                            ),
+                                    },
+                                });
+                            }
+                        }
+                        if (numSourceCoords > 1) {
+                            let desiredVector = ["vector"];
+                            for (let arrayKey in desiredDisplacement) {
+                                if (Number(arrayKey) < numSourceCoords) {
+                                    desiredVector[Number(arrayKey) + 1] =
+                                        desiredDisplacement[arrayKey].tree;
+                                }
+                            }
+                            desiredVector.length = numSourceCoords + 1;
                             instructions.push({
                                 setDependency: "displacementAttr",
                                 desiredValue: me.fromAst(
-                                    markUnspecifiedComponents(
-                                        desiredDisplacement,
-                                    ),
+                                    markUnspecifiedComponents(desiredVector),
                                 ),
                                 variableIndex: 0,
                             });
-                        } else if (
-                            arraySize[0] === 1 &&
-                            "0" in desiredStateVariableValues.displacement
-                        ) {
+                        } else if ("0" in desiredDisplacement) {
                             instructions.push({
                                 setDependency: "displacementAttr",
-                                desiredValue:
-                                    desiredStateVariableValues.displacement[0],
+                                desiredValue: desiredDisplacement[0],
                                 variableIndex: 0,
                             });
                         }
@@ -1532,31 +2213,42 @@ export default class Vector extends GraphicalComponent {
                     } else if (
                         globalDependencyValues.sourceOfDisplacement === null
                     ) {
+                        // a math adapted to this vector that isn't
+                        // coordinates (`$m` of `[3,4]` in a
+                        // `<vectorList>`) is blank in the list, and takes
+                        // no write (INT-1, #2778)
+                        const shadow =
+                            globalDependencyValues.displacementShadow;
+                        if (
+                            shadow &&
+                            isNotCoordinates(
+                                convertValueToMathExpression(shadow)
+                                    .expand()
+                                    .simplify(),
+                            )
+                        ) {
+                            return { success: false };
+                        }
                         if (arraySize[0] > 1) {
-                            let desiredDisplacement = ["vector"];
-                            for (let arrayKey in desiredStateVariableValues.displacement) {
-                                desiredDisplacement[Number(arrayKey) + 1] =
-                                    desiredStateVariableValues.displacement[
-                                        arrayKey
-                                    ].tree;
+                            let desiredVector = ["vector"];
+                            for (let arrayKey in desiredDisplacement) {
+                                desiredVector[Number(arrayKey) + 1] =
+                                    desiredDisplacement[arrayKey].tree;
                             }
-                            desiredDisplacement.length = arraySize[0] + 1;
+                            desiredVector.length = arraySize[0] + 1;
                             instructions.push({
                                 setDependency: "displacementShadow",
                                 desiredValue: me.fromAst(
-                                    markUnspecifiedComponents(
-                                        desiredDisplacement,
-                                    ),
+                                    markUnspecifiedComponents(desiredVector),
                                 ),
                             });
                         } else if (
                             arraySize[0] === 1 &&
-                            "0" in desiredStateVariableValues.displacement
+                            "0" in desiredDisplacement
                         ) {
                             instructions.push({
                                 setDependency: "displacementShadow",
-                                desiredValue:
-                                    desiredStateVariableValues.displacement[0],
+                                desiredValue: desiredDisplacement[0],
                             });
                         }
                         return {
@@ -1566,18 +2258,47 @@ export default class Vector extends GraphicalComponent {
                     }
                 }
 
-                for (let arrayKey in desiredStateVariableValues.displacement) {
-                    if (globalDependencyValues.basedOnDisplacement) {
+                // the first coordinate lands last, and wins when two reach
+                // one value (`<vector>($x, $x+1)</vector>`, D65 decision 2),
+                // as a point's do
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredDisplacement,
+                )) {
+                    let varEnding = Number(arrayKey) + 1;
+                    let pastSource =
+                        (globalDependencyValues.sourceOfDisplacement ===
+                            "xsAttr" &&
+                            dependencyValuesByKey[arrayKey].xsAttr?.stateValues[
+                                "math" + varEnding
+                            ] === undefined) ||
+                        (globalDependencyValues.sourceOfDisplacement ===
+                            "pointOrVectorChild" &&
+                            dependencyValuesByKey[arrayKey]
+                                .pointOrVectorChild[0]?.stateValues[
+                                "x" + varEnding
+                            ] === undefined);
+                    if (
+                        globalDependencyValues.basedOnDisplacement &&
+                        pastSource
+                    ) {
+                        // a coordinate `y` or `z` adds past those of `xs` or
+                        // the child (`<vector z="5" xs="1 2"/>`) holds its own
+                        instructions.push({
+                            setEssentialValue: "displacement",
+                            value: {
+                                [arrayKey]: convertValueToMathExpression(
+                                    desiredDisplacement[arrayKey],
+                                ),
+                            },
+                        });
+                    } else if (globalDependencyValues.basedOnDisplacement) {
                         switch (globalDependencyValues.sourceOfDisplacement) {
                             case "pointOrVectorChild":
                                 instructions.push({
                                     setDependency:
                                         dependencyNamesByKey[arrayKey]
                                             .pointOrVectorChild,
-                                    desiredValue:
-                                        desiredStateVariableValues.displacement[
-                                            arrayKey
-                                        ],
+                                    desiredValue: desiredDisplacement[arrayKey],
                                     childIndex: 0,
                                     variableIndex: 0,
                                 });
@@ -1586,10 +2307,7 @@ export default class Vector extends GraphicalComponent {
                                 instructions.push({
                                     setDependency:
                                         dependencyNamesByKey[arrayKey].xsAttr,
-                                    desiredValue:
-                                        desiredStateVariableValues.displacement[
-                                            arrayKey
-                                        ],
+                                    desiredValue: desiredDisplacement[arrayKey],
                                     variableIndex: 0,
                                 });
                                 break;
@@ -1629,11 +2347,7 @@ export default class Vector extends GraphicalComponent {
                         instructions.push({
                             setDependency: dependencyNamesByKey[arrayKey].headX,
                             desiredValue: dependencyValuesByKey[arrayKey].tailX
-                                .add(
-                                    desiredStateVariableValues.displacement[
-                                        arrayKey
-                                    ],
-                                )
+                                .add(desiredDisplacement[arrayKey])
                                 .simplify(),
                         });
                     } else {
@@ -1644,9 +2358,7 @@ export default class Vector extends GraphicalComponent {
                             setEssentialValue: "displacement",
                             value: {
                                 [arrayKey]: convertValueToMathExpression(
-                                    desiredStateVariableValues.displacement[
-                                        arrayKey
-                                    ],
+                                    desiredDisplacement[arrayKey],
                                 ),
                             },
                         });
@@ -1679,6 +2391,74 @@ export default class Vector extends GraphicalComponent {
             targetVariableName: "x3",
             description:
                 "The third component (z) of the vector's displacement.",
+        };
+
+        // The displacement's entries as a list, as the `xs` attribute gives
+        // them and `$v.x`, `$v.y`, `$v.z` read them one at a time: a public
+        // attribute is read back by a property of the same name (D65 item
+        // 10). Like a point's `xs`, a list of maths, not a vector. Its
+        // entries have an internal prefix (no numbered names for authors:
+        // entries are `$v.xs[1]`), since `x` names the displacement's
+        // (`$v.x1`), and a write goes back to the displacement.
+        stateVariableDefinitions.xs = {
+            public: true,
+            description:
+                "The vector's displacement components as a list, as the `xs` attribute gives them.",
+            isLocation: true,
+            shadowingInstructions: {
+                createComponentOfType: "math",
+                addAttributeComponentsShadowingStateVariables:
+                    returnNumberDisplayAttributeComponentShadowing(),
+            },
+            isArray: true,
+            entryPrefixes: ["__xsEntry"],
+            returnArraySizeDependencies: () => ({
+                numDimDisplacement: {
+                    dependencyType: "stateVariable",
+                    variableName: "numDimDisplacement",
+                },
+            }),
+            returnArraySize({ dependencyValues }) {
+                return [dependencyValues.numDimDisplacement];
+            },
+            returnArrayDependenciesByKey({ arrayKeys }) {
+                const dependenciesByKey = {};
+                for (const arrayKey of arrayKeys) {
+                    dependenciesByKey[arrayKey] = {
+                        displacementEntry: {
+                            dependencyType: "stateVariable",
+                            variableName: "x" + (Number(arrayKey) + 1),
+                        },
+                    };
+                }
+                return { dependenciesByKey };
+            },
+            arrayDefinitionByKey({ dependencyValuesByKey, arrayKeys }) {
+                const xs = {};
+                for (const arrayKey of arrayKeys) {
+                    xs[arrayKey] =
+                        dependencyValuesByKey[arrayKey].displacementEntry;
+                }
+                return { setValue: { xs } };
+            },
+            inverseArrayDefinitionByKey({
+                desiredStateVariableValues,
+                dependencyValuesByKey,
+                dependencyNamesByKey,
+            }) {
+                const instructions = [];
+                for (const arrayKey in desiredStateVariableValues.xs) {
+                    if (!dependencyValuesByKey[arrayKey]) {
+                        continue;
+                    }
+                    instructions.push({
+                        setDependency:
+                            dependencyNamesByKey[arrayKey].displacementEntry,
+                        desiredValue: desiredStateVariableValues.xs[arrayKey],
+                    });
+                }
+                return { success: true, instructions };
+            },
         };
 
         stateVariableDefinitions.head = {
@@ -1826,7 +2606,11 @@ export default class Vector extends GraphicalComponent {
 
                 let updateHeadShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.head) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.head,
+                )) {
                     if (globalDependencyValues.basedOnHead) {
                         if (
                             dependencyValuesByKey[arrayKey].headAttr &&
@@ -2063,7 +2847,11 @@ export default class Vector extends GraphicalComponent {
 
                 let updateTailShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.tail) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (D65 decision 2)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.tail,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].tailAttr &&
                         dependencyValuesByKey[arrayKey].tailAttr !== null
@@ -2322,6 +3110,12 @@ export default class Vector extends GraphicalComponent {
                     dependencyType: "stateVariable",
                     variableName: "displacement",
                 },
+                // written an edit of another dimension, for its source to
+                // judge (below)
+                displacementShadow: {
+                    dependencyType: "stateVariable",
+                    variableName: "displacementShadow",
+                },
                 displayWithAngleBrackets: {
                     dependencyType: "stateVariable",
                     variableName: "displayWithAngleBrackets",
@@ -2351,7 +3145,53 @@ export default class Vector extends GraphicalComponent {
                     setValue: { displacementCoords: me.fromAst(coordsAst) },
                 };
             },
-            inverseDefinition({ desiredStateVariableValues }) {
+            async inverseDefinition({
+                desiredStateVariableValues,
+                stateValues,
+            }) {
+                // Vector arithmetic (`$V+(1,1)`, `2(3,4)`) is written as the
+                // coordinates it evaluates to, as the forward direction
+                // counts them (#2775)
+                desiredStateVariableValues = {
+                    ...desiredStateVariableValues,
+                    displacementCoords: coordinatesValueOf(
+                        desiredStateVariableValues.displacementCoords,
+                    ),
+                };
+                // An edit can't change the vector's dimension (INT-1, D85
+                // item 6): more or fewer coordinates snap back, rather than
+                // keeping the first ones.
+                if (
+                    !editKeepsDimension(
+                        desiredStateVariableValues.displacementCoords,
+                        await stateValues.numDimensions,
+                    )
+                ) {
+                    // A vector whose displacement is a value it shadows (an
+                    // entry of a `<vectorList>`, `$vl[1]`) is written the
+                    // value as given, which the value's source judges: an
+                    // entry of a vector list shows the list's dimension, but
+                    // its source keeps its own (D53 item 1), as a 2D
+                    // `<vector>` beside a 3D one does.
+                    if (
+                        (await stateValues.displacementShadow) !== null &&
+                        (await stateValues.basedOnDisplacement) &&
+                        (await stateValues.sourceOfDisplacement) === null
+                    ) {
+                        return {
+                            success: true,
+                            instructions: [
+                                {
+                                    setDependency: "displacementShadow",
+                                    desiredValue:
+                                        desiredStateVariableValues.displacementCoords,
+                                },
+                            ],
+                        };
+                    }
+                    return { success: false };
+                }
+
                 let coordsAst =
                     desiredStateVariableValues.displacementCoords.tree;
                 let newDisplacement;
@@ -2597,6 +3437,17 @@ export default class Vector extends GraphicalComponent {
         }
     }
 
+    /**
+     * The tail and head as arrays of numbers, which `numericalEndpoints`
+     * gives as single numbers for a vector of one dimension (for the
+     * renderer), so that a drag reads them coordinate by coordinate.
+     */
+    async numericalEndpointsAsArrays() {
+        return (await this.stateValues.numericalEndpoints).map((endpoint) =>
+            Array.isArray(endpoint) ? endpoint : [endpoint],
+        );
+    }
+
     async moveVector({
         tailcoords,
         headcoords,
@@ -2611,6 +3462,21 @@ export default class Vector extends GraphicalComponent {
         if (!transient) {
             skippable = false;
         }
+        // A drag in a graph gives two coordinates. A vector of one dimension
+        // moves along its one axis, so it takes only the first, rather than
+        // reading a second it doesn't have (`NaN`). One of three dimensions
+        // takes the two given, and keeps its third (#2179).
+        const numDimensions = await this.stateValues.numDimensions;
+        const ownCoordinates = (coords) =>
+            Array.isArray(coords) &&
+            Number.isInteger(numDimensions) &&
+            numDimensions > 0 &&
+            coords.length > numDimensions
+                ? coords.slice(0, numDimensions)
+                : coords;
+        tailcoords = ownCoordinates(tailcoords);
+        headcoords = ownCoordinates(headcoords);
+        displacement = ownCoordinates(displacement);
         if (
             displacement !== undefined &&
             tailcoords === undefined &&
@@ -2671,6 +3537,11 @@ export default class Vector extends GraphicalComponent {
                 if (!(await this.stateValues.draggable)) {
                     return;
                 }
+                // one with an end that isn't a number doesn't move
+                // (`allFinite`)
+                if (!allFinite(await this.stateValues.numericalEndpoints)) {
+                    return;
+                }
             } else {
                 // dragged just tail
                 if (!(await this.stateValues.tailDraggable)) {
@@ -2684,7 +3555,9 @@ export default class Vector extends GraphicalComponent {
             }
         }
 
-        let updateInstructions = [];
+        // the tail's writes and the head's, apart
+        const tailInstructions = [];
+        const headInstructions = [];
 
         if (tailcoords !== undefined) {
             // if based on both head and displacement
@@ -2698,7 +3571,7 @@ export default class Vector extends GraphicalComponent {
                     // use current value of head
                     // if head isn't supposed to change
                     let numericalEndpoints =
-                        await this.stateValues.numericalEndpoints;
+                        await this.numericalEndpointsAsArrays();
                     displacement = tailcoords.map(
                         (x, i) => numericalEndpoints[1][i] - x,
                     );
@@ -2706,7 +3579,7 @@ export default class Vector extends GraphicalComponent {
                     displacement = tailcoords.map((x, i) => headcoords[i] - x);
                 }
 
-                updateInstructions.push({
+                tailInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "displacement",
@@ -2715,7 +3588,7 @@ export default class Vector extends GraphicalComponent {
                 });
             } else {
                 // set tail directly
-                updateInstructions.push({
+                tailInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "tail",
@@ -2730,11 +3603,11 @@ export default class Vector extends GraphicalComponent {
                 // so give instructions to change displacement to keep head fixed
                 if (!(await this.stateValues.basedOnHead)) {
                     let numericalEndpoints =
-                        await this.stateValues.numericalEndpoints;
+                        await this.numericalEndpointsAsArrays();
                     let displacement = tailcoords.map(
                         (x, i) => numericalEndpoints[1][i] - x,
                     );
-                    updateInstructions.push({
+                    tailInstructions.push({
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "displacement",
@@ -2748,7 +3621,7 @@ export default class Vector extends GraphicalComponent {
         if (headcoords !== undefined) {
             // for head, we'll set it directly if based on head
             if (await this.stateValues.basedOnHead) {
-                updateInstructions.push({
+                headInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "head",
@@ -2759,11 +3632,14 @@ export default class Vector extends GraphicalComponent {
                 // if not based on head
                 // then update displacement instead of head
 
+                // Only the coordinates the drag gives: a drag in a graph of
+                // a vector in three dimensions gives two, and the rest of
+                // the displacement keeps what it is, symbolic or not (#2179).
                 if (tailcoords == undefined) {
-                    tailcoords = (await this.stateValues.numericalEndpoints)[0];
+                    tailcoords = (await this.numericalEndpointsAsArrays())[0];
                 }
-                let displacement = tailcoords.map((x, i) => headcoords[i] - x);
-                updateInstructions.push({
+                let displacement = headcoords.map((x, i) => x - tailcoords[i]);
+                headInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "displacement",
@@ -2781,11 +3657,11 @@ export default class Vector extends GraphicalComponent {
                     (await this.stateValues.basedOnDisplacement)
                 ) {
                     let numericalEndpoints =
-                        await this.stateValues.numericalEndpoints;
+                        await this.numericalEndpointsAsArrays();
                     let displacement = headcoords.map(
                         (x, i) => x - numericalEndpoints[0][i],
                     );
-                    updateInstructions.push({
+                    headInstructions.push({
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "displacement",
@@ -2795,6 +3671,12 @@ export default class Vector extends GraphicalComponent {
                 }
             }
         }
+
+        // A whole vector dragged writes both ends, by its tail and its head
+        // or its displacement. The tail is its first point, so its writes
+        // go last and win when the two reach one value (D65 decision 2), as
+        // a line segment's first endpoint's do.
+        const updateInstructions = [...headInstructions, ...tailInstructions];
 
         // Note: we set skipRendererUpdate to true
         // so that we can make further adjustments before the renderers are updated
@@ -2841,7 +3723,7 @@ export default class Vector extends GraphicalComponent {
         ) {
             let numericalPoints = [tailcoords, headcoords];
             let resultingNumericalPoints =
-                await this.stateValues.numericalEndpoints;
+                await this.numericalEndpointsAsArrays();
 
             let pointsChanged = [];
             let numPointsChanged = 0;
@@ -2876,18 +3758,19 @@ export default class Vector extends GraphicalComponent {
                     }
                 }
 
+                // the tail's write last, so that it wins
                 let newInstructions = [
-                    {
-                        updateType: "updateValue",
-                        componentIdx: this.componentIdx,
-                        stateVariable: "tail",
-                        value: newNumericalPoints[0].map((x) => me.fromAst(x)),
-                    },
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "head",
                         value: newNumericalPoints[1].map((x) => me.fromAst(x)),
+                    },
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "tail",
+                        value: newNumericalPoints[0].map((x) => me.fromAst(x)),
                     },
                 ];
 
@@ -2898,6 +3781,9 @@ export default class Vector extends GraphicalComponent {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             }
         }
@@ -2913,6 +3799,7 @@ export default class Vector extends GraphicalComponent {
 
     async vectorClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -2922,6 +3809,7 @@ export default class Vector extends GraphicalComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -2930,6 +3818,7 @@ export default class Vector extends GraphicalComponent {
 
     async vectorFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -2939,6 +3828,7 @@ export default class Vector extends GraphicalComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

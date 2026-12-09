@@ -66,7 +66,6 @@ The `<answer>{:dn}` attributes listed above are also accessible as properties.
 <p><c>matchBlanks</c> = $ans.matchBlanks</p>
 <p><c>disableAfterCorrect</c> = $ans.disableAfterCorrect</p>
 <p><c>submitLabel</c> = $ans.submitLabel</p>
-<p><c>submitLabelNoCorrectness</c> = $ans.submitLabelNoCorrectness</p>
 <p><c>selectMultiple</c> = $ans.selectMultiple</p>
 <p><c>shuffleOrder</c> = $ans.shuffleOrder</p>
 <p><c>splitSymbols</c> = $ans.splitSymbols</p>
@@ -160,8 +159,35 @@ point <m>B</m> to the third quadrant.</p>
 
 
 
-`currentResponses` is an array that could contain multiple values.  Individual values 
-can be obtain with square brackets.  For example, the second response can be accessed with `currentResponses[2]`.
+`currentResponses` is a record of the responses: each response is reached by the name of the
+input or component it comes from, written after `currentResponses`. In the first answer,
+`$ans1.currentResponses.input2` is the second number entered. Where two inputs share a name,
+write the path that reaches the one you mean, as a reference would (`$ans.currentResponses.sec1.m`),
+and for an input a `<repeat>{:dn}` makes, which is a response when `<considerAsResponses>{:dn}` names it, the iteration's path (`$ans.currentResponses.r[2].mi`).
+A response without a name can't be reached this way when there are others: give its input a
+name. An index right after the record (`currentResponses[2]`) is an error.
+
+A component with several values, such as a `<choiceInput selectMultiple>{:dn}` or a
+`<mathInput list>{:dn}`, is one response holding a list of them: `$ans.currentResponses.ci` is
+the list, and `$ans.currentResponses.ci[2]` its second item.
+
+`currentResponse` (singular) is the response of an answer that has one response. With several,
+it is an error: write the record and a name instead. When the responses all have one type,
+`<list extend="$ans.currentResponses"/>{:dn}` makes them a list.
+
+Each response has a type: its input's type (a math for a `<mathInput>{:dn}`, a text for a
+`<textInput>{:dn}`, a list of maths for a `<mathInput list>{:dn}`), or the tag of the component it
+is (an empty text for a component with no value, such as a `<line>{:dn}`). The types are decided
+from what is written, before anything is entered. A response that is missing, such as a
+`<choiceInput>{:dn}` with nothing selected, keeps its type: a missing math or text is a blank, a
+number is `NaN`, and a boolean is `false`. A response a `<conditionalContent>{:dn}` holds must have
+the same type in every case.
+
+When responses of different types are in places known only once the page is in use, such
+as beside a list whose length can change, which response has which type isn't decided by
+what is written. Referring to all of them, as `$ans` or `$ans.currentResponses`, is then an
+error. Refer to one response by name, or to the input that gives it (`$mi` for a
+`<mathInput name="mi"/>{:dn}`).
 
 
 
@@ -212,8 +238,19 @@ also counts as a submitted response once the user has clicked the "Check Work" b
 
 
 
-`submittedResponses` is an array that could contain multiple values.  Individual 
-values can be obtain with square brackets.  For example, the second response can be accessed with `submittedResponses[2]`.
+`submittedResponses` is a record of the responses submitted, reached by name as
+`currentResponses` is: `$ans1.submittedResponses.input2` is the second number as it was when
+"Check Work" was last clicked. `submittedResponse` (singular) is the submitted response of an
+answer that has one response.
+
+Before "Check Work" is first clicked, each submitted response is blank (`＿`): `$ans1` and
+`$ans1.submittedResponses.input2` show `＿`, as does `submittedResponse` of an answer with one
+response, while `$ans1.submittedResponses` shows nothing. A blank is not equal to anything, so
+`<boolean>$ans1.submittedResponses.input2 = 2</boolean>{:dn}` is `false` until a response is
+submitted; use [`<isBlank>{:dn}`](isBlank) to ask whether one has been.
+
+Each submitted response has the type of the current response it was submitted from, also
+after the page is reloaded.
 
 
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
 import {
@@ -18,6 +19,9 @@ import {
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
+
+/** A `<collect>` with no `componentType` says it collects nothing. */
+const DIAG1 = { tags: principle("DIAG-1") };
 
 /**
  * Replacement `replacementNum` of the composite `compositeIdx`, or that entry
@@ -60,7 +64,7 @@ describe("Collect tag tests @group4", async () => {
     it("collect points from graphs", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <panel name="panel1">
+    <div name="div1">
     <graph>
       <point name="p1">(-3,1)</point>
       <point name="p2">(-7,5)</point>
@@ -73,15 +77,15 @@ describe("Collect tag tests @group4", async () => {
         ($p2.y, $p2.x)
       </point>
     </graph>
-    </panel>
+    </div>
 
     <graph>
-      <collect componentType="point" name="points" from="$panel1" />
+      <collect componentType="point" name="points" from="$div1" />
     </graph>
 
-    <p>Coordinates of points: <mathList extend="$points.coords" name="coords" /></p>
-    <p><m>x</m>-coordinates of points: <mathList extend="$points.x" name="xs" /></p>
-    <p>Average of <m>y</m>-coordinates of points: <mean name="mean">$points.y</mean></p>
+    <p>Coordinates of points: <mathList name="coords"><repeat for="$points" valueName="cItem">$cItem.coords</repeat></mathList></p>
+    <p><m>x</m>-coordinates of points: <mathList name="xs"><repeat for="$points" valueName="cItem">$cItem.x</repeat></mathList></p>
+    <p>Average of <m>y</m>-coordinates of points: <mean name="mean"><repeat for="$points" valueName="cItem">$cItem.y</repeat></mean></p>
     `,
         });
 
@@ -225,7 +229,7 @@ describe("Collect tag tests @group4", async () => {
             doenetML: `
     <mathInput name="length" prefill="3"/>
     <mathInput name="mult" prefill="2"/>
-    <panel name="panel1">
+    <div name="div1">
     <graph>
       <setup>
         <sequence name="seq" to="$length" />
@@ -245,17 +249,17 @@ describe("Collect tag tests @group4", async () => {
       </repeat>
 
     </graph>
-    </panel>
+    </div>
 
     <graph name="graph3">
-      <collect componentType="point" from="$panel1" name="collect2" />
+      <collect componentType="point" from="$div1" name="collect2" />
     </graph>
 
     <p>y-coordinates of points: <asList>
       <setup>
         <collect componentType="point" from="$graph3" name="collect3" />
       </setup>
-      <mathList extend="$collect3.y" name="ys" />
+      <mathList name="ys"><repeat for="$collect3" valueName="cItem">$cItem.y</repeat></mathList>
     </asList></p>
     `,
         });
@@ -1070,7 +1074,7 @@ describe("Collect tag tests @group4", async () => {
       <setup>
         <collect componentType="point" from="$group3" name="collect3" />
       </setup>
-      <mathList extend="$collect3.y" name="ys" />
+      <mathList name="ys"><repeat for="$collect3" valueName="cItem">$cItem.y</repeat></mathList>
     </asList></p>
     `,
         });
@@ -1855,7 +1859,7 @@ describe("Collect tag tests @group4", async () => {
     <mathInput name="length" prefill="5"/>
     <mathInput name="mult" prefill="2"/>
     <mathInput name="maxnumber" prefill="2"/>
-    <panel name="panel1">
+    <div name="div1">
     <graph>
       <setup>
         <sequence name="seq" to="$length" />
@@ -1875,17 +1879,17 @@ describe("Collect tag tests @group4", async () => {
       </repeat>
 
     </graph>
-    </panel>
+    </div>
 
     <graph name="graph3">
-      <collect componentType="point" from="$panel1" name="collect2" maxNumber="2$maxnumber" />
+      <collect componentType="point" from="$div1" name="collect2" maxNumber="2$maxnumber" />
     </graph>
 
     <p>y-coordinates of points: <asList>
       <setup>
         <collect componentType="point" from="$graph3" name="collect3" maxNumber="$maxnumber" />
       </setup>
-      <mathList extend="$collect3.y" name="ys" />
+      <mathList name="ys"><repeat for="$collect3" valueName="cItem">$cItem.y</repeat></mathList>
     </asList></p>
     `,
         });
@@ -2786,7 +2790,7 @@ describe("Collect tag tests @group4", async () => {
   
   <setup><collect componentType="mathInput" from="$p_original" name="collect1" /></setup>
   <p name="p_1">Inputs collected then, values extracted: 
-  <asList name="al1"><mathList name="values1" extend="$collect1.value" /></asList></p>
+  <asList name="al1"><mathList name="values1"><repeat for="$collect1" valueName="cItem">$cItem.value</repeat></mathList></asList></p>
 
   <p name="p_1a">Copied: <asList name="al1a"><mathList name="values1a" extend="$values1" /></asList></p>
   <p name="p_1b">Copy asList: <asList name="al1b" extend="$al1" /></p>
@@ -3067,7 +3071,7 @@ describe("Collect tag tests @group4", async () => {
         ).eq(true);
     });
 
-    it("collect does not ignore hide", async () => {
+    it("collect does not ignore hide, and its own hide does not reveal what it collects", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1">
@@ -3075,7 +3079,8 @@ describe("Collect tag tests @group4", async () => {
       <text>public</text>
     </p>
     <p name="p2">Hidden by default: <collect componentType="text" from="$p1" /></p>
-    <p name="p3">Force to reveal: <collect componentType="text" from="$p1" hide="false" /></p>
+    <p name="p3">Not revealed: <collect name="c" componentType="text" from="$p1" hide="false" /></p>
+    <p name="p4">Revealed: <repeat for="$c" valueName="t"><text extend="$t" hide="false" /></repeat></p>
 
     `,
         });
@@ -3092,9 +3097,18 @@ describe("Collect tag tests @group4", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
         ).contain("Hidden by default: public");
+        // A collect's `hide` hides the collect; its `hide="false"` does not
+        // show an entry whose source is hidden (D29). A reference that sets
+        // `hide` itself does (D31).
         expect(
             stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).contain("Force to reveal: secret, public");
+        ).contain("Not revealed: public");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
+        ).not.contain("secret");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p4")].stateValues.text,
+        ).contain("Revealed: secret, public");
     });
 
     it("collect keeps hidden children hidden", async () => {
@@ -3411,7 +3425,7 @@ describe("Collect tag tests @group4", async () => {
         ).eq("applebananacherry");
     });
 
-    it("collect warnings", async () => {
+    it("collect warnings", DIAG1, async () => {
         let { core } = await createTestCore({
             doenetML: `
     <graph name="g"><shortDescription>A graph with warnings</shortDescription></graph>
@@ -3422,32 +3436,40 @@ describe("Collect tag tests @group4", async () => {
 
         let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(3);
+        // the first `<collect>` has no `componentType` either: its own
+        // warning, at it (`doenet-w0252`)
+        const noType = diagnosticsByType.warnings.filter(
+            (w) => w.code === "doenet-w0252",
+        );
+        expect(noType.map((w) => w.position?.start.line)).eqls([3]);
+        const warnings = diagnosticsByType.warnings.filter(
+            (w) => w.code !== "doenet-w0252",
+        );
 
-        expect(diagnosticsByType.warnings[0].message).contain(
+        expect(diagnosticsByType.errors.length).eq(0);
+        expect(warnings.length).eq(3);
+
+        expect(warnings[0].message).contain(
             "No referent found for reference: `$nothing`",
         );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(20);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(28);
+        expect(warnings[0].position.start.line).eq(3);
+        expect(warnings[0].position.start.column).eq(20);
+        expect(warnings[0].position.end.line).eq(3);
+        expect(warnings[0].position.end.column).eq(28);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "No source found for collect",
-        );
-        expect(diagnosticsByType.warnings[1].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[1].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(32);
+        expect(warnings[1].message).contain("No source found for collect");
+        expect(warnings[1].position.start.line).eq(3);
+        expect(warnings[1].position.start.column).eq(5);
+        expect(warnings[1].position.end.line).eq(3);
+        expect(warnings[1].position.end.column).eq(32);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
+        expect(warnings[2].message).contain(
             "Cannot collect components of type `<abc>` as it is an invalid component type",
         );
-        expect(diagnosticsByType.warnings[2].position.start.line).eq(4);
-        expect(diagnosticsByType.warnings[2].position.start.column).eq(24);
-        expect(diagnosticsByType.warnings[2].position.end.line).eq(4);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(43);
+        expect(warnings[2].position.start.line).eq(4);
+        expect(warnings[2].position.start.column).eq(24);
+        expect(warnings[2].position.end.line).eq(4);
+        expect(warnings[2].position.end.column).eq(43);
     });
 
     it("allChildrenOrdered consistent with dynamic collect and adapters", async () => {
@@ -3709,9 +3731,10 @@ describe("Collect tag tests @group4", async () => {
     });
     it("gives its replacements ids that a rebuild reproduces", async () => {
         // Saved reader state is keyed by `stateId`, and without one of its own
-        // a `<collect>` replacement falls back to its `componentIdx`, which is
-        // reassigned on every build (Doenet/DoenetML#1944). `draggable`, which
-        // it passes to the copies it makes, keeps it the composite.
+        // a `<collect>` replacement falls back to its `componentIdx`, a
+        // position in the build that moves whenever anything built ahead of
+        // the `<collect>` does (Doenet/DoenetML#1944). `draggable`, which it
+        // passes to the copies it makes, keeps it the composite.
         const doenetML = `
     <graph name="g">
       <point name="A">(1,2)</point>
@@ -3739,7 +3762,8 @@ describe("Collect tag tests @group4", async () => {
         expect(stateIds.length).eq(2);
         for (const stateId of stateIds) {
             // Minted by the composite, off its own document-derived id — not
-            // the component index, which is reassigned on every build.
+            // the component index, a position in the build that moves
+            // whenever anything built ahead of the composite does.
             expect(
                 stateId,
                 `a collect replacement fell back to its component index: ${stateId}`,

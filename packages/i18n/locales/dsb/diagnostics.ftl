@@ -66,13 +66,9 @@ line-equation-invalid-format = Njepłaśiwy format rownanja rownice we wariablom
 
 ray-overprescribed-through = Połrownica jo pśez through, endpoint a direction postajena.  Podate through se ignorěrujo.
 
-ray-dimension-mismatch = numDimensions w połrownicy se njekšywa.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektor jo pśez head, tail a displacement postajeny.  Podate head se ignorěrujo.
-
-vector-dimension-mismatch = numDimensions we wektorje se njekšywa.
 
 ## Attracting and constraining
 

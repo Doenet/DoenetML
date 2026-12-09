@@ -45,15 +45,59 @@ line-equation-invalid-format = Invalid format for equation of line in variables 
 
 ## `<ray>`
 
-ray-overprescribed-through = Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.
+# Overspecified: the attribute named second in the message decides the value
+# the ignored one would have given (DIAG-3: it names the attributes as
+# written). Attribute and tag names stay in English.
+ray-overprescribed-through = The `through` attribute is ignored: a `<ray>` written with `endpoint` and `direction` goes in that direction.
 
-ray-dimension-mismatch = numDimensions mismatch in ray.
+# Two of what gives a `<ray>` its value have different numbers of
+# coordinates, so it has none, as for a `<vector>` (#2778). $first and
+# $second are the attributes, as written (`endpoint`, `through` or
+# `direction`), and $firstCount and $secondCount how many coordinates each
+# has. Attribute and tag names stay in English.
+ray-dimension-mismatch = `{ $first }` gives this `<ray>` { $firstCount ->
+        [one] 1 coordinate
+       *[other] { $firstCount } coordinates
+    }, and its `{ $second }` has { $secondCount }, so the ray has no value. Give them the same number of coordinates.
 
 ## `<vector>`
 
-vector-overprescribed-head = Vector is prescribed by head, tail, and displacement.  Ignoring specified head.
+# Overspecified (DIAG-3: it names the attributes as written). Attribute and
+# tag names stay in English.
+vector-overprescribed-head = The `head` attribute is ignored: a `<vector>` written with `tail` and `displacement` ends where they put it.
 
-vector-dimension-mismatch = numDimensions mismatch in vector.
+# Two of what gives a `<vector>` its value have different numbers of
+# coordinates, so it has none (#2737). $first names the one that gives the
+# displacement, as written: attribute names in backticks (`x` and `y`;
+# `displacement`; `xs`; `tail`), or `content`, for the vector's content.
+# $second is the attribute it disagrees with, `head` or `tail`. $firstCount
+# and $secondCount are how many coordinates each has. $firstNames is how
+# many attributes $first names (2 for `x` and `y`), for the verb. $add,
+# unless `none`, is the coordinate attributes to write beside $first so
+# that it has as many as $second (`y` beside `x`). $remove, unless `none`,
+# is $first again when it is coordinate attributes and $second has one
+# coordinate, which no coordinate attribute written beside them can match
+# (`x` gives 2, with `y` 0): the fix is to give $second $firstCount
+# coordinates or remove them. Tag and attribute names stay in English.
+vector-dimension-mismatch = { $first ->
+        [content] The content of this `<vector>` gives it { $firstCount ->
+            [one] 1 coordinate
+           *[other] { $firstCount } coordinates
+        }
+       *[other] { $first } { $firstNames ->
+            [one] gives
+           *[other] give
+        } this `<vector>` { $firstCount ->
+            [one] 1 coordinate
+           *[other] { $firstCount } coordinates
+        }
+    }, and its `{ $second }` has { $secondCount }, so the vector has no value. { $remove ->
+        [none] { $add ->
+            [none] Give them the same number of coordinates.
+           *[other] Write { $add } too, so that both have { $secondCount }.
+        }
+       *[other] Give its `{ $second }` { $firstCount } coordinates, or remove { $remove }.
+    }
 
 ## Attracting and constraining
 
@@ -63,6 +107,22 @@ attract-to-without-nearest-point = Cannot attract to a `<{ $component }>` as it 
 constrain-to-without-nearest-point = Cannot constrain to a `<{ $component }>` as it doesn't have a nearestPoint state variable.
 
 constrain-to-interior-without-nearest-point = Cannot constrain to interior of a `<{ $component }>` as it doesn't have a nearestPoint state variable.
+
+# Angles of a `<constrainToAngles>` or `<attractToAngles>` ($componentType)
+# with no numerical value, which are dropped. $dropped is an "and" list of
+# them, each in backticks (DoenetML, so in English): as written for $reason
+# `text`, when they are pieces of the text the angles are written as, split
+# by commas, or by spaces when there is no comma (`3 pi / 4` is 3, `pi`,
+# `/` and 4); as their math value for $reason `value`, when they are values,
+# such as a referenced math `t`. `3pi/4`, `45deg` and `pi/4` are DoenetML and
+# stay as they are.
+angle-not-a-number = { $droppedCount ->
+        [one] { $dropped } is not a number, so the `<{ $componentType }>` ignores it.
+       *[other] { $dropped } are not numbers, so the `<{ $componentType }>` ignores them.
+    } { $reason ->
+        [text] Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.
+       *[value] An angle is a number of radians, such as `pi/4`, or an `<angle>`.
+    }
 
 ## `<choiceInput>`
 
@@ -121,6 +181,78 @@ invalid-variable-value = Invalid value of a variable: `{ $value }`
 variant-index-must-be-number = Variant index { $index } must be a number
 
 variant-index-must-be-integer = Variant index { $index } must be an integer
+
+# Translators: `variantsToInclude` and `variantsToExclude` ($attribute) are
+# attribute names and stay in English. $names lists the names written in
+# $attribute that are not variants, each already in backticks; $namesCount is
+# how many there are. $component is the tag whose variants they are
+# (`document`, `problem`, `section`, …). $numVariants is how many variants it
+# has, and $variants lists their names, each already in backticks, shortened
+# with `…` when there are many. $outcome is `allVariants` when
+# `variantsToInclude` names no variant at all, so every variant is included,
+# and `ignored` otherwise.
+variant-name-unknown = `{ $attribute }` names { $names }, which { $namesCount ->
+        [one] is not a variant
+       *[other] are not variants
+    } of this { $component ->
+        [document] document
+       *[other] `<{ $component }>`
+    }. { $numVariants ->
+        [one] Its one variant is named { $variants }.
+       *[other] Its { $numVariants } variants are named { $variants }.
+    } { $outcome ->
+        [allVariants] As `{ $attribute }` names no variant, every variant is included.
+       *[ignored] { $namesCount ->
+            [one] The name is ignored.
+           *[other] The names are ignored.
+        }
+    }
+
+# Translators: $attribute is an attribute of `<variantControl>`
+# (`numVariants`, `variantNames`, `seeds`, …), which stays in English. Each
+# reference (`$n`) written in it is ignored, since a document's variants are
+# decided before anything in it, so before a reference can be read; what is
+# written beside a reference is kept. Reported once for the attribute,
+# however many references it holds.
+variant-control-reference = `{ $attribute }` of `<variantControl>` holds a reference. A document's variants are decided before anything else in it, so references can't be read there and are ignored. Write the value itself.
+
+# Translators: `variantNames` stays in English. $names lists the names
+# written again, each already in backticks, as written the second time;
+# $namesCount is how many there are. Names are compared without case, so
+# `x` and `X` are the same name.
+variant-name-repeated = `variantNames` names { $names } again. Variant names are compared without case, so each must be different. { $namesCount ->
+        [one] The name is kept where it is first written, and the repeat is ignored.
+       *[other] Each name is kept where it is first written, and the repeats are ignored.
+    }
+
+# Translators: `variantsToExclude` and `variantsToInclude` stay in English.
+# $component is the tag whose variants they are (`document`, `problem`, …).
+# $withInclude is `yes` when `variantsToInclude` is written too.
+variants-all-excluded = `variantsToExclude` excludes every variant of this { $component ->
+        [document] document
+       *[other] `<{ $component }>`
+    }{ $withInclude ->
+        [yes] {" "}that `variantsToInclude` names
+       *[no] {""}
+    }, which leaves none. Every variant is included.
+
+# Translators: `<variantControl>`, `extend`, `copy` and `copyWithState` stay
+# in English. A document's variants are decided before anything else in it,
+# so a `<variantControl>` can't be made from another: the author must write
+# its attributes out.
+variant-control-made-from = A `<variantControl>` can't be made with `extend`, `copy` or `copyWithState`. A document's variants are decided before any reference in it can be read. Write the attributes on the `<variantControl>` itself.
+
+# Translators: `<variantControl>` stays in English. A reference to a
+# `<variantControl>` (`$vc`, `$vc.numVariants`) names nothing: it shows
+# nothing, and nothing can be read from it, not even the properties every
+# component has (`hidden`). $reference is the reference as written,
+# with its `$`. When $isAttribute is `true`, $property is the name after it,
+# which is one of the `<variantControl>`'s attributes (`numVariants`); both
+# are DoenetML and stay in English.
+reference-to-variant-control = `{ $reference }` names nothing to show. A `<variantControl>` only sets how the variants of the document or section it is written in are chosen, before anything in it is made, so it shows nothing and nothing can be read from it{ $isAttribute ->
+        [true] : `{ $property }` is one of its attributes, which a reference can't read.
+       *[other] .
+    }
 
 ## `<sideBySide>`
 
@@ -220,6 +352,68 @@ function-domain-insufficient-dimensions =
 
 function-domain-invalid-format = Invalid format for domain for function.
 
+# A warning, or an info when what decides a count can change: the function's
+# inputs or the arguments (DIAG-2; D81 item 5, #2794 item 1). A function
+# given $given arguments takes $count, so its value is a blank. $form is
+# `call` for a function call, quoted whole as $reference (`$$f((2, 3))`), and
+# `tag` for an `<evaluate>`, given its arguments in `input`. $kind is `tuple`
+# when the one argument is a tuple of $count entries, which is one argument
+# (`$$f((2, 3))`, or `$$f($P)` of a point or a vector): $separate is the call
+# with the entries written as separate arguments (`$$f(2, 3)`,
+# `$$f($P.x, $P.y)`), and $list, unless it is `none`, the call with a list of
+# them (`$$f($P.xs)`, `$$f($v.xs)`), which also tells authors whose `$$f($P)`
+# used to spread. Function calls,
+# `input` and `<evaluate>` are DoenetML, which stays in English.
+function-argument-count =
+    { $form ->
+        [call] `{ $reference }` gives the function { $given ->
+            [one] { $given } argument
+           *[other] { $given } arguments
+        }, and it takes { $count }, so it is a blank. { $kind ->
+            [tuple] A tuple is one argument. To give its entries as the arguments, write them separately, as in `{ $separate }`{ $list ->
+                [none] .
+               *[other] , or give a list of them, as in `{ $list }`.
+            }
+           *[other] { $count ->
+                [0] Give it no arguments.
+                [one] Give it { $count } argument.
+               *[other] Give it { $count } arguments, separated by commas, or a list of { $count } items.
+            }
+        }
+       *[tag] This `<evaluate>` gives the function { $given ->
+            [one] { $given } input
+           *[other] { $given } inputs
+        }, and it takes { $count }, so it is a blank. { $kind ->
+            [tuple] A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.
+           *[other] { $count ->
+                [0] Give `input` no values.
+                [one] Give `input` { $count } value.
+               *[other] Give `input` { $count } values, or a list of { $count } items.
+            }
+        }
+    }
+
+# `variables` (or `variable`) on a `<derivative>` of a function sets the
+# derivative's variables, replacing the function's. $attribute is it as
+# written (`variable="a"`), $kept the variables it names and $dropped the
+# function's variables it leaves out, each a list of names. $suggest is
+# `derivVariable`, suggesting `derivVariable="{ $first }"`, $first the first
+# variable written, or `leaveOut`, suggesting leaving out $name, the
+# attribute's name. Attribute names and values are DoenetML, which stays in
+# English.
+derivative-variables-drop-inputs =
+    `{ $attribute }` makes this derivative a function of { $kept } alone, dropping { $dropped }. { $suggest ->
+        [derivVariable] To differentiate with respect to `{ $first }` and keep { $dropped }, write `derivVariable="{ $first }"` instead.
+       *[leaveOut] To keep { $dropped }, leave out `{ $name }`.
+    }
+
+# A `<collect>` with no `componentType` collects nothing. $suggestion is a
+# tag to collect: the one the components it collects from are, when the
+# document says, else an example. `componentType` and the tag are DoenetML,
+# which stays in English.
+collect-component-type-missing =
+    This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="{ $suggestion }"`.
+
 # $type is what was being read off the point. It selects the wording rather
 # than being substituted into it: "maximum", "slope" and the rest are English
 # nouns, and a noun handed over as an argument would never reach a translator.
@@ -286,8 +480,14 @@ select-from-sequence-coprime-with-exclude-combinations = coprime ignored since e
 target-not-found = Invalid target for `<{ $source }>`: cannot find target.
 
 # $property is the state variable that was looked for; $component is the tag it
-# was looked for on.
-target-state-variable-not-found = Invalid target for `<{ $source }>`: cannot find a state variable named "{ $property }" on a `<{ $component }>`.
+# was looked for on. $suggestion (when $hasSuggestion is `true`) is the
+# property in the case the component has it: property names are
+# case-sensitive (D51), so `$n.Value` suggests `value`, and an array entry is
+# suggested by index (`X1` on a point suggests `xs[1]`).
+target-state-variable-not-found = Invalid target for `<{ $source }>`: cannot find a state variable named "{ $property }" on a `<{ $component }>`{ $hasSuggestion ->
+        [true] . Did you mean "{ $suggestion }"?
+       *[other] .
+    }
 
 ## `<odeSystem>`
 
@@ -341,7 +541,7 @@ matches-pattern-parameter-not-in-pattern =
 # values; all four stay in English, as does the example. $grid is the value the
 # author wrote, reproduced verbatim — it reached this message precisely because
 # it was not one of the forms listed.
-graph-grid-invalid = `<graph>`: cannot interpret grid="{ $grid }". It must be none, medium, dense, or two positive numbers separated by a space, such as grid="1 0.5". No grid is drawn.
+graph-grid-invalid = `<graph>`: cannot interpret grid="{ $grid }". It must be none, medium, dense, or two positive numbers separated by a space or a comma, such as grid="1 0.5". No grid is drawn.
 
 ## `<slopeField>` and `<vectorField>`
 
@@ -417,7 +617,10 @@ copy-prop-not-found = Could not find prop { $property } on a component of type {
 
 collect-no-source = No source found for collect.
 
-collect-invalid-component-type = Cannot collect components of type `<{ $component }>` as it is an invalid component type.
+collect-invalid-component-type = Cannot collect components of type `<{ $component }>` as it is an invalid component type{ $hasSuggestion ->
+        [true] . Did you mean `componentType="{ $suggestion }"`?
+       *[other] .
+    }
 
 # $reference is the reference exactly as the author wrote it, `$` and all —
 # the `$p.styleDescription[1]` of `<text extend="$p.styleDescription[1]" />`.
@@ -428,11 +631,307 @@ collect-invalid-component-type = Cannot collect components of type `<{ $componen
 # and go to the console instead.
 reference-index-unavailable = Cannot reference index `{ $reference }`
 
+# An index on a component that makes nothing an index selects: `$sec[2]` on a
+# `<section>`, `$n[1]` on a `<number>`. $reference is the reference as the
+# author wrote it, with its `$`, and $component the tag name of what it
+# reached; both stay as written. An index selects among what a component makes
+# (the entries of a list, the iterations of a repeat), never among the children
+# of a component, which are reached by name.
+
+reference-index-selects-nothing = `{ $reference }`: an index cannot select anything in this `<{ $component }>`. An index selects among what a component makes, such as the entries of a list or the iterations of a repeat, not among the children of a component. To refer to a child, give it a name and write that name after a `.`.
+
+# An index after a `<group>` that holds several components, or none: `$g[2]`
+# on a `<group name="g">` holding two, or `$r[1][2]`, an index after an
+# iteration of a repeat that holds two. A group holding one component passes
+# the index to it (NAME-2); otherwise the reference names nothing, as an index
+# never selects one of a group's children.
+# $reference is the reference as the author wrote it, up to and including that
+# index, with its `$` (and, when the index ends it, the arguments of a function
+# reference: `$$f[2](2)`). $container is what the author wrote the group as:
+# `iteration` for an iteration of a repeat, `pick` for what a select picked,
+# `case` for what a `<conditionalContent>` shows, and `group` for a `<group>`;
+# $component is the tag name of that repeat, select or `<conditionalContent>`,
+# and `group` for a `<group>`. $count is how many components the group holds,
+# not counting blank text and `<setup>`s (any other text is one).
+# $child is `named` when the index is at a child with a name, `unnamed` when it
+# is at one with none, and `none` when the group has no child there;
+# $suggestion is the reference with that index replaced by `.` and the child's
+# name (or `x`, for a child with no name), followed by the arguments when
+# $reference has them. Tags, references and attributes stay as written.
+# $container is `record` for an index right after an `<answer>`'s
+# `currentResponses` or `submittedResponses` (D84), a record of its responses
+# reached by name ($component is then `answer`, $child `named` when the
+# response at that place comes from a named input, else `unnamed`, also when
+# the index isn't a number or no response is at that place, and $suggestion
+# the record followed by `.` and that name, or `x`).
+
+reference-index-selects-child =
+    { $container ->
+        [iteration] `{ $reference }` names nothing: this iteration of a `<{ $component }>` holds { $count ->
+            [0] no components
+            [one] one component
+           *[other] { $count } components
+        }, and an index passes into an iteration only when it holds one.
+        [pick] `{ $reference }` names nothing: what the `<{ $component }>` picked holds { $count ->
+            [0] no components
+            [one] one component
+           *[other] { $count } components
+        }, and an index passes into a pick only when it holds one.
+        [case] `{ $reference }` names nothing: what the `<{ $component }>` shows holds { $count ->
+            [0] no components
+            [one] one component
+           *[other] { $count } components
+        }, and an index passes into it only when it holds one.
+        [record] `{ $reference }` names nothing: an `<{ $component }>`'s responses are a record, reached by name, and an index never selects one of them.
+       *[group] `{ $reference }` names nothing: the `<group>` holds { $count ->
+            [0] no components
+            [one] one component
+           *[other] { $count } components
+        }, and an index passes into a group only when it holds one.
+    } { $container ->
+        [record] { $child ->
+            [named] To refer to a response, write the name of its input after a `.`, such as `{ $suggestion }`.
+           *[other] To refer to a response, name its input, such as `name="x"`, and write `{ $suggestion }`.
+        }
+       *[other] An index never selects a child. { $child ->
+            [named] To refer to the child, write `{ $suggestion }`.
+            [unnamed] To refer to the child, give it a name, such as `name="x"`, and write `{ $suggestion }`.
+           *[none] To refer to a child, give it a name and write that name after a `.`.
+        }
+    }
+
+# An index on a component whose values are reached through one of its
+# properties rather than by indexing the component itself: `$ss[1]` on a
+# `<spreadsheet>`, whose cells are `$ss.cells[1][2]`. $reference is the
+# reference as the author wrote it, with its `$`; $component the tag name of
+# what it reached; $suggestion the same reference with the property put in
+# front of the index; $property that property. All stay as written.
+
+reference-index-use-property = `{ $reference }`: an index does not select anything in a `<{ $component }>` itself. Write `{ $suggestion }` to select among its `{ $property }`.
+
+# An index past what a repeat, a select or a collect made: `$s[3]` on a
+# `<select>` that picked two options. $reference is the reference as the author
+# wrote it, with its `$`, and $component the tag name of the repeat, select or
+# collect; both stay as written. $kind is `iteration` for a repeat, `pick` for
+# a select (or a `<selectFromSequence>`), and `item` for a component that
+# arranges or gathers what it is given (`<shuffle>`, `<sort>`, `<collect>`).
+# $count is how many it made, which can be 0.
+
+reference-index-past-instances =
+    { $kind ->
+        [iteration] { $count ->
+            [0] `{ $reference }`: the `<{ $component }>` made no iterations.
+            [one] `{ $reference }`: the `<{ $component }>` made only { $count } iteration.
+           *[other] `{ $reference }`: the `<{ $component }>` made only { $count } iterations.
+        }
+        [item] { $count ->
+            [0] `{ $reference }`: the `<{ $component }>` has no items.
+            [one] `{ $reference }`: the `<{ $component }>` has only { $count } item.
+           *[other] `{ $reference }`: the `<{ $component }>` has only { $count } items.
+        }
+       *[pick] { $count ->
+            [0] `{ $reference }`: the `<{ $component }>` made no picks.
+            [one] `{ $reference }`: the `<{ $component }>` made only { $count } pick.
+           *[other] `{ $reference }`: the `<{ $component }>` made only { $count } picks.
+        }
+    }
+
+# A reference to a name declared in the branches of a `<conditionalContent>`
+# (its `<case>`s and its `<else>`) or of a `<select>` that picks one (its
+# `<option>`s) names nothing unless every branch declares the name, with the
+# same tag, so that what it names never changes type with the active branch.
+# $reference is the reference as the author wrote it, with its `$`, and $name
+# the name; both stay as written. $branch is `case`, `else` or `option`, the
+# branch that has no $name, and $ordinal which of its kind it is (1 for the
+# first case). $container is the name of the `<conditionalContent>` or
+# `<select>` when $hasName is "true", and its tag otherwise; DoenetML, so it
+# stays in English. $branch is `item` for a name after the `valueName` of a
+# `<repeat>` whose `for` holds items of several components (COLL-5), each
+# item being a branch, and $ordinal the item's place in the `for`; or
+# `someItem` when that place is not known when the document loads (an item
+# after anything in `for` other than a reference to a `<group>`, which may
+# give a number of items, or an order, decided as the document runs);
+# $container is then the `<repeat>`. An item that is an option or a case
+# is named as one, with $container the `<select>` or `<conditionalContent>`.
+
+reference-name-missing-in-branch = `{ $reference }` names nothing: { $branch ->
+        [else] the `<else>`
+        [option] option { $ordinal }
+        [item] item { $ordinal } of the `for`
+        [someItem] an item of the `for`
+       *[case] case { $ordinal }
+    } of { $hasName ->
+        [true] `{ $container }`
+       *[other] the `<{ $container }>`
+    } has no `{ $name }`. Give it one, or use a name every { $branch ->
+        [option] option
+        [item] item
+        [someItem] item
+       *[other] case
+    } has.
+
+# As `reference-name-missing-in-branch`, where two branches declare $name with
+# different tags, $firstType and $secondType, which stay in English. $branch is
+# `case`, `option` or `item`.
+
+reference-name-types-differ-in-branches = `{ $reference }` names nothing: `{ $name }` is a `<{ $firstType }>` in one { $branch ->
+        [option] option
+        [item] item of the `for`
+       *[other] case
+    } of { $hasName ->
+        [true] `{ $container }`
+       *[other] the `<{ $container }>`
+    } and a `<{ $secondType }>` in another. Use the same type, or different names.
+
+# A property or an index after a `<select>` or `<conditionalContent>` whose
+# options or cases differ: some hold one component, to which it passes, and
+# others several, a container it does not pass into (#2520, D41). Decided at
+# load from every option or case. $reference is the reference as written,
+# with its `$`. $what is `index` or `property`. $branch is `option` or
+# `case`; $ordinals lists the options, or the cases (not the `<else>`), that
+# hold several, and $withElse is `true` when the `<else>` does too.
+# $container is the container's name when $hasName is `true`, else its tag
+# name. $suggestion (when $hasSuggestion is `true`) is the reference with
+# `.P` after the container and its first index; when $hasSuggestion is
+# `named`, it is the reference with the index replaced by the name the
+# component it would select has in every option or case (`$s[1].q` for
+# `$s[1][1]`). When $hasSuggestion is `reference`, an option or case holding
+# several is a `<group>` made from the reference $source (`$g`), and
+# $suggestion names the group `h` and the component `P` in it (`$s.h.P.x`).
+# Tags, names and references stay as written.
+
+reference-branches-hold-several = `{ $reference }`: { $what ->
+        [index] an index
+       *[property] a property
+    } after { $branch ->
+        [option] a pick of
+       *[case] the case shown by
+    } { $hasName ->
+        [true] `{ $container }`
+       *[other] the `<{ $container }>`
+    } passes into it only when it holds one component, and { $branch ->
+        [option] { $ordinalsCount ->
+            [one] option { $ordinals } holds
+           *[other] options { $ordinals } hold
+        }
+       *[case] { $withElse ->
+            [true] { $ordinalsCount ->
+                [0] the `<else>` holds
+                [one] case { $ordinals } and the `<else>` hold
+               *[other] cases { $ordinals } and the `<else>` hold
+            }
+           *[other] { $ordinalsCount ->
+                [one] case { $ordinals } holds
+               *[other] cases { $ordinals } hold
+            }
+        }
+    } several. { $hasSuggestion ->
+        [named] The component it would select has the same name in each: write `{ $suggestion }`.
+        [true] Give the component you mean a name in each, such as `name="P"`, and write `{ $suggestion }`.
+        [reference] A name inside `{ $source }` is the copy's own, so write the group as `<group name="h" extend="{ $source }"/>` in each, give the component you mean a name, such as `name="P"`, and write `{ $suggestion }`.
+       *[other] Give the component you mean a name in each, and write that name after a `.`.
+    }
+
+# A property after a `<select>` or `<conditionalContent>` whose options or
+# cases each hold one component, where some of those components have the
+# property and others don't (D40, #2452): each that lacks it gives a blank.
+# Decided at load from every option or case. $reference is the reference as
+# written, with its `$`; $property the property and $lackingType the tag of a
+# component that lacks it, both as written. $container is the container's
+# name when $hasName is `true`, else its tag name. $branch is `option` or
+# `case` (a property after a repeat names nothing, `doenet-w0200`, D59). A
+# name in only some options or cases is an error from outside
+# (`doenet-e0093`), so the message does not suggest reading one by name.
+
+reference-property-partly-held = `{ $reference }`: a `<{ $lackingType }>` in { $hasName ->
+        [true] `{ $container }`
+       *[other] the `<{ $container }>`
+    } has no property `{ $property }`, so it gives a blank there. For a value from each, give every { $branch ->
+        [option] option
+       *[case] case
+    } a component that has `{ $property }`.
+
+# A property after a `<group>` that holds several components: `$g.x` on a
+# `<group name="g">` holding two points, `$r[1].x` after a repeat whose
+# template holds two (`$r.x` names nothing, `doenet-w0200`) (said as "each item holds 2"; authors are not
+# told of iterations as groups), `$s.x` after a pick that holds two, or `$cc.x` after
+# the case a `<conditionalContent>` shows, holding two (D41). A group holding
+# one component stands for it, and the property is that component's; with
+# several, the group is only a container, and the reference names nothing
+# there. The group's own settings (`$g.hide`) are not this.
+# $reference is the reference as the author wrote it, with its `$`.
+# $container and $component are as for `reference-index-selects-child`:
+# `iteration`, `pick`, `case` or `group`, and the tag name of the repeat,
+# select or `<conditionalContent>` (`group` for a `<group>`). $count is how
+# many components the group holds, not counting blank text and `<setup>`s.
+# $child is `named` when the first child that has the property has a name,
+# `reference` when it is a reference written alone (`$Q`), which cannot take
+# a name, else `unnamed`; $tag is, for `reference`, that reference written as
+# a tag with a name (`<point extend="$Q" name="P"/>`); $suggestion is the
+# reference with that child's name (or `P`) put before the property. Tags,
+# references and attributes stay as written.
+reference-property-after-several =
+    { $container ->
+        [iteration] `{ $reference }` names nothing: what is written inside the `<{ $component }>` holds { $count } components, so each item holds { $count }, and a property applies to an item only when it is one component.
+        [pick] `{ $reference }` names nothing: what the `<{ $component }>` picked holds { $count } components, and a property passes into a pick only when it holds one.
+        [case] `{ $reference }` names nothing: what the `<{ $component }>` shows holds { $count } components, and a property passes into it only when it holds one.
+       *[group] `{ $reference }` names nothing: the `<group>` holds { $count } components, and a property passes into a group only when it holds one.
+    } { $child ->
+        [named] To read the property of a child, write `{ $suggestion }`.
+        [reference] To read the property of a child, write it as a tag with a name, such as `{ $tag }`, and write `{ $suggestion }`.
+       *[unnamed] To read the property of a child, give it a name, such as `name="P"`, and write `{ $suggestion }`.
+    }
+
+# A name or a property after a collection (a list, `<sequence>`, `<collect>`,
+# `<sort>`, `<shuffle>`, `<repeat>`, a list operator, or a `<select>` or other
+# random chooser that picks several): it is the collection's own (`numItems`,
+# `hide`, `fixed`, `disabled`, and those the tag declares), never each item's
+# (D59), so `$pl.x` and `$r.P` name nothing. $reference is the reference as
+# the author wrote it, with its `$`. $name is the name or property after the
+# collection, and $component the collection's tag, both as written. $kind is
+# `item` when $name is the name of one of the collection's items itself (a
+# point a `<collect>` collects, or one a `<repeat>` or a `<select>` of several
+# in a `<sort>`, a `<shuffle>` or a list makes each time), `name` when it is the name of a component written in the
+# collection's items (anywhere in the document, for a `<collect>`), else
+# `property`; or `count` when $name is a count property of the typed lists
+# (`numComponents`, `numValues`, `numPoints`, …) after a `<list>`, which counts
+# its items only with `numItems`; or `text` when $name is `text` alone, the
+# text of the whole collection, which a `<text>` holding it shows. $suggestion
+# is the reference with an index put after the collection (`$pl[1].x`), or,
+# for `item`, an index in place of the name (`$c.A` → `$c[1]`), or, for
+# `count`, `numItems` in place of the name (`$l.numItems`), or, for `text`, a
+# `<text>` holding the collection (`<text>$nl</text>`). $kind is `owner` for
+# a setting every component has (`hide`, `fixed`, …) after a list a property
+# makes (`$P.xs.hide`): it is the setting of $owner, the component's tag whose
+# property it is, not the list's (#2794 item 2), and $suggestion is the
+# reference without the list (`$P.hide`).
+reference-name-after-collection = `{ $reference }` names nothing: { $kind ->
+        [count] a `<{ $component }>` counts its items with `numItems`, not `{ $name }`.
+        [owner] a list a property makes has no `{ $name }` of its own; `{ $name }` is the `<{ $owner }>`'s.
+        [item] `{ $name }` is an item of the `<{ $component }>`, and a name after it does not reach into its items.
+        [name] a name after a `<{ $component }>` does not reach into its items.
+        [text] a `<{ $component }>` has no property `text` of its own.
+       *[property] a `<{ $component }>` has no property `{ $name }` of its own, and a property after it does not reach into its items.
+    } { $kind ->
+        [count] Write `{ $suggestion }`.
+        [owner] Write `{ $suggestion }`.
+        [item] To read an item, give its index, such as `{ $suggestion }`.
+        [text] For its text, write `{ $suggestion }`.
+       *[other] To read it from one item, give its index, such as `{ $suggestion }`.
+    }
+
 ## `<callAction>`
 
 # $action is the `actionName` the author asked for, part of the DoenetML
 # language, so it stays in English. $reference is the `target` as written.
 component-action-unavailable = Cannot call { $action } on component `{ $reference }`
+
+# An action (`<callAction>`, `<updateValue>`, $componentType) whose `target`,
+# $reference as written, is in content not shown now: a case of a
+# `<conditionalContent>` that is not true, or an iteration a repeat no longer
+# has. Content that is not shown acts as missing from outside, so the action
+# did nothing. The tag and attribute names stay in English.
+action-target-not-shown = The `<{ $componentType }>` did nothing: its `target`, `{ $reference }`, is not shown now.
 
 ## `<dataFrame>`
 
@@ -474,11 +973,20 @@ module-attribute-child-needs-name = Since the component `<{ $component }>` does 
 
 module-attribute-name-already-defined = The component `<{ $component } name="{ $name }">` cannot be used as an attribute for a module because the `<module>` component type already has a "{ $name }" attribute defined.
 
+module-attribute-refers-to-itself = The `{ $name }` attribute of this `<module>` refers to the module's own `{ $name }`, so its value would depend on itself. The attribute is ignored. To use a component outside the module, give that component a different name.
+
 conditional-content-condition-ignored = Attribute `condition` is ignored on a `<conditionalContent>` component with case or else children.
 
 slider-markers-type-mismatch = Markers type doesn't match slider type.
 
 pretzel-problem-needs-statement-and-answer = Invalid pretzel: each `<problem>` must contain one `<statement>` and one `<answer>`.
+
+pretzel-problem-copy-not-supported = A `<problem>` that copies or extends another problem is not supported in a `<pretzel>` and is ignored. Write the problem out inside the `<pretzel>`.
+
+# Translators: retired. A `<pretzel extend>` given problems or a `mode` is an
+# error now, as any extend that would change what its source makes. Kept
+# because diagnostic codes are never reused.
+pretzel-extend-changes-ignored = A `<pretzel>` that extends another shows the same problems in the same mode, so the problems or `mode` given to it are ignored. To add problems or change the mode, use `copy` instead of `extend`.
 
 pretzel-circuit-first-problem-distractor = Invalid pretzel: in mode="circuit", the first `<problem>` cannot be a distractor.
 
@@ -503,11 +1011,23 @@ math-input-invalid-function-names = <mathInput>: ignored invalid function name(s
 # than by building a record: the thrower is caught, the component becomes an
 # `_error`, and the diagnostic is re-raised from it.
 
-component-type-invalid = Invalid component type: `<{ $componentType }>`
+# $suggestion (when $hasSuggestion is `true`) is the tag the one written
+# differs from only in case: tags are case-sensitive, with `copy` or `extend`
+# as without (D51). Tag names stay in English.
+component-type-invalid = Invalid component type: `<{ $componentType }>`{ $hasSuggestion ->
+        [true] . Did you mean `<{ $suggestion }>`?
+       *[other] {""}
+    }
 
 attribute-repeated = Cannot repeat attribute { $attribute }.
 
-attribute-invalid-for-component = Invalid attribute "{ $attribute }" for a component of type `<{ $componentType }>`.
+# $suggestion (when $hasSuggestion is `true`) is the attribute the one written
+# differs from only in case: attribute names are case-sensitive (D51).
+# Attribute and tag names stay in English.
+attribute-invalid-for-component = Invalid attribute "{ $attribute }" for a component of type `<{ $componentType }>`.{ $hasSuggestion ->
+        [true] {" "}Did you mean "{ $suggestion }"?
+       *[other] {""}
+    }
 
 ## Style definition contrast
 
@@ -557,6 +1077,10 @@ variant-num-to-select-not-constant-number = cannot determine unique variants of 
 variant-with-replacement-not-constant-boolean = cannot determine unique variants of { $component } as withReplacement isn't constant boolean.
 
 variant-select-weight-disables-unique = Unique variants for select disabled if have an option with selectWeight or selectForVariants specified
+
+# `option` is a DoenetML name and stays in English. `$o` is a reference as an
+# author writes it, and stays as written.
+variant-select-options-not-written = cannot determine unique variants of select as a reference in it, such as $o, can stand for any number of options.
 
 variant-coprime-undetermined = cannot determine unique variants of { $component } as cannot determine coprime is always false.
 
@@ -608,6 +1132,10 @@ prefigure-region-flip-functions-unsupported = { $subject }: unsupported flipFunc
 
 prefigure-region-non-formula-child = { $subject }: only formula-typed child functions are supported on regionBetweenCurves; descendant skipped.
 
+# $feature is the function, operator, or symbol as math-expressions names it
+# (for example `sign`, `prime`, or a free parameter `a`), shown verbatim.
+prefigure-formula-unsupported = { $subject }: the PreFigure renderer cannot evaluate '{ $feature }' in this formula; formula not drawn.
+
 # $labelKind says which family of object carried the label, since the advice
 # is the same but the object is not.
 prefigure-label-position-unsupported =
@@ -615,6 +1143,19 @@ prefigure-label-position-unsupported =
         [line-family] line-family label
        *[point] point label
     }; default PreFigure alignment used.
+
+# Translators: PreFigure, `markLength`, `normalize` and `lineStyle` stay in
+# English. A field's lattice is the grid of points its marks are drawn at.
+prefigure-field-non-formula-function = { $subject }: PreFigure can draw a field only from a function given by a formula, not one of type '{ $definitionType }'; descendant skipped.
+
+# $point is the lattice point, already written as "(x, y)".
+prefigure-field-function-undefined = { $subject }: the function is undefined at { $point }, a point of the field's lattice, or too large to compute there, and PreFigure may then draw none of the field. Restrict the function's domain to avoid such points.
+
+prefigure-slope-field-mark-length-ignored = { $subject }: PreFigure sizes each slope mark from the lattice spacing, so `markLength` is ignored.
+
+prefigure-vector-field-normalize-unequal-scales = { $subject }: the graph's axes are scaled unequally, so PreFigure draws `normalize`d arrows at lengths that vary with their direction.
+
+prefigure-field-line-style-ignored = { $subject }: PreFigure draws a field's marks as solid lines; `lineStyle` '{ $lineStyle }' is ignored.
 
 prefigure-fill-style-unsupported = { $subject }: fill style '{ $fillStyle }' is unsupported by PreFigure; falling back to a solid fill.
 
@@ -647,7 +1188,15 @@ composite-circular-dependency =
     }
 
 # $reference is the reference as the author wrote it, already carrying its `$`.
-reference-no-referent = No referent found for reference: `{ $reference }`
+# $suggestion (when $hasSuggestion is `true`) is the reference with its
+# property in the case the component has it: property names are
+# case-sensitive (D51), so `$P.X` names nothing and suggests `$P.x`. An array
+# entry is suggested by index (NAME-2): `$P.X1` suggests `$P.xs[1]`, and
+# `$poly.Vertex2` suggests `$poly.vertices[2]`.
+reference-no-referent = No referent found for reference: `{ $reference }`{ $hasSuggestion ->
+        [true] . Did you mean `{ $suggestion }`?
+       *[other] {""}
+    }
 
 reference-multiple-referents = Multiple referents found for reference: `{ $reference }`
 
@@ -658,21 +1207,1031 @@ reference-multiple-referents = Multiple referents found for reference: `{ $refer
 # failing silently.
 reference-index-not-a-number = The index of `{ $reference }` did not work out to a number, so the reference found nothing.
 
-# An `extend` of a composite or a list (a `<sequence>`, a `<repeat>`) shows the
-# same content as the component it extends, so an attribute that would set
-# that content, and children written inside it, are not used. $attribute and
-# $componentType are an attribute name and an element name, part of the
-# DoenetML language, so they stay in English, as does `extend`.
+# An `extend` of a composite or a list whose content is written rather than
+# made (an authored `<mathList>`) shows the same content as the component it
+# extends, so an attribute that would set that content, and children written
+# inside it, are not used. $attribute and $componentType are an attribute name
+# and an element name, part of the DoenetML language, so they stay in English,
+# as does `extend`.
 extend-attribute-ignored = The `{ $attribute }` attribute is ignored: a `<{ $componentType }>` with `extend` shows the same content as the component it extends.
 
 extend-children-ignored = Children written inside a `<{ $componentType }>` with `extend` are ignored: it shows the same content as the component it extends.
 
+# Children written inside a tag with `copy` (or `copyWithState`) that a
+# $componentType doesn't use beside what it copies: a curve's functions
+# beside its `through` points, or its `<bezierControls>` without them. $componentType is DoenetML and stays in English, as does
+# `copy`.
+copy-children-ignored = A child written inside a `<{ $componentType }>` with `copy` is ignored: a `<{ $componentType }>` doesn't use it beside the children of what it copies.
+
+# The `target` of an `<updateValue>` is a container of several things, which
+# has no one value to change (#2554, COLL-3): a `<group>` holding several
+# components ($container is `group`, and $count how many), or a `<repeat>` or
+# `<repeatForSequence>`, which makes an item for each iteration ($container is
+# `repeat`). $componentType is the action's tag name, $component the
+# container's, and $reference the target as the author wrote it, with its `$`.
+# Tag names and references stay as written.
+action-target-not-one-value = { $container ->
+        [repeat] The `<{ $componentType }>` does nothing: its `target`, `{ $reference }`, is a `<{ $component }>`, which makes an item for each iteration and has no one value. Name the component to change inside one item, as `{ $reference }[1].x` for a component named `x`.
+       *[group] The `<{ $componentType }>` does nothing: its `target`, `{ $reference }`, is a `<group>` of { $count } components, which has no one value. Name the component to change.
+    }
+
+# The LaTeX of an `<m>`, `<me>` or `<men>` ($component) is read as math, as a
+# `<math>` around it reads it (`<math><m>…</m></math>`, or `$mm.math`), but it
+# isn't math that can be read (`\text{hi}`), so the math is a blank (D46).
+# $latex is the LaTeX as written. The tags stay in English.
+latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
+
+# The content of a `<point>` or `<vector>` ($componentType) that its
+# attributes override entirely, so it isn't used (D49, D67). A point takes
+# each coordinate from `x`, `y` or `z` first, then from `coords` or `xs`, then
+# from its content; a vector takes the same order, with `displacement` for
+# `coords`. $reason is `coords` when `coords` is written, `displacement` when
+# a vector's `displacement` is written, `xs` when `xs` is written, and
+# `coordinates` when the attributes $attributes (an "and" list such as
+# "`x` and `z`", of $attributesCount attributes) give every coordinate the
+# content would: a coordinate none of them gives is past the content's, and 0
+# (`<point x="3" z="7">5</point>`, whose content gives one coordinate, is
+# `(3, 0, 7)`, #2778). The English is passive so it needn't agree with
+# $attributesCount; a language whose verb must agree can select on it. Tag
+# and attribute names stay in English.
+content-unused-attributes-give-value = { $reason ->
+        [coords] `coords` gives every coordinate of this `<{ $componentType }>`, so its content isn't used. Remove the content or `coords`.
+        [displacement] `displacement` gives this `<{ $componentType }>` its whole value, so its content isn't used. Remove the content or `displacement`.
+        [xs] `xs` gives every coordinate of this `<{ $componentType }>`, so its content isn't used. Remove the content or `xs`.
+       *[coordinates] Every coordinate the content of this `<{ $componentType }>` would give is given by { $attributes }, so its content isn't used. Remove the content or { $attributes }.
+    }
+
+# A `<math>` child of a `<matrix>` that the matrix doesn't use (#2546). A
+# matrix uses one `<math>` child, the last one written. $reason is `several`
+# when more than one `<math>` is written, so the earlier ones are ignored, and
+# `rows` when a `<math>` is written beside `<row>` or `<column>` children,
+# which give the matrix its entries instead. Tag names stay in English.
+matrix-math-child-ignored = { $reason ->
+        [rows] A `<math>` written beside the `<row>` or `<column>` children of a `<matrix>` is ignored: the rows or columns give the matrix its entries.
+       *[several] A `<matrix>` uses one `<math>` child, the last one written, so the others are ignored. To make one expression from several, write it in one `<math>`.
+    }
+
+# Retired (D76, #2675): an attribute the component does not have, written on
+# a component with `copy`, `copyWithState` or `extend`, is now the error
+# `attribute-invalid-for-component`, as written without one. Kept so the code
+# keeps its message.
+# $attribute and $componentType are an attribute name and an element name,
+# part of the DoenetML language, so they stay in English. $suggestion (when
+# $hasSuggestion is `true`) is the attribute the component does have that the
+# one written differs from only in case: names are case-sensitive (D51).
+copy-attribute-invalid-for-component = The `{ $attribute }` attribute is ignored: a `<{ $componentType }>` has no such attribute.{ $hasSuggestion ->
+        [true] {" "}Did you mean `{ $suggestion }`?
+       *[other] {""}
+    }
+
+# An attribute written in another case than the component's spelling
+# (`xmin` for `xMin`). Names are case-sensitive (D51), but for now the
+# attribute is still applied, under the component's spelling, with this
+# warning; in a later release it will be an error, as a misspelled attribute
+# is. $attribute is the name as written, $suggestion the component's spelling,
+# and $componentType the element name, all part of the DoenetML language, so
+# they stay in English.
+#
+# With $kind `value`, it is the attribute's value that names a tag or a
+# property in another case (`<collect componentType="Point">`,
+# `<sort sortByProp="X">`), which is a name, matched exactly (D62): then
+# $attribute is the attribute (spelled right), $value the value as written and
+# $suggestion the value to write.
+attribute-name-case = { $kind ->
+        [value] Names are case-sensitive: write `{ $attribute }="{ $suggestion }"`, not `{ $attribute }="{ $value }"`, on a `<{ $componentType }>`. It is applied for now, but will be an error in a later release.
+       *[other] Attribute names are case-sensitive: write `{ $suggestion }`, not `{ $attribute }`, on a `<{ $componentType }>`. It is applied for now, but will be an error in a later release.
+    }
+
+# An attribute written twice in the same case on one element
+# (`<math simplify="full" simplify="none">`): the first is used and this one,
+# the second (or a later one), is ignored (D62 decision 1). $attribute and
+# $componentType (the element name) are part of the DoenetML language, so they
+# stay in English.
+attribute-written-twice = The attribute `{ $attribute }` is written more than once on this `<{ $componentType }>`. The first is used, and this one is ignored.
+
+# A boolean where a number or a math is wanted, or a number or a math where a
+# boolean is wanted (D47 decisions 3 and 4): DoenetML keeps them apart, so the
+# value is a blank in its place. $source is what was written: a reference
+# (`$b`, when $form is `reference`), a tag (`<isInteger>`, when $form is
+# `tag`), a reference to a list (`$bl`, when $form is `list`), a literal
+# (`1` where a boolean is wanted, or the word `true` or `false`, as written,
+# as the `newValue` of an `<updateValue>` whose target is a number or a math,
+# when $form is `literal`), or an expression (`x - x + 1`, when $form is
+# `expression`). $place is `attribute` when it is written in an
+# attribute (`<point x="$b">`), where no tag can be written, so a
+# `<number convertBoolean>` is suggested outside it, named, and referred to,
+# and `content` otherwise. $reason says which mix it is:
+# - `booleanAsNumber`: a boolean in a `<math>`, a `<number>`, a list of
+#   numbers or a math attribute; `<number convertBoolean>` is the one place a
+#   boolean counts as 1 or 0.
+# - `numberAsBoolean`: a number where true or false is wanted (a `<boolean>`,
+#   `hide`); a comparison such as `!= 0` decides a boolean from a number.
+# - `literalAsBoolean`: a literal number where true or false is wanted.
+# - `comparedWithNumber`: a boolean compared with a number (`$b = 1`).
+# - `numberComparedWithBoolean`: a number compared with the word `true` or
+#   `false` (`$n = true`); $literal is that word.
+# - `mathInputBoundToBoolean`, `booleanInputBoundToNumber`,
+#   `booleanInputBoundToText`: an input bound with `bindValueTo`, or with a
+#   reference written inside it, to a value of another type. The form
+#   suggested is the input holding the reference (D65 decision 6).
+# - `textAsBoolean`: a text, or what stands in as one (a `<label>`), where
+#   true or false is wanted; a comparison such as `= true` decides a boolean
+#   from a text (D68).
+# - `standsInAs`: a component that stands in as a value only through what it
+#   is read as (a `<line>` as a `<math>`, its equation) in a value tag that
+#   doesn't take that (`<number>$line</number>`, D69). $sourceType is its
+#   tag, $componentType the value tag's, $standsInAs the tags it is read as
+#   (with $standsInAsCount their number), and $property a property of it
+#   that gives what is meant (`slope`), or `none`. $form `shown` is for a
+#   composite written in the value tag ($source, such as
+#   `<conditionalContent>`) that shows such a component, a $sourceType.
+# - `functionGivenNotValues`: a list given to a function (`$$f($cl)`, or an
+#   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
+#   components that are not values a function takes, neither as themselves
+#   nor through what they stand in as ($itemType, their tag, such as
+#   `circle`, `content` for content such as `<p>`s, or `several` for an
+#   item of several components, as a `<group>` of several or an iteration of
+#   a `<repeat>` holding several, which no property or index after `$l[1]`
+#   reaches into). The argument is a blank. $form is `list` for a list
+#   given so, `one` for a reference that is an argument by itself to one
+#   component that isn't a value (`$$f($c)` of a `<circle>`; `several` for
+#   a `<group>` of several, which isn't spread, D81 item 5), and `shown`
+#   for one to a `<conditionalContent>` or a chooser picking one, which can
+#   show such a component, or several components together: a `<group>` of
+#   several, or a case or option holding several (`$$f($cc)`, D81 item 5,
+#   COLL-3). For several, the message says to collect the maths with a
+#   `<collect>` first.
+# - `listInMath`: a list in a `<math>` outside brackets (`<math>$l +
+#   1</math>`, a bare `<math>$l</math>`), as a reference ($form `reference`,
+#   $source as written, `$l`) or a tag written there ($form `tag`, $source
+#   the tag, `<sequence>`). A math is one value (D81); in brackets a list is
+#   its items, and a function takes them as its arguments.
+# - `mathInputBoundToList`: a plain `<mathInput>` bound to a list, which
+#   holds one math; `<mathInput list>` holds a list.
+# - `listInCoordinates`: a list as the coordinates of a `<point>` or
+#   `<vector>` (`<point>$l</point>`, `coords="$l"`), outside brackets, with
+#   $form and $source as for `listInMath`. The coordinates are one value (a
+#   tuple); in brackets a list is its items (D82), and `xs` takes a list
+#   (#2794).
+# $valueKind is `math` when what is not true or false is a math (a `<math>`,
+# or an expression holding one or a variable), else `number`.
+# The words `true`, `false`, `convertBoolean`, `bindValueTo` and the tags are
+# DoenetML, so they stay in English.
+boolean-number-mix = { $reason ->
+        [booleanAsNumber] { $form ->
+            [tag] This `{ $source }` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write it inside a `<number convertBoolean>`.
+            [literal] `{ $source }` is true or false, not a number, so it is a blank here. Write a number, such as `1` or `0`.
+            [list] { $place ->
+                [attribute] `{ $source }` holds values that are true or false, not numbers, so it is a blank here. To count one as 1 or 0, write it inside a `<number convertBoolean>` outside this attribute, such as `<number convertBoolean>{ $source }[1]</number>`, give that a name, and refer to it here.
+               *[other] `{ $source }` holds values that are true or false, not numbers, so it is a blank here. To count one as 1 or 0, write it inside a `<number convertBoolean>`, such as `<number convertBoolean>{ $source }[1]</number>`.
+            }
+           *[other] { $place ->
+                [attribute] `{ $source }` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>{ $source }</number>` outside this attribute, give it a name, and refer to it here.
+               *[other] `{ $source }` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>{ $source }</number>`.
+            }
+        }
+        [literalAsBoolean] `{ $source }` is a number, not true or false, so it is a blank here. Write `true` or `false`, or, to test a number, a comparison such as `$n != 0`.
+        [comparedWithNumber] { $form ->
+            [tag] This `{ $source }` is true or false, not a number, so comparing it with a number is a blank. Compare it with `true` or `false` instead, or, to count it as 1 or 0, write it inside a `<number convertBoolean>`.
+           *[other] { $place ->
+                [attribute] `{ $source }` is true or false, not a number, so comparing it with a number is a blank. To compare it with true or false, write `{ $source } = true`. To count it as 1 or 0, write `<number convertBoolean>{ $source }</number>` outside this attribute, give it a name, and refer to it here.
+               *[other] `{ $source }` is true or false, not a number, so comparing it with a number is a blank. To compare it with true or false, write `{ $source } = true`. To count it as 1 or 0, write `<number convertBoolean>{ $source }</number>`.
+            }
+        }
+        [numberComparedWithBoolean] { $form ->
+            [tag] This `{ $source }` is { $valueKind ->
+                [math] a math
+               *[other] a number
+            }, not true or false, so comparing it with `{ $literal }` is a blank. To test it, write a comparison, such as one with `!= 0`.
+            [literal] `{ $source }` is a number, not true or false, so comparing it with `{ $literal }` is a blank. Write `true` or `false` instead.
+           *[other] `{ $source }` is { $valueKind ->
+                [math] a math
+               *[other] a number
+            }, not true or false, so comparing it with `{ $literal }` is a blank. To test it, write a comparison such as `{ $source } != 0`.
+        }
+        [mathInputBoundToBoolean] A `<mathInput>` can't edit `{ $source }`, which is true or false, not a number, so it is bound to a blank. To edit it, write `<booleanInput>{ $source }</booleanInput>`.
+        [booleanInputBoundToNumber] A `<booleanInput>` can't edit `{ $source }`, which is { $valueKind ->
+            [math] a math
+           *[other] a number
+        }, not true or false, so it is bound to a blank. To edit it, write `<mathInput>{ $source }</mathInput>`.
+        [booleanInputBoundToText] A `<booleanInput>` can't edit `{ $source }`, which is a text, not true or false, so it is bound to a blank. To edit it, write `<textInput>{ $source }</textInput>`.
+        [textAsBoolean] { $form ->
+            [tag] This `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison, such as one with `= true`.
+            [list] `{ $source }` holds texts, not values that are true or false, so it is a blank here. To test one, write a comparison such as `{ $source }[1] = true`.
+           *[other] `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = true`.
+        }
+        [standsInAs] { $form ->
+            [shown] { $standsInAsCount ->
+                [one] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
+               *[other] This `<{ $sourceType }>`, shown by the `{ $source }`, is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
+            } { $property ->
+                [none] To show it, write the `{ $source }` outside the `<{ $componentType }>`.
+               *[other] To use its { $property }, give the `{ $source }` a name and write that name followed by `.{ $property }`.
+            }
+            [tag] { $standsInAsCount ->
+                [one] This `{ $source }` is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
+               *[other] This `{ $source }` is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
+            } { $property ->
+                [none] To show it, write it outside the `<{ $componentType }>`.
+               *[other] To use its { $property }, give it a name and write that name followed by `.{ $property }`.
+            }
+           *[other] { $standsInAsCount ->
+                [one] `{ $source }` is a `<{ $sourceType }>`, which is read only as a { $standsInAs }, which a `<{ $componentType }>` doesn't take, so it is a blank here.
+               *[other] `{ $source }` is a `<{ $sourceType }>`, which is read only as one of { $standsInAs }, none of which a `<{ $componentType }>` takes, so it is a blank here.
+            } { $property ->
+                [none] To show it, write it outside the `<{ $componentType }>`.
+               *[other] To use its { $property }, write `{ $source }.{ $property }`.
+            }
+        }
+        [listInMath] { $form ->
+            [tag] This `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write it in brackets, as a tuple, or give its items to a function; to use one item, write it outside the `<math>`, give it a name, and write that name followed by `[1]`.
+           *[other] `{ $source }` is a list, several values, and a math is one value, so it is a blank here. To use its items, write them in brackets, such as `({ $source })`, or give them to a function, such as `$$f({ $source })`; to use one item, write `{ $source }[1]`.
+        }
+        [listInCoordinates] { $form ->
+            [tag] This `{ $source }` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write it in brackets.
+           *[other] `{ $source }` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write them in brackets, such as `({ $source })`, or write `xs="{ $source }"`.
+        }
+        [mathInputBoundToList] A `<mathInput>` holds one math, and `{ $source }` is a list, so it is bound to a blank. To edit a list, write `<mathInput list>{ $source }</mathInput>`.
+        [functionGivenNotValues] { $form ->
+            [one] { $itemType ->
+                [several] `{ $source }` holds several components, a container, not a value, so a function can't take it as an argument, and it is a blank here. To give a function the maths it holds, make them a list first, such as `<collect name="x" componentType="math" from="{ $source }"/>`, and give the function `$x`.
+                [content] `{ $source }` is content, not a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `{ $source }.` followed by the property's name.
+               *[other] `{ $source }` is a `<{ $itemType }>`, which isn't a value, so a function can't take it as an argument, and it is a blank here. To give a function a value from it, write its property, as `{ $source }.` followed by the property's name.
+            }
+            [shown] { $itemType ->
+                [several] `{ $source }` can show several components together, a container, not a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function the maths it shows, make them a list first, such as `<collect name="x" componentType="math" from="{ $source }"/>`, and give the function `$x`.
+                [content] `{ $source }` can show content, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `{ $source }.` followed by the property's name.
+               *[other] `{ $source }` can show a `<{ $itemType }>`, which isn't a value, so a function can't take what it shows as an argument, and it is a blank here. To give a function a value from it, write a property of what it shows, as `{ $source }.` followed by the property's name.
+            }
+           *[other] { $itemType ->
+                [several] `{ $source }` holds an item of several components, which isn't a value, so a function can't take its items as arguments, and it is a blank here. To give a function a value an item holds, give it a name, such as `name="P"`, and write `{ $source }[1].P`.
+                [content] `{ $source }` holds content, not values, so a function can't take its items as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
+               *[other] `{ $source }` holds `<{ $itemType }>`s, which aren't values, so a function can't take them as arguments, and it is a blank here. To give a function a value from an item, write the item's property, as `{ $source }[1].` followed by the property's name.
+            }
+        }
+       *[numberAsBoolean] { $form ->
+            [tag] This `{ $source }` is { $valueKind ->
+                [math] a math
+               *[other] a number
+            }, not true or false, so it is a blank here. To test it, write a comparison, such as one with `!= 0`.
+            [list] `{ $source }` holds numbers, not values that are true or false, so it is a blank here. To test one, write a comparison such as `{ $source }[1] != 0`.
+           *[other] `{ $source }` is { $valueKind ->
+                [math] a math
+               *[other] a number
+            }, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } != 0`.
+        }
+    }
+
+# Inside a `<number convertBoolean>` (also an `<award>`'s or `<choice>`'s
+# `credit`), every boolean counts as 1 or 0 (D67 decision 1), so a boolean
+# compared with a number is compared as 1 or 0. That works, but is hard to
+# read, so the message suggests a plain form that means the same. $reason is
+# `boolean` for a boolean compared with a number that tests it is true
+# (`$b = 1`, `$b != 0`; $source is the boolean as written, `$b`, or logic in
+# parentheses, `($n > 1)`), `negated`
+# for one that tests it is false (`$b = 0`, `$b != 1`), `other` for any
+# other comparison of a boolean with a number (`$b > 0`, `$b = $n`), and
+# `literal` for a number compared with the word `true` or `false`
+# (`$n = true`; $source is the number as written, $literal the word, $count
+# the 1 or 0 it counts as, and $rewritten the comparison with $count in place
+# of the word, `$n = 1` or `$n != 1`). `true`, `false`, `not`,
+# `convertBoolean` and the references are DoenetML, so they stay in English.
+counted-boolean-compared-with-number = { $reason ->
+        [literal] Here `{ $literal }` counts as { $count }, so this compares `{ $source }` with { $count }. To say so, write `{ $rewritten }`, or, to test a number, a comparison such as `{ $source } != 0`.
+        [negated] Here `{ $source }` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test that it is false, write `not { $source }` or `{ $source } = false`.
+        [other] Here `{ $source }` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, compare it with `true` or `false` instead, such as `{ $source } = true`.
+       *[boolean] Here `{ $source }` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, write `{ $source }` or `{ $source } = true`.
+    }
+
+# Ordering a text against a number with `<`, `>`, `<=` or `>=` (D58): it is
+# never true, and nothing is converted. `=` between them compares the text with
+# the number and is not warned of. $source is the text, as written (`$t`), and
+# $operator the ordering written. When $isSectionNumber is `true`, $source is
+# a section's `sectionNumber` (a text, such as `2.1`), and $sectionOf the
+# section (`$s`), whose `ownNumber` is its position as a number (D56).
+# `sectionNumber` and `ownNumber` are DoenetML, so they stay in English.
+text-ordered-against-number = { $isSectionNumber ->
+        [true] `{ $source }` is a text, so ordering it against a number with `{ $operator }` is never true. To compare the section's own position as a number, write `{ $sectionOf }.ownNumber`.
+       *[other] `{ $source }` is a text, so ordering it against a number with `{ $operator }` is never true.
+    }
+
+# An info, not a warning: a list written as text (`<mathList>`, a list
+# attribute, the text of a `<sum>` or `<sort>`) whose brackets don't balance
+# (#2492). That is valid DoenetML, often meant (`a) apple, b) banana`), so the
+# message only explains how the list was read. Brackets keep what is inside
+# them in one entry only when they all balance, so here none of them do: a
+# comma or space inside them separates entries like any other.
+# $componentType is an element name, part of the DoenetML language, so it
+# stays in English.
+list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.
+
+# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`,
+# written as text alone, is a list of maths, and its pieces here are all runs
+# of letters, at least one of several letters ($piece, such as `red`), which
+# math reads as a product of one-letter variables (r·e·d). Text was probably
+# meant. Where the list sits never changes its type. `type="text"` and the
+# tag stay in English.
+list-math-pieces-read-as-products = This `<list>` is a list of maths, so `{ $piece }` is read as a product of variables, one per letter. For a list of words, write `<list type="text">`.
+
+# A math written with a comma outside brackets (`1, 2`): a math is one value
+# (D81), so it can't hold several. Commas inside brackets (a tuple, an
+# interval, a set) are fine. $where says where the math is written:
+# - `list`: a `<math>` as a child of a list of maths or numbers ($component,
+#   the list's tag as written: `list`, `mathList`, `numberList`, …), where
+#   each `<math>` is one entry, so the items belong in the list itself, whose
+#   text is split at its commas;
+# - `math`: a `<math>` anywhere else; several values are a `<list>`;
+# - `number`: what is written in a `<number>` or `<integer>` ($component),
+#   one number; several numbers are a `<list>` written in its place (a
+#   `<number>` can't hold a list), with `type="number"` for a list of
+#   numbers. When $thousands is `yes`, the content may be one number written
+#   with a thousands separator (`1,000`), and $plain is it without the
+#   commas (`1000`);
+# - `attribute`: the attribute $attribute of the tag $component, which holds
+#   one math; $fix is `listInput` (a `prefill` of a `<mathInput>`: a
+#   `<mathInput list>` takes a list), `and` (`assumptions`: several are
+#   joined with `and`; $joined is the assumptions written, joined with
+#   `and`, when $hasItems is `yes`) or `brackets` (one value such as a tuple,
+#   also the `coords` of a `<point>`);
+# - `content`: what is written in the tag $component, which holds one value;
+#   $fix is `listInput` (a `<mathInput>`), `brackets` (an object: a
+#   `<point>`, `<vector>` or `<interval>`, whose coordinates or endpoints go
+#   in brackets) or `list`.
+# $items is the math's content as written (`1, 2`, `$a, 2`), given when
+# $hasItems is `yes`. The tags, attributes, $items, $plain and $joined are
+# DoenetML, which stays in English.
+list-math-child-with-commas = { $where ->
+        [list] A `<math>` is one value, and each `<math>` in a `<{ $component }>` is one entry, so it can't hold several values separated by commas. Write the items in the `<{ $component }>` itself{ $hasItems ->
+            [yes] , as `<{ $component }>{ $items }</{ $component }>`
+           *[other] {""}
+        }.
+        [attribute] `{ $attribute }` on a `<{ $component }>` is one value, so it can't hold several values separated by commas{ $hasItems ->
+            [yes] {" "}(`{ $attribute }="{ $items }"`)
+           *[other] {""}
+        }. { $fix ->
+            [listInput] For an input that takes a list, write `<{ $component } list>`.
+            [and] To give several, join them with `and`{ $hasItems ->
+                [yes] , as `{ $attribute }="{ $joined }"`
+               *[other] , as `x > 0 and y > 0`
+            }.
+           *[other] Write one value, or put a tuple in brackets, as `(1, 2)`.
+        }
+        [content] A `<{ $component }>` holds one value, so what is written in it can't be several values separated by commas{ $hasItems ->
+            [yes] {" "}(`{ $items }`)
+           *[other] {""}
+        }. { $fix ->
+            [listInput] For an input that takes a list, write `<{ $component } list>`.
+            [brackets] Write one value, or put a tuple in brackets, as `(1, 2)`.
+           *[other] For several values, write a `<list>`{ $hasItems ->
+                [yes] , as `<list>{ $items }</list>`
+               *[other] {""}
+            }; for one value such as a tuple, put it in brackets.
+        }
+        [number] A `<{ $component }>` is one number, so it can't hold several values separated by commas{ $hasItems ->
+            [yes] {" "}(`{ $items }`)
+           *[other] {""}
+        }. { $thousands ->
+            [yes] For the number { $plain }, write it without the comma, as `<{ $component }>{ $plain }</{ $component }>`. For several numbers, write a `<list>` in place of the `<{ $component }>`, as `<list>{ $items }</list>`, or `<list type="number">{ $items }</list>`.
+           *[other] For several numbers, write a `<list>` in place of the `<{ $component }>`{ $hasItems ->
+                [yes] , as `<list>{ $items }</list>`, or `<list type="number">{ $items }</list>`
+               *[other] , with `type="number"` for a list of numbers
+            }.
+        }
+       *[math] A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`{ $hasItems ->
+            [yes] , as `<list>{ $items }</list>`
+           *[other] {""}
+        }; for one value such as a tuple, put it in brackets.
+    }
+
+# A `<list>`'s `type` names no type of list (D76: an invalid attribute value is
+# an error; D83). The `type` is ignored and the list's type is decided from
+# what it holds, as if no `type` were written. $type is what the author wrote,
+# and $allowed the keywords a list's type may be (the value types and
+# `content`), each already in double quotes and joined; the tag of an object
+# is a type too. $suggestion is `number` for `integer` (integers, numbers and
+# maths are one type), `content` for the tag of content (`p`, `section`: all
+# content is one type), and `none` otherwise. The types and tags are
+# DoenetML, which stays in English.
+list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }, or the tag of an object, such as `point` or `atom`.{ $suggestion ->
+        [number] {" "}Write `type="number"`: integers, numbers and maths are one type.
+        [content] {" "}Write `type="content"`: all content is one type.
+       *[none] {""}
+    } It is ignored, and the list's type is decided from what it holds.
+
+# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
+# as text alone, is a list of maths, and its pieces here are all tuples
+# ($piece, such as `(1, 2)`); in a `<graph>`, a list of maths draws nothing.
+# Where the list sits never changes its type. `type="point"` and the tags
+# stay in English.
+list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so its tuples, such as `{ $piece }`, are not drawn. To draw them as points, write `<list type="point">`.
+
+# An input ($input, the tag as written: `mathInput`, `slider`, `choiceInput`,
+# …) written as a child of a tag that doesn't show its children ($tag, as
+# written: `list`, a typed list such as `mathList`, `sort`, `shuffle`, a list
+# operator such as `tally`, `math`, `text`, `point`, a `row` of a `matrix`,
+# or a `mathInput` or `matrixInput`, which reads its children as its value,
+# …); or of a `<label>`, `<title>` or `<shortDescription>` ($reason is
+# `names`), which names something in a few words, so an input in it has no
+# meaning; or of a `<ref>` ($reason is `link`), whose children are the text
+# of its link, clicked as a whole, so an input there can't be used; or of a
+# `<choice>` of an inline `<choiceInput>` or inline `<answer>` ($reason is
+# `choice`), shown as text in its menu, so it can't show an input ($reason
+# is `notShown` otherwise); at any depth, also in a `<group>`, an
+# iteration, an option, a case or a `<p>` there, and $tag is the nearest
+# such tag (in a `<list>`, `<sort>` or `<shuffle>`, only an input written
+# as an item, or as the one component of a wrapper there, COLL-3). An input
+# is a thing shown where it is written, not a value; a reference to it (`$x`)
+# is its value (REF-1a, D46). The message suggests writing the input outside
+# the tag with a name and putting the reference in it. When $copied is
+# `yes`, the input isn't written there but pasted by a `copy` ($copyTag, the
+# tag of the copy as written, such as `group` for `<group copy="$g"/>`;
+# $copyAttribute, `copy` or `copyWithState`, as written),
+# whose source holds it: a copy is its source's DoenetML pasted in place, so
+# the input is a new one written there (CPY-1); the message then suggests a
+# reference to the input in place of the copy. When $copied is `choices`,
+# the input is in a `<choice>` of the source of an inline `<choiceInput>` or
+# `<answer>` made with `copy` or `extend` ($copyTag and $copyAttribute, as
+# written, `extend` among them), whose source shows its choices as a list:
+# the copy shows them as text in its menu, where the input can't be shown.
+# The tags, $copyAttribute and `$x` are DoenetML, which stays in English.
+input-written-where-not-shown = { $copied ->
+        [choices] This `<{ $copyTag } { $copyAttribute }>` is inline, a menu showing each choice as text, but a choice it { $copyAttribute ->
+            [extend] shows
+           *[other] pastes
+        } from its source holds a `<{ $input }>`, an input, which can't be shown there. Make it from a source whose choices hold no input, or show it as a list of choices, not inline.
+       *[other] { $copied ->
+            [yes] This `<{ $copyTag } { $copyAttribute }>` pastes its source's `<{ $input }>` here as a new input, which is shown where it is written, but the `<{ $tag }>` it is in
+           *[other] This `<{ $input }>` is an input, which is shown where it is written, but the `<{ $tag }>` it is written in
+        } { $reason ->
+            [names] names something in a few words, so an input in it has no meaning
+            [link] is the text of a link, clicked as a whole, so an input in it can't be used
+            [choice] is a choice of an inline `<choiceInput>`, shown as text in its menu, so it can't show an input
+           *[other] doesn't show its children
+        }. { $copied ->
+            [yes] To use the input's value there, put a reference to the input, such as `$x` for a `<{ $input } name="x"/>`, in place of the copy.
+           *[other] Write the `<{ $input }>` outside the `<{ $tag }>` with a name, such as `<{ $input } name="x"/>`, and put `$x`, its value, in the `<{ $tag }>`.
+        }
+    }
+
+# An info (D82): a list in brackets in a `<math>` is its items written
+# there, and the list ($reference, the reference as written, such as `$l`,
+# given when $hasReference is `yes`) has no items now, so `($l)`, `[$l]` or
+# `⟨$l⟩` holds nothing. There is no empty tuple, array or vector, so that is
+# the blank `＿`. Braces give the empty set instead. The list's count can
+# change, so it is an info, gone once the list has items. $reference and the
+# braces are DoenetML, which stays in English.
+list-in-brackets-empty = { $hasReference ->
+        [yes] `{ $reference }`
+       *[other] This list
+    } has no items, so the brackets around it hold nothing, which is a blank: there is no empty tuple, array or vector. Braces around a list give the empty set when it has no items{ $hasReference ->
+        [yes] , as `{"{"}{ $reference }{"}"}`
+       *[other] {""}
+    }.
+
+# A warning (VAL-5, #2722): a `<math>` is written as an interval, with
+# brackets of two kinds around it (`[1, 2, 7)`, `(1, 2, 7]`), but holds
+# $count values, more than an interval's two endpoints, so it can't be read
+# as math and is the blank `＿`. A list in the brackets counts as its items
+# (`[$l, 7)` of a list of two is `[1, 2, 7)`), so $count can change, and the
+# warning goes once there are two. The examples are DoenetML, which stays in
+# English.
+interval-endpoints-too-many = This math is written as an interval with { $count } endpoints, so it is a blank: an interval has two, as `[1, 7)` does. For a tuple or an array of the values, put them in brackets of one kind, as in `(1, 2, 7)` or `[1, 2, 7]`.
+
+# An info (#2713 item 7): a list of texts shows its entries separated by
+# commas, so an entry whose text holds a comma ($entry, the entry's text, such
+# as `red, green`) reads as several when the list is shown: `red, green` and
+# `blue` show as `red, green, blue`. Each entry is still one text. A separator
+# for such lists is to be chosen later, so for now it is an info, and it goes
+# away once no entry holds a comma. $component is the tag the list was written
+# as (`list`, `textList`, `sort`), which is DoenetML and stays in English, or
+# `none` for a list a property makes (`$ci.choiceTexts`), which has no tag the
+# author wrote.
+list-text-entry-holds-comma = The entry `{ $entry }` of { $component ->
+        [none] this list
+       *[other] this `<{ $component }>`
+    } holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.
+
+# An info (D81 item 3): a math is one value, so a `<mathInput>` refuses what
+# the reader entered when it is a list, items separated by a comma outside
+# brackets (`1, 2`), as invalid input. It is an info while that is what is
+# entered. `<mathInput list>` takes a list; `<mathInput>` and `list` are
+# DoenetML, which stays in English.
+math-input-entered-list = What was entered in this `<mathInput>` is a list, items separated by a comma outside brackets, and a `<mathInput>` takes one value, so it is refused. To take a list, write `<mathInput list>`; for one value made of several, such as a point, the reader writes it in brackets, `(1, 2)`.
+
+# An editor hint, not a run-time diagnostic: in a list separated by spaces
+# (`<mathList>`, `<textList>` and the other list tags), a reference written
+# with no space beside other text or another reference is part of the one
+# entry they make together, so `2$a` is one entry and `2 $a` two (#2168,
+# D40). The hint points at the entry so an author can see where the list was
+# split. $entry is the entry as written and $componentType an element name;
+# both are DoenetML, so they stay in English.
+list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType }>`: a reference written with no space beside the text around it is part of the same entry. To make them separate entries, put a space between them.
+
+# An `extend` is the same component again: it shares its source's content and
+# state, so it can't change what the component makes or what its state can
+# hold (#2404). Each message names the tag, what it makes, why an extend can't
+# change it, and what to write instead. $componentType and $attribute are an
+# element name and an attribute name, and $source is the reference the extend
+# is of, as written (`$r`); all three are DoenetML, so they stay in English,
+# as do `extend` and `copy`.
+extend-attribute-changes-content = A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
+
+# $kind says what the children would be: the template of a repeat, the options
+# of a select, the cases of a conditionalContent, the problems of a pretzel,
+# more items of a `<sequence>`, `<sort>`, `<shuffle>` or `<collect>` (`items`:
+# a `<list>` holding the reference and $written, the children as written, or
+# `…`, is suggested, D71 item 8), or else the inputs the tag makes its content
+# from. `value` and `object` are for
+# children written inside an extend of a value (`<math>`, `<text>`, an input,
+# an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
+# what it holds, so an extend of it can't be given more (D71). For a value,
+# the message suggests a new tag holding the reference and the children, which
+# gives the value meant; for an object, or an input (also a `<slider>`, a
+# `<codeEditor>`, a `<subsetOfRealsInput>` or an `<orbitalDiagramInput>`),
+# whose children say what it is bound to, a `copy`, which makes a new one.
+# `logic` is a value whose children are one logical expression (a `<boolean>`): the children are
+# joined to the reference with `and` or `or`, `and` in the example; children
+# that go on from the reference (`= false`) are written right after it, with
+# kind `value`. `test` is a tag that tests what its children are
+# (`<isNumber>`, `<isBetween>`, `<matchesPattern>`), whose reference, true or
+# false, is nothing it could test, so no form is suggested.
+# $written is the children as written (`+1`), without a `<label>`,
+# `<shortDescription>` or `<description>` the tag takes no such child for,
+# or `…` where they hold a backtick; for `value`, it starts with a space
+# where it would otherwise run into the reference (` x`, and in a list
+# ` $b`, which next to the reference would be one entry with it). `presentation` is for an extend of a value or an object given only
+# such children, a `<label>`, `<shortDescription>` or `<description>` its tag
+# doesn't take (a `<number>` takes no `<label>`, a `<point>` no
+# `<shortDescription>`): $children lists them, already joined (`<label>`, or
+# several, such as `<label>`, `<description>`), with $childCount their
+# number. A tag that takes one (a `<point>`'s `<label>`) may be given it on an
+# extend. `and` and `or` are DoenetML, so they stay in English.
+extend-children-change-content =
+    { $kind ->
+        [presentation] { $childCount ->
+            [one] A `<{ $componentType }>` takes no { $children }, and an `extend` of `{ $source }` is the same `<{ $componentType }>`, so it can't be given one. To show `{ $source }` again, remove the { $children }.
+           *[other] A `<{ $componentType }>` takes none of { $children }, and an `extend` of `{ $source }` is the same `<{ $componentType }>`, so it can't be given them. To show `{ $source }` again, remove them.
+        }
+        [value] Children written inside an `extend` of a `<{ $componentType }>` would change what it holds, but an extend is the same `<{ $componentType }>` as `{ $source }`. To make a new `<{ $componentType }>` from `{ $source }` and more, write `<{ $componentType }>{ $source }{ $written }</{ $componentType }>`.
+        [logic] Children written inside an `extend` of a `<{ $componentType }>` would change what it holds, but an extend is the same `<{ $componentType }>` as `{ $source }`. To make a new `<{ $componentType }>` from `{ $source }` and more, write a `<{ $componentType }>` joining them with `and` or `or`, such as `<{ $componentType }>{ $source } and { $written }</{ $componentType }>`.
+        [test] An `extend` of `{ $source }` is the same `<{ $componentType }>`, so it takes no children.
+        [object] Children written inside an `extend` of a `<{ $componentType }>` would change what it is, but an extend is the same `<{ $componentType }>` as `{ $source }`. To make a new `<{ $componentType }>` starting from `{ $source }`, use `copy`: `<{ $componentType } copy="{ $source }">{ $written }</{ $componentType }>`.
+        [template] Children written inside an `extend` of a `<{ $componentType }>` would be a new template, but an extend shows the same content as `{ $source }`. To repeat a different template, use `copy`.
+        [options] Children written inside an `extend` of a `<{ $componentType }>` would be new options, but an extend shows the same choice as `{ $source }`. To choose from more options, use `copy`.
+        [cases] Children written inside an `extend` of a `<{ $componentType }>` would be new cases, but an extend shows the same content as `{ $source }`. To choose from other cases, use `copy`.
+        [problems] Children written inside an `extend` of a `<{ $componentType }>` would be new problems, but an extend shows the same problems as `{ $source }`, arranged the same way. To arrange more problems, use `copy`.
+        [items] Children written inside an `extend` of a `<{ $componentType }>` would be more items, but a `<{ $componentType }>` makes its items itself, and an extend shows the same items as `{ $source }`. To make a list of its items and more, write `<list>{ $source } { $written }</list>`.
+       *[other] Children written inside an `extend` of a `<{ $componentType }>` would be new inputs to what it makes, but an extend shows the same content as `{ $source }`. To make a `<{ $componentType }>` from different children, use `copy`.
+    }
+
+extend-choice-input-choices = Choices written inside an `extend` of a `<choiceInput>` would be new choices, but an extend shares its selection with `{ $source }`, which has no such choice. To offer more choices, use `copy`.
+
+extend-choice-input-shuffle-order = An `extend` of a `<choiceInput>` shares its selection with `{ $source }`, which counts the choices in the order `{ $source }` shows them, so it can't change `shuffleOrder`. To show the choices in a different order, use `copy`.
+
+# An `extend` of an `<answer>` shares its responses, credit and attempts
+# with its source ($source, the reference as written), so it can't change an
+# attribute that decides them ($attribute, its name as the `<answer>` declares
+# it, whatever case it is written in) (REF-7, D32).
+extend-answer-grading-attribute = An `extend` of an `<answer>` shares its responses and credit with `{ $source }`, which grades them, so it can't change `{ $attribute }`. To grade with a different `{ $attribute }`, use `copy`.
+
+# Inputs, awards or responses written inside an `extend` of an `<answer>`,
+# which shares its responses and credit with its source ($source, the
+# reference as written) (REF-7, D32). A label or description may be written.
+extend-answer-children = What is written inside an `extend` of an `<answer>` would be new inputs, awards or responses, but an extend shares its responses and credit with `{ $source }`. To make an answer that grades more, use `copy`. An extend may be given a `<label>`.
+
+extend-module-attribute = A `<module>` makes its content from its attributes. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To make the module with a different `{ $attribute }`, use `copy`.
+
+# $componentType is `case`, `else` or `option`, and $parentType the tag it is
+# part of: `conditionalContent` or `select`.
+extend-part-of-choosing-tag = `<{ $componentType }>` is part of a `<{ $parentType }>`, and means something only there, so it can't be extended.
+
+# An `extend` or `copyWithState` ($how) of an `<award>` or a `<choice>`
+# ($componentType), which can only be copied (D42). Its state records the last
+# submission of the `<answer>` or `<choiceInput>` ($parentType) holding it, so
+# neither sharing that record nor starting from another one means anything.
+# $source is the reference as written, as `$aw`.
+extend-award-or-choice = `<{ $componentType }>` records the submissions of the `<{ $parentType }>` holding it, so it can't be made with `{ $how }`. Use `copy` to write it again here: `<{ $componentType } copy="{ $source }"/>`.
+
+## A reference written as a different tag
+
+# An `extend` or `copy` written as a different tag than what it is of (D26):
+# `<math extend="$t"/>` asks for a math made from `$t`. That is allowed only
+# between related types, such as math, number, text and boolean, or point,
+# vector and coords. $mix says which form the message suggests:
+# `booleanAsNumber` for a boolean made a number or a math, `numberAsBoolean`
+# for a number or a math made a boolean (D47 decisions 3 and 4), and
+# `textAsBoolean` for a text, or what stands in as one (a `<label>`, a
+# `<textInput>`), made a boolean (D68): `<number convertBoolean>` is the one
+# place a boolean is read as 1 or 0, and a comparison decides a boolean from a
+# number or a text. `standsInAs` is for a component made into a type it
+# doesn't stand in as (D69): $standsInAs lists the tags it does stand in as
+# (`<math>`, or several, such as `<math>`, `<text>`, with $standsInAsCount
+# their number), and $property is a property of it that gives what is meant
+# (`slope` of a `<line>` for a `<number>`), or `none` where it has none, and
+# the message then suggests nothing. `inContent` is
+# for a container (a `<label>`, a `<p>`) made from a value or an object,
+# which it can hold instead. `notAMeasure` is for an `<angle>` made from
+# what is no value, so no measure of an angle: a `<point>`, a `<vector>`, a
+# `<matrix>`, a `<line>`. Any other value of $mix is any other pair.
+# $componentType is the tag the extend or copy is written as, $sourceType the
+# type of what it is made from, and $source the reference, as written (`$t`);
+# all three are DoenetML, so they stay in English, as do `extend`, `copy`,
+# `bindValueTo`, `prefill`, `.text`, `true` and the property. A
+# `<variantControl>` shows nothing, so writing the reference by itself is no
+# advice for one; it is told why instead. $groupFrom is set for a `<group>`
+# made from what a group can't be made from: `collection` for a collection
+# (D64), a list, a `<repeat>`, a `<collect>`, a `<select>` of several and so
+# on, which is many things and keeps its kind; `one` for one component that
+# isn't a composite, such as a `<math>`, an input, a `<point>` or a `<p>`,
+# which keeps its kind too; `onePick` for a chooser or sampler that picks
+# one value of a type the DoenetML decides, $chooser, such as a
+# `<selectFromSequence>` that picks one `<number>`, which stands for that one
+# component. A property or an entry of a list counts as the
+# component it gives: `$m.value` and `$ml[1]` as a `<math>`, a property of
+# several values (`$P.xs`) as a `<mathList>`. The message names the two forms that work, a
+# group holding it, and the same component again, written with $how
+# (`extend`, `copy` or `copyWithState`, as the author wrote it).
+type-change-unrelated =
+    { $mix ->
+        [booleanAsNumber] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`: true or false is not a number. To count it as 1 or 0, write `<number convertBoolean>{ $source }</number>`.
+        [numberAsBoolean] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`: a number is not true or false. To test it, write a comparison such as `<boolean>{ $source } != 0</boolean>`.
+        [textAsBoolean] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`: a text is not true or false. To test it, write a comparison such as `<boolean>{ $source } = true</boolean>`.
+        [standsInAs] { $property ->
+            [none] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`: { $standsInAsCount ->
+                [one] a `<{ $sourceType }>` is read only as a { $standsInAs }, not as anything that could be made from one.
+               *[other] a `<{ $sourceType }>` is read only as one of { $standsInAs }, not as anything that could be made from them.
+            }
+           *[other] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`: { $standsInAsCount ->
+                [one] a `<{ $sourceType }>` is read only as a { $standsInAs }, not as anything that could be made from one.
+               *[other] a `<{ $sourceType }>` is read only as one of { $standsInAs }, not as anything that could be made from them.
+            } To use its { $property }, write `<{ $componentType }>{ $source }.{ $property }</{ $componentType }>`.
+        }
+        [inContent] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`. To show it in a `<{ $componentType }>`, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+        [notAMeasure] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`: an angle is made only from its measure, a math, a number or a text. To show it as it is, write `{ $source }`.
+       *[other] { $groupFrom ->
+            [collection] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: a `<{ $sourceType }>` holds many things, and keeps its kind when a tag is made from it. To put it in a group, write `<group>{ $source }</group>`, with anything else the group holds beside it. To show the same `<{ $sourceType }>` again, write `<{ $sourceType } { $how }="{ $source }"/>`.
+            [one] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: a `<{ $sourceType }>` is one component, not a group, and keeps its kind when a tag is made from it. To put it in a group, write `<group>{ $source }</group>`, with anything else the group holds beside it. To show the same `<{ $sourceType }>` again, write `<{ $sourceType } { $how }="{ $source }"/>`.
+            [onePick] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $chooser }>` that picks one `<{ $sourceType }>`: it stands for that one component, which is not a group. To put it in a group, write `<group>{ $source }</group>`, with anything else the group holds beside it. To show the same `<{ $sourceType }>` again, write `<{ $sourceType } { $how }="{ $source }"/>`.
+           *[other] { $sourceType ->
+                [variantControl] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`. A `<variantControl>` shows nothing, and nothing can be read from it.
+               *[other] A `<{ $componentType }>` can't be made from `{ $source }`, which gives a `<{ $sourceType }>`. To show it as it is, write `{ $source }`.
+            }
+        }
+    }
+
+# $hasPrefill is "true" when the input has a `prefill` attribute. The form
+# suggested to edit the value is the input holding the reference, which shows
+# and writes to it as `bindValueTo` does (D65 decision 6); a `<choiceInput>`,
+# whose children are its choices, is bound with `bindValueTo`. $mix is
+# `none`, or, when the input's value would be a type mix with the source's
+# (D47, D68: a `<booleanInput>` of a number or a text, a `<mathInput>` of a
+# boolean), that mix, as for `type-change-unrelated`; the input that edits
+# the source, $fittingInput, is named instead.
+type-change-input-from-value =
+    { $mix ->
+        [booleanAsNumber] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: an input isn't the same thing as its value, and true or false is not a number. To edit `{ $source }`, write `<{ $fittingInput }>{ $source }</{ $fittingInput }>`.
+        [numberAsBoolean] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: an input isn't the same thing as its value, and a number is not true or false. To edit `{ $source }`, write `<{ $fittingInput }>{ $source }</{ $fittingInput }>`.
+        [textAsBoolean] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: an input isn't the same thing as its value, and a text is not true or false. To edit `{ $source }`, write `<{ $fittingInput }>{ $source }</{ $fittingInput }>`.
+       *[none] { $hasPrefill ->
+            [true] { $componentType ->
+                [choiceInput] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: an input isn't the same thing as its value. To edit `{ $source }`, write `<{ $componentType } bindValueTo="{ $source }"/>`. To start from its value, write `<{ $componentType } prefill="{ $source }"/>`.
+               *[other] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: an input isn't the same thing as its value. To edit `{ $source }`, write `<{ $componentType }>{ $source }</{ $componentType }>`. To start from its value, write `<{ $componentType } prefill="{ $source }"/>`.
+            }
+           *[other] { $componentType ->
+                [choiceInput] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: an input isn't the same thing as its value. To edit `{ $source }`, write `<{ $componentType } bindValueTo="{ $source }"/>`.
+               *[other] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>`: an input isn't the same thing as its value. To edit `{ $source }`, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+            }
+        }
+    }
+
+type-change-from-container = A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>` holding other content. To use its text, write `{ $source }.text`.
+
+# A tag written with `extend` or `copy` always makes one component (D36), so
+# it can be made from a composite only when the DoenetML guarantees that the
+# composite always holds exactly one component. $reason says why it may not:
+# `numToSelect` for a `<select>` or another selector
+# whose $attribute (`numToSelect` or `numSamples`) is not written as 1;
+# `anyNumber` for a composite such as a `<repeat>` or `<collect>`, which can
+# hold any number; and `count` when it, or one $part of it (`case`,
+# `option` or `iteration`), holds $count components, or (`entries`) it holds
+# a list alone whose entries, written out, are $count. $sourceType is the tag
+# of the composite the reason is about (with `entries`, of the list), which
+# may be one $source holds, or the one `$source` indexes (an iteration of a
+# `<repeat>`). $holdsNothing is
+# "true" when $count is zero. $mayHoldFewer is "true" when $count is the most
+# it may hold, as when a `<conditionalContent>` beside other components may
+# show nothing. $indexSelectsOne is "true" when `$source[1]`
+# names one component (with `entries`, the list's first entry), so the
+# message suggests it; an entry has no name of its own. $itemsFit is "false"
+# when no component it holds is of a type the tag can be made from (a
+# `<text>` from a `<collect>` of `<p>`s), so the message suggests no index
+# or name, which would be an error too. To keep several, the message
+# suggests a `<list>` made from `$source`, since a list in a tag of one value
+# is a mismatch (D81), with the `type` of the tag for an `<intersection>`,
+# whose type the load can't read; only a case, option or iteration, or a `<group>`
+# ($sourceType `group`), whose components are content, not a list, is read
+# as one value by the tag holding it. `numToSelect`, `<else>`
+# and the tags are DoenetML and stay in English.
+type-change-composite-not-one =
+    { $itemsFit ->
+        [false] A `<{ $componentType }>` can't be made from `{ $source }`: it can hold several components, and they aren't of a type a `<{ $componentType }>` can be made from, so an index into it wouldn't make one either. To show what it holds, write `{ $source }`.
+       *[other] { $reason ->
+                [numToSelect] { $indexSelectsOne ->
+                    [true] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` holds one only when its `{ $attribute }` is written as 1 or left out. To use its first pick, write `{ $source }[1]`. To keep all it picks, write `<list extend="{ $source }"/>`.
+                   *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a `<{ $sourceType }>` holds one only when its `{ $attribute }` is written as 1 or left out. To keep all it holds, write `<list extend="{ $source }"/>`.
+                }
+                [anyNumber] { $indexSelectsOne ->
+                    [true] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and { $sourceType ->
+                        [intersection] an
+                       *[other] a
+                    } `<{ $sourceType }>` can hold any number. To use the first, write `{ $source }[1]`. { $sourceType ->
+                        [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
+                       *[other] To keep them all, write `<list extend="{ $source }"/>`.
+                    }
+                   *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and { $sourceType ->
+                        [intersection] an
+                       *[other] a
+                    } `<{ $sourceType }>` can hold any number. { $sourceType ->
+                        [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
+                       *[other] To keep them all, write `<list extend="{ $source }"/>`.
+                    }
+                }
+               *[count] { $part ->
+                    [case] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and a case of the `<{ $sourceType }>` { $mayHoldFewer ->
+                        [true] may hold up to { $count }
+                       *[other] holds { $holdsNothing ->
+                            [true] nothing
+                           *[other] { $count }
+                        }
+                    }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                    [option] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and an option of the `<{ $sourceType }>` { $mayHoldFewer ->
+                        [true] may hold up to { $count }
+                       *[other] holds { $holdsNothing ->
+                            [true] nothing
+                           *[other] { $count }
+                        }
+                    }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                    [iteration] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and an iteration of the `<{ $sourceType }>` { $mayHoldFewer ->
+                        [true] may hold up to { $count }
+                       *[other] holds { $holdsNothing ->
+                            [true] nothing
+                           *[other] { $count }
+                        }
+                    }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                    [entries] { $indexSelectsOne ->
+                        [true] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
+                            [true] may hold up to
+                           *[other] holds
+                        } { $count }. To use one of them, write `{ $source }[1]`. To keep them all, write `<list extend="{ $source }"/>`.
+                       *[other] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
+                            [true] may hold up to
+                           *[other] holds
+                        } { $count }. To use one of them, write an index after the name of the `<{ $sourceType }>`, such as `[1]`, giving it a name if it has none. To keep them all, write `<list extend="{ $source }"/>`.
+                    }
+                   *[other] { $holdsNothing ->
+                        [true] A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>` that holds nothing.
+                       *[other] { $indexSelectsOne ->
+                            [true] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
+                            [true] may hold up to
+                           *[other] holds
+                        } { $count }. To use one of them, write `{ $source }[1]` or name it. To keep them all, write `<list extend="{ $source }"/>`.
+                           *[other] A `<{ $componentType }>` can be made from a `<{ $sourceType }>` only when it holds one component, and `{ $source }` { $mayHoldFewer ->
+                            [true] may hold up to
+                           *[other] holds
+                        } { $count }. To use one of them, give it a name and refer to it by that name. { $sourceType ->
+                            [group] To read them all as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+                           *[other] To keep them all, write `<list extend="{ $source }"/>`.
+                        }
+                        }
+                    }
+                }
+            }
+    }
+
+# $componentType is a tag that makes its list of values itself from its
+# attributes, such as `<sequence>` or `<sampleRandomNumbers>`. Written with
+# `extend` or `copy`, it can be made only from one component of its own type,
+# and `$source` isn't always one: it holds several, or another type, or it
+# is a property or an entry of a list. $makes is `content` when
+# $componentType is a tag that makes its content itself, such as `<repeat>`,
+# `<select>` or `<collect>`, and `$source` is a property or an entry of a
+# property or a list (`$s.value`, `$l[2]`), which is a value, never such a tag
+# (#2546); otherwise it is `values`. With `content`, $sourceIs is `value` for
+# such a value, and `other` for anything else that isn't the same tag: a
+# component of another type (`$n`), or an iteration or pick (`$r[1]`) (D48
+# decision 2). With either, $sourceIs is `branch` when `$source` is a
+# `<conditionalContent>` or a `<select>` that picks one, or reaches through
+# one or through the picks of a `<select>` (`$cc`, `$cc.r`, `$s[2].r`), so
+# that it can name a different written tag, or none, as what is shown
+# changes (D78.1);
+# $branch is then `case` or `option`, and the message suggests a `<list>` made
+# from `$source`, which reads what is shown (D74's amendment). The tags and
+# `$source` are DoenetML and stay in English.
+type-change-own-type-only = { $makes ->
+        [content] { $sourceIs ->
+            [other] A `<{ $componentType }>` makes its content itself, so it can be made only from another `<{ $componentType }>`, and `{ $source }` isn't one. To show it as it is, write `{ $source }`.
+            [branch] A `<{ $componentType }>` makes its content itself, so it can be made only from a reference that always names the same `<{ $componentType }>`, and `{ $source }` names what the { $branch ->
+                [option] option picked
+               *[case] case shown
+            } holds, which would change with what is shown. To keep what is shown as a list, write `<list extend="{ $source }"/>`.
+           *[value] A `<{ $componentType }>` makes its content itself, so it can be made only from another `<{ $componentType }>`, and `{ $source }` is a value. To show it as it is, write `{ $source }`.
+        }
+       *[values] { $sourceIs ->
+            [branch] A `<{ $componentType }>` makes its values from its own attributes, so it can be made only from a reference that always names the same `<{ $componentType }>`, and `{ $source }` names what the { $branch ->
+                [option] option picked
+               *[case] case shown
+            } holds, which would change with what is shown. To keep what is shown as a list, write `<list extend="{ $source }"/>`.
+           *[other] A `<{ $componentType }>` makes its values from its own attributes, so it can be made only from another `<{ $componentType }>`, and `{ $source }` isn't always one. To show it as it is, write `{ $source }`.
+        }
+    }
+
+# What `$source` holds can be of more than one type, $types, a list of tags
+# already joined (`<math>`, `<number>`). $isList is "true" when
+# $componentType is a list, such as `<mathList>`, which takes any number of
+# components, all of one type. A name the cases of a `<conditionalContent>`
+# (or the options of a `<select>`) declare with different tags is
+# `reference-name-type-changes-with-branch` instead, on a tag as bare.
+type-change-composite-types-differ =
+    { $isList ->
+        [true] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is all of one type, and it holds { $types }. To read them all as one list, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+       *[other] A `<{ $componentType }>` can be made from `{ $source }` only when what it holds is always of one type, and it can hold { $types }. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+    }
+
+# What `$source` holds is a reference whose type the DoenetML does not give:
+# $what is `property` for a property, such as `$P.x`, and `reference` for
+# any other, such as an index or the value of a repeat.
+type-change-composite-type-unknown =
+    { $what ->
+        [property] A `<{ $componentType }>` can be made from `{ $source }` only when the type of what it holds is known from the DoenetML, and it holds a property, whose type isn't. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+       *[other] A `<{ $componentType }>` can be made from `{ $source }` only when the type of what it holds is known from the DoenetML, and it holds a reference whose type isn't. To read what it holds as one value, write `<{ $componentType }>{ $source }</{ $componentType }>`.
+    }
+
+# The index of `$source` names nothing now, such as an iteration past the
+# last one, so the tag $componentType is missing, and shown as a blank, until
+# the index names something again.
+type-change-index-names-nothing = `{ $source }` names nothing now, so this `<{ $componentType }>` is missing until it does.
+
+# `$source` is a composite that holds nothing now, such as a
+# `<conditionalContent>` with no case true and no `<else>`, or one whose
+# active case holds nothing, so the tag $componentType is missing, and shown
+# as a blank, until it holds one component again.
+type-change-composite-holds-nothing = `{ $source }` holds nothing now, so this `<{ $componentType }>` is missing until it holds one component.
+
+# `$source` is a property whose value is a list of values, each of the type
+# it is, such as the selected values of a `<choiceInput>` (`$ci`), and it
+# holds no value now ($holds is `none`) or $count values, two or more
+# ($holds is `several`), so the tag $componentType, made from one of them,
+# is missing, and shown as a blank, until it holds one (#2546).
+type-change-property-not-one-value = { $holds ->
+        [none] `{ $source }` holds no value now, so this `<{ $componentType }>` is missing until it holds one.
+       *[several] `{ $source }` holds { $count } values now, so this `<{ $componentType }>` is missing until it holds one.
+    }
+
+# $value is the value of `$source` now. $valueCheck says what it would have
+# to be: a tuple, such as (1, 2), for a point, vector or coords; a measure
+# (`measure`), not a tuple, vector, list, matrix, interval or set, for an
+# angle made from a math or a text (D78 decision 3), or (`measureFromText`)
+# for an angle made from a text that can't be read as math at all, such as
+# LaTeX (`\frac{\pi}{2}`) in a text without `isLatex`, an attribute of the
+# `<text>` that stays in English; or a number, for a
+# number made from a text. `numberInContent` is for a `<number>` whose
+# content holds a text that isn't a number (`<number>$t</number>`, REF-5):
+# $source is then empty. `arrayInContent` is for a `<point>` or `<vector>`
+# whose content (or `coords` or `displacement`) is an array in square
+# brackets, `[5, 6]`, which isn't coordinates (#2737), or a set, `{5, 6}`,
+# or an interval, `(5, 6]` (#2778), as $kind says (`array`, `set` or
+# `interval`): $suggestion (when $hasSuggestion is `true`) is the same
+# entries (an interval's endpoints) in parentheses, `(5, 6)`; an empty set,
+# `{}`, has no entries to suggest, so $hasSuggestion is `false`. $source is
+# empty.
+# `arrayInList` is the same for an entry of a list of points or vectors,
+# written in a list and not as a tag of its own (`[3,4]` in
+# `<lineSegment endpoints="[3,4] (1,2)">` or in a `<pointList>`): the message
+# is at the list, or at the attribute that holds it. `arrayInAttribute` is
+# the same for a point or vector written as an attribute of another tag
+# (`<ray endpoint="[3,4]">`): $source is the attribute's name, and the
+# message is at the attribute.
+type-change-value-not-convertible =
+    { $valueCheck ->
+        [arrayInList] An entry of this list, { $value }, is { $kind ->
+            [set] a set
+            [interval] an interval
+           *[array] an array
+        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses{ $hasSuggestion ->
+            [true] , such as { $suggestion }.
+           *[other] .
+        }
+        [arrayInAttribute] `{ $source }` reads { $value }, { $kind ->
+            [set] a set
+            [interval] an interval
+           *[array] an array
+        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses{ $hasSuggestion ->
+            [true] , such as { $suggestion }.
+           *[other] .
+        }
+        [arrayInContent] This `<{ $componentType }>` reads { $value }, { $kind ->
+            [set] a set
+            [interval] an interval
+           *[array] an array
+        }, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses{ $hasSuggestion ->
+            [true] , such as { $suggestion }.
+           *[other] .
+        }
+        [tuple] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't a tuple of coordinates, so it is missing until it is.
+        [measure] A `<{ $componentType }>` can't be made from `{ $source }` while its value, { $value }, isn't the measure of an angle, so it is missing until it is.
+        [measureFromText] A `<{ $componentType }>` can't be made from `{ $source }` while its text, “{ $value }”, can't be read as math, so it is missing until it can. If the text is LaTeX, write `isLatex` on it.
+        [numberInContent] This `<{ $componentType }>` reads the text “{ $value }”, which isn't a number, so it is missing until it is.
+       *[number] A `<{ $componentType }>` can't be made from `{ $source }` while its value, “{ $value }”, isn't a number, so it is missing until it is.
+    }
+
 ## Children that do not match
+
+# An attribute written with no value, such as `for=""` on a `<repeat>`, where
+# the attribute needs one: it is not a true/false attribute, for which an
+# empty value means true. $attribute is its name, as written, which is
+# DoenetML and stays in English.
+attribute-empty = The `{ $attribute }` attribute is empty, and it needs a value. Write one, as `{ $attribute }="…"`, or remove the attribute.
+
+# An attribute that needs a number, read before anything else in the
+# document (such as `numVariants` on a `<variantControl>`), written as text
+# that isn't one: `numVariants="abc"`. The attribute is ignored. $attribute
+# is its name and $value what was written, both DoenetML, which stay in
+# English.
+attribute-not-a-number = The `{ $attribute }` attribute needs a number, and `{ $value }` isn't one, so the attribute is ignored. Write a number, or remove the attribute.
 
 children-invalid-attribute-format = Invalid format for attribute { $attribute } of `<{ $componentType }>`.
 
 # $children is the list of child types that did not match, already joined.
-children-invalid = Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
+# With $rowOfTabular "true", the parent is a `<matrix>` and each child it
+# didn't take is a `<row>` of a `<tabular>` that the matrix references, as
+# one written in a `<setup>`; $rows are those references as written, already
+# joined and quoted (`$r1`), and $numRows how many. A `<row>` is a tabular's row by where it is
+# written. The tags and the example stay in English.
+children-invalid = { $rowOfTabular ->
+        [true] { $numRows ->
+            [one] { $rows } is a `<row>` of a `<tabular>`, by where it is written, so this `<matrix>` leaves it out.
+           *[other] { $rows } are `<row>`s of a `<tabular>`, by where they are written, so this `<matrix>` leaves them out.
+        } To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.
+       *[other] Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
+    }
+
+# An `<li>` written directly in a `<list>` (D46 part 1 item 4). A `<list>`
+# holds values, objects or content; the items of a bulleted or numbered list
+# are written in a `<ul>` or `<ol>`. The `<li>` is left out. The
+# tags stay in English.
+list-item-in-list = An `<li>` isn't an item of a `<list>`, so it is left out. For a bulleted list, write `<ul>` in place of `<list>`, or `<ol>` for a numbered one.
+
+# A `<list>` with no `type` decides its type from its items when the document
+# loads (D46 part 1 item 2), but the type of one of them can't be read then,
+# so the list is read as a list of maths (the fallback). $kind is
+# `reference` when $item is a reference as written (`$r[1].inner[1].a`), or
+# `component` when $item is a tag name (`collect`). `type`, `<list>` and
+# `<list type="text">` stay in English.
+list-item-type-unknown = The type of { $kind ->
+        [component] the items of `<{ $item }>`
+       *[reference] `{ $item }`
+    } can't be read when the document loads, so this `<list>`, which has no `type`, is read as a list of maths. If its items are values, write `type` to say which, such as `<list type="text">`.
+
+## Attributes that do nothing as written (D76)
+
+# An attribute the tag has, written where the tag's mode doesn't read it
+# (`mean` on `<sampleRandomNumbers type="uniform">`). $attribute and $mode are
+# attribute names, $componentType a tag, and $value and the items of $values
+# (an "or" list, each already in backticks) values of $mode: all DoenetML, so
+# they stay in English. $written is `false` when $mode isn't written and
+# $value is its default.
+attribute-ignored-in-mode = The `{ $attribute }` attribute is ignored: a `<{ $componentType }>` reads it only when `{ $mode }` is { $values }, and here `{ $mode }` is `{ $value }`{ $written ->
+        [false] {" "}(the default)
+       *[other] {""}
+    }.
+
+## Sizes (`width`, `height`, #1788)
+
+# A size the component can't read, so it is ignored and the component has its
+# default size, or, on a tag made from another with `copy`, `copyWithState`
+# or `extend` ($fallback is `source`), the size of what it is made from.
+# $attribute is an attribute name and $value what the author wrote; $reason
+# is `no-number` when it doesn't begin with a number, `unit` when $unit is not
+# a unit a size takes, and `negative` for a size below zero. Attribute names
+# and units stay in English.
+component-size-unreadable = The `{ $attribute }` attribute is ignored, so { $fallback ->
+        [source] the size of what it is made from
+       *[default] the default
+    } is used: { $reason ->
+        [no-number] a size begins with a number, such as `300px` or `50%`, and it is `{ $value }`.
+        [negative] a size can't be negative, and it is `{ $value }`.
+       *[unit] `{ $unit }` isn't a unit of size. Write pixels (`px`), a percentage (`%`), or `in`, `cm`, `mm` or `pt`.
+    }
+
+# A size written in `em`, which DoenetML reads as a multiple of 100% of the
+# space available, not, as in CSS, as a multiple of the font size. $percent is
+# the percentage it is read as. Attribute names and units stay in English.
+component-size-em-is-percentage = The `{ $attribute }` attribute is `{ $value }`, which is read as { $percent }% of the space available, not as a size relative to the font. Write `{ $percent }%` to say so.
+
+# A percentage size past 100% (`150%`, `2em`): more than the space there is,
+# so it is read as 100%. $attribute is an attribute name and $value what the
+# author wrote; both stay in English.
+component-size-past-all-the-space = The `{ $attribute }` attribute is `{ $value }`, more than all the space available, so it is read as `100%`.
 
 ## Falling back to a default
 
@@ -773,13 +2332,9 @@ parser-node-unconvertible = Could not convert node { $node } to Dast node.
 # rather than a phrase, so the whole sentence is translatable rather than
 # assembled from halves.
 #
-# The `braces` branch is about `$x{…}`, which v0.7 no longer gives any meaning:
-# it still parses, but the braces and whatever is in them are dropped. So the
-# remedy is to delete them, not to write the index somewhere else around them.
-#
-# The other four: `parens` and `parensFunction` are `$(x)[…]` and `$$(f)[…]`,
-# which differ only in how many dollars the remedy shows — following the `$(…)` one
-# for a function reference would turn it into an ordinary reference. `arguments`
+# `parens` and `parensFunction` are `$(x)[…]` and `$$(f)[…]`, which differ only
+# in how many dollars the remedy shows — following the `$(…)` one for a function
+# reference would turn it into an ordinary reference. `arguments`
 # is `$$f(1)[…]`, where the argument list ran past the path. `unclosed` is the
 # default because it states a fact rather than offering a remedy.
 #
@@ -800,7 +2355,6 @@ parser-node-unconvertible = Could not convert node { $node } to Dast node.
 
 index-element-not-used-as-index =
     The element in brackets after `{ $name }` was not read as an index. { $reason ->
-        [braces] `{"{…}"}` is not part of a reference, so `[…]` written after it is ordinary text. Remove the `{"{…}"}`.
         [parens] `$(…)` ends a reference, so `[…]` written after it is ordinary text. Give the element a name and write the index inside the parentheses, as `$(x[$idx])`.
         [parensFunction] `$$(…)` ends a function reference, so `[…]` written after it is ordinary text. Give the element a name and write the index inside the parentheses, as `$$(f[$idx])`.
         [arguments] A function reference's arguments end it, so `[…]` written after them is ordinary text. An index written before the arguments would pick which function to call rather than part of what it returns; to index the result, give the result a name and index that.
@@ -818,6 +2372,15 @@ name-attribute-invalid =
     }
 
 component-name-invalid-start = Invalid component name "{ $name }". Names must start with a letter.
+
+# $attribute is an attribute name an author wrote, beginning with `_`, which
+# is kept for the attributes DoenetML sets itself.
+attribute-name-invalid-start = Invalid attribute "{ $attribute }". Attribute names cannot start with an underscore.
+
+# A `<repeat>` or `<repeatForSequence>` ($componentType) whose `valueName` and
+# `indexName` are the same name, $name, so a reference to it finds both. The
+# tag and attribute names stay in English.
+repeat-value-name-is-index-name = `valueName` and `indexName` of `<{ $componentType }>` are both `{ $name }`. Give them different names.
 
 ## `<answer>` sugar
 
@@ -844,8 +2407,8 @@ external-doenetml-type-mismatch = Invalid DoenetML retrieved from { $attribute }
 # as written. $component is `none` for a rename that applies to every component
 # accepting the attribute, where naming one would be wrong.
 #
-# The `[deprecation]` opening is a literal marker shared by all four messages,
-# not a word: leave it as it is.
+# The `[deprecation]` opening is a literal marker shared by all the messages
+# in this group, not a word: leave it as it is.
 
 deprecated-attribute-renamed =
     { $component ->
@@ -872,6 +2435,39 @@ deprecated-attribute-to-child = [deprecation] Attribute `{ $attribute }` on `<{ 
 # $attribute and $component naming where. All four stay as written.
 
 deprecated-attribute-value-renamed = [deprecation] Value `{ $value }` of attribute `{ $attribute }` on `<{ $component }>` is deprecated; use `{ $to }` instead.
+
+# `modifyIndirectly`, which any component accepted, is dropped. $component is
+# the tag name it was written on and stays as written, as do `modifyIndirectly`,
+# `fixed` and `disabled`, which are attribute names. "This value" is the value
+# of that component, and "them" the other components that use it: `fixed` goes
+# on those, not on the component the warning names.
+
+deprecated-attribute-modify-indirectly = [deprecation] Attribute `modifyIndirectly` on `<{ $component }>` is deprecated and ignored. To keep the components that use this value from changing it, add `fixed` to them. To keep users from changing an input, use `disabled`.
+
+# An index that selects a child of a container, rather than one of the items a
+# component makes, which an index is for: `$g[2]` on a `<group>`, or `$r[2][1]`
+# on an iteration of a `<repeat>` that holds several components. It still
+# selects the child, for now.
+#
+# $reference is what the author wrote, up to and including that index, with its
+# `$`; $suggestion is the reference to write instead, which names the child.
+# Both stay as written. $container is what the index was applied to:
+# `iteration` for an iteration of $component, `pick` for what $component picked,
+# `case` for what $component shows, and `group` for a `<group>` itself (for which
+# $component is `group`). $component is a tag name and stays as written.
+# $named is `yes` when the child has a name, and $suggestion then uses it;
+# otherwise the suggestion uses `x` as an example of a name to give it.
+
+deprecated-index-selects-child =
+    { $container ->
+        [iteration] [deprecation] `{ $reference }` selects a child of an iteration of a `<{ $component }>` by its position, which is deprecated: an index selects among what a component makes, not among the children of one.
+        [pick] [deprecation] `{ $reference }` selects a child of what a `<{ $component }>` picked by its position, which is deprecated: an index selects among what a component makes, not among the children of one.
+        [case] [deprecation] `{ $reference }` selects a child of what a `<{ $component }>` shows by its position, which is deprecated: an index selects among what a component makes, not among the children of one.
+       *[group] [deprecation] `{ $reference }` selects a child of a `<group>` by its position, which is deprecated: an index selects among what a component makes, not among the children of one.
+    } { $named ->
+        [yes] Write `{ $suggestion }` instead.
+       *[no] Give the child a name, such as `name="x"`, and write `{ $suggestion }` instead.
+    }
 
 
 ## Language coverage
@@ -912,7 +2508,13 @@ pluralize-english-only = `<pluralize>` can only pluralize English, so its text i
 # stay exactly as written; the angle brackets and backticks around them are
 # punctuation this catalog supplies, not part of the name.
 
-schema-element-unrecognized = Element `<{ $tag }>` is not a recognized Doenet element.
+# $suggestion (when $hasSuggestion is `true`) is the element the tag written
+# differs from only in case: tag names are case-sensitive (D51). Tag names
+# stay in English.
+schema-element-unrecognized = Element `<{ $tag }>` is not a recognized Doenet element.{ $hasSuggestion ->
+        [true] {" "}Did you mean `<{ $suggestion }>`?
+       *[other] {""}
+    }
 
 schema-element-not-allowed-at-root = Element `<{ $tag }>` is not allowed at the root of the document.
 
@@ -988,6 +2590,10 @@ select-from-sequence-excluded-too-many-combinations = Excluded over 70% of combi
 # the sequence's own arithmetic. This one is what is left after two hundred
 # draws found no coprime combination among values that could have supplied one.
 select-from-sequence-coprime-none-found = Could not select coprime numbers. All possible values share a common factor.
+
+# Not every value shares a factor, so a coprime selection may exist, but two
+# hundred random draws found none. Which draws are made depends on the variant.
+select-from-sequence-coprime-draws-exhausted = Could not find coprime numbers among the values in 200 random draws, so nothing is selected.
 
 select-from-sequence-too-few-unique-values = Cannot select { $numToSelect } unique values from sequence of length { $numPossibleValues }
 
@@ -1381,3 +2987,670 @@ chart-histogram-categories-ignored =
 # so there is no slot for a width to be a fraction of.
 chart-histogram-bar-width-ignored =
     A histogram's bars are adjacent, with no gap between them, so `barWidth` was not used. Give `bins` fewer cut points to draw wider bars.
+
+## copy and copyWithState (D33)
+
+# `copyWithState` keeps the random choices of what it copies, so an attribute
+# written on it that decides what a choosing tag chooses, $attribute, such as
+# `numToSelect` on a `<select>`, can't take effect. `copy` makes a new
+# $componentType that chooses again. $attribute and $componentType stay in
+# English.
+copy-with-state-changes-choice = `{ $attribute }` decides what this `<{ $componentType }>` chooses, so it can't be written on a `copyWithState`, which keeps the choices it copies. Use `copy` to make a new `<{ $componentType }>` that chooses again.
+
+# As `copy-with-state-changes-choice`, for a child $childType (an `<option>` of
+# a `<select>`, a `<choice>` of a `<choiceInput>` that shuffles its order)
+# added inside a `copyWithState`, which would change what it chooses. $kind is
+# `text` when what was added is text whose pieces become choices (the `4 5` of
+# `<shuffle copyWithState="$s">4 5</shuffle>`), and `element` otherwise.
+copy-with-state-adds-options =
+    { $kind ->
+        [text] Adding text to a `copyWithState` of a `<{ $componentType }>` would add to what it chooses from, which a `copyWithState` keeps. Use `copy` to make a new `<{ $componentType }>` that chooses again.
+       *[other] Adding a `<{ $childType }>` to a `copyWithState` of a `<{ $componentType }>` would change what it chooses, which a `copyWithState` keeps. Use `copy` to make a new `<{ $componentType }>` that chooses again.
+    }
+
+# A random selection (a `<select>`, a `<selectFromSequence>`, ...) whose
+# parameter $attribute reads $reference, a reference as the author wrote it
+# (`$n`, `$P.x`), which reaches a `<{ $changeableType }>`. $kind is `sampler`
+# when that is a sampler (`<sampleRandomNumbers>`, ...), which draws again
+# when what it reads changes or when it is resampled, and `reader` otherwise:
+# something a reader can change, as an input, an answer, a slider, or
+# something a reader drags or writes to (a `<number>` a dragged point reads).
+# $componentType is the selection's own tag. A selection's parameters must
+# come from the DoenetML, so the selection is an error in every variant (D39,
+# SEL-1). The tags, attribute names and `indexName` stay in English.
+choice-parameter-reader-changeable =
+    { $kind ->
+        [sampler] `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, which reaches a `<{ $changeableType }>`, a sampler, which draws again when what it reads changes or when it is resampled. What a random selection chooses from must come from what the author wrote: literals, other random selections (not samplers), content that can't change, and a repeat's `indexName`.
+       *[other] `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, which reaches a `<{ $changeableType }>` that a reader can change. What a random selection chooses from must come from what the author wrote: literals, other random selections (not samplers), content that can't change, and a repeat's `indexName`.
+    }
+
+# A random selection that can't select as written for some value its
+# parameters can take, decided at load (SEL-5). $when names those values, as
+# "`$a` = 1, `$i` = 2" (references are DoenetML, and stay as written); for
+# $kind "unproven" it gives the values at which it can't be decided, or, when
+# the values were bounded instead, their ranges, as "`$i` ∈ {1, 2, 3, …}"
+# (it can't be decided for some values in them).
+# $attribute is the parameter that isn't a number, or, for $kind "letters",
+# the `from` or `to` of a letters sequence whose text isn't letters (as text
+# with space around a letter isn't) (DoenetML). $variantName is a variant
+# name as the author wrote it. For $kind "variantOptions", $reference is the
+# reference an option is copied with, as written (DoenetML), and $when is
+# empty.
+choice-not-always-possible =
+    { $kind ->
+        [values] `<{ $componentType }>` can't always select as written: when { $when }, it has { $numValues ->
+            [one] 1 value
+           *[other] { $numValues } values
+        } to select { $numToSelect } from.
+        [primes] `<{ $componentType }>` can't always select as written: when { $when }, it has { $numValues ->
+            [one] 1 prime
+           *[other] { $numValues } primes
+        } to select { $numToSelect } from.
+        [options] `<{ $componentType }>` can't always select as written: when { $when }, it has { $numValues ->
+            [one] 1 option
+           *[other] { $numValues } options
+        } to select { $numToSelect } from.
+        [coprime] `<{ $componentType }>` can't always select as written: when { $when }, no { $numToSelect } of its values have no common factor.
+        [combinations] `<{ $componentType }>` can't always select as written: when { $when }, every combination of { $numToSelect } values is excluded.
+        [variants] `<{ $componentType }>` can't always select as written: when { $when }, `numToSelect` is { $numToSelect }, but variant { $variantName } has { $numValues ->
+            [one] 1 option
+           *[other] { $numValues } options
+        }.
+        [number] `<{ $componentType }>` can't always select as written: when { $when }, `{ $attribute }` isn't a number.
+        [letters] `<{ $componentType }>` can't always select as written: when { $when }, `{ $attribute }` isn't letters.
+        [variantOptions] DoenetML can't show that `<{ $componentType }>` can always select as written: the option it copies with `{ $reference }` can be a different option in each variant, so a variant may have no option for it, while another option names the variants it is for (`selectForVariants`). Copy an option that the DoenetML decides, or name no variants.
+       *[unproven] DoenetML can't show that `<{ $componentType }>` can always select as written: it can't decide whether it can when { $when }. Write its parameters so that it can, such as with `numToSelect` no larger than the fewest values it can have.
+    }
+
+# A parameter of a random selection that the load-time check can't analyse
+# (SEL-6). $part is what isn't analysable, as written (DoenetML). With
+# $through "component", it is inside the `<{ $throughType }>` that
+# $reference names.
+choice-parameter-not-analysable =
+    { $through ->
+        [component] `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, a `<{ $throughType }>` holding `{ $part }`, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`.
+       *[other] `{ $attribute }` of `<{ $componentType }>` reads `{ $part }`, which DoenetML can't analyse to show that the selection can always be made. A parameter can be a literal; a reference to one value another random selection selects, a repeat's index or value, a module attribute, or a `<number>`, `<integer>` or `<math>` of these; and these combined with `+`, `-`, `*`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round`.
+    }
+
+# A random selection whose parameter $attribute (an attribute name, which
+# stays in English) isn't a number, or, with $kind "letters", isn't letters,
+# so it can't select as written (D39). $componentType is the tag.
+choice-parameter-not-a-number =
+    { $kind ->
+        [letters] `<{ $componentType }>` can't select as written: `{ $attribute }` isn't letters.
+       *[number] `<{ $componentType }>` can't select as written: `{ $attribute }` isn't a number.
+    }
+
+# A document loaded from a URI, $uri, has no reader state, so a
+# `copyWithState` of it has nothing to carry and is made as a `copy`.
+copy-with-state-of-uri = `copyWithState` of `{ $uri }` carries nothing more than `copy`, since a document loaded from a URI has no state. Write `copy`.
+
+# An attribute $attribute written on a `copyWithState` reaches a choosing tag
+# inside it, such as a `<module>` attribute that sets a nested `numToSelect`.
+# The choices copied with the state are kept, so it changes nothing there.
+copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again.
+
+# A `<sort>`, `<shuffle>` or `<list>` ($component) whose items are of more
+# than one type (COLL-4, D41, D46). $first and $second are two of the items found, each
+# described by a kind: "one", a component of the tag $first; "piece", the
+# text $firstPiece the author wrote, read as the tag $first; "group", a
+# `<group>` of $firstCount components; or "item", the items of the
+# collection $first (`repeat`, `select`, `conditionalContent`), each holding
+# $firstCount components; "emptyContent", an empty list of content (an empty
+# `<list type="content">`, or an empty `<list>` with no `type` written in one),
+# which is content where it is an item; or, for a `<list>` only, "type", the
+# list's `type` attribute, written as $first. Likewise for $second (never
+# "type"). $suggestType is `yes` when
+# one of them is text the author wrote and the other a number, math or text,
+# so that `type` (how to read the text) can make them one type; it can't
+# beside a `<p>`, a point, a boolean or a group. $wrap says how to make them
+# one type when one is content an author may take for a value (D46): `m`, an
+# `<m>` ($mTag: `m`, `me` or `men`) beside a math, which a `<math>` around it
+# reads as math; `label`, a `<label>` beside a text, which a `<text>` around it
+# reads as text; `type`, for a `<list>` only, one of them a reference, $emptyRef
+# as written (`$l2`), to an empty `<list>` written with no `type`, so a list
+# of $emptyTag, which a list naming it doesn't type (TYPE-1, #2735): `type`
+# written on it, $suggestedType, the type of the other, makes them one type;
+# `no` otherwise. $mTag is `m` when $wrap isn't `m`.
+reorder-items-of-several-types = `<{ $component }>` takes items of one type, but it has { $firstKind ->
+        [type] `type="{ $first }"`
+        [emptyContent] an empty list of content
+        [group] a `<group>` of { $firstCount } components
+        [item] the items of a `<{ $first }>` (each of { $firstCount } components)
+        [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
+       *[one] a `<{ $first }>`
+    } and { $secondKind ->
+        [emptyContent] an empty list of content
+        [group] a `<group>` of { $secondCount } components
+        [item] the items of a `<{ $second }>` (each of { $secondCount } components)
+        [piece] `{ $secondPiece }` (read as a `<{ $second }>`)
+       *[one] a `<{ $second }>`
+    }. Give each type a `<{ $component }>` of its own{ $suggestType ->
+        [yes] , or write `type` to say how to read the text
+       *[other] {""}
+    }.{ $wrap ->
+        [m] {" "}`<{ $mTag }>` shows LaTeX; it isn't a math. To sort or shuffle it with other maths, write `<math><{ $mTag }>…</{ $mTag }></math>` (or `<math>$mm</math>` for an `<{ $mTag }>` named `mm`), which reads its LaTeX as math.
+        [label] {" "}A `<label>` shows its content; it isn't a text. To sort or shuffle it with other texts, write `<text><label>…</label></text>` (or `<text>$l</text>` for a `<label>` named `l`), which reads it as text.
+        [type] {" "}`{ $emptyRef }` is an empty `<list>` with no `type`, so a list of `<{ $emptyTag }>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<{ $suggestedType }>`s, write `type="{ $suggestedType }"` on it.
+       *[other] {""}
+    }
+
+# A `<sort>` or `<sortIndices>` ($component) of items with no value to
+# compare, with no `sortByProp` (COLL-4, D46): content ($kind `content`, as a
+# `<p>`), or objects other than points and vectors ($kind `object`, as an
+# `<atom>` or a `<line>`). $item is the tag of the first item. $suggestText is
+# `yes` for content with a `text` property, which `sortByProp="text"` sorts by.
+# `sortByProp` and the tags stay in English.
+sort-needs-sort-by-prop = `<{ $component }>` can't compare its items: { $kind ->
+        [content] `<{ $item }>` is content, with no value to sort by
+       *[object] `<{ $item }>` has no value to sort by
+    }. Add `sortByProp` naming the property to compare{ $suggestText ->
+        [yes] , as `<{ $component } sortByProp="text">` compares the text each one shows
+       *[other] , as `<{ $component } sortByProp="name">` does for a property `name`
+    }.
+
+# An attribute read as text when the document loads, before references are
+# resolved ($attribute, as `sortByProp` or a `<sort>`'s `type`), written
+# with a reference (`sortByProp="$t"`), or with text beside one. An error, at
+# the attribute, shown in place of the component (#2627 item 13). The attribute
+# name stays in English.
+attribute-written-as-reference = The attribute `{ $attribute }` can't be written with a reference: it is read when the document loads, before references are. Write its value as text.
+
+# A `<sort>` or `<sortIndices>` ($component) whose `sortByProp` names no
+# property ($property) of an item it sorts, the first such of the tag $item
+# (#2627 item 5, DIAG-3). Reported at load. $suggestion (when $hasSuggestion is
+# `true`) is the property in the case the item has it, as property names are
+# case-sensitive (D51). `sortByProp`,
+# the property and the tags stay in English.
+sort-by-prop-names-nothing = `sortByProp="{ $property }"` names no property of a `<{ $item }>`, so the `<{ $component }>` can't compare its items by it{ $hasSuggestion ->
+        [true] . Did you mean `sortByProp="{ $suggestion }"`?
+       *[other] .
+    }
+
+# An `<answer>` reads a response from a `<conditionalContent>` that is of
+# one type, $firstType, in one case and of another, $secondType, in another
+# (TYPE-2, COMP-11): the response would change type as the case shown
+# changes, so it is an error at load, shown in place of the
+# `<conditionalContent>`. The tags stay in English.
+answer-responses-of-several-types = An `<answer>` reads a response from this `<conditionalContent>` that is a `<{ $firstType }>` in one case and a `<{ $secondType }>` in another, but a response has one type, decided from what is written. Give it one type in every case.
+
+# A field of an `<answer>`'s record of responses (D84) that names nothing:
+# `$a.submittedResponses.m`, where the field (`m`, $field) is the path that
+# reaches a response's source, resolved from the answer as a reference
+# written in it would be. $reference is the reference as written, with its
+# `$`; $record is `currentResponses` or `submittedResponses`. $reason is
+# `noReferent` when the path names nothing, `ambiguous` when it names more
+# than one component (`m` where `sec1.m` and `sec2.m` are both responses),
+# `notResponse` when what it names isn't one of the answer's responses (also
+# a property of a source, `mi.value`), `entry` when it reads an entry ($index)
+# of a response whose source ($source, the path without the index) holds one
+# value, no list (`ci[2]` of a `<choiceInput>` selecting one), and `index`
+# when the path has an index ($index, as written) that is no position
+# (`ci[0]`, `ci[1.5]`). $suggestion is, for `ambiguous`, the reference with a
+# path that reaches one of them (`$a.submittedResponses.sec1.m`), and for
+# `entry` the reference to the whole response (`$a.submittedResponses.ci`).
+# References, names and tags stay in English.
+answer-response-field-names-nothing = `{ $reference }` names nothing: { $reason ->
+        [ambiguous] more than one component is named `{ $field }`, so `{ $field }` doesn't say which response it is. Write the path that reaches the one you mean, such as `{ $suggestion }`.
+        [index] `[{ $index }]` is no position: an index counts from 1, so it is a whole number, 1 or more.
+        [entry] `{ $source }` is a response holding one value, not a list, so it has no entry `[{ $index }]`. Write `{ $suggestion }` for its value.
+        [notResponse] `{ $field }` isn't one of the answer's responses. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
+       *[noReferent] nothing named `{ $field }` is reached from the answer. A field of `{ $record }` is the name of an input, or of another component, whose value the answer records.
+    }
+
+# `$a.submittedResponse` or `$a.currentResponse` (singular, $property) names
+# the one response of an answer that has one (D84). $reason is `several`
+# when the answer has several responses, so the singular names none, or
+# `positional` for a retired positional name such as `submittedResponse2`
+# ($property as written). $record is `submittedResponses` or
+# `currentResponses`; $reference the reference as written, with its `$`;
+# $suggestion the reference with the record and a field, such as
+# `$a.submittedResponses.mi` (the first named input, else `mi`). References
+# and names stay in English.
+answer-response-singular-of-several = { $reason ->
+        [positional] `{ $reference }` names nothing: an answer's responses are reached by name, not by position.
+       *[several] `{ $reference }` names nothing: `{ $property }` is the one response of an answer that has one, and this answer has several.
+    } Write the name of the response's input after `{ $record }`, such as `{ $suggestion }`, and name the input if it has no name.
+
+# A reference reads a property whose type isn't decided from what is written
+# (TYPE-3), so it is an error in place of the reference. $source is the
+# reference as written (DoenetML, which stays in English). $what is
+# `responses` for an `<answer>`'s responses, `choices` for a `<choiceInput>`'s
+# values, and `other` for any other property.
+property-type-undecided =
+    { $what ->
+        [responses] `{ $source }` reads an `<answer>`'s responses, but which response is of which type isn't decided by what is written: they are of more than one type, and how many there are, or in what order, is known only once the document runs. Read the input or component that gives the response instead, or give the responses one type.
+        [choices] `{ $source }` reads a `<choiceInput>`'s values, but whether they are maths or texts isn't decided by what is written in its choices. Write each choice's content so that its type is known.
+       *[other] `{ $source }` reads a property whose type isn't decided by what is written, so it can't be read.
+    }
+
+# An `<answer>`'s type is its input's (ANS-4, D55): the awards compare their
+# content with the input written inside it. This `type` disagrees, so it is
+# ignored. $typeWritten is the `type` as written (trimmed), $type the type it
+# names (`math`, `text` or `boolean`), $input the input's tag (DoenetML, which
+# stays in English), and $inputType the type it gives (`math`, `text` or
+# `boolean`, also DoenetML).
+answer-type-disagrees-with-input = This `<answer>` has `type="{ $typeWritten }"`, but the `<{ $input }>` written in it gives a `{ $inputType }`, and its awards compare their content with that input. The `type` is ignored: remove it, or use an input that gives a `{ $type }`.
+
+# An `<updateValue>` reads `newValue` as its target's type (ACT-2a, D54), so
+# a `type` that disagrees with the target is ignored. $typeWritten is the
+# `type` as written (trimmed), $reference the `target` as written (with its
+# `$`), $targetTag the target's tag and $type the type `newValue` is read as
+# (`math`, `number`, `text` or `boolean`). All are DoenetML, which stays in
+# English.
+update-value-type-disagrees-with-target = This `<updateValue>` has `type="{ $typeWritten }"`, but its `target`, `{ $reference }`, is a `<{ $targetTag }>`, so `newValue` is read as a `{ $type }`. The `type` is ignored: remove it.
+
+# An `<updateValue>`'s `target` may be of more than one type, as the cases of
+# a `<conditionalContent>` or the options of a `<select>` hold components of
+# different types (ACT-2a, D54 decision 3). `newValue` is one value, read one
+# way, so the `<updateValue>` changes nothing. $reference is the `target` as
+# written (with its `$`), $firstTag and $secondTag two of the tags it may be,
+# and $firstType and $secondType the types each reads `newValue` as. All are
+# DoenetML, which stays in English.
+update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{ $reference }`, may be a `<{ $firstTag }>` or a `<{ $secondTag }>`, but `newValue` is one value, read as one type, so this `<updateValue>` changes nothing. Give what the `target` names one type in every case or option.
+
+# An `<updateValue>` whose `target` is a list sets the list as a whole (D85,
+# #2689), and the list can't take the value, so nothing changes. $reference
+# is the `target` as written (with its `$`). $reason is `count` when the
+# list's entries come from elsewhere, so their number is fixed at $count
+# (and the new value has $numEntries): $sources lists what they come from,
+# as written (references such as `$a`, or tags such as `<math>`), and is
+# empty when that is not known here. It is `maxNumber` when the new value
+# has $numEntries entries, more than the list's `maxNumber`, $maxNumber.
+# It is `fixed` for a fixed list, `contentFixed` for a list whose whole
+# content is another list that is fixed (`<list>$fixedList</list>`), and
+# `computed` for a list whose entries are computed from other values (a
+# `<sequence>`, `<collect>`, `<sort>` or `<shuffle>`), which takes no value.
+# It is `entryFixed` when some of the entries the list takes from elsewhere
+# can't be written (a fixed component, an entry of a `<sequence>`, a point
+# fixed in place), so the others aren't written either. It is `dimension`
+# when the target is a point, a vector or another graphical object (or one
+# of its points) of $numDimensions dimensions, and the new value has
+# $numEntries coordinates: an edit doesn't change an object's dimension
+# (INT-1, D85 item 6, #2734). It is `dimensionsAdded` in its place when
+# the new value adds tuples of different dimensions (`$P+(1,1,1)`), which
+# have no sum, so it counts as one coordinate (#2809). It is `entryDimension` when the target is a
+# list of points or vectors whose entries come from elsewhere, and entry
+# $entry, of $numDimensions dimensions, would be given $numEntries
+# coordinates: each entry is written through its source, which keeps its
+# dimension (D85 items 3 and 6, #2775). When several entries would, $entry
+# is the first whose dimension and the new value's the DoenetML decides
+# (then a warning), or else the first (then an info, DIAG-2). All but the
+# numbers are DoenetML,
+# which stays in English.
+update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $reason ->
+        [count] { $sourcesCount ->
+            [0] its entries come from elsewhere
+           *[other] its entries come from { $sources }
+        }, so it can't change how many it has ({ $count }), and the new value has { $numEntries }. Give the new value that many entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.
+        [maxNumber] it holds at most { $maxNumber } { $maxNumber ->
+            [one] entry
+           *[other] entries
+        } (`maxNumber`), and the new value has { $numEntries }.
+        [fixed] it is fixed.
+        [dimension] it has { $numDimensions } { $numDimensions ->
+            [one] coordinate
+           *[other] coordinates
+        }, and the new value has { $numEntries }. An action doesn't change the dimension of a point, vector or other graphical object: give the new value { $numDimensions } { $numDimensions ->
+            [one] coordinate
+           *[other] coordinates
+        }.
+        [dimensionsAdded] it has { $numDimensions } { $numDimensions ->
+            [one] coordinate
+           *[other] coordinates
+        }, and the new value adds tuples of different dimensions, which have no sum. Give each tuple { $numDimensions } { $numDimensions ->
+            [one] coordinate
+           *[other] coordinates
+        }.
+        [entryDimension] its entries come from elsewhere, and each keeps its own dimension: entry { $entry } has { $numDimensions } { $numDimensions ->
+            [one] coordinate
+           *[other] coordinates
+        }, and the new value's entry { $entry } has { $numEntries }, so no entry is set. An action doesn't change the dimension of a point, vector or other graphical object.
+        [contentFixed] its content is another list, which is fixed.
+        [entryFixed] some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.
+       *[computed] its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.
+    }
+
+# The content of an `<award>` (or written in the `<answer>`) is of another type
+# than the input it is compared with (ANS-4, D55), so it never earns credit.
+# $contentType is the content's tag, $type the type it gives (`math`, `text`
+# or `boolean`), $input the input's tag and $inputType the type the input
+# gives. $isReference is `true` when the content is a reference, named by the
+# value it gives (D67 decision 4), and $reference is then the reference as
+# written (`$ti`). All are DoenetML, which stays in English.
+award-content-type-mix =
+    { $isReference ->
+        [false] This `<{ $contentType }>` is compared with the answer's `<{ $input }>`, which gives a `{ $inputType }`, so it can never earn credit. Write it as a `{ $inputType }`, or use an input of its type.
+       *[true] `{ $reference }` gives a `{ $type }`, which is compared with the answer's `<{ $input }>`, which gives a `{ $inputType }`, so it can never earn credit. Compare a `{ $inputType }`, or use an input that gives a `{ $type }`.
+    }
+
+# A list of maths in an award (D81 item 4), compared with the answer's
+# `<mathInput>`, which takes one value and refuses a list entered (D81 item
+# 3). $ownContent is `true` when the content is written directly in the
+# `<answer>` and `false` when it is in an `<award>`. Tags stay in English.
+award-list-compared-with-one-value =
+    { $ownContent ->
+        [true] The content of this `<answer>` is a list, which is compared with its `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`.
+       *[false] This `<award>` holds a list, which is compared with the answer's `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`.
+    }
+
+# An answer with more than one input compares an award's content with none of
+# them (ANS-4, D55). $numInputs is how many inputs are written in it.
+# $ownContent is `true` when the content is written directly in the `<answer>`
+# and `false` when it is in an `<award>`. Tags stay in English.
+award-content-several-inputs =
+    { $ownContent ->
+        [true] This `<answer>` has { $numInputs } inputs, so the content written in it is compared with none of them and can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`.
+       *[false] This `<award>`'s content is compared with none of the answer's { $numInputs } inputs, so it can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`.
+    }
+
+# An answer with an input written outside it with `forAnswer` (ANS-4, D55): an
+# award reaches that input only through a `<when>`, so its content is compared
+# with an input the answer adds, or, when the answer adds none (it has a
+# `<considerAsResponses>`, or its content needs no input), with no input at
+# all. $inputAdded is `true` when the answer adds an input, and $input is then
+# its tag. $ownContent is `true` when the content is written directly in the
+# `<answer>` and `false` when it is in an `<award>`. Tags and attribute names
+# stay in English.
+award-content-for-answer-input =
+    { $inputAdded ->
+        [false] { $ownContent ->
+            [true] The content written in this `<answer>` is compared with no input: the answer adds none, and the input written with `forAnswer` is reached only through a `<when>`. Compare that input in a `<when>`, or move it inside the `<answer>`.
+           *[false] This `<award>`'s content is compared with no input: the answer adds none, and the input written with `forAnswer` is reached only through a `<when>`. Compare that input in a `<when>`, or move it inside the `<answer>`.
+        }
+       *[true] { $ownContent ->
+            [true] The content written in this `<answer>` is compared with a `<{ $input }>` the answer adds, not with the input written with `forAnswer`, which is reached only through a `<when>`. Move that input inside the `<answer>`, or compare it in a `<when>`.
+           *[false] This `<award>`'s content is compared with a `<{ $input }>` the answer adds, not with the input written with `forAnswer`, which is reached only through a `<when>`. Move that input inside the `<answer>`, or compare it in a `<when>`.
+        }
+    }
+
+# An `<answer>`'s `<label>` labels its one input when the input is written out
+# and has no label of its own (D66 decision 2). Otherwise it labels no input:
+# with more than one input ($numInputs) it is shown only beside the answer's
+# own check-work button, which a section-wide check-work button replaces;
+# with one input ($input, its tag) that has a `<label>` of its own, it is not
+# shown. Tags stay in English.
+answer-label-not-on-input =
+    { $numInputs ->
+        [1] The `<{ $input }>` in this `<answer>` has a `<label>` of its own, so the answer's `<label>` is not shown. Remove one of the two labels.
+       *[other] This `<answer>` has { $numInputs } inputs, so its `<label>` labels none of them; it is shown only beside the answer's own check-work button, if it has one. Give each input a `<label>` of its own.
+    }
+
+# A bare reference to a `<choice>` (`$c1`) in a `<choiceInput>` is whether the
+# choice was submitted, a boolean (REF-1a, D21), not the choice, which can only
+# be copied (D42). $reference is the reference as written. Tags and attribute
+# names stay in English.
+choice-reference-in-choice-input = `{ $reference }` is whether that `<choice>` was submitted, not the choice, so it adds no choice to this `<choiceInput>`. To include the choice, write `<choice copy="{ $reference }"/>`.
+
+# The `target` of a `<callAction>` names a property after a component (`$p.x`,
+# `$p.styleDescription[1]`), so it names no component and the action does
+# nothing (NAME-2). $component is the action's tag, $reference the target as
+# written. Tags and attribute names stay in English.
+action-target-not-a-component = The `target` of this `<{ $component }>`, `{ $reference }`, names a property, not a component, so the action does nothing. Its `target` names the component to act on: remove the property.
+
+# The `for` of a `<repeat>` holds items of one type (COLL-5, D44), decided
+# at load. $reason is `mix` for items of more than one type, the first two
+# described as in `reorder-items-of-several-types` ($firstKind, $first,
+# $firstCount, $firstPiece and the same for $second); or `type` when the
+# repeat says `type="$type"` and an item, described by the $first
+# arguments, is of another type. $suggestText is `yes` when text written in
+# `for` is beside a text, so `type="text"` would read the text as text.
+# `for`, `type` and the tags stay in English.
+repeat-for-items-of-several-types = { $reason ->
+        [type] This `<repeat>` says `type="{ $type }"`, so every item of its `for` is to be a { $type }, but `for` has { $firstKind ->
+            [emptyContent] an empty list of content
+            [group] a `<group>` of { $firstCount } components
+            [item] the items of a `<{ $first }>` (each of { $firstCount } components)
+            [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
+           *[one] a `<{ $first }>`
+        }. Remove `type`, or give that item a `<repeat>` of its own.
+       *[mix] The `for` of a `<repeat>` holds items of one type, but it has { $firstKind ->
+            [emptyContent] an empty list of content
+            [group] a `<group>` of { $firstCount } components
+            [item] the items of a `<{ $first }>` (each of { $firstCount } components)
+            [piece] `{ $firstPiece }` (read as a `<{ $first }>`)
+           *[one] a `<{ $first }>`
+        } and { $secondKind ->
+            [emptyContent] an empty list of content
+            [group] a `<group>` of { $secondCount } components
+            [item] the items of a `<{ $second }>` (each of { $secondCount } components)
+            [piece] `{ $secondPiece }` (read as a `<{ $second }>`)
+           *[one] a `<{ $second }>`
+        }. Give each type a `<repeat>` of its own{ $suggestText ->
+            [yes] , or write `type="text"` to read the text written in `for` as text
+           *[other] {""}
+        }.
+    }
+
+# A `<sort>` or `<sortIndices>` ($component) of an item holding several
+# components, which has nothing to be compared by (COLL-4, D41). The item is
+# described by $itemKind: "group", a `<group>` of $itemCount components, or
+# "item", the items of the collection $item, each holding $itemCount
+# components. The message names what to write instead: a `<collect>` of the
+# components, of the tag $firstType of the first of them (a name after the
+# collection names nothing, D59); and, for a `<sort>`, a `<shuffle>`, which
+# keeps them together.
+sort-item-of-several = { $itemKind ->
+        [item] `<{ $component }>` can't compare the items of a `<{ $item }>`, each of { $itemCount } components. To sort their components, sort a `<collect>` of them (`<collect componentType="{ $firstType }" from="$r"/>` of a repeat `r`).
+       *[group] `<{ $component }>` can't compare a `<group>` of { $itemCount } components. To sort its components, sort a `<collect>` of them (`<collect componentType="{ $firstType }" from="$g"/>` of a group `g`), or write them in the `<{ $component }>` without the group.
+    }{ $component ->
+        [sort] {" "}Use `<shuffle>` to keep each item's components together.
+       *[other] {""}
+    }
+
+# A reference to a name declared in the branches of a `<conditionalContent>`
+# (its `<case>`s and its `<else>`), of a `<select>` that picks one (its
+# `<option>`s), or of the items of a `<repeat>`'s `for` (COLL-5), where some
+# branch has no component of that name: what it names would change with the
+# branch shown, so it is an error (D74), shown in the reference's place. The
+# arguments are those of `reference-name-missing-in-branch`, which this
+# replaces. $kind is `property` when $name is a property after a name,
+# $holder, that is a collection in every branch, with different tags
+# (whether or not its item types match; the D74 amendment), and the tag it has
+# in that branch, $holderType, which stays in English, has no such property;
+# $branch is then `case`, `else` or `option`.
+
+reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branch ->
+        [else] the `<else>`
+        [option] option { $ordinal }
+        [item] item { $ordinal } of the `for`
+        [someItem] an item of the `for`
+       *[case] case { $ordinal }
+    } of { $hasName ->
+        [true] `{ $container }`
+       *[other] the `<{ $container }>`
+    } { $kind ->
+        [property] has `{ $holder }` as a `<{ $holderType }>`, which has no property `{ $name }`, so what it names would change with what is shown. Use a property `{ $holder }` has in every { $branch ->
+            [option] option
+           *[other] case
+        }.
+       *[name] has no `{ $name }`, so what it names would change with what is shown. Give it one, or use a name every { $branch ->
+            [option] option
+            [item] item
+            [someItem] item
+           *[other] case
+        } has.
+    }
+
+# A reference to a name the branches of a `<conditionalContent>`, a one-pick
+# `<select>` or the items of a `<repeat>`'s `for` each declare as a
+# collection, where the type of the items of one of them, a `<$tag>` (the
+# value `unknown` when not known), can't be read when the document loads: whether its items
+# are of one type in every branch can't be checked (the D74 amendment). The
+# reference shows the collection shown. The branch and container arguments
+# are those of `reference-name-missing-in-some-branch`. $remedy is what makes
+# the items readable: `componentType` on the `<collect>` (`componentType`),
+# `type` on the `<repeat>`, which types its value (`type`), or else items of
+# a type the load reads (`items`): a `<sort>`'s or `<shuffle>`'s `type` types
+# only the text written in it.
+
+reference-name-item-type-unreadable = `{ $reference }`: the type of the items of `{ $name }` in { $branch ->
+        [else] the `<else>`
+        [option] option { $ordinal }
+        [item] item { $ordinal } of the `for`
+        [someItem] an item of the `for`
+       *[case] case { $ordinal }
+    } of { $hasName ->
+        [true] `{ $container }`
+       *[other] the `<{ $container }>`
+    } can't be read when the document loads, so it can't be checked to be the same in every { $branch ->
+        [option] option
+        [item] item
+        [someItem] item
+       *[other] case
+    }. { $remedy ->
+        [componentType] Write `componentType` on the `<collect>` to say which, such as `componentType="math"`.
+        [type] Write `type` on the `<repeat>` to say which, such as `type="math"`.
+       *[items] Give { $tag ->
+            [unknown] it
+           *[other] the `<{ $tag }>`
+        } items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type.
+    }
+
+# As `reference-name-missing-in-some-branch`, where two branches declare $name
+# with different tags, $firstType and $secondType, which stay in English. The
+# arguments are those of `reference-name-types-differ-in-branches`, which this
+# replaces. $branch is `case`, `option` or `item`. $kind is `items` when each
+# branch declares $name as a collection whose items are of one type, and two
+# of those item types, $firstItemType and $secondItemType, differ (a
+# collection is compared by its item type, not its tag, D74's amendment);
+# they stay in English. An item type is `iteration` for a `<repeat>` whose
+# iteration isn't one component (COLL-1).
+
+reference-name-type-changes-with-branch = `{ $reference }` can't be used: `{ $name }` { $kind ->
+        [items] holds { $firstItemType ->
+            [iteration] iterations that aren't one component
+           *[other] `<{ $firstItemType }>` items
+        } in one { $branch ->
+            [option] option
+            [item] item of the `for`
+           *[other] case
+        } of { $hasName ->
+            [true] `{ $container }`
+           *[other] the `<{ $container }>`
+        } and { $secondItemType ->
+            [iteration] iterations that aren't one component
+           *[other] `<{ $secondItemType }>` items
+        } in another, so the type of its items would change with what is shown. Use the same type, or different names.
+       *[tags] is a `<{ $firstType }>` in one { $branch ->
+            [option] option
+            [item] item of the `for`
+           *[other] case
+        } of { $hasName ->
+            [true] `{ $container }`
+           *[other] the `<{ $container }>`
+        } and a `<{ $secondType }>` in another, so its type would change with what is shown. Use the same type, or different names.
+    }
+
+# An index into a `<select>` written with no options (`$s[1]`, bare or on a
+# tag): it never picks anything, whatever the variant, so the reference can
+# never give anything (D75), an error at load in its place. $name is the
+# select's name when $hasName is `true`. $reference is the reference as
+# written, with its `$`.
+
+reference-index-into-select-of-no-options = `{ $reference }` can't be used: { $hasName ->
+        [true] `{ $name }` is a `<select>`
+       *[other] the `<select>` it names is one
+    } with no options, so it never picks anything and an index into it names nothing. Give it options, or remove the reference.
+
+# An index after a `<conditionalContent>` or a `<select>` that picks one,
+# which reaches into what the case or pick shown holds (D72), where that
+# would mean something different with what is shown (D74): $reason is
+# `several` when an option or case holds several components ($ordinals lists
+# the options, or the cases, not the `<else>`, that do, and $withElse is
+# `true` when the `<else>` does too), and `types` when they hold single
+# components of different tags, $firstType and $secondType, which stay in
+# English. $reference is the reference as written, with its `$`.
+# $container is the container's name when $hasName is `true`, else its tag
+# name. $branch is `option` or `case`. $byReference is `true` when one that
+# holds several is a `<group>` made from a reference, $source, as written
+# (`$g`); `h` and `P` are example names.
+
+reference-index-into-branches = `{ $reference }` can't be used: an index after { $hasName ->
+        [true] `{ $container }`
+       *[other] the `<{ $container }>`
+    } reaches into what the { $branch ->
+        [option] pick
+       *[case] case shown
+    } holds, which must be one component of one type in every { $branch ->
+        [option] option
+       *[case] case
+    }, and { $reason ->
+        [types] one holds a `<{ $firstType }>` and another a `<{ $secondType }>`
+       *[several] { $branch ->
+            [option] { $ordinalsCount ->
+                [one] option { $ordinals } holds
+               *[other] options { $ordinals } hold
+            }
+           *[case] { $withElse ->
+                [true] { $ordinalsCount ->
+                    [0] the `<else>` holds
+                    [one] case { $ordinals } and the `<else>` hold
+                   *[other] cases { $ordinals } and the `<else>` hold
+                }
+               *[other] { $ordinalsCount ->
+                    [one] case { $ordinals } holds
+                   *[other] cases { $ordinals } hold
+                }
+            }
+        } several
+    }. { $reason ->
+        [types] Hold one type in each.
+       *[several] { $byReference ->
+            [true] To use a component inside, write the group as `<group name="h" extend="{ $source }"/>` in each, and refer to the component by both names, such as { $hasName ->
+                [true] `${ $container }.h.P`
+               *[other] `.h.P` after the `<{ $container }>`
+            }: a name inside `{ $source }` is the copy's own, and isn't found from { $hasName ->
+                [true] `{ $container }`
+               *[other] the `<{ $container }>`
+            } alone.
+           *[other] To use a component inside, give it a name in each and refer to it by that name.
+        }
+    }
+
+# A `weight` written on a section, paragraph, list or other container that
+# does not aggregate its scores. Such a container is looked through: its
+# answers count individually, so its own weight has no effect. DoenetML names
+# (`weight`, `aggregateScores`, `<problem>`) stay in English.
+weight-ignored-without-aggregate-scores = This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.
+
+## `<parsons>`
+
+# Translators: `<parsons>`, `<block>` and `<anyOrder>` are DoenetML tags, and
+# `indent`, `maxIndent`, `layout` and `horizontal` are attribute names and
+# values; all stay in English.
+parsons-no-solution-blocks =
+    This `<parsons>` has no `<block>` that belongs in the solution, so it can never be marked correct. Add at least one `<block>` that is not a distractor.
+
+parsons-distractor-in-any-order =
+    A distractor `<block>` inside `<anyOrder>` is treated as an ordinary distractor; `<anyOrder>` only groups blocks that belong in the solution.
+
+# $indent is the indent the author gave a block; $maxIndent is the largest
+# indent a student can apply.
+parsons-indent-out-of-range =
+    A `<block>` has indent { $indent }, but a student can only indent from 0 to { $maxIndent }, so this problem cannot be solved. Change the block's `indent` or the `maxIndent` of the `<parsons>`.
+
+parsons-nested-any-order = An `<anyOrder>` cannot be nested inside another `<anyOrder>`.
+
+parsons-block-outside-parsons =
+    A `<block>` must be a child of `<parsons>`, or of an `<anyOrder>` inside one.
+
+parsons-horizontal-ignores-indent =
+    Indentation is not used when `layout` is `horizontal`, so the `indent` of the blocks was ignored.
+
+# $length is the number of characters in a block's text; $max is the
+# recommended limit.
+parsons-horizontal-block-too-long =
+    A `<block>` has { $length } characters. Blocks longer than { $max } characters are hard to arrange when `layout` is `horizontal`; shorten it or use the vertical layout.
+
+parsons-any-order-too-few =
+    An `<anyOrder>` needs at least two blocks that belong in the solution; with fewer it has no effect.
+
+parsons-single-solution-block =
+    This `<parsons>` has only one `<block>` that belongs in the solution, so there is nothing for a student to put in order.
+
+parsons-empty-block = A `<block>` has no content, so a student sees an empty block.
+
+# $text is the shared content of the two blocks, which is never translated.
+parsons-duplicate-blocks =
+    Two blocks have the same content ({ $text }), so a student cannot tell them apart and an answer that looks correct may be marked incorrect. Make them different, or put them next to each other inside an `<anyOrder>`.

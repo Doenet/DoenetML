@@ -12,6 +12,8 @@ import {
     returnTextStyleDescriptionDefinitions,
     toNumberOrNaN,
     vectorOperators,
+    convertValueToMathExpression,
+    numericInputFunction,
 } from "@doenet/utils";
 import {
     buildNumberDisplayParameters,
@@ -34,6 +36,10 @@ import {
     superSubscriptsToUnicode,
 } from "../utils/math";
 import { codedDiagnostic } from "../utils/diagnostics";
+import {
+    levelFromSource,
+    withLevelsFromSource,
+} from "../utils/decidedByDoenetML";
 
 /**
  * The attributes that change what a function computes. A copy that sets any of
@@ -50,12 +56,42 @@ const attributesDefiningFunction = [
     "extrema",
     "through",
     "throughSlopes",
-    "xscale",
-    "yscale",
+    "xScale",
+    "yScale",
     "variables",
     "variable",
     "symbolic",
 ];
+
+/**
+ * The array keys of an entry of a global extremum array (`globalMinimum`,
+ * `globalMaximum`, `globalInfimum` or `globalSupremum`), whose size is `[2]`
+ * (location, value) when the extremum exists and `[0]` when it doesn't.
+ * The location entry is key `"0"` and the value entry key `"1"`, but neither
+ * has a key when the array has size `[0]`.
+ *
+ * Without `arraySize`, return the keys assuming the array is large enough,
+ * as they are used to determine the potential array entries.
+ */
+function globalExtremumArrayKeys({
+    arrayEntryPrefix,
+    arraySize,
+    locationPrefix,
+    valuePrefix,
+}) {
+    let arrayKey;
+    if (arrayEntryPrefix === locationPrefix) {
+        arrayKey = 0;
+    } else if (arrayEntryPrefix === valuePrefix) {
+        arrayKey = 1;
+    } else {
+        return [];
+    }
+    if (arraySize && arrayKey >= arraySize[0]) {
+        return [];
+    }
+    return [String(arrayKey)];
+}
 
 /**
  * Make the state variable `varName` take the value of the same variable of the
@@ -128,6 +164,23 @@ function forwardFromShadowSourceIfUnmodified(stateDef, varName, conditionName) {
 export default class Function extends InlineComponent {
     static componentType = "function";
 
+    /**
+     * A function is defined by its first `<math>` or `<function>` child, so
+     * of one written on its copy and the source's, the last written wins
+     * (REF-4a, `addChildrenFromComposite`, #2486).
+     */
+    static childGroupsReadOnce = ["maths", "functions"];
+
+    // missing while its content is only missing children (D40,
+    // `BaseComponent.missingWhenContentMissing`)
+    static missingWhenContentMissing = true;
+
+    // and while a point it is made through is missing, as a shape is
+    // (D40): `<function through="(1,2) $Q"/>` with no `Q` is missing,
+    // rather than interpolating through the origin
+    // (`BaseComponent.missingWhenEntriesMissing`)
+    static missingWhenEntriesMissing = ["through"];
+
     static componentDocs = {
         summary: "A mathematical function, defined by formula or interpolation",
     };
@@ -189,17 +242,17 @@ export default class Function extends InlineComponent {
             defaultValue: false,
             public: true,
         };
-        attributes.xscale = {
+        attributes.xScale = {
             description: "Scale factor used along the x-axis.",
             createComponentOfType: "number",
-            createStateVariable: "xscale",
+            createStateVariable: "xScale",
             defaultValue: 1,
             public: true,
         };
-        attributes.yscale = {
+        attributes.yScale = {
             description: "Scale factor used along the y-axis.",
             createComponentOfType: "number",
-            createStateVariable: "yscale",
+            createStateVariable: "yScale",
             defaultValue: 1,
             public: true,
         };
@@ -590,9 +643,27 @@ export default class Function extends InlineComponent {
                         dependencyType: "stateVariable",
                         variableName: "numInputs",
                     },
+                    // whether the domain and what decides the number of
+                    // inputs are written in the DoenetML, so a domain that
+                    // doesn't fit is a warning, or come from values that can
+                    // change, so it is an info (DIAG-2); a label decides
+                    // neither
+                    domainDecidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["domain", "numInputs", "variables"],
+                        childGroups: ["maths", "functions"],
+                    },
                 },
             }),
-            arrayDefinitionByKey({ globalDependencyValues }) {
+            arrayDefinitionByKey({ globalDependencyValues, arrayKeys }) {
+                // what is reported while the domain doesn't fit, under each
+                // key recalculated, as all are set
+                const byKey = (diagnostics) =>
+                    Object.fromEntries(
+                        arrayKeys.map((arrayKey) => [arrayKey, diagnostics]),
+                    );
+                const levelDecided =
+                    globalDependencyValues.domainDecidedByDoenetML;
                 if (globalDependencyValues.domainAttr !== null) {
                     let numInputs = globalDependencyValues.numInputs;
                     // Function domains are stored as one interval per input
@@ -607,7 +678,7 @@ export default class Function extends InlineComponent {
                         );
                     if (specifiedDomain.length !== numInputs) {
                         let warning = codedDiagnostic({
-                            type: "warning",
+                            type: levelFromSource(levelDecided),
                             code: "doenet-w0038",
                             args: {
                                 intervals: specifiedDomain.length,
@@ -625,7 +696,7 @@ export default class Function extends InlineComponent {
                         let domain = Array(numInputs).fill(infDomain);
                         return {
                             setValue: { domain },
-                            sendDiagnostics: [warning],
+                            conditionDiagnosticsByKey: byKey([warning]),
                         };
                     }
 
@@ -640,7 +711,7 @@ export default class Function extends InlineComponent {
                         )
                     ) {
                         let warning = codedDiagnostic({
-                            type: "warning",
+                            type: levelFromSource(levelDecided),
                             code: "doenet-w0039",
                             position:
                                 globalDependencyValues.domainAttr.position ||
@@ -654,18 +725,34 @@ export default class Function extends InlineComponent {
                         let domain = Array(numInputs).fill(infDomain);
                         return {
                             setValue: { domain },
-                            sendDiagnostics: [warning],
+                            conditionDiagnosticsByKey: byKey([warning]),
                         };
                     }
 
                     return { setValue: { domain: specifiedDomain } };
                 } else if (globalDependencyValues.functionChild.length > 0) {
-                    return {
-                        setValue: {
-                            domain: globalDependencyValues.functionChild[0]
-                                .stateValues.domain,
-                        },
-                    };
+                    // Take the child's domain only at the keys asked for.
+                    // This function's numInputs can differ from the child's
+                    // (e.g., when set by a numInputs or variables attribute),
+                    // so the child's domain can have more entries than this
+                    // array's size, or fewer. The child's domain is null
+                    // when it isn't numeric (e.g., a piecewise function whose
+                    // pieces have symbolic bounds). An input missing from the
+                    // child's domain gets an unrestricted domain.
+                    let childDomain =
+                        globalDependencyValues.functionChild[0].stateValues
+                            .domain;
+                    let domain = {};
+                    for (let arrayKey of arrayKeys) {
+                        domain[arrayKey] =
+                            childDomain?.[arrayKey] ??
+                            me.fromAst([
+                                "interval",
+                                ["tuple", -Infinity, Infinity],
+                                ["tuple", false, false],
+                            ]);
+                    }
+                    return { setValue: { domain } };
                 } else {
                     let infDomain = me.fromAst([
                         "interval",
@@ -915,7 +1002,7 @@ export default class Function extends InlineComponent {
             returnArraySize({ dependencyValues }) {
                 return [dependencyValues.numInputs];
             },
-            returnArrayDependenciesByKey({ arrayKeys }) {
+            returnArrayDependenciesByKey() {
                 let globalDependencies = {
                     variablesAttr: {
                         dependencyType: "attributeComponent",
@@ -936,29 +1023,15 @@ export default class Function extends InlineComponent {
                     functionChild: {
                         dependencyType: "child",
                         childGroups: ["functions"],
+                        variableNames: ["variables"],
                     },
                 };
 
-                let dependenciesByKey = {};
-                for (let arrayKey of arrayKeys) {
-                    dependenciesByKey[arrayKey] = {
-                        functionChild: {
-                            dependencyType: "child",
-                            childGroups: ["functions"],
-                            variableNames: [
-                                "variable" + (Number(arrayKey) + 1),
-                            ],
-                        },
-                    };
-                }
-
-                return { globalDependencies, dependenciesByKey };
+                return { globalDependencies };
             },
             arrayDefinitionByKey({
                 globalDependencyValues,
-                dependencyValuesByKey,
                 arraySize,
-                arrayKeys,
                 usedDefault,
             }) {
                 if (
@@ -983,16 +1056,19 @@ export default class Function extends InlineComponent {
                         },
                     };
                 } else if (globalDependencyValues.functionChild.length > 0) {
-                    let variables = {};
-                    for (let arrayKey of arrayKeys) {
-                        variables[arrayKey] =
-                            dependencyValuesByKey[
-                                arrayKey
-                            ].functionChild[0].stateValues[
-                                "variable" + (Number(arrayKey) + 1)
-                            ];
-                    }
-                    return { setValue: { variables } };
+                    // This function's numInputs can be larger than the
+                    // child's (e.g., when set by a numInputs attribute).
+                    // Inputs the child doesn't have get default names that
+                    // differ from the child's variables.
+                    return {
+                        setValue: {
+                            variables: returnNVariables(
+                                arraySize[0],
+                                globalDependencyValues.functionChild[0]
+                                    .stateValues.variables,
+                            ),
+                        },
+                    };
                 } else if (
                     globalDependencyValues.parentVariableForChild &&
                     !usedDefault.parentVariableForChild
@@ -1233,6 +1309,9 @@ export default class Function extends InlineComponent {
             },
             defaultValue: me.fromAst(0),
             hasEssential: true,
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             returnDependencies: () => ({
                 mathChild: {
                     dependencyType: "child",
@@ -1454,13 +1533,13 @@ export default class Function extends InlineComponent {
 
         stateVariableDefinitions.interpolationPoints = {
             returnDependencies: () => ({
-                xscale: {
+                xScale: {
                     dependencyType: "stateVariable",
-                    variableName: "xscale",
+                    variableName: "xScale",
                 },
-                yscale: {
+                yScale: {
                     dependencyType: "stateVariable",
-                    variableName: "yscale",
+                    variableName: "yScale",
                 },
                 prescribedPoints: {
                     dependencyType: "stateVariable",
@@ -1478,9 +1557,47 @@ export default class Function extends InlineComponent {
                     dependencyType: "stateVariable",
                     variableName: "prescribedExtrema",
                 },
+                // whether the points are written in the DoenetML, so a point
+                // that is not numerical, or two at the same x, is a warning,
+                // or come from values that can change, so it is an info
+                // (DIAG-2)
+                pointsDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: [
+                        "through",
+                        "throughSlopes",
+                        "minima",
+                        "maxima",
+                        "extrema",
+                    ],
+                },
             }),
-            definition: ({ dependencyValues }) =>
-                calculateInterpolationPoints({ dependencyValues, numerics }),
+            definition({ dependencyValues }) {
+                const { setValue, diagnostics } = calculateInterpolationPoints({
+                    dependencyValues,
+                    numerics,
+                });
+                // a point missing both coordinates is as written (w0041);
+                // the others are reported while their condition holds (B33)
+                const conditionCodes = ["doenet-w0040", "doenet-w0042"];
+                return {
+                    setValue,
+                    sendDiagnostics: diagnostics.filter(
+                        (d) => !conditionCodes.includes(d.code),
+                    ),
+                    conditionDiagnostics: withLevelsFromSource(
+                        diagnostics.filter((d) =>
+                            conditionCodes.includes(d.code),
+                        ),
+                        {
+                            "doenet-w0040":
+                                dependencyValues.pointsDecidedByDoenetML,
+                            "doenet-w0042":
+                                dependencyValues.pointsDecidedByDoenetML,
+                        },
+                    ),
+                };
+            },
         };
 
         stateVariableDefinitions.xs = {
@@ -1550,6 +1667,14 @@ export default class Function extends InlineComponent {
                         numInputs: {
                             dependencyType: "stateVariable",
                             variableName: "numInputs",
+                        },
+                        numOutputs: {
+                            dependencyType: "stateVariable",
+                            variableName: "numOutputs",
+                        },
+                        numOutputsAttr: {
+                            dependencyType: "attributeComponent",
+                            attributeName: "numOutputs",
                         },
                         functionChild: {
                             dependencyType: "child",
@@ -1808,6 +1933,11 @@ export default class Function extends InlineComponent {
                                                 globalDependencyValues.variables,
                                             domain: globalDependencyValues.domain,
                                             component: arrayKey,
+                                            numOutputs:
+                                                globalDependencyValues.numOutputs,
+                                            numOutputsWritten:
+                                                globalDependencyValues.numOutputsAttr !==
+                                                null,
                                         },
                                     );
                             }
@@ -1886,6 +2016,11 @@ export default class Function extends InlineComponent {
                                                 globalDependencyValues.variables,
                                             domain: globalDependencyValues.domain,
                                             component: arrayKey,
+                                            numOutputs:
+                                                globalDependencyValues.numOutputs,
+                                            numOutputsWritten:
+                                                globalDependencyValues.numOutputsAttr !==
+                                                null,
                                         },
                                     );
                             }
@@ -2033,6 +2168,12 @@ export default class Function extends InlineComponent {
                         variables: {
                             dependencyType: "stateVariable",
                             variableName: "variables",
+                        },
+                        // the entries of a tuple an `<evaluate>` in the
+                        // formula gives (`returnNumericalFunctionFromReevaluatedFormula`)
+                        numOutputs: {
+                            dependencyType: "stateVariable",
+                            variableName: "numOutputs",
                         },
                         numInputs: {
                             dependencyType: "stateVariable",
@@ -2206,8 +2347,7 @@ export default class Function extends InlineComponent {
                                     // whole sample out of the engine.
                                     const inputFs =
                                         mathGrandChild.stateValues.inputMaths.map(
-                                            (x) =>
-                                                x.subscripts_to_strings().f(),
+                                            numericInputFunction,
                                         );
                                     evaluateChildrenToReevaluate[
                                         codePre + ind
@@ -2296,6 +2436,8 @@ export default class Function extends InlineComponent {
                                                 globalDependencyValues.variables,
                                             domain: globalDependencyValues.domain,
                                             component: arrayKey,
+                                            numOutputs:
+                                                globalDependencyValues.numOutputs,
                                         },
                                     );
                             }
@@ -2369,8 +2511,8 @@ export default class Function extends InlineComponent {
                             // As above: these are numeric evaluators, so the
                             // numeric route applies.
                             const inputFs =
-                                mathChild.stateValues.inputMaths.map((x) =>
-                                    x.subscripts_to_strings().f(),
+                                mathChild.stateValues.inputMaths.map(
+                                    numericInputFunction,
                                 );
                             let evaluateChildrenToReevaluate = {
                                 code: {
@@ -2394,6 +2536,8 @@ export default class Function extends InlineComponent {
                                                 globalDependencyValues.variables,
                                             domain: globalDependencyValues.domain,
                                             component: arrayKey,
+                                            numOutputs:
+                                                globalDependencyValues.numOutputs,
                                         },
                                     );
                             }
@@ -3205,7 +3349,7 @@ export default class Function extends InlineComponent {
                     childGroups: ["functions"],
                     variableNames: [
                         "domain",
-                        "xscale",
+                        "xScale",
                         "isInterpolatedFunction",
                         "xs",
                         "coeffs",
@@ -3275,9 +3419,9 @@ export default class Function extends InlineComponent {
                             dependencyType: "stateVariable",
                             variableName: "variables",
                         },
-                        xscale: {
+                        xScale: {
                             dependencyType: "stateVariable",
-                            variableName: "xscale",
+                            variableName: "xScale",
                         },
                         functionChildrenInfoToCalculateExtrema: {
                             dependencyType: "stateVariable",
@@ -3307,7 +3451,7 @@ export default class Function extends InlineComponent {
                 let { localMinima, globalMinimum, globalInfimum } =
                     find_local_global_minima({
                         domain: dependencyValues.domain,
-                        xscale: dependencyValues.xscale,
+                        xScale: dependencyValues.xScale,
                         isInterpolatedFunction:
                             dependencyValues.isInterpolatedFunction,
                         xs: dependencyValues.xs,
@@ -3587,14 +3731,13 @@ export default class Function extends InlineComponent {
             },
             isArray: true,
             entryPrefixes: ["globalMinimumLocation", "globalMinimumValue"],
-            getArrayKeysFromVarName({ arrayEntryPrefix }) {
-                if (arrayEntryPrefix === "globalMinimumLocation") {
-                    return ["0"];
-                } else if (arrayEntryPrefix === "globalMinimumValue") {
-                    return ["1"];
-                } else {
-                    return [];
-                }
+            getArrayKeysFromVarName({ arrayEntryPrefix, arraySize }) {
+                return globalExtremumArrayKeys({
+                    arrayEntryPrefix,
+                    arraySize,
+                    locationPrefix: "globalMinimumLocation",
+                    valuePrefix: "globalMinimumValue",
+                });
             },
             arrayVarNameFromArrayKey(arrayKey) {
                 if (arrayKey === "0") {
@@ -3679,14 +3822,13 @@ export default class Function extends InlineComponent {
             },
             isArray: true,
             entryPrefixes: ["globalInfimumLocation", "globalInfimumValue"],
-            getArrayKeysFromVarName({ arrayEntryPrefix }) {
-                if (arrayEntryPrefix === "globalInfimumLocation") {
-                    return ["0"];
-                } else if (arrayEntryPrefix === "globalInfimumValue") {
-                    return ["1"];
-                } else {
-                    return [];
-                }
+            getArrayKeysFromVarName({ arrayEntryPrefix, arraySize }) {
+                return globalExtremumArrayKeys({
+                    arrayEntryPrefix,
+                    arraySize,
+                    locationPrefix: "globalInfimumLocation",
+                    valuePrefix: "globalInfimumValue",
+                });
             },
             arrayVarNameFromArrayKey(arrayKey) {
                 if (arrayKey === "0") {
@@ -3786,9 +3928,9 @@ export default class Function extends InlineComponent {
                             dependencyType: "stateVariable",
                             variableName: "variables",
                         },
-                        xscale: {
+                        xScale: {
                             dependencyType: "stateVariable",
-                            variableName: "xscale",
+                            variableName: "xScale",
                         },
                         functionChildrenInfoToCalculateExtrema: {
                             dependencyType: "stateVariable",
@@ -3818,7 +3960,7 @@ export default class Function extends InlineComponent {
                 let { localMaxima, globalMaximum, globalSupremum } =
                     find_local_global_maxima({
                         domain: dependencyValues.domain,
-                        xscale: dependencyValues.xscale,
+                        xScale: dependencyValues.xScale,
                         isInterpolatedFunction:
                             dependencyValues.isInterpolatedFunction,
                         xs: dependencyValues.xs,
@@ -4098,14 +4240,13 @@ export default class Function extends InlineComponent {
             },
             isArray: true,
             entryPrefixes: ["globalMaximumLocation", "globalMaximumValue"],
-            getArrayKeysFromVarName({ arrayEntryPrefix }) {
-                if (arrayEntryPrefix === "globalMaximumLocation") {
-                    return ["0"];
-                } else if (arrayEntryPrefix === "globalMaximumValue") {
-                    return ["1"];
-                } else {
-                    return [];
-                }
+            getArrayKeysFromVarName({ arrayEntryPrefix, arraySize }) {
+                return globalExtremumArrayKeys({
+                    arrayEntryPrefix,
+                    arraySize,
+                    locationPrefix: "globalMaximumLocation",
+                    valuePrefix: "globalMaximumValue",
+                });
             },
             arrayVarNameFromArrayKey(arrayKey) {
                 if (arrayKey === "0") {
@@ -4190,14 +4331,13 @@ export default class Function extends InlineComponent {
             },
             isArray: true,
             entryPrefixes: ["globalSupremumLocation", "globalSupremumValue"],
-            getArrayKeysFromVarName({ arrayEntryPrefix }) {
-                if (arrayEntryPrefix === "globalSupremumLocation") {
-                    return ["0"];
-                } else if (arrayEntryPrefix === "globalSupremumValue") {
-                    return ["1"];
-                } else {
-                    return [];
-                }
+            getArrayKeysFromVarName({ arrayEntryPrefix, arraySize }) {
+                return globalExtremumArrayKeys({
+                    arrayEntryPrefix,
+                    arraySize,
+                    locationPrefix: "globalSupremumLocation",
+                    valuePrefix: "globalSupremumValue",
+                });
             },
             arrayVarNameFromArrayKey(arrayKey) {
                 if (arrayKey === "0") {
@@ -4883,6 +5023,12 @@ export default class Function extends InlineComponent {
         return stateVariableDefinitions;
     }
 
+    /**
+     * The property a message suggests in place of a type change this
+     * function doesn't stand in as (D69, `valuePropertyFor`).
+     */
+    static valueProperties = { text: "formula" };
+
     static adapters = [
         {
             stateVariable: "numericalfs",
@@ -5001,14 +5147,14 @@ function calculateInterpolationPoints({ dependencyValues, numerics }) {
             );
             return {
                 setValue: { interpolationPoints: null },
-                sendDiagnostics: diagnostics,
+                diagnostics,
             };
         }
         xPrev = p.x;
     }
 
-    let xscale = dependencyValues.xscale;
-    let yscale = dependencyValues.yscale;
+    let xscale = dependencyValues.xScale;
+    let yscale = dependencyValues.yScale;
 
     xPrev = undefined;
     let yPrev, typePrev;
@@ -5297,7 +5443,7 @@ function calculateInterpolationPoints({ dependencyValues, numerics }) {
         }
     }
 
-    return { setValue: { interpolationPoints }, sendDiagnostics: diagnostics };
+    return { setValue: { interpolationPoints }, diagnostics };
 
     function monotonicSlope({ point, prevPoint, nextPoint }) {
         // monotonic cubic interpolation formula from

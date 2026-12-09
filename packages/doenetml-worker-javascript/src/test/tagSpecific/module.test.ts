@@ -309,7 +309,7 @@ describe("Module tag tests @group1", async () => {
       <graph>
         <point name="p" x="$u" y="$v" />
       </graph>
-      <math name="vfixed" modifyIndirectly="false" hide>$v</math>
+      <math name="vfixed" fixed hide>$v</math>
       <module copy="$m" x="$u+$vfixed" y="9" name="m2" />
       
     </module>
@@ -495,6 +495,101 @@ describe("Module tag tests @group1", async () => {
                 await resolvePathToNodeIdx("m3.p")
             ].stateValues.xs.map((v) => v.tree),
         ).eqls([7, 8]);
+    });
+
+    it("a module attribute replaces the coordinates written on its default", async () => {
+        // The value passed replaces the default's value, whether its
+        // content or the attributes that give what the content gives
+        // (COMP-13; as a copy's written children do, D78 decision 2).
+        // The other attributes stay.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <module name="m">
+      <moduleAttributes>
+        <point name="A" xs="1 2"/>
+        <point name="B" x="1" y="2"/>
+        <point name="C" coords="(1,2)"/>
+        <point name="D" x="1">(5,6)</point>
+        <point name="E" xs="1 2" displayDigits="1">(5,6)</point>
+        <vector name="F" displacement="(1,2)"/>
+        <vector name="G" xs="1 2"/>
+        <vector name="H" x="1" y="2"/>
+      </moduleAttributes>
+      <point extend="$A" name="a" />
+      <point extend="$B" name="b" />
+      <point extend="$C" name="c" />
+      <point extend="$D" name="d" />
+      <point extend="$E" name="e" />
+      <vector extend="$F" name="f" />
+      <vector extend="$G" name="g" />
+      <vector extend="$H" name="h" />
+    </module>
+
+    <module copy="$m" name="m2" A="(3,4)" B="(3,4)" C="(3,4)" D="(3,4)"
+      E="(3.14,4)" F="(3,4)" G="(3,4)" H="(3,4)" />
+    `,
+        });
+
+        const diagnosticsBefore = getDiagnosticsByType(core).warnings.filter(
+            (d: any) => d.code === "doenet-w0202",
+        );
+        // only the default `E`'s own content, overridden by its `xs`
+        expect(diagnosticsBefore.length).eq(1);
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        const valueOf = async (name: string) => {
+            const sv =
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            return (sv.xs ?? sv.displacement).map((v) => v.tree);
+        };
+        expect(await valueOf("m.a")).eqls([1, 2]);
+        expect(await valueOf("m.b")).eqls([1, 2]);
+        expect(await valueOf("m.c")).eqls([1, 2]);
+        expect(await valueOf("m.d")).eqls([1, 6]);
+        expect(await valueOf("m.e")).eqls([1, 2]);
+        expect(await valueOf("m.f")).eqls([1, 2]);
+        expect(await valueOf("m.g")).eqls([1, 2]);
+        expect(await valueOf("m.h")).eqls([1, 2]);
+        for (const name of ["a", "b", "c", "d", "f", "g", "h"]) {
+            expect(await valueOf(`m2.${name}`), name).eqls([3, 4]);
+        }
+        expect(await valueOf("m2.e")).eqls([3.14, 4]);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m2.e")].stateValues
+                .displayDigits,
+        ).eq(1);
+    });
+
+    it("a module attribute replaces a default whose content is a reference or a tag", async () => {
+        // The sugar makes such content into the default's `coords` (or
+        // `displacement`), which the value passed replaces with the rest of
+        // its content
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <point name="A">(5,6)</point>
+    <module name="m">
+      <moduleAttributes>
+        <point name="P">$A</point>
+        <point name="Q"><math>(1,2)</math></point>
+        <vector name="W">$A</vector>
+      </moduleAttributes>
+      <p name="p">$P $Q $W</p>
+    </module>
+
+    <module copy="$m" name="m2" P="(3,4)" Q="(3,4)" W="(3,4)" />
+    `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m.p")].stateValues.text,
+        ).eq("(5, 6) (1, 2) (5, 6)");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m2.p")].stateValues.text,
+        ).eq("(3, 4) (3, 4) (3, 4)");
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
     });
 
     it("invalid attributes ignored in module", async () => {
@@ -1438,6 +1533,183 @@ describe("Module tag tests @group1", async () => {
         ).eqls(["vector", 6, 7]);
     });
 
+    it("extend of a module with a single child and no moduleAttributes", async () => {
+        // A `<module>` accepts any attribute, and was handed the `_copy`'s
+        // `createComponentIdx` -- its own index -- which its lone
+        // replacement then took, so nothing was shown (#2227).
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+        <module name="m"><text name="t">hi</text></module>
+        <p name="p1"><module extend="$m" /></p>
+        <p name="p2">$m</p>
+        <p name="p3"><module copy="$m" /></p>
+        <p name="p4"><module extend="$m" name="e" /></p>
+        <p name="p5"><text extend="$e.t" /></p>
+        <p name="p6"><module copy="$m" name="c" /> <module extend="$c" name="ec" /></p>
+    `,
+        });
+
+        expect(getDiagnosticsByType(core).errors).eqls([]);
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        for (const name of ["p1", "p2", "p3", "p4", "p5"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .text,
+            ).eq("hi");
+        }
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p6")].stateValues.text,
+        ).eq("hi hi");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("ec.t")].stateValues.text,
+        ).eq("hi");
+    });
+
+    it("copy and extend of a module with an attribute named like an Object property", async () => {
+        // The attribute names are looked up in plain objects, where
+        // `constructor` and `toString` would find `Object.prototype`'s.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+        <module name="m">
+            <moduleAttributes>
+                <text name="constructor">c0</text>
+                <text name="toString">t0</text>
+            </moduleAttributes>
+            <p name="p">$constructor $toString</p>
+        </module>
+        <module name="c" copy="$m" constructor="c1" toString="t1" />
+        <module name="e" extend="$m" constructor="c1" toString="t1" />
+    `,
+        });
+
+        // An extend shows its source's content, so it cannot be given
+        // module attributes (#2404); each is named in an error.
+        expect(
+            getDiagnosticsByType(core).errors.map((error) => error.message),
+        ).eqls(
+            ["constructor", "toString"].map(
+                (attribute) =>
+                    `A \`<module>\` makes its content from its attributes. An \`extend\` shows the same content as \`$m\`, so it can't change \`${attribute}\`. To make the module with a different \`${attribute}\`, use \`copy\`.`,
+            ),
+        );
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m.p")].stateValues.text,
+        ).eq("c0 t0");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("c.p")].stateValues.text,
+        ).eq("c1 t1");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("e")].componentType,
+        ).eq("_error");
+    });
+
+    it("module attribute named like a camel-cased attribute of a module", async () => {
+        // `asList` is a `<module>`'s own attribute, so it cannot name a
+        // module attribute. Compared against the lowercased names in
+        // `ModuleAttributes`, it was missed, and set on the module or a copy,
+        // it threw instead of warning (#2326). An extend takes `asList` for
+        // itself, so the module attribute keeps its default without a warning.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+        <module name="m">
+            <moduleAttributes><text name="asList">d</text></moduleAttributes>
+            <p name="p">$asList</p>
+        </module>
+        <module name="n" asList="x">
+            <moduleAttributes><text name="asList">d</text></moduleAttributes>
+            <p name="p">$asList</p>
+        </module>
+        <module name="c" copy="$m" asList="x" />
+        <module name="e" extend="$m" asList="x" />
+    `,
+        });
+
+        const diagnosticsByType = getDiagnosticsByType(core);
+        expect(diagnosticsByType.errors).eqls([]);
+        const message =
+            'The component `<text name="asList">` cannot be used as an attribute for a module because the `<module>` component type already has a "asList" attribute defined.';
+        expect(
+            diagnosticsByType.warnings.map((warning) => warning.message),
+        ).eqls([message, message]);
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        for (const name of ["m.p", "n.p", "c.p", "e.p"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .text,
+            ).eq("d");
+        }
+    });
+
+    it("module attribute named isResponse", async () => {
+        // `isResponse` is a `<module>`'s own attribute, kept raw, so it never
+        // threw. A module attribute with that name took the value set on the
+        // module. Like any other name a `<module>` already has, it now warns
+        // and keeps its own value.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+        <module name="n" isResponse="x">
+            <moduleAttributes><text name="isResponse">d</text></moduleAttributes>
+            <p name="p">$isResponse</p>
+        </module>
+    `,
+        });
+
+        const diagnosticsByType = getDiagnosticsByType(core);
+        expect(diagnosticsByType.errors).eqls([]);
+        expect(
+            diagnosticsByType.warnings.map((warning) => warning.message),
+        ).eqls([
+            'The component `<text name="isResponse">` cannot be used as an attribute for a module because the `<module>` component type already has a "isResponse" attribute defined.',
+        ]);
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("n.p")].stateValues.text,
+        ).eq("d");
+    });
+
+    it("module attribute named like an attribute the copy used to set", async () => {
+        // `link` is not an attribute of `copy` or `extend`, whose own settings
+        // start with `_`, so it is a module attribute like any other: a copy
+        // takes it, and an extend cannot be given it, as any module
+        // attribute (#2404). A copy used to take it for itself (#2326).
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+        <module name="m"><moduleAttributes><text name="link">default</text></moduleAttributes><text name="t">$link</text></module>
+        <p name="p1"><module copy="$m" link="custom" /></p>
+        <p name="p2"><module extend="$m" link="custom" /></p>
+    `,
+        });
+
+        const diagnosticsByType = getDiagnosticsByType(core);
+        expect(diagnosticsByType.warnings).eqls([]);
+        expect(
+            diagnosticsByType.errors.map((error) => [
+                error.code,
+                error.message,
+                error.position?.start.line,
+            ]),
+        ).eqls([
+            [
+                "doenet-e0060",
+                "A `<module>` makes its content from its attributes. An `extend` shows the same content as `$m`, so it can't change `link`. To make the module with a different `link`, use `copy`.",
+                4,
+            ],
+        ]);
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
+        ).eq("custom");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
+        ).eq("");
+    });
+
     it("module state inside repeat loaded correctly", async () => {
         const doenetML = `
 <module name="p">
@@ -1767,8 +2039,10 @@ ${moduleDefinition}
             });
         });
 
-        it("attribute written on the module's own definition is ambiguous with the module's attribute", async () => {
-            const { core } = await createTestCore({
+        it("attribute written on the module's own definition refers to the module's own attribute", async () => {
+            // As `<p hide="$h"><boolean name="h"/></p>` names its own `h`, `xmin="$xmin"`
+            // names the module's own `xmin`, which would then depend on itself.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <problem name="prob">
     <setup>
@@ -1780,15 +2054,77 @@ ${moduleDefinition}
         </moduleAttributes>
         <p name="p">$xmin</p>
     </module>
+    <p name="after">rendered</p>
 </problem>
 `,
             });
 
             const diagnosticsByType = getDiagnosticsByType(core);
-            expect(diagnosticsByType.errors).eqls([]);
-            expect(
-                diagnosticsByType.warnings.map((w: any) => w.message),
-            ).toContain("Multiple referents found for reference: `$xmin`");
+            expect(diagnosticsByType.errors.map((e: any) => e.code)).eqls([
+                "doenet-e0055",
+            ]);
+            expect(diagnosticsByType.errors[0].message).toContain(
+                "The `xmin` attribute of this `<module>` refers to the module's own `xmin`",
+            );
+            expect(diagnosticsByType.warnings).eqls([]);
+
+            // The module attribute keeps its own value, and the rest of the document renders.
+            await expectModuleText({
+                core,
+                resolvePathToNodeIdx,
+                path: "prob.g.p",
+                text: "-10",
+            });
+            await expectModuleText({
+                core,
+                resolvePathToNodeIdx,
+                path: "prob.after",
+                text: "rendered",
+            });
+        });
+
+        it("attribute written on the module's own definition sees what is written inside the module", async () => {
+            // `$a` finds the `a` written inside the module ahead of the one beside it,
+            // as for an attribute on any other component.
+            // With no `xmin` outside the module, `xmin="$xmin"` still names the module's own `xmin`.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<problem name="prob">
+    <number name="a">1</number>
+    <module name="g" xmin="$a">
+        <moduleAttributes>
+            <number name="xmin">-10</number>
+        </moduleAttributes>
+        <number name="a">5</number>
+        <p name="p">$xmin</p>
+    </module>
+    <module name="h" xmin="$xmin">
+        <moduleAttributes>
+            <number name="xmin">-10</number>
+        </moduleAttributes>
+        <p name="p">$xmin</p>
+    </module>
+</problem>
+`,
+            });
+
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.errors.map((e: any) => e.code)).eqls([
+                "doenet-e0055",
+            ]);
+            expect(diagnosticsByType.warnings).eqls([]);
+            await expectModuleText({
+                core,
+                resolvePathToNodeIdx,
+                path: "prob.g.p",
+                text: "5",
+            });
+            await expectModuleText({
+                core,
+                resolvePathToNodeIdx,
+                path: "prob.h.p",
+                text: "-10",
+            });
         });
 
         it("copy of a module attribute keeps resolving where the module is written", async () => {
@@ -1819,6 +2155,83 @@ ${moduleDefinition}
                 stateVariables[await resolvePathToNodeIdx("sec.copied")]
                     .stateValues.value,
             ).eq(-6);
+        });
+
+        // An outer composite or list is found the same way as an outer
+        // `<number>`, and the copied module attribute of the same name is not
+        // (#2403).
+        for (const [kind, outer] of [
+            ["number", `<number name="xmin">-3</number>`],
+            ["group", `<group name="xmin"><number>-3</number></group>`],
+            ["sequence", `<sequence name="xmin" from="-3" to="-3" />`],
+            ["mathList", `<mathList name="xmin">-3</mathList>`],
+        ]) {
+            it(`attribute value named the same as the attribute, naming an outer ${kind}`, async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+${moduleDefinition}
+<problem name="prob">
+    <setup>
+        ${outer}
+    </setup>
+    <module copy="$g" xmin="$xmin" name="m2" />
+</problem>
+`,
+                });
+
+                const diagnostics = getDiagnosticsByType(core);
+                expect(diagnostics.errors).eqls([]);
+                expect(diagnostics.warnings).eqls([]);
+                await expectModuleText({
+                    core,
+                    resolvePathToNodeIdx,
+                    path: "prob.m2.p",
+                    text: "-3, 10",
+                });
+            });
+        }
+
+        // The module's definition is written beside the copy, so its own
+        // `xmin` is written in the same scope as the outer `xmin`, as a
+        // `<group>`'s child would be. A bare `$xmin` there names both, in an
+        // attribute on the copy as anywhere else in that scope. The copied
+        // `xmin` takes no part: it is not written there (#2403).
+        it("attribute value is ambiguous when the module's definition is written beside the outer component, as anywhere in that scope", async () => {
+            for (const outer of [
+                `<number name="xmin">-3</number>`,
+                `<group name="xmin"><number>-3</number></group>`,
+                `<sequence name="xmin" from="-3" to="-3" />`,
+                `<mathList name="xmin">-3</mathList>`,
+            ]) {
+                const doenetML = `
+<setup>${outer}</setup>
+<module name="g">
+    <moduleAttributes><number name="xmin">-10</number></moduleAttributes>
+    <p name="p">$xmin</p>
+</module>
+<module copy="$g" name="m" xmin="$xmin"/>
+<p name="beside">$xmin</p>
+`;
+                const { core } = await createTestCore({ doenetML });
+
+                const warnings = getDiagnosticsByType(core).warnings;
+                expect(
+                    warnings.map((w) => [
+                        w.code,
+                        doenetML.substring(
+                            w.position!.start.offset!,
+                            w.position!.end.offset!,
+                        ),
+                        doenetML
+                            .substring(0, w.position!.start.offset!)
+                            .split("\n").length,
+                    ]),
+                    outer,
+                ).eqls([
+                    ["doenet-w0105", "$xmin", 7],
+                    ["doenet-w0105", "$xmin", 8],
+                ]);
+            }
         });
     });
 

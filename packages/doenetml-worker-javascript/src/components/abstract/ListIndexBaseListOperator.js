@@ -1,5 +1,6 @@
 import ValueListComponent from "./ValueListComponent";
 import me from "math-expressions";
+import { withLevelsFromSource } from "../../utils/decidedByDoenetML";
 import {
     returnBreakStringsIntoTypeSugarInstruction,
     returnListValueStateVariableDefinitions,
@@ -90,10 +91,13 @@ export default class ListIndexBaseListOperator extends ValueListComponent {
         // `parentStateVariable` named `type` — so without a `type` state
         // variable on the operator, `<indexOf type="text" target="Cal">` would
         // convert its target with the default numeric reading and compare NaN.
+        // With no `type`, the target is a math, as text pieces are (D46 part 1
+        // item 8): the default here for the state variable, and
+        // `returnTargetAttribute` for the target's own sugar.
         attributes.type = {
             ...returnListTypeAttribute({ readsTarget: true }),
             createStateVariable: "type",
-            defaultValue: null,
+            defaultValue: "math",
         };
 
         attributes.target = returnTargetAttribute(this.targetDescription);
@@ -170,6 +174,18 @@ export default class ListIndexBaseListOperator extends ValueListComponent {
                     dependencyType: "stateVariable",
                     variableName: "locate",
                 },
+                // Whether the target, and the values, are written in the
+                // DoenetML, which makes a diagnostic about them a warning
+                // rather than an info (DIAG-2)
+                targetDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["target"],
+                },
+                valuesDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["target"],
+                    childGroups: ["anything"],
+                },
                 // Declared only by a subclass that offers an `allowUnsorted`
                 // attribute, since the rest have no such state variable.
                 ...(supportsAllowUnsorted
@@ -198,9 +214,16 @@ export default class ListIndexBaseListOperator extends ValueListComponent {
                             me.fromAst(result.index),
                         ),
                     },
-                    sendDiagnostics: diagnosticsForNoIndices(
-                        results,
-                        componentType,
+                    // what the values give now, gone when they no longer
+                    // give it (B33)
+                    conditionDiagnostics: withLevelsFromSource(
+                        diagnosticsForNoIndices(results, componentType),
+                        {
+                            "doenet-w0134":
+                                dependencyValues.targetDecidedByDoenetML,
+                            "doenet-w0164":
+                                dependencyValues.valuesDecidedByDoenetML,
+                        },
                     ),
                 };
             },

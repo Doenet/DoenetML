@@ -58,13 +58,9 @@ line-equation-invalid-format = { $variable1 } паза { $variable2 } нимел
 
 ray-overprescribed-through = Луч through, endpoint паза direction пастыра пирілген. Кӧзіділген through санға алылбинча.
 
-ray-dimension-mismatch = лучта numDimensions чарасчабинча.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail паза displacement пастыра пирілген. Кӧзіділген head санға алылбинча.
-
-vector-dimension-mismatch = векторда numDimensions чарасчабинча.
 
 ## Attracting and constraining
 

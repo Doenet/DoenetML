@@ -841,19 +841,21 @@ describe("rectangle self-reference, over-constrained corner drags @group3", asyn
         const idx = await r("R");
         // V2 starts (4,4), opposite corner V0 is (0,0) and is the anchor.
         // Dragging V2 to (6,7) asks for 6-wide, 7-tall — impossible while square.
+        // Both sizes write the width, and the first coordinate's write wins
+        // (D65 decision 2), so the square is 6 wide.
         await dragBy(core, idx, { 2: [6, 7] });
         await expectRect(core, r, {
             v: [
                 [0, 0],
-                [7, 0],
-                [7, 7],
-                [0, 7],
+                [6, 0],
+                [6, 6],
+                [0, 6],
             ],
-            w: 7,
-            h: 7,
-            c: [3.5, 3.5],
+            w: 6,
+            h: 6,
+            c: [3, 3],
         });
-        // V0 held exactly; V2 landed at (7,7) rather than on the pointer (6,7).
+        // V0 held exactly; V2 landed at (6,6) rather than on the pointer (6,7).
     });
 
     it("V1 dragged off the diagonal: pointer wins, opposite corner slides", async () => {
@@ -986,19 +988,21 @@ describe("rectangle self-reference anchored on a center @group3", async () => {
         });
         const idx = await r("R");
         // V2 starts (3,4); dragging it to (5,7) asks for 6-wide, 7-tall —
-        // impossible while square. The center request lands last and wins, so
-        // the square is centered on the midpoint of the drag and grows about it:
-        // neither the pointer nor the opposite corner V0 is held.
+        // impossible while square. The first coordinate's write to the width
+        // wins (D65 decision 2), so the square is 6 wide. The center request
+        // lands last and wins, so the square is centered on the midpoint of
+        // the drag and grows about it: neither the pointer nor the opposite
+        // corner V0 is held.
         await dragBy(core, idx, { 2: [5, 7] });
         await expectRect(core, r, {
             v: [
-                [-1.5, 0],
-                [5.5, 0],
-                [5.5, 7],
-                [-1.5, 7],
+                [-1, 0.5],
+                [5, 0.5],
+                [5, 6.5],
+                [-1, 6.5],
             ],
-            w: 7,
-            h: 7,
+            w: 6,
+            h: 6,
             c: [2, 3.5],
         });
     });

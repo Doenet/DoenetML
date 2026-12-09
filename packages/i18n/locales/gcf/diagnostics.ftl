@@ -78,13 +78,9 @@ line-equation-invalid-format = Fòma pa valab pou ekwasyon liy-la an varyab { $v
 
 ray-overprescribed-through = Dimi-dwat-la preskri pa through, endpoint é direction.  Yo ka inyoré through ki espesifyé-la.
 
-ray-dimension-mismatch = numDimensions pa ka koresponn adan dimi-dwat-la.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektè-la preskri pa head, tail é displacement.  Yo ka inyoré head ki espesifyé-la.
-
-vector-dimension-mismatch = numDimensions pa ka koresponn adan vektè-la.
 
 ## Attracting and constraining
 

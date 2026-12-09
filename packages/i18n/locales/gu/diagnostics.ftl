@@ -37,13 +37,9 @@ line-equation-invalid-format = ચલ { $variable1 } અને { $variable2 } �
 
 ray-overprescribed-through = કિરણ through, endpoint અને direction ત્રણેયથી નિર્ધારિત થાય છે. આપેલું through અવગણાય છે.
 
-ray-dimension-mismatch = કિરણમાં numDimensions મેળ ખાતાં નથી.
-
 ## `<vector>`
 
 vector-overprescribed-head = સદિશ head, tail અને displacement ત્રણેયથી નિર્ધારિત થાય છે. આપેલું head અવગણાય છે.
-
-vector-dimension-mismatch = સદિશમાં numDimensions મેળ ખાતાં નથી.
 
 ## Attracting and constraining
 

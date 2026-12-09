@@ -10,6 +10,7 @@ import {
     returnAnchorStateVariableDefinition,
 } from "../utils/graphical";
 import { textFromChildren } from "../utils/text";
+import { MISSING_TEXT } from "../utils/missing";
 import { latexToText, textToLatex } from "../utils/math";
 import { codedDiagnostic } from "../utils/diagnostics";
 import { addClickTargetStateVariableDefinition } from "../utils/triggering";
@@ -26,6 +27,8 @@ export default class Label extends InlineComponent {
         });
     }
     static componentType = "label";
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A label for an input, answer, button, or graphical object",
@@ -134,6 +137,34 @@ export default class Label extends InlineComponent {
             },
         };
 
+        // The label itself, for a reference to the label (`$l`) to copy
+        // (`componentToCopyVariable`), so the reference keeps the markup of
+        // its children (`<em>`, `<delete>`, math), which the `value` string
+        // drops. `null` when the label has no children and takes its value
+        // from `valueShadow` (a label made from a string): a reference then
+        // makes a label from the string.
+        stateVariableDefinitions.valueComponentToCopy = {
+            returnDependencies: () => ({
+                inlineChildren: {
+                    dependencyType: "child",
+                    childGroups: ["inlines"],
+                },
+                valueShadow: {
+                    dependencyType: "stateVariable",
+                    variableName: "valueShadow",
+                },
+            }),
+            definition({ dependencyValues, componentIdx }) {
+                if (
+                    dependencyValues.inlineChildren.length === 0 &&
+                    dependencyValues.valueShadow !== null
+                ) {
+                    return { setValue: { valueComponentToCopy: null } };
+                }
+                return { setValue: { valueComponentToCopy: componentIdx } };
+            },
+        };
+
         stateVariableDefinitions.hasLatex = {
             description: "Whether the label contains LaTeX content.",
             public: true,
@@ -151,6 +182,7 @@ export default class Label extends InlineComponent {
                         "value",
                         "hasLatex",
                         "renderAsMath",
+                        "valueMissing",
                     ],
                     variablesOptional: true,
                 },
@@ -172,6 +204,8 @@ export default class Label extends InlineComponent {
                 let hasLatex = false;
                 for (let comp of dependencyValues.inlineChildren) {
                     if (typeof comp !== "object") {
+                    } else if (comp.stateValues.valueMissing) {
+                        // a missing child is the plain blank `＿` (D37)
                     } else if (
                         typeof comp.stateValues.hasLatex === "boolean" &&
                         typeof comp.stateValues.value === "string" &&
@@ -223,6 +257,14 @@ export default class Label extends InlineComponent {
                     forRenderer: true,
                     shadowingInstructions: {
                         createComponentOfType: this.componentType,
+                        // A reference to the label (`$l`, whose implicit
+                        // prop is `value`) copies the label itself when its
+                        // value comes from its children, keeping their
+                        // markup (`valueComponentToCopy`). `$l.value` is
+                        // still a new label made from the string, which
+                        // takes none of the label's style or anchor.
+                        componentToCopyVariable: "valueComponentToCopy",
+                        copyComponentOnlyForImplicitProp: true,
                         addStateVariablesShadowingStateVariables: {
                             hasLatex: {
                                 stateVariableToShadow: "hasLatex",
@@ -242,7 +284,13 @@ export default class Label extends InlineComponent {
                         "value",
                         "hasLatex",
                         "renderAsMath",
-                        "hidden",
+                        // A child is left out when it has a `hide` of its
+                        // own, not when it is hidden only with the label, or
+                        // with what the label labels: a hidden point's
+                        // `<label>` is still its label (CTX-11, #571), and
+                        // `hidden` would ask where the label is drawn (#1463).
+                        "hiddenIgnoreParent",
+                        "valueMissing",
                     ],
                     variablesOptional: true,
                 },
@@ -276,8 +324,13 @@ export default class Label extends InlineComponent {
                 let valueFromComponentConverter = function (comp) {
                     if (typeof comp !== "object") {
                         return comp.toString();
-                    } else if (comp.stateValues.hidden) {
+                    } else if (comp.stateValues.hiddenIgnoreParent) {
                         return "";
+                    } else if (comp.stateValues.valueMissing) {
+                        // A missing child reads as a blank (D37), as in a
+                        // `<text>` (`textFromComponent`), not as the value of
+                        // `<T/>` it holds.
+                        return MISSING_TEXT;
                     } else if (
                         typeof comp.stateValues.hasLatex === "boolean" &&
                         typeof comp.stateValues.value === "string"
@@ -314,8 +367,10 @@ export default class Label extends InlineComponent {
                 ) {
                     if (typeof comp !== "object") {
                         return comp.toString();
-                    } else if (comp.stateValues.hidden) {
+                    } else if (comp.stateValues.hiddenIgnoreParent) {
                         return "";
+                    } else if (comp.stateValues.valueMissing) {
+                        return MISSING_TEXT;
                     } else if (
                         typeof comp.stateValues.text === "string" &&
                         !preferLatex
@@ -942,6 +997,13 @@ export default class Label extends InlineComponent {
         return stateVariableDefinitions;
     }
 
+    /**
+     * The property a message suggests in place of a type change this label
+     * doesn't stand in as (D69, `valuePropertyFor`): its text, which a
+     * `<math>` or a `<number>` reads.
+     */
+    static valueProperties = { math: "text", number: "text" };
+
     static adapters = ["text"];
 
     async moveLabel({
@@ -970,6 +1032,7 @@ export default class Label extends InlineComponent {
 
     async labelClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -979,6 +1042,7 @@ export default class Label extends InlineComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -987,6 +1051,7 @@ export default class Label extends InlineComponent {
 
     async labelFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -996,6 +1061,7 @@ export default class Label extends InlineComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

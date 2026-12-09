@@ -45,13 +45,9 @@ line-equation-invalid-format = Ali balido a pormat ning ekwasyon ning linya kari
 
 ray-overprescribed-through = Ing sinag metakda ya king through, endpoint at direction.  Ali papansinan ing metakdang through.
 
-ray-dimension-mismatch = ali mitutugma ing numDimensions king sinag.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ing bektor metakda ya king head, tail at displacement.  Ali papansinan ing metakdang head.
-
-vector-dimension-mismatch = ali mitutugma ing numDimensions king bektor.
 
 ## Attracting and constraining
 

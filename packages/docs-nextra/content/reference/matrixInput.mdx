@@ -10,6 +10,8 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<matrixInput/>{:dn}` is an [Input](../concepts/essentialConcepts#component-types)
 component that renders an empty matrix with blanks for user-input of entries.
 
+An index selects a row of the matrix entered, as a 1×n matrix, and a second index an entry, as for a [`<matrix>{:dn}`](matrix.mdx): `$mi[2][1]{:dn}` is the entry in row 2 and column 1.
+
 <AttrPropDisplay name='matrixInput'/>
 
 ## Examples
@@ -376,6 +378,8 @@ The `splitSymbols` attribute is used to modify the default mathematical simplifi
 
 
 The `bindValueTo` attribute is used to create a bidirectional link between the value of a `<matrixInput/>{:dn}` and that of another component. This attribute accepts a reference to a named math component or the property of a named component as input.
+
+Bound to a `<vector/>{:dn}`, the `<matrixInput/>{:dn}` can't change the vector's dimension: adding or removing a row or column leaves the vector and the input as they were. Bound to a `<math/>{:dn}`, it changes the math's size.
 
 
 

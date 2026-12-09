@@ -39,13 +39,9 @@ line-equation-invalid-format = Fformat annilys ar gyfer hafaliad llinell yn y ne
 
 ray-overprescribed-through = Pennir y pelydryn gan through, endpoint a direction.  Anwybyddir y through a bennwyd.
 
-ray-dimension-mismatch = Anghysondeb numDimensions yn y pelydryn.
-
 ## `<vector>`
 
 vector-overprescribed-head = Pennir y fector gan head, tail a displacement.  Anwybyddir y head a bennwyd.
-
-vector-dimension-mismatch = Anghysondeb numDimensions yn y fector.
 
 ## Attracting and constraining
 

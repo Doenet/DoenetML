@@ -11,6 +11,9 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 component that renders a user-input field that stores mathematical content. 
 When referenced, a named `<mathInput/>{:dn}` can be used in computations in the same manner 
 as a `<math>{:dn}` component.
+An index selects an entry of the value entered, as for a [`<math>{:dn}`](math.mdx): `$x[2]{:dn}` is the second entry of a tuple, or the second row of a matrix.
+
+A `<mathInput/>{:dn}` takes one value, so what the reader enters with a comma outside brackets, such as `1, 2`, is refused as invalid input. A point or other tuple is one value: `(1, 2)`. To take several values, a list, write `<mathInput list/>{:dn}` (see [list](#attribute-example-list) below).
 
 <AttrPropDisplay name='mathInput'/>
 
@@ -104,6 +107,31 @@ A `<mathInput/>{:dn}` can incorporate a `prefill` with shaded blanks.
 
 
 A `<mathInput/>{:dn}` can be placed on a `<graph>{:dn}`. Use the `anchor` attribute to adjust its starting location. Click inside the field to edit it, and grab its label (or the grip shown when it has no label) to drag it around.
+
+
+
+---
+
+### Example: Entering a "given" or "such that" bar
+
+
+```doenet-editor-horiz
+<answer>
+  <mathInput name="prob">
+    <label>Type <c>P(A|B)</c></label>
+  </mathInput>
+  <award>P(A|B)</award>
+</answer>
+<p>You typed: $prob</p>
+```
+
+
+
+A typed `|` starts an absolute value. To enter a single bar, as in $P(A \mid B)$ or $\{x \mid x>0\}$, a student types the `|` and then the closing bracket, `)`, `]` or `}`, that encloses it: the bar becomes a "given" bar. Typing a second `|` before the closing bracket makes an absolute value instead.
+
+Bars pair the way they look. Deleting one bar of an absolute value leaves the other as a single bar, so a student who left `P(A|B` unfinished, which the input completes as $P(A|B|)$ when the student moves away from it, can delete the extra bar to get $P(A \mid B)$. Typing a `|` pairs it with a single bar into an absolute value when something lies between them and both are inside the same brackets (not one of them in an exponent or a fraction), so `f(|x)`, which becomes $f(\mid x)$, turns into $f(|x|)$ when the student types the missing `|` after the $x$.
+
+On the virtual keyboard, the `|` key on the `$%∞` palette types a bar, just as typing `|` does, and the `|a|` key on the `123` palette inserts a new absolute value.
 
 
 
@@ -304,7 +332,65 @@ value of a `<mathInput/>{:dn}` and that of another component. This attribute
 accepts a reference to a named math component or the property of a named component as input.
 
 An alternative way to create the same bidirectional link is to simply put the reference to the 
-component as a child of the `<mathInput>{:dn}`.
+component as a child of the `<mathInput>{:dn}`. A child of a `<mathInput>{:dn}`, other than its
+label and descriptions, is read as its value and not shown, so an input written there, such as
+`<mathInput><mathInput/></mathInput>{:dn}`, is an error: name the other input and put the
+reference in, `<mathInput>$other</mathInput>{:dn}`. The same holds for a `<matrixInput>{:dn}`
+and a `<textInput>{:dn}`.
+
+---
+
+### Attribute Example: list
+
+
+```doenet-editor-horiz
+<p>
+  <mathInput list name="roots">
+    <label>Enter the roots of <m>x^2 - 5x + 6</m>, separated by commas</label>
+  </mathInput>
+</p>
+<p>You entered $roots.numItems roots: $roots.</p>
+<p>The first is $roots[1], and their sum is <sum>$roots</sum>.</p>
+
+<list name="l">3 4</list>
+<p>
+  <mathInput list>
+    <label>Change the items of the list</label>
+    $l
+  </mathInput>
+</p>
+<p>The list: $l</p>
+```
+
+With `list`, the reader enters a list of maths, items separated by commas, and the value of the
+`<mathInput/>{:dn}` is that list, a [`<list>{:dn}`](list.mdx) of maths: `$roots[1]{:dn}` is the first
+item, and `$roots.numItems{:dn}` counts them. An empty input is a list of no items. `list` is written
+as it is, not with a reference, since it decides what the input's value is.
+
+A `<mathInput list>{:dn}` can be bound to a list, as `$l{:dn}` is above: it shows the list's items,
+and what the reader enters is written back to the list. When the list's items are its own, written
+out in it as `3 4{:dn}` is above (or none), the reader can enter any number of items, and the list
+keeps them. A list that is only another list, such as `<list>$ml</list>{:dn}`, an `extend{:dn}` of
+another list, `<list><mathList>1 2</mathList></list>{:dn}`, or `<mathList>$mi</mathList>{:dn}` of
+another `<mathInput list>{:dn}`, passes the entry
+to that list, which takes it as it would: any number of items for a list of its own items or a list
+input. So does a list that is only a [`<conditionalContent>{:dn}`](conditionalContent.mdx), a
+[`<select>{:dn}`](select.mdx) of one pick or a [`<group>{:dn}`](group.mdx) showing one list, such as
+`<list>$cc</list>{:dn}`: the entry goes to the list shown now. When its items come from elsewhere, such as `<list>$a $b</list>{:dn}`, `<list>1 $mi</list>{:dn}`
+or `$P.xs{:dn}`, an entry with the same number of items is written to each of them, and an entry with
+another number is not taken: the input goes back to the list's items. A
+[`<sequence>{:dn}`](sequence.mdx), a [`<collect>{:dn}`](collect.mdx) or a `fixed{:dn}` list takes no
+entry, nor does a list that is only one of them.
+
+An [`<answer>{:dn}`](answer1.mdx) whose award is a list, such as `<answer>2, -5</answer>{:dn}` or
+`<answer><list>2 -5</list></answer>{:dn}`, adds a `<mathInput list>{:dn}` for the reader to enter it.
+An answer with an input written in it compares with that input, so to ask for a list there, write
+`list` on it.
+
+A plain `<mathInput/>{:dn}` holds one math, so binding one to a list, `<mathInput>$l</mathInput>{:dn}`,
+binds it to a blank, with a warning suggesting `list`. As in any [`<math>{:dn}`](math.mdx), a list
+used where one value is wanted, such as `<math>$roots + 1</math>{:dn}`, is a blank with a warning;
+in brackets, `<math>($roots)</math>{:dn}`, it is its items.
 
 ---
 
@@ -392,6 +478,9 @@ behavior, the `hideNaN` attribute may be set to false.
 
 
 The `removeStrings` attribute allows Doenet to ignore elements of a user's input which cannot be parsed into a math.
+
+The strings are also removed from a `prefillLatex`, which is still displayed in full: `prefillLatex="\$10,000" removeStrings="$ ,"{:dn}` shows `$10,000` with value `10000`.
+A `prefill` is parsed as math before `removeStrings` applies, so use `prefillLatex` for a prefill containing strings to remove.
 
 
 

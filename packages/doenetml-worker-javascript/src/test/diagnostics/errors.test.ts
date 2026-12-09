@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { updateBooleanInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -183,7 +184,20 @@ describe("Error Tests @group2", async () => {
         let diagnosticsByType = getDiagnosticsByType(core);
 
         expect(diagnosticsByType.errors.length).eq(7);
-        expect(diagnosticsByType.warnings.length).eq(0);
+        // an attribute written twice on a component (D62); not on `<apple>`
+        // or `<banana>`, which are errors, so nothing of theirs is used
+        expect(
+            diagnosticsByType.warnings.map((w) => [
+                w.code,
+                w.position?.start.line,
+            ]),
+        ).eqls([
+            ["doenet-w0201", 15],
+            ["doenet-w0201", 16],
+            // the `<p h="abc"` left open is made without `h` (D76 decision
+            // 5), and holds the section, which it doesn't take
+            ["doenet-w0107", 9],
+        ]);
         expect(diagnosticsByType.infos.length).eq(0);
 
         const firstNoClosingTag = diagnosticsByType.errors.find((error) =>
@@ -238,10 +252,11 @@ describe("Error Tests @group2", async () => {
         const invalidAttributeH = diagnosticsByType.errors.find((error) =>
             error.message.includes(`Invalid attribute "h"`),
         );
+        // at the attribute (D76 decision 5)
         expect(invalidAttributeH?.position.start.line).eq(9);
-        expect(invalidAttributeH?.position.start.column).eq(1);
-        expect(invalidAttributeH?.position.end.line).eq(19);
-        expect(invalidAttributeH?.position.end.column).eq(3);
+        expect(invalidAttributeH?.position.start.column).eq(4);
+        expect(invalidAttributeH?.position.end.line).eq(9);
+        expect(invalidAttributeH?.position.end.column).eq(11);
     });
 
     it("Parsing errors, correctly find end of self-closing tag", async () => {
@@ -404,13 +419,21 @@ a />
     });
 
     it("Invalid attribute errors", async () => {
-        let { core } = await createTestCore({
+        let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Good</p>
-    <p bad="not good">Unhappy</p>
+    <p name="unhappy" bad="not good">Unhappy</p>
     <p>Good again</p>
     `,
         });
+
+        // The paragraph is made as if the attribute weren't written (D76
+        // decision 5).
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("unhappy")].stateValues
+                .text,
+        ).eq("Unhappy");
 
         let diagnosticsByType = getDiagnosticsByType(core);
 
@@ -421,15 +444,18 @@ a />
         expect(diagnosticsByType.errors[0].message).contain(
             `Invalid attribute "bad" for a component of type \`<p>\``,
         );
+        // at the attribute
         expect(diagnosticsByType.errors[0].position.start.line).eq(3);
-        expect(diagnosticsByType.errors[0].position.start.column).eq(5);
+        expect(diagnosticsByType.errors[0].position.start.column).eq(23);
         expect(diagnosticsByType.errors[0].position.end.line).eq(3);
-        expect(diagnosticsByType.errors[0].position.end.column).eq(34);
+        expect(diagnosticsByType.errors[0].position.end.column).eq(37);
     });
 
-    // TODO: decide what to do about circular references
-    // Not fixing it since suspect circular reference detection is a major source of slowdown
-    it.skip("Circular dependency with copy source", async () => {
+    // Each extend on a cycle is an error at the extend, found when the
+    // document loads (D14, `utils/dast/referenceCycles.ts`). A chain that
+    // ends in a name that names nothing is not a cycle: each extend on it is
+    // missing.
+    it("Circular dependency with copy source", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <math extend="$a1" name="a1" />
@@ -455,107 +481,89 @@ a />
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("e2")].stateValues.value
-                .tree,
-        ).eq("＿");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("e3")].stateValues.value
-                .tree,
-        ).eq("＿");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("e4")].stateValues.value
-                .tree,
-        ).eq("＿");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("e5")].stateValues.value
-                .tree,
-        ).eq("＿");
+        for (const name of ["e2", "e3", "e4", "e5"]) {
+            expect(
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .value.tree,
+                name,
+            ).eq("＿");
+        }
 
         let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(4);
-        expect(diagnosticsByType.warnings.length).eq(0);
+        expect(diagnosticsByType.warnings.map((warning) => warning.code)).eqls([
+            "doenet-w0104",
+        ]);
         expect(diagnosticsByType.infos.length).eq(0);
 
-        expect(diagnosticsByType.errors[0].message).contain(
-            "Circular dependency involving these components: <math> (line 2)",
-        );
-        expect(diagnosticsByType.errors[0].position.start.line).eq(2);
-        expect(diagnosticsByType.errors[0].position.start.column).eq(1);
-        expect(diagnosticsByType.errors[0].position.end.line).eq(2);
-        expect(diagnosticsByType.errors[0].position.end.column).eq(34);
-
-        // temporary messages until can better detect circular dependency with copysource
-        expect(diagnosticsByType.errors[1].message).contain(
-            "Circular dependency involving these components: <math> (line 4)",
-        );
-        expect(diagnosticsByType.errors[1].position.start.line).eq(4);
-        expect(diagnosticsByType.errors[1].position.start.column).eq(1);
-        expect(diagnosticsByType.errors[1].position.end.line).eq(4);
-        expect(diagnosticsByType.errors[1].position.end.column).eq(34);
-
-        expect(diagnosticsByType.errors[2].message).contain(
-            "Circular dependency involving these components: <math> (line 7)",
-        );
-        expect(diagnosticsByType.errors[2].position.start.line).eq(7);
-        expect(diagnosticsByType.errors[2].position.start.column).eq(1);
-        expect(diagnosticsByType.errors[2].position.end.line).eq(7);
-        expect(diagnosticsByType.errors[2].position.end.column).eq(34);
-
-        expect(diagnosticsByType.errors[3].message).contain(
-            "Circular dependency involving these components: <math> (line 11)",
-        );
-        expect(diagnosticsByType.errors[3].position.start.line).eq(11);
-        expect(diagnosticsByType.errors[3].position.start.column).eq(1);
-        expect(diagnosticsByType.errors[3].position.end.line).eq(11);
-        expect(diagnosticsByType.errors[3].position.end.column).eq(34);
+        const cycleLines = [2, 4, 5, 7, 8, 9, 11, 12, 13, 14];
+        expect(diagnosticsByType.errors.length).eq(cycleLines.length);
+        diagnosticsByType.errors.forEach((error, ind) => {
+            expect(error.code).eq("doenet-e0005");
+            expect(error.message).eq(
+                "Circular dependency detected involving `<math>` component.",
+            );
+            expect(error.position!.start.line).eq(cycleLines[ind]);
+            expect(error.position!.start.column).eq(1);
+            expect(error.position!.end.line).eq(cycleLines[ind]);
+            expect(error.position!.end.column).eq(32);
+        });
     });
 
-    it.skip("Circular dependency with macro children", async () => {
-        let doenetML1 = `<text name="t1">$t1</text>`;
-
-        let doenetML2 = `<text name="t1">$t2</text>
-      <text name="t2">$t1</text>`;
-
-        let doenetML3 = `<text name="t1">$t2</text>
+    it("Circular dependency with macro children", async () => {
+        const documents: [string, string[]][] = [
+            [`<text name="t1">$t1</text>`, ["1:17"]],
+            [
+                `<text name="t1">$t2</text>
+      <text name="t2">$t1</text>`,
+                ["1:17", "2:23"],
+            ],
+            [
+                `<text name="t1">$t2</text>
       <text name="t2">$t3</text>
-      <text name="t3">$t1</text>`;
+      <text name="t3">$t1</text>`,
+                ["1:17", "2:23", "3:23"],
+            ],
+        ];
 
-        await expect(createTestCore({ doenetML: doenetML1 })).rejects.toThrow(
-            "Circular dependency involving these components: <text> (line 1).",
-        );
-
-        await expect(createTestCore({ doenetML: doenetML2 })).rejects.toThrow(
-            "Circular dependency involving these components: <text> (line 1), <text> (line 2).",
-        );
-
-        await expect(createTestCore({ doenetML: doenetML3 })).rejects.toThrow(
-            "Circular dependency involving these components: <text> (line 1), <text> (line 2), <text> (line 3).",
-        );
+        for (const [doenetML, starts] of documents) {
+            const { core } = await createTestCore({ doenetML });
+            const errors = getDiagnosticsByType(core).errors;
+            expect(
+                errors.map(
+                    (error) =>
+                        `${error.code} ${error.position!.start.line}:${error.position!.start.column}`,
+                ),
+            ).eqls(starts.map((start) => `doenet-e0005 ${start}`));
+        }
     });
 
-    it.skip("Circular dependency with copy source children", async () => {
-        let doenetML1 = `<text name="t1"><text extend="$t1"/></text>`;
-
-        let doenetML2 = `<text name="t1"><text extend="$t2"/></text>
-<text name="t2"><text extend="$t1"/></text>`;
-
-        let doenetML3 = `<text name="t1"><text extend="$t2"/></text>
+    it("Circular dependency with copy source children", async () => {
+        const documents: [string, number[]][] = [
+            [`<text name="t1"><text extend="$t1"/></text>`, [1]],
+            [
+                `<text name="t1"><text extend="$t2"/></text>
+<text name="t2"><text extend="$t1"/></text>`,
+                [1, 2],
+            ],
+            [
+                `<text name="t1"><text extend="$t2"/></text>
 <text name="t2"><text extend="$t3"/></text>
-<text name="t3"><text extend="$t1"/></text>`;
+<text name="t3"><text extend="$t1"/></text>`,
+                [1, 2, 3],
+            ],
+        ];
 
-        await expect(createTestCore({ doenetML: doenetML1 })).rejects.toThrow(
-            "Circular dependency involving these components: <text> (line 1).",
-        );
-
-        await expect(createTestCore({ doenetML: doenetML2 })).rejects.toThrow(
-            "Circular dependency involving these components: <text> (line 1), <text> (line 2).",
-        );
-
-        await expect(createTestCore({ doenetML: doenetML3 })).rejects.toThrow(
-            "Circular dependency involving these components: <text> (line 1), <text> (line 2), <text> (line 3).",
-        );
+        for (const [doenetML, lines] of documents) {
+            const { core } = await createTestCore({ doenetML });
+            const errors = getDiagnosticsByType(core).errors;
+            expect(
+                errors.map(
+                    (error) =>
+                        `${error.code} ${error.position!.start.line}:${error.position!.start.column}-${error.position!.end.column}`,
+                ),
+            ).eqls(lines.map((line) => `doenet-e0005 ${line}:17-37`));
+        }
     });
 
     it("Get line/char numbers with no linebreaks", async () => {
@@ -672,5 +680,199 @@ a />
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
         ).eq("11");
+    });
+});
+
+/**
+ * A reference to a component in error shows a blank, `＿`, and reports
+ * nothing more: the error is reported once, where its cause is written
+ * (DIAG-4, DIAG-5, VAL-5, #2449). That holds for a bare reference, an
+ * `extend` and a `copy` of it, and for each kind of error shown in a
+ * component's place.
+ */
+describe("A reference to a component in error @group2", async () => {
+    async function shownAndReported(doenetML: string, names: string[]) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const shown: Record<string, string> = {};
+        for (const name of names) {
+            shown[name] =
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.text;
+        }
+        const { errors, warnings, infos } = getDiagnosticsByType(core);
+        return { shown, errors, warnings, infos };
+    }
+
+    /** The source `doenetML` marks with `diagnostic`'s position. */
+    function marked(doenetML: string, diagnostic: any) {
+        return doenetML.substring(
+            diagnostic.position.start.offset,
+            diagnostic.position.end.offset,
+        );
+    }
+
+    it("an empty attribute that needs a value: one error, and a blank at each reference", async () => {
+        const doenetML = `<math name="m" displayDigits>x</math>
+<p name="p1">$m $m</p>
+<p name="p3">[<math name="m2" extend="$m"/>] [<math name="m3" copy="$m" simplify/>]</p>
+<p name="p2">$m2 $m3</p>`;
+        const { shown, errors, warnings, infos } = await shownAndReported(
+            doenetML,
+            ["p1", "p2", "p3", "m2", "m3"],
+        );
+        // `m2` and `m3` themselves are blanks, not the error shown again
+        expect(shown).eqls({
+            p1: "＿ ＿",
+            p2: "＿ ＿",
+            p3: "[＿] [＿]",
+            m2: "＿",
+            m3: "＿",
+        });
+        expect(warnings).eqls([]);
+        expect(infos).eqls([]);
+        expect(errors.length).eq(1);
+        expect(errors[0].code).eq("doenet-e0072");
+        expect(marked(doenetML, errors[0])).eq(
+            `<math name="m" displayDigits>x</math>`,
+        );
+    });
+
+    it("an extend that would change its content (D32): one error", async () => {
+        const doenetML = `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat>
+<repeat name="r2" extend="$r" for="3 4"/>
+<p name="p1">$r2 $r2</p>
+<repeat name="r3" extend="$r2"/>
+<p name="p2">$r3</p>`;
+        const { shown, errors, warnings, infos } = await shownAndReported(
+            doenetML,
+            ["p1", "p2"],
+        );
+        expect(shown).eqls({ p1: "＿ ＿", p2: "＿" });
+        expect(warnings).eqls([]);
+        expect(infos).eqls([]);
+        expect(errors.length).eq(1);
+        expect(errors[0].code).eq("doenet-e0056");
+        expect(marked(doenetML, errors[0])).eq(
+            `<repeat name="r2" extend="$r" for="3 4"/>`,
+        );
+    });
+
+    it("a type change that is an error (D26): one error", async () => {
+        const doenetML = `<section name="sec"><p>hi</p></section>
+<math name="m" extend="$sec"/>
+<p name="p1">$m $m</p>
+<math name="m2" extend="$m"/>
+<math name="m3" copy="$m"/>
+<p name="p2">$m2 $m3</p>`;
+        const { shown, errors, warnings, infos } = await shownAndReported(
+            doenetML,
+            ["p1", "p2", "m2", "m3"],
+        );
+        expect(shown).eqls({ p1: "＿ ＿", p2: "＿ ＿", m2: "＿", m3: "＿" });
+        expect(warnings).eqls([]);
+        expect(infos).eqls([]);
+        expect(errors.length).eq(1);
+        expect(errors[0].code).eq("doenet-e0065");
+        expect(marked(doenetML, errors[0])).eq(
+            `<math name="m" extend="$sec"/>`,
+        );
+    });
+
+    it("a reference that comes to name a component in error is a blank, and reports nothing", async () => {
+        const doenetML = `<booleanInput name="b"/>
+<conditionalContent name="cc">
+<case condition="$b"><math name="m" displayDigits>x</math></case>
+<else><math name="m">y</math></else>
+</conditionalContent>
+<p name="p">[<math name="m2" extend="$cc.m"/>]</p>`;
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        async function shown() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                .text;
+        }
+        function e0072s() {
+            return getDiagnosticsByType(core).errors.filter(
+                (error: any) => error.code === "doenet-e0072",
+            ).length;
+        }
+        expect(await shown()).eq("[y]");
+        expect(e0072s()).eq(1);
+        for (const boolean of [true, false, true]) {
+            await updateBooleanInputValue({
+                boolean,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(await shown()).eq(boolean ? "[＿]" : "[y]");
+            expect(e0072s()).eq(1);
+        }
+    });
+
+    it("a copy of a component holding an error shows it, and reports nothing more", async () => {
+        const doenetML = `<p name="p1">a <math displayDigits>x</math></p>
+<p name="p2" extend="$p1"/>
+<p name="p3" copy="$p1"/>
+$p1`;
+        const { shown, errors, warnings, infos } = await shownAndReported(
+            doenetML,
+            ["p1", "p2", "p3"],
+        );
+        expect(shown).eqls({ p1: "a ", p2: "a ", p3: "a " });
+        expect(warnings).eqls([]);
+        expect(infos).eqls([]);
+        expect(errors.length).eq(1);
+        expect(errors[0].code).eq("doenet-e0072");
+        expect(marked(doenetML, errors[0])).eq(`<math displayDigits>x</math>`);
+    });
+
+    it("where a component of a type is needed (an attribute, a function to evaluate): a blank of that type, and nothing more", async () => {
+        const doenetML = `<math name="m" displayDigits>x</math>
+<function name="f" displayDigits>x^2</function>
+<point name="P" x="$m" y="2"/>
+<p name="p1">$P.x</p>
+<p name="p2">$$f(2)</p>`;
+        const { shown, errors, warnings, infos } = await shownAndReported(
+            doenetML,
+            ["p1", "p2"],
+        );
+        expect(shown).eqls({ p1: "＿", p2: "＿" });
+        // no `doenet-w0106` for a `_missing` in the `<math>` of `x`
+        expect(warnings).eqls([]);
+        expect(infos).eqls([]);
+        expect(errors.map((error: any) => marked(doenetML, error))).eqls([
+            `<math name="m" displayDigits>x</math>`,
+            `<function name="f" displayDigits>x^2</function>`,
+        ]);
+    });
+
+    it("a property of a component in error reports nothing more, though it has no such property", async () => {
+        // the component's own error is the one reported (DIAG-5), not a
+        // `doenet-w0104` for the property the `_error` in its place lacks
+        for (const [doenetML, code] of [
+            [`<foo name="x"/><p>$x.bar</p>`, "doenet-e0002"],
+            [`<foo name="x"/><p><number extend="$x.bar"/></p>`, "doenet-e0002"],
+            [
+                `<math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>`,
+                "doenet-e0005",
+            ],
+        ]) {
+            const { core } = await createTestCore({ doenetML });
+            await core.returnAllStateVariables(false, true);
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect(warnings, doenetML).eqls([]);
+            expect([...new Set(errors.map((e) => e.code))], doenetML).eqls([
+                code,
+            ]);
+        }
     });
 });

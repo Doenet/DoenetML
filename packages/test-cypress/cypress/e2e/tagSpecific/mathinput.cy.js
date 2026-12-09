@@ -5,6 +5,7 @@ import {
     mathTextMatchesExpected,
     toMathJaxString,
 } from "../../../src/util/mathDisplay";
+import { controlCoreMessages } from "../../support/coreMessages";
 
 function postDoenetML(doenetML) {
     cy.window().then(async (win) => {
@@ -991,6 +992,263 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
+    it("typed | closed by an enclosing bracket becomes a given bar, not an absolute value", () => {
+        // A typed `|` opens an absolute value. If the student instead closes
+        // the bracket around it, as in P(A|B) or {x|x>0}, it was a "given" /
+        // "such that" bar and becomes `\mid`. Before, MathQuill produced
+        // P(A|(B)|) here.
+        postDoenetML(`
+    <answer name="ans">
+        <mathInput name="mi" />
+        <award><when>$mi = P(A|B)</when></award>
+    </answer>
+    <p>abs: <mathInput name="abs" /></p>
+    <p>set: <mathInput name="set" /></p>
+    <p>bracket: <mathInput name="brack" /></p>
+    <p>repair: <mathInput name="repair" /></p>
+    `);
+
+        cy.get("#mi textarea").type("P(A|B){enter}", { force: true });
+        cy.get("#abs textarea").type("f(|x-1|)+|x|{enter}", { force: true });
+        cy.get("#set textarea").type("{{}x|x>0}{enter}", { force: true });
+        cy.get("#brack textarea").type("[a|b]{enter}", { force: true });
+        // A forgotten closing bar: f(|x) gives f(\mid x). Typing the missing
+        // | after x turns the given bar back into an absolute value.
+        cy.get("#repair textarea").type("f(|x)", { force: true });
+        cy.get("#repair .mq-editable-field").should("contain.text", "∣");
+        cy.get("#repair textarea").type("{leftArrow}|{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const latexOf = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues
+                    .rawRendererValue;
+            expect(await latexOf("mi")).eq("P\\left(A\\mid B\\right)");
+            expect(await latexOf("abs")).eq(
+                "f\\left(\\left|x-1\\right|\\right)+\\left|x\\right|",
+            );
+            expect(await latexOf("set")).eq("\\left\\{x\\mid x>0\\right\\}");
+            expect(await latexOf("brack")).eq("\\left[a\\mid b\\right]");
+            expect(await latexOf("repair")).eq(
+                "f\\left(\\left|x\\right|\\right)",
+            );
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        });
+    });
+
+    it("virtual keyboard | key behaves like a typed bar", () => {
+        // The key types `|`, so closing the bracket around it gives a given
+        // bar, and it pairs with a single bar, as for a typed `|`. It once
+        // wrote `\vert`, which MathQuill displayed as the words "vertical
+        // bar", and then `\mid`, which never paired.
+        postDoenetML(`
+    <answer name="ans">
+        <mathInput name="mi" />
+        <award><when>$mi = P(A|B)</when></award>
+    </answer>
+    <p>pair: <mathInput name="pair" /></p>
+    `);
+
+        cy.get("#mi textarea").type("P(A", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .virtual-keyboard-tab-list button")
+            .contains("$%∞")
+            .click({ force: true });
+        cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
+        cy.get("#mi textarea").type("B){enter}", { force: true });
+
+        // f(|x) makes a given bar; the key's bar after x pairs with it.
+        cy.get("#pair textarea").type("f(|x){leftArrow}", { force: true });
+        cy.get("#pair .mq-editable-field").should("contain.text", "∣");
+        cy.get("#virtual-keyboard-tray .key-vert").click({ force: true });
+        cy.get("#pair textarea").type("{enter}", { force: true });
+
+        cy.get("#mi .mq-editable-field").should("not.contain.text", "vertical");
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            expect(
+                stateVariables[await win.resolvePath1("mi")].stateValues
+                    .rawRendererValue,
+            ).eq("P\\left(A\\mid B\\right)");
+            expect(
+                stateVariables[await win.resolvePath1("pair")].stateValues
+                    .rawRendererValue,
+            ).eq("f\\left(\\left|x\\right|\\right)");
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        });
+    });
+
+    it("virtual keyboard abs key after a given bar does not pair with it", () => {
+        // A typed | pairs with a single bar into an absolute value. The abs
+        // key asks for a new absolute value explicitly, so it must not do
+        // that.
+        postDoenetML(`<mathInput name="mi" />`);
+
+        cy.get("#mi textarea").type("f(|x)", { force: true });
+        cy.get("#mi .mq-editable-field").should("contain.text", "∣");
+        cy.get("#mi textarea").type("{leftArrow}", { force: true });
+        cy.get(".open-keyboard-button").click();
+        cy.get("#virtual-keyboard-tray .key-abs").click({ force: true });
+        cy.get("#mi textarea").type("y{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            expect(
+                stateVariables[await win.resolvePath1("mi")].stateValues
+                    .rawRendererValue,
+            ).eq("f\\left(\\mid x\\left|y\\right|\\right)");
+        });
+    });
+
+    it("typed \\vert is a parseable bar; a forgotten | pairs with only the nearest given bar", () => {
+        // `\vert` must keep producing the LaTeX `|`: the math parser rejects
+        // `\vert`, which would leave the input with no value.
+        postDoenetML(`
+    <mathInput name="vert" />
+    <mathInput name="two" />
+    `);
+
+        cy.get("#vert textarea").type("a\\vert b{enter}", { force: true });
+        cy.get("#vert .mq-editable-field").should("contain.text", "a|b");
+
+        // Two given bars in one block: unwrap the parentheses of
+        // (a|b)+(c|d), leaving a∣b+c∣d. A | typed at the end pairs with only
+        // the nearest bar, giving a∣b+c|d|.
+        cy.get("#two textarea").type(
+            "(a|b)+(c|d){home}{rightArrow}{backspace}" +
+                "{rightArrow}{rightArrow}{rightArrow}{rightArrow}{rightArrow}{backspace}",
+            { force: true },
+        );
+        cy.get("#two .mq-root-block")
+            .should("contain.text", "c∣d")
+            .and("not.contain.text", "(");
+        cy.get("#two textarea").type("{end}|{enter}", { force: true });
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const svs = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues;
+            expect((await svs("vert")).rawRendererValue).eq("a|b");
+            expect((await svs("vert")).value).eqls(["|", "a", "b"]);
+            expect((await svs("two")).rawRendererValue).eq(
+                "a\\mid b+c\\left|d\\right|",
+            );
+        });
+    });
+
+    it("deleting one bar of an absolute value leaves a single bar; typing | pairs it again", () => {
+        // Students see bars, not which bars MathQuill has paired. Leaving
+        // P(A|B unfinished makes MathQuill close it as P(A|B|). Deleting
+        // either bar must leave the other as a single bar, and typing a bar
+        // must pair with any single bar, wherever it came from.
+        postDoenetML(`
+    <answer name="ans">
+        <mathInput name="mi" />
+        <award><when>$mi = P(A|B)</when></award>
+    </answer>
+    <p>reopen: <mathInput name="reopen" /></p>
+    <p>left: <mathInput name="left" /></p>
+    <p>saved: <mathInput name="saved" prefillLatex="a\\mid b" /></p>
+    <p>right: <mathInput name="right" prefillLatex="a\\mid b" /></p>
+    <p>adjacent: <mathInput name="adjacent" /></p>
+    <p>ghost: <mathInput name="ghost" /></p>
+    <p>solid: <mathInput name="solid" /></p>
+    `);
+
+        cy.get("#mi textarea").type("P(A|B", { force: true });
+        cy.get("#mi textarea").blur();
+        cy.get("#mi .mq-ghost").should("not.exist");
+        // Focus rather than let .type() click, which would move the cursor.
+        cy.get("#mi textarea").focus();
+        // Move to just after the closing bar MathQuill added when the input
+        // lost focus (extra right arrows stop at the end), and delete it.
+        cy.get("#mi textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}{leftArrow}{backspace}{enter}",
+            {
+                force: true,
+            },
+        );
+        cy.get("#mi .mq-editable-field").should("contain.text", "∣");
+
+        cy.get("#reopen textarea").type("P(A|B", { force: true });
+        cy.get("#reopen textarea").blur();
+        cy.get("#reopen .mq-ghost").should("not.exist");
+        cy.get("#reopen textarea").focus();
+        cy.get("#reopen textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}{leftArrow}{backspace}",
+            {
+                force: true,
+            },
+        );
+        cy.get("#reopen .mq-editable-field").should("contain.text", "∣");
+        cy.get("#reopen textarea").type("|{enter}", { force: true });
+
+        // Deleting the opening bar leaves the closing one.
+        cy.get("#left textarea").type(
+            "|x|{leftArrow}{leftArrow}{leftArrow}{del}{enter}",
+            {
+                force: true,
+            },
+        );
+
+        // A single bar loaded from LaTeX pairs with a typed bar too.
+        cy.get("#saved .mq-editable-field").should("contain.text", "∣");
+        cy.get("#saved textarea").focus();
+        cy.get("#saved textarea").type(
+            "{rightArrow}{rightArrow}{rightArrow}|{enter}",
+            { force: true },
+        );
+
+        cy.get("#saved .mq-editable-field").should("not.contain.text", "∣");
+
+        // A bar typed before the content pairs with a single bar to its
+        // right.
+        cy.get("#right .mq-editable-field").should("contain.text", "∣");
+        cy.get("#right textarea").focus();
+        cy.get("#right textarea").type("{home}|{enter}", { force: true });
+
+        // A bar typed right next to a single bar does not pair with it, so
+        // {x∣|x|<1} can be typed.
+        cy.get("#adjacent textarea").type("{{}x|}{leftArrow}|x|<1{enter}", {
+            force: true,
+        });
+
+        // Deleting the faint closing bar of an unfinished |B leaves a single
+        // bar; deleting the only solid bar of |x removes the pair.
+        cy.get("#ghost textarea").type("P(A|B{del}){enter}", { force: true });
+        cy.get("#solid textarea").type("|x{leftArrow}{leftArrow}{del}{enter}", {
+            force: true,
+        });
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            const latexOf = async (name) =>
+                stateVariables[await win.resolvePath1(name)].stateValues
+                    .rawRendererValue;
+            expect(await latexOf("mi")).eq("P\\left(A\\mid B\\right)");
+            expect(await latexOf("reopen")).eq(
+                "P\\left(A\\left|B\\right|\\right)",
+            );
+            expect(await latexOf("left")).eq("x\\mid");
+            expect(await latexOf("saved")).eq("a\\left|b\\right|");
+            expect(await latexOf("right")).eq("\\left|a\\right|b");
+            expect(await latexOf("adjacent")).eq(
+                "\\left\\{x\\mid\\left|x\\right|<1\\right\\}",
+            );
+            expect(await latexOf("ghost")).eq("P\\left(A\\mid B\\right)");
+            expect(await latexOf("solid")).eq("x");
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        });
+    });
+
     it("commits the value when focus goes on from the tray to somewhere else", () => {
         // Focus moving into the tray is not the reader leaving the input, so
         // the input holds on to it. But the tray is not part of the input's
@@ -1219,6 +1477,103 @@ describe("MathInput Tag Tests", { tags: ["@group2"] }, function () {
                 });
         });
     }
+
+    /**
+     * Type "90" while every renderer update is held back, so that core's
+     * replies to both keys reach the viewer before either key's update (as
+     * they can when keys come in a burst). Then hand over the updates up to the
+     * first key's: the box must still read "90". Taking that late update would
+     * put "9" back in the box, and a key typed next would follow the "9".
+     *
+     * The document needs `<text name="iv">$mi.immediateValue</text>`, which
+     * shows when the first key's update has been drawn. A key typed after
+     * that point is not a reliable check: Cypress fills MathQuill's textarea
+     * from its own record of the field, not from what a stale update put in it.
+     */
+    function typeWhileRepliesComeFirst(coreMessages) {
+        // MathQuill puts a zero-width space in the field for the cursor.
+        function boxShows(text) {
+            cy.get("#mi .mq-root-block").should(($el) => {
+                expect($el.text().replace(/\u200b/g, "")).eq(text);
+            });
+        }
+
+        let control;
+        cy.get("#mi textarea").should("exist");
+        cy.window().then(() => {
+            control = coreMessages.control;
+            control.hold = true;
+        });
+        cy.get("#mi textarea").type("90", { force: true });
+
+        cy.window().should(() => {
+            expect(control.allActionsAnswered()).eq(true);
+            expect(
+                control.held.filter((u) => u.actionName === "updateRawValue"),
+            ).to.have.length(2);
+        });
+
+        cy.window().then(() => {
+            const firstKey = control.held.findIndex(
+                (u) => u.actionName === "updateRawValue",
+            );
+            control.release(firstKey + 1);
+        });
+        cy.get("#iv").should("have.text", "9");
+        boxShows("90");
+
+        cy.get("#mi textarea").type("8", { force: true });
+        cy.window().then(() => {
+            control.hold = false;
+            control.release();
+        });
+
+        boxShows("908");
+        cy.get("#iv").should("have.text", "908");
+    }
+
+    it("keeps every key when core replies before the renderer update", () => {
+        const coreMessages = {};
+        cy.window().then((win) => {
+            coreMessages.control = controlCoreMessages(win);
+        });
+        postDoenetML(`<p><mathInput name="mi" /></p>
+<p><text name="iv">$mi.immediateValue</text></p>`);
+
+        typeWhileRepliesComeFirst(coreMessages);
+
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            expect(
+                stateVariables[await win.resolvePath1("mi")].stateValues
+                    .rawRendererValue,
+            ).eq("908");
+        });
+    });
+
+    it("keeps every key in an answer when core replies before the renderer update", () => {
+        const coreMessages = {};
+        cy.window().then((win) => {
+            coreMessages.control = controlCoreMessages(win);
+        });
+        postDoenetML(`<p><answer name="ans">
+  <mathInput name="mi" />
+  <award><when>$mi = 908</when></award>
+</answer></p>
+<p><text name="iv">$mi.immediateValue</text></p>`);
+
+        typeWhileRepliesComeFirst(coreMessages);
+
+        cy.get("#mi textarea").type("{enter}", { force: true });
+        cy.get("#mi_button").should("contain.text", "Correct");
+        cy.window().then(async (win) => {
+            const stateVariables = await win.returnAllStateVariables1();
+            expect(
+                stateVariables[await win.resolvePath1("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        });
+    });
 });
 
 // Parse a computed color, which is `rgb()`/`rgba()` with 0-255 channels or,

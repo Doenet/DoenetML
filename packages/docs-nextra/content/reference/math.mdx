@@ -10,6 +10,10 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<math>{:dn}` is a [Math](../concepts/essentialConcepts#component-types)
 component that defines a symbolic or numerical math expression that can be rendered and used in computations.
 
+A `<math>{:dn}` is one value, so a comma outside brackets in one, such as `<math>1, 2</math>{:dn}`, is an error. Several values are a [`<list>{:dn}`](list.mdx): `<list>1, 2</list>{:dn}`. Commas inside brackets are part of one value, so a tuple `(1, 2)`, an interval `[1, 2)`, a set `{1, 2}` and a function's arguments `f(1, 2)` are fine. The same holds for a math written in an attribute, such as `prefill` of a `<mathInput>{:dn}` (write `<mathInput list>{:dn}` for an input that takes a list).
+
+An index selects an entry of the value: `$m[2]{:dn}` is the second entry of a tuple or vector such as `(8, 9){:dn}`, and of a matrix it is the second row, as a 1×n matrix, with `$m[2][1]{:dn}` the entry in row 2 and column 1. A value that is a single expression, such as `5{:dn}`, has no entries, so an index into it names nothing and DoenetML reports it: a warning when the value can't change, as when it is written in the DoenetML, and an info when it can, as when it comes from an input, which goes away once the value is a tuple; a `copy` keeps the info it was made with (see [references](../concepts/references)).
+
 <AttrPropDisplay name='math'/>
 
 ## Examples Page 1
@@ -299,16 +303,16 @@ Specifying the `expand` attribute will expand the result.
 
 
 ```doenet-editor-horiz
-<p><mathInput name="userTest"><label>Type the expression <m>3,2,1</m></label></mathInput>
+<p><mathInput name="userTest"><label>Type the expression <m>(3,2,1)</m></label></mathInput>
 </p>
 
-<p>Is this equivalent to <m>1,2,3</m> ?</p>
+<p>Is this equivalent to <m>(1,2,3)</m> ?</p>
 
 <p>Default answer evaluation: 
   <answer>
     <award>
       <when>
-        $userTest = <math>1, 2, 3</math>
+        $userTest = <math>(1, 2, 3)</math>
       </when>
     </award>
   </answer>
@@ -320,7 +324,7 @@ Specifying the `expand` attribute will expand the result.
     <award>
       <when>
         $userTest = 
-        <math unordered>1, 2, 3</math>
+        <math unordered>(1, 2, 3)</math>
       </when>
     </award>
   </answer>
@@ -333,9 +337,34 @@ The `unordered` attribute determines how the whether or not comparisons with the
 require the same order of its subparts.  The first `<math>{:dn}` is defined without 
 the `unordered` attribute, so it defaults to `unordered="false"`. The second `<math>{:dn}` 
 has `unordered="true"` specified, so it will match expressions independent of the ordering. 
-The `unordered` affects both lists, suchs $1,2,3$ or tuples such as $(1,2,3)$.
+The `unordered` affects tuples such as $(1,2,3)$. (A `<math>{:dn}` holds one value, so
+several values are a [`<list>{:dn}`](list.mdx), which has its own `unordered`.)
 
 
 An alternative way to specify that ordering doesn't matter is 
 with the `unorderedCompare` attribute of `<answer>{:dn}`, `<award>{:dn}`, `<when>{:dn}`, or `<boolean>{:dn}`.
+
+
+
+---
+
+### Attribute Example: valueOnBlank
+
+
+```doenet-editor-horiz
+<p><mathInput name="mi"><label>Enter an expression</label></mathInput></p>
+<p>Plain: <math>$mi</math></p>
+<p>With valueOnBlank: <math valueOnBlank="0">$mi</math></p>
+<p>Holding a blank: <math valueOnBlank="0">$mi + 1</math></p>
+```
+
+
+
+While the input is empty, a plain `<math>{:dn}` of it is blank, `＿`. With
+`valueOnBlank`, the `<math>{:dn}` is that value instead, read as math, and is
+an ordinary value: shown, compared, and not blank to
+[`<isBlank>{:dn}`](isBlank). It replaces only a math that is blank as a whole:
+`$mi + 1` is `＿ + 1`, which holds a blank among other terms and is kept as
+it is, as is `x + ＿` from a student who typed `x +`. An input bound to the
+`<math>{:dn}` still changes what it is computed from.
 

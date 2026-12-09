@@ -6,7 +6,12 @@ import {
 import { set as idb_set } from "idb-keyval";
 import { reportTimerError, TimerLabels } from "../utils/timerErrors";
 import type Core from "../Core";
-import { snapshotStillMade } from "../utils/copySnapshot";
+import {
+    heldCopySnapshot,
+    indexWarningsStillMade,
+    sameSourceCase,
+    snapshotStillMade,
+} from "../utils/copySnapshot";
 
 /**
  * Owns the save-to-localStorage and save-to-database pipeline for a Core
@@ -49,6 +54,19 @@ export class StatePersistence {
      */
     _saveSequence: number;
     _storedSequence: number;
+    /**
+     * Set by `dispose()` once the core is done. From then on nothing here arms
+     * a timer, so a terminated core leaves no handle behind that keeps it (and
+     * a Node process) alive.
+     *
+     * Deliberately not cleared by `reset()`: a terminated core is never run
+     * again. `generateDast` (the only caller of `reset()`) is called once per
+     * `Core`, right after `PublicDoenetMLCore.createCoreGenerateDast`
+     * constructs it, which refuses a second call on the same worker;
+     * `PublicDoenetMLCore.terminate` drops the core, and a new document,
+     * variant or attempt gets a new `Core`.
+     */
+    disposed: boolean;
 
     constructor({ core }: { core: Core }) {
         this.core = core;
@@ -59,14 +77,16 @@ export class StatePersistence {
         this.scoreToBeSavedToDatabase = 0;
         this._saveSequence = 0;
         this._storedSequence = 0;
+        this.disposed = false;
     }
 
     /**
-     * Cancel any pending saves and clear the buffered payload. Called from
-     * `Core.generateDast` so timers and state from a previous run do not
-     * leak into the new document.
+     * Cancel the pending debounce and throttle timers, without touching the
+     * buffered payload. Each timer's callback closes over this instance, and
+     * through it the whole core, so a pending one keeps the core in memory
+     * (and a Node event loop running) until it fires.
      */
-    reset(): void {
+    cancelTimers(): void {
         if (this.saveStateToDBTimerId !== null) {
             clearTimeout(this.saveStateToDBTimerId);
             this.saveStateToDBTimerId = null;
@@ -75,6 +95,26 @@ export class StatePersistence {
             clearTimeout(this.saveDocStateTimeoutID);
             this.saveDocStateTimeoutID = null;
         }
+    }
+
+    /**
+     * Called from `Core.terminate` after its final save: cancel every pending
+     * timer and stop arming new ones. A save still in flight (a submission's
+     * is fire-and-forget) still reports when it lands; it just no longer arms
+     * the 60-second throttle behind it.
+     */
+    dispose(): void {
+        this.disposed = true;
+        this.cancelTimers();
+    }
+
+    /**
+     * Cancel any pending saves and clear the buffered payload. Called from
+     * `Core.generateDast` so timers and state from a previous run do not
+     * leak into the new document.
+     */
+    reset(): void {
+        this.cancelTimers();
         this.docStateToBeSavedToDatabase = null;
         this.scoreToBeSavedToDatabase = 0;
         this.changesToBeSaved = false;
@@ -91,6 +131,10 @@ export class StatePersistence {
     scheduleSave(delayMs: number): void {
         if (this.saveDocStateTimeoutID !== null) {
             clearTimeout(this.saveDocStateTimeoutID);
+            this.saveDocStateTimeoutID = null;
+        }
+        if (this.disposed) {
+            return;
         }
         this.saveDocStateTimeoutID = setTimeout(() => {
             this.saveState().catch(
@@ -140,8 +184,8 @@ export class StatePersistence {
      * component's mirror of the state of another component it shadows. See
      * `_isNonPropShadow`.
      *
-     * `__`-prefixed keys are reserved sentinels rather than components' entries
-     * (`__componentNeedingUpdateValue`), and are always carried.
+     * `__`-prefixed keys are reserved rather than components' entries
+     * (`__componentTypes`), and are always carried.
      */
     _readerStateToSave(): Record<string, any> {
         const cumulative = this.core.cumulativeStateVariableChanges;
@@ -161,6 +205,21 @@ export class StatePersistence {
                 continue;
             }
             toSave[stateId] = cumulative[stateId];
+        }
+        // The type of each component saved, not of those dropped here
+        // (`mergeIntoCumulative`)
+        if (cumulative.__componentTypes) {
+            const types: Record<string, string> = {};
+            for (const stateId in cumulative.__componentTypes) {
+                if (stateId in toSave) {
+                    types[stateId] = cumulative.__componentTypes[stateId];
+                }
+            }
+            if (Object.keys(types).length > 0) {
+                toSave.__componentTypes = types;
+            } else {
+                delete toSave.__componentTypes;
+            }
         }
         return toSave;
     }
@@ -366,18 +425,32 @@ export class StatePersistence {
 
     /**
      * Hold, under `__copySnapshots`, the snapshot of each unlinked copy that
-     * a copy made now would not match (`snapshotStillMade`): a reload makes
+     * a copy made now would not match (`snapshotStillMade`), or would match
+     * while deciding its type change otherwise (an info naming another
+     * value, while it shows nothing either way): a reload makes
      * the copy again from its source as restored, and takes the saved
      * snapshot instead (`utils/copySnapshot.js`). A copy that one made now
      * would reproduce needs nothing saved, as #1940 asks of what a reader has
      * not changed. A copy made now can differ where a reload would not: a
-     * `<sampleRandomNumbers copy>` made now takes the values its source has
-     * drawn since, so it is held though a reload would draw the same. A copy
-     * holds only the snapshot of what it made: one made again with a
-     * different shape (a copy of a `<conditionalContent>` made from another
-     * case) is made from its source as restored, and keeps nothing it could
-     * not apply (`applyCopySnapshot`). A save with no unlinked copies does
-     * not call this (`unlinkedCopies`).
+     * `<sampleRandomNumbers copyWithState>` made now takes the values its
+     * source has drawn since, so it is held though a reload would draw the
+     * same. A `copy` carries no reader state (D33): its snapshot holds only
+     * what it made from a property or a list entry (`holdsValue`), which
+     * keeps the value it was made with (CPY-5), and it is otherwise held
+     * only for what decided what it made. With
+     * the snapshot it holds what decided what the copy made, where a copy
+     * made again could decide otherwise: whether a copy written as a
+     * different tag was made, and the case of a `<conditionalContent>` it
+     * was made from, or that a component it copies was named in
+     * (`heldCopySnapshot`), so a reload makes the copy as it
+     * was. A copy is held too when one made now would decide otherwise
+     * whether an index of it names nothing in a scalar (the warning of
+     * `reportIndexIntoScalarAsMade`), which what it shows need not reveal,
+     * so a reload reports the warning it had. A copy made again with a
+     * different shape all the same (one whose shape no held case decides,
+     * as of a `<collect>`, or one from a save that held the snapshot alone) is made from its source as
+     * restored, and keeps nothing it could not apply (`applyCopySnapshot`).
+     * A save with no unlinked copies does not call this (`unlinkedCopies`).
      */
     async recordCopySnapshots(copies: any[]): Promise<void> {
         const cumulative = this.core.cumulativeStateVariableChanges;
@@ -387,17 +460,46 @@ export class StatePersistence {
         const componentOfStateId = (stateId: string) =>
             this.core._components[this.core.componentIdxByStateId?.[stateId]];
         for (const component of copies) {
-            const fresh = await component.freshUnlinkedSnapshot();
+            const { snapshot: fresh, madeFrom } =
+                await component.freshUnlinkedSnapshot();
+            const typeChange = madeFrom?.typeChange;
+            const madeTypeChange = component.unlinkedMadeFrom?.typeChange;
             if (
-                await snapshotStillMade(
+                // A copy made now that decides its type change otherwise,
+                // as an info naming another value while it still shows
+                // nothing, would report another info after a reload (DIAG-6)
+                typeChange?.key === madeTypeChange?.key &&
+                typeChange?.diagnostic?.message ===
+                    madeTypeChange?.diagnostic?.message &&
+                // nor one made from another case of a `<conditionalContent>`,
+                // which a `copy`, holding no snapshot of what it made from DoenetML,
+                // shows only here
+                madeFrom?.caseIndex === component.unlinkedMadeFrom?.caseIndex &&
+                // nor one made from a component named in another case
+                // (`sourceCaseOf`)
+                sameSourceCase(
+                    madeFrom?.sourceCase,
+                    component.unlinkedMadeFrom?.sourceCase,
+                ) &&
+                // nor one made missing because what it copies was then
+                // (`madeMissing`, `missingSourceInPlace`), or a property it
+                // copies held `null` (`nullSources`, `replacementFromProp`),
+                // which one made now does not decide
+                !component.unlinkedMadeFrom?.madeMissing &&
+                !component.unlinkedMadeFrom?.nullSources &&
+                // nor one that would decide an index warning otherwise
+                // (`reportIndexIntoScalarAsMade`), which what it shows need
+                // not reveal, as of a blank value
+                (await indexWarningsStillMade(component)) &&
+                (await snapshotStillMade(
                     fresh,
                     component.unlinkedSnapshot,
                     componentOfStateId,
-                )
+                ))
             ) {
                 delete snapshots[component.stateId];
             } else {
-                snapshots[component.stateId] = component.unlinkedSnapshot;
+                snapshots[component.stateId] = heldCopySnapshot(component);
             }
         }
         if (Object.keys(snapshots).length > 0) {
@@ -411,7 +513,15 @@ export class StatePersistence {
         overrideThrottle = false,
         onSubmission = false,
     ): Promise<void> {
-        this.saveDocStateTimeoutID = null;
+        // This save covers whatever the pending debounce would have saved, so
+        // cancel it rather than just forget its handle: a forgotten timer
+        // still fires a redundant save later, and until then it holds the
+        // core in memory (a submission's save reaches here directly, with a
+        // debounce from the edit before it usually still pending).
+        if (this.saveDocStateTimeoutID !== null) {
+            clearTimeout(this.saveDocStateTimeoutID);
+            this.saveDocStateTimeoutID = null;
+        }
 
         const core = this.core;
 
@@ -443,6 +553,10 @@ export class StatePersistence {
         if (core.flags.saveRendererState) {
             await core.flushPendingRenderers();
         }
+
+        // what definitions set since the last update, such as a sampler's
+        // draws made as the document loaded
+        core.updateExecutor?.mergeEssentialValuesSavedInDefinition();
 
         const sequence = ++this._saveSequence;
 
@@ -657,13 +771,18 @@ export class StatePersistence {
 
         this.changesToBeSaved = false;
 
-        // check for changes again after 60 seconds
-        this.saveStateToDBTimerId = setTimeout(() => {
+        // check for changes again after 60 seconds, unless the core is done:
+        // this report is then the last, and nothing should keep it alive
+        if (this.disposed) {
             this.saveStateToDBTimerId = null;
-            this.saveChangesToDatabase().catch(
-                reportTimerError(TimerLabels.throttledSaveChanges),
-            );
-        }, 60000);
+        } else {
+            this.saveStateToDBTimerId = setTimeout(() => {
+                this.saveStateToDBTimerId = null;
+                this.saveChangesToDatabase().catch(
+                    reportTimerError(TimerLabels.throttledSaveChanges),
+                );
+            }, 60000);
+        }
 
         this._reportStateToMainRealm(false);
     }

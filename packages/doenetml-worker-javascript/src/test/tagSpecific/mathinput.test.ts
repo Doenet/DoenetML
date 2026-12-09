@@ -4771,21 +4771,21 @@ describe("MathInput tag tests @group2", async () => {
     <text>a</text>
     <p>a: <mathInput name="a" displayDigits="5" prefill="sin(2x)"/></p>
     <p>a2: <math extend="$a.value" name="a2" /></p>
-    <p>a3: <math extend="$a.immediatevalue" name="a3" /></p>
+    <p>a3: <math extend="$a.immediateValue" name="a3" /></p>
   
     <p>b: <math name="b" displayDigits="10" displaySmallAsZero="false">10e^(3y)</math></p>
     <p>b2: <mathInput name="b2" bindValueTo="$b"  displayDigits="3" /></p>
     <p>b3: <math extend="$b2.value" name="b3" /></p>
-    <p>b4: <math extend="$b2.immediatevalue" name="b4" /></p>
+    <p>b4: <math extend="$b2.immediateValue" name="b4" /></p>
 
     <p>c: <mathInput name="c" displayDigits="5" prefill="sin(2x)" displaySmallAsZero /></p>
     <p>c2: <math extend="$c.value" name="c2" /></p>
-    <p>c3: <math extend="$c.immediatevalue" name="c3" /></p>
+    <p>c3: <math extend="$c.immediateValue" name="c3" /></p>
 
     <p>d: <math name="d" displayDigits="10" displaySmallAsZero="false">10e^(3y)</math></p>
     <p>d2: <mathInput name="d2" bindValueTo="$d"  displayDigits="3" displaySmallAsZero /></p>
     <p>d3: <math extend="$d2.value" name="d3" /></p>
-    <p>d4: <math extend="$d2.immediatevalue" name="d4" /></p>
+    <p>d4: <math extend="$d2.immediateValue" name="d4" /></p>
     `,
         });
 
@@ -7214,9 +7214,9 @@ describe("MathInput tag tests @group2", async () => {
     it("normalize begin/end ldots in mathInput", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <mathInput name="mi" />
+    <mathInput list name="mi" />
 
-    <p>Value: <math extend="$mi" name="m"/></p>
+    <p>Value: <math extend="$mi.value" name="m"/></p>
     `,
         });
 
@@ -10268,6 +10268,129 @@ describe("MathInput tag tests @group2", async () => {
         ).eqls(["+", ["*", 2, "x"], -300]);
     });
 
+    it("remove strings applied to prefillLatex", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathInput name="mi1" prefillLatex="\\$10,000" removeStrings="$ ," />
+    <mathInput name="mi2" prefillLatex="$10,000" removeStrings="$ ," />
+    <mathInput name="mi3" prefillLatex="12\\%" removeStrings="%" />
+  `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+
+        // value has the strings removed
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
+                .tree,
+        ).eq(10000);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
+                .tree,
+        ).eq(10000);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi3")].stateValues.value
+                .tree,
+        ).eq(12);
+
+        // but the displayed prefill keeps them
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
+                .rawRendererValue,
+        ).contain("$");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
+                .rawRendererValue,
+        ).contain(",");
+    });
+
+    it("remove strings applied to prefillLatex, in an answer and after echo", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <answer name="ans">
+      <mathInput name="mi" prefillLatex="\\$10" removeStrings="$" />
+      <award>10</award>
+    </answer>
+  `,
+        });
+
+        // an untouched prefillLatex earns credit
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
+                .tree,
+        ).eq(10);
+        await core.requestAction({
+            componentIdx: await resolvePathToNodeIdx("ans"),
+            actionName: "submitAnswer",
+            args: {},
+        });
+        stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                .creditAchieved,
+        ).eq(1);
+
+        // the renderer sending back the prefill, escaped, gives the same value
+        for (let latex of ["\\$10", "\\ \\$10"]) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eq(10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .valueChanged,
+            ).eq(false);
+        }
+    });
+
+    it("remove strings removes unescaped $ and % from typed latex", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathInput name="mi1" removeStrings="$" />
+    <mathInput name="mi2" removeStrings="%" />
+  `,
+        });
+
+        await updateMathInputValue({
+            latex: "$5",
+            componentIdx: await resolvePathToNodeIdx("mi1"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "5%",
+            componentIdx: await resolvePathToNodeIdx("mi2"),
+            core,
+        });
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
+                .tree,
+        ).eq(5);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
+                .tree,
+        ).eq(5);
+
+        // the escaped form is removed first, so no stray backslash is left
+        await updateMathInputValue({
+            latex: "5\\%x",
+            componentIdx: await resolvePathToNodeIdx("mi2"),
+            core,
+        });
+        stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
+                .tree,
+        ).eqls(["*", 5, "x"]);
+    });
+
     it("remove strings", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -10313,10 +10436,12 @@ describe("MathInput tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
                 .tree,
         ).eq(12345);
+        // a comma left in is a list, which a plain `<mathInput>` refuses
+        // (D81 item 3)
         expect(
             stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
                 .tree,
-        ).eqls(["list", 12, 345]);
+        ).eq("\uff3f");
         expect(
             stateVariables[await resolvePathToNodeIdx("mi3")].stateValues.value
                 .tree,
@@ -10406,7 +10531,7 @@ describe("MathInput tag tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
                 .tree,
-        ).eqls(["list", 34, ["*", 0, "d", "x"]]);
+        ).eq("\uff3f");
         expect(
             stateVariables[await resolvePathToNodeIdx("mi3")].stateValues.value
                 .tree,
@@ -11606,9 +11731,65 @@ describe("MathInput tag tests @group2", async () => {
         ).eq(6);
     });
 
+    it("a fixed point follows the mathInputs it reads, but a drag does not change them", async () => {
+        // Typing into the inputs moves the point; dragging the point is
+        // refused, so it never rewrites what was typed.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathInput name="userX" prefill="1" />
+    <mathInput name="userY" prefill="2" />
+    <graph>
+    <point name="B" fixed>($userX, $userY)</point>
+    </graph>
+    `,
+        });
+
+        async function check_items(x: number, y: number) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("userX")].stateValues
+                    .value.tree,
+            ).eq(x);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("userY")].stateValues
+                    .value.tree,
+            ).eq(y);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("B")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([x, y]);
+        }
+
+        await check_items(1, 2);
+
+        await updateMathInputValue({
+            latex: "3",
+            componentIdx: await resolvePathToNodeIdx("userX"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "-4",
+            componentIdx: await resolvePathToNodeIdx("userY"),
+            core,
+        });
+        await check_items(3, -4);
+
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("B"),
+            x: 7,
+            y: 8,
+            core,
+        });
+        await check_items(3, -4);
+    });
+
     it("mathInput specifying point -- product, make invertible", async () => {
         // x-coordinate of a point is product of mathInputs
-        // Since one factor is marked with modifyIndirectly=false,
+        // Since one factor is fixed,
         // we leave that factor constant when changing the x-coordinate by dragging
         // and modify the other factor to match the new x-coordinate
 
@@ -11617,7 +11798,7 @@ describe("MathInput tag tests @group2", async () => {
     <mathInput name="a" prefill="-3"/>
     <mathInput name="b" prefill="2"/>
     <graph>
-    <point name="P">($a<math extend="$b" modifyIndirectly="false" />, -7)</point>
+    <point name="P">($a<math extend="$b" fixed />, -7)</point>
     </graph>
     `,
         });
@@ -11801,11 +11982,11 @@ describe("MathInput tag tests @group2", async () => {
                 expect(
                     stateVariables[await resolvePathToNodeIdx("p3")].stateValues
                         .text,
-                ).eq(`y: `);
+                ).eq(`y: ＿`);
                 expect(
                     stateVariables[await resolvePathToNodeIdx("p6")].stateValues
                         .text,
-                ).eq(`x2: `);
+                ).eq(`x2: ＿`);
                 expect(
                     stateVariables[await resolvePathToNodeIdx("mi")].stateValues
                         .x2,
@@ -11829,11 +12010,11 @@ describe("MathInput tag tests @group2", async () => {
                 expect(
                     stateVariables[await resolvePathToNodeIdx("p4")].stateValues
                         .text,
-                ).eq(`z: `);
+                ).eq(`z: ＿`);
                 expect(
                     stateVariables[await resolvePathToNodeIdx("p7")].stateValues
                         .text,
-                ).eq(`x3: `);
+                ).eq(`x3: ＿`);
                 expect(
                     stateVariables[await resolvePathToNodeIdx("mi")].stateValues
                         .x3,
@@ -11853,7 +12034,7 @@ describe("MathInput tag tests @group2", async () => {
                 expect(
                     stateVariables[await resolvePathToNodeIdx("p8")].stateValues
                         .text,
-                ).eq(`x4: `);
+                ).eq(`x4: ＿`);
                 expect(
                     stateVariables[await resolvePathToNodeIdx("mi")].stateValues
                         .x4,
@@ -11892,7 +12073,7 @@ describe("MathInput tag tests @group2", async () => {
                 expect(
                     stateVariables[await resolvePathToNodeIdx("p10")]
                         .stateValues.text,
-                ).eq(`v[${i}]: `);
+                ).eq(`v[${i}]: ＿`);
             }
 
             expect(
@@ -11965,7 +12146,7 @@ describe("MathInput tag tests @group2", async () => {
                 expect(
                     stateVariables[await resolvePathToNodeIdx("p15")]
                         .stateValues.text,
-                ).eq(`Matrix[${i}]: `);
+                ).eq(`Matrix[${i}]: ＿`);
             }
 
             if (i === 1) {
@@ -11982,7 +12163,7 @@ describe("MathInput tag tests @group2", async () => {
                 expect(
                     stateVariables[await resolvePathToNodeIdx("p16")]
                         .stateValues.text,
-                ).eq(`Matrix[${i}][1]: `);
+                ).eq(`Matrix[${i}][1]: ＿`);
             }
 
             expect(
@@ -12131,20 +12312,22 @@ describe("MathInput tag tests @group2", async () => {
         });
         await check_items(math, i);
 
+        // a plain `<mathInput>` takes one value, so a list (`p,q`) is
+        // refused (D81 item 3), and the value stays
         await updateMathInputValue({
             latex: "p,q",
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        math = me.fromAst(["list", "p", "q"]);
+        math = me.fromAst("\uff3f");
         await check_items(math, i);
 
         await updateMathInputValue({
-            latex: "5,4,3",
+            latex: "\\langle 5,4,3\\rangle",
             componentIdx: await resolvePathToNodeIdx("mi"),
             core,
         });
-        math = me.fromAst(["list", 5, 4, 3]);
+        math = me.fromAst(["vector", 5, 4, 3]);
         await check_items(math, i);
     });
 

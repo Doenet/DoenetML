@@ -231,7 +231,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             expect(mState.renderMode).eq("display");
         });
 
-        it("a reference with nothing to read draws nothing, until it has something", async () => {
+        it("a reference with nothing to read draws a blank, until it has something", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <numberList name="l">1 2</numberList>
@@ -240,10 +240,16 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     `,
             });
 
-            expect(await textOf(core, resolvePathToNodeIdx, "p")).eq("[]");
+            expect(await textOf(core, resolvePathToNodeIdx, "p")).eq("[＿]");
             expect(await drawn(core, resolvePathToNodeIdx, "p")).eqls([
                 "[",
+                ["_blank", "number", undefined],
                 "]",
+            ]);
+            // A blank is sent only whether it is hidden, all its renderer
+            // reads, not the renderer state of a `<number>`.
+            expect(await drawnStates(core, resolvePathToNodeIdx, "p")).eqls([
+                { hidden: false },
             ]);
 
             await updateMathInputValue({
@@ -266,7 +272,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <p name="p">The value is $n.</p>
     <collect name="c" componentType="number" from="$p" />
     <p name="pc">$c</p>
-    <math name="m">$c + 1</math>
+    <math name="m">($c) + 1</math>
     `,
             });
 
@@ -379,7 +385,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 componentIdx: await resolvePathToNodeIdx("i"),
                 core,
             });
-            expect(await textOf(core, resolvePathToNodeIdx, "p")).eq("[]");
+            expect(await textOf(core, resolvePathToNodeIdx, "p")).eq("[＿]");
             expect(await textOf(core, resolvePathToNodeIdx, "pc")).eq("[]");
 
             await updateMathInputValue({
@@ -537,11 +543,16 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <mathInput name="mi" prefill="x+x" />
     <math name="m" simplify styleNumber="3" renderMode="display" hide>$mi</math>
     <text name="t" styleNumber="4">hi</text>
-    <p><group name="gm">$m</group> <group name="gt">$t</group></p>
+    <p name="pg">$m $t</p>
+    <collect name="gm" componentType="math" from="$pg" />
+    <collect name="gt" componentType="text" from="$pg" />
     <math name="um" copy="$gm[1]" />
     <text name="ut" copy="$gt[1]" />
     `,
             });
+
+            // An index does not select the reference in a group (D27), so the
+            // copies are of what a collect finds for the drawn references.
 
             async function copies() {
                 const stateVariables = await core.returnAllStateVariables(
@@ -567,6 +578,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             }
             const expected = [
                 "2 x",
+                // an item of a collect carries `simplify` (#2521)
                 "full",
                 3,
                 "display",
@@ -583,6 +595,28 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 core,
             });
             expect(await copies()).eqls(expected);
+        });
+
+        // Found while moving the test above off an index into a group
+        // (#2517): an extend of a collect's item carries `simplify`, as it
+        // carries `styleNumber` and `renderMode` (#2521).
+        it("an item of a collect carries `simplify`", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <mathInput name="mi" prefill="x+x" />
+    <p name="pp"><math name="m" simplify>$mi</math></p>
+    <collect name="gm" componentType="math" from="$pp" />
+    <math name="um" extend="$gm[1]" />
+    `,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("um")].stateValues
+                    .simplify,
+            ).eq("full");
         });
 
         it("a drawn reference is updated in place, not drawn anew, when its value changes", async () => {

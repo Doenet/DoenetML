@@ -6,7 +6,6 @@
  * the same functions. See `./math.js` for the pattern.
  */
 import me from "math-expressions";
-import { buildParsedExpression, evaluateLogic } from "../booleanLogic";
 import { buildNumberDisplayParameters } from "../numberDisplay";
 import {
     textToAst,
@@ -57,13 +56,10 @@ function valueIgnoringUnits(expr) {
 
 /**
  * The number that `text` is, as a `<number>` whose only child is that text
- * reads it, before `plainComplex`. `convertBoolean` and `valueOnNaN` are the
- * number's attributes. A `<numberList>` reads each piece of its text so.
+ * reads it, before `plainComplex`. `valueOnNaN` is the number's attribute.
+ * A `<numberList>` reads each piece of its text so.
  */
-export function numberFromString(
-    text,
-    { convertBoolean = false, valueOnNaN = NaN, componentInfoObjects } = {},
-) {
+export function numberFromString(text, { valueOnNaN = NaN } = {}) {
     // Convert string child to number, but don't let empty string be converted to 0
     let number = Number(text || undefined);
     if (Number.isNaN(number)) {
@@ -74,44 +70,14 @@ export function numberFromString(
                 number = valueIgnoringUnits(parsed);
             }
 
-            if (typeof number === "boolean") {
-                if (convertBoolean) {
-                    number = number ? 1 : 0;
-                } else {
-                    number = valueOnNaN;
-                }
-                // `NaN` is "no numeric value" — a blank
-                // `_`, a free variable, or an indeterminate
-                // form. `valueOnNaN` is the author-facing
-                // knob for what to show instead.
-            } else if (Number.isNaN(number)) {
-                if (convertBoolean) {
-                    let parsedExpression = buildParsedExpression({
-                        dependencyValues: {
-                            stringChildren: [text],
-                            allChildren: [text],
-                        },
-                        componentInfoObjects,
-                    }).setValue.parsedExpression;
-
-                    number = evaluateLogic({
-                        logicTree: parsedExpression.tree,
-                        dependencyValues: {
-                            booleanChildrenByCode: {},
-                            booleanListChildrenByCode: {},
-                            textChildrenByCode: {},
-                            textListChildrenByCode: {},
-                            mathChildrenByCode: {},
-                            mathListChildrenByCode: {},
-                            numberChildrenByCode: {},
-                            numberListChildrenByCode: {},
-                            otherChildrenByCode: {},
-                        },
-                        valueOnInvalid: valueOnNaN,
-                    });
-                } else {
-                    number = valueOnNaN;
-                }
+            // A boolean (`1 < 2`) is no number: `<number convertBoolean>`
+            // counts it with the expression's other booleans
+            // (`numberCountingBooleans`), not here. `NaN` is "no numeric
+            // value" — a blank `_`, a free variable, or an indeterminate
+            // form. `valueOnNaN` is the author-facing knob for what to show
+            // instead.
+            if (typeof number === "boolean" || Number.isNaN(number)) {
+                number = valueOnNaN;
             } else if (
                 number?.re === Infinity ||
                 number?.re === -Infinity ||

@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } жана { $variable2 } өзгөр
 
 ray-overprescribed-through = Нур through, endpoint жана direction аркылуу берилген. Берилген through эске алынбайт.
 
-ray-dimension-mismatch = нурда numDimensions дал келбейт.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail жана displacement аркылуу берилген. Берилген head эске алынбайт.
-
-vector-dimension-mismatch = вектордо numDimensions дал келбейт.
 
 ## Attracting and constraining
 

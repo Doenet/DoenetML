@@ -83,13 +83,9 @@ line-equation-invalid-format = Формати нодурусти муодила�
 
 ray-overprescribed-through = Шуоъ бо through, endpoint ат direction дода шудааст. through-и додашуда ба эътибор гирифта намешавад.
 
-ray-dimension-mismatch = дар шуоъ numDimensions мувофиқат намекунад.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор бо head, tail ат displacement дода шудааст. head-и додашуда ба эътибор гирифта намешавад.
-
-vector-dimension-mismatch = дар вектор numDimensions мувофиқат намекунад.
 
 ## Attracting and constraining
 

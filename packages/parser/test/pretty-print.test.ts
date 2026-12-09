@@ -232,7 +232,6 @@ describe("Prettier", async () => {
             "<p>$(x)_0</p>",
             "<p>$(x)[1]</p>",
             "<p>$(x).y</p>",
-            "<p>$(x){z}</p>",
             "<p>$$(f)[1]</p>",
             "<p>$(a-b)</p>",
             // An element between the brackets puts a warning node between the
@@ -249,6 +248,8 @@ describe("Prettier", async () => {
         const dropped = [
             ["<p>$(x) hi</p>", "<p>$x hi</p>"],
             ["<p>$(x).5</p>", "<p>$x.5</p>"],
+            // A `{` after a v0.7 reference is ordinary text.
+            ["<p>$(x){z}</p>", "<p>$x{z}</p>"],
             ["<p>$(x)</p>", "<p>$x</p>"],
         ];
         // Both modes. The printer feeds mode-dependent output into the paren

@@ -46,13 +46,9 @@ line-equation-invalid-format = Man utz taj ri ubʼanik rech ri junamil rech juch
 
 ray-overprescribed-through = Ri juchʼ junwiʼ yaʼom rukʼ through, endpoint xuqujeʼ direction.  Man kakoj taj ri through yaʼom.
 
-ray-dimension-mismatch = numDimensions man junam taj pa ri juchʼ junwiʼ.
-
 ## `<vector>`
 
 vector-overprescribed-head = Ri bektor yaʼom rukʼ head, tail xuqujeʼ displacement.  Man kakoj taj ri head yaʼom.
-
-vector-dimension-mismatch = numDimensions man junam taj pa ri bektor.
 
 ## Attracting and constraining
 

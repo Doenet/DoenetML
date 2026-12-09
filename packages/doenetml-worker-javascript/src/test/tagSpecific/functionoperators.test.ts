@@ -3,6 +3,7 @@ import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { componentOrListEntry } from "../utils/list-entries";
 import { movePoint, updateMathInputValue } from "../utils/actions";
 import me from "math-expressions";
+import { principle } from "../principles/principle";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import type { mod as ModType, round as RoundType } from "mathjs";
 const { mod, round } = me.math as { mod: ModType; round: RoundType };
@@ -12,6 +13,10 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Function Operator tag tests @group1", async () => {
+    // `variables` on a derivative replaces its function's variables, with
+    // a warning where it drops some (DIAG-1)
+    const DIAG1 = { tags: principle("DIAG-1") };
+
     async function test_function_operator({
         symbolic,
         f1Markup,
@@ -795,7 +800,7 @@ describe("Function Operator tag tests @group1", async () => {
         ).be.true;
     });
 
-    it("specifying derivative variables of a function", async () => {
+    it("specifying derivative variables of a function", DIAG1, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p><function name="f1" numInputs="3">sin(x+y^2)z</function>
@@ -1311,6 +1316,42 @@ describe("Function Operator tag tests @group1", async () => {
             ["_", "x", 2],
             ["_", "x", 3],
         ]);
+
+        // each `variables` (or `variable`) leaving out some of its
+        // function's variables is a warning at the derivative (DIAG-1),
+        // also with `derivVariables` written (d18, d28, d38); renaming or
+        // reordering them (d44) is not
+        const keep = (dropped: string, first: string) =>
+            `To differentiate with respect to \`${first}\` and keep ${dropped}, write \`derivVariable="${first}"\` instead.`;
+        const leaveOut = (dropped: string) =>
+            `To keep ${dropped}, leave out \`variables\`.`;
+        const message = (attribute: string, kept: string, dropped: string) =>
+            `\`${attribute}\` makes this derivative a function of \`${kept}\` alone, dropping ${dropped}.`;
+        expect(
+            core
+                .core!.diagnostics.filter(
+                    (d: any) => d.type !== "accessibility",
+                )
+                .map((d: any) => `${d.type}: ${d.message}`)
+                .sort(),
+        ).toEqual(
+            [
+                // d12
+                `${message('variable="z"', "z", "`x` and `y`")} ${keep("`x` and `y`", "z")}`,
+                // d18
+                `${message('variables="z"', "z", "`x` and `y`")} ${leaveOut("`x` and `y`")}`,
+                // d22
+                `${message('variables="x"', "x", "`z` and `y`")} ${keep("`z` and `y`", "x")}`,
+                // d28
+                `${message('variables="z"', "z", "`y` and `x`")} ${leaveOut("`y` and `x`")}`,
+                // d32 and d38: `z` is not a variable of `f3`; with no
+                // `derivVariables`, the derivative is with respect to `z`
+                `${message('variables="z"', "z", "`x` and `y`")} ${keep("`x` and `y`", "z")}`,
+                `${message('variables="z"', "z", "`x` and `y`")} ${leaveOut("`x` and `y`")}`,
+            ]
+                .map((m) => `warning: ${m}`)
+                .sort(),
+        );
     });
 
     it("specifying derivative variables of an expression", async () => {
@@ -1937,15 +1978,15 @@ describe("Function Operator tag tests @group1", async () => {
       <function name="f3" variables="x y z">sin(x)yz</function>
       <function name="f4" variables="z y x">$f3.formula</function>
       
-      <derivative derivvariables="z" name="df1" >$f1</derivative>
+      <derivative derivVariables="z" name="df1" >$f1</derivative>
       <derivative name="df2">$f2</derivative>
       <function variable="x" name="df2a">$df2.formula</function>
-      <derivative derivvariables="z y" name="df3zy">$f3</derivative>
-      <derivative derivvariable="y" name="df3y">$f3</derivative>
-      <derivative derivvariables="z" name="df3zya">$df3y</derivative>
-      <derivative derivvariables="z y" name="df4zy">$f4</derivative>
+      <derivative derivVariables="z y" name="df3zy">$f3</derivative>
+      <derivative derivVariable="y" name="df3y">$f3</derivative>
+      <derivative derivVariables="z" name="df3zya">$df3y</derivative>
+      <derivative derivVariables="z y" name="df4zy">$f4</derivative>
       <derivative name="df4z">$f4</derivative>
-      <derivative derivvariable="y" name="df4yz">$df4z</derivative>
+      <derivative derivVariable="y" name="df4yz">$df4z</derivative>
       <function variables="x" name="df4zya">$df4zy.formula</function>
       <function variable="x" name="df4yza">$df4yz.formula</function>
       </section>
@@ -2356,6 +2397,56 @@ describe("Function Operator tag tests @group1", async () => {
             let x = 0.2 * (i - 11);
             expect(d1(x)).closeTo(2 * x, 1e-10);
         }
+    });
+
+    it("derivative with more variables than its function keeps the function's domain", async () => {
+        // The derivative's domain takes the function's interval for each
+        // input the function has and the unrestricted interval for the
+        // others. When those others were left undefined, the whole domain
+        // was ignored and `$$d(5,3)` was 10 (Doenet/DoenetML#2266).
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+      <function name="f" domain="(0,1)">x^2</function>
+      <derivative name="d" variables="x y">$f</derivative>
+      <p name="p">$d.domain</p>
+      <p name="p2">$$d(5,3), $$d(0.5,3)</p>
+      `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
+        ).eq("(0, 1), (-∞, ∞)");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
+        ).eq("＿, 1");
+    });
+
+    it("function operators with more inputs than their function", async () => {
+        // An operator given more inputs than its function child used to have
+        // undefined variables for the extra inputs, so the document failed
+        // to load (Doenet/DoenetML#2382). They now get default names.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+      <function name="g">x^2</function>
+      <derivative name="d" numInputs="2">$g</derivative>
+      <clampFunction name="c" numInputs="2">$g</clampFunction>
+      <wrapFunctionPeriodic name="w" numInputs="2">$g</wrapFunctionPeriodic>
+      <p name="p">$$d(3,5), $$c(0.5,5), $$w(1.5,5)</p>
+      `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        for (let name of ["d", "c", "w"]) {
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.variables.map((v) => v.tree),
+            ).eqls(["x", "y"]);
+        }
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
+        ).eq("6, 0.25, 0.25");
     });
 
     it("derivatives of vector-valued functions", async () => {

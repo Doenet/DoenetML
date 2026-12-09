@@ -52,13 +52,9 @@ line-equation-invalid-format = Gaawiin gwayak izhinaagoziwin jiigaatig-naasaabiw
 
 ray-overprescribed-through = Waaseyaasing gii-asigaade through, endpoint gaye direction onji.  through gii-asigaadeg gaawiin odaapinigaadesinoon.
 
-ray-dimension-mismatch = numDimensions gaawiin naasaabisinoon waaseyaasing biinji.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bekitoor gii-asigaade head, tail gaye displacement onji.  head gii-asigaadeg gaawiin odaapinigaadesinoon.
-
-vector-dimension-mismatch = numDimensions gaawiin naasaabisinoon bekitoor biinji.
 
 ## Attracting and constraining
 

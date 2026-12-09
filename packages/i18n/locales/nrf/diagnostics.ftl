@@ -106,13 +106,9 @@ line-equation-invalid-format = Format pon valabl'ye pour l'équâtion d'eune lig
 
 ray-overprescribed-through = La d'mi-ligne est donnée par through, endpoint et direction. Lé through donné est ignoré.
 
-ray-dimension-mismatch = numDimensions n'correspond pon dans ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Lé vecteu est donné par head, tail et displacement. Lé head donné est ignoré.
-
-vector-dimension-mismatch = numDimensions n'correspond pon dans vector.
 
 ## Attracting and constraining
 

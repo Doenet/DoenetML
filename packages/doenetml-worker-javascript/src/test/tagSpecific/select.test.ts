@@ -11,10 +11,96 @@ import {
     componentOrListEntry,
     entriesOrReplacements,
 } from "../utils/list-entries";
+import {
+    childOfInstanceAt,
+    componentAtPath,
+    instanceOf,
+} from "../utils/instance-children";
+import type { PublicDoenetMLCore } from "../../CoreWorker";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
+
+/**
+ * The index of the component at `position` of the `k`th pick of the select
+ * that `path` names. An index after a one-pick `<select>` reaches into what it
+ * picked (D72), so no reference names the pick; the test reaches it this way.
+ */
+async function pickChild(
+    core: PublicDoenetMLCore,
+    resolvePathToNodeIdx: ResolvePathToNodeIdx,
+    path: string,
+    k = 1,
+    position = 1,
+) {
+    return childOfInstanceAt(
+        core,
+        await instanceOf(core, resolvePathToNodeIdx, path, k),
+        position,
+    );
+}
+
+/**
+ * As `pickChild`, of the one pick of the select whose index is `selectIdx`
+ * (a select with no name).
+ */
+function pickChildAt(
+    core: PublicDoenetMLCore,
+    selectIdx: number,
+    position = 1,
+) {
+    return childOfInstanceAt(
+        core,
+        childOfInstanceAt(core, selectIdx, 1),
+        position,
+    );
+}
+
+/**
+ * The index of the component at `option_num` (from 0) of pick `select_num`
+ * (from 0) of the select `select_name`: `${select_name}[k][j]` names it when
+ * the select picks several, and `pickChild` reaches it when it picks one
+ * (D72).
+ */
+async function optionChildOfPick(
+    core: PublicDoenetMLCore,
+    resolvePathToNodeIdx: ResolvePathToNodeIdx,
+    select_name: string,
+    num_to_select: number,
+    select_num: number,
+    option_num: number,
+) {
+    return num_to_select === 1
+        ? pickChild(
+              core,
+              resolvePathToNodeIdx,
+              select_name,
+              select_num + 1,
+              option_num + 1,
+          )
+        : componentAtPath(
+              core,
+              resolvePathToNodeIdx,
+              `${select_name}[${select_num + 1}][${option_num + 1}]`,
+          );
+}
+
+/**
+ * The path to the name `child_name` in pick `select_num` (from 0) of the
+ * select `select_name`. A name inside a one-pick select's options is reached
+ * as `${select_name}.${child_name}` (D72).
+ */
+function pathInPick(
+    select_name: string,
+    num_to_select: number,
+    select_num: number,
+    child_name: string,
+) {
+    return num_to_select === 1
+        ? `${select_name}.${child_name}`
+        : `${select_name}[${select_num + 1}].${child_name}`;
+}
 
 describe("Select tag tests @group2", async () => {
     async function test_values_separately({
@@ -54,8 +140,13 @@ describe("Select tag tests @group2", async () => {
                     option_num < num_option_children;
                     option_num++
                 ) {
-                    const child_idx = await resolvePathToNodeIdx(
-                        `${select_name}[${select_num + 1}][${option_num + 1}]`,
+                    const child_idx = await optionChildOfPick(
+                        core,
+                        resolvePathToNodeIdx,
+                        select_name,
+                        num_to_select,
+                        select_num,
+                        option_num,
                     );
                     const value = stateVariables[child_idx].stateValues.value;
 
@@ -74,7 +165,12 @@ describe("Select tag tests @group2", async () => {
 
                     let option_child_idx = option_child_names
                         ? await resolvePathToNodeIdx(
-                              `${select_name}[${select_num + 1}].${option_child_names[option_num]}`,
+                              pathInPick(
+                                  select_name,
+                                  num_to_select,
+                                  select_num,
+                                  option_child_names[option_num],
+                              ),
                           )
                         : null;
 
@@ -168,14 +264,24 @@ describe("Select tag tests @group2", async () => {
                     option_num < num_option_children;
                     option_num++
                 ) {
-                    const child_idx = await resolvePathToNodeIdx(
-                        `${select_name}[${select_num + 1}][${option_num + 1}]`,
+                    const child_idx = await optionChildOfPick(
+                        core,
+                        resolvePathToNodeIdx,
+                        select_name,
+                        num_to_select,
+                        select_num,
+                        option_num,
                     );
                     values.push(stateVariables[child_idx].stateValues.value);
 
                     let option_child_idx = option_child_names
                         ? await resolvePathToNodeIdx(
-                              `${select_name}[${select_num + 1}].${option_child_names[option_num]}`,
+                              pathInPick(
+                                  select_name,
+                                  num_to_select,
+                                  select_num,
+                                  option_child_names[option_num],
+                              ),
                           )
                         : null;
 
@@ -452,63 +558,39 @@ describe("Select tag tests @group2", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let num1 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "sample1[1][1]",
-            )
-        ).stateValues.value;
-        let num2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "sample2[1][1]",
-            )
-        ).stateValues.value;
+        let num1 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "sample1")
+            ].stateValues.value;
+        let num2 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "sample2")
+            ].stateValues.value;
         expect(Number.isInteger(num1) && num1 >= 1 && num1 <= 7).eq(true);
         expect(Number.isInteger(num2) && num2 >= 1 && num2 <= 7).eq(true);
+        // an extend of a select that picks one picks one (REF-7, D72)
         expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "noresample1[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "noresample1")
+            ].stateValues.value,
         ).eq(num1);
+        // an extend of a select that picks one picks one (REF-7, D72)
         expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "noresample2[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "noresample2")
+            ].stateValues.value,
         ).eq(num2);
+        // an extend of a select that picks one picks one (REF-7, D72)
         expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "noreresample1[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "noreresample1")
+            ].stateValues.value,
         ).eq(num1);
+        // an extend of a select that picks one picks one (REF-7, D72)
         expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "noreresample2[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "noreresample2")
+            ].stateValues.value,
         ).eq(num2);
 
         expect(
@@ -541,15 +623,27 @@ describe("Select tag tests @group2", async () => {
         ).eq(num2);
     });
 
-    it("select doesn't change dynamically", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
+    it("a numToSelect from an input is an error at load", async () => {
+        // What a selection chooses from can't come from an input (D39, SEL-1)
+        const { core } = await createTestCore({
             doenetML: `
     <mathInput prefill="5" name="numToSelect"/>
+    <select name="sample1" numToSelect="$numToSelect">a b c</select>
+    `,
+        });
+        expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+            "doenet-e0070",
+        ]);
+    });
+
+    it("selected options follow their copy sources", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <mathInput prefill="a" name="x"/>
     <mathInput prefill="b" name="y"/>
     <mathInput prefill="c" name="z"/>
     <p>
-    <select name="sample1" withReplacement numToSelect="$numToSelect">
+    <select name="sample1" withReplacement numToSelect="5">
         <option>$x</option>
         <option>$y</option>
         <option>$z</option>
@@ -576,29 +670,6 @@ describe("Select tag tests @group2", async () => {
         for (let val of sampleMaths) {
             expect(["a", "b", "c"].includes(val)).eq(true);
         }
-
-        // Nothing changes when change number to select
-        await updateMathInputValue({
-            latex: "7",
-            componentIdx: await resolvePathToNodeIdx("numToSelect"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        sampleReplacements =
-            stateVariables[await resolvePathToNodeIdx("sample1")].replacements!;
-
-        expect(
-            sampleReplacements.map(
-                (x) =>
-                    stateVariables[
-                        stateVariables[
-                            stateVariables[x.componentIdx].replacements![0]
-                                .componentIdx
-                        ].replacements![0].componentIdx
-                    ].stateValues.value.tree,
-            ),
-        ).eqls(sampleMaths);
 
         // Values change to reflect copy sources
 
@@ -728,14 +799,9 @@ describe("Select tag tests @group2", async () => {
 
         let stateVariables = await core.returnAllStateVariables(false, true);
         sampledNumbers.push(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "repeat1[1].n[1][1]",
-                )
-            ).stateValues.value,
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[1].n")
+            ].stateValues.value,
         );
         await check_sampled_numbers(sampledNumbers);
 
@@ -763,30 +829,18 @@ describe("Select tag tests @group2", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        let n1 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[1].n[1][1]",
-            )
-        ).stateValues.value;
-        let n2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[2].n[1][1]",
-            )
-        ).stateValues.value;
-        let n3 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[3].n[1][1]",
-            )
-        ).stateValues.value;
+        let n1 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[1].n")
+            ].stateValues.value;
+        let n2 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[2].n")
+            ].stateValues.value;
+        let n3 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[3].n")
+            ].stateValues.value;
         expect(n1).eq(sampledNumbers[0]);
         sampledNumbers.push(n2);
         sampledNumbers.push(n3);
@@ -816,54 +870,30 @@ describe("Select tag tests @group2", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        n1 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[1].n[1][1]",
-            )
-        ).stateValues.value;
-        n2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[2].n[1][1]",
-            )
-        ).stateValues.value;
-        n3 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[3].n[1][1]",
-            )
-        ).stateValues.value;
-        let n4 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[4].n[1][1]",
-            )
-        ).stateValues.value;
-        let n5 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[5].n[1][1]",
-            )
-        ).stateValues.value;
-        let n6 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[6].n[1][1]",
-            )
-        ).stateValues.value;
+        n1 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[1].n")
+            ].stateValues.value;
+        n2 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[2].n")
+            ].stateValues.value;
+        n3 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[3].n")
+            ].stateValues.value;
+        let n4 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[4].n")
+            ].stateValues.value;
+        let n5 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[5].n")
+            ].stateValues.value;
+        let n6 =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "repeat1[6].n")
+            ].stateValues.value;
         expect(n1).eq(sampledNumbers[0]);
         expect(n2).eq(sampledNumbers[1]);
         expect(n3).eq(sampledNumbers[2]);
@@ -952,7 +982,7 @@ describe("Select tag tests @group2", async () => {
     <math hide name="x2">y</math>
     <math hide name="x3">z</math>
 
-    <select name="sel" numToSelect="5" withreplacement>
+    <select name="sel" numToSelect="5" withReplacement>
       <option><p>Option 1: <math>3$x1$y1</math></p></option>
       <option><p name="h">Option 2: <math>4$x2$y2</math></p></option>
       <option><p name="l">Option 3: <math>5$x3$y3</math></p></option>
@@ -1024,7 +1054,7 @@ describe("Select tag tests @group2", async () => {
     it("internal references", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <select name="s1" numToSelect="5" withreplacement>
+    <select name="s1" numToSelect="5" withReplacement>
       <option><p>Option 1: <math>3<math name="x">x</math> + <math name="z1">a</math> + $x^2$z1^3</math></p></option>
       <option><p>Option 2: <math>4<math name="x">y</math> + <math name="z2">b</math> + $x^2$z2^3</math></p></option>
       <option><p>Option 3: <math>5<math name="x">z</math> + <math name="z3">c</math> + $x^2$z3^3</math></p></option>
@@ -1187,14 +1217,9 @@ describe("Select tag tests @group2", async () => {
         // let expectedx = variantName.substring(0, 1);
         let expectedx = "b";
 
-        let x = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s1[1][1]",
-            )
-        ).stateValues.value.tree;
+        let x =
+            stateVariables[await pickChild(core, resolvePathToNodeIdx, "s1")]
+                .stateValues.value.tree;
 
         expect(x).eq(expectedx);
 
@@ -1625,9 +1650,9 @@ describe("Select tag tests @group2", async () => {
         <setup><sequence length="200" name="s" /></setup>
         <repeat for="$s" name="repeat1">
           <select>
-            <option selectweight="0.2"><text>x</text></option>
+            <option selectWeight="0.2"><text>x</text></option>
             <option><text>y</text></option>
-            <option selectweight="5"><text>z</text></option>
+            <option selectWeight="5"><text>z</text></option>
           </select>
         </repeat>
         `,
@@ -1639,12 +1664,23 @@ describe("Select tag tests @group2", async () => {
 
         let stateVariables = await core.returnAllStateVariables(false, true);
         for (let ind = 0; ind < 200; ind++) {
-            let theText = await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                `repeat1[${ind + 1}][1][1][1]`,
-            );
+            // the text the one pick of the iteration's select holds
+            let theText =
+                stateVariables[
+                    pickChildAt(
+                        core,
+                        childOfInstanceAt(
+                            core,
+                            await instanceOf(
+                                core,
+                                resolvePathToNodeIdx,
+                                "repeat1",
+                                ind + 1,
+                            ),
+                            1,
+                        ),
+                    )
+                ];
             let x = theText.stateValues.value;
             if (x === "z") {
                 numZ++;
@@ -1665,10 +1701,10 @@ describe("Select tag tests @group2", async () => {
     it("select weighted with replacement", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <select numToSelect="200" withreplacement name="sel">
-      <option selectweight="0.2"><text>x</text></option>
+    <select numToSelect="200" withReplacement name="sel">
+      <option selectWeight="0.2"><text>x</text></option>
       <option><text>y</text></option>
-      <option selectweight="5"><text>z</text></option>
+      <option selectWeight="5"><text>z</text></option>
     </select>
     `,
             requestedVariantIndex: 0,
@@ -1708,12 +1744,12 @@ describe("Select tag tests @group2", async () => {
         <setup><sequence length="200" name="s" /></setup>
         <repeat for="$s" name="repeat1">
           <select numToSelect="2">
-            <option selectweight="0.1"><text>u</text></option>
-            <option selectweight="0.1"><text>v</text></option>
-            <option selectweight="0.1"><text>w</text></option>
-            <option selectweight="5"><text>x</text></option>
+            <option selectWeight="0.1"><text>u</text></option>
+            <option selectWeight="0.1"><text>v</text></option>
+            <option selectWeight="0.1"><text>w</text></option>
+            <option selectWeight="5"><text>x</text></option>
             <option><text>y</text></option>
-            <option selectweight="10"><text>z</text></option>
+            <option selectWeight="10"><text>z</text></option>
           </select>
         </repeat>
         `,
@@ -1731,7 +1767,7 @@ describe("Select tag tests @group2", async () => {
                 core,
                 stateVariables,
                 resolvePathToNodeIdx,
-                `repeat1[${ind + 1}][1][1][1]`,
+                `repeat1[${ind + 1}][1][1]`,
             );
 
             let x = theText1.stateValues.value;
@@ -1749,7 +1785,7 @@ describe("Select tag tests @group2", async () => {
                 core,
                 stateVariables,
                 resolvePathToNodeIdx,
-                `repeat1[${ind + 1}][1][2][1]`,
+                `repeat1[${ind + 1}][2][1]`,
             );
 
             let y = theText2.stateValues.value;
@@ -1775,7 +1811,7 @@ describe("Select tag tests @group2", async () => {
     it("references to internal components", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <select name="o" numToSelect="7" withreplacement>
+    <select name="o" numToSelect="7" withReplacement>
       <option><p><setup><select name="s" type="text" numToSelect="2">a e i o u</select></setup><text extend="$s[1]" name="q" /><text extend="$s[2]" name="r" /><text extend="$q" name="q2" /><text extend="$r" name="r2" /></p></option>
       <option><p><setup><selectFromSequence type="letters" name="s" numToSelect="2" from="a" to="z" /></setup><text extend="$s[1]" name="q" /><text extend="$s[2]" name="r" /><text extend="$q" name="q2" /><text extend="$r" name="r2" /></p></option>
       <option><p><text name="q">z</text><selectFromSequence type="letters" name="r" numToSelect="1" from="u" to="z" /><text extend="$q" name="q2" /><text extend="$r" name="r2" /></p></option>
@@ -1807,40 +1843,40 @@ describe("Select tag tests @group2", async () => {
         let qs = childrenAsPresented(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[1][1]"),
+            await componentAtPath(core, resolvePathToNodeIdx, "o[1][1]"),
         ).map((x) => x.stateValues.value);
         //console.log({ qs });
         let rs = childrenAsPresented(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[2][1]"),
+            await componentAtPath(core, resolvePathToNodeIdx, "o[2][1]"),
         ).map((x) => x.stateValues.value);
 
         //console.log({ rs });
         let ss = childrenAsPresented(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[3][1]"),
+            await componentAtPath(core, resolvePathToNodeIdx, "o[3][1]"),
         ).map((x) => x.stateValues.value);
         let ts = childrenAsPresented(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[4][1]"),
+            await componentAtPath(core, resolvePathToNodeIdx, "o[4][1]"),
         ).map((x) => x.stateValues.value);
         let us = childrenAsPresented(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[5][1]"),
+            await componentAtPath(core, resolvePathToNodeIdx, "o[5][1]"),
         ).map((x) => x.stateValues.value);
         let vs = childrenAsPresented(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[6][1]"),
+            await componentAtPath(core, resolvePathToNodeIdx, "o[6][1]"),
         ).map((x) => x.stateValues.value);
         let ws = childrenAsPresented(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[7][1]"),
+            await componentAtPath(core, resolvePathToNodeIdx, "o[7][1]"),
         ).map((x) => x.stateValues.value);
 
         let q2s = childrenAsPresented(
@@ -1942,7 +1978,7 @@ describe("Select tag tests @group2", async () => {
     it("references to select of selects", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <select name="o" numToSelect="5" withreplacement>
+    <select name="o" numToSelect="5" withReplacement>
       <option><select name="s" numToSelect="2" type="text">a e i o u</select></option>
       <option><selectFromSequence type="letters" name="s" numToSelect="2" from="a" to="z" /></option>
     </select>
@@ -1966,11 +2002,10 @@ describe("Select tag tests @group2", async () => {
 
         let stateVariables = await core.returnAllStateVariables(false, true);
 
-        console.log("o[1][1] idx", await resolvePathToNodeIdx("o[1][1]"));
         let qs = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[1][1]"),
+            await resolvePathToNodeIdx("o[1].s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -1981,7 +2016,7 @@ describe("Select tag tests @group2", async () => {
         let rs = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[2][1]"),
+            await resolvePathToNodeIdx("o[2].s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -1991,7 +2026,7 @@ describe("Select tag tests @group2", async () => {
         let ss = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[3][1]"),
+            await resolvePathToNodeIdx("o[3].s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -2001,7 +2036,7 @@ describe("Select tag tests @group2", async () => {
         let ts = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[4][1]"),
+            await resolvePathToNodeIdx("o[4].s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -2011,7 +2046,7 @@ describe("Select tag tests @group2", async () => {
         let us = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("o[5][1]"),
+            await resolvePathToNodeIdx("o[5].s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -2019,10 +2054,12 @@ describe("Select tag tests @group2", async () => {
                 : x.stateValues.value,
         );
 
+        // The copy of each pick's select, by its name: an index into the
+        // group passes through to that select, as `$o[1][1]` does (#2438)
         let q2s = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("q2[1]"),
+            await resolvePathToNodeIdx("q2.s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -2032,7 +2069,7 @@ describe("Select tag tests @group2", async () => {
         let r2s = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("r2[1]"),
+            await resolvePathToNodeIdx("r2.s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -2042,7 +2079,7 @@ describe("Select tag tests @group2", async () => {
         let s2s = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("s2[1]"),
+            await resolvePathToNodeIdx("s2.s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -2052,7 +2089,7 @@ describe("Select tag tests @group2", async () => {
         let t2s = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("t2[1]"),
+            await resolvePathToNodeIdx("t2.s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -2062,7 +2099,7 @@ describe("Select tag tests @group2", async () => {
         let u2s = entriesOrReplacements(
             core,
             stateVariables,
-            await resolvePathToNodeIdx("u2[1]"),
+            await resolvePathToNodeIdx("u2.s"),
         ).map((x) =>
             x.replacements
                 ? stateVariables[x.replacements[0].componentIdx].stateValues
@@ -2107,8 +2144,8 @@ describe("Select tag tests @group2", async () => {
     it("references to select of selects of selects", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <select name="o" numToSelect="3" withreplacement>
-      <option><select name="p" numToSelect="3" withreplacement>
+    <select name="o" numToSelect="3" withReplacement>
+      <option><select name="p" numToSelect="3" withReplacement>
         <option><select type="text" name="s" numToSelect="2">a e i o u</select></option>
         <option><selectFromSequence type="letters" name="s" numToSelect="2" from="a" to="j" /></option>
       </select></option>
@@ -2265,32 +2302,30 @@ describe("Select tag tests @group2", async () => {
             doenetML: `
     <select name="o">
     <option>
-      <math name="h1"><math name="w">x</math><math>y</math></math>
-      <math simplify><math name="q">z</math> + 2<math extend="$q" name="v"/></math>
-      $o.w
-      $o.q
+      <math name="a"><math name="w">x</math><math>y</math></math>
+      <math name="b" simplify><math name="q">z</math> + 2<math extend="$q" name="v"/></math>
+      <math extend="$o.w" name="c" />
+      <math extend="$o.q" name="d" />
     </option>
     <option>
-      <math name="h2"><math name="w">u</math><math>v</math></math>
-      <math simplify><math name="q">t</math> + 2<math extend="$q" name="v"/></math>
-      $o.w
-      $o.q
+      <math name="a"><math name="w">u</math><math>v</math></math>
+      <math name="b" simplify><math name="q">t</math> + 2<math extend="$q" name="v"/></math>
+      <math extend="$o.w" name="c" />
+      <math extend="$o.q" name="d" />
     </option>
     </select>
     
     <p>Copy grandchidren</p>
-    <p><math extend="$o[1][1]" name="a2" /></p>
-    <p><math extend="$o[1][2]" name="b2" /></p>
-    <p><math extend="$o[1][3]" name="c2" /></p>
-    <p><math extend="$o[1][4]" name="d2" /></p>
+    <p><math extend="$o.a" name="a2" /></p>
+    <p><math extend="$o.b" name="b2" /></p>
+    <p><math extend="$o.c" name="c2" /></p>
+    <p><math extend="$o.d" name="d2" /></p>
     
     <p>Copy named children of grandchild</p>
     <p><math extend="$o.w" name="w2" /></p>
     <p><math extend="$o.v" name="v2" /></p>
-    <p><math extend="$o[1].w" name="w3" /></p>
-    <p><math extend="$o[1].v" name="v3" /></p>
-    <p><math extend="$o[1][1].w" name="w4" /></p>
-    <p><math extend="$o[1][2].v" name="v4" /></p>
+    <p><math extend="$o.a.w" name="w3" /></p>
+    <p><math extend="$o.b.v" name="v3" /></p>
     
     `,
         });
@@ -2316,19 +2351,12 @@ describe("Select tag tests @group2", async () => {
 
         let stateVariables = await core.returnAllStateVariables(false, true);
 
-        let chosenChildren = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "o[1]",
-            )
-        )
-            .replacements!.filter((x) => typeof x !== "string")
-            .map((x) => stateVariables[x.componentIdx])
-            .map((v, i) =>
-                i < 2 ? v : stateVariables[v.replacements![0].componentIdx],
+        let chosenChildren: any[] = [];
+        for (const name of ["a", "b", "c", "d"]) {
+            chosenChildren.push(
+                stateVariables[await resolvePathToNodeIdx(`o.${name}`)],
             );
+        }
 
         let option =
             options[
@@ -2379,7 +2407,7 @@ describe("Select tag tests @group2", async () => {
         expect(c2).eq(option.c);
         expect(d2).eq(option.d);
 
-        for (let i = 2; i <= 4; i++) {
+        for (let i = 2; i <= 3; i++) {
             let v2 = me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx(`v${i}`)]
@@ -2424,11 +2452,11 @@ describe("Select tag tests @group2", async () => {
     <p>Copy whole select again</p>
     <p><asList name="list2"><select extend="$o" name="o2" /></asList></p>
 
-    <p>Copy individual selections</p>
+    <p>Show individual selections</p>
     <p><asList name="list3">
-    <repeat extend="$o[1].r" name="j2" />
-    <repeat extend="$o[2].r" name="k2" />
-    <repeat extend="$o[3].r" name="l2" />
+    $o[1].r
+    $o[2].r
+    $o[3].r
     </asList></p>
 
     <p>Copy individual pieces</p>
@@ -2487,10 +2515,9 @@ describe("Select tag tests @group2", async () => {
         expect(theList4).eqls(theList1);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the select is hidden
-    it("select with hide will hide replacements but not copies", async () => {
+    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // #246), so the second paragraph shows what the first does.
+    it("select with hide hides replacements and references", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p>Selects and hide</p>
@@ -2512,22 +2539,14 @@ describe("Select tag tests @group2", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let c = await (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s1[1][1]",
-            )
-        ).stateValues.value;
-        let d = await (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s2[1][1]",
-            )
-        ).stateValues.value;
+        let c =
+            await stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "s1")
+            ].stateValues.value;
+        let d =
+            await stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "s2")
+            ].stateValues.value;
         expect(["a", "b", "c", "d", "e"].includes(c)).eq(true);
         expect(["a", "b", "c", "d", "e"].includes(d)).eq(true);
 
@@ -2536,86 +2555,63 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the select is hidden
+    // A reference to a component named inside a hidden select is shown: the
+    // select's `hide` is a container's for it (D9, D66 decision 1, #246).
     it("select with hide will hide named grandchildren replacements but not copies", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p>Selects and hide</p>
       <p name="p1"><asList><select name="s1">
         <option>
-          <text>a</text>
-          <text>b</text>
-          <text>c</text>
+          <text name="t1">a</text>
+          <text name="t2">b</text>
+          <text name="t3">c</text>
         </option>
         <option>
-          <text>d</text>
-          <text>e</text>
-          <text>f</text>
+          <text name="t1">d</text>
+          <text name="t2">e</text>
+          <text name="t3">f</text>
         </option>
       </select><select name="s2" hide>
         <option>
-          <text>a</text>
-          <text>b</text>
+          <text name="t1">a</text>
+          <text name="t2">b</text>
         </option>
         <option>
-          <text>c</text>
-          <text>d</text>
+          <text name="t1">c</text>
+          <text name="t2">d</text>
         </option>
         <option>
-          <text>e</text>
-          <text>f</text>
+          <text name="t1">e</text>
+          <text name="t2">f</text>
         </option>
       </select></asList></p>
-      <p name="p2">$s1[1][1], <text extend="$s1[1][2]" hide="true" />, $s1[1][3], <text extend="$s2[1][1]" hide="false" />, $s2[1][2]</p>
+      <p name="p2">$s1.t1, <text extend="$s1.t2" hide="true" />, $s1.t3, <text extend="$s2.t1" hide="false" />, $s2.t2</p>
     `,
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let a = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s1[1][1]",
-            )
-        ).stateValues.value;
-        let b = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s1[1][2]",
-            )
-        ).stateValues.value;
-        let c = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s1[1][3]",
-            )
-        ).stateValues.value;
-        let d = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s2[1][1]",
-            )
-        ).stateValues.value;
-        let e = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s2[1][2]",
-            )
-        ).stateValues.value;
+        let a =
+            stateVariables[await pickChild(core, resolvePathToNodeIdx, "s1")]
+                .stateValues.value;
+        let b =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "s1", 1, 2)
+            ].stateValues.value;
+        let c =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "s1", 1, 3)
+            ].stateValues.value;
+        let d =
+            stateVariables[await pickChild(core, resolvePathToNodeIdx, "s2")]
+                .stateValues.value;
+        let e =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "s2", 1, 2)
+            ].stateValues.value;
         expect(["a", "d"].includes(a)).eq(true);
         expect(["b", "e"].includes(b)).eq(true);
         expect(["c", "f"].includes(c)).eq(true);
@@ -2630,83 +2626,60 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${a}, , ${c}, ${d}, ${e}`);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the select is hidden
+    // A reference to a component named inside a hidden select is shown: the
+    // select's `hide` is a container's for it (D9, D66 decision 1, #246).
     it("select with hide will hide named grandchildren replacements but not copies", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p>Selects and hide</p>
       <p name="p1"><asList><select name="s1">
         <option>
-          <text>a</text>
-          <text>b</text>
-          <text>c</text>
+          <text name="t1">a</text>
+          <text name="t2">b</text>
+          <text name="t3">c</text>
         </option>
         <option>
-          <text>d</text>
-          <text>e</text>
-          <text>f</text>
+          <text name="t1">d</text>
+          <text name="t2">e</text>
+          <text name="t3">f</text>
         </option>
       </select><select name="s2" hide>
         <option>
-          <text>a</text>
-          <text>b</text>
+          <text name="t1">a</text>
+          <text name="t2">b</text>
         </option>
         <option>
-          <text>c</text>
-          <text>d</text>
+          <text name="t1">c</text>
+          <text name="t2">d</text>
         </option>
         <option>
-          <text>e</text>
-          <text>f</text>
+          <text name="t1">e</text>
+          <text name="t2">f</text>
         </option>
       </select></asList></p>
-      <p name="p2">$s1[1][1], <text extend="$s1[1][2]" hide="true" />, $s1[1][3], <text extend="$s2[1][1]" hide="false" />, $s2[1][2]</p>
+      <p name="p2">$s1.t1, <text extend="$s1.t2" hide="true" />, $s1.t3, <text extend="$s2.t1" hide="false" />, $s2.t2</p>
     `,
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let a = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s1[1][1]",
-            )
-        ).stateValues.value;
-        let b = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s1[1][2]",
-            )
-        ).stateValues.value;
-        let c = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s1[1][3]",
-            )
-        ).stateValues.value;
-        let d = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s2[1][1]",
-            )
-        ).stateValues.value;
-        let e = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "s2[1][2]",
-            )
-        ).stateValues.value;
+        let a =
+            stateVariables[await pickChild(core, resolvePathToNodeIdx, "s1")]
+                .stateValues.value;
+        let b =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "s1", 1, 2)
+            ].stateValues.value;
+        let c =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "s1", 1, 3)
+            ].stateValues.value;
+        let d =
+            stateVariables[await pickChild(core, resolvePathToNodeIdx, "s2")]
+                .stateValues.value;
+        let e =
+            stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "s2", 1, 2)
+            ].stateValues.value;
         expect(["a", "d"].includes(a)).eq(true);
         expect(["b", "e"].includes(b)).eq(true);
         expect(["c", "f"].includes(c)).eq(true);
@@ -2721,9 +2694,8 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${a}, , ${c}, ${d}, ${e}`);
     });
 
-    // Note: this test encodes undesired behavior (see issue #246)
-    // When this issue is resolved, change this test to make sure the references
-    // are hidden when the select is hidden
+    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // #246), so the second paragraph shows what the first does.
     it("selects hide dynamically", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -2751,22 +2723,14 @@ describe("Select tag tests @group2", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let c = await (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "c[1][1]",
-            )
-        ).stateValues.value;
-        let d = await (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "d[1][1]",
-            )
-        ).stateValues.value;
+        let c =
+            await stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "c")
+            ].stateValues.value;
+        let d =
+            await stateVariables[
+                await pickChild(core, resolvePathToNodeIdx, "d")
+            ].stateValues.value;
         expect(["a", "b", "c", "d", "e"].includes(c)).eq(true);
         expect(["a", "b", "c", "d", "e"].includes(d)).eq(true);
 
@@ -2776,7 +2740,7 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
 
         await updateBooleanInputValue({
             boolean: true,
@@ -2795,7 +2759,7 @@ describe("Select tag tests @group2", async () => {
         ).eq(`, ${d}`);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`, ${d}`);
 
         await updateBooleanInputValue({
             boolean: false,
@@ -2814,7 +2778,7 @@ describe("Select tag tests @group2", async () => {
         ).eq(`${c}, `);
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
+        ).eq(`${c}, `);
     });
 
     it("string and blank strings in options", async () => {
@@ -2869,29 +2833,46 @@ describe("Select tag tests @group2", async () => {
 
         expect(
             stateVariables[await resolvePathToNodeIdx("pb1")].stateValues.text,
-        ).eq(`b1: `);
+        ).eq(`b1: ＿`);
         expect(
             stateVariables[await resolvePathToNodeIdx("pc1")].stateValues.text,
-        ).eq(`c1: ${option.animal}`);
+        ).eq(`c1: ＿`);
         expect(
             stateVariables[await resolvePathToNodeIdx("pd1")].stateValues.text,
-        ).eq(`d1: ${option.verb}`);
+        ).eq(`d1: ＿`);
         expect(
             stateVariables[await resolvePathToNodeIdx("pe1")].stateValues.text,
-        ).eq(`e1: `);
+        ).eq(`e1: ＿`);
 
         expect(
             stateVariables[await resolvePathToNodeIdx("b1")].stateValues.text,
         ).eq("");
         expect(
             stateVariables[await resolvePathToNodeIdx("c1")].stateValues.text,
-        ).eq(`${option.animal}`);
+        ).eq("");
         expect(
             stateVariables[await resolvePathToNodeIdx("d1")].stateValues.text,
-        ).eq(`${option.verb}`);
+        ).eq("");
         expect(
             stateVariables[await resolvePathToNodeIdx("e1")].stateValues.text,
         ).eq("");
+
+        // An index after the pick that `a1` extends names nothing (D27
+        // revised, #2517). The warning tells a component (the texts the
+        // macros make) from a string, and blank strings are not counted.
+        const warnings = getDiagnosticsByType(core).warnings;
+        expect(warnings.map((w) => w.code)).eqls([
+            "doenet-w0188",
+            "doenet-w0188",
+            "doenet-w0188",
+            "doenet-w0188",
+        ]);
+        expect(warnings.map((w) => [w.args.reference, w.args.child])).eqls([
+            ["$a1[1]", "none"],
+            ["$a1[2]", "unnamed"],
+            ["$a1[3]", "unnamed"],
+            ["$a1[4]", "none"],
+        ]);
     });
 
     it("correctly reference select inside another select", async () => {
@@ -2901,12 +2882,12 @@ describe("Select tag tests @group2", async () => {
       <option>
     
         <p>q,r = <select name="s">
-          <option><text>a</text><text>b</text></option>
+          <option><text name="q">a</text><text name="r">b</text></option>
         </select></p>
     
     
-        <p>q2 = $s[1][1]</p>
-        <p>r2 = $s[1][2]</p>
+        <p>q2 = $s.q</p>
+        <p>r2 = $s.r</p>
       </option>
     </select>
     
@@ -2928,6 +2909,50 @@ describe("Select tag tests @group2", async () => {
         expect(stateVariables[p1].stateValues.text).eq(`q,r = ab`);
         expect(stateVariables[p2].stateValues.text).eq(`q2 = a`);
         expect(stateVariables[p3].stateValues.text).eq(`r2 = b`);
+        expect(getDiagnosticsByType(core).warnings).eqls([]);
+    });
+
+    it("an index after a select inside another select, into an option of several, is an error", async () => {
+        // The positional form of the test above: an index after a one-pick
+        // select reaches into what the pick holds (D72), so it must hold one
+        // component of one type in every option. Here the option holds two,
+        // so it is an error at load, shown in the reference's place (D74).
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <select name="select1">
+      <option>
+        <p>q,r = <select name="s">
+          <option><text name="q">a</text><text>b</text></option>
+        </select></p>
+        <p>q2 = $s[1]</p>
+        <p>r2 = $s[2]</p>
+      </option>
+    </select>
+    `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+
+        let replacements =
+            stateVariables[
+                stateVariables[await resolvePathToNodeIdx("select1")]
+                    .replacements![0].componentIdx
+            ].replacements!;
+
+        expect(
+            stateVariables[replacements[3].componentIdx].stateValues.text,
+        ).eq(`q2 = `);
+        expect(
+            stateVariables[replacements[5].componentIdx].stateValues.text,
+        ).eq(`r2 = `);
+
+        const { errors, warnings } = getDiagnosticsByType(core);
+        expect(errors.map((e) => [e.code, e.args.reference])).eqls([
+            ["doenet-e0095", "$s[1]"],
+            ["doenet-e0095", "$s[2]"],
+        ]);
+        expect(errors[0].args.reason).eq("several");
+        expect(warnings).eqls([]);
     });
 
     it("display error when miss a name in selectForVariants, inside text", async () => {
@@ -3155,11 +3180,11 @@ describe("Select tag tests @group2", async () => {
         vars4.length = 5;
         vars5.length = 5;
 
-        vars1.fill("", n1);
-        vars2.fill("", n2);
-        vars3.fill("", n3);
-        vars4.fill("", n4);
-        vars5.fill("", n5);
+        vars1.fill("＿", n1);
+        vars2.fill("＿", n2);
+        vars3.fill("＿", n3);
+        vars4.fill("＿", n4);
+        vars5.fill("＿", n5);
 
         let l = ["a", "b", "c", "d", "e"];
 
@@ -3262,5 +3287,234 @@ describe("Select tag tests @group2", async () => {
                 "ca",
             ]);
         });
+    });
+});
+
+/**
+ * A `<select>` whose options are written with `copy` picks among them, as
+ * among written ones (#2448, B39). When the variants are counted, an
+ * `<option copy>` is still a `_copy`, but one that makes exactly one option,
+ * so it is counted as one, and the document keeps its unique variants. A
+ * bare reference (`$o`), which may stand for any number of options, isn't
+ * counted, so the select gives up counting (`doenet-i0056`).
+ */
+describe("Select with options written with copy @group2", async () => {
+    const allCopied = `
+<setup>
+  <option name="o1"><math>x</math></option>
+  <option name="o2"><math>y</math></option>
+</setup>
+<select name="s"><option copy="$o1"/><option copy="$o2"/></select>
+<p name="p1">$s</p>`;
+
+    async function load(
+        doenetML: string,
+        options: {
+            requestedVariantIndex?: number;
+            requestedVariant?: any;
+            initialState?: string;
+        } = {},
+    ) {
+        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
+            { doenetML, ...options },
+        );
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const text =
+            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text;
+        const diagnostics = getDiagnosticsByType(core);
+        const generatedVariantInfo = JSON.parse(
+            JSON.stringify(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues.generatedVariantInfo,
+            ),
+        );
+        return {
+            core,
+            scoreState,
+            text,
+            errors: diagnostics.errors,
+            infos: diagnostics.infos,
+            generatedVariantInfo,
+        };
+    }
+
+    it("all options written with copy: loads, picks one, the same in the same variant", async () => {
+        const picked = new Set<string>();
+        for (
+            let requestedVariantIndex = 1;
+            requestedVariantIndex <= 8;
+            requestedVariantIndex++
+        ) {
+            const first = await load(allCopied, { requestedVariantIndex });
+            expect(first.errors).eqls([]);
+            expect(["x", "y"]).toContain(first.text);
+            expect(first.infos.map((d) => d.code)).not.toContain(
+                "doenet-i0056",
+            );
+            picked.add(first.text);
+
+            const again = await load(allCopied, { requestedVariantIndex });
+            expect(again.text).eq(first.text);
+        }
+        // each option is picked in some variant
+        expect([...picked].sort()).eqls(["x", "y"]);
+    });
+
+    it("all options written with copy: the same pick through a reload", async () => {
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            const first = await load(allCopied, { requestedVariantIndex });
+            await first.core.saveImmediately();
+            const reloaded = await load(allCopied, {
+                requestedVariantIndex,
+                initialState: first.scoreState.state,
+            });
+            expect(reloaded.errors).eqls([]);
+            expect(reloaded.text).eq(first.text);
+        }
+    });
+
+    it("all options written with copy: the same pick from the variant the document generated", async () => {
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            const first = await load(allCopied, { requestedVariantIndex });
+            const specified = await load(allCopied, {
+                requestedVariant: first.generatedVariantInfo,
+            });
+            expect(specified.errors).eqls([]);
+            expect(specified.text).eq(first.text);
+        }
+    });
+
+    it("one option written with copy is picked in some variant", async () => {
+        // Before #2448 the written option was counted alone, so the variant
+        // always picked it.
+        const doenetML = `
+<setup>
+  <option name="o1"><math>x</math></option>
+</setup>
+<select name="s"><option copy="$o1"/><option><math>y</math></option></select>
+<p name="p1">$s</p>`;
+        const picked = new Set<string>();
+        for (
+            let requestedVariantIndex = 1;
+            requestedVariantIndex <= 8;
+            requestedVariantIndex++
+        ) {
+            const { text, errors } = await load(doenetML, {
+                requestedVariantIndex,
+            });
+            expect(errors).eqls([]);
+            picked.add(text);
+        }
+        expect([...picked].sort()).eqls(["x", "y"]);
+    });
+
+    it("an option copied from another select", async () => {
+        const doenetML = `
+<select name="s1">
+  <option name="a"><math>x</math></option>
+  <option name="b"><math>y</math></option>
+</select>
+<select name="s"><option copy="$s1.a"/><option copy="$s1.b"/><option><math>z</math></option></select>
+<p name="p1">$s</p>`;
+        const picked = new Set<string>();
+        for (
+            let requestedVariantIndex = 1;
+            requestedVariantIndex <= 10;
+            requestedVariantIndex++
+        ) {
+            const { text, errors } = await load(doenetML, {
+                requestedVariantIndex,
+            });
+            expect(errors).eqls([]);
+            picked.add(text);
+        }
+        expect([...picked].sort()).eqls(["x", "y", "z"]);
+    });
+
+    it("two picks among options written with copy", async () => {
+        const doenetML = `
+<setup>
+  <option name="o1"><math>x</math></option>
+  <option name="o2"><math>y</math></option>
+  <option name="o3"><math>z</math></option>
+</setup>
+<select name="s" numToSelect="2"><option copy="$o1"/><option copy="$o2"/><option copy="$o3"/></select>
+<p name="p1">$s</p>`;
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            const { text, errors } = await load(doenetML, {
+                requestedVariantIndex,
+            });
+            expect(errors).eqls([]);
+            const picks = text.split(", ");
+            expect(picks.length).eq(2);
+            expect(new Set(picks).size).eq(2);
+            for (const pick of picks) {
+                expect(["x", "y", "z"]).toContain(pick);
+            }
+        }
+    });
+
+    it("options written with copy keep the document's unique variants", async () => {
+        // two variants, one per option, in order
+        const texts = [];
+        for (const requestedVariantIndex of [1, 2]) {
+            const { text, infos } = await load(allCopied, {
+                requestedVariantIndex,
+            });
+            expect(infos.map((d) => d.code)).not.toContain("doenet-i0025");
+            texts.push(text);
+        }
+        expect(texts.sort()).eqls(["x", "y"]);
+        const { core } = await createTestCore({ doenetML: allCopied });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const doc = Object.values(stateVariables).find(
+            (c: any) => c.componentType === "document",
+        ) as any;
+        expect(doc.sharedParameters.allPossibleVariants.length).eq(2);
+    });
+
+    it("a bare reference among the options gives up counting variants", async () => {
+        const doenetML = `
+<setup>
+  <option name="o1"><math>x</math></option>
+</setup>
+<select name="s">$o1<option><math>y</math></option></select>
+<p name="p1">$s</p>`;
+        const { infos } = await load(doenetML, { requestedVariantIndex: 1 });
+        expect(infos.map((d) => d.code)).toContain("doenet-i0056");
+    });
+
+    it("a copied option's selectWeight is respected", async () => {
+        const doenetML = `
+<setup>
+  <option name="o1" selectWeight="0"><math>x</math></option>
+</setup>
+<select name="s"><option copy="$o1"/><option><math>y</math></option></select>
+<p name="p1">$s</p>`;
+        for (const requestedVariantIndex of [1, 2, 3, 4, 5, 6]) {
+            const { text, errors } = await load(doenetML, {
+                requestedVariantIndex,
+            });
+            expect(errors).eqls([]);
+            expect(text).eq("y");
+        }
+    });
+
+    it("too few options, some written with copy, is an error in every variant", async () => {
+        const doenetML = `
+<setup>
+  <option name="o1"><math>x</math></option>
+</setup>
+<select name="s" numToSelect="3"><option copy="$o1"/><option><math>y</math></option></select>
+<p name="p1">$s</p>`;
+        for (const requestedVariantIndex of [1, 2, 3]) {
+            const { errors } = await load(doenetML, {
+                requestedVariantIndex,
+            });
+            // (the `$s` showing it repeats the error, #2449)
+            expect([...new Set(errors.map((d) => d.code))]).eqls([
+                "doenet-e0035",
+            ]);
+        }
     });
 });

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Enforce the Claude Code footer on agent-authored GitHub text.
 # See AGENTS.md → "Agent-Authored GitHub Activity": gh issue/pr create &
-# comment bodies, and gh api posts to /comments, /replies, or /reviews, must
-# end with the footer so reviewers can see the text was generated.
+# comment bodies, gh api posts to /comments, /replies, or /reviews, and a PR
+# description written with gh api (creating or editing a PR), must end with
+# the footer so reviewers can see the text was generated.
 #
 # Reads the PreToolUse hook JSON on stdin, inspects the Bash command, and
 # exits 2 (blocking the tool call) when a matching gh command lacks the footer.
@@ -32,6 +33,15 @@ if printf '%s' "$cmd" | grep -q 'gh api' &&
     is_posting=1
 fi
 
+# gh api write of a pull request's description: creating a PR
+# (POST repos/<o>/<r>/pulls) or editing one (PATCH repos/<o>/<r>/pulls/<n>)
+# with a `body` field.
+if printf '%s' "$cmd" | grep -q 'gh api' &&
+    printf '%s' "$cmd" | grep -qE '/pulls(/[0-9]+)?([?[:space:]"'\'']|$)' &&
+    printf '%s' "$cmd" | grep -qE '[[:space:]](-f|-F|--field|--raw-field)[ =]body='; then
+    is_posting=1
+fi
+
 [ "$is_posting" -eq 1 ] || exit 0
 
 # 1) Footer present inline (covers --body, -f body=, and heredocs).
@@ -44,8 +54,8 @@ esac
 #    file(s) for the footer. A "-" path (stdin) is not a file, so it is skipped.
 if printf '%s' "$cmd" | grep -q 'gh api'; then
     paths=$(printf '%s' "$cmd" |
-        grep -oE -- '--input[ =][^[:space:]]+' |
-        sed -E 's/^--input[ =]//')
+        grep -oE -- '(--input[ =]|(-F|--field)[ =]body=@)[^[:space:]]+' |
+        sed -E 's/^(--input[ =]|(-F|--field)[ =]body=@)//')
 else
     paths=$(printf '%s' "$cmd" |
         grep -oE -- '(--body-file[ =]|-F[ =])[^[:space:]]+' |
@@ -65,11 +75,12 @@ cat >&2 <<EOF
 Blocked: Claude Code footer missing from this gh command.
 
 AGENTS.md ("Agent-Authored GitHub Activity") requires that gh issue/pr
-create & comment bodies, and gh api posts to /comments, /replies, or
-/reviews, end with:
+create & comment bodies, gh api posts to /comments, /replies, or
+/reviews, and PR descriptions written with gh api, end with:
 
 🤖 Generated with [Claude Code]($FOOTER_URL)
 
-Add that line to the --body / -f body= / --body-file content and re-run.
+Add that line to the --body / -f body= / --body-file / -F body=@file
+content and re-run.
 EOF
 exit 2

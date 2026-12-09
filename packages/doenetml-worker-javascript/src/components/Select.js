@@ -1,16 +1,38 @@
+import {
+    makeCollectionSettingsOwn,
+    numItemsDefinition,
+} from "../utils/numItems";
+import {
+    notANumberFailure,
+    numToSelectNotANumber,
+    optionSelectionFailure,
+    variantCountFailure,
+} from "../utils/selectionFailure";
 import { serializedAttributeComponent } from "../utils/literalAttribute";
 import CompositeComponent from "./abstract/CompositeComponent";
+import { instanceOfAttribute } from "../utils/indexInstances";
 import {
     deepClone,
     enumerateSelectionCombinations,
-    enumerateCombinations,
+    combinationAtIndex,
 } from "@doenet/utils";
-import { gatherVariantComponents, pushVariantInfo } from "../utils/variants";
+import {
+    gatherVariantComponents,
+    pushVariantInfo,
+    variantDescendantComponentTypes,
+} from "../utils/variants";
 import { createNewComponentIndices } from "../utils/componentIndices";
 import {
     NO_SELECT_ERROR,
+    choicesWrittenWithoutReference,
+    isCopiedOption,
     selectError,
     selectionResult,
+    keptSelection,
+    NUM_TO_SELECT_VARIABLE,
+    withNumToSelect,
+    selectionWithRequested,
+    selectionReproducible,
 } from "../utils/selectErrors";
 import { errorComponentState } from "../utils/dast/errors";
 
@@ -32,8 +54,93 @@ function variantsError({ errorMessage, errorDiagnostic }) {
     };
 }
 
+/**
+ * The indices the requested variant gives a select, mapped onto its options,
+ * or `undefined` when it gives none. They are taken as given, whatever the
+ * select would choose now (`selectionWithRequested`): a select keeps the
+ * choices it was made with, as it keeps `numToSelect`, and never chooses
+ * again (#2389). `[]`, or `null`, is a selection of nothing, as a select that
+ * selected nothing records. Indices that aren't integers, which no select
+ * records, give none.
+ *
+ * Nor are they taken when the document's variants were counted with a copied
+ * option as one of equal weight for no variant name in particular
+ * (`countedCopiedOptions`, set by `getUniqueVariant`), and an option turns
+ * out to have a `selectWeight` or `selectForVariants`, which couldn't be
+ * seen then: the select chooses with them instead, from the variant's
+ * generator. Indices given otherwise, as a saved variant gives them, are
+ * taken.
+ */
+function requestedIndices({ variants, nOptions, optionChildren }) {
+    let desiredIndices = variants?.desiredVariant?.indices;
+    if (desiredIndices === null) {
+        return [];
+    }
+    if (!Array.isArray(desiredIndices)) {
+        return undefined;
+    }
+    if (
+        variants.desiredVariant.countedCopiedOptions === true &&
+        optionChildren.some(
+            (option) =>
+                option.stateValues.selectWeight !== 1 ||
+                option.stateValues.selectForVariants.length > 0,
+        )
+    ) {
+        return undefined;
+    }
+    desiredIndices = desiredIndices.map(Number);
+    if (!desiredIndices.every(Number.isInteger)) {
+        return undefined;
+    }
+    if (desiredIndices.length > 0 && !(nOptions > 0)) {
+        return undefined;
+    }
+    return desiredIndices.map(
+        (x) => ((((x - 1) % nOptions) + nOptions) % nOptions) + 1,
+    );
+}
+
 export default class Select extends CompositeComponent {
+    constructor(args) {
+        super(args);
+        // The children as written, in which an `<option copy>` is still a
+        // `_copy` holding the reference it was written with
+        const serializedOptions = args.serializedComponent?.children ?? [];
+        // Whether what it chooses from is written without a reference, so a
+        // fresh load reproduces its selection (with the weights, below).
+        this.doenetAttributes.choicesWrittenWithoutReference =
+            choicesWrittenWithoutReference({
+                component: this,
+                attributeNames: ["numToSelect", "withReplacement"],
+                serializedOptions,
+                componentInfoObjects: args.componentInfoObjects,
+            });
+        // Whether a fresh load reproduces the selection, its options'
+        // weights included (`definitionEssentialValuesReproducible`)
+        this.doenetAttributes.selectionReproducible = selectionReproducible(
+            this.doenetAttributes.choicesWrittenWithoutReference,
+            serializedOptions,
+        );
+    }
+
+    /**
+     * Whether a fresh load reproduces this select's selection, so a save
+     * can leave it out (`BaseComponent.definitionEssentialValuesAreReproducible`):
+     * only when the DoenetML alone decides what it chooses from, the options'
+     * weights included (`selectionReproducible`). A value
+     * that decides it, such as an input, can have changed by the time the
+     * document is loaded again, and the select must keep the choices it was
+     * made with, never choosing again.
+     */
+    get definitionEssentialValuesReproducible() {
+        return this.doenetAttributes.selectionReproducible !== false;
+    }
+
     static componentType = "select";
+
+    // A collection: its attributes are not properties (D41 decision 2).
+    static attributesAreProperties = false;
 
     static componentDocs = {
         summary:
@@ -45,6 +152,15 @@ export default class Select extends CompositeComponent {
 
     static createsVariants = true;
 
+    // Writing one of these on a `copyWithState` is an error, as it would
+    // change what is chosen, which a `copyWithState` keeps
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    static attributesDeterminingChoices = ["numToSelect", "withReplacement"];
+    // Adding an `<option>` to a `copyWithState` of it is an error, as it
+    // would change what is chosen, which a `copyWithState` keeps
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    static choiceChildTypes = ["option"];
+
     static includeBlankStringChildren = true;
     static removeBlankStringChildrenPostSugar = true;
 
@@ -53,15 +169,19 @@ export default class Select extends CompositeComponent {
         attributes.numToSelect = {
             description: "How many child components to select.",
             createComponentOfType: "integer",
-            createStateVariable: "numToSelect",
+            createStateVariable: "specifiedNumToSelect",
+            // fixed with the selection made from it; the public `numToSelect`
+            // is kept with the selection (`NUM_TO_SELECT_VARIABLE`)
+            immutable: true,
             defaultValue: 1,
-            public: true,
         };
         attributes.withReplacement = {
             description:
                 "Whether the same child can be selected more than once.",
             createComponentOfType: "boolean",
             createStateVariable: "withReplacement",
+            // fixed with the selection made from it
+            immutable: true,
             defaultValue: false,
             public: true,
         };
@@ -95,6 +215,9 @@ export default class Select extends CompositeComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // A collection's settings are its own (COLL-2).
+        makeCollectionSettingsOwn(stateVariableDefinitions);
 
         stateVariableDefinitions.variants = {
             returnDependencies: () => ({
@@ -165,7 +288,7 @@ export default class Select extends CompositeComponent {
                 },
                 numToSelect: {
                     dependencyType: "stateVariable",
-                    variableName: "numToSelect",
+                    variableName: "specifiedNumToSelect",
                 },
                 allVariantNames: {
                     dependencyType: "stateVariable",
@@ -188,28 +311,29 @@ export default class Select extends CompositeComponent {
                     }
                 }
 
-                for (let variantName in availableVariants) {
-                    if (
-                        availableVariants[variantName].length !==
-                        dependencyValues.numToSelect
-                    ) {
-                        const error = selectError({
-                            code: "doenet-e0032",
-                            args: {
-                                variantName,
-                                numOptions:
-                                    availableVariants[variantName].length,
-                                numToSelect: dependencyValues.numToSelect,
-                            },
-                        });
-
-                        return {
-                            setValue: {
-                                ...variantsError(error),
-                                availableVariants: [],
-                            },
-                        };
-                    }
+                // A count of options for a variant name that doesn't match
+                // `numToSelect`: the test the load-time check makes
+                // (`variantCountFailure`)
+                const countFailure = variantCountFailure(
+                    Object.fromEntries(
+                        Object.entries(availableVariants).map(
+                            ([name, options]) => [name, options.length],
+                        ),
+                    ),
+                    dependencyValues.numToSelect,
+                );
+                if (countFailure) {
+                    return {
+                        setValue: {
+                            ...variantsError(
+                                selectError({
+                                    code: countFailure.code,
+                                    args: countFailure.args,
+                                }),
+                            ),
+                            availableVariants: [],
+                        },
+                    };
                 }
 
                 if (Object.keys(availableVariants).length > 0) {
@@ -263,6 +387,8 @@ export default class Select extends CompositeComponent {
         stateVariableDefinitions.selectedIndices = {
             immutable: true,
             hasEssential: true,
+            // to keep a selection already made (`keptSelection`)
+            provideEssentialValuesInDefinition: true,
             shadowVariable: true,
             additionalStateVariablesDefined: [
                 {
@@ -279,11 +405,12 @@ export default class Select extends CompositeComponent {
                     shadowVariable: true,
                     immutable: true,
                 },
+                NUM_TO_SELECT_VARIABLE,
             ],
             returnDependencies: ({ sharedParameters }) => ({
                 numToSelect: {
                     dependencyType: "stateVariable",
-                    variableName: "numToSelect",
+                    variableName: "specifiedNumToSelect",
                 },
                 withReplacement: {
                     dependencyType: "stateVariable",
@@ -317,177 +444,192 @@ export default class Select extends CompositeComponent {
                     dependencyType: "stateVariable",
                     variableName: "errorDiagnosticVariants",
                 },
+                // The error its literals decide, found when the document
+                // loaded (`choiceErrorsAtLoad.ts`), if any
+                choiceErrorAtLoad: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "choiceErrorAtLoad",
+                },
                 variantRng: {
                     dependencyType: "value",
                     value: sharedParameters.variantRng,
                     doNotProxy: true,
                 },
             }),
-            definition: function ({ dependencyValues }) {
-                // console.log(`definition of selected Indices`);
-                // console.log(dependencyValues);
-
-                if (dependencyValues.errorMessageVariants) {
-                    const error = {
-                        errorMessage: dependencyValues.errorMessageVariants,
-                        errorDiagnostic:
-                            dependencyValues.errorDiagnosticVariants,
-                    };
-                    return selectionResult(error, { selectedIndices: [] });
-                }
-
-                if (
-                    !(dependencyValues.numToSelect >= 1) ||
-                    dependencyValues.nOptions === 0
-                ) {
-                    return selectionResult(NO_SELECT_ERROR, {
-                        selectedIndices: [],
-                    });
-                }
-
-                // if desiredIndices is specified, use those
-                if (
-                    dependencyValues.variants &&
-                    dependencyValues.variants.desiredVariant !== undefined
-                ) {
-                    let desiredIndices =
-                        dependencyValues.variants.desiredVariant.indices;
-                    if (desiredIndices !== undefined) {
-                        if (
-                            desiredIndices.length !==
-                            dependencyValues.numToSelect
-                        ) {
-                            throw Error(
-                                "Number of indices specified for select must match number to select",
-                            );
-                        }
-                        desiredIndices = desiredIndices.map(Number);
-                        if (!desiredIndices.every(Number.isInteger)) {
-                            throw Error(
-                                "All indices specified for select must be integers",
-                            );
-                        }
-                        let n = dependencyValues.nOptions;
-                        desiredIndices = desiredIndices.map(
-                            (x) => ((((x - 1) % n) + n) % n) + 1,
-                        );
-
-                        return selectionResult(NO_SELECT_ERROR, {
-                            selectedIndices: desiredIndices,
-                        });
-                    }
-                }
-
-                // first check if have a variant for which options are specified
-                let variantOptions =
-                    dependencyValues.availableVariants[
-                        dependencyValues.currentVariantName
-                    ];
-
-                if (variantOptions !== undefined) {
-                    if (dependencyValues.numToSelect > 1) {
-                        // shallow copy to remove proxy so can shuffle
-                        variantOptions = [...variantOptions];
-
-                        // first shuffle the array of indices
-                        // https://stackoverflow.com/a/12646864
-                        for (
-                            let i = dependencyValues.numToSelect - 1;
-                            i > 0;
-                            i--
-                        ) {
-                            const rand = dependencyValues.variantRng();
-                            const j = Math.floor(rand * (i + 1));
-                            [variantOptions[i], variantOptions[j]] = [
-                                variantOptions[j],
-                                variantOptions[i],
-                            ];
-                        }
-                    }
-                    return selectionResult(NO_SELECT_ERROR, {
-                        selectedIndices: variantOptions,
-                    });
-                }
-
-                let selectedIndices = [];
-
-                let numUniqueRequired = 1;
-                if (!dependencyValues.withReplacement) {
-                    numUniqueRequired = dependencyValues.numToSelect;
-                }
-
-                if (numUniqueRequired > dependencyValues.nOptions) {
-                    const error = selectError({
-                        code: "doenet-e0035",
-                        args: {
-                            numToSelect: numUniqueRequired,
-                            numOptions: dependencyValues.nOptions,
-                        },
-                    });
-                    return selectionResult(error, { selectedIndices: [] });
-                }
-
-                // normalize selectWeights to sum to 1
-                let selectWeightByChild = dependencyValues.optionChildren.map(
-                    (x) => x.stateValues.selectWeight,
-                );
-                let totalWeight = selectWeightByChild.reduce((a, c) => a + c);
-                selectWeightByChild = selectWeightByChild.map(
-                    (x) => x / totalWeight,
-                );
-
-                //https://stackoverflow.com/a/44081700
-                let cumulativeWeights = selectWeightByChild.reduce(
-                    (a, x, i) => [...a, x + (a[i - 1] || 0)],
-                    [],
-                );
-                let indsRemaining = [
-                    ...Array(cumulativeWeights.length).keys(),
-                ].map((x) => x + 1);
-
-                for (let ind = 0; ind < dependencyValues.numToSelect; ind++) {
-                    // random number in [0, 1)
-                    let rand = dependencyValues.variantRng();
-
-                    // find largest index where cumulativeWeight is larger than rand
-                    // using binary search
-                    let start = -1,
-                        end = cumulativeWeights.length - 1;
-                    while (start < end - 1) {
-                        let mid = Math.floor((start + end) / 2); // mid point
-                        if (cumulativeWeights[mid] > rand) {
-                            end = mid;
-                        } else {
-                            start = mid;
-                        }
-                    }
-
-                    let selectedInd = indsRemaining[end];
-                    selectedIndices.push(selectedInd);
-
-                    if (
-                        !dependencyValues.withReplacement &&
-                        ind < dependencyValues.numToSelect - 1
-                    ) {
-                        // remove selected index and renormalize weights
-                        selectWeightByChild.splice(end, 1);
-                        indsRemaining.splice(end, 1);
-                        totalWeight = selectWeightByChild.reduce(
-                            (a, c) => a + c,
-                        );
-                        selectWeightByChild = selectWeightByChild.map(
-                            (x) => x / totalWeight,
-                        );
-                        cumulativeWeights = selectWeightByChild.reduce(
-                            (a, x, i) => [...a, x + (a[i - 1] || 0)],
-                            [],
-                        );
-                    }
-                }
-
-                return selectionResult(NO_SELECT_ERROR, { selectedIndices });
-            },
+            definition: (args) =>
+                withNumToSelect(
+                    selectIndices(args),
+                    args.dependencyValues.numToSelect,
+                ),
         };
+
+        function selectIndices({ dependencyValues, essentialValues }) {
+            // A selection already made, as on a reload, is kept
+            const kept = keptSelection(essentialValues, [
+                "selectedIndices",
+                "errorMessage",
+                "errorDiagnostic",
+                "numToSelect",
+            ]);
+            if (kept) {
+                return kept;
+            }
+            return selectionWithRequested({
+                requested: requestedIndices(dependencyValues),
+                dependencyValues,
+                select: selectFreshIndices,
+                rngKey: "variantRng",
+                takeRequested: (requested) =>
+                    selectionResult(NO_SELECT_ERROR, {
+                        selectedIndices: requested,
+                    }),
+                emptySelection: selectionResult(NO_SELECT_ERROR, {
+                    selectedIndices: [],
+                }),
+            });
+        }
+
+        /** The selection a select makes itself, given no choices. */
+        function selectFreshIndices(dependencyValues) {
+            // What its literals decide was decided when the document loaded,
+            // and reported then, wherever the select is (DIAG-7): it is
+            // taken from the mark, so it is the same error, kept once, and
+            // the select selects nothing.
+            const atLoad = dependencyValues.choiceErrorAtLoad;
+            if (atLoad) {
+                const error = selectError({
+                    code: atLoad.code,
+                    args: { ...atLoad.args },
+                });
+                return selectionResult(error, { selectedIndices: [] });
+            }
+
+            // the test the load-time check makes first, in each value
+            if (numToSelectNotANumber(dependencyValues.numToSelect)) {
+                const error = selectError(
+                    notANumberFailure("select", "numToSelect"),
+                );
+                return selectionResult(error, { selectedIndices: [] });
+            }
+
+            if (dependencyValues.errorMessageVariants) {
+                const error = {
+                    errorMessage: dependencyValues.errorMessageVariants,
+                    errorDiagnostic: dependencyValues.errorDiagnosticVariants,
+                };
+                return selectionResult(error, { selectedIndices: [] });
+            }
+
+            if (
+                !(dependencyValues.numToSelect >= 1) ||
+                dependencyValues.nOptions === 0
+            ) {
+                return selectionResult(NO_SELECT_ERROR, {
+                    selectedIndices: [],
+                });
+            }
+
+            // first check if have a variant for which options are specified
+            let variantOptions =
+                dependencyValues.availableVariants[
+                    dependencyValues.currentVariantName
+                ];
+
+            if (variantOptions !== undefined) {
+                if (dependencyValues.numToSelect > 1) {
+                    // shallow copy to remove proxy so can shuffle
+                    variantOptions = [...variantOptions];
+
+                    // first shuffle the array of indices
+                    // https://stackoverflow.com/a/12646864
+                    for (let i = dependencyValues.numToSelect - 1; i > 0; i--) {
+                        const rand = dependencyValues.variantRng();
+                        const j = Math.floor(rand * (i + 1));
+                        [variantOptions[i], variantOptions[j]] = [
+                            variantOptions[j],
+                            variantOptions[i],
+                        ];
+                    }
+                }
+                return selectionResult(NO_SELECT_ERROR, {
+                    selectedIndices: variantOptions,
+                });
+            }
+
+            let selectedIndices = [];
+
+            // the test the load-time check makes (`optionSelectionFailure`)
+            const failure = optionSelectionFailure({
+                numOptions: dependencyValues.nOptions,
+                numToSelect: dependencyValues.numToSelect,
+                withReplacement: dependencyValues.withReplacement,
+            });
+            if (failure) {
+                const error = selectError({
+                    code: failure.code,
+                    args: failure.args,
+                });
+                return selectionResult(error, { selectedIndices: [] });
+            }
+
+            // normalize selectWeights to sum to 1
+            let selectWeightByChild = dependencyValues.optionChildren.map(
+                (x) => x.stateValues.selectWeight,
+            );
+            let totalWeight = selectWeightByChild.reduce((a, c) => a + c);
+            selectWeightByChild = selectWeightByChild.map(
+                (x) => x / totalWeight,
+            );
+
+            //https://stackoverflow.com/a/44081700
+            let cumulativeWeights = selectWeightByChild.reduce(
+                (a, x, i) => [...a, x + (a[i - 1] || 0)],
+                [],
+            );
+            let indsRemaining = [...Array(cumulativeWeights.length).keys()].map(
+                (x) => x + 1,
+            );
+
+            for (let ind = 0; ind < dependencyValues.numToSelect; ind++) {
+                // random number in [0, 1)
+                let rand = dependencyValues.variantRng();
+
+                // find largest index where cumulativeWeight is larger than rand
+                // using binary search
+                let start = -1,
+                    end = cumulativeWeights.length - 1;
+                while (start < end - 1) {
+                    let mid = Math.floor((start + end) / 2); // mid point
+                    if (cumulativeWeights[mid] > rand) {
+                        end = mid;
+                    } else {
+                        start = mid;
+                    }
+                }
+
+                let selectedInd = indsRemaining[end];
+                selectedIndices.push(selectedInd);
+
+                if (
+                    !dependencyValues.withReplacement &&
+                    ind < dependencyValues.numToSelect - 1
+                ) {
+                    // remove selected index and renormalize weights
+                    selectWeightByChild.splice(end, 1);
+                    indsRemaining.splice(end, 1);
+                    totalWeight = selectWeightByChild.reduce((a, c) => a + c);
+                    selectWeightByChild = selectWeightByChild.map(
+                        (x) => x / totalWeight,
+                    );
+                    cumulativeWeights = selectWeightByChild.reduce(
+                        (a, x, i) => [...a, x + (a[i - 1] || 0)],
+                        [],
+                    );
+                }
+            }
+
+            return selectionResult(NO_SELECT_ERROR, { selectedIndices });
+        }
 
         stateVariableDefinitions.isVariantComponent = {
             returnDependencies: () => ({}),
@@ -503,9 +645,8 @@ export default class Select extends CompositeComponent {
                 },
                 variantDescendants: {
                     dependencyType: "descendant",
-                    componentTypes: Object.keys(
-                        componentInfoObjects.componentTypesCreatingVariants,
-                    ),
+                    componentTypes:
+                        variantDescendantComponentTypes(componentInfoObjects),
                     variableNames: [
                         "isVariantComponent",
                         "generatedVariantInfo",
@@ -561,6 +702,61 @@ export default class Select extends CompositeComponent {
             },
         };
 
+        // The `<select>`s in the content of the options this select chose.
+        // The `replacements` dependency is there only to expand this select,
+        // since the descendants found from it are those of its replacements.
+        stateVariableDefinitions.selectsInReplacements = {
+            returnDependencies: ({ componentIdx }) => ({
+                replacements: {
+                    dependencyType: "replacement",
+                    compositeIdx: componentIdx,
+                    recursive: true,
+                    recurseNonStandardComposites: true,
+                },
+                selectDescendants: {
+                    dependencyType: "descendant",
+                    componentTypes: ["select"],
+                    useReplacementsForComposites: true,
+                    includeNonActiveChildren: true,
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        selectsInReplacements:
+                            dependencyValues.selectDescendants.map(
+                                (select) => select.componentIdx,
+                            ),
+                    },
+                };
+            },
+        };
+
+        // Resolved once this select, and each select in the content of the
+        // options it chose, is expanded, so that its `generatedVariantInfo`
+        // holds the random choices in that content. An unlinked copy of a
+        // component holding this select waits for it
+        // (`Copy.unlinkedSelectsExpanded`).
+        stateVariableDefinitions.expandedWithSelectsInReplacements = {
+            stateVariablesDeterminingDependencies: ["selectsInReplacements"],
+            returnDependencies({ stateValues }) {
+                const dependencies = {};
+                for (const selectIdx of stateValues.selectsInReplacements) {
+                    dependencies[`selectExpanded${selectIdx}`] = {
+                        dependencyType: "stateVariable",
+                        componentIdx: selectIdx,
+                        variableName: "expandedWithSelectsInReplacements",
+                    };
+                }
+                return dependencies;
+            },
+            definition() {
+                return {
+                    setValue: { expandedWithSelectsInReplacements: true },
+                };
+            },
+        };
+
         stateVariableDefinitions.readyToExpandWhenResolved = {
             returnDependencies: () => ({
                 selectedIndices: {
@@ -574,6 +770,11 @@ export default class Select extends CompositeComponent {
                 };
             },
         };
+
+        // The number of items, its picks (COLL-2, D41 decision 2).
+        stateVariableDefinitions.numItems = numItemsDefinition({
+            variableName: "selectedIndices",
+        });
 
         return stateVariableDefinitions;
     }
@@ -599,6 +800,7 @@ export default class Select extends CompositeComponent {
         let diagnostics = [];
 
         let errorMessage = await component.stateValues.errorMessage;
+        const errorDiagnostic = await component.stateValues.errorDiagnostic;
         if (errorMessage) {
             return {
                 replacements: [
@@ -608,7 +810,7 @@ export default class Select extends CompositeComponent {
                         componentIdx: nComponents++,
                         state: errorComponentState(
                             errorMessage,
-                            await component.stateValues.errorDiagnostic,
+                            errorDiagnostic,
                         ),
                         attributes: {},
                         doenetAttributes: {},
@@ -647,7 +849,14 @@ export default class Select extends CompositeComponent {
                 componentType: "group",
                 componentIdx: nComponents++,
                 stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
-                attributes: {},
+                // What made the pick, for the warning of an index after it.
+                // An index after the pick passes to its content when that is
+                // one component, and otherwise names nothing, as the resolver
+                // decides from its children (D27, NAME-2,
+                // `IndexKind::of_content`).
+                attributes: {
+                    _instanceOf: instanceOfAttribute(component.componentType),
+                },
                 doenetAttributes: Object.assign(
                     {},
                     selectedChild.doenetAttributes,
@@ -664,10 +873,17 @@ export default class Select extends CompositeComponent {
             componentInfoObjects,
         });
 
-        // if subvariants were specified, add those the corresponding descendants
+        // if subvariants were specified, add those the corresponding
+        // descendants, when the select took the variant's indices, for whose
+        // options they are
         if (
             component.variants &&
-            component.variants.desiredVariant !== undefined
+            component.variants.desiredVariant !== undefined &&
+            requestedIndices({
+                variants: component.variants,
+                nOptions: await component.stateValues.nOptions,
+                optionChildren,
+            })?.length > 0
         ) {
             let desiredVariant = component.variants.desiredVariant;
             if (
@@ -720,7 +936,7 @@ export default class Select extends CompositeComponent {
             ) {
                 numToSelect = Number(numToSelectComponent.children[0]);
 
-                if (!(Number.isInteger(numToSelect) && numToSelect >= 0)) {
+                if (!Number.isInteger(numToSelect)) {
                     pushVariantInfo(
                         infoDiagnostics,
                         { code: "doenet-i0022", component: "select" },
@@ -728,6 +944,9 @@ export default class Select extends CompositeComponent {
                     );
                     return { success: false };
                 }
+                // A negative number selects nothing at run time, the same as 0,
+                // so it adds the single variant of selecting nothing
+                numToSelect = Math.max(numToSelect, 0);
             } else {
                 pushVariantInfo(
                     infoDiagnostics,
@@ -736,6 +955,23 @@ export default class Select extends CompositeComponent {
                 );
                 return { success: false };
             }
+        }
+
+        // Selecting nothing has exactly one outcome, whatever withReplacement,
+        // the options or the range, so return before reading anything that
+        // might not be countable
+        if (numToSelect === 0) {
+            if (serializedComponent.variants === undefined) {
+                serializedComponent.variants = {};
+            }
+            serializedComponent.variants.numVariants = 1;
+            serializedComponent.variants.uniqueVariants = true;
+            serializedComponent.variants.uniqueVariantData = {
+                numVariantsByChild: [],
+                numToSelect: 0,
+                withReplacement: false,
+            };
+            return { success: true, numVariants: 1 };
         }
 
         let withReplacementComponent = serializedAttributeComponent(
@@ -776,6 +1012,18 @@ export default class Select extends CompositeComponent {
         }
 
         for (let child of serializedComponent.children) {
+            if (child?.componentType === "_copy" && !isCopiedOption(child)) {
+                // A reference (`$o`) can stand for any number of options, so
+                // the options can't be counted here. Counting the others
+                // would give the select indices of options it doesn't have
+                // (#2448).
+                pushVariantInfo(
+                    infoDiagnostics,
+                    { code: "doenet-i0056" },
+                    serializedComponent,
+                );
+                return { success: false };
+            }
             if (
                 child.attributes?.selectWeight ||
                 child.attributes?.selectForVariants
@@ -794,16 +1042,35 @@ export default class Select extends CompositeComponent {
             serializedComponent.variants = {};
         }
 
-        let descendantVariantComponents = gatherVariantComponents({
-            serializedComponents: serializedComponent.children,
-            componentInfoObjects,
-        });
+        // An `<option copy>` is a `_copy` that makes exactly one option, so
+        // it is counted as one, with one variant: what it holds isn't known
+        // until it is copied, and draws its own random choices then. The
+        // other children are gathered as before, in order.
+        let descendantVariantComponents = [];
+        let copiedOptions = false;
+        for (let child of serializedComponent.children) {
+            if (isCopiedOption(child)) {
+                descendantVariantComponents.push(child);
+                copiedOptions = true;
+            } else {
+                descendantVariantComponents.push(
+                    ...gatherVariantComponents({
+                        serializedComponents: [child],
+                        componentInfoObjects,
+                    }),
+                );
+            }
+        }
 
         serializedComponent.variants.descendantVariantComponents =
             descendantVariantComponents;
 
         let numVariantsByChild = [];
         for (let descendant of descendantVariantComponents) {
+            if (isCopiedOption(descendant)) {
+                numVariantsByChild.push(1);
+                continue;
+            }
             let descendantClass =
                 componentInfoObjects.allComponentClasses[
                     descendant.componentType
@@ -823,6 +1090,9 @@ export default class Select extends CompositeComponent {
             numVariantsByChild,
             numToSelect,
             withReplacement,
+            // read by `selectedIndices`: a copied option's `selectWeight` and
+            // `selectForVariants` couldn't be seen here
+            copiedOptions,
         };
 
         if (numVariantsByChild.length === 0) {
@@ -845,12 +1115,8 @@ export default class Select extends CompositeComponent {
                 .every((x) => x === firstNumber);
 
             if (allSameNumber) {
-                let numberOfPermutations = numChildren;
-                for (
-                    let n = numChildren - 1;
-                    n > numChildren - numToSelect;
-                    n--
-                ) {
+                let numberOfPermutations = 1;
+                for (let n = numChildren; n > numChildren - numToSelect; n--) {
                     numberOfPermutations *= n;
                 }
                 numVariants =
@@ -915,7 +1181,7 @@ export default class Select extends CompositeComponent {
             serializedComponent.children;
         let numChildren = numVariantsByChild.length;
 
-        if (numVariantsByChild.length === 0) {
+        if (numVariantsByChild.length === 0 || numToSelect === 0) {
             return { success: true, desiredVariant: { indices: [] } };
         }
 
@@ -1000,12 +1266,12 @@ export default class Select extends CompositeComponent {
         let selectedCombination = combinations[combinationIndexSelected];
         // console.log("selectedCombination: ", selectedCombination)
 
-        let indicesForEachChild = enumerateCombinations({
+        let indicesForEachChild = combinationAtIndex({
             numberOfOptionsByIndex: selectedCombination.map(
                 (x) => numVariantsByChild[x],
             ),
-            maxNumber: variantIndexOfSelected,
-        })[variantIndexOfSelected - 1].map((x) => x + 1);
+            index: variantIndexOfSelected - 1,
+        }).map((x) => x + 1);
 
         // console.log("indicesForEachChild: " + indicesForEachChild)
 
@@ -1039,6 +1305,11 @@ export default class Select extends CompositeComponent {
         }
 
         let desiredVariant = { indices: selectedCombination.map((x) => x + 1) };
+        if (uniqueVariantData.copiedOptions) {
+            // counted with each copied option as one of equal weight
+            // (`requestedIndices`)
+            desiredVariant.countedCopiedOptions = true;
+        }
         if (haveNontrivialSubvariants) {
             desiredVariant.subvariants = subvariants;
         }
@@ -1051,7 +1322,8 @@ export default class Select extends CompositeComponent {
 // and each select gets multiplied by the total number of options of that selection
 let countOptions = function (numOptionsByItem, numItems) {
     if (numItems === 0) {
-        return 0;
+        // one way to select nothing
+        return 1;
     }
     if (numItems === 1) {
         // if select just one item, simply add up all the different options

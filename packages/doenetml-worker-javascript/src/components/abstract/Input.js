@@ -25,6 +25,8 @@ export default class Input extends InlineComponent {
     }
 
     static componentType = "_input";
+    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    static isValue = true;
 
     static renderChildren = true;
 
@@ -42,16 +44,6 @@ export default class Input extends InlineComponent {
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-        attributes.collaborateGroups = {
-            createComponentOfType: "collaborateGroups",
-            createStateVariable: "collaborateGroups",
-            defaultValue: null,
-            public: true,
-            excludeFromSchema: true,
-            description:
-                "Groups of users that collaborate when working with this input. (Currently ignored.)",
-        };
-
         attributes.labelPosition = {
             createComponentOfType: "text",
             createStateVariable: "labelPosition",
@@ -117,7 +109,6 @@ export default class Input extends InlineComponent {
                         "showCorrectness",
                         "colorCorrectness",
                         "submitLabel",
-                        "submitLabelNoCorrectness",
                         "numAttemptsLeft",
                         "creditIsReducedByAttempt",
                         "numIncorrectSubmissions",
@@ -587,27 +578,6 @@ export default class Input extends InlineComponent {
             },
         };
 
-        stateVariableDefinitions.submitLabelNoCorrectness = {
-            forRenderer: true,
-            returnDependencies: () => ({
-                answerAncestor: {
-                    dependencyType: "stateVariable",
-                    variableName: "answerAncestor",
-                },
-            }),
-            definition({ dependencyValues }) {
-                let submitLabelNoCorrectness;
-                if (dependencyValues.answerAncestor) {
-                    submitLabelNoCorrectness =
-                        dependencyValues.answerAncestor.stateValues
-                            .submitLabelNoCorrectness;
-                } else {
-                    submitLabelNoCorrectness = "";
-                }
-                return { setValue: { submitLabelNoCorrectness } };
-            },
-        };
-
         stateVariableDefinitions.numAttemptsLeft = {
             forRenderer: true,
             returnDependencies: () => ({
@@ -1004,7 +974,9 @@ export default class Input extends InlineComponent {
                                   level: 1,
                                   code: "doenet-a0003",
                                   args: {
-                                      component: componentClass.componentType,
+                                      component:
+                                          componentClass.componentTypeAsWritten ??
+                                          componentClass.componentType,
                                   },
                               }),
                     );

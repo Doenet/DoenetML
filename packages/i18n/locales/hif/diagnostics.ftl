@@ -83,13 +83,9 @@ line-equation-invalid-format = Variable { $variable1 } aur { $variable2 } me lak
 
 ray-overprescribed-through = Kiran through, endpoint aur direction se set karaa hai.  Set karaa through ignore karaa jaawe hai.
 
-ray-dimension-mismatch = Kiran me numDimensions milaa nai.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vector head, tail aur displacement se set karaa hai.  Set karaa head ignore karaa jaawe hai.
-
-vector-dimension-mismatch = Vector me numDimensions milaa nai.
 
 ## Attracting and constraining
 

@@ -270,10 +270,10 @@ function collectBracketGroup(
  *
  * The grammar hangs an index off a *path part* (`PathPart = name PropIndex*`), so an
  * index can only follow the path itself. Anything written after the path has closed
- * it: `$x{z}` ends with its brace block, `$(x)` with its closing paren and `$$f(1)`
- * with its argument list, which is why `$x{z}[5]`, `$(x)[1]` and `$$f(1)[2]` are a
- * reference followed by literal text today. Comparing the reference's end offset with
- * its last path part's end offset detects all three without needing the source string.
+ * it: `$(x)` ends with its closing paren and `$$f(1)` with its argument list, which
+ * is why `$(x)[1]` and `$$f(1)[2]` are a reference followed by literal text.
+ * Comparing the reference's end offset with its last path part's end offset detects
+ * both without needing the source string.
  *
  * `"unknown"` means the reason cannot be told for want of position data, which the
  * grammar always supplies; the caller then declines the brackets without reporting a
@@ -281,13 +281,7 @@ function collectBracketGroup(
  */
 function whatClosedThePath(
     reference: DastMacro | DastFunctionMacro,
-):
-    | "braces"
-    | "parens"
-    | "parensFunction"
-    | "arguments"
-    | "unknown"
-    | undefined {
+): "parens" | "parensFunction" | "arguments" | "unknown" | undefined {
     const lastPart = reference.path[reference.path.length - 1] as
         DastMacroPathPart | undefined;
     const referenceEnd = reference.position?.end?.offset;
@@ -308,24 +302,10 @@ function whatClosedThePath(
         // answers a different question from the one these brackets ask.)
         return "arguments";
     }
-    // What is left is a parenthesized path or a brace block, told apart by where the
-    // path starts: `$(x)` and `$$(f)` write the path inside parens, so it begins one
-    // character further in than the bare `$x` that a `{…}` block follows.
-    const referenceStart = reference.position?.start?.offset;
-    const firstStart = reference.path[0]?.position?.start?.offset;
-    const dollarCount = reference.type === "function" ? 2 : 1;
-    if (
-        referenceStart == null ||
-        firstStart == null ||
-        firstStart > referenceStart + dollarCount
-    ) {
-        return reference.type === "function" ? "parensFunction" : "parens";
-    }
-    // `$x{…}`. The grammar still parses a brace block, but v0.7 gives it no
-    // meaning — `set_ref` in the Rust flattener drops a reference's attributes
-    // outright, so `$x{link="false"}` renders exactly as `$x` — which makes the
-    // braces the only thing standing between this reference and its index.
-    return "braces";
+    // What is left is a parenthesized path, `$(x)` or `$$(f)`: the only other
+    // thing that can run past the path. A reference takes no `{…}` block (D66
+    // decision 3), so `$x{z}` is `$x` and then text, and its path is still open.
+    return reference.type === "function" ? "parensFunction" : "parens";
 }
 
 /**
@@ -368,16 +348,7 @@ function graftTail(
     const joined = run.map((n) => n.value).join("");
 
     const tail = parseMacroTail(joined);
-
-    // A function reference cannot carry a `{…}` block: `FunctionMacro` has no
-    // `PropAttrs`, so `$$f[1]{z}` leaves the braces as text. Stopping at
-    // `attrsOffset` makes `$$f[<n/>]{z}` do the same, while still keeping any
-    // path parts written before them.
-    const takesAttributes = reference.type === "macro";
-    const attrs = takesAttributes ? tail.attrs : null;
-    const consumed = takesAttributes
-        ? joined.length - tail.remainder.length
-        : tail.attrsOffset;
+    const consumed = joined.length - tail.remainder.length;
     if (consumed === 0) {
         return false;
     }
@@ -385,11 +356,7 @@ function graftTail(
     // Everything `MacroTail` built is positioned relative to `joined`; map it
     // back onto the document a run node at a time, so a character reference
     // earlier in the run does not push everything after it out of place.
-    const claimed: unknown[] = [
-        ...tail.index,
-        ...tail.parts,
-        ...(attrs ? Object.values(attrs) : []),
-    ];
+    const claimed: unknown[] = [...tail.index, ...tail.parts];
     for (const node of findNodesWithPositionInfo(claimed as any)) {
         if (!node.position) {
             continue;
@@ -418,17 +385,8 @@ function graftTail(
         }
     }
     reference.path.push(...(tail.parts as unknown as DastMacroPathPart[]));
-    if (attrs && reference.type === "macro") {
-        reference.attributes = {
-            ...reference.attributes,
-            ...(attrs as unknown as typeof reference.attributes),
-        };
-    }
 
-    // The reference now runs to the end of what was claimed — past a `{…}` block
-    // too, which is not part of the path but is part of the reference. That is
-    // what lets `whatClosedThePath` go on telling `$a[<n/>]{z}[<m/>]` from
-    // `$a[<n/>][<m/>]`.
+    // The reference now runs to the end of what was claimed.
     if (reference.position) {
         reference.position.end = pointAtDecoded(
             run,
@@ -470,8 +428,7 @@ function graftTail(
  * a node of its own — `mergeAdjacentTextInArray` does not run until the pass
  * returns — so an offset always lands on a node boundary and comes back exact.
  * That holds for the shapes that motivated this (`$a[<n/>][&#50;]`, an index
- * written as an entity), for a tail claimed past one, and for entities inside a
- * `{…}` block.
+ * written as an entity), and for a tail claimed past one.
  *
  * The arithmetic in the middle branch is the fallback for an offset strictly
  * inside a node, which is exact unless that node holds a character reference
@@ -592,7 +549,7 @@ function attachIndex(
 function indexWarning(
     reference: DastMacro | DastFunctionMacro,
     openBracket: DastText,
-    reason: "braces" | "parens" | "parensFunction" | "arguments" | "unclosed",
+    reason: "parens" | "parensFunction" | "arguments" | "unclosed",
 ): DastError {
     // The `$` belongs to `name` because a function reference carries two of them:
     // quoting `$$f` as `$f` would name a component the author did not write.
@@ -605,7 +562,6 @@ function indexWarning(
     // element index written before a function reference's arguments does not
     // work at all.
     const remedy = {
-        braces: "`{…}` is not part of a reference, so `[…]` written after it is ordinary text. Remove the `{…}`.",
         parens: "`$(…)` ends a reference, so `[…]` written after it is ordinary text. Give the element a name and write the index inside the parentheses, as `$(x[$idx])`.",
         parensFunction:
             "`$$(…)` ends a function reference, so `[…]` written after it is ordinary text. Give the element a name and write the index inside the parentheses, as `$$(f[$idx])`.",

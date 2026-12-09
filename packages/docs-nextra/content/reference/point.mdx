@@ -9,6 +9,10 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<point>{:dn}` is a [Graphical](../concepts/essentialConcepts#component-types)
 component that renders a point on a `<graph>{:dn}`.
 
+An index selects a coordinate: `$P[2]{:dn}` is the second coordinate of `$P{:dn}`.
+
+A point is one value, so its coordinates are written in brackets, as a tuple: `<point>(1, 2)</point>{:dn}`, or `coords="(1, 2)"`. A comma outside brackets, as in `<point>1, 2</point>{:dn}` or `coords="1, 2"`, is an error. The coordinates can also be given as a list with `xs`: `<point xs="1 2"/>{:dn}`.
+
 
 <AttrPropDisplay name='point'/>
 
@@ -82,6 +86,39 @@ The initial coordinates of a `<point>{:dn}` may be specified between opening and
 
 
 Three different ways to specify the coordinates of a `<point>{:dn}` using its attributes are illustrated.
+
+Each coordinate is taken from `x`, `y` or `z` first, then from `coords` or `xs`,
+then from the point's content: `<point x="3">(5,6)</point>{:dn}` is `(3, 6)`. Content
+that the attributes override entirely, as in `<point x="3" y="4">(5,6)</point>{:dn}`,
+`<point x="3">5</point>{:dn}`, `<point coords="(3,4)">(5,6)</point>{:dn}` or
+`<point xs="3 4">(5,6)</point>{:dn}`, isn't used, and gives a warning.
+Content whose size is known only once the document runs, such as a reference, a tag
+or an expression like `(1,2)+(3,4)`, gives as many coordinates as its value has, and
+`x`, `y` and `z` override them one by one. So with `$ml[$i]` an entry of a list,
+`<point x="3">$ml[$i]</point>{:dn}` is `(3, 5)` while the entry is `(4,5)`, and `3`,
+a point of one dimension, while it is `5`: a single value never gives `y`. To get
+`(3, 5)` from a single value, write `<point x="3" y="$ml[$i]"/>{:dn}`. While the
+content is overridden entirely, the point says so: with an info when the content can
+change, as here, and with a warning when the document decides it, as for
+`<point x="3"><math>5</math></point>{:dn}`.
+
+An array in square brackets, such as `[5,6]`, isn't coordinates: the content of
+`<point>[5,6]</point>{:dn}` gives a blank coordinate, with a warning suggesting
+`(5,6)`. Neither is a set, `{5,6}`, or an interval, `(5,6]`. A vector in angle
+brackets, `⟨5,6⟩`, gives the coordinates `5` and `6`.
+An entry of a list of points written as an array, such as `[3,4]` in
+`<lineSegment endpoints="[3,4] (1,2)"/>{:dn}` or in a `<pointList>{:dn}`, is blank in
+the same way, with a warning at the list, and so is a point written as an
+attribute, such as `<ray endpoint="[3,4]"/>{:dn}`, with a warning at the attribute.
+When the array comes from a value that can change, such as a `<mathInput/>{:dn}` in
+`<point>$mi</point>{:dn}` or an entry `$mi` of a `<pointList>{:dn}`, it is an info
+instead. A blank coordinate takes no drag: dragging the point leaves what the array
+comes from as it was.
+
+A point is missing only when a coordinate it uses names nothing:
+`<point x="3" y="4">$nothing</point>{:dn}` is `(3, 4)`, while
+`<point x="3">$nothing</point>{:dn}` is missing, since its `y` would come from
+the content.
 
 
 
@@ -157,7 +194,7 @@ Points with standard styleNumbers one through six are illustrated. If unspecifie
 ```doenet-editor-horiz
 <p><m>A = $A</m> (Constrained to grid)</p>
 <p><m>B = $B</m> (Attracted to grid)</p>
-<graph size="small" grid="1 1" xmin="-5" xmax="5" ymin="-5" ymax="5">
+<graph size="small" grid="1 1" xMin="-5" xMax="5" yMin="-5" yMax="5">
   <shortDescription>A graph of two points, one constrained to a grid and one attracted</shortDescription>
   <point name="A" labelIsName>(-2,2)
     <constrainToGrid/>
@@ -205,7 +242,7 @@ Points can take constraints as children. Several different types of constraints 
 ```doenet-editor-horiz
 <p><m>p = $p</m></p>
 <p><number name="t">-4pi</number></p>
-<graph size="small" xmin="-5pi" xmax="5pi" ymin="-2.5" ymax="2.5" xTickScaleFactor="pi">
+<graph size="small" xMin="-5pi" xMax="5pi" yMin="-2.5" yMax="2.5" xTickScaleFactor="pi">
   <shortDescription>A graph of an animated point on a sine curve</shortDescription>
   <point name="p" styleNumber="2">
     ($t, sin($t))
@@ -333,6 +370,9 @@ The `coords` attribute specifies the `<point>{:dn}` coordinates.
 
 
 The `xs` attribute specifies the point's location as a list of displacements.
+Like `coords`, it gives the whole location, so the point's content isn't used
+where `xs` is written, and gives a warning. `x`, `y` and `z` still come first:
+`<point xs="2 3" x="5"/>{:dn}` is `(5, 3)`.
 
 
 
@@ -559,6 +599,8 @@ The above listed `<point>{:dn}` attributes are also accessible as properties.
 
 
 The `numDimensions` property renders the number of dimensions required to define the point.
+
+An edit doesn't change it: typing a value with another number of coordinates into a `<mathInput/>{:dn}` bound to the point, or setting one with an `<updateValue/>{:dn}`, leaves the point as it was (the `<updateValue/>{:dn}` says why). The number of dimensions still follows what the point is defined from: `<point coords="$m"/>{:dn}` becomes three-dimensional when `m` does.
 
 
 

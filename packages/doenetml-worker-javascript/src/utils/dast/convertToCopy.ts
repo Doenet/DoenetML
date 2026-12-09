@@ -11,8 +11,180 @@ import {
     UnflattenedPathPart,
     UnflattenedRefResolution,
 } from "./intermediateTypes";
-import { addSource, unwrapSource } from "./convertNormalizedDast";
-import { setUnflattenedReferenceOrigins } from "../componentIndices";
+import {
+    addSource,
+    isCopySource,
+    primitiveAttributeErrorOfCopy,
+    unwrapSource,
+    variantControlMadeFrom,
+} from "./convertNormalizedDast";
+import type { DiagnosticRecord } from "@doenet/utils";
+import { codedDiagnostic } from "../diagnostics";
+import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
+import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
+import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
+
+/**
+ * The settings of the `_copy` an unlinked copy is made into: `_link` false,
+ * and, for `copyWithState`, `_copyWithState`, so the copy carries its
+ * source's reader state and random choices (D33). A `copy` carries neither:
+ * it is the source's DoenetML pasted (CPY-1).
+ */
+function unlinkedCopyAttributes(
+    extending: Parameters<typeof isCopySource>[0],
+): Record<string, UnflattenedAttribute> {
+    const attributes: Record<string, UnflattenedAttribute> = {
+        _link: { name: "_link", children: ["false"] },
+    };
+    if ("CopyWithStateAttribute" in extending) {
+        attributes._copyWithState = {
+            name: "_copyWithState",
+            children: ["true"],
+        };
+    }
+    return attributes;
+}
+
+/**
+ * Report each attribute written on a tag with `copy`, `copyWithState` or
+ * `extend` that the tag does not have, and drop it. It is the error
+ * `doenet-e0004`, as on a tag written without one (D76, DIAG-1): it can do
+ * nothing as written. It is marked at the attribute, and the rest of the tag
+ * is made as written (DIAG-5): the component is still shown, as what it
+ * copies. It is decided here, from the tag the author wrote, so that it is
+ * the same for every kind of component: one made from its replacement
+ * (`convertUnresolvedAttributesForComponentType`, which would otherwise drop
+ * it silently), a list, which keeps the attributes on the list itself, and a
+ * tag whose `extend` or `copy` names nothing, which is missing (`missingTag`
+ * in `convertNormalizedDast.ts`). An attribute is the tag's when its class
+ * declares it, or the `_copy`'s, as `asList`. A class that accepts any
+ * attribute (`<module>`, whose `<moduleAttributes>` say which it has,
+ * `ModuleAttributes.js`) and a namespaced attribute (`xmlns:…`) are left
+ * alone. Until #2675 this was the warning `doenet-w0187`, now retired.
+ */
+export function reportAttributesTheTagDoesNotHave({
+    component,
+    attributes,
+    componentInfoObjects,
+    diagnostics,
+}: {
+    component: Pick<
+        UnflattenedComponent,
+        "componentType" | "position" | "sourceDoc" | "authoredComponentType"
+    >;
+    attributes: Record<string, UnflattenedAttribute>;
+    componentInfoObjects: ComponentInfoObjects;
+    diagnostics: DiagnosticRecord[];
+}) {
+    const componentType = component.componentType;
+    const componentClass =
+        componentInfoObjects.allComponentClasses[componentType];
+    if (!componentClass || componentClass.acceptAnyAttribute) {
+        return;
+    }
+    // Matched exactly (D51), as everywhere.
+    const known = new Set([
+        ...Object.keys(componentClass.createAttributesObject()),
+        ...Object.keys(
+            componentInfoObjects.allComponentClasses._copy.createAttributesObject(),
+        ),
+    ]);
+    for (const attrName of Object.keys(attributes)) {
+        if (known.has(attrName) || attrName.includes(":")) {
+            continue;
+        }
+        const attribute = attributes[attrName];
+        diagnostics.push(
+            codedDiagnostic({
+                type: "error",
+                code: "doenet-e0004",
+                args: {
+                    attribute: attrName,
+                    // as the author wrote it (a `<row>` in a `<matrix>`)
+                    componentType:
+                        component.authoredComponentType ?? componentType,
+                    ...suggestionArgs(nameDifferingOnlyInCase(attrName, known)),
+                },
+                position: attribute.position ?? component.position,
+                sourceDoc: attribute.sourceDoc ?? component.sourceDoc,
+            }),
+        );
+        delete attributes[attrName];
+    }
+}
+
+/**
+ * The checks a tag's attributes have at load, on a tag written with `copy`,
+ * `copyWithState` or `extend` (#2738 item 6): a size it can't read as
+ * written (`doenet-w0218`–`w0220`, `componentSizesAtLoad.ts`), left out so
+ * the size is that of what it is made from, and an attribute its mode
+ * doesn't read (`doenet-w0217`, `attributesIgnoredInModeAtLoad.ts`), reading
+ * the mode as the copy will have it: written on it, else written on what it
+ * is made from, when that is a tag of the same kind written in the
+ * DoenetML. `attributes` is changed in place.
+ */
+function checkAttributesOfCopyAtLoad({
+    component,
+    attributes,
+    refResolution,
+    componentInfoObjects,
+    allNodes,
+    diagnostics,
+}: {
+    component: UnflattenedComponent;
+    attributes: Record<string, UnflattenedAttribute>;
+    refResolution: UnflattenedRefResolution;
+    componentInfoObjects: ComponentInfoObjects;
+    allNodes: NormalizedNode[];
+    diagnostics: DiagnosticRecord[];
+}) {
+    const componentClass =
+        componentInfoObjects.allComponentClasses[component.componentType];
+    if (!componentClass || componentClass.acceptAnyAttribute) {
+        return;
+    }
+    const classAttributes = componentClass.createAttributesObject();
+
+    const sizesRead = readComponentSizesAtLoad({
+        unflattenedAttributes: attributes,
+        classAttributes,
+        onCopy: true,
+    });
+    diagnostics.push(...sizesRead.diagnostics);
+    for (const name of Object.keys(attributes)) {
+        if (!Object.hasOwn(sizesRead.attributes, name)) {
+            delete attributes[name];
+        }
+    }
+    Object.assign(attributes, sizesRead.attributes);
+
+    const sourceNode: any =
+        (refResolution.unresolvedPath ?? []).length === 0
+            ? allNodes[refResolution.nodeIdx]
+            : undefined;
+    const source =
+        sourceNode?.type === "element" &&
+        sourceNode.name === component.componentType
+            ? {
+                  attributes: Object.fromEntries(
+                      (sourceNode.attributes ?? []).map((attribute: any) => [
+                          attribute.name,
+                          { children: attribute.children },
+                      ]),
+                  ),
+                  madeFromAnother: Boolean(sourceNode.extending),
+              }
+            : null;
+    diagnostics.push(
+        ...attributesIgnoredInModeDiagnostics({
+            unflattenedAttributes: attributes,
+            classAttributes,
+            componentType:
+                component.authoredComponentType ?? component.componentType,
+            source,
+        }),
+    );
+}
 
 export function convertRefsToCopies({
     serializedComponents,
@@ -20,6 +192,7 @@ export function convertRefsToCopies({
     componentInfoObjects,
     allNodes,
     addNodesToResolver,
+    diagnostics = [],
 }: {
     serializedComponents: (UnflattenedComponent | string)[];
     nComponents: number;
@@ -29,6 +202,8 @@ export function convertRefsToCopies({
         flat_fragment: FlatFragment,
         index_resolution: IndexResolution,
     ) => void;
+    /** Where the warnings for attributes the tag does not have go. */
+    diagnostics?: DiagnosticRecord[];
 }) {
     const newComponents: (UnflattenedComponent | string)[] = [];
 
@@ -48,6 +223,7 @@ export function convertRefsToCopies({
             componentInfoObjects,
             allNodes,
             addNodesToResolver,
+            diagnostics,
         });
         newComponent.children = res.components;
         nComponents = res.nComponents;
@@ -61,6 +237,7 @@ export function convertRefsToCopies({
                 componentInfoObjects,
                 allNodes,
                 addNodesToResolver,
+                diagnostics,
             });
             attribute.children = res.components;
             nComponents = res.nComponents;
@@ -69,12 +246,36 @@ export function convertRefsToCopies({
 
         newComponent.attributes = newAttributes;
 
-        if (!newComponent.extending) {
+        if (
+            !newComponent.extending ||
+            // left as written, to be an error (`doenet-e0088`)
+            variantControlMadeFrom(newComponent)
+        ) {
             newComponents.push(newComponent);
             continue;
         }
 
         const extending = newComponent.extending;
+
+        // A tag written with `extend`, `copy` or `copyWithState` is matched
+        // exactly, as the tag written alone is (D51): one that is not a
+        // component type as written is the same error (`doenet-e0002`), so
+        // that `<Award copy="$aw"/>` in an `<answer>` is not read as an award
+        // by its sugar, nor `<MATH extend="$m"/>` as a math. What it is made
+        // from is dropped, so that it is exactly the tag written alone. (A
+        // bare reference, `$a`, is a `Ref` source with its referent's tag,
+        // which is left to copy the referent, an error or not.)
+        if (
+            ("ExtendAttribute" in extending || isCopySource(extending)) &&
+            !Object.hasOwn(
+                componentInfoObjects.allComponentClasses,
+                newComponent.componentType,
+            )
+        ) {
+            delete newComponent.extending;
+            newComponents.push(newComponent);
+            continue;
+        }
 
         const refResolution = unwrapSource(extending);
 
@@ -91,6 +292,7 @@ export function convertRefsToCopies({
                 componentInfoObjects,
                 allNodes,
                 addNodesToResolver,
+                diagnostics,
             });
 
             nComponents = evalResult.nComponents;
@@ -103,16 +305,54 @@ export function convertRefsToCopies({
 
         let wrappingComponent: UnflattenedComponent | null = null;
 
-        // If the reference was is an ExtendAttribute or CopyAttribute
-        // then we know the resulting componentType
+        // If the reference is an ExtendAttribute, CopyAttribute or
+        // CopyWithStateAttribute, then we know the resulting componentType
         // and we make the name and componentIdx the component be assigned to the eventual replacement
 
-        if ("ExtendAttribute" in extending || "CopyAttribute" in extending) {
+        if ("ExtendAttribute" in extending || isCopySource(extending)) {
+            reportAttributesTheTagDoesNotHave({
+                component: newComponent,
+                attributes: outerAttributes,
+                componentInfoObjects,
+                diagnostics,
+            });
+            checkAttributesOfCopyAtLoad({
+                component: newComponent,
+                attributes: outerAttributes,
+                refResolution,
+                componentInfoObjects,
+                allNodes,
+                diagnostics,
+            });
             if (
-                newComponent.componentType.endsWith("List") &&
-                !["asList", "convertSetToList"].includes(
-                    newComponent.componentType,
-                )
+                primitiveAttributeErrorOfCopy({
+                    componentType: newComponent.componentType,
+                    attributes: outerAttributes,
+                    componentInfoObjects,
+                })
+            ) {
+                // An attribute the tag reads as a primitive (text, a
+                // number, a boolean) that it cannot read, as one written
+                // with a reference (`<sort extend="$s" sortByProp="$t"/>`,
+                // `doenet-e0090`, at the attribute) or with no value
+                // (`doenet-e0072`), is the error it is on the tag written
+                // alone: left as written, without what it is made from, it
+                // becomes an `_error` there. Made into a copy,
+                // the error was thrown when the copy made its replacement,
+                // and stopped the whole document (DIAG-5).
+                newComponent.attributes = outerAttributes;
+                delete newComponent.extending;
+                newComponents.push(newComponent);
+                continue;
+            }
+            if (
+                // a `<list>`, whose entry type is decided later
+                // (`listTypesAtLoad.ts`), is kept as one too
+                newComponent.componentType === "list" ||
+                (newComponent.componentType.endsWith("List") &&
+                    !["asList", "convertSetToList"].includes(
+                        newComponent.componentType,
+                    ))
             ) {
                 wrappingComponent = newComponent;
                 wrappingComponent.attributes = outerAttributes;
@@ -127,6 +367,11 @@ export function convertRefsToCopies({
                     state: {},
                     children: [],
                     extending: wrappingComponent.extending,
+                    // where the list is written, so that a diagnostic of
+                    // what it is made from (`typeChangeAtLoad.ts`) is marked
+                    // there
+                    position: wrappingComponent.position,
+                    sourceDoc: wrappingComponent.sourceDoc,
                 };
 
                 if (!wrappingComponent.doenetAttributes) {
@@ -156,11 +401,11 @@ export function convertRefsToCopies({
                     addNodesToResolver(flatFragment, "None");
                 }
 
-                if ("CopyAttribute" in extending) {
-                    newComponent.attributes.link = {
-                        name: "link",
-                        children: ["false"],
-                    };
+                if (isCopySource(extending)) {
+                    Object.assign(
+                        newComponent.attributes,
+                        unlinkedCopyAttributes(extending),
+                    );
 
                     wrappingComponent.doenetAttributes.copyListViaComposite =
                         newComponent.componentIdx;
@@ -182,7 +427,7 @@ export function convertRefsToCopies({
                 }
 
                 // The "removeEmptyArrayEntries" attribute needs to be on the copy component, not the list component
-                if ("removeEmptyArrayEntries" in wrappingComponent.attributes) {
+                if (wrappingComponent.attributes.removeEmptyArrayEntries) {
                     newComponent.attributes.removeEmptyArrayEntries =
                         wrappingComponent.attributes.removeEmptyArrayEntries;
                     delete wrappingComponent.attributes.removeEmptyArrayEntries;
@@ -190,28 +435,16 @@ export function convertRefsToCopies({
 
                 delete wrappingComponent.extending;
             } else {
-                outerAttributes.createComponentOfType = {
-                    name: "createComponentOfType",
+                outerAttributes._createComponentOfType = {
+                    name: "_createComponentOfType",
                     children: [newComponent.componentType],
                 };
-                outerAttributes.createComponentIdx = {
-                    name: "createComponentIdx",
+                outerAttributes._createComponentIdx = {
+                    name: "_createComponentIdx",
                     children: [newComponent.componentIdx.toString()],
                 };
                 const originalIdx = newComponent.componentIdx;
                 newComponent.componentIdx = nComponents++;
-
-                // The author wrote these attributes on the copy, and can't see the copied content inside it,
-                // so references in them resolve as they would outside the copy.
-                // Left to resolve from their own position, they would find the copied content first
-                // once the copy expands, e.g., `$h` in `<section copy="$S" hide="$h" name="S2" />`
-                // would find the `h` inside `S2`. An author reaches that one with `$S2.h`.
-                for (const attrName in outerAttributes) {
-                    setUnflattenedReferenceOrigins(
-                        outerAttributes[attrName].children,
-                        originalIdx,
-                    );
-                }
 
                 if (addNodesToResolver) {
                     const flatFragment: FlatFragment = {
@@ -237,22 +470,22 @@ export function convertRefsToCopies({
                 }
 
                 if (outerAttributes.name) {
-                    outerAttributes.createComponentName = {
-                        name: "createComponentName",
+                    outerAttributes._createComponentName = {
+                        name: "_createComponentName",
                         children: outerAttributes.name.children,
                     };
                     delete outerAttributes.name;
                 }
-                outerAttributes.copyInChildren = {
-                    name: "copyInChildren",
+                outerAttributes._copyInChildren = {
+                    name: "_copyInChildren",
                     children: ["true"],
                 };
 
-                if ("CopyAttribute" in extending) {
-                    outerAttributes.link = {
-                        name: "link",
-                        children: ["false"],
-                    };
+                if (isCopySource(extending)) {
+                    Object.assign(
+                        outerAttributes,
+                        unlinkedCopyAttributes(extending),
+                    );
                 }
             }
         }
@@ -268,6 +501,7 @@ export function convertRefsToCopies({
                         componentInfoObjects,
                         allNodes,
                         addNodesToResolver,
+                        diagnostics,
                     });
                     nComponents = res.nComponents;
 
@@ -302,11 +536,19 @@ export function convertRefsToCopies({
                             };
                         } else if (
                             comp.componentType === "_copy" &&
-                            !comp.attributes.createComponentOfType
+                            !comp.attributes._createComponentOfType
                         ) {
-                            comp.attributes.createComponentOfType = {
-                                name: "createComponentOfType",
+                            comp.attributes._createComponentOfType = {
+                                name: "_createComponentOfType",
                                 children: ["integer"],
+                            };
+                            // An index of a component in error stays the
+                            // error, not a blank (`missingInPlaceOfCopiedError`
+                            // in `Copy.js`), so the reference says its index
+                            // cannot be worked out (`doenet-w0163`).
+                            comp.doenetAttributes = {
+                                ...comp.doenetAttributes,
+                                isIndex: true,
                             };
                             return {
                                 value: [comp],
@@ -375,6 +617,11 @@ export function convertRefsToCopies({
         }
 
         if (wrappingComponent) {
+            // The entries written on a `copy` of a list are added after the
+            // source's (D71 item 8, D78 decision 2: lists are `holdsItems`),
+            // so the `_copy` the list is made with gives all of its source's
+            // entries, and the list takes what it is given as it takes what
+            // is written in it alone.
             wrappingComponent.children.unshift(newComponent);
             newComponents.push(wrappingComponent);
         } else {
@@ -413,6 +660,7 @@ function convertEvaluate({
     componentInfoObjects,
     allNodes,
     addNodesToResolver,
+    diagnostics,
 }: {
     evaluateComponent: UnflattenedComponent;
     refResolution: UnflattenedRefResolution;
@@ -423,6 +671,7 @@ function convertEvaluate({
         flat_fragment: FlatFragment,
         index_resolution: IndexResolution,
     ) => void;
+    diagnostics: DiagnosticRecord[];
 }) {
     // The function to evaluate is an attribute
 
@@ -451,6 +700,7 @@ function convertEvaluate({
         componentInfoObjects,
         allNodes,
         addNodesToResolver,
+        diagnostics,
     });
     nComponents = res.nComponents;
 
@@ -515,6 +765,11 @@ function convertEvaluate({
     // The child of the evaluate is a list of the form `<ol><li></li><li></li></ol>""
     // The grandchildren become children of the input attribute,
     // after converting to math components.
+    //
+    // An argument that is only a reference (`$$f($l)`, `$$f($P.xs)`) is
+    // marked `functionCallArgument`: when what it names is a list, its items
+    // are the arguments (D81), which is decided once the types are known
+    // (`listArgumentsAtLoad.ts`).
     let listChildren: UnflattenedComponent[] = [];
 
     if (evaluateComponent.children.length > 0) {
@@ -523,6 +778,12 @@ function convertEvaluate({
         }.children.map((child) => {
             const mathChild = child as UnflattenedComponent;
             mathChild.componentType = "math";
+            if (isLoneReference(mathChild)) {
+                mathChild.doenetAttributes = {
+                    ...mathChild.doenetAttributes,
+                    functionCallArgument: true,
+                };
+            }
             return mathChild;
         });
     }
@@ -533,4 +794,21 @@ function convertEvaluate({
     evaluateComponent.children = [];
 
     return { newComponent: evaluateComponent, nComponents };
+}
+
+/**
+ * Whether `argument` (an `<li>` of a function call, `$$f(…)`) holds only a
+ * reference, blanks aside.
+ */
+function isLoneReference(argument: UnflattenedComponent): boolean {
+    const content = argument.children.filter(
+        (child) => typeof child !== "string" || child.trim() !== "",
+    );
+    return (
+        content.length === 1 &&
+        typeof content[0] !== "string" &&
+        content[0].componentType === "_copy" &&
+        content[0].extending !== undefined &&
+        "Ref" in content[0].extending
+    );
 }

@@ -216,11 +216,11 @@ describe("match partial validation tests @group2", async () => {
     it("match partial with ordered and unordered list", async () => {
         const doenetML = `
   <setup>
-    <math name="ordered">1,2,3</math>
-    <math name="unordered" unordered>1,2,3</math>
+    <mathList name="ordered">1,2,3</mathList>
+    <mathList name="unordered" unordered>1,2,3</mathList>
   </setup>
 
-  <mathInput name="resp" />
+  <mathInput list name="resp" />
 
   <p>Match partial: <answer name="ansP">
     <award matchPartial><when>$resp=$ordered</when></award>
@@ -337,8 +337,11 @@ describe("match partial validation tests @group2", async () => {
         await run_ordered_unordered_tests({ doenetML, delimiters: ["(", ")"] });
     });
 
-    it("match set", async () => {
-        const doenetML = `
+    it(
+        "match set, a lone value getting no partial credit",
+        { tags: ["changed:D89"] },
+        async () => {
+            const doenetML = `
   <mathInput name="resp" />
 
   <p>Match partial: <answer name="ansP">
@@ -349,49 +352,51 @@ describe("match partial validation tests @group2", async () => {
     <award><when>$resp=<math>{1,2,3}</math></when></award>
   </answer></p>`;
 
-        await run_tests({
-            doenetML,
-            responseCredits: [
-                { responses: { resp: "" }, credits: { P: 0, S: 0 } },
-                {
-                    responses: { resp: "\\{1,2,3\\}" },
-                    credits: { P: 1, S: 1 },
-                },
-                {
-                    responses: { resp: "\\{3,2,1\\}" },
-                    credits: { P: 1, S: 1 },
-                },
-                {
-                    responses: { resp: "\\{3,a,2,1\\}" },
-                    credits: { P: 3 / 4, S: 0 },
-                },
-                {
-                    responses: { resp: "\\{3,a,2,b,1\\}" },
-                    credits: { P: 3 / 5, S: 0 },
-                },
-                {
-                    responses: { resp: "\\{3,2,3,1,1\\}" },
-                    credits: { P: 1, S: 1 },
-                },
-                {
-                    responses: { resp: "\\{3,2,3,a,1,1\\}" },
-                    credits: { P: 3 / 4, S: 0 },
-                },
-                {
-                    responses: { resp: "1,2,3" },
-                    credits: { P: 0, S: 0 },
-                },
-                {
-                    responses: { resp: "3" },
-                    credits: { P: 1 / 3, S: 0 },
-                },
-                {
-                    responses: { resp: "\\{2,1\\}" },
-                    credits: { P: 2 / 3, S: 0 },
-                },
-            ],
-        });
-    });
+            await run_tests({
+                doenetML,
+                responseCredits: [
+                    { responses: { resp: "" }, credits: { P: 0, S: 0 } },
+                    {
+                        responses: { resp: "\\{1,2,3\\}" },
+                        credits: { P: 1, S: 1 },
+                    },
+                    {
+                        responses: { resp: "\\{3,2,1\\}" },
+                        credits: { P: 1, S: 1 },
+                    },
+                    {
+                        responses: { resp: "\\{3,a,2,1\\}" },
+                        credits: { P: 3 / 4, S: 0 },
+                    },
+                    {
+                        responses: { resp: "\\{3,a,2,b,1\\}" },
+                        credits: { P: 3 / 5, S: 0 },
+                    },
+                    {
+                        responses: { resp: "\\{3,2,3,1,1\\}" },
+                        credits: { P: 1, S: 1 },
+                    },
+                    {
+                        responses: { resp: "\\{3,2,3,a,1,1\\}" },
+                        credits: { P: 3 / 4, S: 0 },
+                    },
+                    {
+                        responses: { resp: "1,2,3" },
+                        credits: { P: 0, S: 0 },
+                    },
+                    {
+                        // a lone value never matches a set, even in part (D89)
+                        responses: { resp: "3" },
+                        credits: { P: 0, S: 0 },
+                    },
+                    {
+                        responses: { resp: "\\{2,1\\}" },
+                        credits: { P: 2 / 3, S: 0 },
+                    },
+                ],
+            });
+        },
+    );
 
     it("match intervals", async () => {
         const doenetML = `
@@ -666,11 +671,11 @@ describe("match partial validation tests @group2", async () => {
   <answer name="ansP">
     <award>
       <when matchPartial>
-        <math>
+        <mathList>
           $x, $y, $z
-        </math>
+        </mathList>
         =
-        <math>x,y,z</math>
+        <mathList>x,y,z</mathList>
       </when>
     </award>
   </answer>
@@ -681,11 +686,11 @@ describe("match partial validation tests @group2", async () => {
   <answer name="ansPEP">
   <award>
     <when matchPartial matchByExactPositions>
-      <math>
+      <mathList>
         $x, $y, $z
-      </math>
+      </mathList>
       =
-      <math>x,y,z</math>
+      <mathList>x,y,z</mathList>
     </when>
   </award>
 </answer>
@@ -696,11 +701,11 @@ describe("match partial validation tests @group2", async () => {
   <answer name="ansPU">
     <award>
       <when matchPartial>
-        <math unordered="true">
+        <mathList unordered="true">
           $x, $y, $z
-        </math>
+        </mathList>
         =
-        <math>x,y,z</math>
+        <mathList>x,y,z</mathList>
       </when>
     </award>
   </answer>
@@ -710,11 +715,11 @@ describe("match partial validation tests @group2", async () => {
    <answer name="ansS">
    <award>
      <when>
-       <math>
+       <mathList>
          $x, $y, $z
-       </math>
+       </mathList>
        =
-       <math>x,y,z</math>
+       <mathList>x,y,z</mathList>
      </when>
    </award>
  </answer>
@@ -724,11 +729,11 @@ describe("match partial validation tests @group2", async () => {
     <answer name="ansU">
     <award>
       <when>
-        <math unordered="true">
+        <mathList unordered="true">
           $x, $y, $z
-        </math>
+        </mathList>
         =
-        <math>x,y,z</math>
+        <mathList>x,y,z</mathList>
       </when>
     </award>
   </answer>
@@ -1269,7 +1274,7 @@ describe("match partial validation tests @group2", async () => {
     it("match tuple with list of tuples", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
@@ -1292,7 +1297,7 @@ describe("match partial validation tests @group2", async () => {
     it("match tuple with list of vectors", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
@@ -1315,18 +1320,18 @@ describe("match partial validation tests @group2", async () => {
     it("match vector with list of tuples", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
-        <math createVectors>$mi</math> = <mathList><math>(1,2)</math><math>(3,4)</math></mathList>
+        <math createVectors>$mi.value</math> = <mathList><math>(1,2)</math><math>(3,4)</math></mathList>
       </when>
     </award>
   </answer>
   <answer name="ans2">
     <award referencesAreResponses="$mi">
       <when matchPartial>
-        <mathList><math>(1,2)</math><math>(3,4)</math></mathList> = <math createVectors>$mi</math>
+        <mathList><math>(1,2)</math><math>(3,4)</math></mathList> = <math createVectors>$mi.value</math>
       </when>
     </award>
   </answer>
@@ -1338,18 +1343,18 @@ describe("match partial validation tests @group2", async () => {
     it("match vector with list of vectors", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
-        <math createVectors>$mi</math> = <mathList><math createVectors>(1,2)</math><math createVectors>(3,4)</math></mathList>
+        <math createVectors>$mi.value</math> = <mathList><math createVectors>(1,2)</math><math createVectors>(3,4)</math></mathList>
       </when>
     </award>
   </answer>
   <answer name="ans2">
     <award referencesAreResponses="$mi">
       <when matchPartial>
-        <mathList><math createVectors>(1,2)</math><math createVectors>(3,4)</math></mathList> = <math createVectors>$mi</math>
+        <mathList><math createVectors>(1,2)</math><math createVectors>(3,4)</math></mathList> = <math createVectors>$mi.value</math>
       </when>
     </award>
   </answer>
@@ -1361,7 +1366,7 @@ describe("match partial validation tests @group2", async () => {
     it("match interval with list of intervals", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
@@ -1394,7 +1399,7 @@ describe("match partial validation tests @group2", async () => {
     it("match interval with list of intervals", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ans1">
     <award referencesAreResponses="$mi">
       <when matchPartial>
@@ -1427,7 +1432,7 @@ describe("match partial validation tests @group2", async () => {
     it("match partial and unordered do not recurse on math lists", async () => {
         const doenetML = `
   <p>
-  <mathInput name="mi" />
+  <mathInput list name="mi" />
   <answer name="ansP">
     <award referencesAreResponses="$mi">
       <when matchPartial>

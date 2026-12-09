@@ -3,6 +3,13 @@ import { codedDiagnostic } from "../utils/diagnostics";
 import { reportInternalError } from "../utils/internalErrors";
 import { deepClone, flattenDeep, type Position } from "@doenet/utils";
 import type { ComponentInstance } from "../types/componentInstance";
+import { readHeldCopySnapshot } from "../utils/copySnapshot";
+import { typeHasEntries } from "../utils/listEntryReference";
+import {
+    canChange,
+    changeContext,
+    levelFromSource,
+} from "../utils/decidedByDoenetML";
 import {
     applyPendingShadowModification,
     getClassStateVariableDefinitions,
@@ -930,6 +937,7 @@ function arrayDefinition(this: any, args: any) {
 
             // in case definition returns additional array entries,
             // mark all array keys received as fresh as well
+            const keysMadeFresh = new Set<string>(arrayKeysToRecalculate);
             const markReturnedKeysFresh = (valuesByKey: any) => {
                 for (let arrayKey in valuesByKey) {
                     markArrayKeyFresh(
@@ -937,6 +945,7 @@ function arrayDefinition(this: any, args: any) {
                         arrayKey,
                         args.arraySize,
                     );
+                    keysMadeFresh.add(arrayKey);
                 }
             };
             if (result.setValue && result.setValue[arrayVarName]) {
@@ -949,6 +958,54 @@ function arrayDefinition(this: any, args: any) {
                 markReturnedKeysFresh(
                     result.useEssentialOrDefaultValue[arrayVarName],
                 );
+            }
+
+            // What each array key made fresh gives on a condition now
+            // (`setDefinitionConditionDiagnostics`): those it returned, and
+            // none for a key it returned none for, which withdraws them. A
+            // key not made fresh keeps what it gave. Every key made fresh,
+            // not only those asked for: a key returned beyond them is not
+            // recalculated again, so what it gave would otherwise stay.
+            if (
+                result.conditionDiagnosticsByKey ||
+                arrayStateVarObj.keysGivingConditionDiagnostics
+            ) {
+                const byKey: Record<string, any[]> = {};
+                for (const arrayKey of keysMadeFresh) {
+                    byKey[arrayKey] =
+                        result.conditionDiagnosticsByKey?.[arrayKey] ?? [];
+                }
+                result.conditionDiagnosticsByKey = byKey;
+            }
+        }
+
+        // A key no longer in the array, as when its size went down, is not
+        // recalculated again, so what it gave is withdrawn here.
+        const keysGiving: Set<string> | undefined =
+            arrayStateVarObj.keysGivingConditionDiagnostics;
+        if (keysGiving?.size) {
+            const keysNow = new Set(
+                arrayStateVarObj.getAllArrayKeys(args.arraySize),
+            );
+            for (const arrayKey of keysGiving) {
+                if (!keysNow.has(arrayKey)) {
+                    result.conditionDiagnosticsByKey ??= {};
+                    result.conditionDiagnosticsByKey[arrayKey] = [];
+                }
+            }
+        }
+        if (result.conditionDiagnosticsByKey) {
+            arrayStateVarObj.keysGivingConditionDiagnostics ??= new Set();
+            for (const arrayKey in result.conditionDiagnosticsByKey) {
+                if (result.conditionDiagnosticsByKey[arrayKey].length > 0) {
+                    arrayStateVarObj.keysGivingConditionDiagnostics.add(
+                        arrayKey,
+                    );
+                } else {
+                    arrayStateVarObj.keysGivingConditionDiagnostics.delete(
+                        arrayKey,
+                    );
+                }
             }
         }
 
@@ -1545,6 +1602,8 @@ export async function initializeStateVariable({
     stateVarObj.svMaterialized = true;
     installStaleValueGetter(stateVarObj);
 
+    setTypeDecidedAtLoad({ stateVarObj, component, stateVariable });
+
     if (arrayEntryPrefix !== undefined) {
         // Callers always pair `arrayEntryPrefix` with `arrayStateVariable`;
         // assert here so the inner helper can require both as `string`.
@@ -1582,6 +1641,45 @@ export async function initializeStateVariable({
             };
         }
     }
+}
+
+/**
+ * The type a reference to a public variable whose class declares none
+ * makes (`shadowingInstructions.createComponentOfType`): the one decided
+ * from the DoenetML when the document loaded (TYPE, D45, D52;
+ * `doenetAttributes.propertyTypes`, `propertyTypesAtLoad.ts`), for an array
+ * one type for every entry or the type of each. A type the DoenetML doesn't
+ * decide stays unset: a reference that reads it is an error at load
+ * (`doenet-e0091`), and one only the run time finds makes nothing
+ * (`Copy.js`). A type is never worked out as the document runs.
+ */
+function setTypeDecidedAtLoad({
+    stateVarObj,
+    component,
+    stateVariable,
+}: {
+    stateVarObj: any;
+    component: ComponentInstance;
+    stateVariable: string;
+}) {
+    if (
+        !stateVarObj.public ||
+        !stateVarObj.shadowingInstructions ||
+        stateVarObj.shadowingInstructions.createComponentOfType !== undefined
+    ) {
+        return;
+    }
+    const atLoad = (component as any).doenetAttributes?.propertyTypes?.[
+        stateVariable
+    ];
+    if (atLoad === undefined) {
+        return;
+    }
+    stateVarObj.shadowingInstructions = {
+        ...stateVarObj.shadowingInstructions,
+        createComponentOfType: Array.isArray(atLoad) ? [...atLoad] : atLoad,
+    };
+    stateVarObj.typeDecidedAtLoad = true;
 }
 
 async function initializeArrayEntryStateVariable({
@@ -1685,7 +1783,19 @@ async function initializeArrayEntryStateVariable({
                 arrayStateVarObj.shadowingInstructions.contextVariables;
         }
 
-        if (arrayStateVarObj.shadowingInstructions.createComponentOfType) {
+        if (arrayStateVarObj.typeDecidedAtLoad) {
+            // One type for every entry, decided at load; the type of each
+            // of entries that differ is read from the array by its key
+            // (`Copy.js`).
+            const atLoad =
+                arrayStateVarObj.shadowingInstructions.createComponentOfType;
+            if (typeof atLoad === "string") {
+                stateVarObj.shadowingInstructions.createComponentOfType =
+                    atLoad;
+            }
+        } else if (
+            arrayStateVarObj.shadowingInstructions.createComponentOfType
+        ) {
             let entryPrefixInd =
                 arrayStateVarObj.entryPrefixes.indexOf(arrayEntryPrefix);
             if (
@@ -2126,24 +2236,198 @@ async function createArraySizeStateVariable({
     });
 }
 
+/**
+ * What {@link arrayEntryNamesFromPropIndex} gives for a variable the index
+ * names nothing in. No state variable has this name, so a dependency that
+ * asks for it optionally (`variablesOptional`) gets nothing, and a reference
+ * to it shows nothing (VAL-5), rather than the whole variable the index was
+ * written on (#2407).
+ */
+export const INDEX_NAMES_NOTHING = "__index_names_nothing";
+
+/**
+ * Report that `reference`, an index into the value of `component`, names
+ * nothing because the value is a scalar (`doenet-w0100`, from
+ * `stateVarObj.indexIntoScalar`).
+ *
+ * The value can change, from a scalar to a tuple and back, and nothing about
+ * the reference is resolved again when it does, so with `watch` this is a
+ * watched condition of the component the reference belongs to
+ * (`DiagnosticsManager.watchCondition`): reported while the value is a
+ * scalar, withdrawn when it has entries, and reported again if it becomes a
+ * scalar later, as a reload would decide it (B33, DIAG-6). It is withdrawn
+ * for good once the reference no longer reads `component`
+ * (`watch.isCurrent`) or `component` is gone.
+ *
+ * A `copy` (an unlinked copy, `link` false) does not follow its source, so
+ * its warning is the one decided when it was made (`reportIndexIntoScalarAsMade`).
+ */
+async function reportIndexIntoScalarOf({
+    core,
+    component,
+    stateVarObj,
+    propIndex,
+    reference,
+    watch,
+}: {
+    core: Core;
+    component: ComponentInstance;
+    stateVarObj: any;
+    propIndex: number[];
+    reference: { text: string; position?: Position; sourceDoc?: number };
+    watch?: { owner: number; isCurrent: () => boolean };
+}) {
+    // A warning when the value cannot change, so it is always a scalar, and
+    // an info when it can, as an input's or one made from a reference to
+    // something that can change (DIAG-2). It is reached by the reference,
+    // so a reader's write to it counts.
+    const diagnostic = codedDiagnostic({
+        type: levelFromSource(!canChange(component, changeContext(core), true)),
+        code: "doenet-w0100",
+        args: { reference: reference.text },
+        position: reference.position,
+        sourceDoc: reference.sourceDoc,
+    });
+    if (!watch) {
+        if (await stateVarObj.indexIntoScalar(component, propIndex)) {
+            core.addDiagnostic(diagnostic);
+        }
+        return;
+    }
+
+    const componentIdx = component.componentIdx;
+    const owner: any = core._components[watch.owner];
+    if (owner?.attributes?._link?.primitive?.value === false) {
+        await reportIndexIntoScalarAsMade({
+            core,
+            owner,
+            component,
+            stateVarObj,
+            propIndex,
+            reference,
+            diagnostic,
+        });
+        return;
+    }
+    let first = true;
+    async function decide() {
+        // Decided while the reference is being resolved, before it is
+        // registered as reading `component`.
+        if (
+            !first &&
+            (!watch!.isCurrent() || !core._components[componentIdx])
+        ) {
+            return null;
+        }
+        first = false;
+        return (await stateVarObj.indexIntoScalar(
+            core._components[componentIdx],
+            propIndex,
+        ))
+            ? [diagnostic]
+            : [];
+    }
+    await core.diagnosticsManager.watchCondition(
+        watch.owner,
+        `indexIntoScalar:${componentIdx}:${reference.text}`,
+        decide,
+    );
+}
+
+/**
+ * Report the warning that `reference` of the unlinked copy `owner` indexes
+ * into a scalar as it was decided when the copy was made: a `copy` does not
+ * follow its source, so the warning, like what it shows and like the info of
+ * a type change (`heldTypeChange` in `Copy.js`), stays as it was, which is
+ * what explains what the copy shows.
+ *
+ * It is decided once per reference and recorded on the copy
+ * (`unlinkedIndexWarnings`), as a condition of the copy, so it is withdrawn
+ * when the copy is deleted. When a warning decided now would differ
+ * (`freshIndexWarnings`), a save holds the copy
+ * (`StatePersistence.recordCopySnapshots`) with the decision
+ * (`heldCopySnapshot`), and a reload reads it back: the warning after a
+ * reload is the one before it (DIAG-6).
+ */
+async function reportIndexIntoScalarAsMade({
+    core,
+    owner,
+    component,
+    stateVarObj,
+    propIndex,
+    reference,
+    diagnostic,
+}: {
+    core: Core;
+    owner: any;
+    component: ComponentInstance;
+    stateVarObj: any;
+    propIndex: number[];
+    reference: { text: string };
+    diagnostic: any;
+}) {
+    const componentIdx = component.componentIdx;
+    owner.unlinkedIndexWarnings ??= {};
+    let holds = owner.unlinkedIndexWarnings[reference.text];
+    if (holds === undefined) {
+        const held = readHeldCopySnapshot(
+            owner.coreFunctions?.savedCopySnapshot?.(owner.stateId),
+        )?.madeFrom.indexIntoScalar?.[reference.text];
+        holds =
+            held ??
+            Boolean(await stateVarObj.indexIntoScalar(component, propIndex));
+        owner.unlinkedIndexWarnings[reference.text] = holds;
+    }
+    // What a copy made now would decide, which a save compares with what it
+    // was made with (`StatePersistence.recordCopySnapshots`): what the copy
+    // shows need not tell them apart (a blank value has no warning, as an
+    // entry has; `$m[2][1]` shows nothing whether `$m[2]` is a scalar or
+    // not), and a copy whose warning would be decided otherwise is held
+    // with it, so a reload reports the one it had. `undefined` once the
+    // component indexed is gone.
+    owner.freshIndexWarnings ??= {};
+    owner.freshIndexWarnings[reference.text] = async () => {
+        const indexed = core._components[componentIdx];
+        return indexed
+            ? Boolean(await stateVarObj.indexIntoScalar(indexed, propIndex))
+            : undefined;
+    };
+    core.diagnosticsManager.setConditionDiagnostics(
+        owner.componentIdx,
+        `indexIntoScalar:${reference.text}`,
+        holds ? [diagnostic] : [],
+    );
+}
+
 // arrayEntryNamesFromPropIndex is essentially a wrapper around
 // stateVarObj.arrayVarNameFromPropIndex.
 // (See above description of arrayVarNameFromPropIndex for technical debt commentary.)
 // It calls arrayVarNameFromPropIndex on each of an array of stateVariables,
 // first creating any missing array entry state variables,
 // reports the ones it cannot map,
-// and returns an array of the resulting state variables.
+// and returns an array of the resulting state variables,
+// with `INDEX_NAMES_NOTHING` in place of each one it cannot map.
 export async function arrayEntryNamesFromPropIndex({
     core,
     stateVariables,
     component,
     propIndex,
     reference,
+    reportIndexIntoScalar = true,
+    watch,
+    indexIntoPropertyValueIsChain = false,
 }: {
     core: Core;
     stateVariables: string[];
     component: ComponentInstance;
     propIndex: number[];
+    /**
+     * Whether an index into a value that is a scalar is reported
+     * (`indexIntoScalar`). Not for an index left over past a composite's
+     * items, which was reported where the reference was resolved and is
+     * then tried on each of the composite's replacements.
+     */
+    reportIndexIntoScalar?: boolean;
     /**
      * The reference the author wrote and where they wrote it, so a failure
      * here can be reported in terms of the document rather than in terms of
@@ -2158,9 +2442,33 @@ export async function arrayEntryNamesFromPropIndex({
     reference?: {
         /** The reference as written, `$` and all: `$p.styleDescription[1]`. */
         text: string;
+        /**
+         * Whether an index of the reference can change (`$l[$i]` with `i`
+         * an input, `pathHasIndexThatCanChange`), so an index that names
+         * nothing is an info, not a warning (DIAG-2).
+         */
+        indexFromValue?: boolean;
         position?: Position;
         sourceDoc?: number;
     };
+    /**
+     * Who the reference belongs to, so that whether an index into a value
+     * names nothing because the value is a scalar (`indexIntoScalar`) follows
+     * the value (B33): reported as a condition of component `owner`, decided
+     * again after each update while `isCurrent` says the reference still
+     * reads this component, and withdrawn once it does not. Without it, it is
+     * decided once, now.
+     */
+    watch?: { owner: number; isCurrent: () => boolean };
+    /**
+     * Whether the reference reads an index after a property whose value has
+     * entries (a math or a list) as an index into that value (D80): a copy
+     * does, a step at a time (`indexAfterPropertyChainOf` in
+     * `utils/propertyChain.js`), so such
+     * an index names no variable here and is not reported. Any other reader
+     * reports it, as before.
+     */
+    indexIntoPropertyValueIsChain?: boolean;
 }) {
     /**
      * Report that the index the author wrote cannot be applied.
@@ -2188,6 +2496,27 @@ export async function arrayEntryNamesFromPropIndex({
         }
     }
 
+    /**
+     * Whether the values of `stateVarObj` (named `varName`) have entries an
+     * index selects: they are made as a `<math>` or a type that is one, or
+     * as a list (`typeHasEntries`), by the declared type (a point's
+     * `coords`, an image's `licenseNames`) or, for a property with none, the
+     * type decided when the document loaded (an answer's
+     * `submittedResponse`, `propertyTypesAtLoad.ts`; TYPE-1, TYPE-3).
+     */
+    function holdsEntries(stateVarObj: any, varName: string) {
+        const atLoad = component.doenetAttributes?.propertyTypes?.[varName];
+        return typeHasEntries(
+            stateVarObj.shadowingInstructions?.createComponentOfType ?? atLoad,
+            core.componentInfoObjects,
+        );
+    }
+
+    // An index below 1 names nothing, whatever the variable and its length:
+    // indices count from 1.
+    const indexBelowOne = propIndex.some((index) => index < 1);
+    let reportBelowOne = false;
+
     let newVarNames = [];
     for (let varName of stateVariables) {
         let stateVarObj = component.state[varName];
@@ -2209,29 +2538,197 @@ export async function arrayEntryNamesFromPropIndex({
             stateVarObj = component.state[varName];
         }
 
+        // An index below 1 on a variable that exists is reported as a
+        // reference with no referent, as `$l[0]` and `$l[$i]` with `i` = 0
+        // are (#2407). It is checked before asking whether the variable takes
+        // an index at all, so `$n.value[0]` reads as `$l[0]` does rather than
+        // as `$n.value[1]` (`doenet-w0100`, below). A variable that does not
+        // exist was skipped above, so `$n.nonexistent[0]` stays as silent as
+        // `$n.nonexistent` and `$n.nonexistent[1]`.
+        if (indexBelowOne) {
+            reportBelowOne = true;
+            newVarNames.push(INDEX_NAMES_NOTHING);
+            continue;
+        }
+
+        // An index into the value selects its entries, as a bare index does:
+        // `$m.value[1]` is `$m[1]` (D27).
+        const indexAsProp = component.constructor.variableForIndexAsProp;
+        if (
+            varName === "value" &&
+            !stateVarObj.isArray &&
+            !stateVarObj.isArrayEntry &&
+            indexAsProp &&
+            component.state[indexAsProp]?.isArray
+        ) {
+            varName = indexAsProp;
+            stateVarObj = component.state[indexAsProp];
+        }
+
+        // An index past the dimensions of an array names nothing (D27,
+        // "Values with entries"): `$P[1][1]` of a point, whose coordinates
+        // have no entries, as `$M[1][2][3]` of a matrix and `$P.xs[1][1]`.
+        // It is reported, as an index into a scalar is (`$m[1]` of
+        // `<math>5</math>`), where it used to be dropped. That includes an
+        // array of a list holding one value per entry
+        // (`utils/listEntryReference.ts`), given an index too many for an
+        // index into an entry's property that is not an array
+        // (`$l[2].coords[1]`), as `$P.coords[1]` is.
+        // An array that takes as many indices as its value has levels
+        // (`indexesAnyDepth`, the entries of a math value) is the exception.
+        if (
+            stateVarObj.isArray &&
+            !stateVarObj.indexesAnyDepth &&
+            propIndex.length > stateVarObj.numDimensions
+        ) {
+            reportPropIndexFailure(varName, " as it has too many indices");
+            newVarNames.push(INDEX_NAMES_NOTHING);
+            continue;
+        }
+
         let newName;
         if (stateVarObj.isArray) {
             newName = stateVarObj.arrayVarNameFromPropIndex(propIndex, varName);
+            // A path longer than the array's own entries is a variable of
+            // its own, made when a reference first asks for it
+            // (`ensureValuePathVariable`).
+            if (
+                newName &&
+                !(newName in component.state) &&
+                stateVarObj.ensureIndexPathVariable
+            ) {
+                stateVarObj.ensureIndexPathVariable({
+                    core,
+                    component,
+                    name: newName,
+                    addStateVariablePlaceholder,
+                });
+            }
+            // A scalar has no entries, which is reported, unlike an index
+            // past the end of a value that has, since the length can change
+            // (#1499). The name is kept, so the reference names an entry
+            // once the value has one.
+            if (
+                newName &&
+                reference &&
+                reportIndexIntoScalar &&
+                stateVarObj.indexIntoScalar
+            ) {
+                await reportIndexIntoScalarOf({
+                    core,
+                    component,
+                    stateVarObj,
+                    propIndex,
+                    reference,
+                    watch,
+                });
+            }
         } else if (stateVarObj.isArrayEntry) {
             let arrayStateVarObj =
                 component.state[stateVarObj.arrayStateVariable];
+            // The same past the dimensions of an entry of an array, which
+            // are those left after its prefix (`returnEntryDimensions`):
+            // `$line.point1[2][1]` and `$f.maximumLocations[1][1]` name
+            // nothing, as `$line.points[1][2][1]` does, where each
+            // `arrayVarNameFromPropIndex` dropped the extra index (D27,
+            // NAME-2, #2478).
+            //
+            // That includes an entry that a property of its own name stands
+            // for (an alias: `x` for `x1`, `selectedValue` for
+            // `selectedValue1`), which arrives here as the entry's name: an
+            // index after it selects the entries of that entry's value, never
+            // the array's other entries (D80, superseding #2518's record that
+            // `$P.x[2]` is `x2`). An entry with no dimensions left whose
+            // type has entries (`selectedValue` of a choice holding
+            // `(7,8)`) names no variable and is not reported, for a copy,
+            // which reads the index on the entry's value a step at a time
+            // (`indexAfterPropertyChainOf`): `$ci.selectedValue[2]` is `8`,
+            // and `$P.x[1]` reports `doenet-w0100` there, as `$m[1]` of
+            // `<math name="m">3</math>` does.
+            if (
+                !arrayStateVarObj.indexesAnyDepth &&
+                propIndex.length > stateVarObj.numDimensions
+            ) {
+                if (
+                    indexIntoPropertyValueIsChain &&
+                    stateVarObj.numDimensions === 0 &&
+                    holdsEntries(
+                        arrayStateVarObj,
+                        stateVarObj.arrayStateVariable,
+                    )
+                ) {
+                    newVarNames.push(INDEX_NAMES_NOTHING);
+                    continue;
+                }
+                reportPropIndexFailure(varName, " as it has too many indices");
+                newVarNames.push(INDEX_NAMES_NOTHING);
+                continue;
+            }
             newName = arrayStateVarObj.arrayVarNameFromPropIndex(
                 propIndex,
                 varName,
             );
+        } else if (
+            indexIntoPropertyValueIsChain &&
+            holdsEntries(stateVarObj, varName)
+        ) {
+            // An index after a property whose value has entries selects them
+            // (D80): `$P.coords[1]` is entry 1 of the math `$P.coords`
+            // gives, and `$a.submittedResponse[2]` entry 2 of the list it
+            // gives, read by the copy a step at a time.
+            newVarNames.push(INDEX_NAMES_NOTHING);
+            continue;
         } else {
             reportPropIndexFailure(
                 varName,
                 " as it is not an array or array entry state variable",
             );
-            newName = varName;
+            newName = INDEX_NAMES_NOTHING;
         }
         if (newName) {
             newVarNames.push(newName);
         } else {
+            // The index cannot be applied, so the reference names nothing.
+            // It used to fall back to the whole variable, which showed `5`
+            // for `$n.value[1]` while warning that the index could not be
+            // used (#2407).
             reportPropIndexFailure(varName, "");
-            newVarNames.push(varName);
+            newVarNames.push(INDEX_NAMES_NOTHING);
         }
+    }
+
+    // Once, however many of the variables the index was applied to.
+    if (reference?.indexFromValue && watch) {
+        // An index from a value that can change (`$l[$i]` with `i` = 0)
+        // names nothing only while the value is below 1: an info, reported
+        // while it lasts, as a condition of the component the reference
+        // belongs to, which is decided again when the index changes
+        // (DIAG-2, B33). `$l[0]` is a warning, below.
+        core.diagnosticsManager.setConditionDiagnostics(
+            watch.owner,
+            `indexBelowOne:${reference.text}`,
+            reportBelowOne
+                ? [
+                      codedDiagnostic({
+                          type: "info",
+                          code: "doenet-w0104",
+                          args: { reference: reference.text },
+                          position: reference.position,
+                          sourceDoc: reference.sourceDoc,
+                      }),
+                  ]
+                : [],
+        );
+    } else if (reportBelowOne && reference) {
+        core.addDiagnostic(
+            codedDiagnostic({
+                type: "warning",
+                code: "doenet-w0104",
+                args: { reference: reference.text },
+                position: reference.position,
+                sourceDoc: reference.sourceDoc,
+            }),
+        );
     }
 
     return newVarNames;

@@ -32,6 +32,8 @@ export default class Image extends BlockComponent {
         });
     }
     static componentType = "image";
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "Displays a static image",
@@ -782,6 +784,7 @@ export default class Image extends BlockComponent {
 
     async imageClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -791,6 +794,7 @@ export default class Image extends BlockComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -799,6 +803,7 @@ export default class Image extends BlockComponent {
 
     async imageFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -808,6 +813,7 @@ export default class Image extends BlockComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

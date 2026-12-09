@@ -42,13 +42,9 @@ line-equation-invalid-format = Fɔrma é si mvaé ki a ekwasiɔ̃ a liñ a varia
 
 ray-overprescribed-through = Rayɔ̃ a bo ndimba na through, endpoint, ai direction. A ke lôs through é'a yiane.
 
-ray-dimension-mismatch = numDimensions é si tegbane ki a rayɔ̃.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektɛr a bo ndimba na head, tail, ai displacement. A ke lôs head é'a yiane.
-
-vector-dimension-mismatch = numDimensions é si tegbane ki a vektɛr.
 
 ## Attracting and constraining
 

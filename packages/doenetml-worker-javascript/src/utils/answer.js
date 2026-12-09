@@ -6,11 +6,118 @@ import { codedDiagnostic } from "./diagnostics";
 import { returnLocalizedDefaultStateVariableDefinition } from "./contentLocale";
 import { BLANK_PLACEHOLDER } from "./embeddedMathInputs";
 import { evaluateToNumber } from "./math";
+import { MISSING_TEXT } from "./missing";
 
 function returnScoredContainerAncestorDependency(...variableNames) {
     return {
         dependencyType: "ancestor",
         variableNames,
+    };
+}
+
+/**
+ * The number of submissions allowed once the host's `maxNumAttempts` flag is
+ * taken into account: the smaller of the author's `maxNumAttempts` and the
+ * flag.
+ *
+ * The flag means "no cap" when it is absent, `null` (what `Infinity` becomes
+ * when flags travel as JSON, as they do into the iframe wrapper), `Infinity`,
+ * or anything that is not a number or a numeric string. A numeric string is
+ * accepted in case a host passes one (the standalone build turns its
+ * `data-doenet-max-num-attempts` attribute into a number, but a `flags`
+ * object reaches the core as given). A fractional cap is rounded down, and a
+ * negative one (`-Infinity` included) counts as zero. An author's value that
+ * is not a number sets no limit of its own, so a cap from the flag still
+ * applies.
+ *
+ * @param {number} authorMaxNumAttempts - the author's `maxNumAttempts`
+ * @param {unknown} flagMaxNumAttempts - the host's `maxNumAttempts` flag
+ * @returns {number}
+ */
+export function effectiveMaxNumAttempts(
+    authorMaxNumAttempts,
+    flagMaxNumAttempts,
+) {
+    let cap = Infinity;
+    if (typeof flagMaxNumAttempts === "number") {
+        cap = flagMaxNumAttempts;
+    } else if (
+        typeof flagMaxNumAttempts === "string" &&
+        flagMaxNumAttempts.trim() !== ""
+    ) {
+        cap = Number(flagMaxNumAttempts);
+    }
+    if (Number.isNaN(cap)) {
+        cap = Infinity;
+    }
+    if (cap === Infinity) {
+        return authorMaxNumAttempts;
+    }
+    cap = Math.max(0, Math.floor(cap));
+    // An author's value that is not a number (`maxNumAttempts="x"`) sets no
+    // limit, so the cap applies on its own.
+    return Number.isNaN(authorMaxNumAttempts)
+        ? cap
+        : Math.min(authorMaxNumAttempts, cap);
+}
+
+/**
+ * The author's `maxNumAttempts`, from the dependency `maxNumAttemptsAttr` on
+ * the attribute component. Without the attribute it is the value a document
+ * stored by changing `maxNumAttempts` (for example with `<updateValue>`), or
+ * `Infinity`.
+ *
+ * @param {{ maxNumAttemptsAttr: { stateValues: { value: number } } | null }} dependencyValues
+ * @param {{ maxNumAttempts?: number }} essentialValues
+ * @returns {number}
+ */
+export function authorMaxNumAttempts(dependencyValues, essentialValues) {
+    if (dependencyValues.maxNumAttemptsAttr) {
+        return dependencyValues.maxNumAttemptsAttr.stateValues.value;
+    }
+    return essentialValues.maxNumAttempts ?? Infinity;
+}
+
+/**
+ * The `inverseDefinition` of the public `maxNumAttempts`: a desired value
+ * changes the author's limit, as it did when `maxNumAttempts` was the
+ * attribute's own state variable. It goes to the attribute component when
+ * the author set the attribute (and from there to a referenced `<number>`),
+ * otherwise to the stored value. The host's flag still caps the result.
+ *
+ * A stored value is rounded to an integer, as the `<integer>` attribute
+ * component rounds a value written to it, so the limit is a whole number
+ * either way.
+ */
+export function invertMaxNumAttempts({
+    desiredStateVariableValues,
+    dependencyValues,
+}) {
+    const desiredValue = desiredStateVariableValues.maxNumAttempts;
+    if (dependencyValues.maxNumAttemptsAttr) {
+        return {
+            success: true,
+            instructions: [
+                {
+                    setDependency: "maxNumAttemptsAttr",
+                    desiredValue,
+                    variableIndex: 0,
+                },
+            ],
+        };
+    }
+    return {
+        success: true,
+        instructions: [
+            {
+                setEssentialValue: "maxNumAttempts",
+                value: Math.round(
+                    typeof desiredValue?.evaluate_to_constant === "function"
+                        ? evaluateToNumber(desiredValue)
+                        : Number(desiredValue),
+                ),
+            },
+        ],
     };
 }
 
@@ -85,7 +192,8 @@ function responseIsBlank(response) {
         return true;
     }
     if (typeof response === "string") {
-        return response.trim() === "";
+        // a missing text response is the blank `＿` (D52 decision 1)
+        return response.trim() === "" || response === MISSING_TEXT;
     }
     if (typeof response === "number") {
         return Number.isNaN(response);
@@ -146,9 +254,9 @@ export function returnStandardAnswerAttributes() {
         },
         maxNumAttempts: {
             createComponentOfType: "integer",
-            createStateVariable: "maxNumAttempts",
+            // No state variable of its own: the public `maxNumAttempts`
+            // combines this attribute with the host's flag of the same name.
             defaultValue: Infinity,
-            public: true,
             groupName: "answer-grading",
             description:
                 "Maximum number of times the response can be submitted.",
@@ -192,22 +300,14 @@ export function returnStandardAnswerAttributes() {
             // The default is English here only so that authors see the words
             // in the schema; `returnSubmitLabelStateVariableDefinitions`
             // ignores this value when the attribute is unspecified and takes
-            // the label from the document's own language instead. An authored
-            // value is never translated — see the note there.
+            // the label from the document's own language instead, "Check
+            // Work" when correctness is shown and "Submit Response" when it
+            // isn't. An authored value is used in both cases, and never
+            // translated (D66 decision 15) — see the note there.
             defaultValue: "Check Work",
             groupName: "answer-grading",
             description:
-                "Label for the submit button when correctness is shown.",
-        },
-
-        submitLabelNoCorrectness: {
-            createComponentOfType: "text",
-            createStateVariable: "submitLabelNoCorrectnessPreLocalize",
-            // See the note on `submitLabel`.
-            defaultValue: "Submit Response",
-            groupName: "answer-grading",
-            description:
-                "Label for the submit button when correctness is not shown.",
+                "Label for the submit button. Its default is “Check Work” when correctness is shown and “Submit Response” when it is not.",
         },
 
         displayDigitsForResponses: {
@@ -233,19 +333,21 @@ export function returnStandardAnswerAttributes() {
 }
 
 /**
- * `submitLabel` and `submitLabelNoCorrectness`, with their defaults in the
- * document's language.
+ * `submitLabel`, with its default in the document's language: "Check Work"
+ * when correctness is shown, "Submit Response" when it isn't. One label
+ * (D66 decision 15, #349): an authored `submitLabel` is used whether or not
+ * correctness is shown. (`submitLabelNoCorrectness` is retired; the parser
+ * renames it to `submitLabel` with a deprecation warning.)
  *
- * Only the *default* is translated; see
- * `returnLocalizedDefaultStateVariableDefinition`, which every
- * author-overridable label in the worker resolves through.
+ * Only the *default* is translated, as for every author-overridable label in
+ * the worker (`returnLocalizedDefaultStateVariableDefinition`).
  *
  * Shared by `<answer>` and by every container with a section-wide check-work
- * button, which declare the same two attributes from different tables
+ * button, which declare the same attribute from different tables
  * (`returnStandardAnswerAttributes` and `returnScoredSectionAttributes`) but
- * resolve them identically.
+ * resolve it identically. Each has a `showCorrectness` state variable.
  *
- * @param button How the schema should name the button these label — a section
+ * @param button How the schema should name the button this labels — a section
  *   labels a section-wide one, an `<answer>` its own.
  * @param ownLocale Read the component's *own* `locale` as well as the
  *   enclosing document's. Only `<document>` has one; see
@@ -255,23 +357,22 @@ export function returnSubmitLabelStateVariableDefinitions({
     ownLocale = false,
     button = "the submit button",
 } = {}) {
-    return {
-        submitLabel: returnLocalizedDefaultStateVariableDefinition({
-            name: "submitLabel",
-            translatedDefault: (t) => t("answer-submit-label"),
-            description: `Label for ${button} when correctness is shown.`,
-            ownLocale,
-        }),
-        submitLabelNoCorrectness: returnLocalizedDefaultStateVariableDefinition(
-            {
-                name: "submitLabelNoCorrectness",
-                translatedDefault: (t) =>
-                    t("answer-submit-label-no-correctness"),
-                description: `Label for ${button} when correctness is not shown.`,
-                ownLocale,
+    const definition = returnLocalizedDefaultStateVariableDefinition({
+        name: "submitLabel",
+        translatedDefault: (t, dependencyValues) =>
+            dependencyValues.showCorrectness === false
+                ? t("answer-submit-label-no-correctness")
+                : t("answer-submit-label"),
+        description: `Label for ${button}: “Check Work” by default when correctness is shown, “Submit Response” when it is not.`,
+        ownLocale,
+        additionalDependencies: {
+            showCorrectness: {
+                dependencyType: "stateVariable",
+                variableName: "showCorrectness",
             },
-        ),
-    };
+        },
+    });
+    return { submitLabel: definition };
 }
 
 // Note: depends on `creditAchievedIfSubmit` state variable
@@ -541,6 +642,7 @@ export function returnStandardAnswerStateVariableDefinition() {
                 includeImmediateValueWithValue: !stateValues.autoSubmit,
                 includeRawValueWithImmediateValue: !stateValues.autoSubmit,
                 includeOnlyEssentialValues: true,
+                includeStateIds: true,
             },
         }),
         definition({ dependencyValues, componentIdx }) {
@@ -560,7 +662,9 @@ export function returnStandardAnswerStateVariableDefinition() {
                 // look for a dependency on a submitted response
                 if (
                     Object.keys(selfDependencies.stateValues).find(
-                        (x) => x.substring(0, 17) === "submittedResponse",
+                        (x) =>
+                            x.substring(0, 17) === "submittedResponse" ||
+                            x.startsWith("_submittedResponseField"),
                     )
                 ) {
                     diagnostics.push(
@@ -572,8 +676,21 @@ export function returnStandardAnswerStateVariableDefinition() {
                 }
             }
 
+            // Each component is named by its `stateId`, the id saved state
+            // is keyed by (SAVE-3), not by its index, which can differ each
+            // time it is made (SAVE-5): an answer made again from saved
+            // state, after a reload or when its case is shown again, has
+            // the same hash when what it depends on is unchanged (#2325).
+            // Where it was built is left out too, as it says nothing of the
+            // values.
             let stringified = stringify(
-                dependencyValues.currentCreditAchievedDependencies,
+                dependencyValues.currentCreditAchievedDependencies.map(
+                    (dep) => ({
+                        id: dep.stateId ?? dep.componentIdx,
+                        componentType: dep.componentType,
+                        stateValues: dep.stateValues,
+                    }),
+                ),
                 { replacer: serializedComponentsReplacer },
             );
 
@@ -639,10 +756,14 @@ export function returnStandardAnswerStateVariableDefinition() {
                 dependencyType: "stateVariable",
                 variableName: "hasBeenCorrect",
             },
+            withheld: {
+                dependencyType: "stateVariable",
+                variableName: "isInactiveCompositeReplacement",
+            },
         }),
         definition: function ({
             dependencyValues,
-            justUpdatedForNewComponent,
+            justRestoredAtLoad,
             initialAddPhase,
         }) {
             if (
@@ -654,14 +775,29 @@ export function returnStandardAnswerStateVariableDefinition() {
                 };
             }
 
+            if (dependencyValues.withheld) {
+                // Withheld from what is shown (a case not shown, an
+                // iteration a repeat dropped), the answer keeps its state
+                // (SAVE-4): what it reads there, such as a reference to
+                // what is withheld with it, is not a change to its
+                // responses, and being read from outside does not change it
+                // (#2152, #2174). Once shown, it is compared again.
+                return {
+                    useEssentialOrDefaultValue: { justSubmitted: true },
+                };
+            }
+
             let foundChange =
                 dependencyValues.creditAchievedDependenciesAtSubmit !==
                 dependencyValues.currentCreditAchievedDependencies;
 
-            if (
-                foundChange &&
-                !(justUpdatedForNewComponent || initialAddPhase)
-            ) {
+            // A saved value is trusted only as the document loads. An answer
+            // made later from saved state (when its case is shown again, or
+            // shown for the first time since a reload) is compared with what
+            // was submitted, which may have changed while it was withheld
+            // (#2325). The hash names components by `stateId`, so it is the
+            // same when nothing changed.
+            if (foundChange && !(justRestoredAtLoad || initialAddPhase)) {
                 return {
                     setValue: { justSubmitted: false },
                     setEssentialValue: { justSubmitted: false },
@@ -731,6 +867,46 @@ export function returnStandardAnswerStateVariableDefinition() {
         }),
     };
 
+    stateVariableDefinitions.maxNumAttempts = {
+        description:
+            "Maximum number of times the response can be submitted: the smaller of the `maxNumAttempts` attribute and any limit the hosting page sets.",
+        public: true,
+        groupName: "answer-grading",
+        shadowingInstructions: {
+            createComponentOfType: "integer",
+        },
+        // Holds a limit set by changing `maxNumAttempts` when the author gave
+        // no attribute (see `invertMaxNumAttempts`).
+        hasEssential: true,
+        defaultValue: Infinity,
+        provideEssentialValuesInDefinition: true,
+        returnDependencies: () => ({
+            maxNumAttemptsAttr: {
+                dependencyType: "attributeComponent",
+                attributeName: "maxNumAttempts",
+                variableNames: ["value"],
+            },
+            // A cap on submissions the host sets for every answer, without
+            // editing the document; the author's value still wins when it is
+            // smaller.
+            flagMaxNumAttempts: {
+                dependencyType: "flag",
+                flagName: "maxNumAttempts",
+            },
+        }),
+        definition({ dependencyValues, essentialValues }) {
+            return {
+                setValue: {
+                    maxNumAttempts: effectiveMaxNumAttempts(
+                        authorMaxNumAttempts(dependencyValues, essentialValues),
+                        dependencyValues.flagMaxNumAttempts,
+                    ),
+                },
+            };
+        },
+        inverseDefinition: invertMaxNumAttempts,
+    };
+
     stateVariableDefinitions.numAttemptsLeft = {
         description:
             "Remaining number of submission attempts before the maximum is reached.",
@@ -753,21 +929,25 @@ export function returnStandardAnswerStateVariableDefinition() {
                     "suppressAnswerSubmitButtons",
                     "numAttemptsLeft",
                 ),
-            // Used to target the ignored-`maxNumAttempts` warning at the
+            // Whether the author set `maxNumAttempts`, for the
+            // ignored-`maxNumAttempts` warning, which it targets at the
             // attribute itself rather than the whole `<answer>`.
             maxNumAttemptsAttr: {
                 dependencyType: "attributeComponent",
                 attributeName: "maxNumAttempts",
             },
         }),
-        definition({ dependencyValues, usedDefault }) {
+        definition({ dependencyValues }) {
             let sendDiagnostics = [];
 
             let insideSectionWideCheckWork =
                 dependencyValues.ancestorSuppressingAnswerSubmitButtons
                     ?.stateValues.suppressAnswerSubmitButtons;
 
-            if (!usedDefault.maxNumAttempts && insideSectionWideCheckWork) {
+            if (
+                dependencyValues.maxNumAttemptsAttr &&
+                insideSectionWideCheckWork
+            ) {
                 sendDiagnostics.push(
                     codedDiagnostic({
                         type: "warning",
@@ -778,9 +958,10 @@ export function returnStandardAnswerStateVariableDefinition() {
             }
 
             // Inside a section-wide check work, the answer's own
-            // `maxNumAttempts` is ignored: the enclosing container controls the
-            // number of attempts. Report that container's remaining attempts so
-            // the public `numAttemptsLeft` is accurate. This matches how a
+            // `maxNumAttempts` (and so the host's flag of that name) is ignored:
+            // the enclosing container controls the number of attempts. Report
+            // that container's remaining attempts so the public
+            // `numAttemptsLeft` is accurate. This matches how a
             // `maxNumAttempts` on a nested `sectionWideCheckWork` container is
             // ignored.
             const numAttemptsLeft = insideSectionWideCheckWork
@@ -1065,4 +1246,41 @@ export function numberAnswers(components, componentInfoObjects, numSoFar = 0) {
     }
 
     return { count };
+}
+
+/**
+ * The attempt counts reported in the result of a "submitted" event, so a host
+ * can count and cap attempts without reading the document.
+ *
+ * - `numSubmissions`: the submissions so far, including this one.
+ * - `maxNumAttempts`: the component's `maxNumAttempts` state variable, or
+ *   `null` if unlimited: the author's limit, lowered by the host's
+ *   `maxNumAttempts` flag where the flag applies.
+ * - `numAttemptsLeft`: the attempts left after this submission, or `null` if
+ *   unlimited. Computed from `numAttemptsLeftBefore`, the component's
+ *   `numAttemptsLeft` read before the submission, so for an answer inside a
+ *   section-wide check work it is the container's count, as the answer's own
+ *   `numAttemptsLeft` is.
+ *
+ * `usesAttempt` says whether this submission uses up one of the attempts that
+ * `numAttemptsLeftBefore` counts. It is false when that count belongs to an
+ * enclosing section-wide check work and this submission does not count against
+ * it: an answer or pretzel submitted on its own inside one (a pretzel's own
+ * button, auto-submit, or a direct action), or a container nested inside one.
+ * Then the count is unchanged.
+ */
+export function attemptCountsForEvent({
+    numSubmissions,
+    maxNumAttempts,
+    numAttemptsLeftBefore,
+    usesAttempt = true,
+}) {
+    const numAttemptsLeft = numAttemptsLeftBefore - (usesAttempt ? 1 : 0);
+    return {
+        numSubmissions,
+        maxNumAttempts: Number.isFinite(maxNumAttempts) ? maxNumAttempts : null,
+        numAttemptsLeft: Number.isFinite(numAttemptsLeft)
+            ? numAttemptsLeft
+            : null,
+    };
 }

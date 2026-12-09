@@ -48,13 +48,35 @@ import { findAttributeKey } from "./dast-attribute-utils";
  *
  * `Module` extends `Group` and removes `styleNumber`, so the canonical set is
  * Group's attributes minus `styleNumber`, plus `name`.  This snapshot is
- * pinned to the schema's `<module>` attribute list in `module-attributes.test.ts`
- * (the schema generator runs `createAttributesObject()` against the real class,
- * so any future addition there will fail that pin-test).
+ * pinned in `module-attributes.test.ts` to the schema's `<module>` attribute
+ * list plus `RESERVED_MODULE_ATTRIBUTE_NAMES_NOT_IN_SCHEMA` (the schema
+ * generator runs `createAttributesObject()` against the real class, so any
+ * future addition there will fail that pin-test).
  *
- * Stored lowercased for case-insensitive comparison; runtime matches names
- * case-insensitively at `ModuleAttributes.js:108`.
+ * Stored lowercased and compared without case, as the core still compares
+ * them (`existingModuleAttrNames.includes(childName.toLowerCase())` in
+ * `ModuleAttributes.js`): a declared name that differs from one of the
+ * `<module>`'s own only in case is not used as a module attribute either.
+ * Attributes starting with `_` (such as
+ * `_createComponentOfType`) are left out: a `<moduleAttributes>` child's name
+ * must start with a letter, so none can collide with them.
  */
+export const RESERVED_MODULE_ATTRIBUTE_NAMES_NOT_IN_SCHEMA: ReadonlySet<string> =
+    new Set([
+        // `<module>` attributes marked `excludeFromSchema`, which the schema
+        // therefore leaves out but the runtime reserves all the same
+        "ispotentialresponse",
+        "permid",
+        // No longer an attribute of any component, but the parser drops it
+        // from every element with a deprecation warning (#2336), so a
+        // `<module>` could never be given one of this name. When that
+        // deprecation (`applyModifyIndirectlyRemoval` in
+        // `parser/src/dast-normalize/deprecations.ts`) is removed, remove
+        // this entry too, along with `modifyIndirectly` in the
+        // "skips reserved names" test in `module-attributes.test.ts`.
+        "modifyindirectly",
+    ]);
+
 export const RESERVED_MODULE_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
     "name",
     "hide",
@@ -64,10 +86,10 @@ export const RESERVED_MODULE_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
     "isresponse",
     "extend",
     "copy",
+    "copywithstate",
     "rendered",
-    "createcomponentoftype",
-    "numcomponents",
     "aslist",
+    ...RESERVED_MODULE_ATTRIBUTE_NAMES_NOT_IN_SCHEMA,
 ]);
 
 /**
@@ -95,7 +117,7 @@ function readPrimitiveNameAttribute(el: DastElement): string | undefined {
 /**
  * Metadata captured for one author-declared attribute on a `<module>`.
  *
- * `componentType` is the lowercased tag name of the child element that
+ * `componentType` is the tag name, as written, of the child element that
  * carried the `name=` attribute inside `<moduleAttributes>` — e.g. `"point"`
  * for `<point name="center">`.  Surfaced verbatim in the completion and
  * help-panel descriptions so authors see what type of value the original
@@ -135,17 +157,20 @@ function readDeclaredDefaultValueText(el: DastElement): string | undefined {
 }
 
 /**
- * Lowercased map from attribute name to declared-attribute metadata for a
- * `<module>` definition's `<moduleAttributes>` child.
+ * Map from attribute name, as declared, to declared-attribute metadata for a
+ * `<module>` definition's `<moduleAttributes>` child. Names are matched
+ * exactly (NAME-0, D51), as the core matches them (`moduleAttributesWritten`
+ * in `utils/moduleAttributeNames.ts`); one written on the instance in
+ * another case is the schema check's `doenet-w0197`.
  *
  * Behavior:
  *   - Returns an empty map when `moduleDefn` is not a `<module>` element
- *     (case-insensitive name check).
+ *     (tag matched exactly: `<Module>` is no component).
  *   - Returns an empty map when `<moduleAttributes>` is absent, or present
  *     but contains no qualifying children.
  *   - For each direct child element of `<moduleAttributes>` that has a
- *     primitive `name` attribute, lowercases the name and records the
- *     child's lowercased tag name as `componentType`.
+ *     primitive `name` attribute, records the name as declared, and the
+ *     child's tag name as `componentType`.
  *   - Skips children whose name collides with `RESERVED_MODULE_ATTRIBUTE_NAMES`
  *     — the runtime ignores those (silent warning), so synthesizing a
  *     "declared" entry for `hide` / `name` / `copy` would mislead the
@@ -157,11 +182,11 @@ function readDeclaredDefaultValueText(el: DastElement): string | undefined {
 export function getModuleDeclaredAttributes(
     moduleDefn: DastElement,
 ): Map<string, DeclaredModuleAttribute> {
-    if (moduleDefn.name.toLowerCase() !== "module") return new Map();
+    if (moduleDefn.name !== "module") return new Map();
 
     const attrsBlock = moduleDefn.children.find(
         (c): c is DastElement =>
-            c.type === "element" && c.name.toLowerCase() === "moduleattributes",
+            c.type === "element" && c.name === "moduleAttributes",
     );
     if (!attrsBlock) return new Map();
 
@@ -170,8 +195,7 @@ export function getModuleDeclaredAttributes(
         if (child.type !== "element") continue;
         const name = readPrimitiveNameAttribute(child);
         if (name === undefined) continue;
-        const lowered = name.toLowerCase();
-        if (RESERVED_MODULE_ATTRIBUTE_NAMES.has(lowered)) continue;
+        if (RESERVED_MODULE_ATTRIBUTE_NAMES.has(name.toLowerCase())) continue;
         // LSP-side tie-breaker: when `<moduleAttributes>` declares the
         // same name twice (e.g. `<point name="dup"/><number name="dup"/>`),
         // the synthesized SchemaAttribute can only carry one component
@@ -181,28 +205,25 @@ export function getModuleDeclaredAttributes(
         // pick first because the help/completion surfaces need a single
         // metadata payload per name.  An author-authored duplicate is
         // already its own diagnostic at runtime (warns on the second).
-        if (declared.has(lowered)) continue;
+        if (declared.has(name)) continue;
         const meta: DeclaredModuleAttribute = {
-            componentType: child.name.toLowerCase(),
+            componentType: child.name,
         };
         const defaultText = readDeclaredDefaultValueText(child);
         if (defaultText !== undefined) meta.defaultValueText = defaultText;
-        declared.set(lowered, meta);
+        declared.set(name, meta);
     }
     return declared;
 }
 
 /**
  * Build a merged `SchemaAttribute[]` from the canonical `<module>` schema
- * list plus synthesized entries for each `declared` name not already present
- * (case-insensitive).  Used by the completion path so author-declared names
+ * list plus synthesized entries for each `declared` name not already present.  Used by the completion path so author-declared names
  * appear in the attribute-name dropdown alongside canonical ones.
  *
  * Synthesized entries carry:
- *   - `name`: the lowercased declared name (matches how the runtime stores
- *     and looks them up — see `ModuleAttributes.js:107-108`).  Validation is
- *     case-insensitive everywhere, so the lowercase form is the canonical
- *     representation for the synthesized entry.
+ *   - `name`: the declared name, as declared, which is how the core matches
+ *     it (`moduleAttributesWritten`).
  *   - `description`: the declared child's component type wrapped in backticks
  *     so the markdown-rendered help panel and autocomplete dropdown surface
  *     it as inline code — e.g. "Author-declared module attribute
@@ -216,12 +237,10 @@ export function mergeDeclaredIntoSchemaAttributes(
 ): SchemaAttribute[] {
     if (declared.size === 0) return canonical;
 
-    const canonicalLowered = new Set(
-        canonical.map((a) => a.name.toLowerCase()),
-    );
+    const canonicalNames = new Set(canonical.map((a) => a.name));
     const merged = canonical.slice();
     for (const [name, meta] of declared) {
-        if (canonicalLowered.has(name)) continue;
+        if (canonicalNames.has(name)) continue;
         const synthesized: SchemaAttribute = {
             name,
             description: describeDeclaredModuleAttribute(meta),
@@ -270,7 +289,7 @@ export function describeDeclaredModuleAttribute(
  * sectioning parent are subtle enough that bracket support is its own
  * follow-up rather than a freebie of multi-segment lookup).
  */
-function readBareReferencePath(
+export function readBareReferencePath(
     moduleElement: DastElement,
     attributeName: string,
 ): string[] | undefined {
@@ -294,7 +313,7 @@ function readBareReferencePath(
 }
 
 /**
- * Resolve a `<module copy="$x" .../>` (or `extend=`) instance to the
+ * Resolve a `<module copy="$x" .../>` (or `copyWithState=`, `extend=`) instance to the
  * `<module name="x">` declaration's DAST node via the rust resolver bridge.
  *
  * Multi-segment paths (`copy="$s.m"`) are supported: the resolver walks
@@ -303,17 +322,18 @@ function readBareReferencePath(
  *
  * Returns `null` when:
  *   - `moduleElement` is not a `<module>` element,
- *   - neither `copy=` nor `extend=` is present,
+ *   - none of `copy=`, `copyWithState=` and `extend=` is present,
  *   - the attribute value is not a bare-name path (any segment with a
  *     bracket index, text content, or empty path returns undefined),
  *   - the resolver returns nothing or partially resolves the path,
  *   - the resolved target is not a `<module>` element,
  *   - the resolved target IS `moduleElement` itself (self-copy guard).
  *
- * `copy=` is consulted first; `extend=` is consulted only when `copy=` is
- * absent / non-bare.  Both have equivalent effect on `<moduleAttributes>`
- * consumption at runtime, so reading either is sufficient — the precedence
- * here matches what the runtime would resolve given both.
+ * `copy=` is consulted first, then `copyWithState=`, and `extend=` only when
+ * both are absent / non-bare.  All have equivalent effect on
+ * `<moduleAttributes>` consumption at runtime, so reading any is
+ * sufficient — the precedence here matches what the runtime would resolve
+ * given more than one.
  *
  * Intentionally non-recursive: this function follows exactly one
  * `copy`/`extend` edge.  Cycles (`a` copies `b` copies `a`) are out of
@@ -324,10 +344,11 @@ export async function resolveCopyExtendReference(
     moduleElement: DastElement,
     adapter: RustResolverAdapter,
 ): Promise<DastElement | null> {
-    if (moduleElement.name.toLowerCase() !== "module") return null;
+    if (moduleElement.name !== "module") return null;
 
     const referencePath =
         readBareReferencePath(moduleElement, "copy") ??
+        readBareReferencePath(moduleElement, "copyWithState") ??
         readBareReferencePath(moduleElement, "extend");
     if (!referencePath) return null;
 
@@ -337,13 +358,13 @@ export async function resolveCopyExtendReference(
     );
     if (!target) return null;
     if (target === moduleElement) return null;
-    if (target.name.toLowerCase() !== "module") return null;
+    if (target.name !== "module") return null;
 
     return target;
 }
 
 /**
- * For a `<module copy="$x" .../>` instance, return a lowercased map from
+ * For a `<module copy="$x" .../>` instance, return a map from
  * each attribute name declared by `$x`'s `<moduleAttributes>` block to its
  * declared metadata (currently just the child element's component type).
  *
@@ -371,8 +392,10 @@ export async function getEffectiveModuleAttributes(
 
 /**
  * Walk a DAST tree and return every `<module>` element that authored a
- * `copy=` or `extend=` attribute (case-insensitive on the element name AND
- * the attribute key — `findAttributeKey` already does the latter).  Used
+ * `copy=`, `copyWithState=` or `extend=` attribute (the element name matched
+ * exactly; the attribute key without case — `findAttributeKey` — as the
+ * parser, for one release, still applies `Copy` as `copy`, with
+ * `doenet-w0197`).  Used
  * by the precompute pass on `AutoCompleter` so we only fire per-instance
  * resolution for sites that could be augmented, not every `<module>` in
  * the document.
@@ -389,8 +412,9 @@ export function collectModuleInstancesWithCopyOrExtend(
     const walk = (node: DastNodes) => {
         if (node.type !== "element") return;
         if (
-            node.name.toLowerCase() === "module" &&
+            node.name === "module" &&
             (findAttributeKey(node, "copy") !== undefined ||
+                findAttributeKey(node, "copyWithState") !== undefined ||
                 findAttributeKey(node, "extend") !== undefined)
         ) {
             out.push(node);

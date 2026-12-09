@@ -10,7 +10,10 @@ use tsify_next::{Tsify, declare};
 use crate::dast::{DastRoot, DiagnosticArgs};
 
 use super::{
-    super::{Position, ref_resolve::RefResolution},
+    super::{
+        Position,
+        ref_resolve::{RefResolution, ReferenceContent},
+    },
     normalized_flat_dast::{NormalizedNode, NormalizedRoot},
 };
 
@@ -65,6 +68,9 @@ pub enum UntaggedContent {
 pub enum Source<T> {
     ExtendAttribute(T),
     CopyAttribute(T),
+    /// From inside the `copyWithState` attribute: a `copy` that also carries
+    /// its source's reader state and random choices.
+    CopyWithStateAttribute(T),
     Ref(T),
 }
 
@@ -75,6 +81,7 @@ impl<T> Source<T> {
             Source::ExtendAttribute(_) => self,
             Source::Ref(m) => Source::ExtendAttribute(m),
             Source::CopyAttribute(m) => Source::ExtendAttribute(m),
+            Source::CopyWithStateAttribute(m) => Source::ExtendAttribute(m),
         }
     }
     /// Recast `self` as `Self::CopyAttribute`, indicating that it came from inside the `copy` attribute.
@@ -83,15 +90,28 @@ impl<T> Source<T> {
             Source::CopyAttribute(_) => self,
             Source::Ref(m) => Source::CopyAttribute(m),
             Source::ExtendAttribute(m) => Source::CopyAttribute(m),
+            Source::CopyWithStateAttribute(m) => Source::CopyAttribute(m),
+        }
+    }
+    /// Recast `self` as `Self::CopyWithStateAttribute`, indicating that it came from inside the `copyWithState` attribute.
+    pub fn as_copy_with_state_attribute(self) -> Self {
+        match self {
+            Source::CopyWithStateAttribute(_) => self,
+            Source::Ref(m) => Source::CopyWithStateAttribute(m),
+            Source::ExtendAttribute(m) => Source::CopyWithStateAttribute(m),
+            Source::CopyAttribute(m) => Source::CopyWithStateAttribute(m),
         }
     }
     /// Returns whether `self` is an `ExtendAttribute` variant.
     pub fn is_extend_attribute(&self) -> bool {
         matches!(self, Source::ExtendAttribute(_))
     }
-    /// Returns whether `self` is an `CopyAttribute` variant.
+    /// Returns whether `self` is a `CopyAttribute` or a `CopyWithStateAttribute` variant.
     pub fn is_copy_attribute(&self) -> bool {
-        matches!(self, Source::CopyAttribute(_))
+        matches!(
+            self,
+            Source::CopyAttribute(_) | Source::CopyWithStateAttribute(_)
+        )
     }
     /// Returns whether `self` is a `Ref` variant.
     pub fn is_ref(&self) -> bool {
@@ -103,7 +123,7 @@ impl Source<RefResolution> {
     pub fn idx(&self) -> Index {
         match self {
             Source::ExtendAttribute(a) => a.node_idx,
-            Source::CopyAttribute(a) => a.node_idx,
+            Source::CopyAttribute(a) | Source::CopyWithStateAttribute(a) => a.node_idx,
             Source::Ref(m) => m.node_idx,
         }
     }
@@ -112,7 +132,7 @@ impl Source<RefResolution> {
     pub fn set_idx(&mut self, idx: Index) {
         match self {
             Source::ExtendAttribute(a) => a.node_idx = idx,
-            Source::CopyAttribute(a) => a.node_idx = idx,
+            Source::CopyAttribute(a) | Source::CopyWithStateAttribute(a) => a.node_idx = idx,
             Source::Ref(m) => m.node_idx = idx,
         }
     }
@@ -121,7 +141,7 @@ impl Source<RefResolution> {
     pub fn get_resolution(&self) -> &RefResolution {
         match self {
             Source::ExtendAttribute(a) => a,
-            Source::CopyAttribute(a) => a,
+            Source::CopyAttribute(a) | Source::CopyWithStateAttribute(a) => a,
             Source::Ref(m) => m,
         }
     }
@@ -130,7 +150,7 @@ impl Source<RefResolution> {
     pub fn get_resolution_mut(&mut self) -> &mut RefResolution {
         match self {
             Source::ExtendAttribute(a) => a,
-            Source::CopyAttribute(a) => a,
+            Source::CopyAttribute(a) | Source::CopyWithStateAttribute(a) => a,
             Source::Ref(m) => m,
         }
     }
@@ -139,7 +159,7 @@ impl Source<RefResolution> {
     pub fn take_resolution(self) -> RefResolution {
         match self {
             Source::ExtendAttribute(a) => a,
-            Source::CopyAttribute(a) => a,
+            Source::CopyAttribute(a) | Source::CopyWithStateAttribute(a) => a,
             Source::Ref(m) => m,
         }
     }
@@ -147,7 +167,9 @@ impl Source<RefResolution> {
     pub fn set_initial_node_index(&mut self, idx: Index) {
         match self {
             Source::ExtendAttribute(a) => a.nodes_in_resolved_path[0] = idx,
-            Source::CopyAttribute(a) => a.nodes_in_resolved_path[0] = idx,
+            Source::CopyAttribute(a) | Source::CopyWithStateAttribute(a) => {
+                a.nodes_in_resolved_path[0] = idx
+            }
             Source::Ref(m) => m.nodes_in_resolved_path[0] = idx,
         }
     }
@@ -224,6 +246,14 @@ pub struct FlatError {
     pub args: Option<DiagnosticArgs>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unresolved_path: Option<Vec<FlatPathPart>>,
+    /// For a function reference (`$$f($a)`) that names nothing or more than
+    /// one thing, the `<setup>` holding its arguments, as the one input. Not
+    /// shown, but made, as if written in a `<setup>` at the reference's place
+    /// (D40): a component named in them is made, and that name names it, and a
+    /// reference in them is resolved, and reported when it fails, at the same
+    /// time as the function reference (#2434, #2489).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<Vec<Vec<UntaggedContent>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub position: Option<Position>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -240,6 +270,7 @@ impl FlatError {
             code: None,
             args: None,
             unresolved_path: None,
+            input: None,
             position: None,
             source_doc: None,
             idx,
@@ -332,6 +363,7 @@ impl Default for FlatNode {
             code: None,
             args: None,
             unresolved_path: None,
+            input: None,
             position: None,
             source_doc: None,
             idx: 0,
@@ -447,6 +479,37 @@ pub struct FlatFragment {
     /// If `source:sequence` attribute of the fragment parent, if it exist.
     /// Used to create the `NodeResolverData::source_sequence` of the parent.
     pub parent_source_sequence: Option<FlatAttribute>,
+    /// Whether the fragment is content that a copy or an extend made inside `parent_idx`,
+    /// e.g., what `<section name="s2" copy="$s" />` copies from `s`.
+    /// Its names are then reached only by a path step through `parent_idx` (`$s2.t`),
+    /// never by a bare name (`$t`), even from a child written inside the copy.
+    /// See `NodeResolverData::copied_names`.
+    #[serde(default)]
+    #[cfg_attr(feature = "web", tsify(optional))]
+    pub copied_content: bool,
+    /// When the parent is a `<group>` that a copy or an extend made (`<group extend="$r[1]"/>`,
+    /// `<group copy="$g"/>`), how many of the fragment's children, from the first, are its whole
+    /// content (any after them are its attributes' components). The parent's index kind is then
+    /// decided from them, as for any group (`IndexKind::of_content`): an index after it passes to
+    /// its one component, or names nothing. `None` leaves the parent's index kind as it is.
+    #[serde(default)]
+    #[cfg_attr(feature = "web", tsify(optional))]
+    pub parent_content: Option<usize>,
+    /// For the fragment that a reference made, when that reference is the whole content of the
+    /// `<group>` that is the parent of the fragment's `IndexResolution`: what an index after the
+    /// group does with what the reference made (see `IndexKind::Reference`).
+    /// `None` leaves the index kind of that parent as it is.
+    #[serde(default)]
+    #[cfg_attr(feature = "web", tsify(optional))]
+    pub index_parent_reference: Option<ReferenceContent>,
+    /// Whether the parent is a `<select>` that a copy or an extend made which picks one, as the
+    /// worker decided when the document loaded: one written with `copy` or `extend` and no
+    /// `numToSelect` of a select that picks one (REF-7, CPY-1), which
+    /// `branch_container_kind` can't see from the tag. The parent is then a branch container
+    /// (`BranchContainerKind::OnePickSelect`), as the select it copies is (D72).
+    #[serde(default)]
+    #[cfg_attr(feature = "web", tsify(optional))]
+    pub parent_picks_one: bool,
     /// A map of the a node's index into its index in the array `nodes`
     idx_map: HashMap<usize, usize>,
 }
@@ -523,6 +586,10 @@ impl FlatFragment {
             nodes: flat_root.nodes,
             parent_idx,
             parent_source_sequence: None,
+            copied_content: false,
+            parent_content: None,
+            index_parent_reference: None,
+            parent_picks_one: false,
             idx_map,
         }
     }
@@ -551,6 +618,11 @@ impl FlatFragment {
 
     pub fn get_node(&self, idx: Index) -> &FlatNode {
         &self.nodes[self.idx_map[&idx]]
+    }
+
+    /// Whether the node with index `idx` is in the fragment
+    pub fn contains_idx(&self, idx: Index) -> bool {
+        self.idx_map.contains_key(&idx)
     }
 
     pub fn min_idx(&self) -> usize {

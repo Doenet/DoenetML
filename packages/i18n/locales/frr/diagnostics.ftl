@@ -85,13 +85,9 @@ line-equation-invalid-format = Ai jülti formaat för jü gliking foon jü rää
 
 ray-overprescribed-through = Di strool as troch through, endpoint än direction fäästleit.  Dåt önjdiene through woort ouerseen.
 
-ray-dimension-mismatch = numDimensions paset önj di strool ai toop.
-
 ## `<vector>`
 
 vector-overprescribed-head = Di wektoor as troch head, tail än displacement fäästleit.  Dåt önjdiene head woort ouerseen.
-
-vector-dimension-mismatch = numDimensions paset önj di wektoor ai toop.
 
 ## Attracting and constraining
 

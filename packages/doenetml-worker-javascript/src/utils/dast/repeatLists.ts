@@ -18,7 +18,7 @@ import { serializedAttributeComponent } from "../literalAttribute";
  *   (`templateNodeQualifies`), or one `<abs>`, `<round>` or `<evaluate>`
  *   (`$$f(…)`) of such content (`OPERATOR_TYPES`), which may also be nested
  *   in one, or one `<point>` whose content is its
- *   coordinates, each such a `<math>`, and constraints, which become the
+ *   coordinates, at least two, each such a `<math>`, and constraints, which become the
  *   list's, that read the same values in every iteration and hold no
  *   sampler (`pointQualifies`);
  *   with no attributes but those of `NODE_ATTRIBUTES`, each written as a
@@ -511,7 +511,7 @@ export function convertRepeatsToLists({
             if (refResolution.nodeIdx !== repeat.componentIdx) {
                 continue;
             }
-            if (component.attributes.createComponentOfType) {
+            if (component.attributes._createComponentOfType) {
                 return;
             }
             const path = refResolution.unresolvedPath ?? [];
@@ -601,17 +601,17 @@ export function convertRepeatsToLists({
                 forListIdx = forList.copy.componentIdx;
                 forList.copy.componentIdx = nComponents++;
                 forList.copy.attributes = {
-                    createComponentOfType: {
+                    _createComponentOfType: {
                         type: "primitive",
-                        name: "createComponentOfType",
+                        name: "_createComponentOfType",
                         primitive: {
                             type: "string",
                             value: forList.listClass.componentType,
                         },
                     },
-                    createComponentIdx: {
+                    _createComponentIdx: {
                         type: "primitive",
-                        name: "createComponentIdx",
+                        name: "_createComponentIdx",
                         primitive: { type: "number", value: forListIdx },
                     },
                 };
@@ -971,8 +971,11 @@ export function convertRepeatsToLists({
             const coordinates = xs.component.children.filter(
                 (child) => typeof child !== "string" || child.trim() !== "",
             );
+            // A point of one coordinate is sized by that coordinate's value
+            // (`<point>(<math>($v, 2)</math>)</point>` is `(1, 2)`), which
+            // an entry, sized by the coordinates written, is not (#2221).
             if (
-                coordinates.length === 0 ||
+                coordinates.length < 2 ||
                 !coordinates.every(
                     (coordinate) =>
                         typeof coordinate !== "string" &&
@@ -1243,10 +1246,51 @@ export function convertRepeatsToLists({
             : entryType !== undefined;
     }
 
-    /** The class of the list under `nodeIdx`, if it is one. */
+    /**
+     * Whether `component` is built as an error it holds as the document
+     * runs: it holds an `_error` as a child, or in a child that is built
+     * as that error too (`<math><bogus/></math>`). A component that can't
+     * show an error among its children becomes it (`ComponentBuilder`);
+     * a composite (a `<group>`) or one that can show it (a `<p>`) stops
+     * it there.
+     */
+    function builtAsHeldError(component: SerializedComponent): boolean {
+        return (component.children ?? []).some((child) => {
+            if (typeof child !== "object") {
+                return false;
+            }
+            const type = child.componentType;
+            if (type === "_error") {
+                return true;
+            }
+            const childClass: any =
+                componentInfoObjects.allComponentClasses[type];
+            return (
+                childClass !== undefined &&
+                !childClass.canDisplayChildErrors &&
+                !componentInfoObjects.isCompositeComponent({
+                    componentType: type,
+                }) &&
+                builtAsHeldError(child)
+            );
+        });
+    }
+
+    /**
+     * The class of the list under `nodeIdx`, if it is one. Not of a list
+     * holding an error (an input written in it, `doenet-e0100`, a `<math>`
+     * with commas, `doenet-e0098`, an unknown tag, `doenet-e0002`, also
+     * inside a `<math>` there): a list can't show an error among its
+     * children, so it is built as that error, which has no entries to read
+     * (`builtAsHeldError`).
+     */
     function entryListClass(nodeIdx: number) {
         const type = referentType(nodeIdx);
-        if (type === undefined) {
+        const component = componentsByIdx.get(nodeIdx);
+        if (
+            type === undefined ||
+            (component !== undefined && builtAsHeldError(component))
+        ) {
             return undefined;
         }
         const listClass = referentClass(nodeIdx, type) as any;
@@ -1370,7 +1414,7 @@ export function convertRepeatsToLists({
                     return true;
                 }
                 addWithAncestors(component.componentIdx);
-                const created = component.attributes.createComponentIdx;
+                const created = component.attributes._createComponentIdx;
                 if (created?.type === "primitive") {
                     addWithAncestors(Number(created.primitive.value));
                 }
@@ -1384,14 +1428,13 @@ export function convertRepeatsToLists({
      * (`<graph extend="$g"/>`), whose copies are drawn in it.
      */
     function makesGraph(component: SerializedComponent) {
-        const created = component.attributes.createComponentOfType;
+        const created = component.attributes._createComponentOfType;
         if (created?.type !== "primitive") {
             return false;
         }
-        const type =
-            componentInfoObjects.componentTypeLowerCaseMapping[
-                String(created.primitive.value).toLowerCase()
-            ];
+        const type = componentInfoObjects.componentTypeAsWritten(
+            String(created.primitive.value),
+        );
         return (
             type !== undefined &&
             componentInfoObjects.isInheritedComponentType({

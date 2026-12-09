@@ -160,7 +160,15 @@ choices are selected within a `<choiceInput>{:dn}`.
 ```
 
 The `inline` attribute provides a pull-down menu for `<choice>{:dn}` 
-selection rather than the default radio buttons.
+selection rather than the default radio buttons. It is read when the
+document loads, so write it as text (`inline`, `inline="true"` or
+`inline="false"`), not as a reference. One made with `copy` or `extend`
+that doesn't write `inline` takes the one written on its source (not one
+the source takes from an `<answer>{:dn}` holding it). The choices of an inline
+`<choiceInput>{:dn}` are shown as text in its menu, so they may not hold an
+input; the choices of one shown as a list of choices may. So an inline one
+made with `copy` or `extend` from one shown as a list of choices, one of whose
+choices holds an input, is an error too.
 
 
 ---
@@ -356,6 +364,11 @@ The `selectedIndices` property renders an array of the indices of all choices se
 
 The `selectedValues` property renders an array of the values contained 
 in all of the choices selected by the user.
+
+Their type is decided by the choices as written, before anyone selects one: maths when
+every choice holds one math (a `<math>{:dn}`, a `<number>{:dn}` or an `<m>{:dn}`) and
+nothing else, not even space around it, and texts otherwise. So `<point extend="$question1"/>{:dn}` is an error as soon as the
+document loads if any choice is a text, even one a `<repeat>{:dn}` makes later.
 
 
 

@@ -51,9 +51,9 @@ describe("List operator results as children @group4", async () => {
 
     <p name="pWhich">$which</p>
     <p name="pInline">The draws are in $which.</p>
-    <math name="mWhich">$which</math>
+    <math name="mWhich">($which)</math>
     <math name="mExpr">$which + 1</math>
-    <math name="mPerm">$perm</math>
+    <math name="mPerm">($perm)</math>
     <text name="tCum">$cum</text>
     <p name="pSum"><sum>$which</sum></p>
     <p name="pCount"><count>$which</count></p>
@@ -76,9 +76,11 @@ describe("List operator results as children @group4", async () => {
         await expectTexts(core, resolvePathToNodeIdx, {
             pWhich: "2, 3, 4",
             pInline: "The draws are in 2, 3, 4.",
-            mWhich: "2, 3, 4",
-            mExpr: "(2, 3, 4) + 1",
-            mPerm: "3, 1, 2, 4",
+            // in brackets, a list is its items (D82); outside them, a type
+            // mismatch, a blank (D81 item 5)
+            mWhich: "(2, 3, 4)",
+            mExpr: "＿ + 1",
+            mPerm: "(3, 1, 2, 4)",
             tCum: "30, 75, 87, 147",
             pText: "3, 1, 2, 4",
             pSum: "9",
@@ -115,18 +117,10 @@ describe("List operator results as children @group4", async () => {
         });
 
         for (const [n, which, mExpr, sum, count, indexed, chained] of [
-            [
-                "5",
-                "2, 3, 4, 5, 5",
-                "(2, 3, 4, 5, 5) + 1",
-                "19",
-                "5",
-                "3",
-                "2, 5, 9, 14, 19",
-            ],
-            ["1", "2", "2 + 1", "2", "1", "", "2"],
-            ["0", "", "＿ + 1", "＿", "＿", "", ""],
-            ["2", "2, 3", "(2, 3) + 1", "5", "2", "3", "2, 5"],
+            ["5", "2, 3, 4, 5, 5", "＿ + 1", "19", "5", "3", "2, 5, 9, 14, 19"],
+            ["1", "2", "＿ + 1", "2", "1", "＿", "2"],
+            ["0", "", "＿ + 1", "＿", "＿", "＿", ""],
+            ["2", "2, 3", "＿ + 1", "5", "2", "3", "2, 5"],
         ]) {
             await updateMathInputValue({
                 latex: n,
@@ -136,7 +130,12 @@ describe("List operator results as children @group4", async () => {
             await expectTexts(core, resolvePathToNodeIdx, {
                 pWhich: which,
                 pInline: `The draws are in ${which}.`,
-                mWhich: which === "" ? "＿" : which,
+                mWhich:
+                    which === ""
+                        ? "＿"
+                        : which.includes(",")
+                          ? `(${which})`
+                          : which,
                 mExpr,
                 pSum: sum,
                 pCount: count,
@@ -186,7 +185,7 @@ describe("List operator results as children @group4", async () => {
     <tally name="t" displayDecimals="1">1 2 2</tally>
     <p name="p">$cum</p>
     <p name="pNoList">$cumNoList</p>
-    <math name="m">$cum</math>
+    <math name="m">($cum)</math>
     <p name="pRef">$cum[2]</p>
     <p name="pCopy"><cumulativeSum extend="$cum" /></p>
     <p name="pT">$t</p>
@@ -197,7 +196,7 @@ describe("List operator results as children @group4", async () => {
         await expectTexts(core, resolvePathToNodeIdx, {
             p: "1.2, 3.6, 7",
             pNoList: "136",
-            m: "1.23, 3.58, 7.04",
+            m: "(1.23, 3.58, 7.04)",
             pRef: "3.6",
             pCopy: "1.2, 3.6, 7",
             pT: "1, 2",
@@ -269,7 +268,7 @@ describe("List operator results as children @group4", async () => {
         });
     });
 
-    it("a reference to a hidden operator shows its results", async () => {
+    it("a reference to a hidden operator is hidden with it, and its entries collected on their own are shown", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <booleanInput name="show" />
@@ -289,9 +288,12 @@ describe("List operator results as children @group4", async () => {
     `,
         });
 
-        for (const [show, pCollectList, pExtend] of [
-            [false, "", ""],
-            [true, "1, 3", "1, 3"],
+        // A reference to the operator, or to what holds such a reference,
+        // is hidden with it (D9, D66 decision 1). Its entries collected one
+        // by one take their own `hide`, not the operator's (D29 rule 4).
+        for (const [show, shown] of [
+            [false, ""],
+            [true, "1, 3"],
         ] as const) {
             if (show) {
                 await updateBooleanInputValue({
@@ -301,13 +303,13 @@ describe("List operator results as children @group4", async () => {
                 });
             }
             await expectTexts(core, resolvePathToNodeIdx, {
-                pRef: "1, 3",
+                pRef: shown,
                 pCollect: "1, 3",
-                pCollectList,
-                pExtend,
+                pCollectList: shown,
+                pExtend: shown,
                 pGroup: "",
                 pHidden: "",
-                pGroupOfRef: "1, 3",
+                pGroupOfRef: shown,
             });
             // The `text` of a copy of a `<p>` is blank on `main` too, so
             // read what its renderers show.
@@ -317,7 +319,7 @@ describe("List operator results as children @group4", async () => {
                     await core.returnAllStateVariables(false, true),
                     await resolvePathToNodeIdx("pRefOfRef"),
                 ),
-            ).eq("1, 3");
+            ).eq(shown);
         }
     });
 
@@ -589,13 +591,15 @@ describe("List operator results as children @group4", async () => {
     <math name="mExpr">$c[2].value + 1</math>
     <text name="tText">$c[2].text</text>
     <number name="nDigits">$c[2].displayDigits</number>
-    <p name="pAllValue">$c.value</p>
-    <p name="pAllText">$c.text</p>
+    <p name="pAllValue">$c</p>
+    <p name="pAllText"><text>$c</text></p>
+    <p name="pOld">$c.value $c.text</p>
     <p name="pAllFixed">$c.fixed</p>
+    <p name="pEachFixed">$c[1].fixed $c[2].fixed</p>
     <p name="pAllDigits">$c.displayDigits</p>
     <p name="pAllStyle">$c.styleNumber</p>
-    <p name="pSum"><sum>$c.number</sum></p>
-    <p name="pNumbers">$s[2].math $s[2].text $s.text</p>
+    <p name="pSum"><sum><repeat for="$c" valueName="ev">$ev.number</repeat></sum></p>
+    <p name="pNumbers">$s[2].math $s[2].text $s</p>
     <text name="tNumbers">$s[$i].text</text>
     `,
         });
@@ -606,7 +610,7 @@ describe("List operator results as children @group4", async () => {
             pLatex: "3.7",
             pNumber: "3.7",
             pIndexBy: "3.7",
-            pPast: "",
+            pPast: "＿",
             pSettings: "3 true false true 1 (0, 0)",
             mValue: "3.7",
             nValue: "3.7",
@@ -615,10 +619,18 @@ describe("List operator results as children @group4", async () => {
             nDigits: "3",
             pAllValue: "1.23, 3.7, 7.41",
             pAllText: "1.23, 3.7, 7.41",
-            pAllFixed: "true, true, true",
+            // a list's value and text are not properties of its own (D59);
+            // they were each entry's read together
+            pOld: "＿ ＿",
+            // a collection's own setting (COLL-2); each result is fixed
+            pAllFixed: "false",
+            pEachFixed: "true true",
             pAllDigits: "3, 3, 3",
             pAllStyle: "1",
+            // each result's `number`, read by a repeat: `$c.number` was each
+            // entry's (D41); a property after a list is its own (D59)
             pSum: "12.35",
+            // `$s` for the indices: `$s.text` names nothing (D59)
             pNumbers: "2 2 1, 2, 3",
             tNumbers: "2",
         });
@@ -651,7 +663,8 @@ describe("List operator results as children @group4", async () => {
             nDigits: "1",
             pAllValue: "1, 4, 7, 10",
             pAllText: "1, 4, 7, 10",
-            pAllFixed: "true, true, true, true",
+            pAllFixed: "false",
+            pEachFixed: "true true",
             pAllDigits: "1, 1, 1, 1",
             pNumbers: "2 2 1, 2, 3, 4",
             tNumbers: "3",
@@ -664,12 +677,13 @@ describe("List operator results as children @group4", async () => {
         });
 
         await expectTexts(core, resolvePathToNodeIdx, {
-            pValue: "",
-            pText: "",
-            pIndexBy: "",
+            pValue: "＿",
+            pText: "＿",
+            pIndexBy: "＿",
             pAllValue: "1",
-            pAllFixed: "true",
-            pNumbers: "  1",
+            pAllFixed: "false",
+            pEachFixed: "true ＿",
+            pNumbers: "＿ ＿ 1",
         });
     });
 
@@ -691,10 +705,10 @@ describe("List operator results as children @group4", async () => {
     <text name="tDoenetML">$c[2].doenetML</text>
     <math name="mX">$c[2].x + 1</math>
     <number name="nDimensions">$c[2].numDimensions + 1</number>
-    <p name="pAllX">$c.x</p>
-    <p name="pAllMatrix">$c.matrix</p>
-    <p name="pAllSizes">$c.matrixSize</p>
-    <p name="pAllNumeric">$e.isNumeric</p>
+    <p name="pAllX"><repeat for="$c" valueName="ev">$ev.x</repeat></p>
+    <p name="pAllMatrix"><repeat for="$c" valueName="ev">$ev.matrix</repeat></p>
+    <p name="pAllSizes"><repeat for="$c" valueName="ev">$ev.matrixSize</repeat></p>
+    <p name="pAllNumeric"><repeat for="$e" valueName="ev">$ev.isNumeric</repeat></p>
     <p name="pAllDoenetML">$c.doenetML</p>
     `,
         });
@@ -711,6 +725,8 @@ describe("List operator results as children @group4", async () => {
             tDoenetML: doenetML,
             mX: "3.85 + 1",
             nDimensions: "2",
+            // every result's, read by a repeat over `c` (D59: `$c.x` names
+            // nothing)
             pAllX: "1.5, 3.8",
             pAllMatrix: "[[1.5]], [[3.8]]",
             pAllSizes: "1, 1, 1, 1",

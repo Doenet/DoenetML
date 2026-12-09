@@ -20,6 +20,10 @@ import {
     createComponentInfoObjects,
     SchemaSubarrayDescription,
 } from "../../doenetml-worker-javascript/src/utils/componentInfoObjects";
+import {
+    LIST_VALUE_TYPES,
+    listTypeNamed,
+} from "../../doenetml-worker-javascript/src/utils/listTypes";
 import type { MathDefaultValue, ValidValueEntry } from "../src/schema";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -64,6 +68,13 @@ export function getExistingDocSlugs(): Set<string> {
  *   `{ objectType: "math-expression", tree: ... }`, which is opaque to a
  *   reader. Replace them with a `{ type: "math", latex }` sentinel so the
  *   docs UI can render the LaTeX with MathJax.
+ *
+ * - A finite number that is not an integer is shown to authors to at most
+ *   four significant digits, so a default computed as a fraction (a
+ *   `<video>`'s `aspectRatio`, 16/9) reads `1.778`, not
+ *   `1.7777777777777777`. Integers (`12345` too) and short decimals
+ *   (`0.1`, `1e-14`) are unchanged. The component keeps its exact default;
+ *   only what the schema shows is rounded.
  */
 function encodeDefaultValueForJson(val: unknown): unknown {
     if (isMathExpression(val)) {
@@ -73,7 +84,8 @@ function encodeDefaultValueForJson(val: unknown): unknown {
         };
         return sentinel;
     }
-    if (typeof val !== "number" || Number.isFinite(val)) return val;
+    if (typeof val !== "number" || Number.isInteger(val)) return val;
+    if (Number.isFinite(val)) return Number(val.toPrecision(4));
     if (Number.isNaN(val)) return "NaN";
     return val > 0 ? "Infinity" : "-Infinity";
 }
@@ -154,10 +166,41 @@ type AttributeObject = {
      * `AttributeDefinition.suggestedValues` in the worker for the contract.
      */
     suggestedValues?: ValidValueEntry[];
+    /** See `AttributeDefinition.namesListType` in the worker. */
+    namesListType?: boolean;
+    /** See `AttributeDefinition.valueNamesComponentType` in the worker. */
+    valueNamesComponentType?: boolean;
     valueForTrue?: unknown;
     valueForFalse?: unknown;
     description: string;
 };
+
+/**
+ * The values of an attribute naming a `<list>`'s type (D83,
+ * `listTypeNamed`): the value types, `content` and every author tag that
+ * names an object, and, for a tag naming none but meaning one, the type to
+ * write (`integer` → `number`, a content tag → `content`).
+ */
+function listTypeValues(
+    componentInfoObjects: Parameters<typeof listTypeNamed>[1],
+): {
+    values: string[];
+    valueSuggestions: Record<string, string>;
+} {
+    const values: string[] = [...LIST_VALUE_TYPES, "content"];
+    const valueSuggestions: Record<string, string> = {};
+    for (const tag of Object.keys(
+        componentInfoObjects.allComponentClasses,
+    ).sort()) {
+        const named = listTypeNamed(tag, componentInfoObjects);
+        if (named.kind === "object") {
+            values.push(tag);
+        } else if (named.kind === "none" && named.suggestion !== undefined) {
+            valueSuggestions[tag] = named.suggestion;
+        }
+    }
+    return { values, valueSuggestions };
+}
 
 /**
  * Reject a `{value, description}` list that bypassed the TypeScript contract.
@@ -453,6 +496,22 @@ type SchemaAttribute = {
      * doesn't contain.
      */
     suggestedValuesOnly?: boolean;
+    /**
+     * For an attribute naming a `<list>`'s type (`namesListType`, D83), the
+     * type to write for a value that names none but means one: `number` for
+     * `integer`, `content` for a content tag (`p`, `section`). Its `values`
+     * are then every type a list may be (the value types, `content` and
+     * every object tag), while `autocompleteValues` are the few offered
+     * (`suggestedValuesOnly`).
+     */
+    valueSuggestions?: Record<string, string>;
+    /**
+     * `true` when the attribute's value names a tag (`<collect
+     * componentType>`, a `<list>`'s `type`), matched exactly (NAME-0, D62):
+     * a value naming a tag in another case is applied under the tag's
+     * spelling, with `doenet-w0197`, for now.
+     */
+    namesComponentType?: boolean;
     /**
      * `true` when the attribute is list-valued (e.g. `createComponentOfType:
      * "textList"`) and declares `validValues`. In that case `validValues`
@@ -902,7 +961,7 @@ export function getSchema(
         //
         //   (a) Attribute is excluded *and* declares a `createStateVariable`
         //       — hides the companion state var alongside the attribute
-        //       (PR #1090; covers `<booleanInput>`'s `collaborateGroups`).
+        //       (PR #1090; covers `<subsetOfRealsInput>`'s `xMin`).
         //
         //   (b) Attribute declares `stateVarExcludeFromSchema` — keeps the
         //       attribute author-facing but hides its plumbing-named
@@ -976,6 +1035,9 @@ export function getSchema(
             // Docs-only grouping metadata, surfaced into the reference docs.
             if (attrDef.groupName !== undefined) {
                 attrSpec.groupName = attrDef.groupName;
+            }
+            if (attrDef.valueNamesComponentType) {
+                attrSpec.namesComponentType = true;
             }
             if (attrDef.highlighted !== undefined) {
                 attrSpec.highlighted = attrDef.highlighted;
@@ -1076,6 +1138,16 @@ export function getSchema(
                 // read `autocompleteValues` and are unaffected.
                 attrSpec.autocompleteValues = attrDef.suggestedValues;
                 attrSpec.suggestedValuesOnly = true;
+                if (attrDef.namesListType) {
+                    // every type a `<list>` may be (D83), as the load reads
+                    // it: too many to offer, but the language server checks
+                    // a value against them, and suggests a type for a value
+                    // naming none but meaning one
+                    Object.assign(
+                        attrSpec,
+                        listTypeValues(componentInfoObjects as any),
+                    );
+                }
             } else if (
                 attrDef.createPrimitiveOfType === "boolean" ||
                 attrDef.createComponentOfType === "boolean"

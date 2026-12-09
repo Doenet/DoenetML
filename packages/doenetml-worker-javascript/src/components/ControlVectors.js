@@ -3,6 +3,16 @@ import VectorListComponent from "./VectorList";
 export default class ControlVectors extends VectorListComponent {
     static componentType = "controlVectors";
 
+    // The control vectors of one point of a `<curve>`, not a collection
+    // D41 names: its `direction` and `pointNumber` stay properties
+    // (`bindValueTo="$cv.direction"`).
+    static attributesAreProperties = true;
+
+    // Not a collection (COLL-1), though built on `<vectorList>`'s code
+    // (COMP-4): a `copy` given vectors replaces its source's, as an
+    // object's (D78 decision 2), rather than adding to them.
+    static holdsItems = false;
+
     static componentDocs = {
         summary:
             "Bezier control vectors at points defining a curve (used inside `<bezierControls>`)",

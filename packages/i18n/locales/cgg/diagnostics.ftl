@@ -84,13 +84,9 @@ line-equation-invalid-format = Enshoneka y'enkyangano y'omurongo omu birikuhindu
 
 ray-overprescribed-through = Omurasho gutairweho na through, endpoint na direction.  Nitureengaho through eyatairweho.
 
-ray-dimension-mismatch = numDimensions tirikuhikaana omu murasho.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vekita etairweho na head, tail na displacement.  Nitureengaho head eyatairweho.
-
-vector-dimension-mismatch = numDimensions tirikuhikaana omuri vekita.
 
 ## Attracting and constraining
 

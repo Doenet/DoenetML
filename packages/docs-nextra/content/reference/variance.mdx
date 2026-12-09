@@ -70,7 +70,7 @@ The `<variance>{:dn}` component renders the variance of a named `<numberList>{:d
 </mathInput></p>
 
 <p>You've entered:   
-  <numberList name="userList">$mi</numberList>
+  <numberList name="userList">$mi.list</numberList>
 </p>
 
 <p>The variance of your list of numbers is = 
@@ -79,8 +79,8 @@ The `<variance>{:dn}` component renders the variance of a named `<numberList>{:d
 ```
 
 
-Since there is no numberInput component, the `<mathInput>{:dn}` is used to store a user's numerical list. This 
-must then be defined as a `<numberList>{:dn}`. The named `<numberList>{:dn}` is then referenced by 
+Since there is no numberInput component, the `<mathInput>{:dn}` is used to store a user's numerical list. A
+math is one value, so its items, `$mi.list`, are given to a `<numberList>{:dn}`. The named `<numberList>{:dn}` is then referenced by 
 the `<variance>{:dn}` component to compute the numerical variance.
 
 

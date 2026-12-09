@@ -43,13 +43,9 @@ line-equation-invalid-format = Lolenge ebongi te mpo na ekwasiɔ ya molɔngɔ na
 
 ray-overprescribed-through = Mwinda elimbolami na through, endpoint mpe direction nyonso misato. through oyo elimbolami etalelami te.
 
-ray-dimension-mismatch = numDimensions ekokani te na kati ya mwinda.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vɛktɛrɛ elimbolami na head, tail mpe displacement nyonso misato. head oyo elimbolami etalelami te.
-
-vector-dimension-mismatch = numDimensions ekokani te na kati ya vɛktɛrɛ.
 
 ## Attracting and constraining
 

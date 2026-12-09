@@ -1,14 +1,17 @@
 import me from "math-expressions";
+import { deepClone } from "@doenet/utils";
 import BaseComponent from "./BaseComponent";
 import {
     pathHasIndexComponents,
     referenceSlotDefinitions,
     emptyValueOfType,
+    missingResponseValue,
     referentOrFallback,
     unorderedDefinition,
     valueMissingDefinition,
 } from "./referenceSlotDefinitions";
 import { currentReferentValue } from "../../utils/referentDescription";
+import { BLANK_RENDERER_TYPE } from "../../utils/missing";
 import { LIST_ENTRY_PREFIX } from "../../utils/listEntryReference";
 import {
     CONTEXT_ATTRIBUTES,
@@ -19,6 +22,9 @@ import {
     shadowAttributeReference,
 } from "../../utils/variableRefAttribute";
 import {
+    hiddenMadeForName,
+    isNameAlone,
+    madeForNameDependencies,
     parentDrawsValueReferences,
     variableOfCopiedReferentVariable,
     variableOfReferentVariable,
@@ -195,6 +201,11 @@ export default class ValueRef extends BaseComponent {
         if (!this.isDrawn) {
             return undefined;
         }
+        // While it has nothing to read, it is drawn as a blank (D37), as
+        // `RendererInstructionBuilder.updateDrawnMissing` records.
+        if (this.drawnMissing) {
+            return BLANK_RENDERER_TYPE;
+        }
         return this.componentInfoObjects.allComponentClasses[
             this.presentedComponentType
         ]?.rendererType;
@@ -258,7 +269,12 @@ export default class ValueRef extends BaseComponent {
      */
     async _performOnReferent(
         actionName,
-        { actionId, sourceInformation = {}, skipRendererUpdate = false } = {},
+        {
+            actionId,
+            gestureId,
+            sourceInformation = {},
+            skipRendererUpdate = false,
+        } = {},
     ) {
         const referentInfo =
             this.fixedReferent ?? (await this.stateValues.referentInfo);
@@ -271,6 +287,7 @@ export default class ValueRef extends BaseComponent {
                 : "focus",
             componentIdx: referentInfo.componentIdx,
             actionId,
+            gestureId,
             sourceInformation,
             skipRendererUpdate,
         });
@@ -340,13 +357,21 @@ export default class ValueRef extends BaseComponent {
         // A reference is hidden with its parent or with the composite that
         // made it. One that is read for its value is never hidden with its
         // referent: `<math>$n+1</math>` uses the value of a hidden `n`. One
-        // that is drawn is hidden where the copy made for it would not have
-        // been shown: when it has nothing to read (`valueMissing`; the copy
-        // made no component) and, when it stands for a copy of its referent
+        // that is drawn is hidden, when it stands for a copy of its referent
         // (`copiesReferent`), with the referent's `hide`, which that copy
-        // shadowed (`$t` of `<text hide>`; not `$t.value`).
+        // shadowed (`$t` of `<text hide>`; not `$t.value`), and when it
+        // reads the value of a graphical component in place of a copy of it
+        // (`hiddenWithReferent`: `$P` in a `<label>`, `valueInPlaceOfCopy`
+        // in `Copy.js`). One that has nothing to read (`valueMissing`) is
+        // not hidden but drawn as a blank (D37); `hidden` reads it so that a
+        // change to it updates the children its parent renders
+        // (`markStale`), which then draws it as a blank or as its type
+        // (`RendererInstructionBuilder`).
         stateVariableDefinitions.hidden = {
-            stateVariablesDeterminingDependencies: ["referentInfo"],
+            stateVariablesDeterminingDependencies: [
+                "referentInfo",
+                "originalPath",
+            ],
             returnDependencies({ stateValues = {} }) {
                 const dependencies = {
                     parentHidden: {
@@ -362,21 +387,34 @@ export default class ValueRef extends BaseComponent {
                 if (!component.isDrawn) {
                     return dependencies;
                 }
-                if (!component.fixedReferent) {
-                    dependencies.valueMissing = {
-                        dependencyType: "stateVariable",
-                        variableName: "valueMissing",
-                    };
-                }
+                dependencies.valueMissing = {
+                    dependencyType: "stateVariable",
+                    variableName: "valueMissing",
+                };
                 const referentInfo =
                     component.fixedReferent ?? stateValues.referentInfo;
-                if (component.doenetAttributes.copiesReferent && referentInfo) {
+                if (
+                    (component.doenetAttributes.copiesReferent ||
+                        component.doenetAttributes.hiddenWithReferent) &&
+                    referentInfo
+                ) {
                     dependencies.referentHide = {
                         dependencyType: "stateVariable",
                         componentIdx: referentInfo.componentIdx,
                         variableName: "hide",
                         variablesOptional: true,
                     };
+                    // by the name alone, also by the composites made for
+                    // the name (`hideMadeForName`, #2750 item 5)
+                    if (
+                        component.doenetAttributes.copiesReferent &&
+                        isNameAlone(stateValues.originalPath)
+                    ) {
+                        Object.assign(
+                            dependencies,
+                            madeForNameDependencies(referentInfo.componentIdx),
+                        );
+                    }
                 }
                 // An entry of a list that shows each entry as its source
                 // (`<collect>`, `<sort>`) is hidden as the copy of the entry
@@ -395,14 +433,48 @@ export default class ValueRef extends BaseComponent {
                         hidden: Boolean(
                             dependencyValues.parentHidden ||
                             dependencyValues.sourceCompositeHidden ||
-                            dependencyValues.valueMissing ||
                             dependencyValues.referentHide ||
+                            hiddenMadeForName(dependencyValues) ||
                             entryHide,
                         ),
                     },
                 };
             },
             markStale: () => ({ updateParentRenderedChildren: true }),
+        };
+
+        // Whether the reference is hidden for a parent that reads its
+        // children while ignoring its own hiding (a `<label>`'s value, a
+        // `<choice>`'s text): as `hidden`, but not with its parent, and with
+        // the composite that made it only by that composite's own hiding.
+        // So `$P` in the `<label>` of another point is left out of the label
+        // when `P` is hidden, as it is not drawn there, and kept when the
+        // label's object is hidden (#571).
+        const hiddenDefinition = stateVariableDefinitions.hidden;
+        stateVariableDefinitions.hiddenIgnoreParent = {
+            stateVariablesDeterminingDependencies: [
+                "referentInfo",
+                "originalPath",
+            ],
+            returnDependencies(args) {
+                const dependencies = hiddenDefinition.returnDependencies.call(
+                    this,
+                    args,
+                );
+                delete dependencies.parentHidden;
+                delete dependencies.valueMissing;
+                dependencies.sourceCompositeHidden = {
+                    ...dependencies.sourceCompositeHidden,
+                    variableName: "hiddenIgnoreParent",
+                };
+                return dependencies;
+            },
+            definition: (args) => {
+                const result = hiddenDefinition.definition(args);
+                return {
+                    setValue: { hiddenIgnoreParent: result.setValue.hidden },
+                };
+            },
         };
 
         // The composite expander sets this directly on every replacement of
@@ -593,6 +665,21 @@ export default class ValueRef extends BaseComponent {
                 }
             }
             serialized.state.value = await this.stateValues.value;
+            // Made from the value it reads, not DoenetML of its own, so a
+            // `copy` holds that value through a reload (`copySnapshotOf`,
+            // CPY-5), as it holds what it made from a property
+            serialized.holdsValue = true;
+            // What it captured is what the component made from this with
+            // the state carried (a `copyWithState`) was made with, so a
+            // `copy` of that one starts from it (`initialEssentialState`,
+            // D33), not from a reader's later change to it. The baseline
+            // inherited from the reference itself has none of it.
+            if (!parameters.withoutReaderState) {
+                serialized.initialEssentialState = {
+                    ...(serialized.initialEssentialState ?? {}),
+                    ...deepClone(serialized.state),
+                };
+            }
         }
         return serialized;
     }
@@ -644,23 +731,36 @@ export default class ValueRef extends BaseComponent {
      * and `componentTypeAsResponse` (`valueAsResponseDefinition`), which only
      * an `<answer>` (of the references in its awards) and a
      * `<considerAsResponses>` (of its children) ask for. A reference a copy
-     * made at run time has no `valueMissing`, but has the other two.
-     * `pastEndOfList` (`pastEndOfListDefinition`), which a list asks of its
-     * children, is likewise the reference's own.
+     * made at run time is missing only when its referent is a missing
+     * component (`fixedReferentMissingDefinition`). `namesNothing`
+     * (`namesNothingDefinition`), which a `<point>` or `<vector>` asks of
+     * what it holds (`contentNamesNothingDefinition`, #2596), is likewise the
+     * reference's own.
      */
     createOnDemandStateVariableDefinitions({
         stateVariable,
         classDefinitions,
     }) {
         if (stateVariable === "valueMissing") {
-            return this.fixedReferent
-                ? []
-                : [[stateVariable, valueMissingDefinition()]];
+            return [
+                [
+                    stateVariable,
+                    this.fixedReferent
+                        ? fixedReferentMissingDefinition(this.fixedReferent)
+                        : valueMissingDefinition(),
+                ],
+            ];
         }
-        if (stateVariable === "pastEndOfList") {
-            return this.fixedReferent
-                ? []
-                : [[stateVariable, pastEndOfListDefinition()]];
+        if (stateVariable === "namesNothing") {
+            return [
+                [
+                    stateVariable,
+                    namesNothingDefinition(
+                        this.fixedReferent,
+                        this.componentInfoObjects,
+                    ),
+                ],
+            ];
         }
         if (stateVariable === "valueAsResponse") {
             return [
@@ -684,6 +784,9 @@ export default class ValueRef extends BaseComponent {
                 ],
             ];
         }
+        if (stateVariable === "responseMadeBy") {
+            return [[stateVariable, responseMadeByDefinition()]];
+        }
         // `fixed` and `fixLocation` are the referent's alongside where the
         // reference sits, as for any reference (`utils/contextAttribute.js`).
         if (CONTEXT_ATTRIBUTES.includes(stateVariable)) {
@@ -696,6 +799,7 @@ export default class ValueRef extends BaseComponent {
                         ownAttribute: false,
                         sourceDependency:
                             referentContextDependency(stateVariable),
+                        listEntrySourceOf: referentListEntrySource,
                         stateVariablesDeterminingDependencies: this
                             .fixedReferent
                             ? undefined
@@ -820,6 +924,7 @@ const VALUE_REFERENCE_DOENET_ATTRIBUTES = [
     "adapterVariable",
     "fixedReferent",
     "copiesReferent",
+    "hiddenWithReferent",
     "listEntryAdapterProperty",
     "readsReferentAdapter",
 ];
@@ -896,6 +1001,36 @@ function referentContextDependency(attributeName) {
 }
 
 /**
+ * The entry of a list a reference to one entry reads `fixed` and
+ * `fixLocation` of the entry's source from, given its `referentInfo` (or the
+ * referent a copy fixed): the list's arrays holding them for each entry
+ * (`listEntryContextArrays`), so that `$c[1]` of a `<collect>` is fixed when
+ * the component it collected is (#2239). None for a reference to a list
+ * that holds no such arrays, or to something else.
+ */
+function referentListEntrySource(component, stateValues) {
+    const referentInfo = component.fixedReferent ?? stateValues.referentInfo;
+    if (referentInfo?.listEntryPosition === undefined) {
+        return undefined;
+    }
+    const variables =
+        component.componentInfoObjects.allComponentClasses[
+            referentInfo.componentType
+        ]?.listEntryContextArrays;
+    if (!variables) {
+        return undefined;
+    }
+    const index = referentInfo.listEntryPosition - 1;
+    return {
+        componentIdx: referentInfo.componentIdx,
+        index,
+        variables,
+        // its own entry, where the list holds one per entry (D79)
+        entryVariables: referentInfo.listEntryContextVariables,
+    };
+}
+
+/**
  * The actions by which the renderer of a type reports a click or a focus,
  * which a drawn reference that stands for a copy of its referent passes on
  * to the referent (`_performOnReferent`).
@@ -907,49 +1042,26 @@ const REFERENT_ACTIONS = {
 };
 
 /**
- * The definition of `pastEndOfList`, made on demand for a reference that
- * resolves itself: whether it reads an entry of a list component past the
- * list's last entry (`$l[5]` of a list of two). It reads the number of the
- * list's entries, not the entry's value, so a list that skips such a
- * reference among its values (`AuthoredValueList.js`) counts its entries
- * from the sizes of the lists it reads entries of.
+ * The definition of `responseMadeBy`, made on demand: the index of the
+ * composite (a `_copy`) that made this reference, or `null` for one written
+ * in the document. The value references one reference made for each entry of
+ * a list (`$mi` of a `<mathInput list>`) share it, so an `<answer>` records
+ * them as one response holding the list (D84); those a `<repeat>` makes in
+ * its iterations (`$mi[$v]`), written at one place, don't.
  */
-function pastEndOfListDefinition() {
+function responseMadeByDefinition() {
     return {
-        stateVariablesDeterminingDependencies: ["referentInfo"],
-        returnDependencies({ stateValues, componentInfoObjects }) {
-            const referentInfo = stateValues.referentInfo;
-            const countVariable =
-                referentInfo?.listEntryPosition === undefined
-                    ? undefined
-                    : componentInfoObjects.allComponentClasses[
-                          referentInfo.componentType
-                      ]?.listEntryCountVariable;
-            if (countVariable === undefined) {
-                return {};
-            }
-            return {
-                referentInfo: {
-                    dependencyType: "stateVariable",
-                    variableName: "referentInfo",
-                },
-                numEntries: {
-                    dependencyType: "stateVariable",
-                    componentIdx: referentInfo.componentIdx,
-                    variableName: countVariable,
-                },
-            };
-        },
-        definition({ dependencyValues }) {
-            return {
-                setValue: {
-                    pastEndOfList:
-                        dependencyValues.numEntries !== undefined &&
-                        dependencyValues.referentInfo.listEntryPosition >
-                            dependencyValues.numEntries,
-                },
-            };
-        },
+        returnDependencies: () => ({
+            sourceComposite: {
+                dependencyType: "sourceCompositeIdentity",
+            },
+        }),
+        definition: ({ dependencyValues }) => ({
+            setValue: {
+                responseMadeBy:
+                    dependencyValues.sourceComposite?.componentIdx ?? null,
+            },
+        }),
     };
 }
 
@@ -969,8 +1081,9 @@ function pastEndOfListDefinition() {
  * operands of an operator such as `<sum>` or `<and>`) or an empty text (in a
  * `<text>`), so that the number of responses does not depend on where the
  * answer is or whether an entry is there. A reference a copy made at run
- * time has no `valueMissing` and is never missing: the copy makes no
- * reference for an entry that is not there.
+ * time is missing only when its referent is a missing component (D37,
+ * `fixedReferentMissingDefinition`): the copy makes no reference for an
+ * entry that is not there.
  *
  * A variable that is there but holds no value is recorded as the empty value
  * of the referenced type (`referencedComponentType`), as the copy's
@@ -984,15 +1097,18 @@ function valueAsResponseDefinition(referencedComponentType, fixedReferent) {
     const definition = {
         returnDependencies({ stateValues = {} }) {
             const referentInfo = fixedReferent ?? stateValues.referentInfo;
-            const dependencies = fixedReferent
-                ? {}
-                : {
-                      valueMissing: {
-                          dependencyType: "stateVariable",
-                          variableName: "valueMissing",
-                      },
-                  };
-            if (referentInfo) {
+            // A reference a copy made at run time is missing when its
+            // referent is (`fixedReferentMissingDefinition`).
+            const dependencies = {
+                valueMissing: {
+                    dependencyType: "stateVariable",
+                    variableName: "valueMissing",
+                },
+            };
+            if (referentInfo?.referencedWholeComponent) {
+                dependencies.wholeReferent =
+                    wholeReferentResponseDependency(referentInfo);
+            } else if (referentInfo) {
                 dependencies.referenced = {
                     dependencyType: "stateVariable",
                     componentIdx: referentInfo.componentIdx,
@@ -1003,13 +1119,31 @@ function valueAsResponseDefinition(referencedComponentType, fixedReferent) {
             return dependencies;
         },
         definition({ dependencyValues, componentInfoObjects }) {
-            let valueAsResponse = dependencyValues.referenced;
             if (dependencyValues.valueMissing) {
-                valueAsResponse = me.fromAst("\uff3f");
-            } else if (
-                valueAsResponse === undefined ||
-                valueAsResponse === null
-            ) {
+                // a missing value of its type (D52 decision 1)
+                return {
+                    setValue: {
+                        valueAsResponse: missingResponseValue(
+                            missingResponseType(
+                                dependencyValues,
+                                referencedComponentType,
+                            ),
+                            componentInfoObjects,
+                        ),
+                    },
+                };
+            }
+            if (dependencyValues.wholeReferent) {
+                return {
+                    setValue: {
+                        valueAsResponse: wholeReferentResponse(
+                            dependencyValues.wholeReferent,
+                        ).value,
+                    },
+                };
+            }
+            let valueAsResponse = dependencyValues.referenced;
+            if (valueAsResponse === undefined || valueAsResponse === null) {
                 valueAsResponse = emptyValueOfType(
                     referencedComponentType,
                     componentInfoObjects,
@@ -1028,29 +1162,254 @@ function valueAsResponseDefinition(referencedComponentType, fixedReferent) {
  * The definition of `componentTypeAsResponse`, made on demand: the type of
  * `valueAsResponse`. That is the type of the referenced variable
  * (`referencedComponentType`, `$P.x` a `math`), or `math` for the blank math
- * recorded when there is nothing to read (never, for a reference a copy
- * made at run time).
+ * recorded when there is nothing to read (for a reference a copy made at
+ * run time, only when its referent is a missing component). For a reference
+ * to a whole component, it is the type the referent is recorded as
+ * (`wholeReferentResponse`).
  */
 function componentTypeAsResponseDefinition(
     referencedComponentType,
     fixedReferent,
 ) {
+    const definition = {
+        returnDependencies({ stateValues = {} }) {
+            const referentInfo = fixedReferent ?? stateValues.referentInfo;
+            const dependencies = {
+                valueMissing: {
+                    dependencyType: "stateVariable",
+                    variableName: "valueMissing",
+                },
+            };
+            if (referentInfo?.referencedWholeComponent) {
+                dependencies.wholeReferent =
+                    wholeReferentResponseDependency(referentInfo);
+            }
+            return dependencies;
+        },
+        definition({ dependencyValues }) {
+            let componentTypeAsResponse = referencedComponentType;
+            if (dependencyValues.valueMissing) {
+                componentTypeAsResponse = missingResponseType(
+                    dependencyValues,
+                    referencedComponentType,
+                );
+            } else if (dependencyValues.wholeReferent) {
+                componentTypeAsResponse = wholeReferentResponse(
+                    dependencyValues.wholeReferent,
+                ).componentType;
+            }
+            return { setValue: { componentTypeAsResponse } };
+        },
+    };
+    if (!fixedReferent) {
+        definition.stateVariablesDeterminingDependencies = ["referentInfo"];
+    }
+    return definition;
+}
+
+/**
+ * The type a reference with nothing to read is recorded as by an `<answer>`
+ * (D52 decision 1: a missing response has its entry's type): the type of
+ * what it reads (`referencedComponentType`), or, for a reference to a whole
+ * component, the type that component is recorded as. A blank math when no
+ * type is known (a reference that names nothing).
+ */
+function missingResponseType(dependencyValues, referencedComponentType) {
+    if (dependencyValues.wholeReferent) {
+        return (
+            dependencyValues.wholeReferent.stateValues?.componentType ??
+            dependencyValues.wholeReferent.componentType ??
+            "math"
+        );
+    }
+    // `_missing` is what a reference that names nothing is made as
+    return referencedComponentType === undefined ||
+        referencedComponentType === "_missing"
+        ? "math"
+        : referencedComponentType;
+}
+
+/**
+ * The dependency on the variables of a whole referent from which it is
+ * recorded as a response (`wholeReferentResponse`).
+ */
+function wholeReferentResponseDependency(referentInfo) {
     return {
-        returnDependencies: () =>
-            fixedReferent
+        dependencyType: "multipleStateVariables",
+        componentIdx: referentInfo.componentIdx,
+        variableNames: ["value", "formula", "componentType"],
+        variablesOptional: true,
+    };
+}
+
+/**
+ * What an `<answer>` records for a reference to a whole component read
+ * through the referent's adapter (`readsReferentAdapter`, `$P` in a
+ * comparison reads `P.coords`): the referent itself, as it records the copy
+ * of the referent that such a reference keeps when the answer's award names
+ * it in `referencesAreResponses` (`utils/dast/valueReferences.ts`), and as in
+ * `currentResponses` (`Answer.js`): its `value` as its type, else its
+ * `formula` as a math, else an empty text. A reference made in the source of
+ * an award that `extend` or `copy` copies is such a reference.
+ */
+function wholeReferentResponse(referent) {
+    const stateValues = referent.stateValues ?? {};
+    if (stateValues.value !== undefined) {
+        return {
+            value: stateValues.value,
+            componentType: stateValues.componentType ?? referent.componentType,
+        };
+    }
+    if (stateValues.formula instanceof me.class) {
+        return { value: stateValues.formula, componentType: "math" };
+    }
+    return { value: "", componentType: "text" };
+}
+
+/**
+ * The definition of `valueMissing` of a reference a copy made at run time
+ * (`fixedReferent`): whether its referent is a missing component (D37,
+ * `BaseComponent.isMissing`), as `$r[1].n.value` of an iteration whose `n`
+ * is missing, or, of an entry of a list, whether the entry is a blank entry
+ * (D40). Its other ways of having nothing to read are the copy's, which
+ * makes no reference for an entry that is not there.
+ */
+function fixedReferentMissingDefinition(fixedReferent) {
+    return {
+        returnDependencies: () => ({
+            targetMissing: {
+                dependencyType: "stateVariable",
+                componentIdx: fixedReferent.componentIdx,
+                variableName: "valueMissing",
+                variablesOptional: true,
+            },
+            // A blank entry of a list (D40), which the copy does make a
+            // reference for: `$r[1].a[1]` of `<numberList name="a">$l[5]
+            // 2</numberList>`.
+            ...(fixedReferent.listEntryPosition === undefined
                 ? {}
                 : {
-                      valueMissing: {
+                      entryMissing: {
                           dependencyType: "stateVariable",
-                          variableName: "valueMissing",
+                          componentIdx: fixedReferent.componentIdx,
+                          variableName: `entryMissing${fixedReferent.listEntryPosition}`,
+                          variablesOptional: true,
                       },
-                  },
+                  }),
+        }),
         definition({ dependencyValues }) {
             return {
                 setValue: {
-                    componentTypeAsResponse: dependencyValues.valueMissing
-                        ? "math"
-                        : referencedComponentType,
+                    valueMissing:
+                        Boolean(dependencyValues.targetMissing) ||
+                        Boolean(dependencyValues.entryMissing),
+                },
+            };
+        },
+    };
+}
+
+/**
+ * The definition of `namesNothing` of a value reference: whether it names
+ * nothing now, which makes a `<point>` or `<vector>` holding only it missing
+ * (`contentNamesNothingDefinition` in `utils/missing.ts`, D40, D49, #2596).
+ * It does so with no referent, at an entry of a list past its end or blank
+ * (`<point>$ml[3]</point>` of a two-entry `<mathList>`, `$mb[2]` of
+ * `<mathList name="mb">1 $nothing</mathList>`), and, as a reference to a
+ * whole component (`$Q`), while that component is made for a reference that
+ * names nothing, or holds only such references, itself
+ * (`<point name="Q">$nothing</point>`).
+ *
+ * Unlike `valueMissing`, it never reads whether its referent is missing
+ * (`valueMissing`): a vector's `valueMissing` reads its `head` and `tail`,
+ * so reading it here would make a cycle of a point and a vector defined
+ * from each other (`head="$(v1.tail)"`). Of a property (`$(v.tail)`), it
+ * reads only whether the referent names nothing, or holds only missing
+ * content where that makes its type missing (`contentMissing`), never what a
+ * point or vector holds (`contentNamesNothing`), which of a vector whose
+ * `displacement` is its own `head` would read itself. What a whole
+ * component holds is read only through its content, which is a cycle only
+ * where its value is too.
+ */
+function namesNothingDefinition(fixedReferent, componentInfoObjects) {
+    return {
+        ...(fixedReferent
+            ? {}
+            : { stateVariablesDeterminingDependencies: ["referentInfo"] }),
+        returnDependencies({ stateValues = {} }) {
+            const referentInfo = fixedReferent ?? stateValues.referentInfo;
+            if (!referentInfo) {
+                return {};
+            }
+            const dependencies = {
+                hasReferent: { dependencyType: "value", value: true },
+            };
+            if (referentInfo.listEntryPosition !== undefined) {
+                // past the end, the entry holds no value; blank, it is
+                // marked missing (`entryMissing2`)
+                dependencies.entry = {
+                    dependencyType: "stateVariable",
+                    componentIdx: referentInfo.componentIdx,
+                    variableName: referentInfo.variableName,
+                    variablesOptional: true,
+                };
+                dependencies.entryMissing = {
+                    dependencyType: "stateVariable",
+                    componentIdx: referentInfo.componentIdx,
+                    variableName: `entryMissing${referentInfo.listEntryPosition}`,
+                    variablesOptional: true,
+                };
+            } else {
+                // A component made for a reference that names nothing
+                // (`namesNothing`), or one missing while its content is only
+                // missing children (`contentMissing`, a
+                // `<circle>$nothing</circle>`), whatever is read of it
+                // (`center="$(c.center)"`); of the whole component (`$Q`),
+                // also one missing while it holds only references that name
+                // nothing (`contentNamesNothing`, a
+                // `<point>$nothing</point>`). Each is read only of a type it
+                // makes missing: a `<math>` holds the blank, and reading what
+                // an `<evaluate>` holds would read a `<math>` written in it
+                // that holds this reference. Never a point's or vector's
+                // `contentNamesNothing` through a property of it: a vector
+                // whose `displacement` is its own `head` would read itself.
+                const referentClass =
+                    componentInfoObjects.allComponentClasses[
+                        referentInfo.componentType
+                    ];
+                const variableNames = ["namesNothing"];
+                if (referentClass?.missingWhenContentMissing) {
+                    variableNames.push("contentMissing");
+                }
+                if (
+                    referentClass?.missingWhenContentNamesNothing &&
+                    (referentInfo.referencedWholeComponent ||
+                        referentInfo.referencedPrimaryValue)
+                ) {
+                    variableNames.push("contentNamesNothing");
+                }
+                for (const variableName of variableNames) {
+                    dependencies[variableName] = {
+                        dependencyType: "stateVariable",
+                        componentIdx: referentInfo.componentIdx,
+                        variableName,
+                        variablesOptional: true,
+                    };
+                }
+            }
+            return dependencies;
+        },
+        definition({ dependencyValues }) {
+            return {
+                setValue: {
+                    namesNothing:
+                        !dependencyValues.hasReferent ||
+                        ("entry" in dependencyValues &&
+                            dependencyValues.entry == null) ||
+                        Boolean(dependencyValues.entryMissing) ||
+                        Boolean(dependencyValues.namesNothing) ||
+                        Boolean(dependencyValues.contentMissing) ||
+                        Boolean(dependencyValues.contentNamesNothing),
                 },
             };
         },

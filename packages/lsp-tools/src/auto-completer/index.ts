@@ -15,10 +15,13 @@ import {
     type RefMemberCompletionContext,
 } from "./methods/get-completion-context";
 import {
-    COMPOSITE_WRAPPER_NAMES,
     getElementNameAttributeValue,
     type RustResolverAdapter,
 } from "./rust-resolver-adapter";
+import {
+    branchDeclarationBelow,
+    branchDeclarations,
+} from "./branch-declarations";
 import { isRepeatLikeElement } from "./repeat-elements";
 import {
     collectModuleInstancesWithCopyOrExtend,
@@ -67,7 +70,9 @@ export type SchemaAttribute = {
     autocompleteValues?: ValidValueEntry[];
     /**
      * `true` when `autocompleteValues` are suggestions rather than the
-     * permitted set. Always accompanied by an absent `values`. Author-facing
+     * permitted set. Accompanied by an absent `values`, except on an
+     * attribute naming a `<list>`'s type (D83), whose `values` are every type
+     * a list may be, too many to offer (`valueSuggestions`). Author-facing
      * surfaces read it to stay honest about the list: the help panel labels it
      * "Suggested values", and autocomplete keeps the free-text "wrap in
      * quotes" hint for a bare value the list doesn't contain instead of going
@@ -77,10 +82,23 @@ export type SchemaAttribute = {
     /**
      * `true` when the attribute is list-valued and its `values` constrain each
      * item of the list (not the whole value). Schema-violation checks split the
-     * authored value on whitespace and validate each token; the help panel
+     * authored value into its entries by the rule for lists and validate each
+     * token; the help panel
      * phrases the constraint per-item.
      */
     isList?: boolean;
+    /**
+     * On an attribute naming a `<list>`'s type (D83): the type to write for a
+     * value that names none but means one (`integer` → `number`, a content
+     * tag such as `p` → `content`).
+     */
+    valueSuggestions?: Record<string, string>;
+    /**
+     * `true` when the value names a tag (`<collect componentType>`, a
+     * `<list>`'s `type`), matched exactly: one in another case is the
+     * core's `doenet-w0197`.
+     */
+    namesComponentType?: boolean;
     defaultValue?: unknown;
 };
 
@@ -223,6 +241,23 @@ export type RefMemberContainerResolution = {
      * Resolvers must always provide this field.
      */
     visibleDescendantNames: string[];
+    /**
+     * Names that, after `node`, name nothing, though `node`'s schema may
+     * have a property by them: declared in some but not every branch of a
+     * branch container (`$v.head` for a `<point name="head">` in one
+     * branch's vector `v`, runtime `doenet-e0093`). Neither completion nor
+     * help offers a property by them.
+     */
+    hiddenMemberNames?: string[];
+    /**
+     * When `node` is the first of the declarations of a name in every
+     * branch of a branch container, each a collection, of tags that differ
+     * (a `<repeat>` and a `<select>` of several, alike by item type, D74's
+     * amendment): the others. A property after the name is offered only
+     * when every one's tag has it, as one only some have is an error
+     * (`doenet-e0093`, #2745 item 7).
+     */
+    otherDeclarations?: DastElement[];
 };
 
 export type ResolveRefMemberContainer = (
@@ -258,64 +293,6 @@ export type AutoCompleterOptions = {
     rustResolverAdapter?: RustResolverAdapter;
     getAdditionalRefNames?: (offset: number) => string[];
 };
-
-/**
- * Walk the subtree rooted at `node` and return the first descendant element
- * whose `name` attribute equals `target`, or `null` if none exists.
- */
-function findNamedDescendant(
-    node: DastElement,
-    target: string,
-): DastElement | null {
-    for (const child of node.children) {
-        if (child.type !== "element") continue;
-        if (getElementNameAttributeValue(child) === target) return child;
-        const inner = findNamedDescendant(child, target);
-        if (inner) return inner;
-    }
-    return null;
-}
-
-/**
- * For composite wrappers (`<select>`, `<conditionalContent>`, …) whose
- * children are `<case>` / `<else>` / `<option>` branches, return the
- * first named descendant found by walking the wrapper subtrees — **but
- * only when every wrapper that contains `target` resolves it to the
- * same component type**. The help layer has no static way to know which
- * branch the runtime will pick (`<option>` is index-addressable but the
- * help call site doesn't carry the index; `<case>` is predicate-gated),
- * so when branches diverge in component type we'd be guessing at the
- * schema — return `null` and let the panel go blank instead.
- *
- * Returns `null` when `container` has no wrapper children, when no
- * wrapper contains `target`, or when matches across wrappers disagree
- * on element name.
- *
- * Used as a fallback when `getNamedDescendant` returns `null` because
- * two sibling branches each declared the same name. Parallels
- * `collectNamesFromCompositeChildren` in `rust-resolver-adapter.ts`,
- * which is what put `target` into `visibleDescendantNames` in the first
- * place (so this only runs when the resolver already affirmed the name
- * is reachable through a wrapper).
- */
-function findDescendantViaCompositeWrappers(
-    container: DastElement,
-    target: string,
-): DastElement | null {
-    const matches: DastElement[] = [];
-    for (const child of container.children) {
-        if (child.type !== "element") continue;
-        if (!COMPOSITE_WRAPPER_NAMES.has(child.name)) continue;
-        const match = findNamedDescendant(child, target);
-        if (match) matches.push(match);
-    }
-    if (matches.length === 0) return null;
-    const firstName = matches[0].name;
-    for (let i = 1; i < matches.length; i++) {
-        if (matches[i].name !== firstName) return null;
-    }
-    return matches[0];
-}
 
 /**
  * Shift snippet cursor offsets after trimming leading whitespace.
@@ -365,13 +342,21 @@ export class AutoCompleter {
     _rustResolverAdapter?: RustResolverAdapter;
     _getAdditionalRefNamesImpl?: (offset: number) => string[];
     /**
-     * A map of element names (in lower case) to their canonical capitalization.
+     * A map of element names (in lower case) to their canonical
+     * capitalization. Names are matched exactly (NAME-0, D51), so this is not
+     * how a written tag is recognized (`normalizeElementName` is exact): it
+     * is what suggests the spelling of one written in another case
+     * (`elementNameDifferingOnlyInCase`), and what lets context help show
+     * the docs of the tag a mistyped one was meant to be
+     * (`findSchemaElementIgnoringCase`). A lower-cased name two elements
+     * share maps to neither (`null`), as it suggests neither.
      */
-    schemaLowerToUpper: Record<string, string> = {};
+    schemaLowerToUpper: Record<string, string | null> = {};
     /**
-     * A map of attribute names (in lower case) to their canonical capitalization.
+     * Every attribute name some element (or aliased entry) declares, as
+     * declared. Names are matched exactly (NAME-0, D51).
      */
-    schemaAttributesLowerToUpper: Record<string, string> = {};
+    schemaAttributeNames: Set<string> = new Set();
     schemaTopAllowedElements: string[] = [];
     schemaElementsByName: Record<string, ElementSchema> = {};
     /**
@@ -667,27 +652,28 @@ export class AutoCompleter {
                 v,
             ]),
         );
-        this.schemaLowerToUpper = Object.fromEntries(
-            this.schema.map((e) => [e.name.toLowerCase(), e.name]),
-        );
-        // Seed the attribute-name normalization map from both the canonical
-        // elements and the aliased entries.  Without the alias contribution,
-        // an attribute that exists only on an alias target (e.g. a
-        // hypothetical `<row>` inside `<matrix>` carrying an attribute that
-        // no canonical element declares) would be reported as
-        // `UNKNOWN_NAME` by `normalizeAttributeName`, short-circuiting the
-        // alias-aware checks in `isAllowedAttribute` /
-        // `getAttributeAllowedValues` before they ever ran.  Canonical
-        // entries are seeded last so that on a casing collision the
-        // canonical capitalization wins (`Object.fromEntries` lets the
-        // later entry overwrite the earlier one).
-        this.schemaAttributesLowerToUpper = Object.fromEntries([
+        this.schemaLowerToUpper = {};
+        for (const e of this.schema) {
+            const lower = e.name.toLowerCase();
+            this.schemaLowerToUpper[lower] =
+                lower in this.schemaLowerToUpper &&
+                this.schemaLowerToUpper[lower] !== e.name
+                    ? null
+                    : e.name;
+        }
+        // Seed the attribute names from both the canonical elements and the
+        // aliased entries.  Without the alias contribution, an attribute
+        // that exists only on an alias target (e.g. a hypothetical `<row>`
+        // inside `<matrix>` carrying an attribute that no canonical element
+        // declares) would be reported as `UNKNOWN_NAME` by
+        // `normalizeAttributeName`, short-circuiting the alias-aware checks
+        // in `isAllowedAttribute` / `getAttributeAllowedValues` before they
+        // ever ran.
+        this.schemaAttributeNames = new Set([
             ...Object.values(this.schemaAliasedElementsByName).flatMap((e) =>
-                e.attributes.map((a) => [a.name.toLowerCase(), a.name]),
+                e.attributes.map((a) => a.name),
             ),
-            ...this.schema.flatMap((e) =>
-                e.attributes.map((a) => [a.name.toLowerCase(), a.name]),
-            ),
+            ...this.schema.flatMap((e) => e.attributes.map((a) => a.name)),
         ]);
         this.schemaElementsByName = Object.fromEntries(
             this.schema.map((e) => [e.name, e]),
@@ -743,7 +729,7 @@ export class AutoCompleter {
 
     /**
      * Get the children allowed inside an `elementName` named element.
-     * The search is case insensitive. When `parentName` is provided and
+     * The name is matched exactly. When `parentName` is provided and
      * declares a `childContextHelp` alias for `elementName` (e.g. `<row>`
      * inside `<matrix>` → `matrixRow`), the alias target's children are
      * returned instead of the canonical entry's — so in-tag completions
@@ -848,12 +834,52 @@ export class AutoCompleter {
     }
 
     /**
-     * Case-insensitive lookup among real schema elements. Returns the
-     * canonical entry for an author-supplied tag name, regardless of casing.
+     * The schema entry of the element `name` names, matched exactly as
+     * written (NAME-0, D51): `<MATH>` is no element, as the core reports it
+     * (`doenet-e0002`).
      */
     findSchemaElement(name: string): ElementSchema | undefined {
-        const upper = this.schemaLowerToUpper[name.toLowerCase()];
-        return upper ? this.schemaElementsByName[upper] : undefined;
+        return Object.prototype.hasOwnProperty.call(
+            this.schemaElementsByName,
+            name,
+        )
+            ? this.schemaElementsByName[name]
+            : undefined;
+    }
+
+    /**
+     * The schema entry of the element `name` names, or, when it names none,
+     * of the one it differs from only in case (`<MATH>` → `<math>`). For
+     * context help only, which shows the docs of the tag a mistyped one was
+     * meant to be; a check matches names exactly (`findSchemaElement`), and
+     * the schema check reports `<MATH>` as no element, suggesting `<math>`.
+     */
+    findSchemaElementIgnoringCase(name: string): ElementSchema | undefined {
+        return (
+            this.findSchemaElement(name) ??
+            this.findSchemaElement(
+                this.elementNameDifferingOnlyInCase(name) ?? "",
+            )
+        );
+    }
+
+    /**
+     * The element of the schema that `name` differs from only in case, to
+     * suggest when it names none (`<MATH>` → `math`), as the core's
+     * `nameDifferingOnlyInCase` does for `doenet-e0002`. `undefined` when
+     * `name` is an element as written, or none or several match.
+     */
+    elementNameDifferingOnlyInCase(name: string): string | undefined {
+        if (this.findSchemaElement(name)) {
+            return undefined;
+        }
+        const lower = name.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(
+            this.schemaLowerToUpper,
+            lower,
+        )
+            ? (this.schemaLowerToUpper[lower] ?? undefined)
+            : undefined;
     }
 
     /**
@@ -904,6 +930,34 @@ export class AutoCompleter {
         const referent = this.sourceObj.getReferentAtOffset(offset, name);
         if (!referent) return null;
         return this._buildRefHelpInfo(referent);
+    }
+
+    /**
+     * Look up a bare ref `$name` at `offset` that names a declaration in the
+     * branches of a `<conditionalContent>` or a one-pick `<select>`,
+     * resolved through the container (issue #2455). Such a name is
+     * declared once per branch, so the AST-only `resolveRefNameForHelp`
+     * misses it; the Rust resolver decides whether it resolves, and the
+     * first branch's declaration (every branch's has the same tag) is
+     * described. Returns `null` when no resolver is attached or the name is
+     * not such a declaration.
+     */
+    async resolveBranchNameForHelp(
+        offset: number,
+        name: string,
+    ): Promise<RefHelpInfo | null> {
+        const adapter = this._rustResolverAdapter;
+        if (
+            !adapter ||
+            typeof adapter.resolveBranchNameFromOffset !== "function"
+        ) {
+            return null;
+        }
+        const referent = await adapter.resolveBranchNameFromOffset(
+            offset,
+            name,
+        );
+        return referent ? this._buildRefHelpInfo(referent) : null;
     }
 
     /**
@@ -983,7 +1037,9 @@ export class AutoCompleter {
     /**
      * For a `$container.member` cursor whose container is already resolved,
      * decide whether `memberName` matches a uniquely-addressable named
-     * descendant of `container`. Returns the help bundle when it does;
+     * descendant of `container`, or a name every branch of a branch
+     * container declares (in `container` itself, or below it for
+     * `$sec.x`). Returns the help bundle when it does;
      * otherwise `null` so the caller can fall back to property lookup.
      *
      * Mirrors runtime ref-resolution precedence (`getMacroReferentAtOffset`):
@@ -999,22 +1055,25 @@ export class AutoCompleter {
         );
         if (descendant) return this._buildRefHelpInfo(descendant);
 
-        // Composite-wrapper fallback: for `<select>` / `<conditionalContent>`
-        // where multiple `<option>` / `<case>` / `<else>` branches each declare
-        // a descendant with the same `name`, `getNamedDescendant` returns
-        // `null` because the name is not uniquely addressable. The resolver
-        // already included the name in `visibleDescendantNames` (gating this
-        // call) via `collectNamesFromCompositeChildren`. The fallback walks
-        // the wrapper subtrees and returns the first match — but only when
-        // all matching branches resolve the name to the same component type,
-        // since the help layer can't tell which branch the runtime will pick.
-        // Heterogeneous branches yield `null` (panel blank) rather than wrong
-        // help.
-        const compositeMatch = findDescendantViaCompositeWrappers(
-            container,
-            memberName,
-        );
+        // Branch fallback: for a `<conditionalContent>` or a `<select>`
+        // whose branches (`<case>` / `<else>` / `<option>`) each declare a
+        // descendant with the same `name`, `getNamedDescendant` returns
+        // `null` because the name is not unique. The resolver put the name
+        // in `visibleDescendantNames` (gating this call) only when every
+        // branch declares it with one tag (`sharedBranchNames`), so the first
+        // branch's declaration describes them all. A `<select>` is read as
+        // after an index into its picks (`$s[2].x`), which is the only way
+        // a select that picks several exposes the names of its options.
+        const declarations = branchDeclarations(container, [memberName], true);
+        const compositeMatch = Array.isArray(declarations)
+            ? declarations[0]
+            : null;
         if (compositeMatch) return this._buildRefHelpInfo(compositeMatch);
+        // A name declared in the branches of a branch container below
+        // `container` (`$sec.x`), which the resolver lists when every
+        // branch declares it with one tag.
+        const belowMatch = branchDeclarationBelow(container, memberName);
+        if (belowMatch) return this._buildRefHelpInfo(belowMatch);
         return null;
     }
 
@@ -1071,20 +1130,22 @@ export class AutoCompleter {
     }
 
     /**
-     * Convert an element name to its standard capitalization.
+     * `name` if it is an element of the schema, as written, and
+     * `"UNKNOWN_NAME"` otherwise. Tag names are matched exactly (NAME-0,
+     * D51): `<MATH>` is not `<math>`.
      */
     normalizeElementName(name: string): string | "UNKNOWN_NAME" {
-        return this.schemaLowerToUpper[name.toLowerCase()] || "UNKNOWN_NAME";
+        return this.findSchemaElement(name) ? name : "UNKNOWN_NAME";
     }
 
     /**
-     * Convert an attribute name to its standard capitalization.
+     * `name` if some element of the schema has an attribute of that name, as
+     * written, and `"UNKNOWN_NAME"` otherwise. Attribute names are matched
+     * exactly (NAME-0, D51); one written in another case is found, for now,
+     * by the schema check's `doenet-w0197` path.
      */
     normalizeAttributeName(name: string): string | "UNKNOWN_NAME" {
-        return (
-            this.schemaAttributesLowerToUpper[name.toLowerCase()] ||
-            "UNKNOWN_NAME"
-        );
+        return this.schemaAttributeNames.has(name) ? name : "UNKNOWN_NAME";
     }
 
     /**
@@ -1143,8 +1204,8 @@ export class AutoCompleter {
      *
      * When `perInstanceAllowlist` is provided (currently only for
      * `<module copy="$x" .../>` sites whose target's `<moduleAttributes>`
-     * declared `attributeName`), the check returns true if the lowercased
-     * attribute name is in the allowlist OR the canonical/alias check
+     * declared `attributeName`), the check returns true if the attribute
+     * name, as written, is in the allowlist OR the canonical/alias check
      * passes — union semantics, since canonical attributes like `hide` /
      * `name` remain valid regardless of what the target declared (#1154).
      */
@@ -1159,11 +1220,9 @@ export class AutoCompleter {
         // not exist anywhere else in the schema (e.g. `balloonShape`), in
         // which case `normalizeAttributeName` would yield `UNKNOWN_NAME`
         // and the early-return below would block it.  The allowlist is
-        // keyed lowercased to match the runtime's case-insensitive lookup.
-        if (
-            perInstanceAllowlist &&
-            perInstanceAllowlist.has(attributeName.toLowerCase())
-        ) {
+        // keyed by the declared names, matched exactly as the core does
+        // (`moduleAttributesWritten`).
+        if (perInstanceAllowlist && perInstanceAllowlist.has(attributeName)) {
             return true;
         }
         const normalizedElement = this.normalizeElementName(elementName);
@@ -1180,15 +1239,8 @@ export class AutoCompleter {
                 parentName,
             );
             if (effective && effective.name !== normalizedElement) {
-                // Match case-insensitively so a canonical-cased attribute
-                // (`unordered`) hits an alias entry that happens to have
-                // declared a differently cased name. The canonical map
-                // built in `setSchema` already normalizes via
-                // `normalizeAttributeName`, so this only adds tolerance
-                // for alias-side names.
-                const lower = normalizedAttribute.toLowerCase();
                 return effective.attributes.some(
-                    (a) => a.name.toLowerCase() === lower,
+                    (a) => a.name === normalizedAttribute,
                 );
             }
         }
@@ -1226,9 +1278,8 @@ export class AutoCompleter {
                 parentName,
             );
             if (effective && effective.name !== normalizedElement) {
-                const lower = normalizedAttribute.toLowerCase();
                 const aliasAttr = effective.attributes.find(
-                    (a) => a.name.toLowerCase() === lower,
+                    (a) => a.name === normalizedAttribute,
                 );
                 if (aliasAttr) {
                     return aliasAttr.values

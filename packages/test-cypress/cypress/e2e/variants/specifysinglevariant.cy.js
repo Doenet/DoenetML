@@ -31,7 +31,7 @@ describe(
     <variantControl numVariants="100" uniqueVariants="false"/>
 
     <select name="p">
-      <option><p>Favorite color:
+      <option><p name="par">Favorite color:
         <select name="item">
           <option><text>red</text></option>
           <option><text>orange</text></option>
@@ -40,14 +40,19 @@ describe(
           <option><text>chartreuse</text></option>
         </select>
       </p></option>
-      <option><p>Selected number: 
+      <option><p name="par">Selected number: 
         <select name="item">
-          <option><selectFromSequence from="1000" to="2000" /></option>
-          <option><selectFromSequence from="-1000" to="-900" /></option>
+          <option><text><selectFromSequence from="1000" to="2000" /></text></option>
+          <option><text><selectFromSequence from="-1000" to="-900" /></text></option>
         </select>
       </p></option>
-      <option><p>Chosen letter: <selectFromSequence type="letters" to="g" name="item" /></p></option>
-      <option><p>Variable: <select type="text" name="item">u v w x z y</select></p></option>
+      <!-- item and par are in every option, so $p.item and $p.par name them.
+      item is a select of texts in every option, so it names a text (#2450).
+      A one-pick select stands for what it picks, so a select of numbers here
+      would be a number in one option and a text in the others, an error
+      (#2745 item 3, COLL-1, D74) -->
+      <option><p name="par">Chosen letter: <select name="item"><option><selectFromSequence type="letters" to="g" /></option></select></p></option>
+      <option><p name="par">Variable: <select type="text" name="item">u v w x z y</select></p></option>
     </select>
     <p>Enter item $item as text: <answer><textInput name="textInput1"/><award><text>$(p.item)</text></award></answer></p>
     `;
@@ -83,7 +88,7 @@ describe(
 
                 cy.window().then(async (win) => {
                     let stateVariables = await win.returnAllStateVariables1();
-                    let p = stateVariables[await win.resolvePath1("p[1][1]")];
+                    let p = stateVariables[await win.resolvePath1("p.par")];
 
                     let variantInd =
                         firstStringsToInd[p.activeChildren[0].trim()];
@@ -103,7 +108,7 @@ describe(
                         ].indexOf(secondValue);
                         expect(i).not.eq(-1);
                     } else if (variantInd === 1) {
-                        let num = secondValue;
+                        let num = Number(secondValue);
                         expect(Number.isInteger(num)).eq(true);
                         if (num > 0) {
                             expect(num).gte(1000);
@@ -164,8 +169,7 @@ describe(
                     cy.window().then(async (win) => {
                         let stateVariables =
                             await win.returnAllStateVariables1();
-                        let p =
-                            stateVariables[await win.resolvePath1("p[1][1]")];
+                        let p = stateVariables[await win.resolvePath1("p.par")];
 
                         let variantInd2 =
                             firstStringsToInd[p.activeChildren[0].trim()];
@@ -577,10 +581,30 @@ describe(
 
     <group extend="$g" name="g2" />
 
-    <group copy="$g" name="g3" />
+    <group copyWithState="$g" name="g3" />
 
     <p name="p3">Enter <selectFromSequence name="m" />. <answer name="ans">$m</answer></p>
     `;
+
+            // Component indices follow the order in which components are
+            // made, which can differ when a saved page is loaded again
+            // (#2349). Look the inputs up by name after each load.
+            async function getInputSelectors(win) {
+                let stateVariables = await win.returnAllStateVariables1();
+                let selectors = {};
+                let paths = ["g.ans", "g2.ans", "g3.ans", "p3.ans"];
+                for (let [i, path] of paths.entries()) {
+                    let inputIdx =
+                        stateVariables[await win.resolvePath1(path)].stateValues
+                            .inputChildren[0].componentIdx;
+                    selectors[`mathInput${i + 1}Anchor`] =
+                        cesc("#_id_" + inputIdx) + " textarea";
+                    selectors[`answer${i + 1}Button`] = cesc(
+                        "#_id_" + inputIdx + "_button",
+                    );
+                }
+                return selectors;
+            }
 
             cy.window().then(async (win) => {
                 win.postMessage(
@@ -607,34 +631,16 @@ describe(
                 let n = valueOf(stateVariables[await win.resolvePath1("n")]);
                 let m = valueOf(stateVariables[await win.resolvePath1("m")]);
 
-                let mathInput1Idx =
-                    stateVariables[await win.resolvePath1(`g.ans`)].stateValues
-                        .inputChildren[0].componentIdx;
-                let mathInput2Idx =
-                    stateVariables[await win.resolvePath1(`g2.ans`)].stateValues
-                        .inputChildren[0].componentIdx;
-                let mathInput3Idx =
-                    stateVariables[await win.resolvePath1(`g3.ans`)].stateValues
-                        .inputChildren[0].componentIdx;
-                let mathInput4Idx =
-                    stateVariables[await win.resolvePath1(`p3.ans`)].stateValues
-                        .inputChildren[0].componentIdx;
-
-                let mathInput1Anchor =
-                    cesc("#_id_" + mathInput1Idx) + " textarea";
-                let answer1Button = cesc("#_id_" + mathInput1Idx + "_button");
-
-                let mathInput2Anchor =
-                    cesc("#_id_" + mathInput2Idx) + " textarea";
-                let answer2Button = cesc("#_id_" + mathInput2Idx + "_button");
-
-                let mathInput3Anchor =
-                    cesc("#_id_" + mathInput3Idx) + " textarea";
-                let answer3Button = cesc("#_id_" + mathInput3Idx + "_button");
-
-                let mathInput4Anchor =
-                    cesc("#_id_" + mathInput4Idx) + " textarea";
-                let answer4Button = cesc("#_id_" + mathInput4Idx + "_button");
+                let {
+                    mathInput1Anchor,
+                    answer1Button,
+                    mathInput2Anchor,
+                    answer2Button,
+                    mathInput3Anchor,
+                    answer3Button,
+                    mathInput4Anchor,
+                    answer4Button,
+                } = await getInputSelectors(win);
 
                 cy.get("#ci_choice1_input")
                     .parent()
@@ -682,7 +688,10 @@ describe(
                     "have.text",
                     `Selected value: ${choices[choiceOrder[1] - 1]}`,
                 );
-                cy.get(cesc(`#g3.p1`)).should("have.text", `Selected value: `);
+                cy.get(cesc(`#g3.p1`)).should(
+                    "have.text",
+                    `Selected value: ＿`,
+                );
 
                 cy.get(cesc(`#g3.ci_choice1_input`)).click();
                 cy.get(cesc(`#ci_choice2_input`)).should("be.checked");
@@ -866,64 +875,77 @@ describe(
                     `Selected value: ${choices[choiceOrder[0] - 1]}`,
                 );
 
-                cy.get(answer1Button).should("contain.text", "Correct");
-                cy.get(answer2Button).should("contain.text", "Correct");
-                cy.get(answer3Button).should("contain.text", "Correct");
-                cy.get(answer4Button).should("contain.text", "Correct");
+                cy.window().then(async (win) => {
+                    let {
+                        mathInput1Anchor,
+                        answer1Button,
+                        mathInput2Anchor,
+                        answer2Button,
+                        mathInput3Anchor,
+                        answer3Button,
+                        mathInput4Anchor,
+                        answer4Button,
+                    } = await getInputSelectors(win);
 
-                cy.get(mathInput1Anchor).type(
-                    `{end}{backspace}{backspace}${n + 1}`,
-                    {
-                        force: true,
-                    },
-                );
-                cy.get(answer2Button).click();
-                cy.get(answer1Button).should("contain.text", "Incorrect");
-                cy.get(answer2Button).should("contain.text", "Incorrect");
+                    cy.get(answer1Button).should("contain.text", "Correct");
+                    cy.get(answer2Button).should("contain.text", "Correct");
+                    cy.get(answer3Button).should("contain.text", "Correct");
+                    cy.get(answer4Button).should("contain.text", "Correct");
 
-                cy.get(mathInput2Anchor).type(
-                    `{end}{backspace}{backspace}${n}`,
-                    {
-                        force: true,
-                    },
-                );
-                cy.get(answer1Button).click();
-                cy.get(answer1Button).should("contain.text", "Correct");
-                cy.get(answer2Button).should("contain.text", "Correct");
+                    cy.get(mathInput1Anchor).type(
+                        `{end}{backspace}{backspace}${n + 1}`,
+                        {
+                            force: true,
+                        },
+                    );
+                    cy.get(answer2Button).click();
+                    cy.get(answer1Button).should("contain.text", "Incorrect");
+                    cy.get(answer2Button).should("contain.text", "Incorrect");
 
-                cy.get(mathInput3Anchor).type(
-                    `{end}{backspace}{backspace}${n + 1}`,
-                    {
-                        force: true,
-                    },
-                );
-                cy.get(answer3Button).click();
-                cy.get(answer3Button).should("contain.text", "Incorrect");
-                cy.get(mathInput3Anchor).type(
-                    `{end}{backspace}{backspace}${n}`,
-                    {
-                        force: true,
-                    },
-                );
-                cy.get(answer3Button).click();
-                cy.get(answer3Button).should("contain.text", "Correct");
+                    cy.get(mathInput2Anchor).type(
+                        `{end}{backspace}{backspace}${n}`,
+                        {
+                            force: true,
+                        },
+                    );
+                    cy.get(answer1Button).click();
+                    cy.get(answer1Button).should("contain.text", "Correct");
+                    cy.get(answer2Button).should("contain.text", "Correct");
 
-                cy.get(mathInput4Anchor).type(
-                    `{end}{backspace}{backspace}${m + 1}`,
-                    {
-                        force: true,
-                    },
-                );
-                cy.get(answer4Button).click();
-                cy.get(answer4Button).should("contain.text", "Incorrect");
-                cy.get(mathInput4Anchor).type(
-                    `{end}{backspace}{backspace}${m}`,
-                    {
-                        force: true,
-                    },
-                );
-                cy.get(answer4Button).click();
-                cy.get(answer4Button).should("contain.text", "Correct");
+                    cy.get(mathInput3Anchor).type(
+                        `{end}{backspace}{backspace}${n + 1}`,
+                        {
+                            force: true,
+                        },
+                    );
+                    cy.get(answer3Button).click();
+                    cy.get(answer3Button).should("contain.text", "Incorrect");
+                    cy.get(mathInput3Anchor).type(
+                        `{end}{backspace}{backspace}${n}`,
+                        {
+                            force: true,
+                        },
+                    );
+                    cy.get(answer3Button).click();
+                    cy.get(answer3Button).should("contain.text", "Correct");
+
+                    cy.get(mathInput4Anchor).type(
+                        `{end}{backspace}{backspace}${m + 1}`,
+                        {
+                            force: true,
+                        },
+                    );
+                    cy.get(answer4Button).click();
+                    cy.get(answer4Button).should("contain.text", "Incorrect");
+                    cy.get(mathInput4Anchor).type(
+                        `{end}{backspace}{backspace}${m}`,
+                        {
+                            force: true,
+                        },
+                    );
+                    cy.get(answer4Button).click();
+                    cy.get(answer4Button).should("contain.text", "Correct");
+                });
             });
         });
     },

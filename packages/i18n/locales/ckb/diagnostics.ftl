@@ -47,13 +47,9 @@ line-equation-invalid-format = فۆرمی نادروست بۆ هاوکێشەی �
 
 ray-overprescribed-through = نیوەهێڵ بە through و endpoint و direction دیاری کراوە. through ـی دیاریکراو پشتگوێ دەخرێت.
 
-ray-dimension-mismatch = نەگونجانی numDimensions لە نیوەهێڵدا.
-
 ## `<vector>`
 
 vector-overprescribed-head = ڤێکتۆر بە head و tail و displacement دیاری کراوە. head ـی دیاریکراو پشتگوێ دەخرێت.
-
-vector-dimension-mismatch = نەگونجانی numDimensions لە ڤێکتۆردا.
 
 ## Attracting and constraining
 

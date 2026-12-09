@@ -68,13 +68,9 @@ line-equation-invalid-format = Fòrmat równaniô prosti w zmiennëch { $variabl
 
 ray-overprescribed-through = Półprostô je òkreslonô przez through, endpoint a direction.  Pòdóné through je pòminiãté.
 
-ray-dimension-mismatch = numDimensions sã nie zgòdzywô w półprosti.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektor je òkreslony przez head, tail a displacement.  Pòdóné head je pòminiãté.
-
-vector-dimension-mismatch = numDimensions sã nie zgòdzywô w wektorze.
 
 ## Attracting and constraining
 

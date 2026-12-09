@@ -15,7 +15,9 @@
  *   (`readPlan`), resolved and read by the slot's state variables
  *   (`referenceSlotDefinitions`);
  * - `writes`: the text written to its nodes that an unlinked copy holds
- *   (`copyOfExpressionAttribute`).
+ *   (`copyOfExpressionAttribute`);
+ * - `authoredWrites`: of a copy with reader state, the writes its source was
+ *   made with, which a `copy` of it takes (D33).
  *
  * The component holding it has, for it, the state variables
  * `expressionAttributeDefinitions` makes, under `__<name>_`: one slot per
@@ -356,6 +358,30 @@ function pointListDefinitions(attribute) {
             }),
         };
     }
+
+    // whether each point of the list is missing (`entriesMissing`), which
+    // makes a shape whose points they are missing (D40)
+    definitions[`${prefix}entriesMissing`] = {
+        stateVariablesDeterminingDependencies: [listName],
+        returnDependencies({ stateValues }) {
+            const list = stateValues[listName];
+            return list === null
+                ? {}
+                : {
+                      fromList: {
+                          dependencyType: "stateVariable",
+                          componentIdx: list,
+                          variableName: "entriesMissing",
+                          variablesOptional: true,
+                      },
+                  };
+        },
+        definition: ({ dependencyValues }) => ({
+            setValue: {
+                [`${prefix}entriesMissing`]: dependencyValues.fromList ?? [],
+            },
+        }),
+    };
 
     const arrayName = `${prefix}points`;
     const entryPrefix = `${prefix}pointX`;

@@ -20,6 +20,11 @@ The following examples illustrate use of the `<answer>{:dn}` tag attributes (Par
 The `maxNumAttempts` attribute may be used to limit the number of attempts 
 on a question-by-question basis.
 
+The site hosting an activity can also set a limit for every answer. An answer
+then allows the smaller of the two, so a stricter `maxNumAttempts` still holds.
+The `maxNumAttempts` property reports the limit that applies, and
+`numAttemptsLeft` counts down from it.
+
 ---
 
 ### Example: allowedErrorInNumbers
@@ -124,7 +129,7 @@ show the credit achieved: $ans1.creditAchieved.)</p>
   showCorrectness="false" 
   symbolicEquality 
   forceFullCheckWorkButton 
-  submitLabelNoCorrectness="submit!"
+  submitLabel="submit!"
   >
   <label><m>\sqrt{529} = </m></label>
   23
@@ -183,10 +188,34 @@ then that input's box coloring will be determined by the answer's `colorCorrectn
 
 
 
-The `type` attribute of `<answer>{:dn}` is needed in a few cases to switch the answer to text mode 
-when it cannot be inferred. In text mode, the response must match 
+An answer's type comes from the input written inside it: a `<textInput>{:dn}` makes it a text answer,
+a `<booleanInput>{:dn}` a boolean answer. With no input inside, the typed content of its awards decides it,
+references included, and so decides the input the answer adds. Plain text in every award of the answer
+is read as that type. The `type` attribute is needed only when nothing else decides the type, as above,
+where plain text would otherwise be read as math. A `type` that disagrees with the input written inside
+is an error, and the input's type is used.
+
+In text mode, the response must match 
 exactly with only whitespace difference at the beginning or end. See `caseInsensitiveMatch` for one 
 way to relax this requirement.
+
+---
+
+### Example: the type comes from the input
+```doenet-example
+<p><answer><label>Enter <em>hello</em></label><textInput/>hello</answer></p>
+<p><text name="greeting">hello</text></p>
+<p><answer><label>Enter <em>hello</em> again</label>$greeting</answer></p>
+<p><answer><label>Check the box</label><booleanInput/>true</answer></p>
+```
+
+No `type` is needed: the `<textInput>{:dn}` makes the first answer a text answer, the reference to a `<text>{:dn}`
+makes the second add a `<textInput>{:dn}`, and the `<booleanInput>{:dn}` makes the third a boolean answer.
+
+Content of another type than the input, such as a `<math>{:dn}` in an answer with a `<textInput>{:dn}`, can never
+earn credit, and is warned of. So is content in an award with no `<when>{:dn}` in an answer with more than one input,
+which is compared with none of them, and in an answer whose input is written outside it with `forAnswer`,
+which is compared with an input the answer adds: compare those inputs in a `<when>{:dn}`.
 
 
 
@@ -224,11 +253,9 @@ The `disableAfterCorrect` attribute can be used to render  `<answer>{:dn}` compo
 </answer>
 ```
 
-The `submitLabel` attribute can be used to create a custom label for the "Check Work" button.
+The `submitLabel` attribute gives the submit button a custom label. Without it, the button
+says "Check Work" when correctness is shown, and "Submit Response" when it is not:
 
----
-
-### Example: submitLabelNoCorrectness
 ```doenet-example
 <p>Move the point.</p>
 <graph size="small">
@@ -236,13 +263,13 @@ The `submitLabel` attribute can be used to create a custom label for the "Check 
   <point name="p"/>
 </graph>
 
-<answer submitLabelNoCorrectness="Submit Point" showCorrectness="false">
+<answer showCorrectness="false">
   <award><when>$p != (0,0)</when></award>
 </answer>
 ```
 
-The `submitLabelNoCorrectness` attribute modifies the standard 
-"Submit Response" button label for answers where it is not desired to show correctness.
+An authored `submitLabel` is used either way. (The older `submitLabelNoCorrectness` is
+deprecated: it is read as `submitLabel`, with a warning.)
 
 ---
 
@@ -318,7 +345,9 @@ product must be separated by a space or a multiplication symbol.
 </p>
 ```
 
-The `expanded` attribute renders an expanded text box for answers with `type="text"`.
+The `expanded` attribute renders an expanded text box for the answer's `<textInput>{:dn}`: one
+written in it, or the one it adds when its type is text (with `type="text"`, or for awards
+whose content is text).
 
 ---
 

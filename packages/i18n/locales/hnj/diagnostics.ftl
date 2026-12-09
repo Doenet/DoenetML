@@ -35,13 +35,9 @@ line-equation-invalid-format = Cov qauv tsis raug rau kab li lus zauv nyob hauv 
 
 ray-overprescribed-through = Kab tshav teev los ntawm through, endpoint thiab direction. Cov through uas teev raug muab tso tseg.
 
-ray-dimension-mismatch = numDimensions tsis sib haum hauv kab tshav.
-
 ## `<vector>`
 
 vector-overprescribed-head = Kab qhia kev teev los ntawm head, tail thiab displacement. Cov head uas teev raug muab tso tseg.
-
-vector-dimension-mismatch = numDimensions tsis sib haum hauv kab qhia kev.
 
 ## Attracting and constraining
 

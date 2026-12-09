@@ -151,6 +151,22 @@ jobs:
             - name: Lint message catalogs
               run: npm run lint:i18n
 
+            # Without CHROMEDRIVER_PATH, webdriverio downloads a ChromeDriver
+            # during the tests that drive a browser (e.g. doenetml-to-pretext's
+            # pretext-export.test.ts), with no timeout on that download. The
+            # runner image ships a ChromeDriver matched to its Chrome and names
+            # its directory in CHROMEWEBDRIVER; use it when it is there. The
+            # devcontainer jobs get theirs from .devcontainer/features/chrome.
+            - name: Use the runner's preinstalled ChromeDriver
+              run: |
+                  if [ -x "${CHROMEWEBDRIVER:-}/chromedriver" ]; then
+                      echo "CHROMEDRIVER_PATH=$CHROMEWEBDRIVER/chromedriver" >> "$GITHUB_ENV"
+                      "$CHROMEWEBDRIVER/chromedriver" --version
+                      google-chrome --version || true
+                  else
+                      echo "No ChromeDriver in CHROMEWEBDRIVER; webdriverio will download one."
+                  fi
+
             - name: Test
               run: npm run test:all-no-worker-js
 
@@ -163,7 +179,9 @@ jobs:
             matrix:
                 node-version: [24.x]
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
-                test-group: [group1, group2, group3, group4]
+                # docs-examples loads every DoenetML example in the docs
+                # (src/test/docsExamples); group4 leaves those out.
+                test-group: [group1, group2, group3, group4, docs-examples]
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}

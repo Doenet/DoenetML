@@ -79,6 +79,9 @@ single `<answer>{:dn}`. By default, each `<answer>{:dn}` has an equal weight of 
 ```
 
 For a multiple choice question, the `inline` attribute causes the choices to displayed using an inline format.
+It is read when the document loads, so write it as text (`inline`, `inline="true"` or `inline="false"`),
+not as a reference. The choices of an inline `<answer>{:dn}` are shown as text in its menu, so, as for an
+inline `<choiceInput>{:dn}`, they may not hold an input.
 
 
 
@@ -166,6 +169,21 @@ Note that you cannot repeat the original expression in the first question, and y
 
 For answer validation that is more liberal (but still stricter than the default numerical checker), 
 combine `symbolicEquality` with the `simplifyOnCompare` and `expandOnCompare` attributes.
+
+```doenet-editor-horiz
+<p><answer symbolicEquality>
+    <label>List the outcomes of two coin flips with exactly one head</label>
+    {HT, TH}
+  </answer>
+</p>
+```
+
+With `symbolicEquality`, a set is compared as written: the order of its elements
+still doesn't matter, so $\{TH, HT\}$ gets credit, but each element counts as
+often as it is written, so $\{HT, TH, TH\}$ doesn't match $\{HT, TH\}$. Without
+`symbolicEquality`, repeated elements don't count, and $HT$ and $TH$ are the same
+product, so even $\{HT\}$ would get credit. Repeated elements in the award count
+the same way.
 
 
 
@@ -354,8 +372,9 @@ irrelevant, use the `unorderedCompare` attribute.
 
 
 `unorderedCompare` can be used with list components (e.g., `<mathList>{:dn}`, `<numberList>{:dn}`, 
-and `<textList>{:dn}`) as well as the `<math>{:dn}` component containing a list (e.g, $1,2,3$), tuple 
-(e.g., $(1,2,3)$) or array (e.g., $[1,2,3]$).
+and `<textList>{:dn}`) and a list written with commas (e.g., `1, 2, 3{:dn}`), as well as a tuple 
+(e.g., $(1,2,3)$) or array (e.g., $[1,2,3]$). A `<math>{:dn}` is one value, so `<math>1, 2, 3</math>{:dn}`
+is an error, not a list: write `<list>1, 2, 3</list>{:dn}`.
 
 
 Alternatively, and for more control over what is ordered, one can add the `unordered` attribute 

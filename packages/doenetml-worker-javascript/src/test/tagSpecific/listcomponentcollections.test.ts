@@ -112,7 +112,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pb"><collect componentType="boolean" from="$s" name="cb" /></p>
     <p name="pi"><collect componentType="interval" from="$s" name="ci" /></p>
 
-    <math name="mathCm">$cm</math>
+    <math name="mathCm">($cm)</math>
     <math name="mathCmPlus">$cm + 1</math>
     <p name="sumCn"><sum>$cn</sum></p>
     <p name="countCt"><count>$ct</count></p>
@@ -136,8 +136,10 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             pt: "apple, fig",
             pb: "true, false",
             pi: "(1, 2)",
-            mathCm: "x + 1, 3.14, (1, 2)",
-            mathCmPlus: "(x + 1, 3.14, (1, 2)) + 1",
+            // in brackets, a list is its items (D82); outside them a type
+            // mismatch (D81 item 5)
+            mathCm: "(x + 1, 3.14, (1, 2))",
+            mathCmPlus: "＿ + 1",
             sumCn: "7.5",
             countCt: "2",
             textCt: "apple, fig",
@@ -167,7 +169,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
         await expectTexts(core, resolvePathToNodeIdx, {
             pm: "y + 1, 3.1416, (1, 2)",
-            mathCm: "y + 1, 3.14, (1, 2)",
+            mathCm: "(y + 1, 3.14, (1, 2))",
             mlCm: "y + 1, 3.1416, (1, 2), z",
             pRef: "y + 1, 3.1416, (1, 2)",
             mCm1: "(y + 1)²",
@@ -200,7 +202,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
 
         for (const [n, p, sum, count, index] of [
             ["4", "10, 1, 2, 3, 4, 100", "120", "6", "2"],
-            ["0", "10", "10", "1", ""],
+            ["0", "10", "10", "1", "＿"],
             ["3", "10, 1, 2, 3, 100", "116", "5", "2"],
         ]) {
             await updateMathInputValue({
@@ -501,14 +503,14 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <math name="m">$mi</math>
     <p name="pn"><sort name="sn">3 1 $mi 2</sort></p>
     <p name="pm"><sort name="sm"><math>e</math><math>pi</math><math>1</math></sort></p>
-    <p name="pt"><sort name="st">kiwi apple fig</sort></p>
+    <p name="pt"><sort name="st" type="text">kiwi apple fig</sort></p>
     <p name="pb"><sort name="sb" type="boolean">true false true</sort></p>
     <p name="pl"><sort name="sl">$nl 4 $nl[1]</sort></p>
     <p name="pRef"><sort name="sr">$m 3 $nl</sort></p>
     <p name="pIndex">$sn[2] $sl[4] $st[1]</p>
     <p name="pCopy">$sn</p>
     <p name="pSum"><sum>$sn</sum></p>
-    <math name="mSm">$sm</math>
+    <math name="mSm">($sm)</math>
     <p name="nlSl"><numberList>$sl 0</numberList></p>
     `,
         });
@@ -523,7 +525,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             pIndex: "2 7 apple",
             pCopy: "1, 2, 3, 5",
             pSum: "11",
-            mSm: "1, e, π",
+            mSm: "(1, e, π)",
             nlSl: "2, 4, 7, 7, 0",
         });
         await expectRenderedText(core, resolvePathToNodeIdx, [
@@ -610,9 +612,11 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     `,
         });
 
+        // A text and a number are two types, an error at load (COLL-4); they
+        // used to be sorted as text (`3, b`).
         await expectTexts(core, resolvePathToNodeIdx, {
             p1: "1, 2.5, 3",
-            p2: "3, b",
+            p2: "",
         });
     });
 
@@ -726,11 +730,17 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     `,
         });
 
+        // `$ct.hide` is the list's own; each entry's is its source's (D29).
+        // `$c.styleNumber` was each entry's (D41); a property after a
+        // collect is its own (D59), and a collect has no `styleNumber`, so
+        // it names nothing (`doenet-w0200`).
         await expectTexts(core, resolvePathToNodeIdx, {
-            p1: "2 (1, 2) 2 x",
+            p1: "2 (1, 2) ＿ x",
             p2: "[b]",
-            p3: "[] [b] true, false true",
-            p4: "[a, b] [a]",
+            p3: "[] [b] false true",
+            // the collect's `hide="false"` does not show an entry whose
+            // source is hidden (D29)
+            p4: "[b] []",
         });
     });
 
@@ -742,9 +752,9 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <text name="t" hide>q</text>
     <p name="p1">[<sort>$a 1 $b</sort>]</p>
     <p name="p2">[<shuffle>$a $b</shuffle>]</p>
-    <p name="p3">[<sort name="st">$t z</sort>] [$st[2]]</p>
+    <p name="p3">[<sort name="st" type="text">$t z</sort>] [$st[2]]</p>
     <p name="p4">[<sort><number hide>4</number><number>2</number></sort>]</p>
-    <math name="m"><sort>$a 1 $b</sort></math>
+    <math name="m">(<sort>$a 1 $b</sort>)</math>
     `,
         });
 
@@ -753,7 +763,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             p2: "[3]",
             p3: "[z] [z]",
             p4: "[2]",
-            m: "1, 3, 5",
+            m: "(1, 3, 5)",
         });
     });
 
@@ -789,7 +799,8 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             p2: "[2, 1]",
             p3: "[5, 6]",
             p4: "[4, 8]",
-            p5: "[1, 2, 3]",
+            // `hide="false"` on the collect does not show the hidden entry
+            p5: "[1, 2]",
             p6: "[1, 2]",
         });
         expect(await drawn(core, resolvePathToNodeIdx, "p1")).eqls([
@@ -843,7 +854,9 @@ describe("Collect, sort and shuffle of values @group4", async () => {
 
         await expectTexts(core, resolvePathToNodeIdx, {
             p1: "[]",
-            p2: "[3, 1, 5]",
+            // a collect's `hide="false"` does not show an entry whose source
+            // is hidden, nor does a reference to that entry (D29)
+            p2: "[1, 5]",
             p3: "[1, 5]",
             p4: "[]",
             p5: "[]",
@@ -851,7 +864,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             p7: "[1]",
             p8: "[0]",
             p9: "[1]",
-            p10: "[3]",
+            p10: "[]",
             p11: "[]",
         });
 
@@ -862,12 +875,14 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
         await expectTexts(core, resolvePathToNodeIdx, {
             p1: "[]",
+            p2: "[3, 1, 5]",
             p3: "[3, 1, 5]",
             p4: "[3]",
             p6: "[3 1]",
             p7: "[1, 3]",
             p8: "[0, 3]",
             p9: "[3, 1]",
+            p10: "[3]",
             p11: "[7]",
         });
     });
@@ -927,10 +942,10 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             ),
         ).eqls([{ shown: "x", textColor: "green" }]);
         expect(await drawn(core, resolvePathToNodeIdx, "p5")).eqls([displayX]);
+        // the inner collect's `hide="false"` does not show the hidden 9 (D29)
         expect(await drawn(core, resolvePathToNodeIdx, "p6")).eqls([
             black1,
             green4,
-            { rendererType: "number", shown: "9", textColor: "black" },
         ]);
     });
 
@@ -1097,12 +1112,13 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     });
 
     it("a sort or shuffle of a type built on a value type keeps the type", async () => {
+        // An interval is an object (D46), so its sort names what to compare.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <interval name="i">(4,5)</interval>
-    <p name="ps"><sort name="s"><interval>(1,3)</interval><interval>[0,2]</interval></sort></p>
+    <p name="ps"><sort name="s" sortByProp="text"><interval>(1,3)</interval><interval>[0,2]</interval></sort></p>
     <p name="psh"><shuffle name="sh"><integer>3.2</integer><integer>1</integer></shuffle></p>
-    <p name="pr"><sort name="sr">$i <interval>[0,1)</interval></sort></p>
+    <p name="pr"><sort name="sr" sortByProp="text">$i <interval>[0,1)</interval></sort></p>
     <p name="pl">[<intervalList>$s</intervalList>]</p>
     <p name="pc">[<collect componentType="interval" from="$ps" />]</p>
     <p name="pcr">[<collect componentType="interval" from="$pr" />]</p>
@@ -1129,7 +1145,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         ).match(/^\[(1, 3|3, 1)\]$/);
     });
 
-    it("sort reads text as values of the type it looks like", async () => {
+    it("sort reads text as maths unless type says otherwise", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><sort>10 9 100 2</sort></p>
@@ -1140,18 +1156,20 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p6"><sort>pi 3 sqrt(10)</sort></p>
     <p name="p7"><sort>1/2 0.4</sort></p>
     <text name="q">q</text>
-    <p name="p8"><sort>$q z a</sort></p>
+    <p name="p8"><sort type="text">$q z a</sort></p>
     `,
         });
 
         await expectTexts(core, resolvePathToNodeIdx, {
             p1: "2, 9, 10, 100",
-            p2: "10, 2, a, b",
-            p3: "(1, 2), 2, x",
+            // maths with a numerical value first, by it, then the others
+            // by their text (D46 part 1 item 8)
+            p2: "2, 10, a, b",
+            p3: "2, (1, 2), x",
             p4: "false, true, true",
             p5: "10, 100, 9",
-            p6: "3, 3.14, 3.16",
-            p7: "0.4, 0.5",
+            p6: "3, π, sqrt(10)",
+            p7: "0.4, 1/2",
             p8: "a, q, z",
         });
     });
@@ -1207,7 +1225,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     it("an empty collect, and sort in parents that read values", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <math name="m"><sort>3 1 2</sort></math>
+    <math name="m">(<sort>3 1 2</sort>)</math>
     <math name="m2"><sort>3 1 2</sort> + 1</math>
     <number name="n"><sum><sort>3 1</sort></sum></number>
     <text name="t"><sort>b a</sort></text>
@@ -1218,8 +1236,10 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
 
         await expectTexts(core, resolvePathToNodeIdx, {
-            m: "1, 2, 3",
-            m2: "(1, 2, 3) + 1",
+            // in brackets, a list is its items (D82); outside them a type
+            // mismatch (D81 item 5)
+            m: "(1, 2, 3)",
+            m2: "＿ + 1",
             n: "4",
             t: "a, b",
             pe: "[]",
@@ -1239,13 +1259,13 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p1">$c[1].anchor | $d[1].anchor | $d[1].styleNumber</p>
     <sort name="s">$c</sort>
     <p name="p2">$s[1].anchor $s[2].anchor | $s[1].styleNumber</p>
-    <sort name="s2">$m z</sort>
+    <sort name="s2" type="math">$m z</sort>
     <p name="p3">$s2[1].anchor</p>
     <shuffle name="sh">$m</shuffle>
     <p name="p4">$sh[1].anchor</p>
     <sort name="s3">$m</sort>
     <p name="p5">$s3[1].anchor</p>
-    <sort name="s4"><sort>$m z</sort></sort>
+    <sort name="s4"><sort type="math">$m z</sort></sort>
     <p name="p6">$s4[1].anchor</p>
     `,
         });
@@ -1267,7 +1287,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p0">$s</p>
     <p name="p1"><sort copy="$s" sortByProp="text" /></p>
     <shuffle name="sh"><number>1</number><number>2</number></shuffle>
-    <p name="p2"><shuffle extend="$sh" type="text" /></p>
+    <p name="p2"><shuffle copy="$sh" type="text" /></p>
     `,
         });
 
@@ -1333,14 +1353,16 @@ describe("Collect, sort and shuffle of values @group4", async () => {
       <number>0.00000000000001234</number>
     </section>
     <collect name="c" componentType="number" from="$sec" />
-    <collect name="c2" componentType="number" from="$sec" maxNumber="3" />
-    <p name="p">[$c.maxNumber] [$c2.maxNumber]</p>
+    <collect name="c2" componentType="number" from="$sec" maxNumber="1" />
+    <p name="p">[$c.numItems] [$c2.numItems]</p>
     <p name="p1"><collect name="c3" componentType="number" from="$sec" avoidScientificNotation /></p>
     `,
         });
 
+        // no limit unless given (a collect's `maxNumber` is an attribute, not
+        // a property, D41 decision 2)
         await expectTexts(core, resolvePathToNodeIdx, {
-            p: "[NaN] [3]",
+            p: "[2] [1]",
             p1: "123456789012345690000000, 0.0000000000000123",
         });
         // held as a list, not copied
@@ -1412,7 +1434,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     </graph>
     <graph name="g2"><collect componentType="point" from="$g1" name="c" /></graph>
     <p name="p">$c</p>
-    <p name="p2">$c[2] $c[3].x $c.x</p>
+    <p name="p2">$c[2] $c[3].x <repeat for="$c" valueName="ev">$ev.x</repeat></p>
     <polygon vertices="$c" name="poly" />
     <p name="pv">$poly.vertices</p>
     <p name="pA">$A $B $D $E</p>
@@ -1915,16 +1937,16 @@ describe("Collect, sort and shuffle of values @group4", async () => {
       $c[1]
       <vector name="W1" extend="$cv[1]" />
       <point name="L2" extend="$pl[2]" />
-      <point name="U1" copy="$c[1]" link="false" />
+      <point name="U1" copy="$c[1]" />
     </graph>
     <graph name="g2">
       <point name="E2" extend="$c[2]" />
       <point name="E3" extend="$c[1]" />
-      <point name="U2" copy="$c[2]" link="false" />
+      <point name="U2" copy="$c[2]" />
       <point name="L1" extend="$pl[1]" />
       <vector name="W2" extend="$cv[2]" />
-      <point name="UF1" copy="$plF[1]" link="false" />
-      <point name="UF2" copy="$plF[2]" link="false" />
+      <point name="UF1" copy="$plF[1]" />
+      <point name="UF2" copy="$plF[2]" />
     </graph>
     `,
         });
@@ -2357,7 +2379,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         }
     });
 
-    it("updateValue writes a property of every entry, or of one", async () => {
+    it("updateValue writes a property of one entry; after the collect, it names nothing (D59)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <group name="grp"><point name="p">(3,2)</point><point name="p2">(1,5)</point></group>
@@ -2368,19 +2390,28 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     `,
         });
 
+        // `$col.x` wrote every entry's x (D41); a property after a collect
+        // is its own (D59), so the target names nothing, reported at load
+        expect(
+            core
+                .core!.diagnostics.filter(
+                    (d: any) => !d.code?.startsWith("doenet-a"),
+                )
+                .map((d: any) => d.code),
+        ).eqls(["doenet-w0200"]);
         await updateValue({
             componentIdx: await resolvePathToNodeIdx("uv1"),
             core,
         });
         await expectTexts(core, resolvePathToNodeIdx, {
-            out: "(6, 2) (6, 5)",
+            out: "(3, 2) (1, 5)",
         });
         await updateValue({
             componentIdx: await resolvePathToNodeIdx("uv2"),
             core,
         });
         await expectTexts(core, resolvePathToNodeIdx, {
-            out: "(6, 2) (9, 5)",
+            out: "(3, 2) (9, 5)",
         });
     });
 });

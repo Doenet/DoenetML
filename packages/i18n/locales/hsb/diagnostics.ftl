@@ -55,13 +55,9 @@ line-equation-invalid-format = Njepłaćiwy format runanja runicy we warjablomaj
 
 ray-overprescribed-through = Połrunica je přez through, endpoint a direction postajena.  Podate through so ignoruje.
 
-ray-dimension-mismatch = numDimensions w połrunicy so njekryje.
-
 ## `<vector>`
 
 vector-overprescribed-head = Wektor je přez head, tail a displacement postajeny.  Podate head so ignoruje.
-
-vector-dimension-mismatch = numDimensions we wektorje so njekryje.
 
 ## Attracting and constraining
 

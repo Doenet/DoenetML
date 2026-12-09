@@ -3,6 +3,8 @@ import { returnPassThroughListItemChildStateVariableDefinitions } from "../utils
 
 export default class Column extends BaseComponent {
     static componentType = "column";
+    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    static isContent = true;
 
     // `<column>` is also accepted inside `<matrix>`, where it sugars into
     // `<matrixColumn>`. Both entries appear in the docs index disambiguated
@@ -43,39 +45,6 @@ export default class Column extends BaseComponent {
             highlighted: true,
         };
 
-        // Workaround for <column> in matrix, which is sugared into
-        // <matrixColumn>. The runtime validates attributes in
-        // `convertNormalizedDast.ts` before sugar fires, so removing these
-        // here would make `<column functionSymbols="h">` inside `<matrix>`
-        // throw `Invalid attribute` (see matrix.test.ts:513
-        // "functionSymbols"). #1174 resolved the editor-side concern (the
-        // LSP now routes `<column>` inside `<matrix>` through the
-        // `matrixColumn` alias for completion and validation), but the
-        // canonical schema still leaks these four attributes onto the
-        // tabular `<column>` entry. The remaining work — tracked in #1186
-        // — is to move the matrix sugar to the parser's
-        // `pluginComponentSugar` so the rename happens before attribute
-        // validation; then these declarations can be removed here
-        // (they're already on `MatrixColumn` via `MathList` inheritance).
-        attributes.functionSymbols = {
-            createComponentOfType: "textList",
-            description: "Symbols treated as function names when parsing.",
-        };
-        attributes.referencesAreFunctionSymbols = {
-            createReferences: true,
-            description:
-                "References whose names should be treated as function symbols when parsing.",
-        };
-        attributes.splitSymbols = {
-            createComponentOfType: "boolean",
-            description:
-                "Whether multi-character symbols are split into a product of variables.",
-        };
-        attributes.parseScientificNotation = {
-            createComponentOfType: "boolean",
-            description:
-                "Whether to parse expressions like 1e3 as scientific notation.",
-        };
         return attributes;
     }
 

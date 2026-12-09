@@ -73,12 +73,10 @@ line-equation-invalid-format = Fomat blong ikwesen blong laen i no stret long ol
 ## `<ray>`
 
 ray-overprescribed-through = Re i kam long through, endpoint mo direction wanwan.  Oli lego through we oli makem.
-ray-dimension-mismatch = numDimensions i no sem mak insaed long re.
 
 ## `<vector>`
 
 vector-overprescribed-head = Vekta i kam long head, tail mo displacement wanwan.  Oli lego head we oli makem.
-vector-dimension-mismatch = numDimensions i no sem mak insaed long vekta.
 
 ## Attracting and constraining
 

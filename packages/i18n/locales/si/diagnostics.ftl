@@ -39,13 +39,9 @@ line-equation-invalid-format = { $variable1 } සහ { $variable2 } චරයන
 
 ray-overprescribed-through = කිරණය through, endpoint සහ direction යන තුනෙන්ම නිර්ණය කර ඇත. දක්වා ඇති through නොසලකා හරිනු ලැබේ.
 
-ray-dimension-mismatch = කිරණයේ numDimensions නොගැලපේ.
-
 ## `<vector>`
 
 vector-overprescribed-head = දෛශිකය head, tail සහ displacement යන තුනෙන්ම නිර්ණය කර ඇත. දක්වා ඇති head නොසලකා හරිනු ලැබේ.
-
-vector-dimension-mismatch = දෛශිකයේ numDimensions නොගැලපේ.
 
 ## Attracting and constraining
 

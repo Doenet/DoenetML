@@ -557,7 +557,7 @@ describe("TextList tag tests @group3", async () => {
         await check_items(maxN);
     });
 
-    it("textList within textLists, ignore child hide", async () => {
+    it("textList within textLists, a hidden child keeps its value but is not shown", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><textList hide="true" name="tl1">1 2 3</textList></p>
@@ -580,7 +580,10 @@ describe("TextList tag tests @group3", async () => {
             name: "tl2",
             texts: ["4", "1", "2", "3", "5", "1", "2", "3"],
             pName: "p2",
-            text: "4, 1, 2, 3, 5, 1, 2, 3",
+            // the hidden child is not drawn, but keeps its place (D29)
+            // a reference to the hidden list is hidden with it (D9,
+            // D66 decision 1); the `extend` with `hide="false"` is shown
+            text: "4, 1, 2, 3",
         });
 
         await test_textList({
@@ -589,15 +592,20 @@ describe("TextList tag tests @group3", async () => {
             name: "tl3",
             texts: ["4", "1", "2", "3", "5", "1"],
             pName: "p3",
-            text: "4, 1, 2, 3, 5, 1",
+            text: "4, 1",
         });
     });
 
     it("textList does not force composite replacement, even in boolean", async () => {
+        // `$nothing` is a blank entry (D40), which equals nothing, so the
+        // lists differ; without it they are equal
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <boolean name="b">
       <textList>$nothing dog</textList> = <textList>dog</textList>
+    </boolean>
+    <boolean name="b2">
+      <textList>dog</textList> = <textList>dog</textList>
     </boolean>
     `,
         });
@@ -605,6 +613,9 @@ describe("TextList tag tests @group3", async () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("b")].stateValues.value,
+        ).eq(false);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
         ).eq(true);
     });
 
@@ -613,7 +624,7 @@ describe("TextList tag tests @group3", async () => {
             doenetML: `
     <textList name="tl"><text>1</text> <text>abc</text><text>3x</text></textList>
 
-    <p>Text list as math: <math name="m">$tl</math></p>
+    <p>Text list as math: <math name="m">($tl)</math></p>
     <p>Text list as text: <text name="t">$tl</text></p>
 
     `,
@@ -623,7 +634,7 @@ describe("TextList tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
                 .tree,
-        ).eqls(["list", 1, ["*", "a", "b", "c"], ["*", 3, "x"]]);
+        ).eqls(["tuple", 1, ["*", "a", "b", "c"], ["*", 3, "x"]]);
         expect(
             stateVariables[await resolvePathToNodeIdx("t")].stateValues.value,
         ).eq("1, abc, 3x");
@@ -634,7 +645,9 @@ describe("TextList tag tests @group3", async () => {
             doenetML: `
     <textList name="tl">apple banana</textList>
 
-    <p name="pText">Text: $tl.text</p>
+    <p name="pText">Text: <text>$tl</text></p>
+    <p name="pEntry">$tl[2].text</p>
+    <p name="pOld">$tl.text</p>
 
     `,
         });
@@ -644,6 +657,15 @@ describe("TextList tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("pText")].stateValues
                 .text,
         ).eq("Text: apple, banana");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
+                .text,
+        ).eq("banana");
+        // A list's text is not a property of its own (D59): `$tl.text` names
+        // nothing.
+        expect(
+            stateVariables[await resolvePathToNodeIdx("pOld")].stateValues.text,
+        ).eq("＿");
     });
 
     it("definition and inverse based on shadowed value from a textList prop", async () => {

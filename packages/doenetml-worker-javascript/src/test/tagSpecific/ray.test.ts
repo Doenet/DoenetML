@@ -1138,7 +1138,7 @@ describe("Ray Tag Tests @group1", function () {
     it("constrain to ray, different scales from graph", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph xmin="-110" xmax="110" ymin="-0.11" ymax="0.11">
+    <graph xMin="-110" xMax="110" yMin="-0.11" yMax="0.11">
         <ray name="l" through="(-1,-0.05)" endpoint="(1,0.05)"/>
         <point name="P" x="100" y="0" >
             <constrainTo relativeToGraphScales>$l</constrainTo>
@@ -1200,12 +1200,13 @@ describe("Ray Tag Tests @group1", function () {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <point name="zeroFixed" fixed>(0,0)</point>
-    <mathInput name="a" prefill="2" modifyIndirectly="false" />
+    <mathInput name="a" prefill="2" />
+    <math name="aFixed" fixed hide>$a</math>
     <graph>
         <ray name="original" endpoint="$zeroFixed" through="(1,3)" />
     </graph>
     <graph>
-        <ray name="multiplied" endpoint="$zeroFixed" through="($a$(original.throughX1), $a$(original.throughX2))" />
+        <ray name="multiplied" endpoint="$zeroFixed" through="($aFixed$(original.throughX1), $aFixed$(original.throughX2))" />
     </graph>
     `,
         });
@@ -3396,72 +3397,25 @@ describe("Ray Tag Tests @group1", function () {
         });
         await check_items();
 
-        // cannot change dimnension through direction
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivd"),
-            latex: "(9,8,7)",
-            core,
-        });
-        d = [9, 8];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through endpoint
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivt"),
-            latex: "(-5,-6,-7)",
-            core,
-        });
-        t = [-5, -6];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through through
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivh"),
-            latex: "(9,-9,7)",
-            core,
-        });
-        h = [9, -9];
-        d[0] = h[0] - t[0];
-        d[1] = h[1] - t[1];
-        await check_items();
-
-        // cannot change dimnension through copied through
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2h"),
-            latex: "(0,1,2,3)",
-            core,
-        });
-        h = [0, 1];
-        d[0] = h[0] - t[0];
-        d[1] = h[1] - t[1];
-        await check_items();
-
-        // cannot change dimnension through copied endpoint
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2t"),
-            latex: "\\langle 2, 4, 6, 8 \\rangle",
-            core,
-        });
-        t = [2, 4];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
-
-        // cannot change dimnension through copied direction
-        // Note: =4 as third component is intentional
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miv2d"),
-            latex: "\\langle -8, -6, =4, -2 \\rangle",
-            core,
-        });
-        d = [-8, -6];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await check_items();
+        // cannot change dimension through direction, endpoint or through,
+        // of the ray or a copy: the edit snaps back, rather than keeping
+        // the first coordinates (INT-1, D85 item 6)
+        for (const [name, latex] of [
+            ["mivd", "(9,8,7)"],
+            ["mivt", "(-5,-6,-7)"],
+            ["mivh", "(9,-9,7)"],
+            ["miv2h", "(0,1,2,3)"],
+            ["miv2t", "\\langle 2, 4, 6, 8 \\rangle"],
+            // Note: =4 as third component is intentional
+            ["miv2d", "\\langle -8, -6, =4, -2 \\rangle"],
+        ]) {
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx(name),
+                latex,
+                core,
+            });
+            await check_items();
+        }
     });
 
     it("ray with through and endpoint, endpoint constrained to grid", async () => {
@@ -3855,31 +3809,31 @@ describe("Ray Tag Tests @group1", function () {
         expect(diagnosticsByType.warnings.length).eq(4);
 
         expect(diagnosticsByType.warnings[0].message).contain(
-            "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through",
+            "The `through` attribute is ignored: a `<ray>` written with `endpoint` and `direction` goes in that direction.",
         );
         expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
         expect(diagnosticsByType.warnings[0].position.start.column).eq(10);
         expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
         expect(diagnosticsByType.warnings[0].position.end.column).eq(25);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "numDimensions mismatch in ray",
+        expect(diagnosticsByType.warnings[1].message).eq(
+            "`endpoint` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[1].position.start.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[1].position.end.line).eq(4);
         expect(diagnosticsByType.warnings[1].position.end.column).eq(59);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
-            "numDimensions mismatch in ray",
+        expect(diagnosticsByType.warnings[2].message).eq(
+            "`direction` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[2].position.start.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.line).eq(5);
         expect(diagnosticsByType.warnings[2].position.end.column).eq(60);
 
-        expect(diagnosticsByType.warnings[3].message).contain(
-            "numDimensions mismatch in ray",
+        expect(diagnosticsByType.warnings[3].message).eq(
+            "`direction` gives this `<ray>` 3 coordinates, and its `endpoint` has 2, so the ray has no value. Give them the same number of coordinates.",
         );
         expect(diagnosticsByType.warnings[3].position.start.line).eq(6);
         expect(diagnosticsByType.warnings[3].position.start.column).eq(5);
@@ -3979,5 +3933,53 @@ describe("Ray Tag Tests @group1", function () {
         const ray2 = stateVariables[await resolvePathToNodeIdx("r2")];
         expect(ray2.stateValues.numericalEndpoint).eqls([NaN, 1]);
         expect(ray2.stateValues.numericalThroughpoint).eqls([3, 4]);
+    });
+
+    it("a ray from or through a missing point is missing, and is made again once the point is there", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<pointList name="pl">(1,2) (3,4)</pointList>
+<mathInput name="i" prefill="3"/>
+<graph>
+  <ray name="r1" through="$nothing"/>
+  <ray name="r2" endpoint="$nothing" through="(1,2)"/>
+  <ray name="r3" endpoint="(0,0)" through="$pl[$i]"/>
+  <ray name="r4" endpoint="(0,0)" direction="$nothing"/>
+  <ray name="r5" endpoint="(0,0)" through="(1,2)"/>
+</graph>
+`,
+        });
+        async function missing() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, boolean> = {};
+            for (const name of ["r1", "r2", "r3", "r4", "r5"]) {
+                result[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.valueMissing;
+            }
+            return result;
+        }
+        expect(await missing()).eqls({
+            r1: true,
+            r2: true,
+            r3: true,
+            r4: true,
+            r5: false,
+        });
+        await updateMathInputValue({
+            latex: "2",
+            componentIdx: await resolvePathToNodeIdx("i"),
+            core,
+        });
+        expect((await missing()).r3).eq(false);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("r3")].stateValues
+                .numericalThroughpoint,
+        ).eqls([3, 4]);
     });
 });

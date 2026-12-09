@@ -4,9 +4,13 @@
  * component it reads. Part of Doenet/DoenetML#2128.
  */
 
-import { Dependency } from "./Dependency";
+import { Dependency, inErrorAtLoad } from "./Dependency";
 import { arrayEntryNamesFromPropIndex } from "../StateVariableInitializer";
 import { doenetMLStringForReference } from "../../utils/sourceLocation";
+import {
+    changeContext,
+    pathHasIndexThatCanChange,
+} from "../../utils/decidedByDoenetML";
 import { codedDiagnostic } from "../../utils/diagnostics";
 import {
     describeReferentVariable,
@@ -14,6 +18,10 @@ import {
 } from "../../utils/referentDescription";
 import { listEntryPropertyPath } from "../../utils/listEntryReference";
 import { ensureListEntryPropertyArray } from "../listEntryPropertyArrays";
+import {
+    isIndexIntoValue,
+    isValueEntriesVariable,
+} from "../../utils/mathVectorMatrixStateVariables";
 
 /**
  * A dependency that resolves one part of an unresolved path on a component
@@ -103,6 +111,7 @@ export class ReferentDependency extends Dependency {
 
         let name: string | undefined;
         let index: any[] = [];
+        let indexAsProp = false;
 
         if (unresolvedPath == null) {
             name = component.constructor.variableForImplicitProp;
@@ -112,8 +121,19 @@ export class ReferentDependency extends Dependency {
                 return undefined;
             }
             ({ name, index } = unresolvedPath[0]);
+            if (
+                isIndexIntoValue(
+                    name,
+                    index,
+                    component.constructor,
+                    listEntryPath !== undefined,
+                )
+            ) {
+                name = "";
+            }
             if (name === "") {
                 name = component.constructor.variableForIndexAsProp;
+                indexAsProp = true;
             }
         }
 
@@ -122,8 +142,11 @@ export class ReferentDependency extends Dependency {
         }
 
         let variableName = name;
-        if (!listEntryPath) {
-            [variableName] = core.publicCaseInsensitiveAliasSubstitutions({
+        // The entries of a math value are read by an index although they
+        // are not public (`isValueEntriesVariable`), but not by name
+        // (`$m.__valueEntries`).
+        if (!listEntryPath && !(indexAsProp && isValueEntriesVariable(name))) {
+            [variableName] = core.publicAliasSubstitutions({
                 stateVariables: [name],
                 componentClass: component.constructor,
             });
@@ -167,10 +190,13 @@ export class ReferentDependency extends Dependency {
                 return undefined;
             }
 
-            const referenceText = doenetMLStringForReference(
-                referringComponent?.refResolution?.originalPath,
-                core.allDoenetMLs,
-            );
+            // A tag in error at load reports that error alone (DIAG-5)
+            const referenceText = inErrorAtLoad(referringComponent)
+                ? undefined
+                : doenetMLStringForReference(
+                      referringComponent?.refResolution?.originalPath,
+                      core.allDoenetMLs,
+                  );
 
             [variableName] = await arrayEntryNamesFromPropIndex({
                 core,
@@ -180,10 +206,19 @@ export class ReferentDependency extends Dependency {
                 reference: referenceText
                     ? {
                           text: `$${referenceText}`,
+                          indexFromValue: pathHasIndexThatCanChange(
+                              referringComponent?.refResolution?.originalPath,
+                              changeContext(core),
+                          ),
                           position: referringComponent?.position,
                           sourceDoc: referringComponent?.sourceDoc,
                       }
                     : undefined,
+                watch: {
+                    owner: this.upstreamComponentIdx,
+                    isCurrent: () =>
+                        this.readsComponent(component.componentIdx),
+                },
             });
         }
 

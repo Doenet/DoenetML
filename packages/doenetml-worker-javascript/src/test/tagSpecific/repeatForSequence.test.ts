@@ -5,6 +5,7 @@ import {
     submitAnswer,
     updateBooleanInputValue,
     updateMathInputValue,
+    updateTextInputValue,
     updateValue,
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
@@ -95,6 +96,44 @@ describe("RepeatForSequence tag tests @group3", async () => {
         ).eq("We have l. ");
     });
 
+    it("a letters sequence whose from stops being letters shows nothing, and comes back (#2173)", async () => {
+        // the template is one value, so the repeat is a list, and one that
+        // is not, so it stays a composite
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <textInput name="tIn" prefill="a"/>
+    <p name="p"><repeatForSequence type="letters" from="$tIn" length="3" valueName="v">
+      <text>$v</text>
+    </repeatForSequence></p>
+    <p name="p2"><repeatForSequence type="letters" from="$tIn" length="3" valueName="v">
+      <text>$v</text><text>!</text>
+    </repeatForSequence></p>
+    `,
+        });
+
+        async function check(p: string, p2: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq(p);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(p2);
+        }
+
+        await check("a, b, c", "a!, b!, c!");
+        const tIn = await resolvePathToNodeIdx("tIn");
+        await updateTextInputValue({ text: "1", componentIdx: tIn, core });
+        await check("", "");
+        await updateTextInputValue({ text: "x", componentIdx: tIn, core });
+        await check("x, y, z", "x!, y!, z!");
+    });
+
     it("math sequence", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -171,15 +210,15 @@ describe("RepeatForSequence tag tests @group3", async () => {
       </repeatForSequence>
     </repeatForSequence></p>
 
-    <number name="n1" extend="$a[2][1][3]" />
+    <number name="n1" extend="$a[2][3]" />
     <number name="n2" extend="$a[2].b[3]" />
-    <number name="n3" extend="$a[2][1][3].c" />
+    <number name="n3" extend="$a[2][3].c" />
     <number name="n4" extend="$a[2].b[3].c" />
-    <number name="n5">$a[2][1][3]</number>
+    <number name="n5">$a[2][3]</number>
     <number name="n6">$a[2].b[3]</number>
-    <number name="n7">$a[2][1][3].c</number>
+    <number name="n7">$a[2][3].c</number>
     <number name="n8">$a[2].b[3].c</number>
-    <p name="p1">$a[2][1][3]</p>
+    <p name="p1">$a[2][3]</p>
     <p name="p2">$a[2].b[3]</p>
     `,
         });
@@ -1032,11 +1071,11 @@ describe("RepeatForSequence tag tests @group3", async () => {
     <p>Number of points: <mathInput name="number"/></p>
     <p>Step size: <mathInput name="step" /></p>
     
-    <math name="math1">
+    <math name="math1">(
       <repeatForSequence from="2" length="$number" step="$step"  valueName="n">
         <point>($n, sin($n))</point>
       </repeatForSequence>
-    </math>
+    )</math>
     `,
         });
 
@@ -1052,7 +1091,9 @@ describe("RepeatForSequence tag tests @group3", async () => {
                 true,
             );
             // The repeat is a list of its points (`RepeatPointList.js`),
-            // which the math reads as one list of vectors.
+            // which the math reads in brackets as a tuple of
+            // vectors (D82); outside brackets it would be a mismatch
+            // (D81 item 5).
             const value =
                 stateVariables[await resolvePathToNodeIdx("math1")].stateValues
                     .value.tree;
@@ -1063,7 +1104,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
                       ? [value]
                       : value.slice(1);
             if (numPoints > 1) {
-                expect(value[0]).eq("list");
+                expect(value[0]).eq("tuple");
             }
             expect(items.length).eq(numPoints);
 
@@ -1519,7 +1560,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
         ).eq("1, 2");
     });
 
-    it("a copy of a repeatForSequence with added children starts from the source's state", async () => {
+    it("a copyWithState of a repeatForSequence with added children starts from the source's state", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="n" prefill="0" />
@@ -1528,7 +1569,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
     </graph>
     <repeatForSequence length="$n" name="outer">
         <graph description="copy">
-            <repeatForSequence copy="$r" name="r2"><point name="Q">(5,5)</point></repeatForSequence>
+            <repeatForSequence copyWithState="$r" name="r2"><point name="Q">(5,5)</point></repeatForSequence>
         </graph>
     </repeatForSequence>
     `,
@@ -2432,7 +2473,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
     <repeatForSequence valueName="v" length="$n" name="r">
         <graph>
             <point name="P">
-                (<number copy="$n" />, <number copy="$v" />)
+                (<number copyWithState="$n" />, <number copyWithState="$v" />)
             </point>
         </graph>
     </repeatForSequence>
@@ -2760,7 +2801,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
         expect(getDiagnosticsByType(core).warnings).eqls([]);
     });
 
-    it("reference to an iteration still warns when the nested reference resolves nowhere", async () => {
+    it("reference to an iteration still reports when the nested reference resolves nowhere", async () => {
         // The counterpart of the two cases above: falling back to the origins up the
         // `shadows` chain must not swallow a reference that has no referent anywhere.
         //
@@ -2768,7 +2809,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
         // so `$g[$n]` has no referent — not from inside the iteration where it was
         // written, and not from the copy `$r[3]` lifts into the `<div>`. Every candidate
         // origin therefore throws, and the diagnostic that follows the candidate loop is
-        // still raised: once (identical warnings are deduplicated by source position),
+        // still raised: once (identical diagnostics are deduplicated by source position),
         // reported against `$g[$n]` as the author wrote it rather than against `$r[3]`.
         //
         // The reference has to fail on an *index* to reach that loop at all: a name the
@@ -2777,23 +2818,30 @@ describe("RepeatForSequence tag tests @group3", async () => {
         // leaves unresolved (`$g[1]` against an empty group, say) does not reach it
         // either — the resolution succeeds and the missing replacement is reported
         // further down, at a site this change does not touch.
+        //
+        // The reference is bare: written as a tag (`<number extend="$g[$n]"/>`),
+        // an index that names nothing is an info the copy reports while it
+        // lasts, not this warning (D36).
         let { core } = await createTestCore({
             doenetML: `
     <mathInput name="n" />
     <group name="g"><number>7</number></group>
 
     <repeatForSequence from="1" to="5" valueName="i" name="r">
-      <p><number>$i</number> <number extend="$g[$n]" /></p>
+      <p><number>$i</number> $g[$n]</p>
     </repeatForSequence>
 
     <div name="d">$r[3]</div>
     `,
         });
 
-        const { warnings } = getDiagnosticsByType(core);
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0104");
-        expect(warnings[0].args).eqls({ reference: "$g[$n]" });
+        // An info rather than a warning: the index comes from a value that
+        // can change (DIAG-2)
+        const { warnings, infos } = getDiagnosticsByType(core);
+        expect(warnings).eqls([]);
+        const indexInfos = infos.filter((d) => d.code === "doenet-w0104");
+        expect(indexInfos.length).eq(1);
+        expect(indexInfos[0].args).eqls({ reference: "$g[$n]" });
     });
 
     it("reference to an iteration keeps the nested referent when the index changes", async () => {
@@ -2897,4 +2945,154 @@ describe("RepeatForSequence tag tests @group3", async () => {
         // https://github.com/Doenet/DoenetML/issues/1822. Add a warning
         // assertion here once that is fixed.
     }, 60000);
+
+    it("excluding a value an input gives, with inputs in the template", async () => {
+        // made again on every update, it used to never finish loading
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathInput name="ex" prefill="2" />
+    <repeatForSequence name="r" from="1" to="3" exclude="$ex" valueName="v">
+        <mathInput name="mi" prefill="$v" />
+    </repeatForSequence>
+    `,
+        });
+        async function values() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result = [];
+            for (const i of [1, 2]) {
+                result.push(
+                    stateVariables[await resolvePathToNodeIdx(`r[${i}].mi`)]
+                        .stateValues.value.tree,
+                );
+            }
+            return result;
+        }
+        expect(await values()).eqls([1, 3]);
+
+        await updateMathInputValue({
+            latex: "3",
+            componentIdx: await resolvePathToNodeIdx("ex"),
+            core,
+        });
+        expect(await values()).eqls([1, 2]);
+    });
+
+    it("letters with an exclude follow a change of case", async () => {
+        // a and A are both letter 1, so the case is checked on its own
+        // when deciding whether anything changed
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <textInput name="start" prefill="a" />
+    <repeatForSequence name="r" type="letters" from="$start" length="3" exclude="b" valueName="v">
+        <text name="t">$v</text>
+    </repeatForSequence>
+    <repeatForSequence name="r2" type="letters" from="$start" length="2" valueName="v">
+        <text name="t">$v</text>
+    </repeatForSequence>
+    <p name="p">$r[1].v $r[2].v $r2[1].v $r2[2].v</p>
+    `,
+        });
+        async function text() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                .text;
+        }
+        expect(await text()).eq("a c a b");
+
+        await updateTextInputValue({
+            text: "A",
+            componentIdx: await resolvePathToNodeIdx("start"),
+            core,
+        });
+        expect(await text()).eq("A C A B");
+    });
+
+    it("excluding a blank input, with inputs in the template", async () => {
+        // a blank input excludes NaN, which is not equal to itself
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathInput name="ex" />
+    <repeatForSequence name="r" from="1" to="3" exclude="$ex" valueName="v">
+        <mathInput name="mi" prefill="$v" />
+    </repeatForSequence>
+    `,
+        });
+        async function values() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result = [];
+            for (const i of [1, 2, 3]) {
+                result.push(
+                    stateVariables[await resolvePathToNodeIdx(`r[${i}].mi`)]
+                        .stateValues.value.tree,
+                );
+            }
+            return result;
+        }
+        expect(await values()).eqls([1, 2, 3]);
+
+        await updateMathInputValue({
+            latex: "x",
+            componentIdx: await resolvePathToNodeIdx("ex"),
+            core,
+        });
+        expect(await values()).eqls([1, 2, 3]);
+    });
+
+    it("math sequence excluding an input's value, keeps what was entered when the value is rewritten", async () => {
+        // a math exclude is compared with equals, so x+1 matches 1+x
+        // and nothing is made again
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <mathInput name="ex" prefill="x+1" />
+    <repeatForSequence name="r" type="math" from="x" step="1" length="3" exclude="$ex" valueName="v">
+        <mathInput name="mi" prefill="$v" />
+    </repeatForSequence>
+    `,
+        });
+        async function values() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result = [];
+            for (const i of [1, 2]) {
+                result.push(
+                    stateVariables[await resolvePathToNodeIdx(`r[${i}].mi`)]
+                        .stateValues.value.tree,
+                );
+            }
+            return result;
+        }
+        expect(await values()).eqls(["x", ["+", "x", 2]]);
+
+        await updateMathInputValue({
+            latex: "y",
+            componentIdx: await resolvePathToNodeIdx("r[2].mi"),
+            core,
+        });
+        expect(await values()).eqls(["x", "y"]);
+
+        await updateMathInputValue({
+            latex: "1+x",
+            componentIdx: await resolvePathToNodeIdx("ex"),
+            core,
+        });
+        expect(await values()).eqls(["x", "y"]);
+
+        await updateMathInputValue({
+            latex: "x+2",
+            componentIdx: await resolvePathToNodeIdx("ex"),
+            core,
+        });
+        expect(await values()).eqls(["x", ["+", "x", 1]]);
+    });
 });

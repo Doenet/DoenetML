@@ -54,13 +54,9 @@ line-equation-invalid-format = Variable { $variable1 } leh { $variable2 } hmanga
 
 ray-overprescribed-through = Ray chu through, endpoint leh direction hmangin sawi lan a ni. Sawi lan through chu hnâwl a ni.
 
-ray-dimension-mismatch = Ray-ah numDimensions a inmil lo.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vector chu head, tail leh displacement hmangin sawi lan a ni. Sawi lan head chu hnâwl a ni.
-
-vector-dimension-mismatch = Vector-ah numDimensions a inmil lo.
 
 ## Attracting and constraining
 

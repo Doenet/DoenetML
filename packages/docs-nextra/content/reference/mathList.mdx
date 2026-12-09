@@ -11,14 +11,21 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 component that defines a list of math expressions, each like a [`<math>{:dn}`](math.mdx). 
 Some components that accept a `<mathList>{:dn}` as an input include functions, repeats, and awards.
 
-When creating a `<mathList>{:dn}`, separate items by **spaces**, not commas.
+When creating a `<mathList>{:dn}`, separate items by **commas** or by
+**spaces**, as for any [list](../concepts/essentialConcepts#lists): if the text
+has a comma outside brackets, commas separate the entries, and otherwise spaces
+do. So `<mathList>x, y, z</mathList>{:dn}` and `<mathList>x y z</mathList>{:dn}`
+are both lists of three entries, and with commas an entry can hold spaces:
+`<mathList>x + 1, y</mathList>{:dn}` is the two entries `x + 1` and `y`.
 The component will default to displaying the list with commas.
 
-A comma between entries inside a `<mathList>{:dn}` creates a tuple — a single
-math — so `<mathList>x, y, z</mathList>{:dn}` is a list with the single entry
-`(x,y,z)`, while `<mathList>x y z</mathList>{:dn}` is a list of three entries.
-To split a math that already contains commas into separate entries, use the
-[`mergeMathLists`](#attribute-example-mergemathlists) attribute.
+Each math child is one entry. A math is one value, so a `<math>{:dn}` child
+written with a comma outside brackets (`<math>x, y, z</math>{:dn}`) is an
+error: write several items in the list itself, as
+`<mathList>x, y, z</mathList>{:dn}`. Commas inside brackets are part of one
+value, so a tuple (`<math>(x, y)</math>{:dn}`) or an interval is one entry. A
+math whose value is a list only when the document runs, such as a
+`<mathInput>{:dn}` given `1, 2`, is one entry too.
 
 <AttrPropDisplay name='mathList'/>
 
@@ -222,7 +229,7 @@ unordered automatically.
   </mathInput>
 </p>
 
-<p><mathList name="mL1" maxNumber="2">$mi1</mathList></p>
+<p><mathList name="mL1" maxNumber="2">$mi1.list</mathList></p>
 <p>$mL1</p>    
 ```
 
@@ -234,30 +241,27 @@ The `maxNumber` attribute imposes a limit on the number of maths that can be sto
 
 ---
 
-### Attribute Example: mergeMathLists
+### Example: each math is one entry
 
 
 ```doenet-example
-<mathList name="mL1" mergeMathLists="$isMerged">
+<mathList name="mL1">
   <math>a</math>
-  <math>b,c,d</math>
-  <math>e,f</math>
-  <math>g</math>
+  <math>(b, c)</math>
+  <math>d + e</math>
+  f, g
 </mathList>
 
-<p>
-  <booleanInput name="isMerged">
-    <label>Merge math lists</label>
-  </booleanInput>
-</p>
-<p>The third math in the list is: $mL1[3]</p>
+<p>The second math in the list is: $mL1[2]</p>
+<p>The list has $mL1.numComponents entries.</p>
 ```
 
 
 
-If individual maths contained within a `<mathList>{:dn}` contain multiple values, those 
-groupings will be preserved by default. To turn off this default behavior, 
-use the `mergeMathLists` attribute.
+Each math child is one entry, and a tuple is one value, so the second entry
+is `(b, c)`. The text `f, g` is split at its commas into two entries, so the
+list has five. Writing `<math>b, c</math>{:dn}` in the list would be an error:
+a math is one value, and several values are written in the list itself.
 
 
 
@@ -272,15 +276,9 @@ use the `mergeMathLists` attribute.
     <label>How many maths should we keep?</label>
   </mathInput>
 </p>
-<p>
-  <booleanInput name="merge">
-    <label>Merge?</label>
-  </booleanInput>
-</p>
-
-  <mathList name="mL1" mergeMathLists="$merge" maxNumber="$n">
+  <mathList name="mL1" maxNumber="$n">
     <math>(e^t, cos(t))</math>
-    <math>y, z, f(x), g(y)</math>
+    y, z, f(x), g(y)
     <math functionSymbols="h">h(z)</math>
     <math>4x+2</math>
   </mathList>
@@ -288,12 +286,13 @@ use the `mergeMathLists` attribute.
 <p>$mL1</p>
 <p><c>unordered</c> = $mL1.unordered</p>
 <p><c>maxNumber</c> = $mL1.maxNumber</p>
-<p><c>mergeMathLists</c> = $mL1.mergeMathLists</p> 
 ```
 
 
 
-All of the attributes of the `<mathList>{:dn}` component are also available as properties.
+The attributes `unordered` and `maxNumber` are also available as properties.
+The attributes that say how the maths are read, such as `splitSymbols` and `functionSymbols`,
+are not properties of the list.
 
 
 
@@ -303,15 +302,9 @@ All of the attributes of the `<mathList>{:dn}` component are also available as p
 
 
 ```doenet-editor-horiz
-<p>
-  <booleanInput name="merge">
-    <label>Merge?</label>
-  </booleanInput>
-</p>
-
-  <mathList name="mL1" mergeMathLists="$merge">
+  <mathList name="mL1">
     <math>(a, b)</math>
-    <math>c, d, e</math>
+    c, d, e
     <math>f</math>
   </mathList>
 
@@ -321,17 +314,17 @@ All of the attributes of the `<mathList>{:dn}` component are also available as p
 
 
 
-The `numComponents` property returns the number of items stored 
-in a `<mathList>{:dn}`. Note that the first math  listed in the definition 
-in the example above counts as one item, even when lists are merged, 
-because it is specified as a <em>tuple</em> (enclosed by parentheses). The second 
-math in the definition counts as 1 item when lists are not merged, and 3 items if they are merged.
+The `numComponents` property returns the number of items stored
+in a `<mathList>{:dn}`. The first math in the example above counts as one
+item, because it is a <em>tuple</em> (enclosed by parentheses). The text
+`c, d, e` between the maths is split at its commas into three items, and each
+math is one item, so the list has five.
 
 
 
 ---
 
-### Property Example: latex
+### Property Example: an entry's properties
 
 
 ```doenet-editor-horiz
@@ -342,36 +335,14 @@ math in the definition counts as 1 item when lists are not merged, and 3 items i
     <math>sin(pi/2)</math>
   </mathList>
 
-<p><c>latex</c> = $mL1.latex</p>
 <p><c>mL1[3].latex</c> = $mL1[3].latex</p>
-```
-
-
-
-The `latex` property returns the LaTeX code required to render the maths in an array. The 
-LaTeX code for individual items can be accessed using array notation and then appending the `latex` property.
-
-
-
----
-
-### Property Example: text
-
-
-```doenet-editor-horiz
-
-  <mathList name="mL1">
-    <math>(a, b)</math>
-    <math>3/4</math>
-    <math>sin(pi/2)</math>
-  </mathList>
-
-<p><c>text</c> = $mL1.text</p>
 <p><c>mL1[3].text</c> = $mL1[3].text</p>
 ```
 
 
 
-The `text` property returns the maths in text format in an array. The text for individual 
-items can be accessed using array notation and then appending the `text` property.
+A property of an entry, such as its `latex` or `text`, is read with its index, as
+`$mL1[3].latex`. A property right after the `<mathList>{:dn}` is the list's own, such as
+`numComponents` above: `$mL1.latex` and `$mL1.text` name nothing, with a warning
+suggesting an index.
 

@@ -116,7 +116,27 @@ type PerformUpdateArgs = {
      * at `inputUpdateImmediateValue` in `utils/input.js`.
      */
     transient?: boolean;
+    /**
+     * Leave everything as it was when two of this update's writes give one
+     * value different values (`EssentialValueWriter.writesDisagreeIn`).
+     * A graphical object's rigid-translation follow-up sets it: when the
+     * writes that would move the rest of the object along disagree, the move
+     * can't be rigid, and the object keeps what the drag's own writes gave
+     * (INT-4, #2781 decision 5). The renderers of the update's targets are
+     * sent core's values.
+     */
+    cancelIfWritesDisagree?: boolean;
     sourceInformation?: SourceInformation;
+};
+
+/**
+ * What `performUpdate` tells its caller: whether two of its writes gave one
+ * value different values (the first won, D65 decision 2), and whether it
+ * then left everything as it was (`cancelIfWritesDisagree`).
+ */
+export type PerformUpdateResult = {
+    writesDisagreed: boolean;
+    cancelled: boolean;
 };
 
 /**
@@ -139,6 +159,65 @@ export class UpdateExecutor {
 
     constructor({ core }: { core: Core }) {
         this.core = core;
+    }
+
+    /**
+     * Merge the essential values definitions set since the last update
+     * (`essentialValuesSavedInDefinition`) into what is saved
+     * (`cumulativeStateVariableChanges`). Done at the start and at the end
+     * of each update, and before each save (`StatePersistence.saveState`),
+     * so that values a definition drew at random, such as a sampler's, are
+     * saved even when no update has come since they were drawn, as when a
+     * reader reloads a document they have only looked at (COMP-8, #2477).
+     */
+    mergeEssentialValuesSavedInDefinition() {
+        if (
+            Object.keys(this.core.essentialValuesSavedInDefinition).length > 0
+        ) {
+            for (const stateId in this.core.essentialValuesSavedInDefinition) {
+                const componentIdx = this.core.componentIdxByStateId[stateId];
+                const component = this.core._components[componentIdx];
+                let essentialState = component?.essentialState;
+                // A definition that draws from a seed the variant does not
+                // determine -- `<sampleRandomNumbers>` and the other two
+                // date-seeded samplers -- produces values a fresh build does
+                // not reproduce. They exist nowhere but in the saved state, so
+                // they are persisted like the reader's own work rather than
+                // dropped as a definition's (see
+                // `BaseComponent.definitionEssentialValuesAreReproducible`).
+                // A component can also decide it for itself
+                // (`definitionEssentialValuesReproducible`): a select whose
+                // choices a value decides, such as an input, would choose
+                // again on a fresh load once that value changed.
+                const reproducible =
+                    (component?.constructor as any)
+                        ?.definitionEssentialValuesAreReproducible !== false &&
+                    (component as any)
+                        ?.definitionEssentialValuesReproducible !== false;
+                if (essentialState) {
+                    for (let varName in this.core
+                        .essentialValuesSavedInDefinition[stateId]) {
+                        if (essentialState[varName] !== undefined) {
+                            // Recorded, not withheld: a later partial write to
+                            // an array merges into this entry, and this is what
+                            // puts the `mergeObject` base there. What it is not
+                            // is the reader's work, so unless they also write
+                            // to this component it does not get persisted
+                            // (Doenet/DoenetML#1940).
+                            if (reproducible) {
+                                this.core.definitionSetStateIds.add(stateId);
+                            }
+                            this.core.essentialValueWriter.mergeIntoCumulative(
+                                stateId,
+                                varName,
+                                essentialState[varName],
+                            );
+                        }
+                    }
+                }
+            }
+            this.core.essentialValuesSavedInDefinition = {};
+        }
     }
 
     /**
@@ -334,8 +413,9 @@ export class UpdateExecutor {
      *     post-loop submission-event recording (and triggers an
      *     immediate save).
      *   - `setComponentNeedingUpdateValue` /
-     *     `unsetComponentNeedingUpdateValue`: flag bookkeeping for
-     *     downstream answer-submission detection.
+     *     `unsetComponentNeedingUpdateValue`: record which input the reader
+     *     is editing (`Core.componentBeingEdited`), whose edit not entered
+     *     `Core.commitUnenteredEdits` leaves alone.
      *
      * After the loop, `executeUpdateStateVariables` runs once more on
      * any leftover `newStateVariableValues`. Unless
@@ -371,8 +451,9 @@ export class UpdateExecutor {
         canSkipUpdatingRenderer = false,
         skipRendererUpdate = false,
         transient = false,
+        cancelIfWritesDisagree = false,
         sourceInformation = {},
-    }: PerformUpdateArgs) {
+    }: PerformUpdateArgs): Promise<PerformUpdateResult | undefined> {
         if (diagnostics) {
             for (let diagnostic of diagnostics) {
                 this.core.addDiagnostic(diagnostic);
@@ -397,6 +478,13 @@ export class UpdateExecutor {
             return;
         }
 
+        // Values definitions set since the last update, before this update
+        // can delete their component (a `<conditionalContent>` switching
+        // cases), which would drop them: an input read after its value
+        // changed clears the record of the reader's edit, and that must be
+        // saved with it (#2554 item 1).
+        this.mergeEssentialValuesSavedInDefinition();
+
         // Keyed by component-index string (the form `for...in` yields); the
         // inner record is keyed by state-variable name. Indices are coerced
         // to `Number` only when looking up the components array.
@@ -407,6 +495,36 @@ export class UpdateExecutor {
         >[] = [];
         let workspace = {};
         let recordComponentSubmissions: any[] = [];
+        // What is written, by `stateId`, until it is merged below: the update
+        // can delete a component written to (a `<conditionalContent>`
+        // switching cases) while keeping its saved state, which must include
+        // these writes (`core.unsavedWrites`). Each update removes only the
+        // entries it recorded, as one run by a trigger finishes inside it.
+        const unsavedWritesRecorded: [string, Record<string, any>][] = [];
+        const recordUnsavedWrites = () => {
+            if (doNotSave) {
+                return;
+            }
+            for (const componentIdxStr in newStateVariableValues) {
+                const stateId =
+                    this.core._components[Number(componentIdxStr)]?.stateId;
+                if (stateId === undefined) {
+                    continue;
+                }
+                let writes = this.core.unsavedWrites.get(stateId);
+                if (!writes) {
+                    writes = [];
+                    this.core.unsavedWrites.set(stateId, writes);
+                }
+                // the values themselves, as merged below once
+                // `executeUpdateStateVariables` has processed them
+                writes.push(newStateVariableValues[componentIdxStr]);
+                unsavedWritesRecorded.push([
+                    stateId,
+                    newStateVariableValues[componentIdxStr],
+                ]);
+            }
+        };
 
         for (let instruction of updateInstructions) {
             this._recordSourceDetails(instruction, sourceInformation);
@@ -456,6 +574,7 @@ export class UpdateExecutor {
                 // state variables updated,
                 // i.e., the subsequent inverse definitions use stateValues
                 // in their calculations that need to be updated
+                recordUnsavedWrites();
                 await this.core.executeUpdateStateVariables(
                     newStateVariableValues,
                 );
@@ -467,16 +586,58 @@ export class UpdateExecutor {
             } else if (
                 instruction.updateType === "setComponentNeedingUpdateValue"
             ) {
-                this.core.cumulativeStateVariableChanges.__componentNeedingUpdateValue =
-                    this.core._components[instruction.componentIdx!]!.stateId;
+                // the input the reader is editing, whose edit is not
+                // committed when it is made (D50, `commitUnenteredEdits`)
+                this.core.componentBeingEdited = instruction.componentIdx!;
             } else if (
                 instruction.updateType === "unsetComponentNeedingUpdateValue"
             ) {
-                delete this.core.cumulativeStateVariableChanges
-                    .__componentNeedingUpdateValue;
+                // the input's edit is entered: it is not being edited, unless
+                // the reader is editing another
+                if (
+                    instruction.componentIdx === undefined ||
+                    instruction.componentIdx === this.core.componentBeingEdited
+                ) {
+                    this.core.componentBeingEdited = null;
+                }
             }
         }
 
+        const writesDisagreed = [
+            ...newStateVariableValuesProcessed,
+            newStateVariableValues,
+        ].some((values) =>
+            this.core.essentialValueWriter.writesDisagreeIn(values),
+        );
+
+        if (
+            writesDisagreed &&
+            cancelIfWritesDisagree &&
+            newStateVariableValuesProcessed.length === 0
+        ) {
+            // Nothing is written. The targets' renderers get core's values
+            // again, so what the reader dragged goes back.
+            const componentNamesToUpdate = updateInstructions
+                .map((instruction) => instruction.componentIdx)
+                .filter(
+                    (componentIdx): componentIdx is ComponentIdx =>
+                        componentIdx != undefined,
+                );
+            for (const componentIdx of componentNamesToUpdate) {
+                this.core.updateInfo.componentsToUpdateRenderers.add(
+                    componentIdx,
+                );
+            }
+            if (!skipRendererUpdate) {
+                await this.core.updateAllChangedRenderers(
+                    sourceInformation,
+                    actionId,
+                );
+            }
+            return { writesDisagreed, cancelled: true };
+        }
+
+        recordUnsavedWrites();
         await this.core.executeUpdateStateVariables(newStateVariableValues);
 
         newStateVariableValuesProcessed.push(newStateVariableValues);
@@ -515,7 +676,13 @@ export class UpdateExecutor {
             );
         }
 
-        await this.core.processStateVariableTriggers();
+        // While writes are tentative, triggers wait for them to be kept or
+        // undone (`EssentialValueWriter.endTentativeWrites`): a drag that is
+        // undone sets nothing off, records no triggered event and saves no
+        // triggered submission.
+        if (!this.core.essentialValueWriter.writesAreTentative) {
+            await this.core.processStateVariableTriggers();
+        }
 
         if (!skipRendererUpdate) {
             if (transient) {
@@ -567,47 +734,7 @@ export class UpdateExecutor {
         }
 
         // start with any essential values saved when calculating definitions
-        if (
-            Object.keys(this.core.essentialValuesSavedInDefinition).length > 0
-        ) {
-            for (const stateId in this.core.essentialValuesSavedInDefinition) {
-                const componentIdx = this.core.componentIdxByStateId[stateId];
-                const component = this.core._components[componentIdx];
-                let essentialState = component?.essentialState;
-                // A definition that draws from a seed the variant does not
-                // determine -- `<sampleRandomNumbers>` and the other two
-                // date-seeded samplers -- produces values a fresh build does
-                // not reproduce. They exist nowhere but in the saved state, so
-                // they are persisted like the reader's own work rather than
-                // dropped as a definition's (see
-                // `BaseComponent.definitionEssentialValuesAreReproducible`).
-                const reproducible =
-                    (component?.constructor as any)
-                        ?.definitionEssentialValuesAreReproducible !== false;
-                if (essentialState) {
-                    for (let varName in this.core
-                        .essentialValuesSavedInDefinition[stateId]) {
-                        if (essentialState[varName] !== undefined) {
-                            // Recorded, not withheld: a later partial write to
-                            // an array merges into this entry, and this is what
-                            // puts the `mergeObject` base there. What it is not
-                            // is the reader's work, so unless they also write
-                            // to this component it does not get persisted
-                            // (Doenet/DoenetML#1940).
-                            if (reproducible) {
-                                this.core.definitionSetStateIds.add(stateId);
-                            }
-                            this.core.essentialValueWriter.mergeIntoCumulative(
-                                stateId,
-                                varName,
-                                essentialState[varName],
-                            );
-                        }
-                    }
-                }
-            }
-            this.core.essentialValuesSavedInDefinition = {};
-        }
+        this.mergeEssentialValuesSavedInDefinition();
 
         if (!doNotSave) {
             // merge in new state variables set in update
@@ -652,6 +779,16 @@ export class UpdateExecutor {
             }
         }
 
+        for (const [stateId, values] of unsavedWritesRecorded) {
+            const writes = this.core.unsavedWrites.get(stateId);
+            const remaining = writes?.filter((w) => w !== values) ?? [];
+            if (remaining.length > 0) {
+                this.core.unsavedWrites.set(stateId, remaining);
+            } else {
+                this.core.unsavedWrites.delete(stateId);
+            }
+        }
+
         if (recordComponentSubmissions.length > 0) {
             // Fire-and-forget: a submission save runs in parallel with the
             // rest of `performUpdate`; failures are logged but must not
@@ -671,6 +808,8 @@ export class UpdateExecutor {
         if (event) {
             this.core.requestRecordEvent(event);
         }
+
+        return { writesDisagreed, cancelled: false };
     }
 
     /**

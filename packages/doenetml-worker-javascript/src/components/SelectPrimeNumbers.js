@@ -1,24 +1,46 @@
 import { serializedAttributeComponent } from "../utils/literalAttribute";
-import { enumerateSelectionCombinations } from "@doenet/utils";
+import { selectionCombinationAtIndex } from "@doenet/utils";
 import {
     extractConstantSortAttribute,
     pushVariantInfo,
 } from "../utils/variants";
 import {
-    checkForExcludedCombination,
-    estimateNumberOfDuplicateCombinations,
-    estimateNumberOfNumberCombinationsExcluded,
-    mergeContainingNumberCombinations,
-} from "../utils/excludeCombinations";
+    excludedCombinationsOf,
+    primeSelectionFailure,
+    primeSpace,
+    notANumberFailure,
+    numToSelectNotANumber,
+} from "../utils/selectionFailure";
+import { estimateNumberOfNumberCombinationsExcluded } from "../utils/excludeCombinations";
 import { createPrimesList } from "../utils/primeNumbers";
 import { sampleFromNumberList } from "../utils/randomNumbers";
 import ValueListComponent from "./abstract/ValueListComponent";
 import {
     NO_SELECT_ERROR,
+    choicesWrittenWithoutReference,
     returnSelectErrorReportDefinition,
     selectError,
     selectionResult,
+    keptSelection,
+    NUM_TO_SELECT_VARIABLE,
+    withNumToSelect,
+    selectionWithRequested,
 } from "../utils/selectErrors";
+import { drawValidCombination } from "../utils/validCombinations";
+
+/**
+ * The attributes that decide what a `<selectPrimeNumbers>` can select. When
+ * all are written without a reference, a fresh load reproduces its
+ * selection (`choicesWrittenWithoutReference`).
+ */
+const ATTRIBUTES_DECIDING_CHOICES = [
+    "from",
+    "to",
+    "exclude",
+    "numToSelect",
+    "withReplacement",
+    "excludeCombinations",
+];
 
 /**
  * Selects prime numbers once, from the variant's generator. It is a list
@@ -26,6 +48,30 @@ import {
  * `selectedValues`, and a parent sees one `<integer>` per value.
  */
 export default class SelectPrimeNumbers extends ValueListComponent {
+    constructor(args) {
+        super(args);
+        // Whether what it chooses from is written without a reference, so
+        // a fresh load reproduces its selection
+        this.doenetAttributes.choicesWrittenWithoutReference =
+            choicesWrittenWithoutReference({
+                component: this,
+                attributeNames: ATTRIBUTES_DECIDING_CHOICES,
+                componentInfoObjects: args.componentInfoObjects,
+            });
+    }
+
+    /**
+     * Whether a fresh load reproduces this select's selection, so a save
+     * can leave it out (`BaseComponent.definitionEssentialValuesAreReproducible`):
+     * only when the DoenetML alone decides what it chooses from. A value
+     * that decides it, such as an input, can have changed by the time the
+     * document is loaded again, and the select must keep the choices it was
+     * made with, never choosing again.
+     */
+    get definitionEssentialValuesReproducible() {
+        return this.doenetAttributes.choicesWrittenWithoutReference !== false;
+    }
+
     static componentType = "selectPrimeNumbers";
 
     static listEntryComponentType = "integer";
@@ -42,6 +88,18 @@ export default class SelectPrimeNumbers extends ValueListComponent {
 
     static createsVariants = true;
 
+    // Writing one of these on a `copyWithState` is an error, as it would
+    // change what is chosen, which a `copyWithState` keeps
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    static attributesDeterminingChoices = [
+        "from",
+        "to",
+        "exclude",
+        "numToSelect",
+        "withReplacement",
+        "excludeCombinations",
+    ];
+
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
 
@@ -50,6 +108,8 @@ export default class SelectPrimeNumbers extends ValueListComponent {
                 "Lower bound (inclusive) of the prime range to select from.",
             createComponentOfType: "integer",
             createStateVariable: "from",
+            // fixed with the selection made from it
+            immutable: true,
             defaultValue: 2,
             public: true,
         };
@@ -58,6 +118,8 @@ export default class SelectPrimeNumbers extends ValueListComponent {
                 "Upper bound (inclusive) of the prime range to select from.",
             createComponentOfType: "integer",
             createStateVariable: "to",
+            // fixed with the selection made from it
+            immutable: true,
             defaultValue: 100,
             public: true,
         };
@@ -66,6 +128,8 @@ export default class SelectPrimeNumbers extends ValueListComponent {
             description: "Primes to exclude from the selection.",
             createComponentOfType: "numberList",
             createStateVariable: "exclude",
+            // fixed with the selection made from it
+            immutable: true,
             defaultValue: [],
             public: true,
         };
@@ -73,15 +137,19 @@ export default class SelectPrimeNumbers extends ValueListComponent {
         attributes.numToSelect = {
             description: "How many prime numbers to select.",
             createComponentOfType: "integer",
-            createStateVariable: "numToSelect",
+            createStateVariable: "specifiedNumToSelect",
+            // fixed with the selection made from it; the public `numToSelect`
+            // is kept with the selection (`NUM_TO_SELECT_VARIABLE`)
+            immutable: true,
             defaultValue: 1,
-            public: true,
         };
         attributes.withReplacement = {
             description:
                 "Whether the same prime can be selected more than once.",
             createComponentOfType: "boolean",
             createStateVariable: "withReplacement",
+            // fixed with the selection made from it
+            immutable: true,
             defaultValue: false,
             public: true,
         };
@@ -132,6 +200,8 @@ export default class SelectPrimeNumbers extends ValueListComponent {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
         stateVariableDefinitions.excludedCombinations = {
+            // fixed with the selection made from it
+            immutable: true,
             returnDependencies: () => ({
                 excludeCombinations: {
                     dependencyType: "attributeComponent",
@@ -140,32 +210,18 @@ export default class SelectPrimeNumbers extends ValueListComponent {
                 },
                 numToSelect: {
                     dependencyType: "stateVariable",
-                    variableName: "numToSelect",
+                    variableName: "specifiedNumToSelect",
                 },
             }),
             definition: function ({ dependencyValues }) {
                 if (dependencyValues.excludeCombinations !== null) {
-                    let excludedCombinations =
-                        dependencyValues.excludeCombinations.stateValues.lists
-                            .map((x) =>
-                                x.slice(0, dependencyValues.numToSelect),
-                            )
-                            .filter(
-                                (x) =>
-                                    x.length === dependencyValues.numToSelect,
-                            );
-
-                    while (true) {
-                        let result =
-                            mergeContainingNumberCombinations(
-                                excludedCombinations,
-                            );
-                        if (result.merged) {
-                            excludedCombinations = result.combinations;
-                        } else {
-                            break;
-                        }
-                    }
+                    // as the load-time check reads them
+                    // (`excludedCombinationsOf`)
+                    const excludedCombinations = excludedCombinationsOf(
+                        dependencyValues.excludeCombinations.stateValues.lists,
+                        dependencyValues.numToSelect,
+                        "number",
+                    );
 
                     return {
                         setValue: { excludedCombinations },
@@ -188,6 +244,8 @@ export default class SelectPrimeNumbers extends ValueListComponent {
         };
 
         stateVariableDefinitions.possibleValues = {
+            // fixed with the selection made from it
+            immutable: true,
             returnDependencies: () => ({
                 from: {
                     dependencyType: "stateVariable",
@@ -216,6 +274,8 @@ export default class SelectPrimeNumbers extends ValueListComponent {
         stateVariableDefinitions.selectedValues = {
             immutable: true,
             hasEssential: true,
+            // to keep a selection already made (`keptSelection`)
+            provideEssentialValuesInDefinition: true,
             shadowVariable: true,
             additionalStateVariablesDefined: [
                 {
@@ -232,39 +292,21 @@ export default class SelectPrimeNumbers extends ValueListComponent {
                     shadowVariable: true,
                     immutable: true,
                 },
+                NUM_TO_SELECT_VARIABLE,
             ],
             returnDependencies: ({ sharedParameters }) => ({
-                numToSelect: {
-                    dependencyType: "stateVariable",
-                    variableName: "numToSelect",
-                },
-                withReplacement: {
-                    dependencyType: "stateVariable",
-                    variableName: "withReplacement",
-                },
-                possibleValues: {
-                    dependencyType: "stateVariable",
-                    variableName: "possibleValues",
-                },
-                excludedCombinations: {
-                    dependencyType: "stateVariable",
-                    variableName: "excludedCombinations",
-                },
-                sort: {
-                    dependencyType: "stateVariable",
-                    variableName: "sort",
-                },
-                variants: {
-                    dependencyType: "stateVariable",
-                    variableName: "variants",
-                },
+                ...selectionDependencies(),
                 variantRng: {
                     dependencyType: "value",
                     value: sharedParameters.variantRng,
                     doNotProxy: true,
                 },
             }),
-            definition: makeSelection,
+            definition: (args) =>
+                withNumToSelect(
+                    makeSelection(args),
+                    args.dependencyValues.numToSelect,
+                ),
         };
 
         stateVariableDefinitions.isVariantComponent = {
@@ -316,17 +358,33 @@ export default class SelectPrimeNumbers extends ValueListComponent {
             ) {
                 numToSelect = Number(numToSelectComponent.children[0]);
 
-                if (!(Number.isInteger(numToSelect) && numToSelect >= 0)) {
+                if (!Number.isInteger(numToSelect)) {
                     info({
                         code: "doenet-i0022",
                         component: "selectPrimeNumbers",
                     });
                     return { success: false };
                 }
+                // A negative number selects nothing at run time, the same as 0,
+                // so it adds the single variant of selecting nothing
+                numToSelect = Math.max(numToSelect, 0);
             } else {
                 info({ code: "doenet-i0023", component: "selectPrimeNumbers" });
                 return { success: false };
             }
+        }
+
+        // Selecting nothing has exactly one outcome, whatever withReplacement,
+        // the options or the range, so return before reading anything that
+        // might not be countable
+        if (numToSelect === 0) {
+            serializedComponent.variants.numVariants = 1;
+            serializedComponent.variants.uniqueVariantData = {
+                primes: [],
+                numToSelect: 0,
+                withReplacement: false,
+            };
+            return { success: true, numVariants: 1 };
         }
 
         let withReplacementComponent = serializedAttributeComponent(
@@ -480,12 +538,8 @@ export default class SelectPrimeNumbers extends ValueListComponent {
         if (withReplacement || numToSelect === 1) {
             numVariants = Math.pow(primes.length, numToSelect);
         } else {
-            numVariants = primes.length;
-            for (
-                let n = primes.length - 1;
-                n > primes.length - numToSelect;
-                n--
-            ) {
+            numVariants = 1;
+            for (let n = primes.length; n > primes.length - numToSelect; n--) {
                 numVariants *= n;
             }
         }
@@ -528,23 +582,114 @@ export default class SelectPrimeNumbers extends ValueListComponent {
             };
         }
 
-        let numbers = enumerateSelectionCombinations({
+        let numbers = selectionCombinationAtIndex({
             numberOfIndices: numToSelect,
             numberOfOptions: primes.length,
-            maxNumber: variantIndex,
             withReplacement,
-        })[variantIndex - 1];
+            index: variantIndex - 1,
+        });
         let values = numbers.map((x) => primes[x]);
         return { success: true, desiredVariant: { values } };
     }
 }
 
-function makeSelection({ dependencyValues }) {
-    // console.log(`make selection`)
-    // console.log(dependencyValues)
+/**
+ * What a `<selectPrimeNumbers>` selects from, and how many: the dependencies
+ * of `selectedValues`, other than the generator.
+ */
+function selectionDependencies() {
+    return {
+        numToSelect: {
+            dependencyType: "stateVariable",
+            variableName: "specifiedNumToSelect",
+        },
+        withReplacement: {
+            dependencyType: "stateVariable",
+            variableName: "withReplacement",
+        },
+        possibleValues: {
+            dependencyType: "stateVariable",
+            variableName: "possibleValues",
+        },
+        excludedCombinations: {
+            dependencyType: "stateVariable",
+            variableName: "excludedCombinations",
+        },
+        sort: {
+            dependencyType: "stateVariable",
+            variableName: "sort",
+        },
+        variants: {
+            dependencyType: "stateVariable",
+            variableName: "variants",
+        },
+    };
+}
 
+/**
+ * The values the requested variant gives, or `undefined` when it gives none.
+ * They are taken as given, whatever the select would choose now
+ * (`selectionWithRequested`): a select keeps the choices it was made with,
+ * as it keeps what it chose from, and never chooses again (#2389). `null`,
+ * which a select that could not select records in its variant
+ * (`generatedVariantInfo`), or `[]`, is a selection of nothing.
+ */
+function requestedValues(dependencyValues) {
+    const desiredValues = dependencyValues.variants?.desiredVariant?.values;
+    if (desiredValues === null) {
+        return [];
+    }
+    if (!Array.isArray(desiredValues)) {
+        return undefined;
+    }
+    return desiredValues.map(Number);
+}
+
+function makeSelection({ dependencyValues, essentialValues }) {
+    // A selection already made, as on a reload, is kept
+    const kept = keptSelection(essentialValues, [
+        "selectedValues",
+        "errorMessage",
+        "errorDiagnostic",
+        "numToSelect",
+    ]);
+    if (kept) {
+        return kept;
+    }
+
+    return selectionWithRequested({
+        requested: requestedValues(dependencyValues),
+        dependencyValues,
+        select: makeFreshSelection,
+        rngKey: "variantRng",
+        takeRequested: (values) =>
+            selectionResult(NO_SELECT_ERROR, { selectedValues: values }),
+        emptySelection: selectionResult(NO_SELECT_ERROR, {
+            selectedValues: [],
+        }),
+    });
+}
+
+/** The selection a `<selectPrimeNumbers>` makes itself, given no choices. */
+function makeFreshSelection(dependencyValues) {
+    if (numToSelectNotANumber(dependencyValues.numToSelect)) {
+        const failure = notANumberFailure("selectPrimeNumbers", "numToSelect");
+        return selectionResult(selectError(failure), { selectedValues: null });
+    }
     if (dependencyValues.numToSelect < 1) {
         return selectionResult(NO_SELECT_ERROR, { selectedValues: [] });
+    }
+
+    // Whether it can select is the test the load-time check makes for each
+    // value its parameters can take (`primeSelectionFailure`), decided
+    // before any draw (SEL-4, DIAG-7).
+    const failure = primeSelectionFailure(dependencyValues);
+    if (failure) {
+        const error = selectError({
+            code: failure.code,
+            args: failure.args,
+        });
+        return selectionResult(error, { selectedValues: null });
     }
 
     let numUniqueRequired = 1;
@@ -552,56 +697,11 @@ function makeSelection({ dependencyValues }) {
         numUniqueRequired = dependencyValues.numToSelect;
     }
 
-    let possibleValues = dependencyValues.possibleValues;
-    let numValues = possibleValues.length;
+    const possibleValues = dependencyValues.possibleValues;
 
-    if (numUniqueRequired > numValues) {
-        const error = selectError({
-            code: "doenet-e0047",
-            args: { numToSelect: numUniqueRequired, numValues },
-        });
-        return selectionResult(error, { selectedValues: null });
-    }
-
-    // if desiredIndices is specfied, use those
-    if (
-        dependencyValues.variants &&
-        dependencyValues.variants.desiredVariant !== undefined
-    ) {
-        let desiredValues = dependencyValues.variants.desiredVariant.values;
-        if (desiredValues !== undefined) {
-            if (desiredValues.length !== dependencyValues.numToSelect) {
-                const error = selectError({ code: "doenet-e0048" });
-                return selectionResult(error, { selectedValues: null });
-            }
-
-            desiredValues = desiredValues.map(Number);
-
-            if (!desiredValues.every((x) => possibleValues.includes(x))) {
-                const error = selectError({ code: "doenet-e0049" });
-                return selectionResult(error, { selectedValues: null });
-            }
-
-            if (
-                checkForExcludedCombination({
-                    type: "number",
-                    excludedCombinations: dependencyValues.excludedCombinations,
-                    values: desiredValues,
-                })
-            ) {
-                const error = selectError({ code: "doenet-e0050" });
-                return selectionResult(error, { selectedValues: null });
-            }
-
-            return selectionResult(NO_SELECT_ERROR, {
-                selectedValues: desiredValues,
-            });
-        }
-    }
-
-    let numCombinationsExcluded = estimateNumberOfNumberCombinationsExcluded({
+    const numCombinationsExcluded = estimateNumberOfNumberCombinationsExcluded({
         excludedCombinations: dependencyValues.excludedCombinations,
-        numValues,
+        numValues: possibleValues.length,
         withReplacement: dependencyValues.withReplacement,
         numToSelect: dependencyValues.numToSelect,
     });
@@ -616,46 +716,12 @@ function makeSelection({ dependencyValues }) {
             rng: dependencyValues.variantRng,
         });
     } else {
-        let numPossibilities = numValues;
+        // The combinations to draw from (`primeSpace`), of which one is
+        // valid, as found above.
+        const space = primeSpace(dependencyValues);
 
-        if (dependencyValues.withReplacement) {
-            numPossibilities = Math.pow(
-                numPossibilities,
-                dependencyValues.numToSelect,
-            );
-        } else {
-            let n = numPossibilities;
-            for (let i = 1; i < dependencyValues.numToSelect; i++) {
-                numPossibilities *= n - i;
-            }
-        }
-
-        if (numCombinationsExcluded > 0.7 * numPossibilities) {
-            // As in `SelectFromSequence`: a combination naming NaN can name
-            // the same one twice, so the estimate is revised down before the
-            // threshold is believed. A count that survives — or one there was
-            // nothing to revise — is the same failure and the same code.
-            if (
-                dependencyValues.excludedCombinations.some((x) =>
-                    x.some(Number.isNaN),
-                )
-            ) {
-                numCombinationsExcluded -=
-                    estimateNumberOfDuplicateCombinations(
-                        dependencyValues.excludedCombinations,
-                        numValues,
-                        dependencyValues.withReplacement,
-                    );
-            }
-
-            if (numCombinationsExcluded > 0.7 * numPossibilities) {
-                const error = selectError({ code: "doenet-e0051" });
-                return selectionResult(error, { selectedValues: null });
-            }
-        }
-
-        // with 200 chances with at least 70% success,
-        // prob of failure less than 10^(-30)
+        // Draw, and draw again when a combination is excluded. When most
+        // aren't, a few draws find one.
         let foundValidCombination = false;
         for (let sampnum = 0; sampnum < 200; sampnum++) {
             selectedValues = sampleFromNumberList({
@@ -665,25 +731,20 @@ function makeSelection({ dependencyValues }) {
                 rng: dependencyValues.variantRng,
             });
 
-            // try again if hit excluded combination
-            if (
-                checkForExcludedCombination({
-                    type: "number",
-                    excludedCombinations: dependencyValues.excludedCombinations,
-                    values: selectedValues,
-                })
-            ) {
-                continue;
+            if (space.isValid(selectedValues)) {
+                foundValidCombination = true;
+                break;
             }
-
-            foundValidCombination = true;
-            break;
         }
 
         if (!foundValidCombination) {
-            // this won't happen, as occurs with prob < 10^(-30)
-            const error = selectError({ code: "doenet-e0052" });
-            return selectionResult(error, { selectedValues: null });
+            // The draws found none, so valid combinations are rare: draw
+            // among them exactly, so the select never fails by chance
+            // (SEL-4). One exists, as found above.
+            selectedValues = drawValidCombination({
+                ...space,
+                rng: dependencyValues.variantRng,
+            }).values;
         }
     }
 

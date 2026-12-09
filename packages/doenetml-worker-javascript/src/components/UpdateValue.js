@@ -12,10 +12,88 @@ import { normalizeMathExpression } from "@doenet/utils";
 import {
     addStandardTriggeringStateVariableDefinitions,
     returnStandardTriggeringAttributes,
+    targetsNotWithheld,
 } from "../utils/triggering";
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
+import {
+    addsTuplesOfDifferentDimensions,
+    coordinatesValueOf,
+    numCoordinatesOf,
+} from "../utils/math";
+import {
+    coordinatesValue,
+    isGraphicalValueListClass,
+} from "./abstract/GraphicalValueList";
+import me from "math-expressions";
+import { LIST_ENTRY_ARRAY_PREFIX } from "../utils/listEntryReference";
+import { suggestionArgs } from "../utils/dast/nameCase";
+import {
+    canChange,
+    dimensionChangeContext,
+    levelFromSource,
+    partsDecidedByDoenetML,
+    pathHasIndexThatCanChange,
+} from "../utils/decidedByDoenetML";
+import {
+    compositeTargetsDependency,
+    pathOfTarget,
+    propertyWithIndices,
+    propertyCaseSuggestionArgs,
+    targetsAmongReplacements,
+} from "../utils/actionTargets";
+
+/**
+ * Whether a target of an action (`<updateValue>`, `<animateFromSequence>`)
+ * that is gone (`doenet-w0043`) is decided by the DoenetML, so the
+ * diagnostic is a warning (`levelFromSource`, DIAG-2). It is not when the
+ * targets are the replacements of a composite, which are what has the
+ * property, or not, as their values change, so the diagnostic is an info.
+ * Otherwise (the target itself, a list included), it is decided
+ * when the target cannot change where it is written and an index in the
+ * path cannot change (`targetsDecided`, a `contentDecidedByDoenetML`
+ * dependency): `$ml.xs[5]` of a `<mathList>` written as literals is a
+ * warning.
+ */
+export function missingTargetDecided({
+    targetComponent,
+    targetIdentities,
+    targetsDecided,
+}) {
+    return (
+        !targetsFromReplacements({ targetComponent, targetIdentities }) &&
+        targetsDecided !== false
+    );
+}
+
+/**
+ * The level of the diagnostic for a target of an action without the
+ * property to change (`doenet-w0044`), by what decides it (DIAG-2). A
+ * target that is the component written has the property, or not, by its
+ * type, which the DoenetML decides: a warning. Targets that are what a
+ * composite or a wrapper stands for (COLL-2, COLL-3) are decided by the
+ * DoenetML only when what it holds cannot change (`targetsDecided`): `$g` of
+ * a `<group>` holding one `<p>` is a warning, and `$cc` of a
+ * `<conditionalContent>` whose case shown follows an input, showing a `<p>`,
+ * an info.
+ */
+export function noValueTargetLevel({
+    targetComponent,
+    targetIdentities,
+    targetsDecided,
+}) {
+    return targetsFromReplacements({ targetComponent, targetIdentities })
+        ? levelFromSource(targetsDecided !== false)
+        : "warning";
+}
+
+/** Whether the targets are what the target component holds, not itself. */
+function targetsFromReplacements({ targetComponent, targetIdentities }) {
+    return (targetIdentities ?? []).some(
+        (target) => target.componentIdx !== targetComponent?.componentIdx,
+    );
+}
 
 export default class UpdateValue extends InlineComponent {
     constructor(args) {
@@ -47,10 +125,16 @@ export default class UpdateValue extends InlineComponent {
                 "Reference to the state variable that will be updated.",
         };
 
+        // Not needed: `newValue` is read as the target's type, decided
+        // when the document loads and written here
+        // (`updateValueTypesAtLoad.ts`, ACT-2a, D54). One written that
+        // disagrees with the target is an error there, and ignored. Not a
+        // `defaultPrimitiveValue`, which would be written before the load
+        // can tell it from one the author wrote.
         attributes.type = {
             createPrimitiveOfType: "string",
             createStateVariable: "type",
-            defaultPrimitiveValue: "math",
+            defaultValue: "math",
             toLowerCase: true,
             validValues: [
                 {
@@ -70,7 +154,8 @@ export default class UpdateValue extends InlineComponent {
                     description: "Treat the new value as text.",
                 },
             ],
-            description: "Component type used to interpret the new value.",
+            description:
+                "The type the new value is read as. Optional: the new value is read as the target's type, and a type that disagrees with it is an error.",
         };
 
         attributes.newValue = {
@@ -249,50 +334,34 @@ export default class UpdateValue extends InlineComponent {
                 stateValues,
                 componentInfoObjects,
             }) {
-                let dependencies = {};
+                let dependencies = {
+                    // a target after a collection, which names nothing,
+                    // reported at load (`doenet-w0200`, D59)
+                    targetNamesNothingAtLoad: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "targetNamesNothingAtLoad",
+                    },
+                };
 
                 if (stateValues.targetComponent !== null) {
-                    const targetClass =
-                        componentInfoObjects.allComponentClasses[
-                            stateValues.targetComponent.componentType
-                        ];
-                    if (
-                        targetClass?.listEntryComponentType !== undefined &&
-                        !picksListEntry(stateValues.unresolvedPath)
-                    ) {
-                        // A list component is as many targets as it has
-                        // entries, as a composite is its replacements,
-                        // unless the path picks one (`$l[2].x`). An index
-                        // on a property (`$l.xs[2]`) applies to every entry.
-                        dependencies.numEntries = {
-                            dependencyType: "stateVariable",
-                            componentIdx:
-                                stateValues.targetComponent.componentIdx,
-                            variableName: targetClass.listEntryCountVariable,
-                        };
-                        dependencies.targets = {
-                            dependencyType: "stateVariable",
-                            variableName: "targetComponent",
-                        };
-                    } else if (
-                        componentInfoObjects.isCompositeComponent({
-                            componentType:
-                                stateValues.targetComponent.componentType,
-                            includeNonStandard: false,
-                        })
-                    ) {
-                        dependencies.targets = {
-                            dependencyType: "replacement",
-                            compositeIdx:
-                                stateValues.targetComponent.componentIdx,
-                            recursive: true,
-                        };
-                    } else {
-                        dependencies.targets = {
-                            dependencyType: "stateVariable",
-                            variableName: "targetComponent",
-                        };
-                    }
+                    // whether the target can come to give targets
+                    dependencies.targetsDecided = {
+                        dependencyType: "contentDecidedByDoenetML",
+                        componentIdx: stateValues.targetComponent.componentIdx,
+                    };
+                    // a composite or a wrapper, through which the target
+                    // reaches its component(s) (COLL-2, COLL-3). A list is
+                    // one target, the list itself, set as a whole (D85),
+                    // and `$l[2]` one entry of it.
+                    const fromReplacements = compositeTargetsDependency({
+                        targetComponent: stateValues.targetComponent,
+                        unresolvedPath: stateValues.unresolvedPath,
+                        componentInfoObjects,
+                    });
+                    dependencies.targets = fromReplacements ?? {
+                        dependencyType: "stateVariable",
+                        variableName: "targetComponent",
+                    };
                 }
                 return dependencies;
             },
@@ -302,28 +371,29 @@ export default class UpdateValue extends InlineComponent {
                     targetIdentities = dependencyValues.targets;
                     if (!Array.isArray(targetIdentities)) {
                         targetIdentities = [targetIdentities];
+                    } else {
+                        targetIdentities =
+                            targetsAmongReplacements(targetIdentities);
                     }
-                }
-                if (dependencyValues.numEntries !== undefined) {
-                    // each entry of a list component
-                    const list = dependencyValues.targets;
-                    targetIdentities = Array.from(
-                        { length: dependencyValues.numEntries ?? 0 },
-                        (_, listEntryIndex) => ({
-                            componentIdx: list.componentIdx,
-                            componentType: list.componentType,
-                            listEntryIndex,
-                        }),
-                    );
                 }
                 let diagnostics = [];
                 if (
-                    targetIdentities === null ||
-                    targetIdentities.length === 0
+                    (targetIdentities === null ||
+                        targetIdentities.length === 0) &&
+                    !dependencyValues.targetNamesNothingAtLoad
                 ) {
+                    // No target is what the DoenetML says, a warning. A
+                    // target that is a composite with no replacements now
+                    // has none from values when its replacements can change
+                    // (a case whose condition comes from an input), an info,
+                    // and from the DoenetML when they cannot
+                    // (`condition="false"`), a warning (DIAG-2).
                     diagnostics.push(
                         codedDiagnostic({
-                            type: "warning",
+                            type: levelFromSource(
+                                targetIdentities === null ||
+                                    dependencyValues.targetsDecided,
+                            ),
                             code: "doenet-w0043",
                             args: { source: "updateValue" },
                         }),
@@ -332,7 +402,9 @@ export default class UpdateValue extends InlineComponent {
 
                 return {
                     setValue: { targetIdentities },
-                    sendDiagnostics: diagnostics,
+                    // what the target gives now, gone when it no longer
+                    // gives it (B33)
+                    conditionDiagnostics: diagnostics,
                 };
             },
         };
@@ -342,18 +414,40 @@ export default class UpdateValue extends InlineComponent {
                 "targetIdentities",
                 "unresolvedPath",
                 "targetOriginalPath",
+                "targetComponent",
             ],
-            returnDependencies: function ({ stateValues }) {
+            returnDependencies: function ({
+                stateValues,
+                componentInfoObjects,
+            }) {
                 let dependencies = {
                     targetIdentities: {
                         dependencyType: "stateVariable",
                         variableName: "targetIdentities",
                     },
+                    targetNotOneValueAtLoad: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "targetNotOneValueAtLoad",
+                    },
                     unresolvedPath: {
                         dependencyType: "stateVariable",
                         variableName: "unresolvedPath",
                     },
+                    targetComponent: {
+                        dependencyType: "stateVariable",
+                        variableName: "targetComponent",
+                    },
                 };
+
+                if (stateValues.targetComponent !== null) {
+                    // whether the targets, and what the path picks of
+                    // them, can change
+                    dependencies.targetsDecided = {
+                        dependencyType: "contentDecidedByDoenetML",
+                        componentIdx: stateValues.targetComponent.componentIdx,
+                        pathOfAttribute: "target",
+                    };
+                }
 
                 if (stateValues.targetIdentities !== null) {
                     for (let [
@@ -362,51 +456,37 @@ export default class UpdateValue extends InlineComponent {
                     ] of stateValues.targetIdentities.entries()) {
                         let thisTarget;
 
-                        if (target.listEntryIndex !== undefined) {
-                            // an entry of a list component, read as
-                            // `$l[2]` and `$l[2].x` read it
-                            const entryPath = [
-                                {
-                                    name: "",
-                                    index: [
-                                        {
-                                            value: [
-                                                `${target.listEntryIndex + 1}`,
-                                            ],
-                                        },
-                                    ],
-                                },
-                            ];
+                        if (
+                            isWholeList(
+                                target,
+                                stateValues.unresolvedPath,
+                                componentInfoObjects,
+                            )
+                        ) {
+                            // a list, set as a whole (D85): the list decides
+                            // whether it takes the entries written
+                            // (`wholeListWrite`); a list without it (a
+                            // `<sequence>`) takes none
                             thisTarget = {
-                                dependencyType:
-                                    "stateVariableFromUnresolvedPath",
+                                dependencyType: "stateVariable",
                                 componentIdx: target.componentIdx,
-                                unresolvedPath: [
-                                    ...entryPath,
-                                    ...(stateValues.unresolvedPath ?? []),
-                                ],
-                                referenceOriginalPath:
-                                    stateValues.targetOriginalPath,
+                                variableName: "wholeListWrite",
                                 returnAsComponentObject: true,
                                 variablesOptional: true,
-                                caseInsensitiveVariableMatch: true,
-                                publicStateVariablesOnly: true,
-                                useMappedVariableNames: true,
                             };
-                        } else if (stateValues.unresolvedPath) {
-                            let propIndex = stateValues.propIndex;
-                            if (propIndex) {
-                                // make propIndex be a shallow copy
-                                // so that can detect if it changed
-                                // when update dependencies
-                                propIndex = [...propIndex];
-                            }
-
+                        } else if (
+                            pathOfTarget(target, stateValues.unresolvedPath)
+                        ) {
                             thisTarget = {
                                 dependencyType:
                                     "stateVariableFromUnresolvedPath",
                                 componentIdx: target.componentIdx,
-                                unresolvedPath: stateValues.unresolvedPath,
+                                // what is left of the path after the target,
+                                // a property of it (`$P.x`)
+                                unresolvedPath: pathOfTarget(
+                                    target,
+                                    stateValues.unresolvedPath,
+                                ),
                                 // So that an index in the path that cannot be
                                 // applied is reported as the reference the
                                 // author wrote in `target`.
@@ -414,7 +494,6 @@ export default class UpdateValue extends InlineComponent {
                                     stateValues.targetOriginalPath,
                                 returnAsComponentObject: true,
                                 variablesOptional: true,
-                                caseInsensitiveVariableMatch: true,
                                 publicStateVariablesOnly: true,
                                 useMappedVariableNames: true,
                             };
@@ -428,15 +507,36 @@ export default class UpdateValue extends InlineComponent {
                             };
                         }
 
+                        // Only which property is changed is needed here,
+                        // so a target withheld from what is shown is not
+                        // evaluated (#2152), and is read once it is shown
+                        // again (`withheld`).
+                        thisTarget.withheldValuesNotRead = true;
                         dependencies["target" + ind] = thisTarget;
+                        dependencies["withheld" + ind] = {
+                            dependencyType: "stateVariable",
+                            componentIdx: target.componentIdx,
+                            variableName: "isInactiveCompositeReplacement",
+                            variablesOptional: true,
+                        };
                     }
                 }
 
                 return dependencies;
             },
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 let targets = null;
                 let diagnostics = [];
+                const targetDecided = missingTargetDecided({
+                    targetComponent: dependencyValues.targetComponent,
+                    targetIdentities: dependencyValues.targetIdentities,
+                    targetsDecided: dependencyValues.targetsDecided,
+                });
+                const noValueLevel = noValueTargetLevel({
+                    targetComponent: dependencyValues.targetComponent,
+                    targetIdentities: dependencyValues.targetIdentities,
+                    targetsDecided: dependencyValues.targetsDecided,
+                });
 
                 if (dependencyValues.targetIdentities !== null) {
                     targets = [];
@@ -446,7 +546,7 @@ export default class UpdateValue extends InlineComponent {
                         if (target == null) {
                             diagnostics.push(
                                 codedDiagnostic({
-                                    type: "warning",
+                                    type: levelFromSource(targetDecided),
                                     code: "doenet-w0043",
                                     args: { source: "updateValue" },
                                 }),
@@ -454,39 +554,55 @@ export default class UpdateValue extends InlineComponent {
                             continue;
                         }
                         targets.push(target);
-                        if (Object.keys(target.stateValues)[0] === undefined) {
-                            if (dependencyValues.unresolvedPath) {
-                                let prop =
-                                    dependencyValues.unresolvedPath[0].name;
-                                if (
-                                    dependencyValues.unresolvedPath[0].index
-                                        .length > 0
-                                ) {
-                                    for (const idx of dependencyValues
-                                        .unresolvedPath[0].index) {
-                                        prop += `[idx]`;
-                                    }
-                                }
+                        if (
+                            Object.keys(target.stateValues)[0] === undefined &&
+                            // a list that takes no write as a whole is
+                            // reported when the update is refused
+                            // (`doenet-w0223`)
+                            !isWholeList(
+                                target,
+                                dependencyValues.unresolvedPath,
+                                componentInfoObjects,
+                            ) &&
+                            // reported at load, as a container of several
+                            // things (`doenet-w0195`)
+                            !dependencyValues.targetNotOneValueAtLoad
+                        ) {
+                            const path = pathOfTarget(
+                                dependencyValues.targetIdentities[ind],
+                                dependencyValues.unresolvedPath,
+                            );
+                            if (path) {
+                                const prop = propertyWithIndices(path[0]);
                                 diagnostics.push(
                                     codedDiagnostic({
-                                        type: "warning",
+                                        type: noValueLevel,
                                         code: "doenet-w0044",
                                         args: {
                                             source: "updateValue",
                                             property: prop,
                                             component: target.componentType,
+                                            // a property in another case
+                                            // names nothing (D51)
+                                            ...propertyCaseSuggestionArgs({
+                                                pathPart: path[0],
+                                                componentType:
+                                                    target.componentType,
+                                                componentInfoObjects,
+                                            }),
                                         },
                                     }),
                                 );
                             } else {
                                 diagnostics.push(
                                     codedDiagnostic({
-                                        type: "warning",
+                                        type: noValueLevel,
                                         code: "doenet-w0044",
                                         args: {
                                             source: "updateValue",
                                             property: "value",
                                             component: target.componentType,
+                                            ...suggestionArgs(undefined),
                                         },
                                     }),
                                 );
@@ -495,16 +611,106 @@ export default class UpdateValue extends InlineComponent {
                     }
                 }
 
-                return { setValue: { targets }, sendDiagnostics: diagnostics };
+                return {
+                    setValue: { targets },
+                    // what the targets give now, gone when they no longer
+                    // give it (B33)
+                    conditionDiagnostics: diagnostics,
+                };
             },
+        };
+
+        // What each list target takes written as a whole, by its component
+        // index (`wholeListWriteRule`, D85), read when the update runs to
+        // tell why a list refuses (`doenet-w0223`): `null` for a list that
+        // has none (a `<sequence>`), which takes no write.
+        stateVariableDefinitions.wholeListTargetRules = {
+            stateVariablesDeterminingDependencies: [
+                "targetIdentities",
+                "unresolvedPath",
+            ],
+            returnDependencies({ stateValues, componentInfoObjects }) {
+                const lists = (stateValues.targetIdentities ?? []).filter(
+                    (target) =>
+                        isWholeList(
+                            target,
+                            stateValues.unresolvedPath,
+                            componentInfoObjects,
+                        ),
+                );
+                const dependencies = {
+                    lists: {
+                        dependencyType: "value",
+                        value: lists.map((target) => target.componentIdx),
+                    },
+                };
+                for (const [ind, target] of lists.entries()) {
+                    dependencies["rule" + ind] = {
+                        dependencyType: "stateVariable",
+                        componentIdx: target.componentIdx,
+                        variableName: "wholeListWriteRule",
+                        variablesOptional: true,
+                    };
+                }
+                return dependencies;
+            },
+            definition({ dependencyValues }) {
+                const wholeListTargetRules = {};
+                for (const [
+                    ind,
+                    componentIdx,
+                ] of dependencyValues.lists.entries()) {
+                    wholeListTargetRules[componentIdx] =
+                        dependencyValues["rule" + ind] ?? null;
+                }
+                return { setValue: { wholeListTargetRules } };
+            },
+        };
+
+        // Decided at load for a list target (`updateValueTypesAtLoad.ts`):
+        // whether `newValue` is written as literal text, so its count is
+        // the author's (DIAG-2), and what the list's entries come from, as
+        // written, for `doenet-w0223`.
+        stateVariableDefinitions.newValueCountDecided = {
+            additionalStateVariablesDefined: ["wholeListEntrySources"],
+            returnDependencies: () => ({
+                newValueCountDecided: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "newValueCountDecided",
+                },
+                wholeListEntrySources: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "wholeListEntrySources",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    newValueCountDecided:
+                        dependencyValues.newValueCountDecided !== false,
+                    wholeListEntrySources:
+                        dependencyValues.wholeListEntrySources ?? [],
+                },
+            }),
         };
 
         stateVariableDefinitions.newValue = {
             returnDependencies: () => ({
+                // targets of more than one type, reported at load
+                // (`doenet-e0097`, D54 decision 3): nothing is changed
+                targetTypesDifferAtLoad: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "targetTypesDifferAtLoad",
+                },
                 newValueAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "newValue",
-                    variableNames: ["value"],
+                    // `values` of a list, built so for a list target (D85)
+                    variableNames: ["value", "values", "entryNumDimensions"],
+                    variablesOptional: true,
+                },
+                newValueIsList: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "newValueIsList",
                 },
                 type: {
                     dependencyType: "stateVariable",
@@ -516,7 +722,10 @@ export default class UpdateValue extends InlineComponent {
                 },
             }),
             definition: function ({ dependencyValues }) {
-                if (dependencyValues.newValueAttr === null) {
+                if (
+                    dependencyValues.newValueAttr === null ||
+                    dependencyValues.targetTypesDifferAtLoad
+                ) {
                     return {
                         setValue: {
                             newValue: null,
@@ -524,14 +733,32 @@ export default class UpdateValue extends InlineComponent {
                     };
                 }
 
-                let newValue = dependencyValues.newValueAttr.stateValues.value;
+                const normalize = (value) =>
+                    dependencyValues.type === "math"
+                        ? normalizeMathExpression({
+                              value,
+                              simplify: dependencyValues.simplify,
+                          })
+                        : value;
 
-                if (dependencyValues.type === "math") {
-                    newValue = normalizeMathExpression({
-                        value: newValue,
-                        simplify: dependencyValues.simplify,
-                    });
-                }
+                // A list target is set as a whole (D85): `newValue` was
+                // built at load as a list of its entry type
+                // (`updateValueTypesAtLoad.ts`), and is its entries. An
+                // entry of a list of points or vectors is its coordinates
+                // (`coordinatesValue`), its dimension its own (D53 item 1).
+                const { values, entryNumDimensions } =
+                    dependencyValues.newValueAttr.stateValues;
+                const newValue = dependencyValues.newValueIsList
+                    ? [...(values ?? [])].map((value) =>
+                          normalize(
+                              entryNumDimensions && value instanceof me.class
+                                  ? coordinatesValue(value)
+                                  : value,
+                          ),
+                      )
+                    : normalize(
+                          dependencyValues.newValueAttr.stateValues.value,
+                      );
 
                 return {
                     setValue: { newValue },
@@ -546,18 +773,104 @@ export default class UpdateValue extends InlineComponent {
         actionId,
         sourceInformation = {},
         skipRendererUpdate = false,
+        disabledCheckedByTriggerSet = false,
     }) {
+        // A disabled action does nothing, whether its button was clicked or
+        // it was triggered, and so triggers none of the actions chained to it.
+        // A parent `<triggerSet>` checks before running any of its children
+        // (see `triggerActions` there). In read-only mode, where everything is
+        // disabled, the action still runs as before: updates are blocked
+        // there anyway, and the actions read-only mode allows, such as
+        // revealing a hint or changing a page, still go through.
+        if (
+            !disabledCheckedByTriggerSet &&
+            !this.flags.readOnly &&
+            (await this.stateValues.disabled)
+        ) {
+            return;
+        }
         let targets = await this.stateValues.targets;
         let newValue = await this.stateValues.newValue;
         if (targets === null || newValue === null) {
             return;
         }
 
+        // A target withheld from what is shown is not acted on (#2152).
+        const shownTargets = await targetsNotWithheld({
+            component: this,
+            targetIndices: targets.map((target) => target.componentIdx),
+        });
+        if (shownTargets.length === 0) {
+            return;
+        }
+
         let updateInstructions = [];
+        const listRules = await this.stateValues.wholeListTargetRules;
+        const unresolvedPath = await this.stateValues.unresolvedPath;
 
         for (let target of targets) {
+            if (!shownTargets.includes(target.componentIdx)) {
+                continue;
+            }
             let stateVariable = Object.keys(target.stateValues)[0];
+            let value = newValue;
+            if (Object.hasOwn(listRules, target.componentIdx)) {
+                // a list, set as a whole (D85): its entries, which it takes
+                // or refuses, saying why (ACT-2a: never silent)
+                value = Array.isArray(newValue) ? newValue : [newValue];
+                const refused = await this.wholeListRefusal({
+                    listIdx: target.componentIdx,
+                    rule: listRules[target.componentIdx],
+                    numEntries: value.length,
+                });
+                if (refused) {
+                    continue;
+                }
+                // a point or vector from elsewhere keeps its dimension
+                // (D85 items 3 and 6), as an edit of it alone does; a list
+                // of its own pieces takes entries of any dimension, as it
+                // takes any count (D85 item 2)
+                if (
+                    listRules[target.componentIdx]?.takes === "same" &&
+                    (await this.entryDimensionRefusal({
+                        listIdx: target.componentIdx,
+                        entries: value,
+                    }))
+                ) {
+                    continue;
+                }
+            }
             if (stateVariable === undefined) {
+                continue;
+            }
+            if (
+                target.stateValues[stateVariable] === undefined &&
+                unresolvedPath?.length > 0
+            ) {
+                // an index past what the target has now (any entry of an
+                // empty list, `$l[3]` of a list of two, `$P.xs[3]` of a
+                // point in the plane): no entry to set (ACT-2a: never
+                // silent)
+                await this.reportIndexPastEnd(target);
+                continue;
+            }
+
+            // vector arithmetic (`$P+(1,1)`, written with no `simplify`)
+            // written to a point's or vector's coordinates is the
+            // coordinates it evaluates to, as the object's own are counted
+            // (#2775)
+            value = coordinatesValueOfWrite({
+                component:
+                    this.coreFunctions.changeContext().components[
+                        target.componentIdx
+                    ],
+                stateVariable,
+                value,
+            });
+
+            // a point, vector or other graphical object keeps its dimension
+            // (INT-1, D85 item 6): another one is refused, saying why
+            if (await this.dimensionRefusal({ target, stateVariable, value })) {
                 continue;
             }
 
@@ -565,7 +878,7 @@ export default class UpdateValue extends InlineComponent {
                 updateType: "updateValue",
                 componentIdx: target.componentIdx,
                 stateVariable,
-                value: newValue,
+                value,
             });
         }
 
@@ -582,7 +895,9 @@ export default class UpdateValue extends InlineComponent {
                 },
                 result: {
                     response: newValue,
-                    responseText: newValue.toString(),
+                    responseText: Array.isArray(newValue)
+                        ? newValue.map((value) => value.toString()).join(", ")
+                        : newValue.toString(),
                 },
             },
         });
@@ -593,6 +908,301 @@ export default class UpdateValue extends InlineComponent {
             sourceInformation,
             skipRendererUpdate,
         });
+    }
+
+    /**
+     * Whether a list target refuses `numEntries` entries written as a whole
+     * (D85), by what it takes (`rule`, its `wholeListWriteRule`; `null` for
+     * a list without one, a `<sequence>`), adding a diagnostic that says why
+     * when it does (`doenet-w0223`; ACT-2a: an update that can't be applied
+     * is reported, never silent). It is a warning when the DoenetML decides
+     * it: a fixed or computed list, or a count `newValue` gets from literal
+     * text. A count from references can change, and so can `fixed` written
+     * from a value (`fixed="$bi"`), so then it is an info (DIAG-2).
+     */
+    async wholeListRefusal({ listIdx, rule, numEntries }) {
+        let args;
+        let decided = true;
+        if (rule === null || rule.takes === "none") {
+            args = { reason: rule?.reason ?? "computed" };
+            if (FIXED_REASONS.has(args.reason)) {
+                // `fixed="$bi"`: fixed now, by a value (DIAG-2)
+                const ctx = this.coreFunctions.changeContext();
+                decided = !(await fixedCanChange({
+                    list: ctx.components[listIdx],
+                    reason: args.reason,
+                    ctx,
+                }));
+            }
+        } else if (rule.takes === "same" && numEntries !== rule.count) {
+            args = {
+                reason: "count",
+                count: rule.count,
+                // each quoted as written (DIAG-3)
+                sources: (await this.stateValues.wholeListEntrySources).map(
+                    (source) => `\`${source}\``,
+                ),
+            };
+            decided = await this.stateValues.newValueCountDecided;
+        } else if (numEntries > rule.maxNumber) {
+            args = { reason: "maxNumber", maxNumber: rule.maxNumber };
+            decided = await this.stateValues.newValueCountDecided;
+        } else {
+            return false;
+        }
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0223",
+                args: {
+                    count: 0,
+                    entry: 0,
+                    maxNumber: 0,
+                    numDimensions: 0,
+                    sources: [],
+                    ...args,
+                    numEntries,
+                    reference: referenceText ? `$${referenceText}` : "",
+                },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
+        return true;
+    }
+
+    /**
+     * Whether writing `entries` as a whole to the list of points or vectors
+     * with index `listIdx`, whose entries come from elsewhere (D85 item 3),
+     * would give one of them another dimension, adding a diagnostic that
+     * says which when it would (`doenet-w0223`; ACT-2a: never silent). Each
+     * entry is written through its own source, which keeps its dimension
+     * (D85 item 6), so the write applies or snaps back whole, never half. A
+     * list of its own pieces isn't judged here: its entries are replaced as
+     * text is, so their dimension can change (D85 item 2). An entry of a
+     * point or vector list keeps its own dimension (D53 item 1).
+     *
+     * Its level follows where the dimensions come from (DIAG-2): a warning
+     * when the DoenetML decides both an offending entry's and the new
+     * value's (`dimensionDecided`), naming that entry, and an info, naming
+     * the first offending entry, only when every one of them depends on a
+     * value.
+     */
+    async entryDimensionRefusal({ listIdx, entries }) {
+        const ctx = dimensionChangeContext(this.coreFunctions.changeContext());
+        const list = ctx.components[listIdx];
+        const listClass = list?.constructor;
+        if (
+            !isGraphicalValueListClass(listClass) ||
+            !list.state.entryNumDimensions
+        ) {
+            return false;
+        }
+        const entryNumDimensions = await list.stateValues.entryNumDimensions;
+        let firstOffender;
+        let decided = false;
+        for (const [ind, entry] of entries.entries()) {
+            const numDimensions = entryNumDimensions[ind];
+            if (
+                !(entry instanceof me.class) ||
+                !Number.isFinite(numDimensions)
+            ) {
+                continue;
+            }
+            const coordinates = coordinatesValue(coordinatesValueOf(entry));
+            if (numCoordinatesOf(coordinates) === numDimensions) {
+                continue;
+            }
+            const offender = {
+                entry: ind + 1,
+                numDimensions,
+                numEntries: numCoordinatesOf(coordinates),
+            };
+            if (
+                await this.dimensionDecided({
+                    ctx,
+                    targetDimensionCanChange: () =>
+                        entryDimensionCanChange({ list, ind, ctx }),
+                })
+            ) {
+                // the DoenetML decides this one's refusal: a warning,
+                // naming it, whatever the others depend on
+                firstOffender = offender;
+                decided = true;
+                break;
+            }
+            firstOffender ??= offender;
+        }
+        if (firstOffender === undefined) {
+            return false;
+        }
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0223",
+                args: {
+                    count: 0,
+                    maxNumber: 0,
+                    sources: [],
+                    reason: "entryDimension",
+                    ...firstOffender,
+                    reference: referenceText ? `$${referenceText}` : "",
+                },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
+        return true;
+    }
+
+    /**
+     * Whether the DoenetML decides a refusal of a write of another dimension
+     * (DIAG-2, #2775): both the dimension of what is written to (asked by
+     * `targetDimensionCanChange`, with `ctx` a `dimensionChangeContext`)
+     * and that of `newValue` are decided by it, not by a value that can
+     * change. A point or vector a reader drags or writes to keeps its
+     * dimension, so `newValue="$P"`, `<point coords="$P"/>`,
+     * `<point extend="$P"/>` and `<vector displacement="$V"/>` are decided;
+     * `coords="$mi"` with `mi` an input, or a `newValue` from one, is not.
+     */
+    async dimensionDecided({ ctx, targetDimensionCanChange }) {
+        return (
+            partsDecidedByDoenetML({
+                component: this,
+                attributeNames: ["newValue"],
+                ctx,
+            }) && !(await targetDimensionCanChange())
+        );
+    }
+
+    /**
+     * Whether writing `value` to `stateVariable` of `target` would give a
+     * point, vector or other graphical object another dimension, adding a
+     * diagnostic that says why when it would (`doenet-w0223`; ACT-2a: an
+     * update that can't be applied is reported, never silent). An edit
+     * doesn't change an object's dimension (INT-1, D85 item 6); the write
+     * would snap back, as a bound input does. The variable is the object's
+     * coordinates when it is a location (`isLocation`) that holds as many
+     * coordinates as the object has dimensions: the object's own (`$P`,
+     * `$V.tail`), or one of its points (`$poly.vertices[2]`,
+     * `$l.points[1]`, `$pl[2]`, `$vl[2]`, whose dimension is its own, D53
+     * item 1); one coordinate (`$P.x`) is not. It is a
+     * warning when the DoenetML decides both dimensions, the target's and
+     * `newValue`'s, and an info when either depends on a value that can
+     * change (`dimensionDecided`, DIAG-2).
+     */
+    async dimensionRefusal({ target, stateVariable, value }) {
+        if (!(value instanceof me.class)) {
+            return false;
+        }
+        const ctx = this.coreFunctions.changeContext();
+        const component = ctx.components[target.componentIdx];
+        const name =
+            component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+        const location = locationVariableOf(component, name);
+        if (location === null || !component.state.numDimensions) {
+            return false;
+        }
+        const current = target.stateValues[stateVariable];
+        let currentCount = null;
+        if (Array.isArray(current)) {
+            currentCount = current.length;
+        } else if (current instanceof me.class) {
+            currentCount = numCoordinatesOf(current);
+        }
+        // an entry of a list of points or vectors has its own dimension
+        // (D53 item 1), and so do its properties that are locations: the
+        // tail and head of an entry of a vector list (`$vl[1].tail`,
+        // `$vl[1].head`), and the entry under another name
+        // (`$vl[1].displacement`, `$pl[1].coords`)
+        const listClass = component.constructor;
+        const listEntry =
+            isGraphicalValueListClass(listClass) &&
+            (component.state[name].arrayStateVariable ===
+                listClass.listValuesArrayName ||
+                location !== name ||
+                (listClass.listEntryComponentType === "vector" &&
+                    component.state[name].arrayStateVariable === "entryTails"));
+        const numEntries = numCoordinatesOf(value);
+        // an entry of a list has its own dimension, the one it has now
+        const numDimensions = listEntry
+            ? currentCount
+            : await component.stateValues.numDimensions;
+        if (currentCount !== numDimensions || numEntries === numDimensions) {
+            return false;
+        }
+        const dimensionCtx = dimensionChangeContext(ctx);
+        const decided = await this.dimensionDecided({
+            ctx: dimensionCtx,
+            targetDimensionCanChange: async () =>
+                canChange(component, dimensionCtx),
+        });
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0223",
+                args: {
+                    count: 0,
+                    entry: 0,
+                    maxNumber: 0,
+                    sources: [],
+                    // tuples of different dimensions added (`$P+(1,1,1)`)
+                    // have no sum, so the one coordinate the new value
+                    // counts as isn't what the author wrote
+                    reason:
+                        numEntries === 1 &&
+                        addsTuplesOfDifferentDimensions(value)
+                            ? "dimensionsAdded"
+                            : "dimension",
+                    numDimensions,
+                    numEntries,
+                    reference: referenceText ? `$${referenceText}` : "",
+                },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
+        return true;
+    }
+
+    /**
+     * Report that `target`, with an index in the path after it, has no entry
+     * there now (`doenet-w0043`; ACT-2a: an update that can't be applied is
+     * reported, never silent): any entry of an empty list, `$l[3]` of a list
+     * of two, `$P.xs[3]` of a point in the plane. Raised when the update
+     * runs, as `doenet-w0223` is. An info when the target or the index can
+     * change (DIAG-2): a reader's write counts (`canChange` through a
+     * reference), so any target a reader can write to (a list an
+     * `<updateValue>` sets as a whole, or this one's own target), or
+     * `$l[$i]` with `i` an input. A warning when neither can, as a fixed
+     * target.
+     */
+    async reportIndexPastEnd(target) {
+        const ctx = this.coreFunctions.changeContext();
+        const decided =
+            !canChange(ctx.components[target.componentIdx], ctx, true) &&
+            !pathHasIndexThatCanChange(
+                await this.stateValues.targetOriginalPath,
+                ctx,
+            );
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: levelFromSource(decided),
+                code: "doenet-w0043",
+                args: { source: "updateValue" },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
     }
 
     async updateValueIfTriggerNewlyTrue({
@@ -640,10 +1250,192 @@ export default class UpdateValue extends InlineComponent {
 }
 
 /**
- * Whether `unresolvedPath` starts with an index of its own (`$l[2]...`),
- * which picks one entry of a list.
+ * Whether `target`, with `unresolvedPath` after it, is a list itself, which
+ * an `<updateValue>` sets as a whole (D85 item 1): a list component with
+ * nothing after it. `$l[2]` is one entry, and `$l.x` the list's own property
+ * (COLL-2).
  */
-function picksListEntry(unresolvedPath) {
-    const first = unresolvedPath?.[0];
-    return first?.name === "" && first.index?.length > 0;
+function isWholeList(target, unresolvedPath, componentInfoObjects) {
+    return (
+        !pathOfTarget(target, unresolvedPath) &&
+        componentInfoObjects.allComponentClasses[target.componentType]
+            ?.listEntryComponentType !== undefined
+    );
+}
+
+/** The reasons a list refuses a write because something is fixed. */
+const FIXED_REASONS = new Set(["fixed", "contentFixed", "entryFixed"]);
+
+/**
+ * Whether the `fixed` or `fixLocation` that makes `list` refuse a write as a
+ * whole (D85) for `reason` can change (`fixed="$bi"`), so the refusal is
+ * decided by a value, not the DoenetML (DIAG-2). It reads where a component
+ * takes the attribute from (`contextAttribute.js`): its own, where it writes
+ * one, decides; otherwise what it sits in or stands for (its parent, the
+ * composite that made it, what it adapts, copies or references, the list it
+ * extends), in turn. Only what fixes it now counts. For `fixed`, that is the
+ * list's own `fixed`; for `contentFixed` and `entryFixed`, that of the
+ * components in it, whose entries come from them (and their `fixLocation`,
+ * for a list of points or vectors). It errs toward can change: any of those
+ * that is fixed now by a value counts, whether or not it is the one that
+ * refuses.
+ */
+async function fixedCanChange({ list, reason, ctx }) {
+    const attributeNames =
+        reason === "entryFixed" && !list.constructor.listEntriesHaveSources
+            ? ["fixed", "fixLocation"]
+            : ["fixed"];
+    for (const name of attributeNames) {
+        const seen = new Set();
+        // what fixes `component` now, it included
+        async function fixedByCanChange(component) {
+            if (
+                typeof component !== "object" ||
+                component === null ||
+                seen.has(component.componentIdx)
+            ) {
+                return false;
+            }
+            seen.add(component.componentIdx);
+            if ((await component.stateValues[name]) === false) {
+                return false;
+            }
+            if (component.attributes?.[name] !== undefined) {
+                return !partsDecidedByDoenetML({
+                    component,
+                    attributeNames: [name],
+                    ctx,
+                });
+            }
+            for (const idx of [
+                component.ancestors?.[0]?.componentIdx,
+                component.replacementOf?.componentIdx,
+                component.adaptedFrom?.componentIdx,
+                component.shadows?.componentIdx,
+                component.refResolution?.nodeIdx,
+                component.doenetAttributes?.extendsList,
+            ]) {
+                if (
+                    typeof idx === "number" &&
+                    (await fixedByCanChange(ctx.components[idx]))
+                ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        // the components in `component`, it included
+        async function inCanChange(component) {
+            if (typeof component !== "object" || component === null) {
+                return false;
+            }
+            if (await fixedByCanChange(component)) {
+                return true;
+            }
+            for (const child of [
+                ...(component.activeChildren ?? []),
+                ...(Array.isArray(component.replacements)
+                    ? component.replacements
+                    : []),
+            ]) {
+                if (await inCanChange(child)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (
+            reason === "fixed"
+                ? await fixedByCanChange(list)
+                : await inCanChange(list)
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * `value`, written to `stateVariable` of `component`, with vector
+ * arithmetic (`$P+(1,1)`, `2(3,4)`, written with no `simplify`) replaced by
+ * the coordinates it evaluates to where the variable is a location
+ * (`locationVariableOf`: a point's or vector's coordinates, one of a
+ * polygon's vertices, the head of an entry of a vector list), as the
+ * object's own coordinates are counted (#2775). Otherwise vector arithmetic
+ * would be counted, and written, as one coordinate. A list written as a
+ * whole needs nothing: `newValue` is built as a list of points or vectors,
+ * whose entries are the coordinates they evaluate to.
+ */
+function coordinatesValueOfWrite({ component, stateVariable, value }) {
+    const name = component?.stateVarAliases?.[stateVariable] ?? stateVariable;
+    return value instanceof me.class &&
+        locationVariableOf(component, name) !== null
+        ? coordinatesValueOf(value)
+        : value;
+}
+
+/**
+ * The location (`isLocation`) that `name` of `component` writes: `name`
+ * itself, or, for an entry of an array made for a property of a list's
+ * entries (`__listEntry_head_1` of `$vl[1].head`,
+ * `listEntryPropertyArrays.ts`), the list's variable for that property
+ * (`entryHeads`) when it is one, also through a property that is another
+ * under another name (`isFrom`: `$vl[1].displacement` and `$pl[1].coords`
+ * are the entry's value). `null` when it writes none.
+ */
+function locationVariableOf(component, name) {
+    const stateVarObj = component?.state?.[name];
+    if (stateVarObj?.isLocation) {
+        return name;
+    }
+    const arrayName = stateVarObj?.arrayStateVariable;
+    if (arrayName?.startsWith(LIST_ENTRY_ARRAY_PREFIX)) {
+        const listClass = component.constructor;
+        const property = arrayName.slice(LIST_ENTRY_ARRAY_PREFIX.length);
+        const derived = listClass.derivedEntryProperty?.(property);
+        const listVariable =
+            listClass.listEntryStateVariables?.[
+                derived?.isFrom ? derived.from : property
+            ];
+        if (component.state[listVariable]?.isLocation) {
+            return listVariable;
+        }
+    }
+    return null;
+}
+
+/**
+ * Whether the dimension of entry `ind` of `list`, a list whose entries come
+ * from elsewhere, can change, for the level of a write refused for giving
+ * it another one (DIAG-2), with `ctx` a `dimensionChangeContext`: a point a
+ * reader drags keeps its dimension, so `$P` written with a literal is
+ * decided, and `$Pmi` (`coords="$mi"`, an input) is not. Each entry is
+ * written through its source (D85
+ * item 3), so the refusal is the one a write to that source alone gives
+ * (`dimensionRefusal`), and is asked of it as it is written: `$P` in
+ * `<pointList>$P $Q</pointList>` is asked what `target="$P"` asks of `P`,
+ * and `$vl[1]` what `target="$vl[1]"` asks of `vl`.
+ * An entry written in the list (`(3,4)` of `$P (3,4)`) is the author's, and
+ * an entry of a list among the children (`$pl0`) asks that list, as
+ * `target="$pl0[1]"` does.
+ */
+async function entryDimensionCanChange({ list, ind, ctx }) {
+    const child = (await list.stateValues.entryChildren)?.[ind];
+    if (!child) {
+        return false;
+    }
+    let source = ctx.components[child.componentIdx];
+    if (!source) {
+        return canChange(list, ctx);
+    }
+    // a point a list made of a math (`$P.coords`) is that math
+    while (ctx.components[source.adaptedFrom?.componentIdx]) {
+        source = ctx.components[source.adaptedFrom.componentIdx];
+    }
+    // the component a reference (`$P`, `$vl[1]`, `$P.coords`) names, as
+    // it is written, as `target` is resolved to it
+    const named =
+        ctx.components[source.replacementOf?.componentIdx]?.componentType ===
+            "_copy" && ctx.components[source.shadows?.componentIdx];
+    return canChange(named || source, ctx);
 }

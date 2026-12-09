@@ -25,7 +25,17 @@ import {
 } from "../utils/contentLocale";
 
 export default class PiecewiseFunction extends Function {
+    // Each `<function>` child is a piece, so a copy's are added to its
+    // source's (REF-4), not read once as a `<function>`'s are.
+    static childGroupsReadOnce = [];
+
     static componentType = "piecewiseFunction";
+
+    // Its children are its pieces, each with its own domain, so it is not
+    // missing for a missing one (`BaseComponent.missingWhenContentMissing`).
+    static missingWhenContentMissing = false;
+    // It has no `through`.
+    static missingWhenEntriesMissing = [];
 
     static componentDocs = {
         summary: "A function defined piecewise from sub-functions on intervals",
@@ -336,6 +346,40 @@ export default class PiecewiseFunction extends Function {
                 return {
                     setValue: { symbolicfs },
                 };
+            },
+        };
+
+        // Since every entry of `symbolicfs` above returns a blank, a piecewise
+        // function evaluates numerically unless the author sets `symbolic`.
+        // Unlike `Function`, we do not inherit `symbolic` from the first
+        // function child: a `<function>` piece is symbolic by default,
+        // which would send evaluation back to the blank `symbolicfs`.
+        stateVariableDefinitions.symbolic = {
+            description: "Whether the function is treated symbolically.",
+            public: true,
+            shadowingInstructions: {
+                createComponentOfType: "boolean",
+            },
+            defaultValue: false,
+            hasEssential: true,
+            returnDependencies: () => ({
+                symbolicAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "symbolic",
+                    variableNames: ["value"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                if (dependencyValues.symbolicAttr !== null) {
+                    return {
+                        setValue: {
+                            symbolic:
+                                dependencyValues.symbolicAttr.stateValues.value,
+                        },
+                    };
+                } else {
+                    return { useEssentialOrDefaultValue: { symbolic: true } };
+                }
             },
         };
 
@@ -879,7 +923,7 @@ export default class PiecewiseFunction extends Function {
                     childGroups: ["functions"],
                     variableNames: [
                         "domain",
-                        "xscale",
+                        "xScale",
                         "isInterpolatedFunction",
                         "xs",
                         "coeffs",

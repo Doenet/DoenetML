@@ -7,7 +7,9 @@ use super::{
     flat_dast::{
         ErrorType, FlatElement, FlatError, FlatNode, FlatRoot, Index, Source, UntaggedContent,
     },
-    ref_resolve::{RefResolution, ResolutionError, Resolver, format_error_message},
+    ref_resolve::{
+        RefResolution, ResolutionError, Resolver, format_error_message, resolution_error_code,
+    },
 };
 
 /// An `Expander` replaces all refs with their `DastElement`-equivalent forms. For example
@@ -49,34 +51,42 @@ impl Expander {
                     //flat_root.nodes[idx] = resolved
                     match resolver.resolve(&ref_.path, ref_.idx, false) {
                         Ok(ref_resolution) => {
-                            // Get the tag name of the referent
-                            // Author-reachable, and the one thing #1921's audit
-                            // found. The resolver registers *names* only for
-                            // elements (`build_resolver` walks elements), which
-                            // is what the invariant used to rest on -- but
-                            // `resolve` also follows *index* resolutions, and
-                            // those are recorded for whatever a composite's
-                            // child is (`ref_resolve/index_resolutions.rs`),
-                            // with no element check. `expand_refs` walks in
-                            // ascending index order, so `$g[1]<group
-                            // name="g">$x</group>` resolves to a child that is
-                            // still a `FlatNode::Ref` and traps here, taking
-                            // the whole document down. The shapes are pinned in
-                            // `dast/panic_reachability.test.rs`
-                            // (`an_index_into_a_composite_of_refs_traps`).
+                            // Get the tag name of the referent.
                             //
-                            // Left as a panic here, and tracked in #1942. It
-                            // traps the same way on `main`, and the choice
-                            // between reporting it (the `FlatError` the `Err`
-                            // arm below already builds) and resolving it
-                            // whatever the order is a decision of its own: the
-                            // first renders the page but leaves the reference
-                            // yielding nothing, which is not what the author
-                            // wrote.
-                            let name = match &flat_root.nodes[ref_resolution.node_idx] {
-                                FlatNode::Element(e) => e.name.clone(),
-                                _ => panic!("Expected an element"),
-                            };
+                            // The resolver registers *names* only for elements
+                            // (`build_resolver` walks elements), but an index
+                            // after a `<group>` whose whole content is one
+                            // reference passes to that reference
+                            // (`IndexKind::Reference`), which may not have been
+                            // expanded yet: `$g[1]<group name="g">$x</group>`
+                            // (#1942). Its tag is that of what it names in turn
+                            // (`referent_tag`). A reference that names itself
+                            // through such groups names nothing.
+                            let name =
+                                match referent_tag(flat_root, resolver, ref_resolution.node_idx) {
+                                    Some(name) => name,
+                                    None => {
+                                        flat_root.nodes[idx] = FlatNode::Error(FlatError {
+                                            idx: ref_.idx,
+                                            parent: ref_.parent,
+                                            message: format_error_message(
+                                                ResolutionError::NoReferent,
+                                                &ref_.path,
+                                            ),
+                                            error_type: ErrorType::Warning,
+                                            code: Some(
+                                                resolution_error_code(ResolutionError::NoReferent)
+                                                    .into(),
+                                            ),
+                                            args: None,
+                                            unresolved_path: Some(ref_.path.clone()),
+                                            input: None,
+                                            position: ref_.position.clone(),
+                                            source_doc: ref_.source_doc,
+                                        });
+                                        continue;
+                                    }
+                                };
                             FlatNode::Element(FlatElement {
                                 idx: ref_.idx,
                                 parent: ref_.parent,
@@ -94,13 +104,23 @@ impl Expander {
                             parent: ref_.parent,
                             message: format_error_message(err, &ref_.path),
                             error_type: ErrorType::Warning,
-                            code: None,
+                            // Coded, so that the worker reports it as it
+                            // reports a reference it fails to resolve itself
+                            // (`refResolutionDependencies.ts`): the same code
+                            // for `$l[0]` as for `$l[$i]` with `i` = 0. The
+                            // code's argument is the whole reference as
+                            // written, which needs the source text the
+                            // resolver does not have, so the worker fills it
+                            // in from this node's position
+                            // (`convertNormalizedDast.ts`).
+                            code: Some(resolution_error_code(err).into()),
                             args: None,
                             unresolved_path: if let ResolutionError::NoReferent = err {
                                 Some(ref_.path.clone())
                             } else {
                                 None
                             },
+                            input: None,
                             position: ref_.position.clone(),
                             source_doc: ref_.source_doc,
                         }),
@@ -181,21 +201,60 @@ impl Expander {
 
                                 FlatNode::Element(evaluate_node)
                             }
-                            Err(err) => FlatNode::Error(FlatError {
-                                idx: function_ref.idx,
-                                parent: function_ref.parent,
-                                message: format!("Ref resolution error: {err}"),
-                                error_type: ErrorType::Warning,
-                                code: None,
-                                args: None,
-                                unresolved_path: if let ResolutionError::NoReferent = err {
-                                    Some(function_ref.path.clone())
-                                } else {
-                                    None
-                                },
-                                position: function_ref.position.clone(),
-                                source_doc: function_ref.source_doc,
-                            }),
+                            Err(err) => {
+                                // The arguments are made as if written in a `<setup>` at the
+                                // reference's place (D40, NAME-4): not shown, but a component
+                                // named there is made, and that name names it, as a name in a
+                                // `<setup>` does (`$m` of `$$f(<math name="m"/>)`). A reference
+                                // in them is resolved, and reported when it fails, now rather
+                                // than once the function reference is fixed (#2434, #2489).
+                                let input = function_ref.input.map(|inputs| {
+                                    let dast_setup = DastElement {
+                                        name: "setup".to_string(),
+                                        attributes: HashMap::new(),
+                                        children: Vec::new(),
+                                        position: function_ref.position.clone(),
+                                        source_doc: function_ref.source_doc,
+                                        data: None,
+                                    };
+                                    let setup = flat_root.merge_content(
+                                        &DastElementContent::Element(dast_setup),
+                                        Some(idx),
+                                    );
+                                    // Internal invariant: `merge_content` was just handed a
+                                    // `DastElementContent::Element`, so it made an element.
+                                    let setup_idx = lookup_idx(&setup).unwrap();
+                                    flat_root.set_children(
+                                        setup_idx,
+                                        inputs.into_iter().flatten().collect(),
+                                    );
+                                    vec![vec![setup]]
+                                });
+                                FlatNode::Error(FlatError {
+                                    idx: function_ref.idx,
+                                    parent: function_ref.parent,
+                                    message: format_error_message(err, &function_ref.path),
+                                    error_type: ErrorType::Warning,
+                                    // Coded as a plain reference's failure is, so
+                                    // `$$f(2)` is reported, and shows the missing
+                                    // value, as `$f` does. The worker quotes the
+                                    // whole function reference, arguments
+                                    // included, from this node's position
+                                    // (`convertNormalizedDast.ts`).
+                                    code: Some(resolution_error_code(err).into()),
+                                    args: None,
+                                    unresolved_path: if let ResolutionError::NoReferent = err {
+                                        Some(function_ref.path.clone())
+                                    } else {
+                                        None
+                                    },
+                                    // The `<setup>` holding the arguments, which the worker
+                                    // makes beside the missing value (`convertNormalizedDast.ts`)
+                                    input,
+                                    position: function_ref.position.clone(),
+                                    source_doc: function_ref.source_doc,
+                                })
+                            }
                         };
 
                     resolved
@@ -218,10 +277,11 @@ impl Expander {
                     // nothing to do.
                     continue;
                 }
-                if !e.attributes.iter().any(|attr| {
-                    attr.name.eq_ignore_ascii_case("extend")
-                        || attr.name.eq_ignore_ascii_case("copy")
-                }) {
+                if !e
+                    .attributes
+                    .iter()
+                    .any(|attr| is_extend_or_copy_attribute(&attr.name))
+                {
                     continue;
                 }
             } else {
@@ -240,10 +300,7 @@ impl Expander {
             if element
                 .attributes
                 .iter()
-                .filter(|attr| {
-                    attr.name.eq_ignore_ascii_case("extend")
-                        || attr.name.eq_ignore_ascii_case("copy")
-                })
+                .filter(|attr| is_extend_or_copy_attribute(&attr.name))
                 .count()
                 > 1
             {
@@ -254,7 +311,8 @@ impl Expander {
                         error_type: Some(ErrorType::Error),
                         code: None,
                         args: None,
-                        message: "Duplicate `extend` or `copy` attributes".to_string(),
+                        message:
+                            "Duplicate `extend`, `copy` or `copyWithState` attributes".to_string(),
                         position: element.position.clone(),
                         source_doc: element.source_doc,
                     }),
@@ -268,10 +326,7 @@ impl Expander {
             let extend_or_copy = element
                 .attributes
                 .iter()
-                .find(|attr| {
-                    attr.name.eq_ignore_ascii_case("extend")
-                        || attr.name.eq_ignore_ascii_case("copy")
-                })
+                .find(|attr| is_extend_or_copy_attribute(&attr.name))
                 // Should be safe because we already verified we have an `extend` or `copy` attribute
                 .unwrap();
 
@@ -323,11 +378,15 @@ impl Expander {
                 // We couldn't find a unique `extending` prop, so the `extend` attribute is invalid.
                 // Push an error message as a child of `node`.
 
-                let error_type = if let Some(_err) = error_found {
-                    ErrorType::Warning
-                } else {
-                    ErrorType::Error
-                };
+                // The attribute failed, so the node is marked as an error. A
+                // reference in it that names nothing, or more than one thing,
+                // keeps the reference's code, and the worker reports it at
+                // the warning level the same reference written bare is, with
+                // the tag missing in its place (D37, `convertNormalizedDast.ts`):
+                // a code names the situation, and the severity is the call
+                // site's (`@doenet/i18n` diagnostics). An attribute that holds
+                // no reference stays an error.
+                let error_type = ErrorType::Error;
 
                 let message = if let Some(err) = error_found {
                     format!("In '{}' attribute: {}", extend_or_copy.name, err.message)
@@ -335,23 +394,56 @@ impl Expander {
                     format!("Invalid '{}' attribute", extend_or_copy.name)
                 };
 
-                element.children.push(flat_root.merge_content(
+                // A reference in the attribute that failed to resolve keeps
+                // its code, path and position, so that it is reported as the
+                // same reference written as text is (`expand_refs`), and as
+                // the worker reports it when an index is dynamic: `extend="$l[0]"`
+                // as `extend="$l[$i]"` with `i` = 0 (#2407). Its position is
+                // the reference's, inside the attribute, which is also what
+                // the worker reads the reference's text from.
+                let coded_failure = error_found.filter(|err| err.code.is_some()).map(|err| {
+                    (
+                        err.code.clone(),
+                        err.unresolved_path.clone(),
+                        err.position.clone(),
+                        err.source_doc,
+                    )
+                });
+
+                let (code, unresolved_path, position, source_doc) = match coded_failure {
+                    Some(failure) => failure,
+                    None => (
+                        None,
+                        None,
+                        extend_or_copy.position.clone(),
+                        extend_or_copy.source_doc,
+                    ),
+                };
+
+                let error = flat_root.merge_content(
                     &DastElementContent::Error(DastError {
                         message,
                         error_type: Some(error_type),
-                        code: None,
+                        code,
                         args: None,
-                        position: extend_or_copy.position.clone(),
-                        source_doc: extend_or_copy.source_doc,
+                        position,
+                        source_doc,
                     }),
                     extend_or_copy.parent,
-                ));
+                );
+                // A `DastError` has no unresolved path, so it is set on the
+                // flat error `merge_content` made of it.
+                if let (UntaggedContent::Ref(error_idx), Some(_)) = (&error, &unresolved_path)
+                    && let FlatNode::Error(flat_error) = &mut flat_root.nodes[*error_idx]
+                {
+                    flat_error.unresolved_path = unresolved_path;
+                }
+                element.children.push(error);
 
                 // Remove the `extend` or `copy` attribute since it has been replaced with an error
-                element.attributes.retain(|attr| {
-                    !(attr.name.eq_ignore_ascii_case("extend")
-                        || attr.name.eq_ignore_ascii_case("copy"))
-                });
+                element
+                    .attributes
+                    .retain(|attr| !is_extend_or_copy_attribute(&attr.name));
 
                 // We took this memory earlier, so we need to put it back.
                 flat_root.nodes[i] = node;
@@ -362,22 +454,53 @@ impl Expander {
             // we must mark it as such
             // (which indicates that we shouldn't change the component type
             // from the one specified in the element)
-            if extend_or_copy.name.eq_ignore_ascii_case("copy") {
+            if extend_or_copy.name == "copy" {
                 element.extending = extend_referent.map(|source| source.as_copy_attribute());
+            } else if extend_or_copy.name == "copyWithState" {
+                element.extending =
+                    extend_referent.map(|source| source.as_copy_with_state_attribute());
             } else {
                 element.extending = extend_referent.map(|source| source.as_extend_attribute());
             }
 
             // We successfully consumed the `extend` or `copy` attribute, so remove the `extend` or `copy` attribute.
-            element.attributes.retain(|attr| {
-                !(attr.name.eq_ignore_ascii_case("extend")
-                    || attr.name.eq_ignore_ascii_case("copy"))
-            });
+            element
+                .attributes
+                .retain(|attr| !is_extend_or_copy_attribute(&attr.name));
 
             // Put ourselves back into `flat_root` (we took the memory earlier)
             flat_root.nodes[i] = node;
         }
     }
+}
+
+/// The tag name of the node `idx` that a reference resolved to: the element's name, or, for a
+/// reference not yet expanded (an index after a `<group>` holding only that reference passes
+/// to it), the tag of what that reference names in turn. `None` if it names nothing, or names
+/// itself through such groups.
+fn referent_tag(flat_root: &FlatRoot, resolver: &Resolver, idx: Index) -> Option<String> {
+    let mut idx = idx;
+    // a chain of references, each the whole content of a group the next names
+    for _ in 0..=flat_root.nodes.len() {
+        match &flat_root.nodes[idx] {
+            FlatNode::Element(element) => return Some(element.name.clone()),
+            FlatNode::FunctionRef(_) => return Some("evaluate".to_string()),
+            FlatNode::Ref(ref_) => {
+                idx = resolver.resolve(&ref_.path, ref_.idx, false).ok()?.node_idx;
+            }
+            FlatNode::Error(_) => return None,
+        }
+    }
+    None
+}
+
+/// Whether `name` is one of the attributes that make an element from a
+/// reference: `extend`, `copy` or `copyWithState`, matched exactly, as every
+/// attribute name is (D51). One written in another case (`Extend`) was given
+/// this spelling, with a warning, by the parser (`attribute-name-case.ts`),
+/// on any tag, for now.
+pub fn is_extend_or_copy_attribute(name: &str) -> bool {
+    matches!(name, "extend" | "copy" | "copyWithState")
 }
 
 /// Return the index of the referent of `UntaggedContent` if it is a reference.

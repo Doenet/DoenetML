@@ -10,6 +10,12 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<updateValue>{:dn}` is a [General Operator](../concepts/essentialConcepts#component-types) 
 component that changes the value or property of a named component based on a button click interaction or a boolean condition.
 
+A target that is not shown now, such as one in a case of a
+[`<conditionalContent>{:dn}`](conditionalContent.mdx) that is not true, or in an
+iteration a repeat no longer has, is left unchanged, and the editor notes it.
+Actions triggered with it (`triggerWith`) do not run either. Once the target is shown
+again, it is updated as before.
+
 
 <AttrPropDisplay name='updateValue'/>
 
@@ -80,31 +86,46 @@ An `<updateValue>{:dn}` is used to change the value of a `<number>{:dn}` based o
 
 An `<updateValue>{:dn}` is used to set the `tail` property of a `<vector>{:dn}`, which holds a whole list of coordinates: the coordinates of `newValue` are distributed across the property, so one `<updateValue>{:dn}` moves the entire tail. Properties such as a `<vector>{:dn}`'s `head`, a `<point>{:dn}`'s `xs`, and a `<circle>{:dn}`'s `center` can be set the same way.
 
+A new value for a point or vector is read as the coordinates it gives once evaluated, so arithmetic on coordinates works without `simplify`: `newValue="$v.tail + (1,1)"` moves the tail one unit up and to the right, and `newValue="2$v"` doubles a vector `v`. A new value with another number of coordinates than the point or vector has changes nothing, and the `<updateValue>{:dn}` says why: with a warning when the DoenetML decides both numbers, as for `<point coords="$P"/>{:dn}` or `newValue="$Q"`, though a reader can drag `P` and `Q` (no edit changes their number of dimensions), and with an info when either comes from a value that can change, as for `<point coords="$mi"/>{:dn}` or a `newValue` read from a `<mathInput>{:dn}`.
+
 
 
 ---
 
-### Example: Update every entry of a list
+### Example: Set a list as a whole
 
 
 ```doenet-editor-horiz
-<numberList name="scores">3 7 2</numberList>
+<numberList name="scores"/>
 
 <p>Scores: $scores</p>
 
 <p>
-<updateValue target="$scores[2]" newValue="$scores[2] + 1" type="number">
-  <label>Add 1 to the second score</label>
+<updateValue target="$scores" newValue="$scores 5">
+  <label>Add a score of 5</label>
 </updateValue>
-<updateValue target="$scores" newValue="0" type="number">
-  <label>Reset all scores</label>
+<updateValue target="$scores[1]" newValue="$scores[1] + 1">
+  <label>Add 1 to the first score</label>
+</updateValue>
+<updateValue target="$scores" newValue="">
+  <label>Clear the scores</label>
 </updateValue>
 </p>
 ```
 
 
 
-When the `target` is a list component such as a `<numberList>{:dn}`, `<mathList>{:dn}`, `<textList>{:dn}`, or `<pointList>{:dn}`, the `<updateValue>{:dn}` sets every entry of the list to `newValue`, and the list keeps the same number of entries. An index such as `$scores[2]` picks out a single entry instead. A property of a list, such as `$points.x` for a `<pointList>{:dn}` named `points`, sets that property of every entry.
+When the `target` is a list, such as a `<list>{:dn}`, `<numberList>{:dn}`, `<mathList>{:dn}`, `<textList>{:dn}`, or `<pointList>{:dn}`, the `<updateValue>{:dn}` sets the list as a whole. `newValue` is read as a list of the list's entries, split at commas and spaces as the list's own content is, so `newValue="1 3"` and `newValue="1, 3"` give two entries, `newValue="1"` one, and `newValue="$scores 5"` adds an entry of 5 at the end. An index such as `$scores[1]` picks out a single entry instead. An index past the last entry, as `$scores[1]` while the list is empty, changes nothing, with a message saying so.
+
+The number of entries can change when they are the list's own, written as text in it (`<numberList>1 2</numberList>`) or not written at all, as above. When the entries come from elsewhere, as in `<list>$a $b</list>`, a new value with the same number of entries changes `$a` and `$b`, and one with another number changes nothing, with a warning. So does one with the same number when `$b` is `fixed` (for a point, also `fixLocation`) or an entry comes from a `<sequence>{:dn}`: then no entry is set, `$a` included. To add entries to such a list, write a list of its own in it and set that list: in `<list name="l">$a $b <list name="more"/></list>`, `target="$more"` with `newValue="$more 5"` adds 5 to the end of `l`. A list whose content is only another list, as `<list>$ml</list>` or `<list extend="$ml"/>`, passes the new value to `$ml`. A `<sequence>{:dn}`, `<collect>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}` or `fixed` list can't be set, nor can a list be given more entries than its `maxNumber`; either is reported.
+
+The same rule decides whether the points of a `<pointList>{:dn}` or the vectors of a `<vectorList>{:dn}` can change their number of dimensions. Entries that are the list's own are replaced as its text would be, so `newValue="(1,2,3) (4,5,6)"` makes `<pointList>(1,2) (3,4)</pointList>{:dn}` two three-dimensional points. An entry from elsewhere, as `$P` in `<pointList>$P $Q</pointList>{:dn}`, is set through the point or vector it comes from, which keeps its number of dimensions: a new value giving it another changes no entry, and the `<updateValue>{:dn}` says which entry: the first whose number of dimensions, and the new value's, the DoenetML decides, with a warning, or, when every such entry depends on a value that can change, the first of them, with an info. Setting one entry, as `target="$points[1]"`, keeps that entry's number of dimensions either way.
+
+A property after a list is the list's own, not each entry's: `target="$points.x"` for a `<pointList>{:dn}` named `points` names nothing, with a warning suggesting an index, such as `$points[1].x`.
+
+The `target` names the component to change. A `<group>{:dn}` holding one component stands for it, so `target="$g"` changes that component, as does `target="$r[1]"` when each iteration of a repeat named `r` holds one component. A name after a repeat, or after a select that picks several, names nothing, with a warning when the document loads: give the index of the item, as `target="$r[1].x"` changes `x` in the first iteration.
+
+A `<group>{:dn}` of several components, a `<repeat>{:dn}` or a `<repeatForSequence>{:dn}` has no one value, so an `<updateValue>{:dn}` whose `target` is one of them changes nothing; name the component inside it instead, as `$g.a` for a component named `a` in a group named `g`, or `$r[1].x` for a component named `x` in the first iteration of a repeat named `r`. The editor warns about a group of several components, a `<repeat>{:dn}` or a `<repeatForSequence>{:dn}` when the document loads.
 
 
 
@@ -142,7 +163,6 @@ The `target` attribute specifies which component or component property to update
 ```doenet-editor-horiz
 <updateValue 
   target="$character" 
-  type="text" 
   newValue="prince" 
   disabled="$character = prince"
 >
@@ -154,7 +174,11 @@ The `target` attribute specifies which component or component property to update
 
 
 
-The `type` attribute specifies the type of component that is changing. The default type is `math`, and valid values are `math`, `number`, `boolean`, or `text`.
+The `newValue` is read as the type of the `target`, so the `type` attribute is not needed. Here the target is a `<text>{:dn}`, so `newValue` is the text `prince`. In the same way, `newValue="true"` sets a `<boolean>{:dn}` or a `<booleanInput>{:dn}` to true, and `newValue="$n + 1"` sets a `<number>{:dn}` to a number.
+
+The `type` attribute may still be written, as `math`, `number`, `boolean` or `text`. One that agrees with the target is allowed but has no effect, and `math` and `number` agree with each other. One that disagrees with the target is an error, and is ignored. When the `target` is a `<collect>{:dn}`, whose content is not known until the document runs, `newValue` is read as the `type` written, or as a math, so write `type` there.
+
+A `target` that may be of more than one type, such as a `<conditionalContent>{:dn}` holding a `<number>{:dn}` in one case and a `<boolean>{:dn}` in another, is an error, and the `<updateValue>{:dn}` changes nothing: `newValue` is one value, read as one type. Setting a `<number>{:dn}` or `<math>{:dn}` target to `true` or `false` leaves it blank, with a warning, as `true` is not a number.
 
 
 
@@ -205,7 +229,7 @@ The `newValue` attribute specifies the new value for the target or target proper
 
 
 
-The `disabled` attribute takes a boolean condition. When the condition evaluates to `true`, the button becomes disabled.
+The `disabled` attribute takes a boolean condition. When the condition evaluates to `true`, the button becomes disabled and the value is not updated. A disabled `<updateValue>{:dn}` does not update even when it is triggered by `triggerWhen`, `triggerWith`, `triggerWhenObjectsClicked` or `triggerWhenObjectsFocused`, and any action triggered with it does not run either.
 
 
 ---
@@ -304,7 +328,6 @@ A `<text>{:dn}`, `<number>{:dn}`, `<label>{:dn}`, or `<image>{:dn}` outside a gr
   triggerWhenObjectsClicked="$word" 
   target="$hideDefinition" 
   newValue="not $hideDefinition"
-  type="boolean"
 />
 ```
 

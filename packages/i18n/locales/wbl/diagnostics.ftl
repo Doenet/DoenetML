@@ -97,14 +97,10 @@ line-equation-invalid-format = { $variable1 } at { $variable2 } variable-dar kha
 
 ray-overprescribed-through = Ray through, endpoint at direction-en ta'yin.  Ta'yin shuda through nazarandoz.
 
-ray-dimension-mismatch = Ray-dar numDimensions barobar nast.
-
 
 ## `<vector>`
 
 vector-overprescribed-head = Vector head, tail at displacement-en ta'yin.  Ta'yin shuda head nazarandoz.
-
-vector-dimension-mismatch = Vector-dar numDimensions barobar nast.
 
 
 ## Attracting and constraining

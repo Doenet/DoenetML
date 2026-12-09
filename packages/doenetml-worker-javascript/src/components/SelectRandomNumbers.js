@@ -1,5 +1,18 @@
-import { sampleFromRandomNumbers } from "../utils/randomNumbers";
+import {
+    isSlowSamplingNotice,
+    sampleFromRandomNumbers,
+    samplingParametersDecidedDependencies,
+    withSamplingLevels,
+} from "../utils/randomNumbers";
+import { randomNumbersSelectionFailure } from "../utils/selectionFailure";
+import { codedDiagnostic } from "../utils/diagnostics";
 import SampleRandomNumbers from "./SampleRandomNumbers";
+import {
+    choicesWrittenWithoutReference,
+    keptSelection,
+    NUM_TO_SELECT_VARIABLE,
+    withNumToSelect,
+} from "../utils/selectErrors";
 export default class SelectRandomNumbers extends SampleRandomNumbers {
     // `<sampleRandomNumbers>` offers a `resample` action, and this component
     // has no use for it: it draws once from the variant's generator, and
@@ -18,6 +31,30 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
         super(args);
 
         delete this.actions.resample;
+
+        // Whether the DoenetML alone decides what it draws: then a fresh
+        // load under the same variant draws the same values
+        // (`definitionEssentialValuesReproducible`)
+        this.doenetAttributes.choicesWrittenWithoutReference =
+            choicesWrittenWithoutReference({
+                component: this,
+                attributeNames: Object.keys(this.attributes ?? {}).filter(
+                    (name) => !name.startsWith("_"),
+                ),
+                componentInfoObjects: args.componentInfoObjects,
+            });
+    }
+
+    /**
+     * Whether a fresh load reproduces its selection, so a save
+     * can leave it out (`BaseComponent.definitionEssentialValuesAreReproducible`):
+     * only when the DoenetML alone decides what it chooses from. A value
+     * that decides it, such as an input, can have changed by the time the
+     * document is loaded again, and the select must keep the choices it was
+     * made with, never choosing again.
+     */
+    get definitionEssentialValuesReproducible() {
+        return this.doenetAttributes.choicesWrittenWithoutReference !== false;
     }
 
     static componentType = "selectRandomNumbers";
@@ -39,6 +76,15 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
 
     static createsVariants = true;
 
+    // As `<sampleRandomNumbers>`'s, with `numToSelect` for its `numSamples`
+    // and no `variantDeterminesSeed`, which it does not have.
+    static attributesDeterminingChoices = [
+        "numToSelect",
+        ...SampleRandomNumbers.attributesDeterminingChoices.filter(
+            (name) => !["numSamples", "variantDeterminesSeed"].includes(name),
+        ),
+    ];
+
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
 
@@ -51,9 +97,11 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
             highlighted: true,
             description: "How many random numbers to select.",
             createComponentOfType: "integer",
-            createStateVariable: "numToSelect",
+            createStateVariable: "specifiedNumToSelect",
+            // fixed with the selection made from it; the public `numToSelect`
+            // is kept with the selection (`NUM_TO_SELECT_VARIABLE`)
+            immutable: true,
             defaultValue: 1,
-            public: true,
         };
 
         return attributes;
@@ -122,11 +170,14 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
         stateVariableDefinitions.selectedValues = {
             immutable: true,
             hasEssential: true,
+            // to keep a selection already made (`keptSelection`)
+            provideEssentialValuesInDefinition: true,
+            additionalStateVariablesDefined: [NUM_TO_SELECT_VARIABLE],
             shadowVariable: true,
             returnDependencies: ({ sharedParameters }) => ({
                 numSamples: {
                     dependencyType: "stateVariable",
-                    variableName: "numToSelect",
+                    variableName: "specifiedNumToSelect",
                 },
                 type: {
                     dependencyType: "stateVariable",
@@ -139,6 +190,16 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
                 to: {
                     dependencyType: "stateVariable",
                     variableName: "to",
+                },
+                // as written, to name one that isn't a number
+                // (`randomNumbersSelectionFailure`)
+                specifiedFrom: {
+                    dependencyType: "stateVariable",
+                    variableName: "specifiedFrom",
+                },
+                specifiedTo: {
+                    dependencyType: "stateVariable",
+                    variableName: "specifiedTo",
                 },
                 step: {
                     dependencyType: "stateVariable",
@@ -211,65 +272,162 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
                     dependencyType: "stateVariable",
                     variableName: "variants",
                 },
+                // whether each distribution's parameters are written in the
+                // DoenetML, which makes a diagnostic about them a warning
+                // rather than an info (DIAG-2)
+                ...samplingParametersDecidedDependencies(),
                 rng: {
                     dependencyType: "value",
                     value: sharedParameters.variantRng,
                     doNotProxy: true,
                 },
             }),
-            definition({ dependencyValues }) {
-                if (dependencyValues.numSamples < 1) {
-                    return {
-                        setEssentialValue: { selectedValues: [] },
-                        setValue: { selectedValues: [] },
-                    };
-                }
+            definition: (args) =>
+                withNumToSelect(
+                    selectValues(args),
+                    args.dependencyValues.numSamples,
+                ),
+        };
 
-                if (
-                    dependencyValues.variants &&
-                    dependencyValues.variants.desiredVariant
-                ) {
-                    let desiredValues =
-                        dependencyValues.variants.desiredVariant.values;
-                    if (desiredValues) {
-                        if (
-                            desiredValues.length !== dependencyValues.numSamples
-                        ) {
-                            throw Error(
-                                "Number of values specified for selectRandomNumber must match number to select",
-                            );
-                        }
+        /**
+         * The diagnostics of selecting with these parameters, `diagnostics`
+         * being what drawing from them gave (`sampleFromRandomNumbers`), and
+         * whether it can't select as written. A selection that can't (its
+         * `numToSelect` or a parameter isn't a number, a discrete uniform
+         * distribution has no value, or the distribution's parameters can't
+         * be drawn from, so its values are NaN) is an error, as every
+         * selection's failure is (D39, `selectError`): what it draws from is
+         * decided by the DoenetML, or comes from another selection, and never
+         * changes (SEL-1). A notice that drawing is slow, or a problem with
+         * parameters when it selects none, keeps the level the parameters
+         * give (DIAG-2, `withSamplingLevels`).
+         */
+        function selectionDiagnostics(dependencyValues, diagnostics) {
+            const failure = randomNumbersSelectionFailure({
+                ...dependencyValues,
+                numToSelect: dependencyValues.numSamples,
+            });
+            if (failure) {
+                return {
+                    failed: true,
+                    diagnostics: [
+                        codedDiagnostic({
+                            type: "error",
+                            code: failure.code,
+                            args: failure.args,
+                        }),
+                    ],
+                };
+            }
+            const selects = dependencyValues.numSamples >= 1;
+            const problems = selects
+                ? diagnostics.filter((d) => !isSlowSamplingNotice(d))
+                : [];
+            return {
+                failed: problems.length > 0,
+                diagnostics: [
+                    ...problems.map((d) => ({ ...d, ["type"]: "error" })),
+                    ...withSamplingLevels(
+                        diagnostics.filter((d) => !problems.includes(d)),
+                        dependencyValues.type,
+                        dependencyValues,
+                    ),
+                ],
+            };
+        }
 
-                        // Take the values as given, but still check the parameters
-                        // they came from: replaying a variant should report the same
-                        // problems as generating it, rather than accepting the saved
-                        // numbers silently. Asking for none draws nothing, so the
-                        // variant's own randomness is untouched.
-                        const { diagnostics } = sampleFromRandomNumbers({
-                            ...dependencyValues,
-                            numSamples: 0,
-                        });
+        function selectValues({ dependencyValues, essentialValues }) {
+            // A selection already made, as on a reload, is kept
+            const kept = keptSelection(essentialValues, [
+                "selectedValues",
+                "numToSelect",
+            ]);
+            if (kept) {
+                // Still check the parameters it was made from, as when it
+                // was first made, so a reload reports the same (DIAG-6,
+                // #2506). Asking for none draws nothing.
+                const { diagnostics } = sampleFromRandomNumbers({
+                    ...dependencyValues,
+                    numSamples: 0,
+                });
+                return {
+                    ...kept,
+                    sendDiagnostics: selectionDiagnostics(
+                        dependencyValues,
+                        diagnostics,
+                    ).diagnostics,
+                };
+            }
+            // The values the requested variant gives are taken as given,
+            // whatever the select would choose now: a select keeps the
+            // choices it was made with, as it keeps `numToSelect`, and never
+            // chooses again (#2389). `[]`, or `null`, is a selection of
+            // nothing.
+            let desiredValues =
+                dependencyValues.variants?.desiredVariant?.values;
+            if (desiredValues === null) {
+                desiredValues = [];
+            }
+            if (Array.isArray(desiredValues)) {
+                // Still check the parameters they came from: replaying a
+                // variant should report the same problems as generating it,
+                // rather than accepting the saved numbers silently. Asking
+                // for none draws nothing, so the variant's own randomness is
+                // untouched.
+                const { diagnostics } = sampleFromRandomNumbers({
+                    ...dependencyValues,
+                    numSamples: 0,
+                });
 
-                        return {
+                // with them, how many were selected
+                return {
+                    ...withNumToSelect(
+                        {
                             setEssentialValue: {
                                 selectedValues: desiredValues,
                             },
                             setValue: { selectedValues: desiredValues },
-                            sendDiagnostics: diagnostics,
-                        };
-                    }
-                }
-
-                const { sampledValues: selectedValues, diagnostics } =
-                    sampleFromRandomNumbers(dependencyValues);
-
-                return {
-                    setEssentialValue: { selectedValues },
-                    setValue: { selectedValues },
-                    sendDiagnostics: diagnostics,
+                        },
+                        desiredValues.length,
+                    ),
+                    sendDiagnostics: selectionDiagnostics(
+                        dependencyValues,
+                        diagnostics,
+                    ).diagnostics,
                 };
-            },
-        };
+            }
+
+            // A selection that can't be made as written selects nothing,
+            // decided before any draw
+            const before = selectionDiagnostics(dependencyValues, []);
+            if (before.failed) {
+                return {
+                    setEssentialValue: { selectedValues: [] },
+                    setValue: { selectedValues: [] },
+                    sendDiagnostics: before.diagnostics,
+                };
+            }
+
+            if (dependencyValues.numSamples < 1) {
+                return {
+                    setEssentialValue: { selectedValues: [] },
+                    setValue: { selectedValues: [] },
+                };
+            }
+
+            const { sampledValues: selectedValues, diagnostics } =
+                sampleFromRandomNumbers(dependencyValues);
+
+            return {
+                setEssentialValue: { selectedValues },
+                setValue: { selectedValues },
+                // the selection is made once (`immutable`), so these stay
+                sendDiagnostics: selectionDiagnostics(
+                    dependencyValues,
+                    diagnostics,
+                ).diagnostics,
+            };
+        }
 
         stateVariableDefinitions.isVariantComponent = {
             returnDependencies: () => ({}),

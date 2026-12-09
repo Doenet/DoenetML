@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { responseTypes } from "../utils/responseTypes";
+import { principle } from "../principles/principle";
 import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
@@ -94,11 +96,11 @@ describe("Point and vector lists as list components @group4", async () => {
             doenetML: `
     <pointList name="pl">(1,2) (3,4) (5,6)</pointList>
     <p name="ppl">$pl</p>
-    <math name="mpl">$pl</math>
+    <math name="mpl">($pl)</math>
     <pointList name="pl2">$pl (7,8)</pointList>
     <p name="ppl2">$pl2</p>
     <p name="pentry">$pl[2] $pl[2].x $pl[3].y</p>
-    <p name="pprops">$pl.x; $pl.xs; $pl.numPoints; $pl2.numPoints</p>
+    <p name="pprops">$pl.x; <repeat for="$pl" valueName="ev">$ev.xs</repeat>; $pl.numPoints; $pl2.numPoints</p>
     <p name="pcoords">$pl[1].coords</p>
     <pointList name="same">(1,2) (3,4) (5,6)</pointList>
     <pointList name="shorter">(1,2) (3,4)</pointList>
@@ -128,10 +130,13 @@ describe("Point and vector lists as list components @group4", async () => {
             ]),
         ).eqls({
             ppl: "(1, 2), (3, 4), (5, 6)",
-            mpl: "(1, 2), (3, 4), (5, 6)",
+            // in brackets, a list is its items (D82)
+            mpl: "((1, 2), (3, 4), (5, 6))",
             ppl2: "(1, 2), (3, 4), (5, 6), (7, 8)",
             pentry: "(3, 4) 3 6",
-            pprops: "1, 3, 5; 1, 2, 3, 4, 5, 6; 3; 4",
+            // `$pl.x` was each entry's x (D41); a property after a list is
+            // its own (D59), so it names nothing (`doenet-w0200`)
+            pprops: "＿; 1, 2, 3, 4, 5, 6; 3; 4",
             pcoords: "(1, 2)",
             pmax: "(1, 2), (3, 4)",
             pdims: "2",
@@ -345,7 +350,7 @@ describe("Point and vector lists as list components @group4", async () => {
       <polygon name="poly" vertices="$pl" />
     </graph>
     <p name="ppl">$pl</p>
-    <p name="pvl">$vl; $vl.tail</p>
+    <p name="pvl">$vl; <repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     `,
         });
 
@@ -449,7 +454,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <pointList name="pl">(1,2,3) (4,5,6)</pointList>
     <pointList name="mixed">(1,2) (3,4,5)</pointList>
     <p name="ppl">$pl</p>
-    <p name="pz">$pl[2].z $pl.z</p>
+    <p name="pz">$pl[2].z <repeat for="$pl" valueName="ev">$ev.z</repeat></p>
     <p name="pdims">$pl.numDimensions</p>
     <p name="pmixed2">$mixed[2]</p>
     `,
@@ -527,8 +532,8 @@ describe("Point and vector lists as list components @group4", async () => {
     </graph>
     <graph name="g2">$vl</graph>
     <p name="pvl">$vl</p>
-    <p name="pheads">$vl.head</p>
-    <p name="ptails">$vl.tail</p>
+    <p name="pheads"><repeat for="$vl" valueName="ev">$ev.head</repeat></p>
+    <p name="ptails"><repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     <p name="pentry">$vl[2] $vl[2].x $vl[1].head</p>
     `,
         });
@@ -637,15 +642,19 @@ describe("Point and vector lists as list components @group4", async () => {
         expect(types.filter((t) => t === "point")).toHaveLength(1);
     });
 
-    it("points share the largest number of dimensions, with 0 for a missing coordinate", async () => {
+    // A point keeps its own dimension beside points of another (D53 item
+    // 1), as it does in a `<repeat>` or `<sort>` of them; a coordinate it
+    // does not have is 0 only in the list's `points`, which a polygon reads.
+    it("points keep their own dimensions; the list's is the largest", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <point name="P">(7,8)</point>
     <pointList name="pl">(1,2) (3,4,5) $P</pointList>
     <p name="ppl">$pl</p>
-    <p name="pz">$pl.z</p>
+    <p name="pz"><repeat for="$pl" valueName="ev">$ev.z</repeat></p>
     <p name="pdims">$pl.numDimensions</p>
     <p name="p1">$pl[1]</p>
+    <p name="pPz">$P.z</p>
     `,
         });
 
@@ -655,13 +664,27 @@ describe("Point and vector lists as list components @group4", async () => {
                 "pz",
                 "pdims",
                 "p1",
+                "pPz",
             ]),
         ).eqls({
-            ppl: "(1, 2, 0), (3, 4, 5), (7, 8, 0)",
-            pz: "0, 5, 0",
-            pdims: "3, 3, 3",
-            p1: "(1, 2, 0)",
+            ppl: "(1, 2), (3, 4, 5), (7, 8)",
+            pz: "＿, 5, ＿",
+            pdims: "2, 3, 2",
+            p1: "(1, 2)",
+            pPz: "＿",
         });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const pl = stateVariables[await resolvePathToNodeIdx("pl")];
+        expect(pl.stateValues.numDimensions).eq(3);
+        expect(
+            pl.stateValues.points.map((point: any[]) =>
+                point.map((x) => x.tree),
+            ),
+        ).eqls([
+            [1, 2, 0],
+            [3, 4, 5],
+            [7, 8, 0],
+        ]);
     });
 
     it("a constraint among the children constrains every entry", async () => {
@@ -713,7 +736,7 @@ describe("Point and vector lists as list components @group4", async () => {
         });
     });
 
-    it("an authored point that is not draggable, or hidden, is drawn so", async () => {
+    it("an authored point that is not draggable is drawn so, and one that is hidden is not drawn", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="g">
@@ -726,32 +749,21 @@ describe("Point and vector lists as list components @group4", async () => {
 
         const rendererState = (core as any).core.rendererInstructionBuilder
             .rendererState;
-        // a reference to the list is not hidden by an entry's own `hide`,
-        // as it is not by the list's
-        const drawnByReference = await drawnIn(
-            core,
-            resolvePathToNodeIdx,
-            "g2",
-        );
-        expect(
-            drawnByReference.map(
-                (child: any) =>
-                    rendererState[child.componentIdx].stateValues.hidden,
-            ),
-        ).eqls([false, false, false]);
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-        expect(
-            drawn.map(
-                (child: any) =>
-                    rendererState[child.componentIdx].stateValues.draggable,
-            ),
-        ).eqls([false, true, true]);
-        expect(
-            drawn.map(
-                (child: any) =>
-                    rendererState[child.componentIdx].stateValues.hidden,
-            ),
-        ).eqls([false, true, false]);
+        // The hidden entry is drawn neither by the list nor by a reference
+        // to it, which keeps an entry's own `hide` (D29).
+        for (const graph of ["g", "g2"]) {
+            const drawn = await drawnIn(core, resolvePathToNodeIdx, graph);
+            expect(drawn.map((child: any) => child.coords)).eqls([
+                [1, 2],
+                [5, 6],
+            ]);
+            expect(
+                drawn.map(
+                    (child: any) =>
+                        rendererState[child.componentIdx].stateValues.draggable,
+                ),
+            ).eqls([false, true]);
+        }
 
         await dragEntry({
             core,
@@ -761,7 +773,7 @@ describe("Point and vector lists as list components @group4", async () => {
             args: { x: -1, y: -2 },
         });
         expect(await textsOf(core, resolvePathToNodeIdx, ["ppl"])).eqls({
-            ppl: "(1, 2), (3, 4), (5, 6)",
+            ppl: "(1, 2), (5, 6)",
         });
     });
 
@@ -1171,7 +1183,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <graph name="g">
       <vectorList name="vl">(1,2,3) (4,5,6)</vectorList>
     </graph>
-    <p name="pvl">$vl; $vl.tail; $vl.head</p>
+    <p name="pvl">$vl; <repeat for="$vl" valueName="ev">$ev.tail</repeat>; <repeat for="$vl" valueName="ev">$ev.head</repeat></p>
     `,
         });
 
@@ -1218,7 +1230,7 @@ describe("Point and vector lists as list components @group4", async () => {
       <vectorList name="vl">(1,2) <vector name="v" tail="(1,1)" head="(4,5)" /></vectorList>
     </graph>
     <p name="pvl">$vl</p>
-    <p name="ptails">$vl.tail</p>
+    <p name="ptails"><repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     <p name="pv">$v.tail $v.head</p>
     `,
         });
@@ -1270,7 +1282,7 @@ describe("Point and vector lists as list components @group4", async () => {
       <vectorList name="vl">(1,2) (3,4)</vectorList>
     </graph>
     <p name="pvl">$vl</p>
-    <p name="ptails">$vl.tail</p>
+    <p name="ptails"><repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     `;
         const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
             { doenetML },
@@ -1314,8 +1326,8 @@ describe("Point and vector lists as list components @group4", async () => {
       <vector name="w2" extend="$vl[2]" />
       $vl[3]
     </graph>
-    <p name="ptails">$vl.tail</p>
-    <p name="pheads">$vl.head</p>
+    <p name="ptails"><repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
+    <p name="pheads"><repeat for="$vl" valueName="ev">$ev.head</repeat></p>
     <p name="pv">$v.tail $v.head</p>
     `,
         });
@@ -1455,7 +1467,9 @@ describe("Point and vector lists as list components @group4", async () => {
             byX: "(1, 2), (2, 0), (3, 1)",
             byY: "(2, 0), (3, 1), (1, 2)",
             byProp: "(2, 0), (3, 1), (1, 2)",
-            mixed: "(1, 2), (2, 0), (2.5, 1), (3, 1)",
+            // the text beside the points is read as a point (COLL-4); it
+            // used to be left out
+            mixed: "(0, 5), (1, 2), (2, 0), (2.5, 1), (3, 1)",
             indices: "2, 3, 1",
             vByDisplacement: "(0, 5), (1, -1), (2, 3)",
             vByTail: "(1, -1), (0, 5), (2, 3)",
@@ -1470,10 +1484,10 @@ describe("Point and vector lists as list components @group4", async () => {
             doenetML: `
     <vectorList name="vl">(3,4) <vector tail="(1,1)" head="(4,5)"/> (a,b)</vectorList>
     <p name="displacement">$vl[2].displacement</p>
-    <p name="displacements">$vl.displacement</p>
-    <p name="magnitudes">$vl.magnitude</p>
-    <p name="heads">$vl[2].headX1 $vl[2].head[2] $vl.headX1</p>
-    <p name="tails">$vl[2].tailX1 $vl[2].tail[2] $vl.tailX2</p>
+    <p name="displacements"><repeat for="$vl" valueName="ev">$ev.displacement</repeat></p>
+    <p name="magnitudes"><repeat for="$vl" valueName="ev">$ev.magnitude</repeat></p>
+    <p name="heads">$vl[2].headX1 $vl[2].head[2] <repeat for="$vl" valueName="ev">$ev.headX1</repeat></p>
+    <p name="tails">$vl[2].tailX1 $vl[2].tail[2] <repeat for="$vl" valueName="ev">$ev.tailX2</repeat></p>
     <p name="past">$vl[2].headX3</p>
     <mathInput name="mi" bindValueTo="$vl[1].displacement"/>
     <p name="list">$vl</p>
@@ -1534,33 +1548,35 @@ describe("Point and vector lists as list components @group4", async () => {
         }
 
         // a coordinate of the head keeps the tail; one of the tail keeps the
-        // displacement; the magnitude scales the displacement
+        // displacement; the magnitude scales the displacement. A
+        // two-dimensional entry beside one in three keeps its own two (D53
+        // item 1): its tail and head have two coordinates
         expect(await write("headX1", "9")).eqls({
-            first: "(0, 0, 0) (9, 4, 0)",
-            second: "(1, 1, 0) (4, 5, 0); (1, 1) (4, 5)",
+            first: "(0, 0) (9, 4)",
+            second: "(1, 1) (4, 5); (1, 1) (4, 5)",
         });
         expect(await write("tail2", "7")).eqls({
-            first: "(0, 7, 0) (9, 11, 0)",
-            second: "(1, 1, 0) (4, 5, 0); (1, 1) (4, 5)",
+            first: "(0, 7) (9, 11)",
+            second: "(1, 1) (4, 5); (1, 1) (4, 5)",
         });
         expect(await write("magnitude", "10")).eqls({
-            first: "(0, 7, 0) (9.14, 11.06, 0)",
-            second: "(1, 1, 0) (4, 5, 0); (1, 1) (4, 5)",
+            first: "(0, 7) (9.14, 11.06)",
+            second: "(1, 1) (4, 5); (1, 1) (4, 5)",
         });
 
         // an authored vector in two dimensions, among entries in three, is
         // written in its own two
         expect(await write("vHeadX2", "8")).eqls({
-            first: "(0, 7, 0) (9.14, 11.06, 0)",
-            second: "(1, 1, 0) (4, 8, 0); (1, 1) (4, 8)",
+            first: "(0, 7) (9.14, 11.06)",
+            second: "(1, 1) (4, 8); (1, 1) (4, 8)",
         });
         expect(await write("vTailX1", "2")).eqls({
-            first: "(0, 7, 0) (9.14, 11.06, 0)",
-            second: "(2, 1, 0) (5, 8, 0); (2, 1) (5, 8)",
+            first: "(0, 7) (9.14, 11.06)",
+            second: "(2, 1) (5, 8); (2, 1) (5, 8)",
         });
         expect(await write("vTail", "(3,3)")).eqls({
-            first: "(0, 7, 0) (9.14, 11.06, 0)",
-            second: "(3, 3, 0) (6, 10, 0); (3, 3) (6, 10)",
+            first: "(0, 7) (9.14, 11.06)",
+            second: "(3, 3) (6, 10); (3, 3) (6, 10)",
         });
     });
 
@@ -1573,8 +1589,8 @@ describe("Point and vector lists as list components @group4", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `${doenetML}
     <mathInput name="mi" bindValueTo="${bindValueTo}"/>
-    <p name="p">$vl; $vl.tail; $vl.head</p>
-    <p name="q">$w; $w.tail; $w.head</p>
+    <p name="p">$vl; <repeat for="$vl" valueName="ev">$ev.tail</repeat>; <repeat for="$vl" valueName="ev">$ev.head</repeat></p>
+    <p name="q">$w; <repeat for="$w" valueName="ev">$ev.tail</repeat>; <repeat for="$w" valueName="ev">$ev.head</repeat></p>
     `,
             });
             await updateMathInputValue({
@@ -1628,56 +1644,63 @@ describe("Point and vector lists as list components @group4", async () => {
         });
     });
 
-    it("an entry describes its style and whether a constraint was used, as a point or vector does", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry describes its style and whether a constraint was used, as a point or vector does (COMP-3)",
+        { tags: [...principle("COMP-3"), "changed:D80"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
         <pointList name="pl">(1,2) <point styleNumber="3">(3,4)</point> <point>(1.2,3.7)<constrainToGrid/></point></pointList>
         <pointList name="pc">(1.2,2.7) (8,4)<constrainToGrid/></pointList>
         <vectorList name="vl" styleNumber="2">(1,2) <vector styleNumber="3" head="(3,4)"/></vectorList>
     </graph>
-    <p name="pStyle">$pl.styleDescription; $pl[2].styleDescriptionWithNoun; $pl[2].textColor</p>
-    <p name="vStyle">$vl.styleDescription; $vl[1].styleDescriptionWithNoun</p>
-    <p name="constraints">$pl.constraintUsed; $pc.constraintUsed</p>
+    <p name="pStyle"><repeat for="$pl" valueName="ev">$ev.styleDescription</repeat>; $pl[2].styleDescriptionWithNoun; $pl[2].textColor</p>
+    <p name="vStyle"><repeat for="$vl" valueName="ev">$ev.styleDescription</repeat>; $vl[1].styleDescriptionWithNoun</p>
+    <p name="constraints">$pl[1].constraintUsed, $pl[2].constraintUsed, $pl[3].constraintUsed; $pc[1].constraintUsed, $pc[2].constraintUsed</p>
     <p name="coords">$pl[2].coords[1]; $pl.coords[1]</p>
     `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "pStyle",
-                "vStyle",
-                "constraints",
-                "coords",
-            ]),
-        ).eqls({
-            // an authored point or vector's entry is described in its style
-            pStyle: "blue, orange, blue; orange triangle; orange",
-            vStyle: "red, orange; red vector",
-            constraints: "false, false, true; true, true",
-            // an index into coordinates, which are not an array, is ignored
-            coords: "(3, 4); (1, 2), (3, 4), (1, 4)",
-        });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "pStyle",
+                    "vStyle",
+                    "constraints",
+                    "coords",
+                ]),
+            ).eqls({
+                // an authored point or vector's entry is described in its style
+                pStyle: "blue, orange, blue; orange triangle; orange",
+                vStyle: "red, orange; red vector",
+                constraints: "false, false, true; true, true",
+                // An index into the coordinates of an entry selects an entry of
+                // that math, as `$P.coords[1]` does (D80; it named nothing,
+                // #2413). After the list (`$pl.coords[1]`) it names nothing: a
+                // property after a list is its own (D59).
+                coords: "3; ＿",
+            });
 
-        // a vector's label is at its center
-        const rendererState =
-            core.core.rendererInstructionBuilder.rendererState;
-        const labelPositions = (
-            await drawnIn(core, resolvePathToNodeIdx, "g")
-        ).map(
-            (child: any) =>
-                rendererState[child.componentIdx].stateValues.labelPosition,
-        );
-        expect(labelPositions).eqls([
-            "upperright",
-            "upperright",
-            "upperright",
-            "upperright",
-            "upperright",
-            "center",
-            "center",
-        ]);
-    });
+            // a vector's label is at its center
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            const labelPositions = (
+                await drawnIn(core, resolvePathToNodeIdx, "g")
+            ).map(
+                (child: any) =>
+                    rendererState[child.componentIdx].stateValues.labelPosition,
+            );
+            expect(labelPositions).eqls([
+                "upperright",
+                "upperright",
+                "upperright",
+                "upperright",
+                "upperright",
+                "center",
+                "center",
+            ]);
+        },
+    );
 
     it("PreFigure output, graph controls and a legend find each entry, as they find points and vectors", async () => {
         // the same graphs, with the items as a list and as components
@@ -1813,11 +1836,10 @@ describe("Point and vector lists as list components @group4", async () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         const sv = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        expect((await sv("a")).submittedResponsesComponentType).eqls([
-            "point",
-            "point",
-            "vector",
-        ]);
+        // each list is one response holding it (D84), decided at load
+        expect(await responseTypes(core, await resolvePathToNodeIdx("a"))).eqls(
+            ["pointList", "vectorList"],
+        );
         expect((await sv("pr")).text).eq("(1, 2), (3, 4), (5, 6)");
         expect(
             core.core.rendererInstructionBuilder.rendererState[
@@ -1969,7 +1991,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <graph name="g"><vectorList>${vector}</vectorList></graph>
     <graph name="g2">${vector.replace(`name="v"`, `name="w"`)}</graph>
     <p name="pv">$v.tail $v.head</p>
-    <p name="pw">$w.tail $w.head</p>
+    <p name="pw"><repeat for="$w" valueName="ev">$ev.tail</repeat> <repeat for="$w" valueName="ev">$ev.head</repeat></p>
     `,
                 });
                 for (const graph of ["g", "g2"]) {
@@ -2047,5 +2069,49 @@ describe("Point and vector lists as list components @group4", async () => {
             pv: "(1, 1) (2, 3)",
             pP: "(1, 2)",
         });
+    });
+    it("a label written through an entry goes to the point the entry comes from (#2521)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <p name="pp"><point name="P"><label>hi</label>(1,2)</point></p>
+    <collect name="gp" componentType="point" from="$pp" />
+    <pointList name="pl"><point name="R"><label>yo</label>(1,2)</point></pointList>
+    <pointList name="pl2">$pl</pointList>
+    <textInput name="ti" bindValueTo="$gp[1].label"/>
+    <textInput name="ti2" bindValueTo="$pl[1].label"/>
+    <textInput name="ti3" bindValueTo="$pl2[1].label"/>
+    `,
+        });
+        async function labels() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return [
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .label,
+                stateVariables[await resolvePathToNodeIdx("R")].stateValues
+                    .label,
+            ];
+        }
+        expect(await labels()).eqls(["hi", "yo"]);
+        await updateTextInputValue({
+            text: "bye",
+            componentIdx: await resolvePathToNodeIdx("ti"),
+            core,
+        });
+        await updateTextInputValue({
+            text: "ciao",
+            componentIdx: await resolvePathToNodeIdx("ti2"),
+            core,
+        });
+        expect(await labels()).eqls(["bye", "ciao"]);
+        // through an entry of a list that is an entry of another
+        await updateTextInputValue({
+            text: "hey",
+            componentIdx: await resolvePathToNodeIdx("ti3"),
+            core,
+        });
+        expect(await labels()).eqls(["bye", "hey"]);
     });
 });

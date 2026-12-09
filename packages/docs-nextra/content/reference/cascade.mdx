@@ -9,8 +9,9 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 `<cascade>{:dn}` reveals its children one at a time as the learner makes
 progress. Each child is hidden until the preceding child has been *completed* —
-answered correctly (`creditAchieved = 1`), or having no `creditAchieved` at all
-(in which case it is treated as auto-completed the moment it becomes visible).
+every answer inside it answered correctly, or having no answers at all (in
+which case it is treated as auto-completed the moment it becomes visible). An
+answer with `weight="0"` does not count toward completing a child.
 
 The `numCompleted` property tracks how many children have been completed so
 far. Use [`<cascadeMessage>{:dn}`](cascadeMessage) inside a `<cascade>{:dn}`
@@ -18,17 +19,27 @@ to show a "continuation message" in place of a not-yet-revealed entry.
 
 To give a cascade a title, a box or a score, put it inside a
 [`<section>{:dn}`](section), as in the examples below. The section is scored
-on the steps inside the cascade, the same as if they were written in the
+on the answers inside the cascade, the same as if they were written in the
 section directly.
 
-A `<cascade>{:dn}` automatically turns on `aggregateScores` on every scored
-child (sections, `<problem>{:dn}`, nested `<cascade>{:dn}`s, even bare
-`<p>{:dn}` paragraphs that contain answers). That is what gives each child a
-`creditAchieved` value the cascade can watch — without it, a paragraph or
-section containing an `<answer>{:dn}` would not roll the answer's credit up
-into its own, and the cascade would have no way to tell when the child is
-"done". You therefore do not need to set `aggregateScores` by hand on
-cascade children.
+A `<cascade>{:dn}` changes when its children are shown, never how the
+document is scored. Each child keeps track of its own progress, the credit of
+the answers inside it, which is how the cascade tells when it is complete; this
+works for any scored child (sections, `<problem>{:dn}`, nested
+`<cascade>{:dn}`s, even bare `<p>{:dn}` paragraphs that contain answers), with
+nothing to set by hand. The answers are still scored individually, exactly as
+they would be without the cascade, so a child's own `creditAchieved` is 0
+unless it aggregates its scores, as a `<problem>{:dn}` does by default. A
+nested `<cascade>{:dn}` has no `creditAchieved` at all.
+
+To have each child count as one part of the score, weighted by its `weight`,
+add `aggregateScores` to it (or use a `<problem>{:dn}`). A `weight` on a child
+that does not aggregate is ignored, and DoenetML warns about it.
+
+A child with nothing to weigh — a paragraph of prose, a list, or a step
+whose answers all have `weight="0"` — is completed as soon as it is shown,
+but it adds nothing to the score of the section or document around the
+cascade, and neither does a `<cascadeMessage>{:dn}`.
 
 A `handGraded` [`<answer>{:dn}`](answer2a#example-handgraded) is the one
 exception to "answered correctly". Its credit stays at 0 until an instructor
@@ -131,11 +142,11 @@ as the learner progresses. The title comes from the enclosing
 
 The outer `<cascade>{:dn}` reveals its three `<section>{:dn}` children one at
 a time. The middle section contains an inner `<cascade>{:dn}` whose children
-are bare `<p>{:dn}` paragraphs. Because the outer cascade has turned on
-`aggregateScores` for the middle section, and that section's inner cascade
-turns it on for each `<p>{:dn}`, each paragraph rolls up the credit of its
-`<answer>{:dn}` — so the inner cascade can hide the second paragraph until
-the first answer is correct, then reveal it.
+are bare `<p>{:dn}` paragraphs. Each paragraph keeps track of the progress of
+its `<answer>{:dn}`, so the inner cascade can hide the second paragraph until
+the first answer is correct, then reveal it; the middle section is complete,
+for the outer cascade, once both are. The four answers are scored individually,
+as they would be without either cascade.
 
 
 

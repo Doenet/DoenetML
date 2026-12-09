@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { submitAnswer, updateMathInputValue } from "../utils/actions";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -34,11 +35,13 @@ describe("Document tag tests @group4", async () => {
   `,
         });
 
+        // The problem has nothing to weigh, so it is not one of the
+        // document's scored parts: the answer is the only one.
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
                 .value,
-        ).eq(0.5);
+        ).eq(0);
 
         let mathInputIdx =
             stateVariables[await resolvePathToNodeIdx("ans")].stateValues
@@ -501,5 +504,488 @@ describe("Document tag tests @group4", async () => {
                 );
             });
         });
+    });
+
+    // An attribute a `<document>` doesn't have is `doenet-e0004`, as on any
+    // tag, but the document can't be replaced by the error, as another
+    // component is: the attribute is ignored, and the rest of the document
+    // renders (DIAG-5). It failed to load (#2614 item 1). So does a repeated
+    // attribute (`doenet-e0003`), the first one written being kept.
+    it("an attribute a document doesn't have is an error at the attribute, and the document loads", async () => {
+        for (const [doenetML, code, marked] of [
+            [
+                `<document foo="bar"><p name="p">hi</p></document>`,
+                "doenet-e0004",
+                `foo="bar"`,
+            ],
+            [
+                `<document uniqueVariants="false"><p name="p">hi</p></document>`,
+                "doenet-e0004",
+                `uniqueVariants="false"`,
+            ],
+            [
+                `<document name="d" foo="bar"><p name="p">hi</p></document>`,
+                "doenet-e0004",
+                `foo="bar"`,
+            ],
+            [
+                // in another case, not a repeat of `name` (D51)
+                `<document name="d" NAME="e"><p name="p">hi</p></document>`,
+                "doenet-e0004",
+                `NAME="e"`,
+            ],
+        ] as const) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+                doenetML,
+            ).eq("hi");
+            expect(stateVariables[core.core!.documentIdx].componentType).eq(
+                "document",
+            );
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect(warnings, doenetML).eqls([]);
+            expect(
+                errors.map((error: any) => error.code),
+                doenetML,
+            ).eqls([code]);
+            const { start, end } = errors[0].position;
+            expect(doenetML.slice(start.offset, end.offset), doenetML).eq(
+                marked,
+            );
+        }
+    });
+
+    describe("creditAchievedIfSubmit when nothing is scored", () => {
+        // `creditAchievedIfSubmit` is the credit a submission would record. It
+        // follows the same rule as `creditAchieved`: a document or section with
+        // no scored items, or whose scored items all have weight 0, gets full
+        // credit rather than `NaN`. That full credit is the container's own:
+        // it carries no weight in the container around it, so it is never
+        // credit the reader did not earn.
+
+        async function creditsOf(core, idx: number) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const { creditAchieved, creditAchievedIfSubmit } =
+                stateVariables[idx].stateValues;
+            return { creditAchieved, creditAchievedIfSubmit };
+        }
+
+        it("a document with no answers", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<p>Nothing to answer here.</p>`,
+            });
+
+            expect(
+                await creditsOf(core, await resolvePathToNodeIdx("_document1")),
+            ).eqls({ creditAchieved: 1, creditAchievedIfSubmit: 1 });
+        });
+
+        it("a document whose answers all have weight 0", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <p><answer name="ans1" weight="0">x</answer></p>
+  <p><answer name="ans2" weight="0">y</answer></p>
+  `,
+            });
+            const docIdx = await resolvePathToNodeIdx("_document1");
+
+            expect(await creditsOf(core, docIdx)).eqls({
+                creditAchieved: 1,
+                creditAchievedIfSubmit: 1,
+            });
+
+            // A correct response that is not yet submitted changes nothing:
+            // the weights are still all 0.
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx:
+                    stateVariables[await resolvePathToNodeIdx("ans1")]
+                        .stateValues.inputChildren[0].componentIdx,
+                core,
+            });
+
+            expect(await creditsOf(core, docIdx)).eqls({
+                creditAchieved: 1,
+                creditAchievedIfSubmit: 1,
+            });
+        });
+
+        it("an empty problem beside a correct answer", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <problem name="prob"><p>hi</p></problem>
+  <answer name="ans">x</answer>
+  `,
+            });
+            const docIdx = await resolvePathToNodeIdx("_document1");
+            const probIdx = await resolvePathToNodeIdx("prob");
+            const ansIdx = await resolvePathToNodeIdx("ans");
+
+            // The empty problem has full credit of its own in both, but it has
+            // nothing to weigh, so the document is scored on the answer alone.
+            expect(await creditsOf(core, probIdx)).eqls({
+                creditAchieved: 1,
+                creditAchievedIfSubmit: 1,
+            });
+            expect(await creditsOf(core, docIdx)).eqls({
+                creditAchieved: 0,
+                creditAchievedIfSubmit: 0,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx:
+                    stateVariables[ansIdx].stateValues.inputChildren[0]
+                        .componentIdx,
+                core,
+            });
+
+            // Before submitting, the document's `creditAchievedIfSubmit` is
+            // what `creditAchieved` will be once the answer is submitted.
+            expect(await creditsOf(core, docIdx)).eqls({
+                creditAchieved: 0,
+                creditAchievedIfSubmit: 1,
+            });
+
+            await submitAnswer({ componentIdx: ansIdx, core });
+
+            expect(await creditsOf(core, docIdx)).eqls({
+                creditAchieved: 1,
+                creditAchievedIfSubmit: 1,
+            });
+        });
+
+        it("aggregating sections with no answers, or only weight-0 answers", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <section name="empty" aggregateScores><p>No answers.</p></section>
+  <section name="zero" aggregateScores>
+    <p><answer weight="0">x</answer></p>
+  </section>
+  <section name="outer" aggregateScores>
+    <subsection name="inner" aggregateScores><p>No answers.</p></subsection>
+    <p><answer name="ans">y</answer></p>
+  </section>
+  `,
+            });
+
+            for (const name of ["empty", "zero", "inner"]) {
+                expect(
+                    await creditsOf(core, await resolvePathToNodeIdx(name)),
+                    name,
+                ).eqls({ creditAchieved: 1, creditAchievedIfSubmit: 1 });
+            }
+
+            // Each has full credit of its own, but none carries weight in the
+            // container around it: `outer` is scored on `ans` alone, and so is
+            // the document, since `empty` and `zero` weigh nothing beside
+            // `outer`.
+            const outerIdx = await resolvePathToNodeIdx("outer");
+            const docIdx = await resolvePathToNodeIdx("_document1");
+            expect(await creditsOf(core, outerIdx)).eqls({
+                creditAchieved: 0,
+                creditAchievedIfSubmit: 0,
+            });
+            expect(await creditsOf(core, docIdx)).eqls({
+                creditAchieved: 0,
+                creditAchievedIfSubmit: 0,
+            });
+
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx:
+                    stateVariables[ansIdx].stateValues.inputChildren[0]
+                        .componentIdx,
+                core,
+            });
+            expect(await creditsOf(core, outerIdx)).eqls({
+                creditAchieved: 0,
+                creditAchievedIfSubmit: 1,
+            });
+
+            await submitAnswer({ componentIdx: ansIdx, core });
+            expect(await creditsOf(core, outerIdx)).eqls({
+                creditAchieved: 1,
+                creditAchievedIfSubmit: 1,
+            });
+            expect(await creditsOf(core, docIdx)).eqls({
+                creditAchieved: 1,
+                creditAchievedIfSubmit: 1,
+            });
+        });
+
+        it("a part with nothing to weigh, nested or not, in the document's items", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+  <p><answer name="a1">x</answer></p>
+  <problem name="empty"><p>No answers.</p></problem>
+  <problem name="nestedEmpty">
+    <section name="innerEmpty" aggregateScores><p>No answers.</p></section>
+  </problem>
+  <problem name="nestedZero">
+    <section aggregateScores><p><answer name="a0" weight="0">z</answer></p></section>
+  </problem>
+  <problem name="weighted"><p><answer name="a2">y</answer></p></problem>
+  `,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const doc =
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues;
+
+            // A problem with no answers, even one holding only an empty
+            // section, is not one of the document's items; a problem holding
+            // only weight-0 answers, even through a section, is one, with
+            // weight 0. Items are numbered without the parts left out.
+            expect(
+                doc.scoredDescendants.map(
+                    (descendant: any) => descendant.componentIdx,
+                ),
+            ).eqls([
+                await resolvePathToNodeIdx("a1"),
+                await resolvePathToNodeIdx("nestedZero"),
+                await resolvePathToNodeIdx("weighted"),
+            ]);
+            expect(
+                doc.scoredDescendants.map(
+                    (descendant: any) => descendant.stateValues.weight,
+                ),
+            ).eqls([1, 0, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("nestedEmpty")]
+                    .stateValues.scoredDescendants,
+            ).eqls([]);
+            expect(doc.numScoredDescendants).eq(3);
+            expect(doc.componentCreditAchieved).eqls([0, 1, 0]);
+            expect(doc.componentNumberByAnswerName).eqls({
+                [await resolvePathToNodeIdx("a1")]: 1,
+                [await resolvePathToNodeIdx("a0")]: 2,
+                [await resolvePathToNodeIdx("a2")]: 3,
+            });
+            expect(doc.creditAchieved).eq(0);
+            expect(doc.creditAchievedIfSubmit).eq(0);
+        });
+    });
+
+    // The principle: a scored section with no answers in it, or with only
+    // `weight="0"` answers, behaves exactly as though the section itself had
+    // `weight="0"`. Each document below is built twice, once with the section
+    // `S` written without a weight and once with `weight="0"` on it, and every
+    // credit the core computes from the scored parts must come out the same:
+    // the score, the credit a submission would record, the section-wide
+    // button, the parts and their weights, the items the document reports
+    // and the item each answer is numbered by. Weighted answers (`c…`) are
+    // answered correctly and zero-weight ones (`z…`) wrongly; `u…` are left
+    // unanswered.
+    describe("a section with nothing to weigh behaves as weight 0", () => {
+        const cases: {
+            label: string;
+            doenetML: string;
+            expected?: Record<string, number | null>;
+        }[] = [
+            {
+                label: "beside a weighted answer, under section-wide check work",
+                doenetML: `<document name="d" sectionWideCheckWork>
+    <answer name="c1">1</answer>
+    <problem name="S" W>
+      <answer name="z1" weight="0">2</answer>
+      <answer name="z2" weight="0">3</answer>
+    </problem>
+  </document>`,
+                // Wrapping the zero-weight answers in a problem does not make
+                // them count beside the weighted one, as they would not count
+                // unwrapped: the button agrees with the score.
+                expected: { score: 1, button: 1 },
+            },
+            {
+                label: "alone, under section-wide check work",
+                doenetML: `<document name="d" sectionWideCheckWork>
+    <problem name="S" W>
+      <answer name="z1" weight="0">2</answer>
+      <answer name="z2" weight="0">3</answer>
+    </problem>
+  </document>`,
+                // Nothing anywhere carries weight, so the button weighs the
+                // answers equally, while the score has nothing to lose.
+                expected: { score: 1, button: 0 },
+            },
+            {
+                label: "beside a zero-weight answer, under section-wide check work",
+                doenetML: `<document name="d" sectionWideCheckWork>
+    <answer name="z3" weight="0">5</answer>
+    <problem name="S" W>
+      <answer name="z1" weight="0">2</answer>
+      <answer name="z2" weight="0">3</answer>
+    </problem>
+  </document>`,
+            },
+            {
+                label: "with no answers, beside a weighted answer",
+                doenetML: `<document name="d" sectionWideCheckWork>
+    <answer name="c1">1</answer>
+    <problem name="S" W><p>Prose.</p></problem>
+  </document>`,
+                expected: { score: 1, items: 1 },
+            },
+            {
+                label: "beside weighted answers and a problem with no answers",
+                doenetML: `<document name="d">
+    <answer name="c1">1</answer>
+    <problem name="S" W><answer name="z1" weight="0">2</answer></problem>
+    <problem><p>Prose.</p></problem>
+    <answer name="u1">7</answer>
+  </document>`,
+                expected: { score: 0.5, items: 3 },
+            },
+            {
+                label: "nested in a section with section-wide check work",
+                doenetML: `<document name="d">
+    <section name="outer" aggregateScores sectionWideCheckWork>
+      <answer name="c1">1</answer>
+      <subsection name="S" aggregateScores W>
+        <answer name="z1" weight="0">2</answer>
+      </subsection>
+    </section>
+    <answer name="u1">7</answer>
+  </document>`,
+                expected: { score: 0.5, outerButton: 1 },
+            },
+            {
+                label: "as steps of a cascade",
+                doenetML: `<document name="d">
+    <section name="outer" aggregateScores>
+      <cascade>
+        <p name="S" W>Prose.</p>
+        <p><answer name="c1">1</answer></p>
+        <p W><answer name="z1" weight="0">2</answer></p>
+        <p><answer name="u1">7</answer></p>
+      </cascade>
+    </section>
+  </document>`,
+                expected: { score: 0.5 },
+            },
+        ];
+
+        async function summarize(doenetML: string) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const names = [...doenetML.matchAll(/answer name="(\w+)"/g)].map(
+                (match) => match[1],
+            );
+            const answered = names.filter((name) => !name.startsWith("u"));
+
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of answered) {
+                const answerIdx = await resolvePathToNodeIdx(name);
+                await updateMathInputValue({
+                    latex: name.startsWith("c") ? "1" : "999",
+                    componentIdx:
+                        stateVariables[answerIdx].stateValues.inputChildren[0]
+                            .componentIdx,
+                    core,
+                });
+            }
+            for (const name of answered) {
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            const credits = (stateValues: any) => ({
+                creditAchieved: stateValues.creditAchieved,
+                creditAchievedIfSubmit: stateValues.creditAchievedIfSubmit,
+                creditAchievedForCheckWork:
+                    stateValues.creditAchievedForCheckWork,
+                parts: stateValues.scoredDescendants.map(
+                    (part: any) =>
+                        `${part.componentType}:${part.stateValues.weight}`,
+                ),
+            });
+
+            const doc =
+                stateVariables[await resolvePathToNodeIdx("d")].stateValues;
+            const summary: any = {
+                document: credits(doc),
+                items: doc.componentCreditAchieved,
+                itemNumbers: {} as Record<string, number>,
+            };
+            if (doenetML.includes(`name="outer"`)) {
+                summary.outer = credits(
+                    stateVariables[await resolvePathToNodeIdx("outer")]
+                        .stateValues,
+                );
+            }
+            for (const name of names) {
+                summary.itemNumbers[name] =
+                    doc.componentNumberByAnswerName[
+                        await resolvePathToNodeIdx(name)
+                    ];
+            }
+            return summary;
+        }
+
+        for (const { label, doenetML, expected } of cases) {
+            it(label, async () => {
+                const implicit = await summarize(
+                    doenetML.replaceAll(" W>", ">"),
+                );
+                const explicit = await summarize(
+                    doenetML.replaceAll(" W>", ` weight="0">`),
+                );
+
+                expect(implicit).eqls(explicit);
+
+                if (expected?.score !== undefined) {
+                    expect(implicit.document.creditAchieved).eq(expected.score);
+                }
+                if (expected?.button !== undefined) {
+                    expect(implicit.document.creditAchievedForCheckWork).eq(
+                        expected.button,
+                    );
+                }
+                if (expected?.outerButton !== undefined) {
+                    expect(implicit.outer.creditAchievedForCheckWork).eq(
+                        expected.outerButton,
+                    );
+                }
+                if (expected?.items !== undefined) {
+                    expect(implicit.items.length).eq(expected.items);
+                }
+            });
+        }
     });
 });

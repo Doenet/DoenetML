@@ -1,4 +1,5 @@
 import GraphicalComponent from "./abstract/GraphicalComponent";
+import { contentNamesNothingDefinition } from "../utils/missing";
 import me from "math-expressions";
 import { breakEmbeddedStringByCommas } from "./commonsugar/breakstrings";
 import {
@@ -19,12 +20,28 @@ import {
     markUnspecifiedComponents,
     isUnspecifiedComponentValue,
     evaluateToNumber,
+    coordinatesValueOf,
+    editKeepsDimension,
+    numCoordinatesOf,
 } from "../utils/math";
 import {
     returnConstraintDefinitions,
     returnStickyGroupDefinitions,
 } from "../utils/constraints";
 import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    COORDINATE_ATTRIBUTES,
+    contentAttributes,
+    contentDiagnosticsFromValue,
+    contentGivesACoordinate,
+    contentHoldsMoreThanErrors,
+    contentUnusedDiagnostic,
+    isNotCoordinates,
+    nonTupleContentDimensions,
+    unusedContentAttribute,
+} from "../utils/coordinateContent";
+import { levelFromSource } from "../utils/decidedByDoenetML";
+import { returnChildErrorsLeftOutDefinition } from "../utils/childErrorsLeftOut";
 
 export default class Point extends GraphicalComponent {
     constructor(args) {
@@ -38,6 +55,10 @@ export default class Point extends GraphicalComponent {
         });
     }
     static componentType = "point";
+
+    // Missing while what it holds is only references that name nothing, or
+    // a blank entry of a list (`contentNamesNothing`, D40, #2544).
+    static missingWhenContentNamesNothing = true;
     static styleOverrideCategories = ["marker"];
 
     static componentDocs = {
@@ -58,6 +79,12 @@ export default class Point extends GraphicalComponent {
     static attributesDefiningPrimaryValue = ["xs"];
     static stateVariableToBeShadowed = "coords";
     static variableForIndexAsProp = "xs";
+
+    // The attributes that give what its content gives, before it (D49,
+    // D67): on a copy, children written replace them with the source's
+    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // written on the copy too.
+    static attributesGivingContent = ["x", "y", "z", "xs", "coords"];
 
     // Include children that can be added due to sugar
     static additionalSchemaChildren = ["number", "math", "string"];
@@ -92,6 +119,23 @@ export default class Point extends GraphicalComponent {
         attributes.coords = {
             createComponentOfType: "coords",
             description: "The point's coordinates as a single math expression.",
+        };
+        // Set by sugar, not by authors: content that `coords` or `xs`
+        // overrides entirely, made but not read (D49, D67, `doenet-w0202`).
+        attributes._unusedContent = {
+            createComponentOfType: "coords",
+            excludeFromSchema: true,
+        };
+        // Set by sugar, not by authors: whether the number of coordinates
+        // of the content is decided only by its value
+        // (`<point x="3">$ml[$i]</point>`), so whether `x`, `y` and `z`
+        // override it entirely is decided as it changes (D49 decision 3,
+        // `doenet-w0202`; `contentAttributes`)
+        attributes._contentSizeFromValue = {
+            createPrimitiveOfType: "boolean",
+            createStateVariable: "contentSizeFromValue",
+            defaultValue: false,
+            excludeFromSchema: true,
         };
 
         Object.assign(attributes, returnNumberDisplayAttributes());
@@ -211,35 +255,29 @@ export default class Point extends GraphicalComponent {
             componentInfoObjects,
             nComponents,
             stateIdInfo,
+            writtenAttributeNames = [],
         }) {
             let componentIsSpecifiedType =
                 componentInfoObjects.componentIsSpecifiedType;
 
-            let foundConstraintsChildren = false;
-
-            // First, move any children of constraints directly into the point
-            // TODO: add a deprecation warning in this case?
-            // We can remove this when upgrade to next major version
-            const childrenMovedConstraints = [];
-            for (const child of matchedChildren) {
-                childrenMovedConstraints.push(child);
-                if (componentIsSpecifiedType(child, "constraints")) {
-                    if (child.children?.length > 0) {
-                        foundConstraintsChildren = true;
-                        childrenMovedConstraints.push(...child.children);
-                        child.children = [];
-                    }
-                }
-            }
+            // The value takes `x`/`y`/`z` first, then `coords` or a
+            // written `xs`, then the content (D49, D67). Content the
+            // attributes override entirely is unused, with a warning.
+            const wholeValueAttribute = ["coords", "xs"].find((name) =>
+                writtenAttributeNames.includes(name),
+            );
+            const coordinatesWritten = COORDINATE_ATTRIBUTES.map((name) =>
+                writtenAttributeNames.includes(name),
+            );
+            const diagnostics = [];
 
             // Find potential component children, i.e., consecutive children that aren't constraints or labels
             let componentChildren = [],
                 nonComponentChildrenBegin = [],
                 nonComponentChildrenEnd = [];
 
-            for (let child of childrenMovedConstraints) {
+            for (let child of matchedChildren) {
                 if (
-                    componentIsSpecifiedType(child, "constraints") ||
                     componentIsSpecifiedType(child, "_constraint") ||
                     componentIsSpecifiedType(child, "label")
                 ) {
@@ -255,16 +293,49 @@ export default class Point extends GraphicalComponent {
                 }
             }
 
-            if (componentChildren.length === 0) {
-                if (foundConstraintsChildren) {
-                    return {
-                        success: true,
-                        newChildren: childrenMovedConstraints,
-                        nComponents,
-                    };
-                } else {
-                    return { success: false };
+            // A child in error before or after the content (an unknown tag
+            // written beside the coordinates) is left out of the value, and
+            // kept as a child the point leaves out (`leavesOutChildErrors`).
+            // One between pieces of the content is part of the value.
+            const errorChildren = [];
+            const isErrorOrBlank = (child) =>
+                typeof child === "string"
+                    ? child.trim() === ""
+                    : componentIsSpecifiedType(child, "_error");
+            while (
+                componentChildren.length > 0 &&
+                isErrorOrBlank(componentChildren[0])
+            ) {
+                const child = componentChildren.shift();
+                if (typeof child !== "string") {
+                    errorChildren.push(child);
                 }
+            }
+            while (
+                componentChildren.length > 0 &&
+                isErrorOrBlank(componentChildren[componentChildren.length - 1])
+            ) {
+                const child = componentChildren.pop();
+                if (typeof child !== "string") {
+                    errorChildren.unshift(child);
+                }
+            }
+            nonComponentChildrenEnd.push(...errorChildren);
+
+            if (componentChildren.length === 0) {
+                return { success: false };
+            }
+
+            if (
+                wholeValueAttribute &&
+                contentHoldsMoreThanErrors(componentChildren)
+            ) {
+                diagnostics.push(
+                    contentUnusedDiagnostic({
+                        componentType: "point",
+                        reason: wholeValueAttribute,
+                    }),
+                );
             }
 
             if (componentChildren.length === 1) {
@@ -275,17 +346,32 @@ export default class Point extends GraphicalComponent {
                     componentIsSpecifiedType(child, "vector")
                 ) {
                     // if have an isolated point or vector, don't use sugar
-                    // and that child will picked up by the point or vector child group
-                    if (foundConstraintsChildren) {
-                        return {
-                            success: true,
-                            newChildren: childrenMovedConstraints,
-                            nComponents,
-                        };
-                    } else {
-                        return { success: false };
-                    }
+                    // and that child will picked up by the point or vector
+                    // child group, which `coords` and `xs` override
+                    return { success: false, diagnostics };
                 }
+            }
+
+            if (wholeValueAttribute) {
+                // `coords` or `xs` gives every coordinate: the content is
+                // made, so its references report what they do, but isn't
+                // read. (Tuple content would otherwise be written into `xs`
+                // over the author's.)
+                const result = unusedContentAttribute({
+                    children: componentChildren,
+                    nComponents,
+                    stateIdInfo,
+                });
+                return {
+                    success: true,
+                    newAttributes: { _unusedContent: result.attribute },
+                    newChildren: [
+                        ...nonComponentChildrenBegin,
+                        ...nonComponentChildrenEnd,
+                    ],
+                    nComponents: result.nComponents,
+                    diagnostics,
+                };
             }
 
             let nCompChildren = componentChildren.length;
@@ -317,6 +403,21 @@ export default class Point extends GraphicalComponent {
                 });
 
                 if (breakResult.success) {
+                    if (
+                        !contentGivesACoordinate(
+                            coordinatesWritten,
+                            breakResult.pieces.length,
+                        )
+                    ) {
+                        // `<point x="3" y="4">(5,6)</point>`
+                        diagnostics.push(
+                            contentUnusedDiagnostic({
+                                componentType: "point",
+                                reason: "coordinates",
+                                written: coordinatesWritten,
+                            }),
+                        );
+                    }
                     // wrap maths around each piece, wrap whole thing in mathList
                     // and use for xs attribute
                     const newAttributes = {
@@ -339,13 +440,20 @@ export default class Point extends GraphicalComponent {
                                         : undefined,
                                     children: x,
                                     attributes: {},
-                                    doenetAttributes: {},
+                                    // its content is written between the
+                                    // brackets and commas
+                                    // (`listIsWrittenInBrackets`)
+                                    doenetAttributes: {
+                                        writtenInBrackets: true,
+                                    },
                                     state: {},
                                 })),
                                 skipSugar: true,
                                 attributes: {},
                                 state: {},
-                                doenetAttributes: {},
+                                // a list of coordinates (`coordinateChildren`
+                                // in `AuthoredValueList`)
+                                doenetAttributes: { coordinateChildren: true },
                             },
                         },
                     };
@@ -358,11 +466,27 @@ export default class Point extends GraphicalComponent {
                             ...nonComponentChildrenEnd,
                         ],
                         nComponents,
+                        diagnostics,
                     };
                 }
             }
 
             // if didn't succeed in breaking it into xs, then use the component children as a coords
+            const contentDimensions =
+                nonTupleContentDimensions(componentChildren);
+            if (
+                contentDimensions !== undefined &&
+                !contentGivesACoordinate(coordinatesWritten, contentDimensions)
+            ) {
+                // `<point x="3">5</point>`
+                diagnostics.push(
+                    contentUnusedDiagnostic({
+                        componentType: "point",
+                        reason: "coordinates",
+                        written: coordinatesWritten,
+                    }),
+                );
+            }
             return {
                 success: true,
                 newAttributes: {
@@ -382,14 +506,24 @@ export default class Point extends GraphicalComponent {
                             doenetAttributes: {},
                         },
                     },
+                    ...contentAttributes({
+                        contentDimensions,
+                        coordinatesWritten,
+                    }),
                 },
                 newChildren: [
                     ...nonComponentChildrenBegin,
                     ...nonComponentChildrenEnd,
                 ],
                 nComponents,
+                diagnostics,
             };
         };
+
+        // the children but a label and a constraint are the math of the
+        // coordinates, which a `copy` given children reads (`Copy.js`,
+        // `isNotTakenByCopy`)
+        breakIntoXsOrCoords.wrapsContentAs = "math";
 
         sugarInstructions.push({
             replacementFunction: breakIntoXsOrCoords,
@@ -397,6 +531,11 @@ export default class Point extends GraphicalComponent {
 
         return sugarInstructions;
     }
+
+    // A child in error (an unknown tag, a constraint in error) is left out,
+    // and reported where it is written: the point keeps its value, with no
+    // such constraint, rather than becoming the error itself (DIAG-5).
+    static leavesOutChildErrors = true;
 
     static returnChildGroups() {
         let childGroups = super.returnChildGroups();
@@ -411,6 +550,11 @@ export default class Point extends GraphicalComponent {
                     group: "constraints",
                     componentTypes: ["_constraint"],
                 },
+                // a child in error, left out (`leavesOutChildErrors`)
+                {
+                    group: "childErrors",
+                    componentTypes: ["_error"],
+                },
             ],
         );
 
@@ -419,6 +563,26 @@ export default class Point extends GraphicalComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // the errors it left out, shown below the graph it is drawn in
+        stateVariableDefinitions.childErrorsLeftOut =
+            returnChildErrorsLeftOutDefinition();
+
+        // Whether it holds only references that name nothing, as its
+        // children or its `coords` (`center="$nothing"`), which makes a shape
+        // it gives a point to missing (`BaseComponent.missingWhenPointsMissing`,
+        // D40), and makes the point itself missing
+        // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
+        // where they give a coordinate `x`, `y` and `z` don't: the point is
+        // missing only when a coordinate it uses is (D49, #2596). An `xs`,
+        // written or made from tuple content, holds a blank in an entry, so
+        // never names nothing as a whole, and comes before a point or vector
+        // child (D67).
+        stateVariableDefinitions.contentNamesNothing =
+            contentNamesNothingDefinition("coords", {
+                coordinateAttributes: COORDINATE_ATTRIBUTES,
+                listAttributes: ["xs"],
+            });
 
         Object.assign(
             stateVariableDefinitions,
@@ -554,6 +718,34 @@ export default class Point extends GraphicalComponent {
             },
         };
 
+        // whether `coords`, as written, isn't coordinates (an array, set or
+        // interval, `notCoordinatesKind`), so its coordinate is blank and
+        // the point reports `doenet-i0053`: a vector whose `head` or `tail`
+        // this point is gives no `doenet-w0008` for its count, one cause
+        // giving one diagnostic (DIAG-4, #2778)
+        stateVariableDefinitions.coordsAreNotCoordinates = {
+            returnDependencies: () => ({
+                coords: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "coords",
+                    variableNames: ["value"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        coordsAreNotCoordinates:
+                            dependencyValues.coords !== null &&
+                            isNotCoordinates(
+                                dependencyValues.coords.stateValues.value
+                                    .expand()
+                                    .simplify(),
+                            ),
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.numDimensions = {
             description: "Number of dimensions of the point.",
             public: true,
@@ -591,6 +783,40 @@ export default class Point extends GraphicalComponent {
                     dependencyType: "child",
                     childGroups: ["pointsAndVectors"],
                     variableNames: ["numDimensions"],
+                },
+                // what the content gives is judged as its value is (D49
+                // decision 3, `contentDiagnosticsFromValue`): an info when
+                // it can change, a warning when the DoenetML decides it
+                // (DIAG-2)
+                contentSizeFromValue: {
+                    dependencyType: "stateVariable",
+                    variableName: "contentSizeFromValue",
+                },
+                contentNamesNothing: {
+                    dependencyType: "stateVariable",
+                    variableName: "contentNamesNothing",
+                },
+                decidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["coords"],
+                },
+                // a copy, linked or not (`copy="$P"`), shows its source's
+                // content, which the source reports
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                },
+                // an entry written in a list (`endpoints="[3,4] (1,2)"`)
+                entryOfList: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "entryOfList",
+                },
+                // an attribute of another component (`<ray endpoint="[3,4]">`)
+                isAttributeChildFor: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "isAttributeChildFor",
                 },
             }),
             definition: function ({ dependencyValues }) {
@@ -641,6 +867,36 @@ export default class Point extends GraphicalComponent {
                     return {
                         setValue: { numDimensions },
                         checkForActualChange: { numDimensions: true },
+                        conditionDiagnostics:
+                            dependencyValues.coords !== null
+                                ? contentDiagnosticsFromValue({
+                                      componentType: "point",
+                                      value: coords.expand().simplify(),
+                                      written: [
+                                          dependencyValues.x !== null,
+                                          dependencyValues.y !== null,
+                                          dependencyValues.z !== null,
+                                      ],
+                                      sizeFromValue:
+                                          dependencyValues.contentSizeFromValue,
+                                      isCopy:
+                                          dependencyValues.shadowSource !==
+                                              null ||
+                                          dependencyValues.unlinkedCopySource !=
+                                              null,
+                                      namesNothing:
+                                          dependencyValues.contentNamesNothing,
+                                      entryOfList: Boolean(
+                                          dependencyValues.entryOfList,
+                                      ),
+                                      attribute:
+                                          dependencyValues.isAttributeChildFor ??
+                                          undefined,
+                                      level: levelFromSource(
+                                          dependencyValues.decidedByDoenetML,
+                                      ),
+                                  })
+                                : [],
                     };
                 } else {
                     if (dependencyValues.xs !== null) {
@@ -803,10 +1059,14 @@ export default class Point extends GraphicalComponent {
                                 }
                             }
                         }
-                    } else {
-                        if (arrayKeys.includes("0")) {
-                            newXs[0] = coords;
-                        }
+                    } else if (arrayKeys.includes("0")) {
+                        // an array, set or interval (`[5, 6]`, `{5, 6}`) isn't coordinates: the one it
+                        // gives is blank, with `doenet-i0053` (#2737)
+                        newXs[0] =
+                            globalDependencyValues.coords !== null &&
+                            isNotCoordinates(coords)
+                                ? me.fromAst("\uff3f")
+                                : coords;
                     }
                 } else {
                     for (let arrayKey of arrayKeys) {
@@ -862,7 +1122,6 @@ export default class Point extends GraphicalComponent {
                 globalDependencyValues,
                 dependencyValuesByKey,
                 dependencyNamesByKey,
-                arraySize,
             }) {
                 // console.log(`invertUnconstrainedXs, ${componentIdx}`);
                 // console.log(desiredStateVariableValues)
@@ -874,15 +1133,37 @@ export default class Point extends GraphicalComponent {
                 let coordsDependency;
                 let coordsTree;
                 let setCoords = false;
+                // how many coordinates `coords` gives, which a write gives it
+                // back: the coordinates past them are the point's own, as the
+                // definition reads them (`<point z="7">$Q</point>` of a `Q`
+                // with one coordinate), so a drag never asks `Q` for another
+                // dimension (D85 item 6)
+                let numSourceCoords;
+                // `coords` that isn't coordinates (an array, `[5,6]`) gives
+                // a blank coordinate, which takes no write (INT-1, #2778)
+                let coordsBlank = false;
 
                 if (globalDependencyValues.coords !== null) {
                     basedOnCoords = true;
                     coordsDependency = "coords";
-                    coordsTree = Array(arraySize[0] + 1);
+                    const coordsValue =
+                        globalDependencyValues.coords.stateValues.value
+                            .expand()
+                            .simplify();
+                    numSourceCoords = numCoordinatesOf(coordsValue);
+                    coordsBlank = isNotCoordinates(coordsValue);
                 } else if (globalDependencyValues.coordsShadow !== null) {
                     basedOnCoords = true;
                     coordsDependency = "coordsShadow";
-                    coordsTree = Array(arraySize[0] + 1);
+                    numSourceCoords = numCoordinatesOf(
+                        globalDependencyValues.coordsShadow
+                            .tuples_to_vectors()
+                            .expand()
+                            .simplify(),
+                    );
+                }
+                if (basedOnCoords) {
+                    coordsTree = Array(numSourceCoords + 1);
                 }
 
                 for (let arrayKey of Object.keys(
@@ -901,12 +1182,29 @@ export default class Point extends GraphicalComponent {
                             childIndex: 0,
                             variableIndex: 0,
                         });
-                    } else if (basedOnCoords) {
+                    } else if (
+                        basedOnCoords &&
+                        Number(arrayKey) < numSourceCoords
+                    ) {
+                        if (coordsBlank) {
+                            continue;
+                        }
                         coordsTree[Number(arrayKey) + 1] = desiredValue.tree;
                         setCoords = true;
+                    } else if (basedOnCoords) {
+                        instructions.push({
+                            setEssentialValue: "unconstrainedXs",
+                            value: { [arrayKey]: desiredValue },
+                        });
                     } else {
+                        let varEnding = Number(arrayKey) + 1;
                         let xs = dependencyValuesByKey[arrayKey].xs;
-                        if (xs !== null) {
+                        let pointOrVectorChild =
+                            dependencyValuesByKey[arrayKey].pointOrVectorChild;
+                        if (
+                            xs !== null &&
+                            xs.stateValues["math" + varEnding] !== undefined
+                        ) {
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[arrayKey].xs,
@@ -914,32 +1212,36 @@ export default class Point extends GraphicalComponent {
                                 childIndex: 0,
                                 variableIndex: 0,
                             });
+                        } else if (
+                            xs === null &&
+                            pointOrVectorChild.length > 0 &&
+                            pointOrVectorChild[0].stateValues[
+                                "x" + varEnding
+                            ] !== undefined
+                        ) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[arrayKey]
+                                        .pointOrVectorChild,
+                                desiredValue,
+                                childIndex: 0,
+                                variableIndex: 0,
+                            });
                         } else {
-                            let pointOrVectorChild =
-                                dependencyValuesByKey[arrayKey]
-                                    .pointOrVectorChild;
-                            if (pointOrVectorChild.length > 0) {
-                                instructions.push({
-                                    setDependency:
-                                        dependencyNamesByKey[arrayKey]
-                                            .pointOrVectorChild,
-                                    desiredValue,
-                                    childIndex: 0,
-                                    variableIndex: 0,
-                                });
-                            } else {
-                                instructions.push({
-                                    setEssentialValue: "unconstrainedXs",
-                                    value: { [arrayKey]: desiredValue },
-                                });
-                            }
+                            // as the definition does, a coordinate `y` or `z`
+                            // adds past those of `xs` or the child
+                            // (`<point z="7" xs="1"/>`) holds its own
+                            instructions.push({
+                                setEssentialValue: "unconstrainedXs",
+                                value: { [arrayKey]: desiredValue },
+                            });
                         }
                     }
                 }
 
                 if (setCoords) {
                     let desiredCoords;
-                    if (arraySize[0] === 1) {
+                    if (numSourceCoords === 1) {
                         desiredCoords = me.fromAst(coordsTree[1]);
                     } else {
                         coordsTree[0] = "vector";
@@ -1160,21 +1462,40 @@ export default class Point extends GraphicalComponent {
                     return { success: false };
                 }
 
+                // Vector arithmetic (`$P+(1,1)`, `2(3,4)`) is written as the
+                // coordinates it evaluates to, as the forward direction
+                // counts them (#2775)
+                const desiredCoords = coordinatesValueOf(
+                    desiredStateVariableValues.coords,
+                );
+
+                // An edit can't change the point's dimension (INT-1, D85
+                // item 6): more or fewer coordinates snap back, rather than
+                // keeping the first ones. The forward direction still does
+                // (`<point coords="$m"/>` follows `m`).
+                if (
+                    !editKeepsDimension(
+                        desiredCoords,
+                        await stateValues.numDimensions,
+                    )
+                ) {
+                    return { success: false };
+                }
+
                 let instructions = [];
 
                 let desiredXValues = {};
 
-                let coordsTree = desiredStateVariableValues.coords.tree;
+                let coordsTree = desiredCoords.tree;
 
                 if (!(
                     Array.isArray(coordsTree) &&
                     vectorOperators.includes(coordsTree[0])
                 )) {
-                    desiredXValues[0] = desiredStateVariableValues.coords;
+                    desiredXValues[0] = desiredCoords;
                 } else {
                     for (let i = 0; i < coordsTree.length - 1; i++) {
-                        let desiredValue =
-                            desiredStateVariableValues.coords.get_component(i);
+                        let desiredValue = desiredCoords.get_component(i);
                         if (!isUnspecifiedComponentValue(desiredValue)) {
                             desiredXValues[i] = desiredValue;
                         }
@@ -1455,6 +1776,7 @@ export default class Point extends GraphicalComponent {
 
     async pointClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -1464,6 +1786,7 @@ export default class Point extends GraphicalComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -1472,6 +1795,7 @@ export default class Point extends GraphicalComponent {
 
     async pointFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -1481,6 +1805,7 @@ export default class Point extends GraphicalComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

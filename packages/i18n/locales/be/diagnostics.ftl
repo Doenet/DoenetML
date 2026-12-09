@@ -48,13 +48,9 @@ line-equation-invalid-format = Няправільны фармат ураўне�
 
 ray-overprescribed-through = Прамень зададзены праз through, endpoint і direction. Зададзенае through ігнаруецца.
 
-ray-dimension-mismatch = Неадпаведнасць numDimensions у промні.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектар зададзены праз head, tail і displacement. Зададзенае head ігнаруецца.
-
-vector-dimension-mismatch = Неадпаведнасць numDimensions у вектары.
 
 ## Attracting and constraining
 

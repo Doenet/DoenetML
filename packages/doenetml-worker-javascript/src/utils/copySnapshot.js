@@ -1,9 +1,10 @@
 import { deepClone, serializedComponentsReplacer } from "@doenet/utils";
 
 /**
- * What an unlinked copy (`copy=`) made of its source when it was made, for
+ * What a `copyWithState` made of its source when it was made, for
  * each component among its serialized replacements: its essential state,
- * its primitive (string) children, its literal attributes
+ * what it was made with (`initialEssentialState`), its primitive (string)
+ * children, its literal attributes
  * (`literalAttribute.ts`) and the text written to its expression attributes
  * (`expressionAttribute.js`), with its `stateId` and `componentType`. The
  * primitive children are held because a write to a value defined by one,
@@ -11,20 +12,35 @@ import { deepClone, serializedComponentsReplacer } from "@doenet/utils";
  * than any essential state, and the literals because a reader's write to
  * one (a toggled `hide="false"`) is copied in the literal.
  *
+ * A `copy` carries no reader state, so it holds a snapshot only of the
+ * components among its replacements that hold a value rather than DoenetML
+ * of their own (`onlyHeldValues`): those made from a property or a list
+ * entry (`holdsValue`, CPY-5), which keep the value they were made with.
+ * Otherwise it holds only what decided what it made (D33).
+ *
  * A copy present when a document loads is made again on every load, from
  * its source as it is then: after a reader has changed the source and
  * reloaded, as they are restored. So that it keeps what it showed, a save
  * holds its snapshot when a copy made then would not show the same
  * (`snapshotStillMade`, `StatePersistence.recordCopySnapshots`), and a copy
- * made again on load takes the saved one (`applyCopySnapshot`).
+ * made again on load takes the saved one (`applyCopySnapshot`). The save
+ * also holds what decided what the copy made, which a copy made again on
+ * load decides as it was decided before (`heldCopySnapshot`).
  */
-export function copySnapshotOf(serializedComponents) {
+export function copySnapshotOf(
+    serializedComponents,
+    { onlyHeldValues = false } = {},
+) {
     const snapshot = [];
-    function visit(component) {
+    function visit(component, inHeldValue = false) {
         if (typeof component !== "object" || component === null) {
             return;
         }
-        if (component.stateId !== undefined) {
+        inHeldValue ||= Boolean(component.holdsValue);
+        if (
+            component.stateId !== undefined &&
+            (!onlyHeldValues || inHeldValue)
+        ) {
             const primitiveChildren = {};
             (component.children ?? []).forEach((child, ind) => {
                 if (typeof child !== "object" || child === null) {
@@ -51,6 +67,18 @@ export function copySnapshotOf(serializedComponents) {
                 stateId: component.stateId,
                 componentType: component.componentType,
                 state: deepClone(component.state ?? {}),
+                // what it was made with (`initialEssentialState`), which a
+                // `copy` of it starts from: of a `copyWithState`, it holds
+                // the value captured from a property or a list entry, which
+                // a copy made again on load captures as the source is then
+                ...(Object.keys(component.initialEssentialState ?? {}).length >
+                0
+                    ? {
+                          initialState: deepClone(
+                              component.initialEssentialState,
+                          ),
+                      }
+                    : {}),
                 ...(Object.keys(primitiveChildren).length > 0
                     ? { primitiveChildren }
                     : {}),
@@ -61,10 +89,10 @@ export function copySnapshotOf(serializedComponents) {
             });
         }
         for (const child of component.children ?? []) {
-            visit(child);
+            visit(child, inHeldValue);
         }
         for (const attribute of Object.values(component.attributes ?? {})) {
-            visit(attribute?.component);
+            visit(attribute?.component, inHeldValue);
         }
     }
     for (const component of serializedComponents) {
@@ -80,17 +108,20 @@ export function copySnapshotOf(serializedComponents) {
  *
  * Only state, primitive children and literals are held, not the
  * replacements' shape. A copy made again need not make the components it
- * made before: a copy of
- * a `<conditionalContent>` is made from whichever case is active then, so
- * its replacements can be fewer, or others, and a component of another type
- * can have a `stateId` an earlier one had (`stateId`s are positional). An
+ * made before: a copy of a composite's replacements is made from what the
+ * composite has then, so its replacements can be fewer, or others, and a
+ * component of another type can have a `stateId` an earlier one had
+ * (`stateId`s count up from the copy's own; those made from different cases
+ * of a `<conditionalContent>` name the case, so do not collide). An
  * entry therefore applies only to a replacement of its own `componentType`
  * (an entry without one, from before it was held, applies to none), and
  * none applies within a replacement whose `stateId` has an entry only of
  * another type: that replacement and what it contains were made from other
- * DoenetML. A copy made again with a different shape is thus made from its
- * source as restored, and keeps nothing it cannot apply: the copy then
- * holds only the snapshot of what it made.
+ * DoenetML. A copy made again with a different shape (one whose shape no
+ * held case decides, as of a `<collect>`, or one from a save that held the
+ * snapshot alone, `heldCopySnapshot`) is thus made from its
+ * source as restored, and keeps nothing it cannot apply: the copy then holds
+ * only the snapshot of what it made.
  */
 export function applyCopySnapshot(serializedComponents, snapshot) {
     const byStateId = new Map(snapshot.map((entry) => [entry.stateId, entry]));
@@ -105,6 +136,9 @@ export function applyCopySnapshot(serializedComponents, snapshot) {
                 return;
             }
             component.state = deepClone(entry.state);
+            if (entry.initialState) {
+                component.initialEssentialState = deepClone(entry.initialState);
+            }
             for (const [name, literal] of Object.entries(
                 entry.literals ?? {},
             )) {
@@ -188,6 +222,7 @@ export async function snapshotStillMade(fresh, snapshot, componentOfStateId) {
             now.componentType !== then.componentType ||
             !same(now.primitiveChildren, then.primitiveChildren) ||
             !same(now.literals, then.literals) ||
+            !same(now.initialState, then.initialState) ||
             !same(now.expressionWrites, then.expressionWrites)
         ) {
             return false;
@@ -217,4 +252,105 @@ export async function snapshotStillMade(fresh, snapshot, componentOfStateId) {
         }
     }
     return true;
+}
+
+/**
+ * What a save holds of an unlinked copy (`StatePersistence.recordCopySnapshots`):
+ * its snapshot (`copySnapshotOf`), and, when anything decided what it made
+ * that a copy made again could decide otherwise (`component.unlinkedMadeFrom`),
+ * that too, so that a reload makes what the reader saw (SAVE-1):
+ * - `typeChange`, whether a copy written as a different tag than what it
+ *   copies was made, or shows nothing, when that was decided from what the
+ *   document makes at run time (`typeChangeStatus` in `Copy.js`): the value
+ *   of a math, or what a `<conditionalContent>` holds, or `<T/>` while its
+ *   index named nothing (`doenet-i0054`);
+ * - `caseIndex`, the case of a `<conditionalContent>` a copy of it was made
+ *   from, or `null` when it had no active case;
+ * - `sourceCase`, for a copy of a component named in a case of a
+ *   `<conditionalContent>` (`$cc.p`), that component and the case of each
+ *   `<conditionalContent>` it was in (`sourceCaseOf` in `Copy.js`);
+ * - `indexIntoScalar`, by the reference as written, whether an index of the
+ *   copy named nothing because it indexed into a scalar, which is reported
+ *   as it was when the copy was made (`reportIndexIntoScalarAsMade`).
+ * - `madeMissing`, whether it was made missing because what it copies, a
+ *   component missing for a while (`BaseComponent.canBecomeMissing`), was
+ *   missing then (`missingSourceInPlace` in `Copy.js`).
+ * - `nullSources`, the sources (by `sourceNum`) whose property held `null`
+ *   when it was made, so it made nothing from them (`replacementFromProp`).
+ *
+ * A copy with none of these is held as its snapshot alone, as saves made
+ * before these were held are.
+ */
+export function heldCopySnapshot(component) {
+    const madeFrom = component.unlinkedMadeFrom ?? {};
+    const indexIntoScalar = component.unlinkedIndexWarnings;
+    const hasIndexWarnings =
+        indexIntoScalar !== undefined &&
+        Object.keys(indexIntoScalar).length > 0;
+    if (
+        madeFrom.typeChange === undefined &&
+        madeFrom.caseIndex === undefined &&
+        madeFrom.sourceCase === undefined &&
+        !madeFrom.madeMissing &&
+        !madeFrom.nullSources &&
+        !hasIndexWarnings
+    ) {
+        return component.unlinkedSnapshot;
+    }
+    return {
+        snapshot: component.unlinkedSnapshot,
+        ...(madeFrom.typeChange !== undefined && {
+            typeChange: madeFrom.typeChange,
+        }),
+        ...(madeFrom.caseIndex !== undefined && {
+            caseIndex: madeFrom.caseIndex,
+        }),
+        ...(madeFrom.sourceCase !== undefined && {
+            sourceCase: madeFrom.sourceCase,
+        }),
+        ...(madeFrom.madeMissing && { madeMissing: true }),
+        ...(madeFrom.nullSources && { nullSources: madeFrom.nullSources }),
+        ...(hasIndexWarnings && { indexIntoScalar }),
+    };
+}
+
+/**
+ * Whether the unlinked copy `component` would decide each index warning it
+ * was made with (`unlinkedIndexWarnings`) the same way if it were made now
+ * (`freshIndexWarnings`, from `reportIndexIntoScalarAsMade`). One that would
+ * not, or can no longer be decided, is held, so a reload reports what the
+ * copy reported.
+ */
+export async function indexWarningsStillMade(component) {
+    const made = component.unlinkedIndexWarnings ?? {};
+    for (const text in made) {
+        const fresh = await component.freshIndexWarnings?.[text]?.();
+        if (fresh !== made[text]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Whether two `sourceCase`s (`sourceCaseOf` in `Copy.js`) say the same of
+ * where a copy was made from.
+ */
+export function sameSourceCase(a, b) {
+    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/**
+ * What `heldCopySnapshot` held: the snapshot, and what decided what the copy
+ * made (`madeFrom`, empty for a save that held the snapshot alone).
+ */
+export function readHeldCopySnapshot(held) {
+    if (held === undefined || held === null) {
+        return undefined;
+    }
+    if (Array.isArray(held)) {
+        return { snapshot: held, madeFrom: {} };
+    }
+    const { snapshot, ...madeFrom } = held;
+    return { snapshot: snapshot ?? [], madeFrom };
 }

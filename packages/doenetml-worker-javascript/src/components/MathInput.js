@@ -18,10 +18,19 @@ import {
     roundForDisplay,
     stripLatex,
 } from "../utils/math";
-import { returnMathVectorMatrixStateVariableDefinitions } from "../utils/mathVectorMatrixStateVariables";
+import {
+    returnMathVectorMatrixStateVariableDefinitions,
+    returnValueEntriesStateVariableDefinitions,
+    VALUE_ENTRIES,
+} from "../utils/mathVectorMatrixStateVariables";
 import {
     buildInputResponseEvent,
+    ENTERED_BY_CORE,
+    enteringUpdateOptions,
     defineSubmitAnswerExternalAction,
+    immediateValueFollowsValue,
+    valueUnderEditVariable,
+    valueUnderEditRecord,
 } from "../utils/input";
 import {
     moveGraphicalObjectWithAnchorAction,
@@ -29,6 +38,7 @@ import {
     returnAnchorStateVariableDefinition,
 } from "../utils/graphical";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 
 export default class MathInput extends Input {
     constructor(args) {
@@ -43,12 +53,22 @@ export default class MathInput extends Input {
         defineSubmitAnswerExternalAction(this);
     }
     static componentType = "mathInput";
+    // An edit not yet entered (`immediateValue`) is committed when the input
+    // is made, or shown again, unless it is the input the reader is editing
+    // (`Core.commitUnenteredEdits`, D50).
+    static holdsUnenteredEdit = true;
 
     static componentDocs = {
         summary: "An interactive math input",
     };
     static variableForImplicitProp = "value";
-    static variableForIndexAsProp = "vector";
+    // An index selects the entries of the value, as for a `<math>` (D27).
+    static variableForIndexAsProp = VALUE_ENTRIES;
+
+    // A math is one value (D81), so a comma outside brackets is invalid
+    // input: what is entered is refused, with an info. A `<mathInput list>`
+    // (`MathListInput`) takes a list.
+    static acceptsList = false;
 
     // A math input changes width *and* height on nearly every keystroke, while
     // the caret is inside it, so unlike the other inputs its box cannot simply
@@ -161,6 +181,15 @@ export default class MathInput extends Input {
             createComponentOfType: "math",
             description: "Two-way binding target for the input's value.",
         };
+        // Literal, decided when the document loads (TYPE-1): a
+        // `<mathInput list>` is made a `MathListInput`
+        // (`utils/dast/listInputsAtLoad.ts`). A reference there is
+        // `doenet-e0090`.
+        attributes.list = {
+            createPrimitiveOfType: "boolean",
+            description:
+                "Whether the input takes a list: items separated by commas. Its value is then a list of maths, so `$mi[2]` is an item and `$mi.numItems` counts them.",
+        };
         attributes.unionFromU = {
             description: 'Whether "U" between sets is parsed as union.',
             createComponentOfType: "boolean",
@@ -178,6 +207,14 @@ export default class MathInput extends Input {
         };
         attributes.removeStrings = {
             createComponentOfType: "textList",
+            // Separated by spaces alone, with brackets not grouping: a comma
+            // or a bracket is often one of the strings to remove
+            // (`removeStrings=", $"`), so the rule for lists
+            // (Doenet/DoenetML#2492), under which a comma separates
+            // entries, does not apply.
+            attributesForCreatedComponent: {
+                _listSplitting: "space ignoreBrackets",
+            },
             createStateVariable: "removeStrings",
             defaultValue: null,
             description: "Substrings to strip from the input before parsing.",
@@ -253,6 +290,10 @@ export default class MathInput extends Input {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        // what the reader enters is refused if it is a list and this input
+        // takes one value
+        const rejectList = !this.acceptsList;
+
         Object.assign(
             stateVariableDefinitions,
             returnNumberDisplayStateVariableDefinitions({
@@ -304,6 +345,17 @@ export default class MathInput extends Input {
                     dependencyType: "attributeComponent",
                     attributeName: "resetFunctionNames",
                 },
+                // whether the names are written in the DoenetML, so an
+                // invalid one is a warning, or come from values that can
+                // change, so it is an info (DIAG-2)
+                functionNamesDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: [
+                        "additionalFunctionNames",
+                        "removedFunctionNames",
+                        "resetFunctionNames",
+                    ],
+                },
             }),
             definition({ dependencyValues }) {
                 const { names, droppedFromAdditional, droppedFromReset } =
@@ -316,7 +368,9 @@ export default class MathInput extends Input {
                 const diagnostics = [];
                 const invalidNames = (attr, list, position) =>
                     codedDiagnostic({
-                        type: "warning",
+                        type: levelFromSource(
+                            dependencyValues.functionNamesDecidedByDoenetML,
+                        ),
                         code: "doenet-w0082",
                         args: {
                             attribute: attr,
@@ -354,8 +408,8 @@ export default class MathInput extends Input {
                         ),
                     );
                 }
-                if (diagnostics.length > 0)
-                    result.sendDiagnostics = diagnostics;
+                // reported while the names are invalid (B33)
+                result.conditionDiagnostics = diagnostics;
                 return result;
             },
         };
@@ -464,6 +518,10 @@ export default class MathInput extends Input {
                     dependencyType: "stateVariable",
                     variableName: "parseScientificNotation",
                 },
+                removeStrings: {
+                    dependencyType: "stateVariable",
+                    variableName: "removeStrings",
+                },
                 valueChanged: {
                     dependencyType: "stateVariable",
                     variableName: "valueChanged",
@@ -504,6 +562,7 @@ export default class MathInput extends Input {
                                     } else {
                                         return calculateMathExpressionFromLatex(
                                             {
+                                                rejectList,
                                                 latex: dependencyValues.prefillLatex,
                                                 unionFromU:
                                                     dependencyValues.unionFromU,
@@ -513,6 +572,8 @@ export default class MathInput extends Input {
                                                     dependencyValues.splitSymbols,
                                                 parseScientificNotation:
                                                     dependencyValues.parseScientificNotation,
+                                                removeStrings:
+                                                    dependencyValues.removeStrings,
                                             },
                                         ).expression;
                                     }
@@ -595,6 +656,11 @@ export default class MathInput extends Input {
         };
 
         stateVariableDefinitions.immediateValue = {
+            // the saved edit, kept only if still the last (`valueUnderEdit`),
+            // which it defines, so that it can clear it when it follows its
+            // value (#2554 item 1)
+            provideEssentialValuesInDefinition: true,
+            additionalStateVariablesDefined: [valueUnderEditVariable()],
             description:
                 "The math value reflecting the user's in-progress edits.",
             public: true,
@@ -621,6 +687,8 @@ export default class MathInput extends Input {
                 dependencyValues,
                 changes,
                 justUpdatedForNewComponent,
+                justRestoredAtLoad,
+                essentialValues,
                 usedDefault,
             }) {
                 // console.log(`definition of immediateValue`)
@@ -629,21 +697,33 @@ export default class MathInput extends Input {
                 // console.log(`justUpdatedForNewComponent: ${justUpdatedForNewComponent}`)
 
                 if (
-                    changes.value &&
-                    !justUpdatedForNewComponent &&
-                    !usedDefault.value
+                    immediateValueFollowsValue({
+                        valueChanged: changes.value,
+                        valueUsedDefault: usedDefault.value,
+                        justUpdatedForNewComponent,
+                        justRestoredAtLoad,
+                        value: dependencyValues.value,
+                        valueUnderEdit: essentialValues.valueUnderEdit,
+                        savedImmediateValue: essentialValues.immediateValue,
+                    })
                 ) {
                     // only update to value when it changes
                     // (otherwise, let its essential value change)
                     return {
-                        setValue: { immediateValue: dependencyValues.value },
+                        setValue: {
+                            immediateValue: dependencyValues.value,
+                            valueUnderEdit: null,
+                        },
                         setEssentialValue: {
                             immediateValue: dependencyValues.value,
+                            // the value, not the reader's edit
+                            valueUnderEdit: null,
                         },
                     };
                 } else {
                     return {
                         useEssentialOrDefaultValue: {
+                            valueUnderEdit: true,
                             immediateValue: {
                                 defaultValue: dependencyValues.value,
                             },
@@ -653,6 +733,7 @@ export default class MathInput extends Input {
             },
             inverseDefinition: function ({
                 desiredStateVariableValues,
+                dependencyValues,
                 initialChange,
                 shadowedVariable,
             }) {
@@ -665,6 +746,13 @@ export default class MathInput extends Input {
                     {
                         setDependency: "immediateValueChanged",
                         desiredValue: true,
+                    },
+                    {
+                        setEssentialValue: "valueUnderEdit",
+                        value: valueUnderEditRecord({
+                            value: dependencyValues.value,
+                            edit: desiredStateVariableValues.immediateValue,
+                        }),
                     },
                 ];
 
@@ -934,7 +1022,7 @@ export default class MathInput extends Input {
             definition({
                 dependencyValues,
                 essentialValues,
-                justUpdatedForNewComponent,
+                justRestoredAtLoad,
                 usedDefault,
             }) {
                 // console.log(`definition of raw value for ${componentIdx}`)
@@ -945,7 +1033,11 @@ export default class MathInput extends Input {
                 if (
                     essentialValues.rawRendererValue === undefined ||
                     !(
-                        justUpdatedForNewComponent ||
+                        // A restored value is kept as the document loads. In
+                        // an input made from saved state later (a case shown
+                        // again), it is kept only if the value it showed is
+                        // still the value, as for `immediateValue` (#2325).
+                        justRestoredAtLoad ||
                         deepCompare(
                             essentialValues.lastValueForDisplay.tree,
                             dependencyValues.valueForDisplay.tree,
@@ -1030,29 +1122,32 @@ export default class MathInput extends Input {
                         await stateValues.parseScientificNotation;
                     let removeStrings = await stateValues.removeStrings;
 
-                    let currentMath = calculateMathExpressionFromLatex({
-                        latex: currentValue,
-                        unionFromU,
-                        functionSymbols,
-                        splitSymbols,
-                        parseScientificNotation,
-                        removeStrings,
-                    }).expression;
-                    let desiredMath = calculateMathExpressionFromLatex({
-                        latex: desiredValue,
-                        unionFromU,
-                        functionSymbols,
-                        splitSymbols,
-                        parseScientificNotation,
-                        removeStrings,
-                    }).expression;
+                    // Compared as entered, before a list is refused: two
+                    // different lists are both a blank once refused, and the
+                    // value of a plain input can be a list (`prefill="1, 2"`,
+                    // bound to `<math>1, 2</math>`), so entering another
+                    // list must still refuse it.
+                    const parseEntered = (latex, refuseList) =>
+                        calculateMathExpressionFromLatex({
+                            rejectList: refuseList,
+                            latex,
+                            unionFromU,
+                            functionSymbols,
+                            splitSymbols,
+                            parseScientificNotation,
+                            removeStrings,
+                        }).expression;
+                    let currentMath = parseEntered(currentValue, false);
+                    let desiredEntered = parseEntered(desiredValue, false);
 
                     // use deepCompare of trees rather than equalsViaSyntax
                     // so even tiny numerical differences that within double precision are detected
-                    if (!deepCompare(desiredMath.tree, currentMath.tree)) {
+                    if (!deepCompare(desiredEntered.tree, currentMath.tree)) {
                         instructions.push({
                             setDependency: "immediateValue",
-                            desiredValue: desiredMath,
+                            desiredValue: rejectList
+                                ? parseEntered(desiredValue, true)
+                                : desiredEntered,
                             treatAsInitialChange: true, // so does not change value
                         });
                     }
@@ -1079,6 +1174,7 @@ export default class MathInput extends Input {
                     let removeStrings = await stateValues.removeStrings;
 
                     let currentMath = calculateMathExpressionFromLatex({
+                        rejectList,
                         latex: essentialValues.rawRendererValue,
                         unionFromU,
                         functionSymbols,
@@ -1171,35 +1267,54 @@ export default class MathInput extends Input {
             }),
             definition: function ({ dependencyValues }) {
                 let errorMessage = null;
+                const raw = dependencyValues.rawRendererValue;
+                const placeholder = "\uFF3F";
+                // what the reader entered could not be made a math
+                const refused =
+                    raw !== null &&
+                    raw !== "" &&
+                    dependencyValues.immediateValue?.tree === placeholder;
+                let parsed;
+                const parse = () =>
+                    (parsed ??= calculateMathExpressionFromLatex({
+                        rejectList,
+                        latex: raw,
+                        unionFromU: dependencyValues.unionFromU,
+                        functionSymbols: dependencyValues.functionSymbols,
+                        splitSymbols: dependencyValues.splitSymbols,
+                        parseScientificNotation:
+                            dependencyValues.parseScientificNotation,
+                        removeStrings: dependencyValues.removeStrings,
+                    }));
 
-                if (
-                    dependencyValues.showPreview &&
-                    dependencyValues.rawRendererValue !== null &&
-                    dependencyValues.rawRendererValue !== ""
-                ) {
-                    const placeholder = "\uFF3F";
-
-                    if (dependencyValues.immediateValue?.tree === placeholder) {
-                        // if we have a raw renderer value and immediate value is the placeholder,
-                        // then we have latex that we could not parse.
-                        // Show the error message from parsing in the preview instead of the placeholder.
-
-                        errorMessage = calculateMathExpressionFromLatex({
-                            latex: dependencyValues.rawRendererValue,
-                            unionFromU: dependencyValues.unionFromU,
-                            functionSymbols: dependencyValues.functionSymbols,
-                            splitSymbols: dependencyValues.splitSymbols,
-                            parseScientificNotation:
-                                dependencyValues.parseScientificNotation,
-                            removeStrings: dependencyValues.removeStrings,
-                        }).errorMessage;
-                    }
+                if (dependencyValues.showPreview && refused) {
+                    // if we have a raw renderer value and immediate value is the placeholder,
+                    // then we have latex that we could not parse.
+                    // Show the error message from parsing in the preview instead of the placeholder.
+                    errorMessage = parse().errorMessage;
                 }
+
+                // A list entered where one value is taken is refused, with
+                // an info while it is what is entered (D81 item 3): a math
+                // is one value, and `<mathInput list>` takes a list.
+                const conditionDiagnostics =
+                    rejectList &&
+                    refused &&
+                    raw.includes(",") &&
+                    parse().enteredList
+                        ? [
+                              codedDiagnostic({
+                                  type: "info",
+                                  code: "doenet-i0066",
+                              }),
+                          ]
+                        : [];
 
                 return {
                     setValue: {
                         errorMessageRawRenderer: errorMessage,
                     },
+                    conditionDiagnostics,
                 };
             },
         };
@@ -1212,6 +1327,7 @@ export default class MathInput extends Input {
         Object.assign(
             stateVariableDefinitions,
             returnMathVectorMatrixStateVariableDefinitions(),
+            returnValueEntriesStateVariableDefinitions(),
         );
 
         return stateVariableDefinitions;
@@ -1258,8 +1374,10 @@ export default class MathInput extends Input {
         actionId,
         sourceInformation = {},
         skipRendererUpdate = false,
+        [ENTERED_BY_CORE]: enteredByCore,
     }) {
-        if (!(await this.stateValues.disabled)) {
+        // the core enters a disabled input's edit (`ENTERED_BY_CORE`)
+        if (enteredByCore || !(await this.stateValues.disabled)) {
             let immediateValue = await this.stateValues.immediateValue;
 
             if (
@@ -1301,6 +1419,7 @@ export default class MathInput extends Input {
                     },
                     {
                         updateType: "unsetComponentNeedingUpdateValue",
+                        componentIdx: this.componentIdx,
                     },
                 ];
 
@@ -1328,9 +1447,18 @@ export default class MathInput extends Input {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate: false,
-                    event,
+                    ...enteringUpdateOptions(enteredByCore, event),
                 });
 
+                if (enteredByCore?.readOnly) {
+                    // no chained action is run under `readOnly`; the renderers
+                    // show the value
+                    return await this.coreFunctions.updateRenderers({
+                        actionId,
+                        sourceInformation,
+                        skipRendererUpdate,
+                    });
+                }
                 return await this.coreFunctions.triggerChainedActions({
                     componentIdx: this.componentIdx,
                     actionId,
@@ -1375,6 +1503,12 @@ export default class MathInput extends Input {
     ];
 }
 
+/**
+ * The math `latex` is, as a math input reads it, and the error that made it
+ * a blank, if any. With `rejectList`, a list (a comma outside brackets) is
+ * refused, a blank, as a math is one value (D81 item 3): `enteredList` says
+ * so.
+ */
 function calculateMathExpressionFromLatex({
     latex,
     unionFromU,
@@ -1382,13 +1516,17 @@ function calculateMathExpressionFromLatex({
     splitSymbols,
     parseScientificNotation,
     removeStrings,
+    rejectList = false,
 }) {
     let expression;
 
     if (removeStrings) {
         for (let s of removeStrings) {
             if (["$", "%"].includes(s)) {
-                s = "\\" + s;
+                // remove the escaped form (e.g., `\$`), which is what the
+                // renderer produces, as well as any unescaped form,
+                // which can come from a `prefillLatex`
+                latex = latex.replaceAll("\\" + s, "");
             }
             latex = latex.replaceAll(s, "");
         }
@@ -1415,5 +1553,16 @@ function calculateMathExpressionFromLatex({
             errorMessage = e.message;
         }
     }
-    return { expression, errorMessage };
+    let enteredList = false;
+    if (
+        rejectList &&
+        Array.isArray(expression.tree) &&
+        expression.tree[0] === "list"
+    ) {
+        enteredList = true;
+        expression = me.fromAst("\uFF3F");
+        errorMessage =
+            "A comma outside brackets separates the items of a list, and this input takes one value.";
+    }
+    return { expression, errorMessage, enteredList };
 }

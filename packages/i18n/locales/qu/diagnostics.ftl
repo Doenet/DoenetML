@@ -42,13 +42,9 @@ line-equation-invalid-format = { $variable1 } hinaspa { $variable2 } tikraqkunap
 
 ray-overprescribed-through = Wach'iqa through, endpoint hinaspa direction-wan churasqa.  Churasqa through-ta mana hap'isqachu.
 
-ray-dimension-mismatch = Wach'ipi numDimensions mana tupanchu.
-
 ## `<vector>`
 
 vector-overprescribed-head = Bektorqa head, tail hinaspa displacement-wan churasqa.  Churasqa head-ta mana hap'isqachu.
-
-vector-dimension-mismatch = Bektorpi numDimensions mana tupanchu.
 
 ## Attracting and constraining
 

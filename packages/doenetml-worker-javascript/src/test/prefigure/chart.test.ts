@@ -57,8 +57,9 @@ describe("chart prefigure tests @group4", async () => {
         it("reports no axis for a chart that was not drawn", async () => {
             // `yMin`/`yMax` report what the chart was drawn with, and nothing
             // was: a number here would describe an axis that is not on screen.
-            // A chart that *was* drawn always has both, so the reading of
-            // `NaN` is unambiguous — it is this case and no other.
+            // A chart that *was* drawn always has both, so a blank (no
+            // value, `null`, is missing: D40) is unambiguous — it is this case
+            // and no other.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <chart name="c"><number>4</number></chart>
@@ -68,7 +69,7 @@ describe("chart prefigure tests @group4", async () => {
             const sv = await core.returnAllStateVariables(false, true);
             expect(
                 sv[await resolvePathToNodeIdx("bounds")].stateValues.text,
-            ).eq("NaN, NaN");
+            ).eq("＿, ＿");
 
             // The values are still readable: they are what the children say,
             // whatever is done with them.
@@ -110,8 +111,13 @@ describe("chart prefigure tests @group4", async () => {
 
                 expect(chart.type).eq(null);
                 expect(chart.prefigureXML).eq(null);
+                // An info for a type from a reference, which is a value
+                // that can change (DIAG-2)
+                const { warnings, infos } = getDiagnosticsByType(core);
                 expect(
-                    getDiagnosticsByType(core).warnings.map((w) => w.code),
+                    (written === `type=""` ? warnings : infos).map(
+                        (d) => d.code,
+                    ),
                 ).toContain("doenet-w0146");
             }
         });
@@ -264,7 +270,7 @@ describe("chart prefigure tests @group4", async () => {
 
             expect(await text("first")).eq("41");
             expect(await text("second")).eq("63");
-            expect(await text("past")).eq("[]");
+            expect(await text("past")).eq("[＿]");
             expect(await text("total")).eq("200");
         });
 

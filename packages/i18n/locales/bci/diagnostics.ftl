@@ -50,13 +50,9 @@ line-equation-invalid-format = Liɲ'n i ekwasiɔn'n i sɛsalɛ timan kpa wɔ var
 
 ray-overprescribed-through = Be fa through, endpoint, nin direction kwlaa be sie liɲ-atin'n. Through mɔ be kannin'n, w'a yoman fɛ.
 
-ray-dimension-mismatch = numDimensions timan kpa wɔ liɲ-atin'n nun.
-
 ## `<vector>`
 
 vector-overprescribed-head = Be fa head, tail, nin displacement kwlaa be sie vɛktɛr'n. Head mɔ be kannin'n, w'a yoman fɛ.
-
-vector-dimension-mismatch = numDimensions timan kpa wɔ vɛktɛr'n nun.
 
 ## Attracting and constraining
 

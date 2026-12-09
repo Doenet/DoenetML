@@ -43,6 +43,13 @@ export type SerializedComponent = {
     };
     state: Record<string, any>;
     skipSugar?: boolean;
+    /**
+     * The sugar of this component and of everything in it has already been
+     * applied, so `applySugar` leaves it as it is. Set only while the sugar
+     * of a component's type is applied to children that were sugared where
+     * they were written (`addChildrenFromComposite` in `Copy.js`).
+     */
+    sugarApplied?: boolean;
     preSugarInd?: number;
     doenetAttributes: Record<string, any>; // TODO: remove doenetAttributes?
 };
@@ -79,6 +86,20 @@ export type SerializedRefResolution = {
     unresolvedPath: SerializedRefResolutionPathPart[] | null;
     originalPath: SerializedRefResolutionPathPart[];
     nodesInResolvedPath: number[];
+    /**
+     * For a name written inside the collection a `<group>` or a reference
+     * stands for (`$g.P` of `<group name="g">$pl</group>`), the component
+     * the run time resolves the path from, and the index in `originalPath`
+     * of the part to start at (`namesAfterCollectionsAtLoad.ts`).
+     */
+    standIn?: { origin: number; from: number };
+    /**
+     * For a field of an `<answer>`'s record of responses
+     * (`$a.submittedResponses.mi`, D84), the answer's field slot it reads
+     * (`responseRecordAtLoad.ts`): the record written, the variable of the
+     * slots, and the slot (from 1).
+     */
+    responseSlot?: { record: string; variable: string; slot: number };
 };
 
 export interface SerializedRefResolutionPathPart {
@@ -128,6 +149,12 @@ type ComponentAttribute = {
     type: "component";
     name: string;
     component: SerializedComponent;
+    /**
+     * What was written, where a `copyWithState` of a module holds the value
+     * its source chose with in place of it (`keepChoicesReachedByModuleAttributes`
+     * in `Copy.js`); a `copy` of it is given this instead (D33).
+     */
+    authoredComponent?: SerializedComponent;
     ignoreFixed?: boolean;
     sourceDoc?: number;
 };
@@ -153,6 +180,8 @@ type PrimitiveAttribute = {
     name: string;
     primitive: PrimitiveAttributeValue;
     ignoreFixed?: boolean;
+    /** where it is written, for a diagnostic about it (DIAG-4) */
+    position?: Position;
     sourceDoc?: number;
 };
 
@@ -207,6 +236,13 @@ export type UnresolvedAttribute = {
     type: "unresolved";
     name: string;
     children: (UnflattenedComponent | string)[];
+    /**
+     * What was written, where a `copyWithState` of a module holds the value
+     * its source chose with in place of it, on a choosing tag written with
+     * `copy` or `extend` (`keepChoicesReachedByModuleAttributes` in
+     * `Copy.js`); a `copy` of it is given this instead (D33).
+     */
+    authoredChildren?: (UnflattenedComponent | string)[];
     position?: Position;
     sourceDoc?: number;
     ignoreFixed?: boolean;
@@ -274,6 +310,11 @@ export type ExpressionAttribute = {
     }[];
     /** The text written to the template's nodes, by node, of a copy. */
     writes?: Record<string, any>;
+    /**
+     * Of a copy with reader state (`copyWithState`), the writes its source
+     * was made with, which a `copy` of it takes in place of `writes` (D33).
+     */
+    authoredWrites?: Record<string, any>;
     /** Where the author wrote it, for diagnostics about the attribute. */
     position?: any;
     sourceDoc?: number;
@@ -343,6 +384,21 @@ export type AttributeDefinition<T> = {
      * its component by index.
      */
     literalWhenNumeric?: boolean;
+    /**
+     * The attribute is read before references can be (a `<variantControl>`'s,
+     * read to decide the document's variants before anything in it is made):
+     * a reference written in it is ignored, with `doenet-e0085` at the
+     * attribute, and the rest of what is written is kept. An attribute that
+     * holds nothing else is left out, as if not written (D47 decision 1).
+     */
+    readBeforeReferences?: boolean;
+    /**
+     * The attribute is read only in some modes of its component: when
+     * `attribute` (`type`) is one of `values` (lower case). Written where the
+     * DoenetML gives another mode, it does nothing, and is warned of at load
+     * (`doenet-w0217`, D76, `attributesIgnoredInModeAtLoad.ts`).
+     */
+    appliesOnlyWhen?: { attribute: string; values: string[] };
     /** Create an attribute of type "component" with componentType `createComponentOfType` */
     createComponentOfType?: string;
     /** Create an attribute of type "primitive" with primitive type determined by `createPrimitiveOfType` */
@@ -357,6 +413,12 @@ export type AttributeDefinition<T> = {
      */
     createStateVariable?: string;
     /**
+     * The state variable created from this attribute keeps the first value
+     * it is computed with, and ignores later changes to the attribute, as
+     * for something made once from it, such as a select's selection.
+     */
+    immutable?: boolean;
+    /**
      * If creating a state variable and the attribute is not specified,
      * give the state variable the value `defaultValue`.
      */
@@ -367,9 +429,6 @@ export type AttributeDefinition<T> = {
     forRenderer?: boolean;
     /** If `true`, then variable from this attribute ignores the value of the `fixed` variable. */
     ignoreFixed?: boolean;
-    // `propagateToProps` is only on `modifyIndirectly`. It means this attribute
-    // is propagated to references of props. (Normally references of props don't copy attributes.)
-    propagateToProps?: boolean;
     /**
      * A reference does not take this attribute of its source as its own:
      * the attribute component is not looked up past the component a
@@ -490,6 +549,15 @@ export type AttributeDefinition<T> = {
      * Mutually exclusive with `validValues`; declaring both is a build error.
      */
     suggestedValues?: ValidValueEntry[];
+    /**
+     * Whether the attribute names the type of a `<list>` (D83): a value
+     * type, an object tag or `content` (`listTypeNamed` in
+     * `utils/listTypes.ts`), decided at load. The schema gives every one of
+     * them as its `values` (too many to offer: `suggestedValues` are
+     * offered), and, in `valueSuggestions`, the type to write for a value
+     * that names none but means one (`integer`, a content tag).
+     */
+    namesListType?: boolean;
     /** When the value of this attribute is changed, call the action `triggerActionOnChange`. */
     triggerActionOnChange?: string;
     /** One-sentence description of the attribute, surfaced in editor help and docs. */

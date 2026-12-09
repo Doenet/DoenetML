@@ -62,13 +62,9 @@ line-equation-invalid-format = شکلِ نادرستِ معادلهٔ خط در 
 
 ray-overprescribed-through = نیم‌خط از through، endpoint و direction مشخص شده.  through ِ مشخص‌شده نادیده گرفته می‌شه.
 
-ray-dimension-mismatch = در نیم‌خط numDimensions جور نمی‌آیه.
-
 ## `<vector>`
 
 vector-overprescribed-head = ویکتور از head، tail و displacement مشخص شده.  head ِ مشخص‌شده نادیده گرفته می‌شه.
-
-vector-dimension-mismatch = در ویکتور numDimensions جور نمی‌آیه.
 
 ## Attracting and constraining
 

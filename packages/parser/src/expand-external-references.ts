@@ -14,6 +14,7 @@ import {
 import { isDastElement } from "./types-util";
 import { toXml } from "./dast-to-xml/dast-util-to-xml";
 import { lezerToDast } from "./lezer-to-dast";
+import { correctAttributes } from "./dast-normalize/attribute-name-case";
 
 type RemoteSource = {
     sourceUri: string;
@@ -24,7 +25,18 @@ type RemoteSource = {
 };
 
 /**
- * Find any `extend` or `copy` attribute that is begins with `doenet:`.
+ * The attributes that make an element from what they reference. Matched
+ * exactly, as every attribute is (NAME-0, D51). This runs before
+ * normalization gives an attribute written in another case its component's
+ * spelling (`dast-normalize/attribute-name-case.ts`), which, for one release,
+ * still applies it with a warning (`doenet-w0197`), so an element with one of
+ * these in another case (`Copy="doenet:…"`) is given its attributes'
+ * spellings here first, by the same rule.
+ */
+const EXTEND_OR_COPY_ATTRIBUTES = ["extend", "copy", "copyWithState"];
+
+/**
+ * Find any `extend`, `copy` or `copyWithState` attribute that begins with `doenet:`.
  * Attempt to look up its associated DoenetML by passing its value to `fetchExternalDoenetML`.
  * If the returned DoenetML matches the type of the parent,
  * - add the DoenetML to the `sources` of the `dast`, setting `source_doc` to its index in the `sources` array,
@@ -42,6 +54,9 @@ export async function expandExternalReferences(
     > = () => {
         return async (tree) => {
             const promiseStack: RemoteSource[] = [];
+            const uriWithStateWarnings: DastError[] = [];
+            // `doenet-w0197`, for attributes given their spelling here
+            const attributeCaseWarnings: DastError[] = [];
 
             let maxRecursion = 10;
             let counter = 0;
@@ -56,9 +71,25 @@ export async function expandExternalReferences(
                     return;
                 }
 
+                if (
+                    Object.keys(node.attributes).some(
+                        (attrName) =>
+                            !EXTEND_OR_COPY_ATTRIBUTES.includes(attrName) &&
+                            EXTEND_OR_COPY_ATTRIBUTES.some(
+                                (name) =>
+                                    name.toLowerCase() ===
+                                    attrName.toLowerCase(),
+                            ),
+                    )
+                ) {
+                    // One in another case (`Copy`): give the element's
+                    // attributes their spellings now, as normalization
+                    // would, so that it is read as normalization will.
+                    correctAttributes(node, attributeCaseWarnings);
+                }
+
                 const sourceAttributeName = Object.keys(node.attributes).find(
-                    (attrName) =>
-                        ["extend", "copy"].includes(attrName.toLowerCase()),
+                    (attrName) => EXTEND_OR_COPY_ATTRIBUTES.includes(attrName),
                 );
                 if (sourceAttributeName === undefined) {
                     return;
@@ -73,6 +104,25 @@ export async function expandExternalReferences(
                     return;
                 }
 
+                // A document loaded from a URI has no reader state, so a
+                // `copyWithState` of it is made as a `copy` (D33). The warning
+                // is collected and placed at the top of the document below,
+                // not among the element's children: those are content, and
+                // sugar that reads them (e.g. `<select>` splitting text into
+                // options) rejects a diagnostic mixed in.
+                if (sourceAttributeName === "copyWithState") {
+                    uriWithStateWarnings.push(
+                        codedDastError({
+                            code: "doenet-w0185",
+                            message: `\`copyWithState\` of \`${sourceUri}\` carries nothing more than \`copy\`, since a document loaded from a URI has no state. Write \`copy\`.`,
+                            args: { uri: sourceUri },
+                            error_type: "warning",
+                            position: sourceAttribute.position,
+                            source_doc: sourceAttribute.source_doc,
+                        }),
+                    );
+                }
+
                 promiseStack.push({
                     sourceUri,
                     source: fetchExternalDoenetML(sourceUri),
@@ -82,7 +132,7 @@ export async function expandExternalReferences(
                 });
             };
 
-            // Find any `extend` or `copy` attributes that begin with `doenet:` in the dast and append the results to `promiseStack`.
+            // Find any `extend`, `copy` or `copyWithState` attributes that begin with `doenet:` in the dast and append the results to `promiseStack`.
             // Index contents are included: an element written between a
             // reference's brackets is nobody's child, so a plain `visit` walks
             // straight past `$list[<number copy="doenet:abc" />]` and the
@@ -162,10 +212,10 @@ export async function expandExternalReferences(
                 const source_doc = dast.sources.length;
                 dast.sources.push(externalDoenetML);
 
-                // Delete all `extend` or `copy` attributes from the parent.
+                // Delete all `extend`, `copy` or `copyWithState` attributes from the parent.
                 // (The external reference supersedes any others.)
                 for (const attrName in parent.attributes) {
-                    if (["extend", "copy"].includes(attrName.toLowerCase())) {
+                    if (EXTEND_OR_COPY_ATTRIBUTES.includes(attrName)) {
                         delete parent.attributes[attrName];
                     }
                 }
@@ -178,7 +228,23 @@ export async function expandExternalReferences(
                     child,
                     source_doc,
                     findExternalReferenceAttribute,
+                    attributeCaseWarnings,
                 );
+            }
+
+            // Like deprecation warnings, these go in the `<document>` (or at
+            // the root, which normalization wraps in one), where no sugar
+            // reads them as content.
+            const documentWarnings = [
+                ...attributeCaseWarnings,
+                ...uriWithStateWarnings,
+            ];
+            if (documentWarnings.length > 0) {
+                const documentElement = tree.children.find(
+                    (child): child is DastElement =>
+                        isDastElement(child) && child.name === "document",
+                );
+                (documentElement ?? tree).children.push(...documentWarnings);
             }
         };
     };
@@ -194,7 +260,12 @@ export async function expandExternalReferences(
  * to the children of `parent`.
  *
  * `parent` is assigned the attributes of both `parent` and `child`,
- * with attributes from `parent` taking precedence.
+ * with attributes from `parent` taking precedence. Names are matched exactly
+ * (NAME-0, D51), so each is first given its component's spelling where it
+ * was written in another case (`doenet-w0197`, pushed onto `warnings`), as
+ * normalization would give it: `<math Simplify="none" copy="doenet:…"/>`
+ * takes precedence over the external `<math simplify="full">`, and an
+ * external `Name` is the external document's `name`.
  *
  * If `child` has a `name` attribute, it is recorded as the name of `parent`
  * that is valid in the context of `source_doc`. To accomplish this,
@@ -208,6 +279,7 @@ function mergeExternalChildIntoParent(
     child: DastElement,
     source_doc: number,
     findExternalReferenceAttribute: (node: DastNodes) => void,
+    warnings: DastError[],
 ) {
     // Step 1: annotate `child` and descendants with `source_doc`
     const addDocSource = (node: DastNodes) => {
@@ -241,7 +313,10 @@ function mergeExternalChildIntoParent(
 
     visit(child, addDocSource);
 
-    // Step 2: merge in the attributes of `child` into `parent`.
+    // Step 2: merge in the attributes of `child` into `parent`, each in its
+    // component's spelling. (`child`'s positions are in `source_doc` now.)
+    correctAttributes(parent, warnings);
+    correctAttributes(child, warnings);
 
     // copy the child attributes to the parent
     const parentAttributes = { ...child.attributes };
@@ -257,7 +332,6 @@ function mergeExternalChildIntoParent(
     }
 
     // The original attributes from the parent take precedence
-    // TODO: handle duplicates due to capitalization differences
     Object.assign(parentAttributes, parent.attributes);
     parent.attributes = parentAttributes;
 

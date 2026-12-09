@@ -5,11 +5,18 @@ import {
     DastElement,
     DastNodes,
     DastRoot,
+    splitListText,
     toXml,
     visit,
 } from "@doenet/parser";
+import {
+    ATTRIBUTES_OF_A_COPY,
+    ATTRIBUTES_OF_EVERY_TAG,
+    attributeNameCaseCorrections,
+} from "@doenet/parser/attribute-name-case";
 import { AutoCompleter } from "..";
 import { codedLspDiagnostic } from "../../coded-lsp-diagnostic";
+import { listReferenceHints } from "./list-reference-hints";
 
 /**
  * Get a list of places where the schema is violated.
@@ -85,11 +92,27 @@ export async function getSchemaViolations(
             const name = this.normalizeElementName(node.name);
 
             if (name === "UNKNOWN_NAME") {
-                // No further checking for unknown elements.
+                // No further checking for unknown elements. Tag names are
+                // matched exactly (NAME-0, D51), so `<MATH>` is one too, as
+                // the core reports it (`doenet-e0002`), suggesting the tag it
+                // differs from only in case, as the core does. Its children
+                // and attributes are not checked against `<math>`'s.
+                const suggestion = this.elementNameDifferingOnlyInCase(
+                    node.name,
+                );
                 return codedLspDiagnostic({
                     code: "doenet-w0112",
-                    message: `Element \`<${node.name}>\` is not a recognized Doenet element.`,
-                    args: { tag: node.name },
+                    message:
+                        `Element \`<${node.name}>\` is not a recognized Doenet element.` +
+                        (suggestion === undefined
+                            ? ""
+                            : ` Did you mean \`<${suggestion}>\`?`),
+                    args: {
+                        tag: node.name,
+                        suggestion: suggestion ?? "",
+                        hasSuggestion:
+                            suggestion === undefined ? "false" : "true",
+                    },
                     range: elementTagRange(node),
                     severity: DiagnosticSeverity.Warning,
                 });
@@ -154,11 +177,77 @@ export async function getSchemaViolations(
             // For `<module copy="$x" .../>` (or `extend=`) sites, pick up the
             // per-instance allowlist of names declared by `$x`'s
             // `<moduleAttributes>` block (issue #1154).  The allowlist is keyed
-            // lowercased; `null` here means "no augmentation applies", in
-            // which case the canonical schema decides as today and unknown
-            // attributes remain a (correct) warning.
+            // by the declared names, as declared; `null` here means "no
+            // augmentation applies", in which case the canonical schema
+            // decides as today and unknown attributes remain a (correct)
+            // warning.
             const perInstanceAllowlist =
                 this._moduleInstanceAttributeAllowlist.get(node) ?? null;
+
+            // Attribute names are matched exactly (NAME-0, D51), but for one
+            // release one written in another case than the element's is
+            // still applied, with a warning that it will be an error
+            // (`doenet-w0197`): the parser renames it (`dast-normalize/
+            // attribute-name-case.ts`) before anything reads it. The DAST
+            // checked here is not normalized, so the rename has not run and
+            // the parser's warning is not among `extractDastErrors`; this
+            // reports it, in the parser's words and with its arguments and
+            // range, so that the core's copy (forwarded as an additional
+            // diagnostic) folds into it in `dedupeLspDiagnostics`. The
+            // attribute is then checked under the element's spelling, as
+            // the core applies it, rather than reported unknown
+            // (`doenet-w0115`). Same rule, `attributeNameCaseCorrections`.
+            const written = Object.keys(node.attributes);
+            const effectiveEntry = this._resolveEffectiveByName(
+                name,
+                parent.type === "element" ? parent.name : undefined,
+            );
+            const madeFromAnother = ATTRIBUTES_OF_EVERY_TAG.some((every) =>
+                written.some((w) => w.toLowerCase() === every.toLowerCase()),
+            );
+            const caseCorrections = new Map(
+                attributeNameCaseCorrections({
+                    written,
+                    known: [
+                        ...(effectiveEntry?.attributes ?? []).map(
+                            (a) => a.name,
+                        ),
+                        ...ATTRIBUTES_OF_EVERY_TAG,
+                        ...(madeFromAnother ? ATTRIBUTES_OF_A_COPY : []),
+                    ],
+                }).map(({ written, corrected }) => [written, corrected]),
+            );
+            // On a `<module copy="$m">`, an attribute its definition declares
+            // (`<moduleAttributes>`) written in another case sets it, with the
+            // same warning, reported by the core (`moduleAttributesWritten`),
+            // among the names left after the rename above.
+            const moduleCaseCorrections = new Map(
+                perInstanceAllowlist
+                    ? attributeNameCaseCorrections({
+                          written: written.map(
+                              (w) => caseCorrections.get(w) ?? w,
+                          ),
+                          known: perInstanceAllowlist.keys(),
+                      }).map(({ written, corrected }) => [written, corrected])
+                    : [],
+            );
+            /** The parser's (and the core's) `doenet-w0197` for `attr`. */
+            const caseWarning = (
+                attr: DastAttribute,
+                corrected: string,
+                componentType: string,
+            ) =>
+                codedLspDiagnostic({
+                    code: "doenet-w0197",
+                    message: `Attribute names are case-sensitive: write \`${corrected}\`, not \`${attr.name}\`, on a \`<${componentType}>\`. It is applied for now, but will be an error in a later release.`,
+                    args: {
+                        attribute: attr.name,
+                        suggestion: corrected,
+                        componentType,
+                    },
+                    range: attributeRange(attr),
+                    severity: DiagnosticSeverity.Warning,
+                });
 
             // Unquoted attribute values (`<math name=foo>`) are detected
             // and emitted as a single DAST error by the parser layer
@@ -166,7 +255,32 @@ export async function getSchemaViolations(
             // `node.attributes` there, so the loop below never sees them
             // and no further suppression is needed here.
             for (const attr of Object.values(node.attributes)) {
-                const attrName = this.normalizeAttributeName(attr.name);
+                // Author-declared module attribute (e.g. `color` on a
+                // `<module copy="$drawBalloon" color="1" />` where the target
+                // declared `<number name="color"/>`).  Bypass both the
+                // UNKNOWN_NAME branch (the name may not exist in the global
+                // schema at all — `color` doesn't) and the canonical
+                // attribute check.  Names-only scope: no value validation.
+                // Matched exactly; in another case, `doenet-w0197`.
+                if (
+                    perInstanceAllowlist &&
+                    perInstanceAllowlist.has(attr.name)
+                ) {
+                    continue;
+                }
+                const moduleCorrected = moduleCaseCorrections.get(attr.name);
+                if (moduleCorrected !== undefined) {
+                    ret.push(caseWarning(attr, moduleCorrected, "module"));
+                    continue;
+                }
+
+                const corrected = caseCorrections.get(attr.name);
+                if (corrected !== undefined) {
+                    ret.push(caseWarning(attr, corrected, node.name));
+                }
+                const attrName = this.normalizeAttributeName(
+                    corrected ?? attr.name,
+                );
 
                 // Make sure that `name` attributes start with a letter.
                 if (attrName === "name") {
@@ -193,19 +307,6 @@ export async function getSchemaViolations(
                     }
                 }
 
-                // Author-declared module attribute (e.g. `color` on a
-                // `<module copy="$drawBalloon" color="1" />` where the target
-                // declared `<number name="color"/>`).  Bypass both the
-                // UNKNOWN_NAME branch (the name may not exist in the global
-                // schema at all — `color` doesn't) and the canonical
-                // attribute check.  Names-only scope: no value validation.
-                if (
-                    perInstanceAllowlist &&
-                    perInstanceAllowlist.has(attr.name.toLowerCase())
-                ) {
-                    continue;
-                }
-
                 if (
                     attrName === "UNKNOWN_NAME" ||
                     !this.isAllowedAttribute(
@@ -215,12 +316,9 @@ export async function getSchemaViolations(
                         perInstanceAllowlist ?? undefined,
                     )
                 ) {
-                    // A name no element anywhere declares normalizes to
-                    // `UNKNOWN_NAME`, so the author's own spelling is what
-                    // gets quoted back; one that exists on some other element
-                    // is quoted in the schema's casing.
-                    const attribute =
-                        attrName === "UNKNOWN_NAME" ? attr.name : attrName;
+                    // Quoted as written: names are matched exactly, so
+                    // this is the author's own spelling either way.
+                    const attribute = attr.name;
                     ret.push(
                         codedLspDiagnostic({
                             code: "doenet-w0115",
@@ -233,6 +331,35 @@ export async function getSchemaViolations(
                     continue;
                 }
 
+                // A value naming a tag (`<collect componentType>`, a
+                // `<list>`'s `type`) is matched exactly (NAME-0, D62); one
+                // naming a tag in another case is applied under the tag's
+                // spelling, with the core's `doenet-w0197`, for now
+                // (`correctValueNameCase` in the worker).
+                const valueCorrected = valueNameCaseCorrection(
+                    this,
+                    name,
+                    attrName,
+                    attr,
+                );
+                if (valueCorrected !== undefined) {
+                    ret.push(
+                        codedLspDiagnostic({
+                            code: "doenet-w0197",
+                            message: `Names are case-sensitive: write \`${attr.name}="${valueCorrected.suggestion}"\`, not \`${attr.name}="${valueCorrected.value}"\`, on a \`<${name}>\`. It is applied for now, but will be an error in a later release.`,
+                            args: {
+                                kind: "value",
+                                attribute: attr.name,
+                                value: valueCorrected.value,
+                                suggestion: valueCorrected.suggestion,
+                                componentType: name,
+                            },
+                            range: attributeRange(attr),
+                            severity: DiagnosticSeverity.Warning,
+                        }),
+                    );
+                }
+
                 // If there are no macros/functions in the attribute value and the list of allowed values is non-empty,
                 // check that the value is in the list of allowed values.
                 // Pass the direct parent so the alias-aware path picks
@@ -242,6 +369,74 @@ export async function getSchemaViolations(
                     attrName,
                     directParentName,
                 );
+                // A `<list>`'s `type` names a value type, an object tag or
+                // `content` (D83), matched exactly (D63.4), and one naming
+                // no type of list is the core's error `doenet-e0099` (D76),
+                // not this warning: the core reports it as an error at the
+                // attribute, with the keywords a list's type may be and, for
+                // `integer` or a content tag, the type to write, so the
+                // editor says the same. A value differing only in case is
+                // the core's `doenet-w0197`; an attribute with no value, its
+                // `doenet-e0072`.
+                if (
+                    name === "list" &&
+                    attrName === "type" &&
+                    allowedValues &&
+                    !allowedValues.isList
+                ) {
+                    if (
+                        !hasMacroOrFunctionChild(attr.children) &&
+                        attr.children.length > 0
+                    ) {
+                        // as the core reads it: its text, entities
+                        // decoded, under the tag's spelling when it names
+                        // one in another case
+                        const type =
+                            valueCorrected?.suggestion ??
+                            attributeText(attr.children);
+                        if (!allowedValues.lowerCase.has(type.toLowerCase())) {
+                            const schemaAttribute = this.schemaElementsByName[
+                                name
+                            ]?.attributes.find((a) => a.name === "type");
+                            const suggestions =
+                                schemaAttribute?.valueSuggestions ?? {};
+                            // a tag in another case is the core's
+                            // `doenet-w0197`, then this error
+                            const suggestion =
+                                Object.entries(suggestions).find(
+                                    ([value]) =>
+                                        value.toLowerCase() ===
+                                        type.toLowerCase(),
+                                )?.[1] ?? "none";
+                            const allowed = [
+                                "math",
+                                "number",
+                                "text",
+                                "boolean",
+                                "content",
+                            ]
+                                .map((v) => `"${v}"`)
+                                .join(", ");
+                            const write =
+                                suggestion === "number"
+                                    ? ' Write `type="number"`: integers, numbers and maths are one type.'
+                                    : suggestion === "content"
+                                      ? ' Write `type="content"`: all content is one type.'
+                                      : "";
+                            ret.push(
+                                codedLspDiagnostic({
+                                    code: "doenet-e0099",
+                                    message: `\`type="${type}"\` names no type of list: a \`<list>\`'s \`type\` is one of ${allowed}, or the tag of an object, such as \`point\` or \`atom\`.${write} It is ignored, and the list's type is decided from what it holds.`,
+                                    args: { type, allowed, suggestion },
+                                    range: attributeRange(attr),
+                                    severity: DiagnosticSeverity.Error,
+                                }),
+                            );
+                        }
+                    }
+                    continue;
+                }
+
                 if (!hasMacroOrFunctionChild(attr.children) && allowedValues) {
                     // Attributes specified without a value are considered to have a value of "true".
                     const attrValue =
@@ -250,11 +445,14 @@ export async function getSchemaViolations(
                             : toXml(attr.children);
                     const valueRange = getAttributeValueRange(attr);
                     // List-valued attributes constrain each item, so split
-                    // the authored value on whitespace and flag any token
-                    // that isn't allowed. Scalar attributes validate the
-                    // whole value as before.
+                    // the authored value into its entries by the rule for
+                    // lists (`splitListText`: commas if it has one, spaces
+                    // otherwise) and flag any token that isn't allowed.
+                    // Scalar attributes validate the whole value as before.
                     const tokensToCheck = allowedValues.isList
-                        ? attrValue.split(/\s+/).filter((t) => t.length > 0)
+                        ? splitListText(attrValue).entries.filter(
+                              (t) => t.length > 0,
+                          )
                         : [attrValue];
                     const invalidTokens = tokensToCheck.filter(
                         (token) =>
@@ -299,7 +497,68 @@ export async function getSchemaViolations(
         },
     );
 
+    // Not a violation, but a hint where a list joins a reference to the
+    // text beside it (`2$a` is one entry), Doenet/DoenetML#2168.
+    ret.push(
+        ...listReferenceHints(
+            this.sourceObj.dast,
+            this.sourceObj.source,
+            offsetRange,
+            (name) => this.normalizeElementName(name),
+        ),
+    );
+
     return ret;
+}
+
+/**
+ * The text of an attribute's value as the core reads it: its text with
+ * entities decoded (`&amp;` is `&`).
+ */
+function attributeText(nodes: DastNodes[]): string {
+    return nodes
+        .map((node) => (node.type === "text" ? node.value : toXml(node)))
+        .join("");
+}
+
+/**
+ * For the attribute `attr` (`attrName`) of a `<name>`, whose value names a
+ * tag (`namesComponentType`), written as text naming a tag only in another
+ * case (`componentType="Point"`): the value as written and the tag's
+ * spelling, as the core corrects it (`correctValueNameCase`). Otherwise
+ * `undefined`: a value matching a tag exactly, or none, or two that differ
+ * only in case, or one holding a reference.
+ */
+function valueNameCaseCorrection(
+    autoCompleter: AutoCompleter,
+    name: string,
+    attrName: string,
+    attr: DastAttribute,
+): { value: string; suggestion: string } | undefined {
+    const schemaAttribute = autoCompleter.schemaElementsByName[
+        name
+    ]?.attributes.find((a) => a.name === attrName);
+    if (
+        !schemaAttribute?.namesComponentType ||
+        attr.children.length === 0 ||
+        hasMacroOrFunctionChild(attr.children)
+    ) {
+        return undefined;
+    }
+    // trimmed, as the core reads a tag's name
+    const value = attributeText(attr.children).trim();
+    if (
+        Object.prototype.hasOwnProperty.call(
+            autoCompleter.schemaElementsByName,
+            value,
+        )
+    ) {
+        return undefined;
+    }
+    const matches = Object.keys(autoCompleter.schemaElementsByName).filter(
+        (tag) => tag.toLowerCase() === value.toLowerCase(),
+    );
+    return matches.length === 1 ? { value, suggestion: matches[0] } : undefined;
 }
 
 /**

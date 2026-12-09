@@ -110,8 +110,8 @@ describe("the diagnostic code registry", () => {
 
 describe("formatEnglishDiagnostic", () => {
     it("renders a message with no arguments", () => {
-        expect(formatEnglishDiagnostic("doenet-w0006")).toBe(
-            "numDimensions mismatch in ray.",
+        expect(formatEnglishDiagnostic("doenet-w0001")).toBe(
+            "Line through points of undetermined dimensions.",
         );
     });
 
@@ -226,10 +226,10 @@ describe("the path the viewer actually takes", () => {
         );
         expect(
             format({
-                message: "numDimensions mismatch in vector.",
-                code: "doenet-w0008",
+                message: "Line through points of undetermined dimensions.",
+                code: "doenet-w0001",
             }),
-        ).toBe("Discrepancia de numDimensions en el vector.");
+        ).toBe("La recta pasa por puntos de dimensiones indeterminadas.");
     });
 
     it("leaves English alone through the same path", () => {
@@ -239,23 +239,64 @@ describe("the path the viewer actually takes", () => {
         );
         expect(
             format({
-                message: "numDimensions mismatch in vector.",
-                code: "doenet-w0008",
+                message: "Line through points of undetermined dimensions.",
+                code: "doenet-w0001",
             }),
-        ).toBe("numDimensions mismatch in vector.");
+        ).toBe("Line through points of undetermined dimensions.");
     });
 });
 
 describe("createDiagnosticFormatter", () => {
     const formatEs = createDiagnosticFormatter(es, "es");
 
+    // `w0008` and `w0006` name what disagrees (#2737, #2778); the seeded
+    // translations said only "numDimensions mismatch" and ignored those
+    // arguments, so they were dropped, and a reader in any locale gets the
+    // English that says what to write until a translation catches up
+    it("gives the English of a vector's or ray's dimension mismatch in every locale", () => {
+        for (const locale of fs.readdirSync(
+            path.join(__dirname, "..", "locales"),
+        )) {
+            const source = fs.readFileSync(
+                path.join(
+                    __dirname,
+                    "..",
+                    "locales",
+                    locale,
+                    "diagnostics.ftl",
+                ),
+                "utf-8",
+            );
+            if (locale === "en") {
+                continue;
+            }
+            expect(source, locale).not.toMatch(
+                /^(vector|ray)-dimension-mismatch =/m,
+            );
+        }
+        expect(
+            formatEs({
+                message: "",
+                code: "doenet-w0006",
+                args: {
+                    first: "endpoint",
+                    firstCount: 3,
+                    second: "through",
+                    secondCount: 2,
+                },
+            }),
+        ).toBe(
+            "`endpoint` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
+        );
+    });
+
     it("renders a coded diagnostic in the negotiated locale", () => {
         expect(
             formatEs({
-                message: "numDimensions mismatch in ray.",
-                code: "doenet-w0006",
+                message: "Line through points of undetermined dimensions.",
+                code: "doenet-w0001",
             }),
-        ).toBe("Discrepancia de numDimensions en la semirrecta.");
+        ).toBe("La recta pasa por puntos de dimensiones indeterminadas.");
     });
 
     it("agrees the verb and joins the list the target language's way", () => {

@@ -2,6 +2,13 @@ import { createPrefigureXML } from "./graph";
 import { sortDescendantsByOrder } from "./common";
 import type { Descendant, GraphDependencyValues } from "./types";
 import { codedDiagnostic } from "../diagnostics";
+import { withLevelsFromSource } from "../decidedByDoenetML";
+import {
+    GRAPH_TEXT_COMMON_VARIABLES,
+    GRAPH_TEXT_CONTENT_VARIABLES,
+    graphTextMarkup,
+    graphTextType,
+} from "./components/text";
 
 interface DescendantDependency {
     dependencyType: "descendant";
@@ -157,6 +164,39 @@ const GRAPHICAL_DESCENDANT_CONFIGS = [
             "flipFunctions",
             "haveFunctions",
             "fDefinitions",
+            "selectedStyle",
+            "hidden",
+        ],
+    },
+    {
+        key: "slopeFieldDescendants",
+        componentType: "slopeField",
+        variableNames: [
+            "haveFunction",
+            "fDefinitions",
+            "dx",
+            "dy",
+            "xOffset",
+            "yOffset",
+            "markLength",
+            "maxMarks",
+            "selectedStyle",
+            "hidden",
+        ],
+    },
+    {
+        key: "vectorFieldDescendants",
+        componentType: "vectorField",
+        variableNames: [
+            "haveFunction",
+            "fDefinitions",
+            "dx",
+            "dy",
+            "xOffset",
+            "yOffset",
+            "markLength",
+            "maxMarks",
+            "normalize",
             "selectedStyle",
             "hidden",
         ],
@@ -333,6 +373,208 @@ function returnGraphCurveDescendantsStateVariableDefinition() {
 }
 
 /**
+ * Lists the text-like children this graph draws (`<text>`, `<math>`,
+ * `<label>`, ...), with those of any nested graph, which draws into this one.
+ *
+ * Only identities are gathered here. The graph's `graphical` child group also
+ * holds points, lines, and the rest, and a child dependency cannot pick out
+ * component types, so asking it for `text` or `latex` would compute those for
+ * every child. `prefigureXML` instead asks each listed text for its values.
+ *
+ * Children are used rather than descendants because a descendant search would
+ * also find text that is part of another component and not drawn on its own,
+ * such as a point's `<label>` or a `<shortDescription>`.
+ *
+ * A `<textList>`, `<numberList>`, or `<mathList>` child is listed once for each
+ * entry, by the list's `componentIdx` and the entry's `listEntryIndex`.
+ */
+function returnGraphTextChildrenStateVariableDefinition() {
+    return {
+        stateVariablesDeterminingDependencies: ["effectiveRenderer"],
+        returnDependencies: ({
+            stateValues,
+        }: {
+            stateValues: GraphDependencyValues;
+        }) => {
+            if (stateValues.effectiveRenderer !== "prefigure") {
+                return {};
+            }
+            return {
+                graphicalChildren: {
+                    dependencyType: "child",
+                    childGroups: ["graphical"],
+                },
+                graphChildren: {
+                    dependencyType: "child",
+                    childGroups: ["graphs"],
+                    variableNames: ["graphTextChildren"],
+                },
+            };
+        },
+        definition({
+            dependencyValues,
+            componentInfoObjects,
+        }: {
+            dependencyValues: GraphDependencyValues;
+            componentInfoObjects: Parameters<typeof graphTextType>[1];
+        }) {
+            const ownTextChildren = (
+                (dependencyValues.graphicalChildren as
+                    Descendant[] | undefined) ?? []
+            ).flatMap(
+                ({ componentType, componentIdx, position, listEntryIndex }) => {
+                    const textType = graphTextType(
+                        componentType,
+                        componentInfoObjects,
+                    );
+                    if (textType === null || !Number.isFinite(componentIdx)) {
+                        return [];
+                    }
+                    return [
+                        {
+                            componentType,
+                            textType,
+                            componentIdx,
+                            position,
+                            ...(listEntryIndex === undefined
+                                ? {}
+                                : { listEntryIndex }),
+                        },
+                    ];
+                },
+            );
+
+            const nestedTextChildren = (
+                (dependencyValues.graphChildren as Descendant[] | undefined) ??
+                []
+            ).flatMap(
+                (graph) =>
+                    (graph.stateValues?.graphTextChildren as
+                        Descendant[] | undefined) ?? [],
+            );
+
+            return {
+                setValue: {
+                    graphTextChildren: [
+                        ...ownTextChildren,
+                        ...nestedTextChildren,
+                    ],
+                },
+            };
+        },
+    };
+}
+
+function graphTextVariableNames(textType: string | undefined): string[] {
+    return [
+        ...(GRAPH_TEXT_CONTENT_VARIABLES[textType ?? ""] ?? []),
+        ...GRAPH_TEXT_COMMON_VARIABLES,
+    ];
+}
+
+/**
+ * The values of each listed graph text, as `textChild<i>` dependencies, so a
+ * text is asked only for the variables its type draws.
+ *
+ * A list entry has no component of its own to ask. Its values come instead
+ * from one `listTextEntries` descendant dependency that presents each list as
+ * its entries, mapping each variable to the list's own, as the renderer of an
+ * entry is given them; `collectGraphTexts` keeps the entries of the lists
+ * listed here.
+ */
+function graphTextValueDependencies(
+    graphTextChildren: unknown,
+): Record<string, unknown> {
+    const dependencies: Record<string, unknown> = {};
+    if (!Array.isArray(graphTextChildren)) {
+        return dependencies;
+    }
+    const listEntryTypes = new Set<string>();
+    const listVariableNames = new Set<string>();
+    for (const [index, child] of (
+        graphTextChildren as Descendant[]
+    ).entries()) {
+        if (child.listEntryIndex !== undefined) {
+            listEntryTypes.add(child.componentType);
+            for (const name of graphTextVariableNames(child.textType)) {
+                listVariableNames.add(name);
+            }
+            continue;
+        }
+        dependencies[`textChild${index}`] = {
+            dependencyType: "multipleStateVariables",
+            componentIdx: child.componentIdx,
+            variableNames: graphTextVariableNames(child.textType),
+            variablesOptional: true,
+        };
+    }
+    if (listEntryTypes.size > 0) {
+        dependencies.listTextEntries = {
+            dependencyType: "descendant",
+            componentTypes: [...listEntryTypes],
+            variableNames: [...listVariableNames],
+            variablesOptional: true,
+            presentListsAsEntries: true,
+        };
+    }
+    return dependencies;
+}
+
+/**
+ * The graph texts to draw, each with its values, leaving out any that would
+ * show nothing.
+ */
+function collectGraphTexts(
+    dependencyValues: GraphDependencyValues,
+): Descendant[] {
+    const graphTextChildren =
+        (dependencyValues.graphTextChildren as Descendant[] | undefined) ?? [];
+
+    const listEntries = new Map<string, Descendant>();
+    for (const entry of (dependencyValues.listTextEntries as
+        Descendant[] | undefined) ?? []) {
+        if (entry.listIdx !== undefined && entry.listEntryIndex !== undefined) {
+            listEntries.set(`${entry.listIdx}:${entry.listEntryIndex}`, entry);
+        }
+    }
+
+    return graphTextChildren.flatMap((child, index) => {
+        let text: Descendant;
+        if (child.listEntryIndex === undefined) {
+            const stateValues =
+                (
+                    dependencyValues[`textChild${index}`] as
+                        Descendant | undefined
+                )?.stateValues ?? {};
+            text = { ...child, stateValues };
+        } else {
+            // An entry is drawn as the record the descendant dependency gives
+            // it, whose `componentIdx` is the one its renderer is given, so
+            // each entry has a handle and a place in the order of its own.
+            const entry = listEntries.get(
+                `${child.componentIdx}:${child.listEntryIndex}`,
+            );
+            if (entry === undefined) {
+                return [];
+            }
+            text = {
+                ...entry,
+                textType: child.textType,
+                position: child.position,
+                stateValues: entry.stateValues ?? {},
+            };
+        }
+        if (
+            graphTextMarkup(text.textType ?? "", text.stateValues ?? {}) ===
+            null
+        ) {
+            return [];
+        }
+        return [text];
+    });
+}
+
+/**
  * Computes a stable ordered list of curve component indices for this graph.
  *
  * Relationship to other helpers:
@@ -485,7 +727,10 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
             "The Prefigure-formatted XML rendered for this graph, or null if not using the Prefigure renderer.",
         public: true,
         forRenderer: true,
-        stateVariablesDeterminingDependencies: ["effectiveRenderer"],
+        stateVariablesDeterminingDependencies: [
+            "effectiveRenderer",
+            "graphTextChildren",
+        ],
         shadowingInstructions: {
             createComponentOfType: "text",
         },
@@ -517,6 +762,11 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
                     dependencyType: "stateVariable",
                     variableName: "functionToCurveComponentIdx",
                 },
+                graphTextChildren: {
+                    dependencyType: "stateVariable",
+                    variableName: "graphTextChildren",
+                },
+                ...graphTextValueDependencies(stateValues.graphTextChildren),
                 ...annotationsChildren,
                 allGraphicalDescendants: {
                     dependencyType: "descendant",
@@ -526,6 +776,7 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
                     dependencyType: "descendant",
                     componentTypes: ["_base"],
                 },
+                ...graphAttributesDecidedDependencies(),
             };
         },
         definition({
@@ -552,15 +803,21 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
                 }
                 return {
                     setValue: { prefigureXML: null },
-                    sendDiagnostics: diagnostics,
+                    conditionDiagnostics: diagnostics,
                 };
             }
 
             if (dependencyValues.haveGraphParent) {
-                return { setValue: { prefigureXML: null } };
+                return {
+                    setValue: { prefigureXML: null },
+                    conditionDiagnostics: [],
+                };
             }
 
-            const descendants = collectConfiguredDescendants(dependencyValues);
+            const descendants = [
+                ...collectConfiguredDescendants(dependencyValues),
+                ...collectGraphTexts(dependencyValues),
+            ];
             descendants.sort(sortDescendantsByOrder);
 
             const handledDescendantIndices = new Set(
@@ -618,11 +875,48 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
                 );
             }
 
+            const decided = (name: string) =>
+                dependencyValues[name] as boolean | undefined;
+
             return {
                 setValue: { prefigureXML: xml },
-                sendDiagnostics: diagnostics,
+                // what the graph gives now, gone when it no longer gives it
+                // (B33), each about the graph's own attributes a warning when
+                // they are written in the DoenetML and an info when they come
+                // from values that can change (DIAG-2)
+                conditionDiagnostics: withLevelsFromSource(diagnostics, {
+                    "doenet-w0062": decided("boundsDecidedByDoenetML"),
+                    "doenet-w0063": decided("widthDecidedByDoenetML"),
+                    "doenet-w0064": decided("aspectRatioDecidedByDoenetML"),
+                    "doenet-w0118": decided("gridDecidedByDoenetML"),
+                    "doenet-w0174": decided("axisScalesDecidedByDoenetML"),
+                }),
             };
         },
+    };
+}
+
+/**
+ * Whether the graph's attributes that the diagnostics about its bounds,
+ * size, grid and axis scales come from are written in the DoenetML
+ * (`decidedByDoenetML`), for the level of each (DIAG-2).
+ */
+function graphAttributesDecidedDependencies() {
+    const bounds = ["xMin", "xMax", "yMin", "yMax", "identicalAxisScales"];
+    const width = ["width", "size"];
+    const aspectRatio = ["aspectRatio", ...bounds, ...width];
+    const decided = (attributeNames: string[]) => ({
+        dependencyType: "decidedByDoenetML",
+        attributeNames,
+    });
+    return {
+        boundsDecidedByDoenetML: decided(bounds),
+        widthDecidedByDoenetML: decided(width),
+        aspectRatioDecidedByDoenetML: decided(aspectRatio),
+        gridDecidedByDoenetML: decided([...bounds, "grid"]),
+        // the scales a field's arrows are normalized with: the bounds over
+        // the width and height
+        axisScalesDecidedByDoenetML: decided(aspectRatio),
     };
 }
 
@@ -670,6 +964,7 @@ export function returnGraphPrefigureStateVariableDefinitions() {
         curveDescendants: returnGraphCurveDescendantsStateVariableDefinition(),
         curveDescendantComponentIndices:
             returnGraphCurveDescendantComponentIndicesStateVariableDefinition(),
+        graphTextChildren: returnGraphTextChildrenStateVariableDefinition(),
         functionToCurveComponentIdx:
             returnGraphFunctionCurveAliasMapStateVariableDefinition(),
         hasAuthorAnnotations:

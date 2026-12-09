@@ -303,6 +303,59 @@ Notes:
   viewers cheaper.
 - `mountPolicy` is read at mount; changing it afterwards is not supported.
 
+### Host integration
+
+A summary of what a host page can rely on; the subsections below give each
+message in full.
+
+**Commands in** (post on your own window; the wrapper forwards them into the
+iframe):
+
+- `SPLICE.getState.response`: the saved state the viewer asked for at boot.
+- `SPLICE.requestSolutionView.response`: allow or refuse a solution view.
+- `SPLICE.submitAllAnswers`: submit every answer; answered by
+  `SPLICE.submitAllAnswers.response`.
+- `SPLICE.flushState`: push out any state the save throttle is holding
+  back; answered by `SPLICE.flushState.response`.
+
+**Events out** (arrive on your window):
+
+- `SPLICE.reportScoreAndState`: score and serialized state, at most one
+  report per 60 seconds per viewer unless a flush or a page hide pushes one
+  out sooner.
+- `SPLICE.getState`: the request for saved state at boot (with
+  `flags.allowLoadState` and no `initialState`).
+- `SPLICE.requestSolutionView`: the permission request (with
+  `flags.solutionDisplayMode: "buttonRequirePermission"`).
+- `SPLICE.sendEvent`: the event stream (with `flags.allowSaveEvents`).
+
+`iframeReady`, `scrollTo` and `lti.frameResize` also cross the frame
+boundary, but the wrapper consumes them itself: `iframeReady` starts the
+connection to the viewer inside, `scrollTo` scrolls your window to an
+in-document link target (unless you pass `requestScrollTo`), and
+`lti.frameResize` sizes the iframe to its content. A host does not need to
+handle them.
+
+**Capping submissions (`flags.maxNumAttempts`).** A host can limit how many
+times each answer can be submitted without editing the document:
+
+```tsx
+<DoenetViewer doenetML={doenetML} flags={{ maxNumAttempts: 3 }} />
+```
+
+The cap combines with the author's own `maxNumAttempts`: an answer gets the
+smaller of the two, so an author's stricter limit still holds and a larger
+cap never raises it. Inside a container with `sectionWideCheckWork`, the cap
+applies to the container's check-work button, which is what submits its
+answers. `null`, the default, means no cap; `0` allows no submissions. The
+remaining count shows beside each check-work button, and saved state keeps
+the number already used, so a reload does not reset it. `$answer.maxNumAttempts` (and a section-wide container's) reports the limit
+that applies, so text such as "You have $ans.maxNumAttempts attempts" matches
+the count beside the button. The flag is read when the document's core
+starts: changing it on a mounted viewer takes effect only at the next core
+start (a change of `doenetML`, `docId`, `attemptNumber` or the other props
+that re-initialize the document, or a remount).
+
 ### Host message protocol (SPLICE)
 
 The viewer exchanges JSON messages with the host page via `postMessage`.
@@ -340,6 +393,10 @@ window.addEventListener("message", (e) => {
 });
 ```
 
+To recompute on a server the credit a stored state earns, rather than trust
+the reported `score`, see
+[`@doenet/doenetml-headless`](../doenetml-headless/README.md)'s `gradeState`.
+
 To restore, remount the viewer with the saved state:
 
 ```tsx
@@ -354,10 +411,12 @@ Each payload records the saved-state format it was written in, so that state
 an upgraded viewer cannot read is discarded rather than applied to components
 it no longer denotes. When that happens the document opens fresh and the
 student is told beside it that their work was saved by an earlier version of
-Doenet; nothing on the host side changes, and the credit already recorded
-for the student is unaffected, because score is reported separately from the
-state. The fresh attempt goes on reporting its own score as usual. Keeping the payload opaque — stored and returned
-exactly as received — is what carries that format marker back.
+Doenet. The viewer then **stops reporting** — see
+[A failed restore holds saving](#a-failed-restore-holds-saving) — so the
+stored payload is not overwritten unless the student chooses to replace it.
+The credit already recorded for the student is unaffected, because the host
+keeps it apart from the state. Keeping the payload opaque — stored and
+returned exactly as received — is what carries that format marker back.
 
 **The gap — and `SPLICE.flushState`.** Reports are throttled (one per 60
 seconds per viewer), so at any moment the student may have committed work
@@ -396,7 +455,11 @@ later with `initialState: <the last saved state>` (and
 `flags: { allowLoadState: true }`) restores the document exactly, including
 work an earlier report never delivered. `hadState: false` means the viewer
 held no state beyond what it was initialized with (e.g. its core has not
-booted yet) — equally safe to unmount.
+booted yet) — equally safe to unmount. The one exception is a viewer holding
+its saves after a failed restore (see
+[A failed restore holds saving](#a-failed-restore-holds-saving)): it still
+acknowledges, but sends no report, so what the student did since the failure
+is lost on unmount, as the notice beside the document warns them.
 
 > **Note:** Wrap the round-trip in a retry/timeout — the viewer's listener
 > registers on mount, so a request posted moments after mounting can land
@@ -467,12 +530,15 @@ If there is no saved state, no response is needed. To surface a load
 failure to the student instead, respond with
 `{ subject: "SPLICE.getState.response", error: { code, message } }`,
 either quoting the request's `message_id` or leaving it out — an error is
-the one reply the viewer will take unaddressed, since the worst it costs is
-a notice the next usable answer clears. Prefer quoting it even so: an
-unaddressed error is taken by whichever request is open when it lands, on
-every viewer on the page, including one a rebuild opened after the error was
-sent. A reply quoting a *different* id is ignored, since that id belongs to
-some other request.
+the one reply the viewer will take unaddressed, since it puts no one's work
+into another's document. Quote it whenever you can, though: an unaddressed
+error is taken by whichever request is open when it lands, on every viewer
+on the page, including one a rebuild opened after the error was sent. Each
+of those viewers shows the notice and stops reporting (see
+[A failed restore holds saving](#a-failed-restore-holds-saving)) until a
+usable answer reaches it or the student replaces the saved work — so a
+viewer whose host has nothing saved for it stays held. A reply quoting a
+*different* id is ignored, since that id belongs to some other request.
 
 The `message` is shown to the student **beside** the document, not in place
 of it: the request stays open until an answer carries usable state, so an
@@ -509,6 +575,46 @@ afterwards keeps the cache's answer.
 
 Passing `initialState` yourself (or `initialState: null` for "start
 fresh") skips this request entirely.
+
+#### A failed restore holds saving
+
+An error reply protects the state you have stored. The viewer has already
+started a fresh document by the time the error arrives, and that document's
+first report would otherwise replace the state you could not read. So from an
+error that reaches the student (one with a string `message`, and a code
+outside the platform set above) — or from saved state in a format this
+version cannot read, whether it came as a `getState` answer or as
+`initialState` — the viewer sends **no** `SPLICE.reportScoreAndState`, and
+does not call `reportScoreAndStateCallback`. Neither state nor score is
+reported, because a report without its state is not something every host can
+tell apart from one that clears it. That covers the routine autosave,
+`SPLICE.flushState` (which is still acknowledged) and the page-hide flush.
+
+The notice beside the document tells the student that nothing they do is
+being saved, and offers a **Replace saved work with this** button. Pressing
+it is the only way the student ends the hold: the document on screen is
+reported at once, with its score, and saving carries on as usual from then
+on. A later answer to the same request that carries usable state also ends
+the hold, by restoring the work. A rebuild of the viewer (a new
+`doenetML`, attempt, or a retry) ends it too, and its own `getState` request
+raises it again if the answer is the same.
+
+A windowed viewer (`maxLiveViewers`) parked while it is holding has captured
+no report since the failure, so the work done during the hold is gone when
+the student scrolls back. If it reported nothing before the failure either,
+the restored viewer asks for its state again and, if the answer is the same,
+holds again; otherwise it restores from its last report from before the
+failure.
+
+The hold covers what goes to the host only. A viewer with
+`flags.allowLocalState` still writes the browser's own IndexedDB copy, and
+on its next boot restores from that copy without asking the host at all, so
+the hold does not carry over to that boot.
+
+So reply with an error whenever stored state exists but cannot be produced —
+for instance when the stored JSON fails to parse — rather than with no state:
+a reply with no state means "nothing saved", and the fresh document reports
+over the stored state as usual.
 
 ### Submitting all answers (`SPLICE.submitAllAnswers`)
 
@@ -561,11 +667,38 @@ content experienced, …). Fire-and-forget; no response is expected:
         object,          // JSON string: the component acted on
         result,          // JSON string: the outcome
         context,         // JSON string: additional context
-        timestamp,       // "YYYY-MM-DD HH:MM:SS"
-        version,
+        timestamp,       // "YYYY-MM-DDTHH:MM:SS.sssZ", ISO 8601 UTC
+        version,         // "0.2.0"
     },
 }
 ```
+
+For a `"submitted"` event from an `<answer>`, a `<pretzel>`, or a
+section-wide check work, `result` also counts attempts, so a host can count
+and cap them without reading the document:
+
+- `numSubmissions`: submissions so far, including this one.
+- `maxNumAttempts`: the component's `maxNumAttempts`, or `null` when
+  attempts are unlimited. That is the author's limit, lowered by
+  `flags.maxNumAttempts` where the flag applies (see "Capping submissions"
+  above).
+- `numAttemptsLeft`: attempts left after this submission, or `null` when
+  unlimited.
+
+Inside a section-wide check work, the section sets the limit. An `<answer>`,
+a `<pretzel>`, or a container nested in the section then reports the
+section's `numAttemptsLeft`, while its `maxNumAttempts` is still its own,
+which does not apply there. Only the section's own check work uses one of
+those attempts. Any other submission inside it (a pretzel's own button,
+auto-submit, a direct action, or a submission of a nested container) reports
+the section's count unchanged.
+
+A submission made after the attempts are used up is ignored and sends no
+event.
+
+Version history: `0.2.0` changed `timestamp` to ISO 8601 UTC (it was
+`"YYYY-MM-DD HH:MM:SS"`, UTC with no zone) and added the attempt counts
+above.
 
 ## Development
 

@@ -1,4 +1,4 @@
-import AuthoredValueList from "./AuthoredValueList";
+import AuthoredValueList, { entryChildIndices } from "./AuthoredValueList";
 import me from "math-expressions";
 import {
     convertValueToMathExpression,
@@ -8,8 +8,17 @@ import {
 import {
     evaluateToNumber,
     isUnspecifiedComponentValue,
+    coordinatesValueOf,
+    editKeepsDimension,
+    numCoordinatesOf,
 } from "../../utils/math";
 import { parseMathText } from "../MathList";
+import { arrayKeysInFirstWriteOrder } from "../../utils/firstWriteOrder";
+import {
+    contentDiagnosticsFromValue,
+    isNotCoordinates,
+} from "../../utils/coordinateContent";
+import { levelFromSource } from "../../utils/decidedByDoenetML";
 
 /**
  * Base class for the lists of graphical objects an author writes out:
@@ -19,8 +28,12 @@ import { parseMathText } from "../MathList";
  * reads, and the viewer draws, as one point or vector per entry, dragged
  * entry by entry.
  *
- * The entries share one number of dimensions, the largest among them
- * (`numDimensions`); an entry with fewer coordinates has 0 in the others.
+ * The list's number of dimensions is the largest among the entries
+ * (`numDimensions`). Each entry, a point or a vector, keeps its own beside
+ * entries of another dimension (D53 item 1): its value, its text and what a
+ * reference to it gets have its own coordinates, and its renderer draws
+ * it with them. A coordinate it does not have is 0 only in the array of
+ * coordinates by entry and coordinate (`points`, `vectors`).
  *
  * An entry from an authored child (`<point styleNumber="2">` with a
  * `<label>`, or the point a reference `$P` copies) is drawn with the child's
@@ -80,9 +93,9 @@ export default class GraphicalValueList extends AuthoredValueList {
      * each, an entry per entry, and the value the attribute has when the
      * source does not stop the entry being dragged by it. A linked component
      * reads `fixed` and `fixLocation` from the list instead
-     * (`listEntrySourceVariables`); an unlinked copy (`<point copy="$c[1]"
-     * link="false"/>`) takes them as written on the list or the entry's
-     * source (`writtenEntryAttributeComponent`).
+     * (`listEntrySourceVariables`); an unlinked copy
+     * (`<point copy="$c[1]"/>`) takes them as written on the list or the
+     * entry's source (`writtenEntryAttributeComponent`).
      */
     static entrySourceAttributeArrays = Object.freeze({
         draggable: { arrayName: "entrySourceDraggables", defaultValue: true },
@@ -106,6 +119,16 @@ export default class GraphicalValueList extends AuthoredValueList {
             fixed: "entryFixed",
             fixLocation: entryVariableName("fixLocation"),
         };
+    }
+
+    /**
+     * The arrays of the list holding `fixed` and `fixLocation` of each
+     * entry's source, which a reference to one entry or to a property of one
+     * (`$c[1]`, `$pl[1].x`) reads (#2239).
+     */
+    static get listEntryContextArrays() {
+        const { fixed, fixLocation } = this.listEntrySourceVariables;
+        return { fixed, fixLocation };
     }
 
     // How an entry of a list of graphical objects is drawn when it is not
@@ -144,12 +167,6 @@ export default class GraphicalValueList extends AuthoredValueList {
         ]) {
             variables[name] = entryVariableName(name);
         }
-        // A list shown as its sources (a `<collect>` or `<sort>` made a
-        // list) hides an entry as the copy of its source was hidden
-        // (`AuthoredValueList`'s `entryHiddens`).
-        variables.hidden = this.listEntriesShownAsSources
-            ? "entryHiddens"
-            : "entryHidden";
         variables.fixed = "entryFixed";
         return variables;
     }
@@ -198,7 +215,6 @@ export default class GraphicalValueList extends AuthoredValueList {
             ...Object.keys(this.returnEntryStyleDescriptionDefinitions()).map(
                 entryVariableName,
             ),
-            "entryHidden",
             "entryFixed",
         ];
     }
@@ -251,8 +267,7 @@ export default class GraphicalValueList extends AuthoredValueList {
         const childRendererVariables = this.listEntryChildRendererVariables;
 
         // The values of a shadowed array of entries, each the array of its
-        // coordinates (a polygon's `vertices`), or the values a `copy=` of
-        // the list holds, each a math (`serializeUnlinkedAsValues`).
+        // coordinates (a polygon's `vertices`).
         stateVariableDefinitions[shadowName] = {
             defaultValue: null,
             hasEssential: true,
@@ -308,9 +323,39 @@ export default class GraphicalValueList extends AuthoredValueList {
             }),
         };
 
+        // Where each entry comes from, which its number of dimensions is
+        // read from
+        const entryNumDimensionsDependencies = () => ({
+            entryStructure: {
+                dependencyType: "stateVariable",
+                variableName: "entryStructure",
+            },
+            children: {
+                dependencyType: "child",
+                childGroups: componentGroups,
+                variableNames: ["numDimensions"],
+                variablesOptional: true,
+                skipComponentIndices: true,
+            },
+            textPieceEntryValues: {
+                dependencyType: "stateVariable",
+                variableName: "textPieceEntryValues",
+            },
+            shadow: {
+                dependencyType: "stateVariable",
+                variableName: "listValuesShadow",
+            },
+            // the entries written as a whole (D85)
+            written: {
+                dependencyType: "stateVariable",
+                variableName: "entriesWritten",
+            },
+        });
+
         // The largest number of dimensions among the entries, 2 when there
         // are none, read from where each entry comes from, as the entries
-        // are, so that it does not depend on their values.
+        // are, so that it does not depend on their values (an entry written
+        // as a whole, D85, from the value written).
         stateVariableDefinitions.numDimensions = {
             description:
                 "The number of dimensions of the items, the largest among them.",
@@ -319,51 +364,12 @@ export default class GraphicalValueList extends AuthoredValueList {
             shadowingInstructions: {
                 createComponentOfType: "integer",
             },
-            returnDependencies: () => ({
-                entryStructure: {
-                    dependencyType: "stateVariable",
-                    variableName: "entryStructure",
-                },
-                children: {
-                    dependencyType: "child",
-                    childGroups: componentGroups,
-                    variableNames: ["numDimensions"],
-                    variablesOptional: true,
-                    skipComponentIndices: true,
-                },
-                textPieceEntryValues: {
-                    dependencyType: "stateVariable",
-                    variableName: "textPieceEntryValues",
-                },
-                shadow: {
-                    dependencyType: "stateVariable",
-                    variableName: "listValuesShadow",
-                },
-            }),
+            returnDependencies: entryNumDimensionsDependencies,
             definition({ dependencyValues }) {
-                let numDimensions = 0;
-                for (const source of dependencyValues.entryStructure) {
-                    let n = 1;
-                    if (source.pieceInd !== undefined) {
-                        n = numCoordinates(
-                            dependencyValues.textPieceEntryValues[
-                                source.pieceInd
-                            ],
-                        );
-                    } else if (source.componentInd !== undefined) {
-                        n =
-                            dependencyValues.children[source.componentInd]
-                                ?.stateValues.numDimensions;
-                    } else if (source.shadowInd !== undefined) {
-                        n = numCoordinates(
-                            dependencyValues.shadow?.[source.shadowInd],
-                        );
-                    }
-                    numDimensions = Math.max(
-                        numDimensions,
-                        Number.isFinite(n) ? n : 1,
-                    );
-                }
+                let numDimensions = Math.max(
+                    0,
+                    ...entrySourceNumDimensions(dependencyValues),
+                );
                 if (numDimensions === 0) {
                     numDimensions = 2;
                 }
@@ -374,12 +380,24 @@ export default class GraphicalValueList extends AuthoredValueList {
             },
         };
 
-        // Each entry has every dimension of the list: a coordinate it does
-        // not have is 0. A subclass adjusts the values further, as computed
-        // and as written (`adjustEntryValues`). The values are the entries'
-        // locations (`isLocation`), as are `points` below and a vector
-        // list's tails and heads, so `fixLocation` keeps them from being
-        // written, as it keeps a point's coordinates.
+        // The number of dimensions of each entry, its own, read from where
+        // it comes from (D53 item 1), which an edit through the entry keeps
+        stateVariableDefinitions.entryNumDimensions = {
+            returnDependencies: entryNumDimensionsDependencies,
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    entryNumDimensions:
+                        entrySourceNumDimensions(dependencyValues),
+                },
+            }),
+        };
+
+        // Each entry has its own dimension (D53 item 1). A subclass adjusts the
+        // values further, as computed and as written (`adjustEntryValues`).
+        // The values are the entries' locations (`isLocation`), as are
+        // `points` below and a vector list's tails and heads, so
+        // `fixLocation` keeps them from being written, as it keeps a
+        // point's coordinates.
         stateVariableDefinitions[arrayName] = graphicalEntryValuesDefinition({
             listClass,
             baseValues: stateVariableDefinitions[arrayName],
@@ -502,9 +520,15 @@ export default class GraphicalValueList extends AuthoredValueList {
                             child: {
                                 dependencyType: "child",
                                 childGroups: componentGroups,
-                                variableNames: [`x${dim + 1}`],
+                                // and, for the first coordinate, the value
+                                // a math adapted to the point or vector
+                                // gives it (`childNotCoordinates`)
+                                variableNames: [
+                                    `x${dim + 1}`,
+                                    ...(dim === 0 ? ADAPTED_VALUE_NAMES : []),
+                                ],
                                 variablesOptional: true,
-                                childIndices: [source.componentInd],
+                                ...entryChildIndices(source),
                             },
                         };
                     } else {
@@ -526,16 +550,23 @@ export default class GraphicalValueList extends AuthoredValueList {
                     if (dependencyValues.child) {
                         const child = dependencyValues.child[0];
                         const x = child?.stateValues[`x${dim + 1}`];
-                        // a coordinate the child does not have is 0
+                        // a coordinate the child does not have is 0; a math
+                        // child that isn't coordinates (`$m` of `[3,4]`) is
+                        // a blank, as its entry is (#2778)
                         coordinates[arrayKey] = child
                             ? x === undefined
                                 ? me.fromAst(0)
-                                : convertValueToMathExpression(x)
+                                : childNotCoordinates(dependencyValues, dim)
+                                  ? me.fromAst("\uff3f")
+                                  : convertValueToMathExpression(x)
                             : me.fromAst("\uff3f");
                     } else {
                         coordinates[arrayKey] =
-                            coordinatesOf(dependencyValues.entry)[dim] ??
-                            me.fromAst("\uff3f");
+                            // a coordinate the entry does not have is 0
+                            dependencyValues.entry === undefined
+                                ? me.fromAst("\uff3f")
+                                : (coordinatesOf(dependencyValues.entry)[dim] ??
+                                  me.fromAst(0));
                     }
                 }
                 return { setValue: { [coordinatesArrayName]: coordinates } };
@@ -552,18 +583,34 @@ export default class GraphicalValueList extends AuthoredValueList {
                 // each time.
                 if (!workspace.coordinatesOfEntries) {
                     workspace.coordinatesOfEntries = {};
+                    // the coordinates of each entry not written yet
+                    workspace.coordinatesCarried = {};
                 }
                 const instructions = [];
                 const written = {};
-                for (const [arrayKey, value] of Object.entries(
+                // the first coordinate of the first entry lands last, and
+                // wins when two reach one value (D65 decision 2)
+                for (const arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues[coordinatesArrayName],
                 )) {
+                    const value =
+                        desiredStateVariableValues[coordinatesArrayName][
+                            arrayKey
+                        ];
                     const dependencyValues = dependencyValuesByKey[arrayKey];
                     if (!dependencyValues) {
                         continue;
                     }
                     if (dependencyValues.child) {
-                        if (dependencyValues.child.length === 1) {
+                        // a blank coordinate of a math child that isn't
+                        // coordinates takes no write (INT-1, #2778)
+                        if (
+                            dependencyValues.child.length === 1 &&
+                            !childNotCoordinates(
+                                dependencyValues,
+                                Number(arrayKey.split(",")[1]),
+                            )
+                        ) {
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[arrayKey].child,
@@ -579,12 +626,17 @@ export default class GraphicalValueList extends AuthoredValueList {
                     if (!workspace.coordinatesOfEntries[entryInd]) {
                         workspace.coordinatesOfEntries[entryInd] =
                             coordinatesOf(dependencyValues.entry);
+                        workspace.coordinatesCarried[entryInd] = new Set(
+                            workspace.coordinatesOfEntries[entryInd].keys(),
+                        );
                     }
                     workspace.coordinatesOfEntries[entryInd][dim] =
                         convertValueToMathExpression(value);
+                    workspace.coordinatesCarried[entryInd].delete(dim);
                     written[entryInd] = arrayKey;
                 }
-                for (const [entryInd, arrayKey] of Object.entries(written)) {
+                for (const entryInd of arrayKeysInFirstWriteOrder(written)) {
+                    const arrayKey = written[entryInd];
                     instructions.push({
                         setDependency: dependencyNamesByKey[arrayKey].entry,
                         desiredValue: vectorOf(
@@ -592,7 +644,28 @@ export default class GraphicalValueList extends AuthoredValueList {
                         ),
                     });
                 }
-                return { success: true, instructions };
+                // The coordinates of one entry written with the others as
+                // they were: a point's `x` and `y`, written one at a time,
+                // write the whole entry each time. Told to the update, which
+                // compares writes without them (`EssentialValueWriter`,
+                // #2781 decision 5), as for a math's vector.
+                const writtenEntries = Object.keys(written);
+                let entriesCarried;
+                if (writtenEntries.length === 1) {
+                    const entryInd = writtenEntries[0];
+                    const carried = workspace.coordinatesCarried[entryInd];
+                    if (carried.size > 0) {
+                        entriesCarried = {
+                            entries: [...carried].map((dim) => dim + 1),
+                            numEntries:
+                                workspace.coordinatesOfEntries[entryInd].length,
+                            ownVariables: ["textPieceWrites"],
+                            // a child is written only the coordinates set
+                            childrenWrittenOnlyWithEntriesSet: true,
+                        };
+                    }
+                }
+                return { success: true, instructions, entriesCarried };
             },
         };
 
@@ -600,8 +673,8 @@ export default class GraphicalValueList extends AuthoredValueList {
         // children), the child, as `{ componentIdx, listEntryIndex }`, with
         // the values of the variables its renderer reads that the entry
         // takes from it (`listEntryChildRendererVariables`), and its own
-        // `hide` and `fixed`; `null` for another entry. A reference to the whole list
-        // reads the list's.
+        // `fixed`; `null` for another entry. An entry's `hide` is read from
+        // its source by `entryPresentation` instead.
         stateVariableDefinitions.entryChildren = {
             shadowVariable: true,
             returnDependencies: () => ({
@@ -612,7 +685,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                 children: {
                     dependencyType: "child",
                     childGroups: componentGroups,
-                    variableNames: [...childRendererVariables, "hide", "fixed"],
+                    variableNames: [...childRendererVariables, "fixed"],
                     variablesOptional: true,
                 },
             }),
@@ -665,6 +738,12 @@ export default class GraphicalValueList extends AuthoredValueList {
                     },
                 }),
             };
+            if (name === "label") {
+                Object.assign(
+                    stateVariableDefinitions[entryName],
+                    entryLabelWrites(entryName),
+                );
+            }
         }
 
         // Each description of an entry's style, as a point or vector
@@ -701,37 +780,6 @@ export default class GraphicalValueList extends AuthoredValueList {
                 }),
             };
         }
-
-        // An entry is hidden with the list, and an entry from a child that
-        // is hidden by its own `hide` is hidden too, except in a reference
-        // to the list, which the list's own `hide` does not hide either
-        // (`hideIsOwn`).
-        stateVariableDefinitions.entryHidden = {
-            returnDependencies: () => ({
-                entryChildren: {
-                    dependencyType: "stateVariable",
-                    variableName: "entryChildren",
-                },
-                hidden: {
-                    dependencyType: "stateVariable",
-                    variableName: "hidden",
-                },
-                hideIsOwn: {
-                    dependencyType: "stateVariable",
-                    variableName: "hideIsOwn",
-                },
-            }),
-            definition: ({ dependencyValues }) => ({
-                setValue: {
-                    entryHidden: dependencyValues.entryChildren.map(
-                        (child) =>
-                            dependencyValues.hidden ||
-                            (!dependencyValues.hideIsOwn &&
-                                Boolean(child?.stateValues.hide)),
-                    ),
-                },
-            }),
-        };
 
         // An entry is fixed with the list, and an entry from a child that is
         // fixed is fixed too.
@@ -860,7 +908,12 @@ export default class GraphicalValueList extends AuthoredValueList {
      * entry (`$pl[2]`) and to the list (`$pl`; `triggerChainedActions`).
      */
     async performOnEntryChild({ actionName, triggeringAction, args }) {
-        const { listEntryIndex, actionId, sourceInformation = {} } = args;
+        const {
+            listEntryIndex,
+            actionId,
+            gestureId,
+            sourceInformation = {},
+        } = args;
         const skipRendererUpdate = args.skipRendererUpdate ?? false;
         // An entry the list does not have (a `<callAction>` naming `$pl[5]`
         // of two) has no `entryFixed` and fires nothing.
@@ -890,6 +943,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                 componentIdx: this.componentIdx,
                 listEntryIndex,
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -898,10 +952,10 @@ export default class GraphicalValueList extends AuthoredValueList {
 }
 
 /**
- * The array of values `baseValues` of a list of graphical objects, with each
- * entry given every dimension of the list (a coordinate it does not have is
- * 0) and adjusted further by the list class (`adjustEntryValues`), as
- * computed and as written. The values are the entries' locations
+ * The array of values `baseValues` of a list of graphical objects, each
+ * entry the math of its own coordinates (D53 item 1), adjusted further by
+ * the list class (`adjustEntryValues`), as computed and as written. The
+ * values are the entries' locations
  * (`isLocation`), so `fixLocation` keeps them from being written, as it
  * keeps a point's coordinates.
  */
@@ -914,9 +968,11 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             const dependencies = baseValues.returnArrayDependenciesByKey(args);
             dependencies.globalDependencies = {
                 ...dependencies.globalDependencies,
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
+                // whether the children are written in the DoenetML, for the
+                // level of `doenet-i0053` (DIAG-2)
+                childrenDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    childGroups: listClass.listChildGroups.map((x) => x.group),
                 },
                 ...listClass.entryValueAdjustmentDependencies(),
             };
@@ -925,18 +981,51 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
         arrayDefinitionByKey(args) {
             const result = baseValues.arrayDefinitionByKey(args);
             const entries = result.setValue[arrayName];
-            const { numDimensions } = args.globalDependencyValues;
+            // An entry that is a math (`$m` of `[3,4]` in `<pointList>$m
+            // (1,2)</pointList>`) whose value is an array, a set or an
+            // interval isn't coordinates: a blank, with the `doenet-i0053`
+            // a point written there gives (#2778). A point or vector entry
+            // already judges its own.
+            const conditionDiagnosticsByKey = {};
             for (const arrayKey in entries) {
-                entries[arrayKey] = withNumDimensions(
+                const notCoordinates = mathEntryNotCoordinates(
+                    args,
+                    arrayKey,
                     entries[arrayKey],
-                    numDimensions,
                 );
+                if (notCoordinates === undefined) {
+                    continue;
+                }
+                conditionDiagnosticsByKey[arrayKey] = notCoordinates
+                    ? contentDiagnosticsFromValue({
+                          componentType: listClass.componentType,
+                          value: convertValueToMathExpression(
+                              entries[arrayKey],
+                          ),
+                          written: [],
+                          sizeFromValue: false,
+                          namesNothing: false,
+                          entryOfList: true,
+                          level: levelFromSource(
+                              args.globalDependencyValues
+                                  .childrenDecidedByDoenetML,
+                          ),
+                      })
+                    : [];
+                if (notCoordinates) {
+                    entries[arrayKey] = me.fromAst("\uff3f");
+                }
+            }
+            if (Object.keys(conditionDiagnosticsByKey).length > 0) {
+                result.conditionDiagnosticsByKey = conditionDiagnosticsByKey;
+            }
+            for (const arrayKey in entries) {
+                entries[arrayKey] = coordinatesValue(entries[arrayKey]);
             }
             listClass.adjustEntryValues(entries, args.globalDependencyValues);
             return result;
         },
         async inverseArrayDefinitionByKey(args) {
-            const { numDimensions } = args.globalDependencyValues;
             // A coordinate the write leaves unspecified (a copy of an
             // entry writing one coordinate at a time) keeps the value
             // it has, or was given earlier in the same write.
@@ -944,18 +1033,51 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 args.workspace.writtenEntries = {};
             }
             const written = args.workspace.writtenEntries;
+            // The entries an earlier piece of the same write was refused for
+            if (!args.workspace.refusedEntries) {
+                args.workspace.refusedEntries = {};
+            }
+            const refused = args.workspace.refusedEntries;
             const desired = {};
             for (const [arrayKey, value] of Object.entries(
                 args.desiredStateVariableValues[arrayName],
             )) {
-                let entry = withNumDimensions(
-                    coordinatesValue(convertValueToMathExpression(value)),
-                    numDimensions,
+                if (refused[arrayKey]) {
+                    return { success: false };
+                }
+                // an entry that is blank as it isn't coordinates (a math
+                // holding an array) takes no write (INT-1, #2778)
+                if (
+                    mathEntryNotCoordinates(
+                        args,
+                        arrayKey,
+                        args.dependencyValuesByKey[arrayKey]?.child?.[0]
+                            ?.stateValues.value,
+                    )
+                ) {
+                    return { success: false };
+                }
+                const before = (await args.stateValues[arrayName])[arrayKey];
+                const current = written[arrayKey] ?? before;
+                // An edit can't change an entry's dimension (INT-1, D85
+                // item 6): more or fewer coordinates snap back, rather than
+                // keeping the first ones or filling in zeros. An entry's
+                // dimension is its own (D53 item 1).
+                let entry = coordinatesValue(
+                    coordinatesValueOf(convertValueToMathExpression(value)),
                 );
-                if (hasUnspecifiedCoordinate(entry)) {
-                    const current =
-                        written[arrayKey] ??
-                        (await args.stateValues[arrayName])[arrayKey];
+                if (!editKeepsDimension(entry, coordinatesOf(current).length)) {
+                    // A write split by coordinate (`$S.displacement` of a
+                    // vector `S` copying the entry) is refused whole: the
+                    // pieces after this one too, and the coordinates an
+                    // earlier piece wrote snap back, the entry written the
+                    // value it had before the write.
+                    refused[arrayKey] = true;
+                    if (written[arrayKey] === undefined) {
+                        return { success: false };
+                    }
+                    entry = before;
+                } else if (hasUnspecifiedCoordinate(entry)) {
                     entry = withSpecifiedCoordinates(entry, current);
                 }
                 written[arrayKey] = entry;
@@ -973,8 +1095,77 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
     };
 }
 
+/**
+ * Whether `listClass` is a list of points or vectors (`<pointList>`,
+ * `<vectorList>`), whose entries each keep their own dimension (D53 item 1).
+ */
+export function isGraphicalValueListClass(listClass) {
+    return listClass?.coordinatesArrayName !== undefined;
+}
+
 /** `rendererVariables` of each list class, made once per class. */
 const rendererVariablesOfListClass = new WeakMap();
+
+/**
+ * What makes the list's `entryLabel` (`entryName`) take a write: a write to
+ * an entry's label (`<textInput bindValueTo="$c[1].label"/>`, of a
+ * `<collect>` or a `<pointList>`) goes to the label of the component the
+ * entry comes from (`entryChildren`), as one to `$P.label` does, or, for an
+ * entry of a list among the sources, to that list's entry (#2521). An entry
+ * from no component takes none.
+ */
+function entryLabelWrites(entryName) {
+    return {
+        stateVariablesDeterminingDependencies: ["entryChildren"],
+        returnDependencies({ stateValues }) {
+            const dependencies = {
+                entryChildren: {
+                    dependencyType: "stateVariable",
+                    variableName: "entryChildren",
+                },
+                listValue: {
+                    dependencyType: "stateVariable",
+                    variableName: "label",
+                },
+            };
+            for (const [ind, child] of (
+                stateValues.entryChildren ?? []
+            ).entries()) {
+                if (typeof child?.componentIdx === "number") {
+                    dependencies[`source${ind}`] = {
+                        dependencyType: "stateVariable",
+                        componentIdx: child.componentIdx,
+                        variableName: Number.isInteger(child.listEntryIndex)
+                            ? entryName
+                            : "label",
+                        variablesOptional: true,
+                    };
+                }
+            }
+            return dependencies;
+        },
+        inverseDefinition({ desiredStateVariableValues, dependencyValues }) {
+            const desired = desiredStateVariableValues[entryName];
+            const instructions = [];
+            for (const key in desired) {
+                const ind = Number(key);
+                const child = dependencyValues.entryChildren[ind];
+                if (!(`source${ind}` in dependencyValues) || !child) {
+                    continue;
+                }
+                instructions.push({
+                    setDependency: `source${ind}`,
+                    desiredValue: Number.isInteger(child.listEntryIndex)
+                        ? { [child.listEntryIndex]: desired[key] }
+                        : desired[key],
+                });
+            }
+            return instructions.length > 0
+                ? { success: true, instructions }
+                : { success: false };
+        },
+    };
+}
 
 /** The array of a list holding variable `name` of each entry's renderer. */
 export function entryVariableName(name) {
@@ -1044,6 +1235,65 @@ function entrySourceAttributeDefinition({
 }
 
 /**
+ * The variables of a point and of a vector that hold the value of a math
+ * adapted to it (`$m` among the children of a list of points or vectors).
+ */
+const ADAPTED_VALUE_NAMES = ["coordsShadow", "displacementShadow"];
+
+/**
+ * Whether coordinate `dim` of an entry of a graphical list that a child is
+ * (`dependencyValues` of the array of coordinates by entry and coordinate,
+ * `points`) is the blank of a math child whose value isn't coordinates (an
+ * array, a set or an interval: `$m` of `[3,4]` in `<line through="$m
+ * (1,2)">`): its first coordinate, which would be the whole value. The
+ * entry is blank, with `doenet-i0053` (`mathEntryNotCoordinates`), and so
+ * is its coordinate here, which takes no write (INT-1, #2778).
+ */
+export function childNotCoordinates(dependencyValues, dim) {
+    const child = dependencyValues.child?.[0];
+    if (dim !== 0 || !child) {
+        return false;
+    }
+    return ADAPTED_VALUE_NAMES.some((name) => {
+        const value = child.stateValues[name];
+        return (
+            value !== undefined &&
+            value !== null &&
+            isNotCoordinates(convertValueToMathExpression(value))
+        );
+    });
+}
+
+/**
+ * Whether the entry `arrayKey` of a graphical list, of value `value`, is a
+ * math child of the list written as one entry (`$m` in `<pointList>$m
+ * (1,2)</pointList>`) whose value isn't coordinates (an array, a set or an
+ * interval, `isNotCoordinates`): `undefined` for an entry that isn't a
+ * child (a piece of text, which the list makes a point of, an item of a
+ * list among the coordinates, or the shadowed values of a copy, whose
+ * source reports it). A point or vector child holds no such value.
+ */
+function mathEntryNotCoordinates(args, arrayKey, value) {
+    const source = args.globalDependencyValues.entryStructure?.[arrayKey];
+    if (
+        source?.componentInd === undefined ||
+        source.missing ||
+        source.component !== undefined
+    ) {
+        return undefined;
+    }
+    // a point or vector child is never one: it blanks such a value itself
+    if (!args.dependencyValuesByKey[arrayKey]?.child?.[0]) {
+        return undefined;
+    }
+    return isNotCoordinates(
+        value === undefined || value === null
+            ? undefined
+            : convertValueToMathExpression(value),
+    );
+}
+
+/**
  * `value`, a math or an array of coordinates, as the math of coordinates a
  * point's `coords` is: a vector of them, or the one coordinate.
  */
@@ -1080,6 +1330,33 @@ export function vectorOf(coordinates) {
         return coordinates[0];
     }
     return me.fromAst(["vector", ...coordinates.map((x) => x.tree)]);
+}
+
+/**
+ * The number of dimensions of each entry of a graphical list, from where it
+ * comes from (`entryStructure`): a piece of text, a child, the shadowed
+ * values or an entry written as a whole.
+ */
+function entrySourceNumDimensions({
+    entryStructure,
+    textPieceEntryValues,
+    children,
+    shadow,
+    written,
+}) {
+    return entryStructure.map((source) => {
+        let n = 1;
+        if (source.pieceInd !== undefined) {
+            n = numCoordinates(textPieceEntryValues[source.pieceInd]);
+        } else if (source.componentInd !== undefined) {
+            n = children[source.componentInd]?.stateValues.numDimensions;
+        } else if (source.shadowInd !== undefined) {
+            n = numCoordinates(shadow?.[source.shadowInd]);
+        } else if (source.writtenInd !== undefined) {
+            n = numCoordinates(written?.[source.writtenInd]);
+        }
+        return Number.isFinite(n) ? n : 1;
+    });
 }
 
 /** The number of coordinates of `value`, a math or an array of them. */

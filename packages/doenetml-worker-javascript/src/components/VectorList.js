@@ -1,3 +1,4 @@
+import { entryChildIndices } from "./abstract/AuthoredValueList";
 import GraphicalValueList, {
     coordinatesOf,
     coordinatesValue,
@@ -6,12 +7,14 @@ import GraphicalValueList, {
     numericalCoordinates,
     vectorOf,
     withNumDimensions,
+    childNotCoordinates,
 } from "./abstract/GraphicalValueList";
 import me from "math-expressions";
 import {
     convertValueToMathExpression,
     returnGraphicalStyleDescriptionDefinitions,
 } from "@doenet/utils";
+import { coordinatesValueOf, editKeepsDimension } from "../utils/math";
 
 /**
  * A list of vectors, held as the math of each vector's displacement
@@ -24,6 +27,14 @@ import {
  * it with the text it came from (`pieceTailWrites`). An entry from an
  * authored `<vector>` has the vector's tail and head, and a drag of it is a
  * drag of that vector.
+ *
+ * Each entry keeps its own dimension beside entries of another (D53 item
+ * 1), as a point list's does: its displacement, tail and head, its text and
+ * what a reference to it gets (`$vl[2]`, `$vl[2].tail`) have its own
+ * coordinates, its tail by default the origin of its own dimension, and
+ * its renderer draws it with them (`entryNumericalEndpoints`). Only the
+ * array by entry and coordinate (`vectors`) has the list's, a coordinate it
+ * does not have being 0.
  */
 export default class VectorList extends GraphicalValueList {
     constructor(args) {
@@ -60,6 +71,7 @@ export default class VectorList extends GraphicalValueList {
     static listValuesEntryPrefix = "vectorValue";
 
     static coordinatesArrayName = "vectors";
+
     static coordinatesArrayPrefix = "vectorX";
 
     static get listEntryChildRendererVariables() {
@@ -135,6 +147,7 @@ export default class VectorList extends GraphicalValueList {
                 from: "value",
                 componentType: "math",
                 companionsOf: "displacement",
+                isFrom: true,
                 compute: (value) => value,
                 invert: (value) => value,
             },
@@ -160,16 +173,6 @@ export default class VectorList extends GraphicalValueList {
             return endpointCoordinateProperty(match[1], Number(match[2]));
         }
         return undefined;
-    }
-
-    async serialize(parameters = {}) {
-        const serialized = await super.serialize(parameters);
-        if (parameters.copyAll && !parameters.serializingDescendant) {
-            serialized.state.tailsShadow = [
-                ...(await this.stateValues.entryTails),
-            ];
-        }
-        return serialized;
     }
 
     static returnStateVariableDefinitions() {
@@ -215,8 +218,8 @@ export default class VectorList extends GraphicalValueList {
             }),
         };
 
-        // The tails of the vectors a `copy=` of the list holds the
-        // displacements of (`serializeUnlinkedAsValues`).
+        // The tails written to the entries of a shadowed array of vectors,
+        // whose displacements are the shadowed values.
         stateVariableDefinitions.tailsShadow = {
             hasEssential: true,
             defaultValue: null,
@@ -238,123 +241,235 @@ export default class VectorList extends GraphicalValueList {
         // The tail and head of each entry from an authored child, as the
         // child has them; `null` for another entry. A reference to the
         // whole list reads the list's.
-        stateVariableDefinitions.entryChildEndpoints = {
-            shadowVariable: true,
-            returnDependencies: () => ({
-                entryStructure: {
-                    dependencyType: "stateVariable",
-                    variableName: "entryStructure",
-                },
-                children: {
-                    dependencyType: "child",
-                    childGroups: componentGroups,
-                    variableNames: [
-                        "tail",
-                        "head",
-                        "displacement",
-                        "basedOnHead",
-                        "basedOnTail",
-                        "basedOnDisplacement",
-                        "displacementCoords",
-                    ],
-                    variablesOptional: true,
-                },
-            }),
-            definition: ({ dependencyValues }) => ({
-                setValue: {
-                    entryChildEndpoints: dependencyValues.entryStructure.map(
-                        (source) => {
-                            const child =
-                                source.componentInd === undefined
-                                    ? undefined
-                                    : dependencyValues.children[
-                                          source.componentInd
-                                      ];
-                            if (child?.stateValues.tail === undefined) {
-                                return null;
-                            }
-                            return {
-                                tail: coordinatesValue(child.stateValues.tail),
-                                head: coordinatesValue(child.stateValues.head),
-                            };
-                        },
-                    ),
-                },
-            }),
-            // A tail or displacement written to an entry from a child
-            // (`{ [index]: { tail, displacement } }`, either one left out
-            // when it is not written) is written to the child. A `<vector>`
-            // is written the variables it is defined by (`basedOnHead`, …),
-            // each computed from the tail and displacement written, as a drag
-            // of the vector writes them (`Vector.moveVector`), so that none
-            // is computed from another's value from before the write. The
-            // entry of a list among the children (a `copy=` of a list holds
-            // one) is written its tail and its displacement.
-            inverseDefinition({
-                desiredStateVariableValues,
-                dependencyValues,
-                workspace,
-            }) {
-                // The tail and the displacement of one write come one at a
-                // time, from `entryTails` and the values; each is kept here
-                // until the write is done.
-                if (!workspace.written) {
-                    workspace.written = {};
+        const perEntry = this.listEntrySettingsPerEntry;
+        const endpointVariables = [
+            "tail",
+            "head",
+            "displacement",
+            "basedOnHead",
+            "basedOnTail",
+            "basedOnDisplacement",
+            "displacementCoords",
+            // the value of a math adapted to the vector
+            "displacementShadow",
+        ];
+        // A math child that isn't coordinates (`$m` of `[3,4]`): its head is
+        // blank, as its entry is, and takes no write (INT-1, #2778).
+        const blankChild = (child) =>
+            childNotCoordinates({ child: [child] }, 0);
+        // The endpoints of one entry from its child, and the writes that give
+        // the child a tail and a displacement written to the entry.
+        const endpointsOf = (child) =>
+            child?.stateValues.tail === undefined
+                ? null
+                : {
+                      tail: coordinatesValue(child.stateValues.tail),
+                      head: blankChild(child)
+                          ? me.fromAst("\uff3f")
+                          : coordinatesValue(child.stateValues.head),
+                  };
+        const writesToChild = (child, written, write) => {
+            if (blankChild(child)) {
+                return;
+            }
+            if (child.stateValues.basedOnHead === undefined) {
+                if (written.tail !== undefined) {
+                    write(0, written.tail);
                 }
-                const instructions = [];
-                for (const [key, desired] of Object.entries(
-                    desiredStateVariableValues.entryChildEndpoints,
-                )) {
-                    const written = (workspace.written[key] = {
-                        ...workspace.written[key],
-                        ...desired,
-                    });
-                    const componentInd =
-                        dependencyValues.entryStructure[Number(key)]
-                            ?.componentInd;
-                    const child = dependencyValues.children[componentInd];
-                    if (!child) {
-                        continue;
-                    }
-                    const write = (variableIndex, value) =>
-                        instructions.push({
-                            setDependency: "children",
-                            desiredValue:
-                                child.listEntryIndex === undefined
-                                    ? coordinatesOf(value)
-                                    : value,
-                            childIndex: componentInd,
-                            variableIndex,
-                        });
-                    if (child.stateValues.basedOnHead === undefined) {
-                        if (written.tail !== undefined) {
-                            write(0, written.tail);
-                        }
-                        if (written.displacement !== undefined) {
-                            write(6, written.displacement);
-                        }
-                        continue;
-                    }
-                    for (const [variableIndex, value] of writesToVector(
-                        written,
-                        child.stateValues,
-                    )) {
-                        write(variableIndex, value);
-                    }
+                if (written.displacement !== undefined) {
+                    write(6, written.displacement);
                 }
-                return { success: true, instructions };
-            },
+                return;
+            }
+            for (const [variableIndex, value] of writesToVector(
+                written,
+                child.stateValues,
+            )) {
+                write(variableIndex, value);
+            }
         };
+
+        // The tail and head of each entry from an authored child, as the
+        // child has them; `null` for another entry. A reference to the
+        // whole list reads the list's. Read entry by entry, so that a
+        // reference to one entry (`$vl[1].x` in another entry's child) reads
+        // only that entry's child (D79), where the list reads its entries'
+        // settings so (`listEntrySettingsPerEntry`).
+        //
+        // A tail or displacement written to an entry from a child
+        // (`{ [index]: { tail, displacement } }`, either one left out when it
+        // is not written) is written to the child. A `<vector>` is written
+        // the variables it is defined by (`basedOnHead`, …), each computed
+        // from the tail and displacement written, as a drag of the vector
+        // writes them (`Vector.moveVector`), so that none is computed from
+        // another's value from before the write. The entry of a list among
+        // the children (a `copy=` of a list holds one) is written its tail
+        // and its displacement. The tail and the displacement of one write
+        // come one at a time, from `entryTails` and the values; each is kept
+        // until the write is done.
+        stateVariableDefinitions.entryChildEndpoints = perEntry
+            ? {
+                  shadowVariable: true,
+                  shadowReadsWholeArray: true,
+                  isArray: true,
+                  entryPrefixes: ["entryChildEndpoint"],
+                  stateVariablesDeterminingDependencies: ["entryStructure"],
+                  returnArraySizeDependencies: () => ({
+                      numEntries: {
+                          dependencyType: "stateVariable",
+                          variableName: "numEntries",
+                      },
+                  }),
+                  returnArraySize({ dependencyValues }) {
+                      return [dependencyValues.numEntries];
+                  },
+                  returnArrayDependenciesByKey({ arrayKeys, stateValues }) {
+                      const dependenciesByKey = {};
+                      for (const arrayKey of arrayKeys) {
+                          const source = stateValues.entryStructure[arrayKey];
+                          if (source?.componentInd !== undefined) {
+                              dependenciesByKey[arrayKey] = {
+                                  child: {
+                                      dependencyType: "child",
+                                      childGroups: componentGroups,
+                                      variableNames: endpointVariables,
+                                      variablesOptional: true,
+                                      ...entryChildIndices(source),
+                                  },
+                              };
+                          }
+                      }
+                      return { dependenciesByKey };
+                  },
+                  arrayDefinitionByKey({ dependencyValuesByKey, arrayKeys }) {
+                      const entryChildEndpoints = {};
+                      for (const arrayKey of arrayKeys) {
+                          entryChildEndpoints[arrayKey] = endpointsOf(
+                              dependencyValuesByKey[arrayKey]?.child?.[0],
+                          );
+                      }
+                      return { setValue: { entryChildEndpoints } };
+                  },
+                  inverseArrayDefinitionByKey({
+                      desiredStateVariableValues,
+                      dependencyValuesByKey,
+                      dependencyNamesByKey,
+                      workspace,
+                  }) {
+                      if (!workspace.written) {
+                          workspace.written = {};
+                      }
+                      const instructions = [];
+                      for (const [key, desired] of Object.entries(
+                          desiredStateVariableValues.entryChildEndpoints,
+                      )) {
+                          const written = (workspace.written[key] = {
+                              ...workspace.written[key],
+                              ...desired,
+                          });
+                          const child = dependencyValuesByKey[key]?.child?.[0];
+                          if (!child) {
+                              continue;
+                          }
+                          writesToChild(
+                              child,
+                              written,
+                              (variableIndex, value) =>
+                                  instructions.push({
+                                      setDependency:
+                                          dependencyNamesByKey[key].child,
+                                      desiredValue:
+                                          child.listEntryIndex === undefined
+                                              ? coordinatesOf(value)
+                                              : value,
+                                      childIndex: 0,
+                                      variableIndex,
+                                  }),
+                          );
+                      }
+                      return { success: true, instructions };
+                  },
+              }
+            : {
+                  shadowVariable: true,
+                  returnDependencies: () => ({
+                      entryStructure: {
+                          dependencyType: "stateVariable",
+                          variableName: "entryStructure",
+                      },
+                      children: {
+                          dependencyType: "child",
+                          childGroups: componentGroups,
+                          variableNames: endpointVariables,
+                          variablesOptional: true,
+                      },
+                  }),
+                  definition: ({ dependencyValues }) => ({
+                      setValue: {
+                          entryChildEndpoints:
+                              dependencyValues.entryStructure.map((source) =>
+                                  endpointsOf(
+                                      source.componentInd === undefined
+                                          ? undefined
+                                          : dependencyValues.children[
+                                                source.componentInd
+                                            ],
+                                  ),
+                              ),
+                      },
+                  }),
+                  inverseDefinition({
+                      desiredStateVariableValues,
+                      dependencyValues,
+                      workspace,
+                  }) {
+                      if (!workspace.written) {
+                          workspace.written = {};
+                      }
+                      const instructions = [];
+                      for (const [key, desired] of Object.entries(
+                          desiredStateVariableValues.entryChildEndpoints,
+                      )) {
+                          const written = (workspace.written[key] = {
+                              ...workspace.written[key],
+                              ...desired,
+                          });
+                          const componentInd =
+                              dependencyValues.entryStructure[Number(key)]
+                                  ?.componentInd;
+                          const child = dependencyValues.children[componentInd];
+                          if (!child) {
+                              continue;
+                          }
+                          writesToChild(
+                              child,
+                              written,
+                              (variableIndex, value) =>
+                                  instructions.push({
+                                      setDependency: "children",
+                                      desiredValue:
+                                          child.listEntryIndex === undefined
+                                              ? coordinatesOf(value)
+                                              : value,
+                                      childIndex: componentInd,
+                                      variableIndex,
+                                  }),
+                          );
+                      }
+                      return { success: true, instructions };
+                  },
+              };
 
         // A displacement written to an entry from a `<vector>` among the
         // children is written with its tail (`entryChildEndpoints`).
         stateVariableDefinitions[arrayName] = withDisplacementsWrittenWithTails(
             stateVariableDefinitions[arrayName],
             arrayName,
+            perEntry,
         );
 
-        // The tail of each entry: the child's, the one written to it, the
-        // one a `copy=` holds, or the origin. It travels with the entry, so
+        // The tail of each entry: the child's, the one written to it or to
+        // its shadowed value, or the origin. It travels with the entry, so
         // a copy of one (`<vector extend="$vl[2]"/>`) has its tail.
         stateVariableDefinitions.entryTails = {
             isArray: true,
@@ -375,16 +490,35 @@ export default class VectorList extends GraphicalValueList {
             returnArraySize({ dependencyValues }) {
                 return [dependencyValues.numEntries];
             },
-            returnArrayDependenciesByKey: () => ({
+            returnArrayDependenciesByKey: ({ arrayKeys }) => ({
+                // each entry's endpoints alone, where the list holds them
+                // entry by entry
+                dependenciesByKey: perEntry
+                    ? Object.fromEntries(
+                          arrayKeys.map((arrayKey) => [
+                              arrayKey,
+                              {
+                                  endpoints: {
+                                      dependencyType: "stateVariable",
+                                      variableName: `entryChildEndpoint${Number(arrayKey) + 1}`,
+                                  },
+                              },
+                          ]),
+                      )
+                    : {},
                 globalDependencies: {
                     entryStructure: {
                         dependencyType: "stateVariable",
                         variableName: "entryStructure",
                     },
-                    entryChildEndpoints: {
-                        dependencyType: "stateVariable",
-                        variableName: "entryChildEndpoints",
-                    },
+                    ...(perEntry
+                        ? {}
+                        : {
+                              entryChildEndpoints: {
+                                  dependencyType: "stateVariable",
+                                  variableName: "entryChildEndpoints",
+                              },
+                          }),
                     pieceTailWrites: {
                         dependencyType: "stateVariable",
                         variableName: "pieceTailWrites",
@@ -393,17 +527,26 @@ export default class VectorList extends GraphicalValueList {
                         dependencyType: "stateVariable",
                         variableName: "tailsShadow",
                     },
-                    numDimensions: {
+                    // each entry's own, which its tail has
+                    entryNumDimensions: {
                         dependencyType: "stateVariable",
-                        variableName: "numDimensions",
+                        variableName: "entryNumDimensions",
                     },
                 },
             }),
-            arrayDefinitionByKey({ globalDependencyValues, arrayKeys }) {
+            arrayDefinitionByKey({
+                globalDependencyValues,
+                dependencyValuesByKey,
+                arrayKeys,
+            }) {
                 const entryTails = {};
                 for (const arrayKey of arrayKeys) {
                     entryTails[arrayKey] = entryTail(
-                        globalDependencyValues,
+                        withEndpoints(
+                            globalDependencyValues,
+                            dependencyValuesByKey,
+                            arrayKey,
+                        ),
                         Number(arrayKey),
                     );
                 }
@@ -411,15 +554,16 @@ export default class VectorList extends GraphicalValueList {
             },
             inverseArrayDefinitionByKey({
                 desiredStateVariableValues,
-                globalDependencyValues,
+                globalDependencyValues: globals,
+                dependencyValuesByKey,
+                dependencyNamesByKey,
                 workspace,
             }) {
-                const { entryStructure, entryChildEndpoints, numDimensions } =
-                    globalDependencyValues;
+                const { entryStructure } = globals;
                 const pieceTailWrites = {
-                    ...globalDependencyValues.pieceTailWrites,
+                    ...globals.pieceTailWrites,
                 };
-                let tailsShadow = globalDependencyValues.tailsShadow;
+                let tailsShadow = globals.tailsShadow;
                 const childTails = {};
                 let wrotePiece = false;
                 let wroteShadow = false;
@@ -436,19 +580,42 @@ export default class VectorList extends GraphicalValueList {
                     if (!workspace.writtenTails) {
                         workspace.writtenTails = {};
                     }
-                    let tail = withNumDimensions(
-                        coordinatesValue(convertValueToMathExpression(value)),
-                        numDimensions,
+                    const globalDependencyValues = withEndpoints(
+                        globals,
+                        dependencyValuesByKey,
+                        key,
                     );
+                    // A tail keeps the entry's own dimension (D53 item 1,
+                    // D85 item 6): another snaps back whole, rather than
+                    // being cut to the `<vector>` it comes from (#2775).
+                    // vector arithmetic (`$T+(1,1)`) is the coordinates
+                    // it evaluates to, as for a `<vector>`'s tail (#2775)
+                    const given = coordinatesValue(
+                        coordinatesValueOf(convertValueToMathExpression(value)),
+                    );
+                    const current = entryTail(globalDependencyValues, ind);
+                    if (
+                        !editKeepsDimension(
+                            given,
+                            coordinatesOf(current).length,
+                        )
+                    ) {
+                        return { success: false };
+                    }
+                    let tail = given;
                     if (hasUnspecifiedCoordinate(tail)) {
                         tail = withSpecifiedCoordinates(
                             tail,
-                            workspace.writtenTails[ind] ??
-                                entryTail(globalDependencyValues, ind),
+                            workspace.writtenTails[ind] ?? current,
                         );
                     }
                     workspace.writtenTails[ind] = tail;
-                    if (entryChildEndpoints[ind] !== null) {
+                    if (
+                        globalDependencyValues.entryChildEndpoints[ind] !==
+                            null &&
+                        globalDependencyValues.entryChildEndpoints[ind] !==
+                            undefined
+                    ) {
                         childTails[ind] = tail;
                     } else if (source.writeKey !== undefined) {
                         pieceTailWrites[source.writeKey] = tail;
@@ -461,15 +628,24 @@ export default class VectorList extends GraphicalValueList {
                 }
                 const instructions = [];
                 if (Object.keys(childTails).length > 0) {
-                    instructions.push({
-                        setDependency: "entryChildEndpoints",
-                        desiredValue: Object.fromEntries(
-                            Object.entries(childTails).map(([ind, tail]) => [
-                                ind,
-                                { tail },
-                            ]),
-                        ),
-                    });
+                    if (perEntry) {
+                        for (const [ind, tail] of Object.entries(childTails)) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[ind].endpoints,
+                                desiredValue: { tail },
+                            });
+                        }
+                    } else {
+                        instructions.push({
+                            setDependency: "entryChildEndpoints",
+                            desiredValue: Object.fromEntries(
+                                Object.entries(childTails).map(
+                                    ([ind, tail]) => [ind, { tail }],
+                                ),
+                            ),
+                        });
+                    }
                 }
                 if (wrotePiece) {
                     instructions.push({
@@ -505,10 +681,6 @@ export default class VectorList extends GraphicalValueList {
                     dependencyType: "stateVariable",
                     variableName: arrayName,
                 },
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
             }),
             definition: ({ dependencyValues }) => ({
                 setValue: {
@@ -516,10 +688,7 @@ export default class VectorList extends GraphicalValueList {
                         const childHead =
                             dependencyValues.entryChildEndpoints[ind]?.head;
                         if (childHead !== undefined) {
-                            return withNumDimensions(
-                                childHead,
-                                dependencyValues.numDimensions,
-                            );
+                            return childHead;
                         }
                         return sumOf(tail, dependencyValues.values[ind]);
                     }),
@@ -550,7 +719,9 @@ export default class VectorList extends GraphicalValueList {
         };
 
         // The tail and head of each entry as numbers, which its renderer
-        // draws.
+        // draws, with the entry's own number of dimensions (D53 item 1), as
+        // a `<vector>` of that dimension has, and as a point list's entry is
+        // drawn with its own coordinates (`entryNumericalXs`).
         stateVariableDefinitions.entryNumericalEndpoints = {
             returnDependencies: () => ({
                 entryTails: {
@@ -561,24 +732,18 @@ export default class VectorList extends GraphicalValueList {
                     dependencyType: "stateVariable",
                     variableName: "entryHeads",
                 },
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
             }),
             definition: ({ dependencyValues }) => ({
                 setValue: {
                     entryNumericalEndpoints: dependencyValues.entryTails.map(
                         (tail, ind) => {
                             const endpoints = [
-                                numericalCoordinates(tail),
-                                numericalCoordinates(
-                                    dependencyValues.entryHeads[ind],
-                                ),
-                            ];
+                                tail,
+                                dependencyValues.entryHeads[ind],
+                            ].map(numericalCoordinates);
                             // a vector in one dimension has numbers for
                             // endpoints, as for a `<vector>`
-                            return dependencyValues.numDimensions === 1
+                            return endpoints[1].length === 1
                                 ? endpoints.map((x) => x[0])
                                 : endpoints;
                         },
@@ -595,10 +760,6 @@ export default class VectorList extends GraphicalValueList {
                     dependencyType: "stateVariable",
                     variableName: "entryNumericalEndpoints",
                 },
-                numDimensions: {
-                    dependencyType: "stateVariable",
-                    variableName: "numDimensions",
-                },
             }),
             definition: ({ dependencyValues }) => ({
                 setValue: {
@@ -607,7 +768,10 @@ export default class VectorList extends GraphicalValueList {
                             (endpoints) =>
                                 nearestPointOfSegment(
                                     endpoints,
-                                    dependencyValues.numDimensions,
+                                    // the entry's own (D53 item 1)
+                                    Array.isArray(endpoints[1])
+                                        ? endpoints[1].length
+                                        : 1,
                                 ),
                         ),
                 },
@@ -870,9 +1034,30 @@ export default class VectorList extends GraphicalValueList {
 }
 
 /**
+ * The global dependency values of `entryTails` with `entryChildEndpoints`
+ * holding the endpoints of entry `arrayKey`, read entry by entry
+ * (`dependencyValuesByKey`) where the list holds them so.
+ */
+function withEndpoints(
+    globalDependencyValues,
+    dependencyValuesByKey,
+    arrayKey,
+) {
+    if ("entryChildEndpoints" in globalDependencyValues) {
+        return globalDependencyValues;
+    }
+    return {
+        ...globalDependencyValues,
+        entryChildEndpoints: {
+            [arrayKey]: dependencyValuesByKey[arrayKey]?.endpoints ?? null,
+        },
+    };
+}
+
+/**
  * The tail of entry `ind`, from `entryTails`'s dependencies: the child's,
- * the one written to it, the one a `copy=` holds, or the origin, with the
- * list's number of dimensions.
+ * the one written to it or to its shadowed value, or the origin, with the
+ * entry's own number of dimensions (D53 item 1).
  */
 function entryTail(
     {
@@ -880,39 +1065,43 @@ function entryTail(
         entryChildEndpoints,
         pieceTailWrites,
         tailsShadow,
-        numDimensions,
+        entryNumDimensions,
     },
     ind,
 ) {
     const source = entryStructure[ind];
-    let tail = entryChildEndpoints[ind]?.tail;
-    if (tail === undefined) {
-        const written =
-            source?.writeKey !== undefined
-                ? pieceTailWrites[source.writeKey]
-                : source?.shadowInd !== undefined
-                  ? tailsShadow?.[source.shadowInd]
-                  : undefined;
-        tail =
-            written === undefined || written === null
-                ? me.fromAst(0)
-                : coordinatesValue(written);
+    const childTail = entryChildEndpoints[ind]?.tail;
+    if (childTail !== undefined) {
+        return coordinatesValue(childTail);
     }
-    return withNumDimensions(tail, numDimensions);
+    const written =
+        source?.writeKey !== undefined
+            ? pieceTailWrites[source.writeKey]
+            : source?.shadowInd !== undefined
+              ? tailsShadow?.[source.shadowInd]
+              : undefined;
+    const tail =
+        written === undefined || written === null
+            ? me.fromAst(0)
+            : coordinatesValue(written);
+    // a tail written before a whole-list write changed the entry's
+    // dimension (D85 item 2) is given the entry's
+    const numDimensions = entryNumDimensions?.[ind];
+    return Number.isFinite(numDimensions)
+        ? withNumDimensions(tail, numDimensions)
+        : tail;
 }
 
 /**
  * `value`, a math of coordinates, with its first coordinates the numbers
- * `numbers` and the rest as they are.
+ * `numbers` and the rest as they are: its own number of them, so that a drag
+ * in a graph keeps an entry of one dimension (D53 item 1, D85 item 6).
  */
 function withCoordinates(value, numbers) {
-    const coordinates = coordinatesOf(value);
     return vectorOf(
-        numbers.length >= coordinates.length
-            ? numbers.map((x) => me.fromAst(x))
-            : coordinates.map((x, i) =>
-                  i < numbers.length ? me.fromAst(numbers[i]) : x,
-              ),
+        coordinatesOf(value).map((x, i) =>
+            i < numbers.length ? me.fromAst(numbers[i]) : x,
+        ),
     );
 }
 
@@ -923,11 +1112,31 @@ function withCoordinates(value, numbers) {
  * `<collect>` gathers) written with its tail, through
  * `entryChildEndpoints`; the others as `values` writes them.
  */
-export function withDisplacementsWrittenWithTails(values, arrayName) {
+export function withDisplacementsWrittenWithTails(
+    values,
+    arrayName,
+    perEntry = false,
+) {
     return {
         ...values,
         returnArrayDependenciesByKey(args) {
             const dependencies = values.returnArrayDependenciesByKey(args);
+            if (perEntry) {
+                // each entry's endpoints alone (D79)
+                dependencies.dependenciesByKey = {
+                    ...dependencies.dependenciesByKey,
+                };
+                for (const arrayKey of args.arrayKeys) {
+                    dependencies.dependenciesByKey[arrayKey] = {
+                        ...dependencies.dependenciesByKey[arrayKey],
+                        endpoints: {
+                            dependencyType: "stateVariable",
+                            variableName: `entryChildEndpoint${Number(arrayKey) + 1}`,
+                        },
+                    };
+                }
+                return dependencies;
+            }
             dependencies.globalDependencies = {
                 ...dependencies.globalDependencies,
                 entryChildEndpoints: {
@@ -938,12 +1147,15 @@ export function withDisplacementsWrittenWithTails(values, arrayName) {
             return dependencies;
         },
         async inverseArrayDefinitionByKey(args) {
-            const { entryChildEndpoints } = args.globalDependencyValues;
+            const endpointsOf = (arrayKey) =>
+                perEntry
+                    ? args.dependencyValuesByKey[arrayKey]?.endpoints
+                    : args.globalDependencyValues.entryChildEndpoints[arrayKey];
             const desired = args.desiredStateVariableValues[arrayName];
             const others = {};
             const toChildren = {};
             for (const [arrayKey, value] of Object.entries(desired)) {
-                if (entryChildEndpoints[arrayKey]) {
+                if (endpointsOf(arrayKey)) {
                     toChildren[arrayKey] = value;
                 } else {
                     others[arrayKey] = value;
@@ -975,26 +1187,64 @@ export function withDisplacementsWrittenWithTails(values, arrayName) {
                     args.workspace.writtenEntries = {};
                 }
                 const writtenEntries = args.workspace.writtenEntries;
+                // the entries an earlier piece of the same write was
+                // refused for
+                if (!args.workspace.refusedEntries) {
+                    args.workspace.refusedEntries = {};
+                }
+                const refused = args.workspace.refusedEntries;
                 const written = {};
                 for (const [arrayKey, value] of Object.entries(toChildren)) {
-                    let displacement = withNumDimensions(
-                        coordinatesValue(convertValueToMathExpression(value)),
-                        args.globalDependencyValues.numDimensions,
+                    if (refused[arrayKey]) {
+                        return { success: false };
+                    }
+                    const before = (await args.stateValues[arrayName])[
+                        arrayKey
+                    ];
+                    const given = coordinatesValue(
+                        convertValueToMathExpression(value),
                     );
+                    // the entry's own dimension, its source's (D53 item 1)
+                    let displacement;
+                    if (
+                        !editKeepsDimension(given, coordinatesOf(before).length)
+                    ) {
+                        // a write split by coordinate is refused whole, as
+                        // `graphicalEntryValuesDefinition` refuses it: the
+                        // vector is written what it had before the write
+                        refused[arrayKey] = true;
+                        if (writtenEntries[arrayKey] === undefined) {
+                            return { success: false };
+                        }
+                        displacement = before;
+                    } else {
+                        displacement = given;
+                    }
                     if (hasUnspecifiedCoordinate(displacement)) {
                         displacement = withSpecifiedCoordinates(
                             displacement,
-                            writtenEntries[arrayKey] ??
-                                (await args.stateValues[arrayName])[arrayKey],
+                            writtenEntries[arrayKey] ?? before,
                         );
                     }
                     writtenEntries[arrayKey] = displacement;
                     written[arrayKey] = { displacement };
                 }
-                instructions.push({
-                    setDependency: "entryChildEndpoints",
-                    desiredValue: written,
-                });
+                if (perEntry) {
+                    for (const [arrayKey, endpoints] of Object.entries(
+                        written,
+                    )) {
+                        instructions.push({
+                            setDependency:
+                                args.dependencyNamesByKey[arrayKey].endpoints,
+                            desiredValue: endpoints,
+                        });
+                    }
+                } else {
+                    instructions.push({
+                        setDependency: "entryChildEndpoints",
+                        desiredValue: written,
+                    });
+                }
             }
             return { success: true, instructions };
         },
@@ -1041,14 +1291,20 @@ export function writesToVector(written, stateValues) {
 /** The sum of two maths of coordinates, coordinate by coordinate. */
 export function sumOf(a, b) {
     const bs = coordinatesOf(b);
-    return vectorOf(coordinatesOf(a).map((x, i) => x.add(bs[i]).simplify()));
+    return vectorOf(
+        coordinatesOf(a).map((x, i) =>
+            x.add(bs[i] ?? me.fromAst(0)).simplify(),
+        ),
+    );
 }
 
 /** The difference of two maths of coordinates, coordinate by coordinate. */
 export function differenceOf(a, b) {
     const bs = coordinatesOf(b);
     return vectorOf(
-        coordinatesOf(a).map((x, i) => x.subtract(bs[i]).simplify()),
+        coordinatesOf(a).map((x, i) =>
+            x.subtract(bs[i] ?? me.fromAst(0)).simplify(),
+        ),
     );
 }
 

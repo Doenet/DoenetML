@@ -42,13 +42,9 @@ line-equation-invalid-format = ኣብ ተለዋወጥቲ { $variable1 } ከም�
 
 ray-overprescribed-through = እቲ ጩራ ብ through፡ endpoint ከምኡ'ውን direction ብሓባር ተገሊጹ። እቲ እተገልጸ through ኣይግደስን።
 
-ray-dimension-mismatch = numDimensions ኣብቲ ጩራ ኣይሰማምዕን።
-
 ## `<vector>`
 
 vector-overprescribed-head = እቲ ቬክተር ብ head፡ tail ከምኡ'ውን displacement ብሓባር ተገሊጹ። እቲ እተገልጸ head ኣይግደስን።
-
-vector-dimension-mismatch = numDimensions ኣብቲ ቬክተር ኣይሰማምዕን።
 
 ## Attracting and constraining
 

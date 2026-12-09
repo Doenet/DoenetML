@@ -45,13 +45,9 @@ line-equation-invalid-format = { $variable1 } және { $variable2 } айным
 
 ray-overprescribed-through = Сәуле through, endpoint және direction арқылы берілген. Берілген through еленбейді.
 
-ray-dimension-mismatch = сәуледе numDimensions сәйкес келмейді.
-
 ## `<vector>`
 
 vector-overprescribed-head = Вектор head, tail және displacement арқылы берілген. Берілген head еленбейді.
-
-vector-dimension-mismatch = векторда numDimensions сәйкес келмейді.
 
 ## Attracting and constraining
 

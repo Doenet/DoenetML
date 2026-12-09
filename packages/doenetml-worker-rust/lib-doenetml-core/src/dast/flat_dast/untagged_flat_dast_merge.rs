@@ -11,10 +11,10 @@ use super::{
 /// The attributes of `elm`, in the order they were written in the source.
 ///
 /// `DastElement::attributes` is a `HashMap`, so its own order is arbitrary and
-/// varies between runs of the same program. Sorting by `position` recovers the
-/// authored order. Attributes synthesized during normalization carry no
-/// `position`; they sort after the authored ones, by name, so the order is
-/// total and deterministic either way.
+/// differs from one map to the next, even within one run of the same program.
+/// Sorting by `position` recovers the authored order. Attributes synthesized
+/// during normalization carry no `position`; they sort after the authored
+/// ones, by name, so the order is total and deterministic either way.
 ///
 /// Source order is also the order a `Vec<DastAttribute>` would give if #122
 /// replaces the map, so indices minted under this ordering do not move again
@@ -79,8 +79,8 @@ impl FlatRoot {
                     .iter()
                     .map(|child| self.merge_content(child, Some(idx)))
                     .collect();
-                // `DastElement::attributes` is a `HashMap`, and Rust randomizes
-                // its iteration order on purpose. Everything below allocates
+                // `DastElement::attributes` is a `HashMap`, and std gives every
+                // map its own iteration order. Everything below allocates
                 // node indices as it walks, so an unordered walk hands the same
                 // document different indices from one build to the next -- and
                 // saved reader state is keyed on those indices, which is how a
@@ -259,6 +259,7 @@ impl FlatRoot {
         self.nodes[idx] = FlatNode::Error(FlatError {
             message: node.message.clone(),
             unresolved_path: None,
+            input: None,
             error_type: node.error_type.unwrap_or_default(),
             // Carried straight through: the core reads neither, but the
             // worker on the far side needs both to re-render the message

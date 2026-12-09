@@ -35,6 +35,237 @@ Try dragging the point on the graph: the coordinates shown above update to
 match, because `$p` is the same point as `p` — a reference, not a separate
 copy.
 
+Writing `$p` is the same as writing `<point extend="$p"/>{:dn}`, and an
+`extend` is always the same component again: it can have its own name and look
+different, but it can't change what the component makes or what its state can
+hold, and trying to is an error that says what to write instead. For example,
+an `extend` of an `<answer>{:dn}` shares its responses and credit, so it can't be
+given another input or `<award>{:dn}`, or a grading attribute such as `weight`
+or `symbolicEquality`; it can be given a `<label>{:dn}`, or `showCorrectness`. To
+make an answer that grades differently, use `copy`.
+
+What an `extend` may be given depends on what the component is. A value, such
+as a `<math>{:dn}` or a `<text>{:dn}`, or an object, such as a `<point>{:dn}`, is
+what it holds, so children written inside an `extend` of one are an error. Write
+a new tag holding the reference instead, `<math>$m+1</math>{:dn}` or
+`<text>$t there</text>{:dn}`, or, for an object, make a new one with `copy`:
+`<point copy="$P">(3,4)</point>{:dn}`. A container, such as a `<section>{:dn}`, a
+`<p>{:dn}` or a `<graph>{:dn}`, presents what it holds, so its `extend` shows the
+same content again, still linked, and may present more: children written inside
+are added after the source's, and a `<title>{:dn}` replaces its title. So
+may a list (a `<list>{:dn}` or a typed list, such as a `<mathList>{:dn}`),
+whose entries stay recognizably the source's:
+`<mathList name="e" extend="$l">3 4</mathList>{:dn}` of a two-entry `l` is
+`l`'s entries, shared and linked both ways, then `3 4`, its own, as
+`<mathList>$l 3 4</mathList>{:dn}` is. Its properties are its own
+(`$e.numItems` is 4), what it adds is read as in that list (an entry of
+another type is an error, a child the list doesn't take is left out with a
+warning), and a name among `l`'s entries, `$e.h`, is `l`'s. Set as a whole,
+by an `<updateValue>{:dn}` or a bound input, it keeps its count. The source
+may be any collection: `<list extend="$s">3</list>{:dn}` of a
+`<sequence>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}`, `<collect>{:dn}` or
+`<repeat>{:dn}`, or of a property such as `$P.xs`, is its items then `3`. A
+`<sequence>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}` or `<collect>{:dn}` makes
+its items itself, so its own `extend` can't be given children: write
+`<list>$s 3</list>{:dn}`. An
+`extend` may be given a `<label>{:dn}`, a `<shortDescription>{:dn}` or a
+`<description>{:dn}` where its tag takes one, such as a `<label>{:dn}` on a
+`<point>{:dn}` or an input. A tag that takes none, such as a `<number>{:dn}` or
+a `<text>{:dn}`, can't be given one on an `extend` either:
+`<number extend="$n"><label>L</label></number>{:dn}` is an error, as any other
+child is.
+
+```doenet-editor-horiz
+<section name="mySec">
+  <title>Original title</title>
+  <p>A value: <math name="m">x</math></p>
+</section>
+
+<section extend="$mySec">
+  <title>New title</title>
+  <p>The same content, with a new title and this paragraph.</p>
+</section>
+
+<p>One more: <math>$m+1</math></p>
+```
+
+#### References to a hidden component
+
+A component written with `hide` is hidden wherever it is referenced, whatever
+kind of component it is (inputs and answers aside, below): a `<math>{:dn}`, a
+`<point>{:dn}`, a `<group>{:dn}`, a `<select>{:dn}`, a `<repeat>{:dn}`, a
+`<sequence>{:dn}` or another list. A reference written with its own `hide` is
+hidden or shown as it says, so `<group extend="$g" hide="false"/>{:dn}` shows a
+hidden group. A reference to a named reference is hidden as that reference
+is: `$x2` of `<group name="x2" extend="$s"/>{:dn}` is hidden when the
+`<select>{:dn}` `s` is, and `$e2` of `<text name="e2" extend="$s" hide/>{:dn}`
+is hidden by its own `hide`.
+
+Hiding that comes from where a component sits does not carry to a reference.
+A reference to a component inside a hidden `<section>{:dn}` or `<p>{:dn}`, or
+inside a `<setup>{:dn}`, is shown. To define something once and show it only
+elsewhere, put it in a `<setup>{:dn}`.
+
+A reference to one part of a hidden component, such as `$s[1]` of a hidden
+`<select>{:dn}` or `$l[2]` of a hidden list, or to a property of it, such as
+`$P.x`, is shown.
+
+Inputs and answers are the exception. A bare reference to an input is its
+value, not the input, so it is a reference to a property and is shown:
+`$mi` of a `<mathInput name="mi" hide>{:dn}` shows the value entered. A second
+input made with `<mathInput extend="$mi"/>{:dn}` is the input itself, and is
+hidden with it. Likewise, `$a` of an `<answer name="a" hide>{:dn}` shows its
+submitted response (a blank until one is submitted).
+
+```doenet-editor-horiz
+<group name="hidden" hide><text>in a hidden group</text></group>
+<setup>
+  <group name="defined"><text>defined in a setup</text></group>
+</setup>
+<numberList name="nums" hide>1 2 3</numberList>
+
+<p>Hidden: $hidden</p>
+<p>Shown with its own <c>hide</c>: <group extend="$hidden" hide="false"/></p>
+<p>Shown from a setup: $defined</p>
+<p>One entry of a hidden list: $nums[2]</p>
+```
+
+### Making an independent copy: `copy` and `copyWithState`
+
+An `extend` is the same component again. To make a new component that starts
+from another and then changes on its own, use `copy` or `copyWithState`.
+
+- `<T copy="$x"/>{:dn}` is as if `x`'s DoenetML were written again in its place.
+  Attributes written on the copy override `x`'s. An attribute a `<T>{:dn}` doesn't
+  have is an error, as on a tag written without `copy`, and on an `extend` and a
+  `copyWithState` too; the copy is still made, as if it weren't written. On a
+  `<module>{:dn}`, that is an attribute its `<moduleAttributes>{:dn}` don't
+  declare. Children written inside a copy
+  of a value or an object are its content in place of `x`'s, read as they are
+  on a tag written on its own: `<number copy="$n">5</number>{:dn}` is `5`
+  whatever `n` holds, and the coordinates in
+  `<point copy="$P">(3,4)</point>{:dn}` put it at (3,4), as `xs="3 4"` would.
+  A `<label>{:dn}`, `<shortDescription>{:dn}` or `<description>{:dn}` written
+  there replaces only `x`'s label or description, and keeps its content. A
+  constraint, such as `<constrainToGrid/>{:dn}` in a copy of a point, is added
+  to `x`'s, and the point keeps `x`'s coordinates. A child the copy ignores,
+  with a warning, such as a `<bezierControls>{:dn}` in a copy of a curve with no
+  `through` points, leaves `x`'s content. So does a child the tag doesn't take,
+  which is an invalid child, with a warning: a `<point>{:dn}` in a copy of a
+  `<number>{:dn}` (a number can't be made from a point), or a `<label>{:dn}`
+  in a copy of a tag that takes no label, such as a `<text>{:dn}`.
+  Children written inside a copy of a container, such as a `<p>{:dn}` or a
+  `<section>{:dn}`, are added after `x`'s. So are those of a tag whose
+  children are a set of like things it holds: the entries of a list (a
+  `<list>{:dn}` or a typed list, such as a `<mathList>{:dn}`), the awards and
+  inputs of an `<answer>{:dn}`, the choices of a `<choiceInput>{:dn}`, the
+  actions of a `<triggerSet>{:dn}`, and the children of
+  `<considerAsResponses>{:dn}`, `<constraintUnion>{:dn}`,
+  `<annotations>{:dn}`, `<styleDefinitions>{:dn}` and
+  `<feedbackDefinitions>{:dn}`. So `<mathList copy="$ml">3 4</mathList>{:dn}`
+  of `<mathList name="ml">1 2</mathList>{:dn}` is `1, 2, 3, 4`: `ml`'s entries,
+  as they were written, then its own. The list takes what is written in it as
+  it would on its own: a child it doesn't take, such as a `<circle>{:dn}` or a
+  `<label>{:dn}` in a `<mathList>{:dn}`, is left out with a warning, and the
+  copy keeps `ml`'s entries. An entry may read another of the copy's:
+  `<numberList name="L2" copy="$L">5 <number>$L2[3]+1</number></numberList>{:dn}`
+  of a two-entry `L` ends `5, 6`. A name among `ml`'s entries, `$L2.h` for an
+  entry `h` of `L`, names that entry of the copy.
+  A copy written as another tag still takes the `fixed` and `fixLocation`
+  written on `x`: `<text copy="$x"/>{:dn}` of a `<math name="x" fixed>{:dn}`
+  is fixed.
+  It starts as written content does: an input starts at its
+  `prefill`, a point where it was written, whatever the reader has done to `x`.
+  A random component inside it, such as a `<select>{:dn}`, makes its own random
+  choices, so two copies of one source can differ. Its choices are fixed for a
+  given variant and kept through a reload.
+- `<T copyWithState="$x"/>{:dn}` is a copy that also starts with `x`'s current
+  state: what the reader has entered or moved, and the random choices of `x`
+  and of everything inside it. It keeps that snapshot through a reload. A
+  copy of an input the reader has typed into but not yet entered starts with
+  what was typed, entered.
+
+Below, type in the first input and drag the point, then check the box. The
+`copy` starts at the prefill and where the point was written, while the
+`copyWithState` starts where you left them.
+
+```doenet-editor-horiz
+<mathInput name="mi" prefill="1"><label>Number</label></mathInput>
+<graph size="small">
+  <shortDescription>A graph with a draggable point P</shortDescription>
+  <point name="P">(1,2)</point>
+</graph>
+<booleanInput name="show"><label>Show copies</label></booleanInput>
+<conditionalContent condition="$show">
+  <p>copy: <mathInput copy="$mi"/>, <point copy="$P"/></p>
+  <p>copyWithState: <mathInput copyWithState="$mi"/>, <point copyWithState="$P"/></p>
+</conditionalContent>
+```
+
+An attribute that decides what a random component chooses, such as
+`numToSelect` on a `<select>{:dn}`, can't be written on a `copyWithState`, which
+keeps the choices it copies; that is an error that says to use `copy`, which
+makes a new component that chooses again. Neither form follows later changes
+to `x`, and neither changes `x`.
+
+A copy of a name inside a case of a `<conditionalContent>{:dn}`, such as
+`<p copy="$cc.p"/>{:dn}`, keeps showing the case it was made from when another
+case is shown, and keeps it through a reload, as does a copy through a
+`<conditionalContent>{:dn}` that extends another, such as `$e.p` with
+`<conditionalContent extend="$cc" name="e"/>{:dn}`. A `<conditionalContent>{:dn}`
+written as a copy, `<conditionalContent copy="$cc"/>{:dn}`, is a new one: it
+shows the case its own conditions select, as `cc` does.
+
+A copy of a property, such as `<math copy="$P.x"/>{:dn}`, has no DoenetML to
+write again, so it holds the value the property had when the copy was made.
+
+#### When a drag reaches one value twice
+
+A point at `($x, $x+1)`, dragged to (3, 10), asks `x` to be 3 for its first
+coordinate and 9 for its second. The first coordinate wins, so `x` becomes 3
+and the point lands at (3, 4). The same holds for every graphical component:
+the first coordinate of the first point written wins, whether that point is a
+vertex of a `<polygon>{:dn}` or `<polyline>{:dn}`, an endpoint of a
+`<lineSegment>{:dn}`, the tail (then the head) of a `<vector>{:dn}`, a point
+a `<curve>{:dn}` or `<circle>{:dn}` passes through, a corner of a
+`<rectangle>{:dn}`, or a point a `<repeat>{:dn}` makes. It holds however the
+coordinates are written: as text, as one `<math>{:dn}` such as
+`<point coords="($x, $x+1)"/>{:dn}`, or as separate `x` and `y`. A
+`<math>{:dn}` that reads `x` twice, as `<math>($x, $x+1)</math>{:dn}` does,
+keeps its first write too, also when it is changed through an input bound to
+it.
+
+A whole object dragged whose points read one value in different ways, as a
+`<lineSegment endpoints="($x, 1) (2$x, 3)"/>{:dn}` does, moves rigidly when it
+can. When it can't, it takes what the writes give and changes its shape: the
+first point's write wins, and the rest of the object is not moved along to make
+up for where the other point landed. Dragged by (2, 0) from `x` = 1, this
+segment ends with `x` = 3, from (3, 1) to (6, 3). A `<polyline>{:dn}`,
+`<polygon>{:dn}` or `<triangle>{:dn}` with `rigid` or `preserveSimilarity` keeps
+its shape instead: a drag ends only in a move its attributes allow, and one that
+can't leaves it where it was.
+
+#### Changing `fixed` through a reference
+
+An input bound to a reference's `fixed` or `fixLocation`, or an
+`<updateValue>{:dn}` that targets it, changes it this way:
+
+- an `extend` shares `x`'s `fixed`, so changing it changes `x`'s, and it can
+  be turned on and off again, also when it makes another type
+  (`<number extend="$x"/>{:dn}`). It shares `x`'s `fixLocation` the same way.
+  A component inside an extend of a container does the same with what it
+  extends;
+- a `copy` has its own `fixed`, so changing it changes only the copy;
+- a reference with `fixed` written on it changes only that;
+- a reference to a property (`<math extend="$m.value"/>{:dn}`,
+  `<math extend="$P.x"/>{:dn}`, `<mathList extend="$P.xs"/>{:dn}`, or
+  `<math extend="$mi"/>{:dn}`, as a reference to an input is its value), or to
+  an entry of a list (`<math extend="$ml[1]"/>{:dn}`, `$ml[1].fixed{:dn}`)
+  can't change it: the input snaps back. A property is a value, not the
+  component, so this holds for `fixLocation` as for `fixed`. The
+  entries of a `<sequence>{:dn}` are fixed, and a reference to one can't unfix
+  it.
+
 <Callout type="info">
 **DoenetML naming convention:**
 * Can only contain numbers, letters, and underscores
@@ -63,6 +294,42 @@ the full list, and the
 [Properties and Lists](../tutorials/intermediateTutorial/iT2-4-properties)
 tutorial for more worked examples.
 
+### Selecting an entry with `[...]`
+
+Write an index in brackets after a reference to select one entry of what it
+references: a coordinate of a point, an entry of a tuple, a row of a matrix, or
+an entry of a list. A second index selects within that entry, such as the entry
+in a given row and column of a matrix.
+
+```doenet-editor-horiz
+<point name="P">(3,4)</point>
+<math name="m">(8,9)</math>
+<matrix name="A"><row>1 2</row><row>3 4</row></matrix>
+<mathList name="l">10 20 30</mathList>
+
+<p>$P[2], $m[1], $A[2], $A[2][1], $l[3]</p>
+```
+
+Here `$P[2]` is `4`, `$m[1]` is `8`, `$A[2]` is the second row of `A` (as a
+1×2 matrix), `$A[2][1]` is `3`, and `$l[3]` is `30`. What an index selects
+depends on the value, not the tag: a `<math>` holding a matrix is indexed by
+row, like a `<matrix>`. A value that is a single expression, such as
+`<number name="n">5</number>`, has no entries, so `$n[1]` references nothing
+and DoenetML reports a warning. An index after an entry indexes that entry the
+same way, as long as it has entries: `$t[1][2]` of
+`<math name="t">((1,2),(3,4))</math>` is `2`, and `$l[1][2]` of a list whose
+first entry is a tuple is that tuple's second entry. An index past them, such
+as `$P[1][1]` of a point, whose coordinates have no entries, or `$A[1][2][3]`,
+references nothing with the same warning. When the value can change, as for
+`$m[2]` of a `<math>` whose value comes from an input, or that an input's
+`bindValueTo` names, it is an info rather than a warning, since nothing in the
+DoenetML needs to change. It follows the
+value: it is there while the value is a single expression and goes away once it
+is a tuple. A `copy`, such as `<math copy="$m[2]"/>{:dn}`, doesn't follow its
+source, so it keeps the info it was made with, as it keeps what it shows. An index past the last
+entry also references nothing, without a warning, since the number of entries
+can change.
+
 ### Marking where a name ends with `$(...)`
 
 When a reference is followed immediately by other letters, numbers, or
@@ -74,6 +341,303 @@ literal `b`, whereas `$ab` would look for a component named `ab`.
 <number name="a">5</number>
 
 <p>$(a)b is the value of a followed by the letter b.</p>
+```
+
+### Writing a literal `$`
+
+A `$` followed by a letter, an underscore, or `(` starts a reference, and so
+does `$$` followed by one of those, as in `$$f(2)`, which evaluates a function.
+To show a dollar sign there instead, write it as `&dollar;` or `&#36;`. This
+works in text and in attribute values alike. A `$` followed by anything else,
+such as a space or a digit, is already plain text.
+
+```doenet-editor-horiz
+<p name="price">The fee is $5, written in code as &dollar;fee.</p>
+
+<p>Show &#36;(x) as text: <text>&#36;(x)</text></p>
+```
+
+### Writing a reference as a different tag
+
+A tag you write makes that tag. `<math extend="$t"/>{:dn}` or
+`<math copy="$t"/>{:dn}` always makes exactly one `<math>`, so `$t + 1`, a
+property of it, and an answer that checks it all read one math. A bare
+reference is different: `$t` takes the shape of what it finds, and may be
+nothing.
+
+When `t` is not a `<math>`, the tag asks for a math made from `t`. That works
+only between related types:
+
+* `<math>`, `<number>` and `<text>`, from one another, by value, and a
+  `<text>` from a `<boolean>`, which shows the word `true` or `false`. A
+  boolean is not a number, nor a number or a text a boolean:
+  `<number extend="$b"/>{:dn}` of a `<boolean>` is an error, which suggests
+  `<number convertBoolean>$b</number>{:dn}`, the one way to count a boolean
+  as `1` or `0`, and `<boolean extend="$n"/>{:dn}` of a number suggests a
+  comparison, such as `<boolean>$n != 0</boolean>{:dn}`, as
+  `<boolean extend="$t"/>{:dn}` of a text suggests
+  `<boolean>$t = true</boolean>{:dn}`;
+* `<point>`, `<vector>` and `<coords>`, from one another;
+* a `<math>` from a point, vector or coords, as the tuple of its coordinates,
+  and a point, vector or coords from a math whose value is a tuple;
+* a `<math>`, `<number>`, `<text>` or `<boolean>` from an input, as its value:
+  `<math extend="$mi"/>{:dn}` of a `<mathInput>`, and anything its value can
+  be made into, such as `<point extend="$mi"/>{:dn}` while `mi` holds a tuple;
+* an `<angle>` as the `<math>` of its measure, and from a math, number or
+  text, as its measure in radians: `<angle extend="$m"/>{:dn}`. A text is read
+  as the math `<math extend="$t"/>{:dn}` makes, so a text `x` is an angle of
+  `x` radians. An angle is made only from such a value:
+  `<angle extend="$P"/>{:dn}` of a point (or a vector, a `<matrix>`, a
+  `<line>`) is an error, and one made from a math or a text whose value is a
+  tuple, a list, a set or an interval is missing until it is a measure. A
+  text that can't be read as math, such as `\frac{\pi}{2}` without `isLatex`
+  on the `<text>{:dn}`, makes a blank math, and an angle made from it is
+  missing, with a note saying so;
+* another component as what it stands for wherever its own tag can't go, and
+  nothing further: a `<line>` as the `<math>` of its equation, an `<ion>` as
+  the `<text>` of its name, a `<label>` as its `<text>`. A line is not a
+  number, so `<number extend="$line"/>{:dn}` is an error, which suggests the
+  property meant, `<number>$line.slope</number>{:dn}`. So is
+  `<text extend="$line"/>{:dn}`, which suggests
+  `<text>$line.equation</text>{:dn}`, and a `<number>{:dn}` holding `$line` is
+  a blank, with a warning, also when the line is shown by a composite it names,
+  as `$cc` of a `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`, or
+  by a `<conditionalContent>{:dn}` written in the `<number>{:dn}`.
+
+A `<group>` can be made from another `<group>`, an iteration (`$r[1]`), a
+pick, a `<conditionalContent>` or a `<select>` that picks one, and holds what
+it holds. Two kinds of source keep their kind, and a group made from one is an
+error:
+
+* one component that isn't a composite, whether a value, an input, a
+  `<point>` or a container such as a `<p>` or a `<section>`:
+  `<group extend="$m"/>{:dn}` of a `<math>` is an error. Write
+  `<group>$m</group>{:dn}` for a group holding it, or
+  `<math extend="$m"/>{:dn}` for the same math again. A property or an entry
+  of a list counts as the component it gives, so `<group extend="$m.value"/>{:dn}`
+  and `<group extend="$ml[1]"/>{:dn}` are errors too. So is a
+  `<selectFromSequence>`, `<selectRandomNumbers>` or another chooser that picks
+  one value, as `<group extend="$s"/>{:dn}` of a `<selectFromSequence>` picking
+  one number: it stands for that number;
+* a collection, such as a list, a `<repeat>`, a `<collect>`, a `<sequence>`, a
+  `<sort>`, a `<shuffle>` or a `<select>` that picks several:
+  `<group extend="$r"/>{:dn}` of a `<repeat>` is an error. Write
+  `<group>$r</group>{:dn}` for a group holding it, or
+  `<repeat extend="$r"/>{:dn}` for the same repeat again. So is a property
+  of several values, such as `<group extend="$P.xs"/>{:dn}`, which is a
+  `<mathList>`.
+
+Made by value, the tag follows the value, and writing to the tag writes it
+back where the conversion runs backward: dragging `<point extend="$mi"/>{:dn}`
+edits `mi`, a `<text extend="$b"/>{:dn}` of a `<boolean>` set to `false`
+sets `b` to false, and an edit of `<number extend="$t"/>{:dn}` or
+`<angle extend="$m"/>{:dn}` reaches the text or the math. An edit that would
+make a number `NaN`, such as `x` typed into an input bound to a number made
+from a text, or to an entry of a `<numberList>{:dn}` made from one, is not
+written to the text: the input snaps back. A value that doesn't
+convert, such as a text `hello` made a number, is missing with a note, the
+same whether it is made by `extend` or written in a tag, as
+`<number>$t</number>{:dn}`.
+
+```doenet-editor-horiz
+<point name="P">(3,4)</point>
+<group name="g"><number>7</number></group>
+<booleanInput name="bi"><label>On</label></booleanInput>
+
+<p>As a math: <math extend="$P"/></p>
+<p>As a math: <math extend="$g"/></p>
+<p>As a text: <text extend="$bi"/></p>
+```
+
+#### Made from a composite
+
+A tag can be made from a composite, such as a `<group>`, a
+`<conditionalContent>` or a `<select>`, only when the DoenetML guarantees that
+it **always holds exactly one component, of one type** that can become the tag.
+This is decided when the document loads, from what you wrote, not from what
+the composite holds as the document runs:
+
+* each case of a `<conditionalContent>`, and its `<else>`, must hold one
+  component of the same type, or nothing. While it holds nothing, as while no
+  case is true and there is no `<else>`, the tag is missing (see
+  [below](#what-still-changes-as-the-document-runs));
+* a `<select>`, `<selectFromSequence>` or another selector needs `numToSelect`
+  written as `1`, or left out;
+* a `<group>`, `<sort>` or `<shuffle>` needs one component;
+* a `<repeat>`, `<collect>`, `<sequence>` or `<intersection>` can hold any
+  number of components, so it is an error as a single tag, even while it holds
+  one. Index it to use one of them: `<point extend="$i[1]"/>{:dn}`;
+* what each part holds is its tag: a bare `$y` holds `y`'s tag, a bare string
+  is a `<text>`, and a property such as `$P.x` held in the composite is an
+  error, as its type isn't known from the DoenetML.
+
+A list tag, such as `<mathList extend="$c"/>{:dn}`, takes any number of
+components, including none, as long as they are all of one type.
+
+A single tag made from a list, such as `<math extend="$ml"/>{:dn}`, needs the
+list to hold one entry, and is an error when it holds another number. So is one
+made from a composite holding a list whose entries are written out, such as an
+iteration of `<repeat name="r" for="1">$ml</repeat>{:dn}` with
+`<mathList name="ml">1 2 3</mathList>{:dn}`, `<math extend="$r[1]"/>{:dn}`, or
+holding a list of those entries, `<mathList>$ml</mathList>{:dn}` or
+`<mathList extend="$ml"/>{:dn}`. A list of one entry stands for it there, as
+it does made directly. When the list's `maxNumber` is a value, such as
+`maxNumber="$n"`, or a value decides how many entries it holds, such as
+`<mathList>$a 2</mathList>{:dn}` held in an iteration, the tag is missing
+instead while the list doesn't hold one entry (see
+[below](#what-still-changes-as-the-document-runs)).
+
+Anything else is an error, shown in place of the tag, whose message says what
+to write instead. To read whatever a composite holds as one value, wrap the
+reference in the tag: `<math>$cc</math>{:dn}`. To use one of several
+components, index what a `<repeat>`, a selector or a `<collect>` makes, such as
+`$r[1]`, or give the one you want a name and refer to it by that name.
+
+```doenet-editor-horiz expect-error
+<booleanInput name="b"><label>Show a point</label></booleanInput>
+<conditionalContent name="cc">
+  <case condition="$b"><point>(1,2)</point></case>
+  <else><text>no point</text></else>
+</conditionalContent>
+
+<p>An error: <text extend="$cc"/></p>
+<p>Wrapped: <text>$cc</text></p>
+```
+
+A tag whose reference names nothing, more than one thing, or a property its
+source doesn't have is not an error: it is **missing**, with the same warning
+the bare reference gives. A missing tag shows as a blank, `＿`, whatever it
+adds: `<math extend="$nothing"/>{:dn}` shows `＿`, and so does
+`<p extend="$nothing">note</p>{:dn}`, without its children, and
+a missing point isn't drawn in a graph. It is not the same as the empty tag:
+`<text/>{:dn}` is `""`, while a missing text never equals anything, and a
+reference to it, or to a property of it, is missing too. `hide` still hides it.
+Written bare, `$nothing` shows `＿` too, with the same warning.
+
+A `<number>{:dn}`, `<integer>{:dn}`, `<boolean>{:dn}`, `<function>{:dn}` or
+shape whose content is only a missing reference is missing in the same way:
+`<number>$nothing</number>{:dn}` shows `＿`, not `NaN`, never equals anything,
+and a `<circle>$nothing</circle>{:dn}` isn't drawn. So is a `<point>{:dn}` or
+`<vector>{:dn}` whose content is a reference that names nothing, such as
+`<point>$nothing</point>{:dn}`, `<point>$pl[$i]</point>{:dn}` past the end of
+a `<pointList name="pl">{:dn}` or `<point>$ml[3]</point>{:dn}` of a two-entry
+`<mathList name="ml">{:dn}`, a blank entry of a list, or a missing point
+(`<point>$Q</point>{:dn}` of a missing `Q`), and so is one holding such a
+reference beside other content (`<ray through="(1,2) $nothing"/>{:dn}`). A
+blank inside one coordinate takes part in it: `<point>($nothing, 2)</point>{:dn}`
+is `(＿, 2)`. A point is missing only when a coordinate it uses is: its `x`, `y`
+and `z` come before its content, so `<point x="3" y="4">$nothing</point>{:dn}` is
+`(3, 4)`. A vector is missing when its content, or a `head` or `tail` it uses,
+names nothing: `<vector tail="$pl[$i]" head="(5,5)"/>{:dn}` past the end of
+`pl`. A shape whose center is a property of a missing shape, such as
+`<circle center="$c.center"/>{:dn}` of `<circle name="c">$nothing</circle>{:dn}`,
+is missing too. An `<award>{:dn}` whose
+condition is missing gives no credit. It is made from its content again once
+the reference names something, as `<number>$l[$i]</number>{:dn}` is once `i`
+is an index of `l`, and a reference to it, or a tag of it, follows it. Where the blank is part of an expression, it takes part:
+`<math>$nothing + 1</math>{:dn}` is `＿ + 1` and `<text>x $nothing y</text>{:dn}`
+is `x ＿ y`. A `<p>{:dn}` or other container shows the blank inline.
+
+What is computed from a missing value depends on the type of the result. A math
+can hold a blank, so it holds it, as above. A number or a boolean can't, so one
+computed from a missing value is missing too, whatever else it is computed
+from: `<number>$nothing + 1</number>{:dn}`, `<sum>{:dn}` or `<mean>{:dn}` of a
+`<numberList>{:dn}` with a blank entry, a function evaluated numerically at a
+blank (with `symbolic="false"` or `forceNumeric`), `<boolean>not $nothing</boolean>{:dn}` and
+`<boolean>$nothing or true</boolean>{:dn}` all show `＿`. So does a comparison:
+`<boolean>$nothing = 1</boolean>{:dn}` and `<boolean>$nothing != 1</boolean>{:dn}`
+are `＿`, neither true nor false, since a blank never equals anything; an
+`<answer>{:dn}` gives no credit for one, even for the response `false`. So are
+`<isNumber>$nothing</isNumber>{:dn}` and the other tests of a value. Wherever a
+missing boolean decides something, as a `hide`, a `<case>{:dn}`'s `condition` or
+an `<award>{:dn}`, it counts as false. An input
+left blank is not missing, though: it is a value, which a comparison compares.
+Only a number computed from values that are all
+there and still has none, such as `<number>x</number>{:dn}`, is `NaN`. A
+property that has no value, such as an `<award>{:dn}`'s `feedbackText` when it
+has none, is missing too, and so is a tag of it while it has none, though it
+had a value when the tag was made: `<math extend="$im.aspectRatio"/>{:dn}` is
+`＿` once the image's aspect ratio is cleared.
+
+In a list, a missing entry is a blank entry: where `l` has fewer than five
+entries, `<mathList>$l[5] 2</mathList>{:dn}` holds two entries, `＿, 2`, and so
+does `<mathList>$nothing 2</mathList>{:dn}`. A reference to that entry, or a tag
+of it, is missing, and a list tag of an index that names nothing, such as
+`<numberList extend="$l[$i]"/>{:dn}` past the end of `l`, holds one blank entry
+(none if it is written with `removeEmptyArrayEntries`). A `copy` of a blank
+entry is missing for good, and one made before the entry was blank keeps the
+value it was made with. A blank entry takes no write, and is made from its
+reference again once that names something. A blank point is missing, not the
+`(0, 0)` of `<point/>{:dn}`: it isn't drawn in a graph, and a shape made from
+it, such as `<polygon vertices="(1,0) (0,0) $pl[3]"/>{:dn}` while `pl` has two
+points, or a `<function>{:dn}` through it, is missing too, until the point is
+there.
+
+Other errors, each with the form to write instead:
+
+* a tag that makes its content itself, such as a `<repeat>`, a `<select>`, a
+  `<collect>`, a `<sort>` or a `<sequence>`, can be made only from another of
+  the same tag: `<repeat extend="$n"/>{:dn}` of a `<number>`, or
+  `<repeat extend="$r[1]"/>{:dn}` of an iteration, is an error. Write `$n` to
+  show it as it is. It is made only from a reference that always names the
+  same written tag of its kind: `$r`, `$sec.r`, `$g.r`, or `$outer[2].inner`
+  of a repeat in each iteration of another. A reference through a
+  `<conditionalContent>` or a `<select>`, which can name a different one, or
+  none, as what is shown changes, is an error, as
+  `<repeat extend="$cc.r"/>{:dn}` with a repeat named `r` in a case of a
+  `<conditionalContent>`, even in one case only, `<repeat extend="$cc"/>{:dn}`,
+  or `$s.r` with one in an option of a `<select>` that picks one. Write
+  `$cc.r` to show the repeat the case shown holds;
+
+* to use the text of a `<p>` or another container that has one, write `$p.text`;
+* an input is not the same thing as its value: to edit `$m` with an input, write
+  `<mathInput>$m</mathInput>{:dn}`, and to start from its value,
+  `<mathInput prefill="$m"/>{:dn}`.
+
+#### What still changes as the document runs
+
+Four things are decided as the document runs. Each leaves the tag missing for
+a while, shown as `＿`, with an info, and none changes its type:
+
+* **A value that doesn't convert.** `<point extend="$m"/>{:dn}` while `m` is not
+  a tuple, or `<number extend="$t"/>{:dn}` while the text `t` is not a number, is
+  missing until the value converts. So is one made from an input's value, such
+  as `<point extend="$mi"/>{:dn}` or the selected value of a `<choiceInput>`
+  (missing too while no choice, or more than one, is selected), or
+  from a property, such as `<point extend="$P.x"/>{:dn}`, which is never a
+  tuple, or from an entry of a list, such as `<point extend="$l[1]"/>{:dn}`.
+* **An index that names nothing.** `<math extend="$r[$i]"/>{:dn}` past the
+  iterations of `r` is missing, and is made from the iteration again, with the
+  tag's own children, when the index names one. The bare reference `$r[$i]`
+  shows `＿` too, and while `i` is below 1 it gives an info, as `$l[$i]` of a
+  list does, which goes away once `i` names an entry. That is when `i` can
+  change, as an input can. A literal index below 1, such as `$l[0]`, never
+  names anything, and is a warning in either form, as is an index from a
+  number written as one, such as `$l[$i]` with `<number name="i">0</number>{:dn}`.
+* **A composite that holds nothing.** `<math extend="$cc"/>{:dn}` of a
+  `<conditionalContent>` with no `<else>` is missing while no case is true,
+  and so is one whose chosen case holds nothing, or holds another
+  `<conditionalContent>` that holds nothing now.
+* **How many entries a value lets a list hold.** `<math extend="$ml"/>{:dn}`
+  of `<mathList name="ml" maxNumber="$n">1 2</mathList>{:dn}` is missing while
+  `n` keeps the list from holding one entry, and is made from that entry when
+  it holds one. So is `<math extend="$r[1]"/>{:dn}` of an iteration holding
+  `<mathList><sequence length="$n"/></mathList>{:dn}`, with a warning in
+  place of the info.
+
+While the info lasts there is one, naming the value as it is now, and none for a
+tag in content that isn't there now, such as a case that isn't chosen. A `copy`
+does not follow its source, so it stays as it was made, and so does its info.
+
+The one component a composite holds is found through the references in it:
+`<point extend="$cc"/>{:dn}` of a `<conditionalContent>` whose case holds `$m`
+is made from `m`, and follows it as the case, or `m`, changes.
+
+```doenet-editor-horiz
+<mathInput name="mi" prefill="x"><label>Enter a point, such as (1,2)</label></mathInput>
+<math name="m">$mi</math>
+
+<p>As a point: <point extend="$m"/></p>
 ```
 
 ## How references are resolved
@@ -118,7 +682,7 @@ mean either section's `n`, so it fails.
 <p>Outside the sections, $n is ambiguous.</p>
 ```
 
-Nothing is rendered for `$n`, because DoenetML won't guess which `n` you meant.
+`$n` shows as a blank, `＿`, because DoenetML won't guess which `n` you meant.
 The editor surfaces the problem in the **Warnings** panel — its tab is marked
 with a <svg viewBox="0 0 16 16" width="1em" height="1em" fill="#c25a1a" style={{ display: "inline-block", verticalAlign: "-0.125em" }} role="img" aria-label="warning"><path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg> icon — reporting
 *Multiple referents found for reference: `$n`*. The same message also appears
@@ -141,13 +705,70 @@ lets you reach each `n` unambiguously with `$s1.n` and `$s2.n`.
 <p>The first section's n is $s1.n and the second's is $s2.n.</p>
 ```
 
+### Names inside a `<conditionalContent>` or a `<select>`
+
+A name inside a case or the `<else>` of a
+[`<conditionalContent>`](../reference/conditionalContent) is visible outside it,
+as a name inside a `<group>` is. A plain `$x` from outside finds the `x` in the
+case shown now, as `$cc.x` does. Two cases declaring `x` don't make it
+ambiguous, since only one is shown at a time; an `x` beside the
+`<conditionalContent>` does.
+
+The reference works only if **every case declares the name, with the same
+type**, so that what it names never changes type when another case is shown.
+"Every case" means each `<case>` written and the `<else>`, if there is one.
+With no `<else>`, an `x` in every case is enough: while no case is true, `$x`
+names nothing, and shows `＿`. If a case lacks `x`, `$x` and `$cc.x` are an
+error that says which case, since what they name would change with the case
+shown; so is a tag made from one, such as `<math extend="$x"/>{:dn}`. If two
+cases declare `x` with different types, `$x`, `$cc.x` and the tag are an error
+too, with the same message. The error is decided when the document loads,
+whichever case is shown. An `<integer>{:dn}`, a `<number>{:dn}` and a
+`<math>{:dn}` are one type, read as the widest present: with a
+`<number name="x">{:dn}` in one case and a `<math name="x">{:dn}` in another,
+`$x`, `$x.value` and `<math extend="$x"/>{:dn}` work and follow the case
+shown, while a `<number name="x">{:dn}` beside a `<text name="x">{:dn}` is an
+error. A
+`<group>{:dn}` holding one component counts as that component: a
+`<group name="x">{:dn}` holding one `<math>{:dn}` in one case and a
+`<math name="x">{:dn}` in another are of one type, and `$x` is the math shown,
+while a `<group>{:dn}` of one `<math>{:dn}` and a `<group>{:dn}` of two are
+not. A `<select>{:dn}` that picks one, or a `<conditionalContent>{:dn}`, counts
+as what it shows in the same way: a `<select name="x">{:dn}` of maths in one
+case and a `<math name="x">{:dn}` in another are of one type, while a
+`<select name="x">{:dn}` of texts and one of numbers are not. A name after it is held
+to the same rule: if every case has a `<group name="h">{:dn}`, `$h.x` works only
+if each of those groups declares `x`, with the same type.
+
+```doenet-editor-horiz
+<booleanInput name="b"><label>Use the first case</label></booleanInput>
+<conditionalContent name="cc">
+  <case condition="$b"><math name="x">1</math></case>
+  <else><math name="x">2</math></else>
+</conditionalContent>
+
+<p>x is $x, and $x + 1 is <math>$x + 1</math>.</p>
+```
+
+A [`<select>`](../reference/select) that picks one option (`numToSelect`
+written as `1`, or left out; a `<select>{:dn}` written with `extend`, or with
+`copy` and no `numToSelect`, picks as many as the one it copies) works the
+same way, with every option in place of every case. A `<select>` that picks
+several keeps its names private, as a `<repeat>` does: reach a name in one
+pick with an index, as in `$s[2].x`.
+That works under the same rule: every option must declare `x`, with the same
+type, or `$s[2].x` is an error.
+
 ### References in a copy's attributes
 
-A reference in an attribute of a copy resolves as it would outside the copy,
-even when the copied content has a component with the same name. Below,
+A reference in an attribute of a copy resolves as if it were written in a child
+of the copy, as for any other component. It sees the children written inside
+the copy tag, but not the copied content, which is not written there. Below,
 `$h` on `copy1` finds the `h` in the "Copies" section, so `copy1` is hidden.
-To reach a component inside the copy, reference it through the copy's name, as
-`copy2` does with `$copy2.h`.
+In the "Another copy" section, `$h` on `copy3` finds the `h` written inside its
+own tag, so `copy3` is shown.
+To reach a component inside the copied content, reference it through the copy's
+name, as `copy2` does with `$copy2.h`.
 
 ```doenet-editor-horiz
 <section name="orig">
@@ -161,7 +782,88 @@ To reach a component inside the copy, reference it through the copy's name, as
   <section copy="$orig" hide="$h" name="copy1" />
   <section copy="$orig" hide="$copy2.h" name="copy2" />
 </section>
+<section>
+  <title>Another copy</title>
+  <section copy="$orig" hide="$h" name="copy3">
+    <setup><boolean name="h">false</boolean></setup>
+    <p>Content written inside the copy.</p>
+  </section>
+</section>
 ```
+
+The same holds for a child written inside a copy tag. A name on its own never
+finds the copied content; it resolves as it would next to the copy. Below, the
+first paragraph added to `copy4` shows the "Copy" section's `t`, and the second
+reaches the copied `t` through the copy's name. (Content of a copy without a
+name can't be reached from inside it, so give the copy a name.)
+
+```doenet-editor-horiz
+<section name="orig">
+  <title>Original</title>
+  <text name="t">copied text</text>
+</section>
+<section>
+  <title>Copy</title>
+  <text name="t">nearby text</text>
+  <section copy="$orig" name="copy4">
+    <p>$t</p>
+    <p>$copy4.t</p>
+  </section>
+</section>
+```
+
+An attribute on a `<module copy>` works the same way, so `xmin="$xmin"` never
+finds the copied module's own `xmin`. The module's definition is still written
+where you wrote it, though, and its names are found from there like any others.
+If the definition and another `xmin` are both in the scope where the copy is
+written, `$xmin` matches both and [is ambiguous](#when-a-reference-is-ambiguous).
+Write the copy where the `xmin` you mean is nearer, as in the section below.
+
+```doenet-editor-horiz
+<setup>
+  <module name="g">
+    <moduleAttributes><number name="xmin">-10</number></moduleAttributes>
+    <p>xmin is $xmin</p>
+  </module>
+</setup>
+<module copy="$g" />
+<section>
+  <setup><number name="xmin">-3</number></setup>
+  <module copy="$g" xmin="$xmin" />
+</section>
+```
+
+### References inside copied content
+
+A copy is the original's DoenetML pasted where the copy is written, with its
+names still meaning what they meant in the original. A reference inside the
+copied content to a component outside it keeps pointing at that component, even
+if the copy lands next to another component with the same name. Below, the
+copied paragraph still shows the `n` of the "Original" section, not the `n` of
+the section the copy is in.
+
+```doenet-editor-horiz
+<section name="orig">
+  <title>Original</title>
+  <number name="n">1</number>
+  <p name="p">n is $n.</p>
+</section>
+<section>
+  <title>Copy</title>
+  <number name="n">2</number>
+  <p copy="$orig.p" />
+</section>
+```
+
+A reference to a component inside the copied content points at the copy's own
+version of that component. This holds even when the reference goes through the
+name of the component being copied: `$orig.h` written inside `orig` names the
+copy's `h` in a copy of `orig`.
+
+The same holds for a copy of an `extend`, or of part of one. A reference the
+`extend` takes from its original to a component outside what was extended keeps
+pointing at that component, not at a component with the same name where the
+`extend` or the copy is written.
 
 ### When a name doesn't exist
 
@@ -174,9 +876,50 @@ cause is a typo in the name.
 <p>$total has no referent, because nothing is named "total".</p>
 ```
 
-As with an ambiguous reference, `$total` renders nothing and DoenetML reports a
+As with an ambiguous reference, `$total` shows a blank, `＿`, and DoenetML reports a
 warning — here, *No referent found for reference: `$total`* — shown in the
 Warnings panel and as a tooltip on hover.
+
+The same warning is given for a property the component doesn't have, such as
+`$count.total`. A property it has, but with no value now, such as `$P.z` of a
+point in two dimensions, shows `＿` with no warning, in a `<p>{:dn}` or a
+`<text>{:dn}`. Written as a tag, such as `<number extend="$P.z"/>{:dn}`, it is
+missing while the property has no value, and holds the value once it has one.
+
+Written as a tag, such as `<number extend="$total"/>{:dn}`, the same reference
+gives the same warning, and the tag is missing: it shows `＿`, whatever the tag
+adds.
+
+## Warnings and infos from values
+
+Some problems DoenetML reports come from a value: `bins` of a
+[`<binCounts>{:dn}`](../reference/binCounts) that aren't in increasing order, a
+`<circle>{:dn}` through a point whose coordinates aren't numbers, an index that
+names nothing. Such a problem is a **warning** when the DoenetML decides it: the
+value is written in the document, or comes from a reference to something that
+can't change, so `bins="$edges"` of `<numberList name="edges">0 5 2</numberList>{:dn}`
+gives the same warning as `bins="0 5 2"`. It is an **info** when the value can
+change as the document is used, and the info lasts only while the value causes
+it.
+
+A value can change when it comes from an input, an `<answer>{:dn}`, a random
+choice, which case of a `<conditionalContent>{:dn}` is shown when its condition
+can change, or something a reader can change: what an input's `bindValueTo`
+names or its child references (`<mathInput>$a</mathInput>{:dn}` writes the
+reader's input to `a`), unless the input is `fixed`, the `target` of an
+`<updateValue>{:dn}`, `<animateFromSequence>{:dn}` or `<callAction>{:dn}`, what
+is in a `<graph>{:dn}` and not `fixed` (or, for a point or other shape,
+`fixLocation`), which a reader can drag, what a cell of a
+`<spreadsheet>{:dn}` references, unless the cell (or its row, column or
+spreadsheet) is `fixed`, which a reader's edit writes to, and whether a hint,
+solution or section is open. What is inside a `fixed` component isn't written
+to through it.
+
+When the problem is that something is missing from a `<conditionalContent>{:dn}`,
+a `<repeat>{:dn}` or a list (an `<updateValue>{:dn}` whose target holds nothing,
+a `<collect>{:dn}` whose `from` names what isn't there), what matters is whether
+what it holds can change. A case whose condition is `false` never holds
+anything, however its content is written to, so it gives a warning.
 
 ## Referencing repeated content
 
@@ -199,3 +942,61 @@ chosen iteration.
 Here `$rep[2]` references the second iteration of the repeat and
 `$rep[2].squared` the `<math name="squared">` defined inside it, while
 `$rep[1].v` references the `valueName` binding `v` from the first iteration.
+
+An index selects an iteration, not one of the components inside it: to reach a
+component in an iteration, give it a name and write the name after the index, as
+`$rep[2].squared` does.
+
+An iteration whose whole content is **one component** stands for that
+component, and passes a further index on to it. The component decides what the
+index means: the iterations of a repeat, so nested repeats take one index for
+each level (below); an entry of a list, or of a value such as the tuple of a
+`<math>{:dn}` or a `<point>{:dn}`; or nothing, with a warning, for a component
+with nothing to index, such as a `<number>{:dn}` holding one number or a
+`<p>{:dn}`. A `<group>{:dn}` and a pick of a [`<select>`](../reference/select)
+do the same, and so does a reference as that one component: with
+`<group name="g">$nl</group>{:dn}`, `$g[2]` is the second entry of `nl`. Blank text and a `<setup>{:dn}` don't count, but any
+other text does. When an iteration or a group holds several components, or text
+beside one, a further index names nothing, and DoenetML gives a warning that
+says how many it holds and shows the name to use. A property after it names
+nothing too: with two points in `<group name="g">{:dn}`, `$g.x` is `＿`, with a
+warning. Name the point you mean, such as `<point name="P">{:dn}`, and write
+`$g.P.x` (or `$rep[1].P.x`, `$cc.P.x`, and `$s.P.x` of a `<select>{:dn}`
+that picks one, `$s[1].P.x` of one that picks several). The group's own settings, such
+as `$g.hide`, `$g.fixed` and `$g.disabled`, are still its own.
+
+A `<conditionalContent>{:dn}`, and a `<select>{:dn}` that picks one, aren't
+collections: each stands for what it shows, so an index right after one
+reaches into what the case shown or the pick holds, as after a `<group>{:dn}` of
+one. With a case holding `<math>(1,2)</math>{:dn}`, `$cc[2]` is `2`; with a
+pick holding a point, `$s[1]` is its first coordinate. Neither has a
+`numItems`. Such an index is an error, decided when the document loads,
+unless every case (or option) holds at most one component, all of one type:
+otherwise what it reaches would change with what is shown. While no case is
+shown, or the one shown holds nothing, it names nothing. The same holds for a
+`<selectFromSequence>{:dn}` or other chooser that picks one: `$s` is its one
+value, and an index after it reaches into that value. A chooser written with
+`extend`, or with `copy` and no `numToSelect`, of one that picks one picks one
+too: with `<select name="s2" extend="$s"/>{:dn}`, `$s2[1]` reaches into the
+pick, as `$s[1]` does.
+
+A `<group>` that extends or copies an iteration, such as
+`<group name="g" extend="$table[2]"/>{:dn}`, is the iteration again and takes
+indices the same way: `$g[3]` is `$table[2][3]`. The `valueName` and `indexName`
+bindings are reached only by name, as `$rep[1].v` does, never by an index past
+an iteration's content.
+
+```doenet-editor-horiz
+<repeatForSequence name="table" from="1" to="3" valueName="row">
+  <repeatForSequence from="1" to="4" valueName="col">
+    <number name="product">$row * $col</number>
+  </repeatForSequence>
+</repeatForSequence>
+
+<p>Row 2, column 3: $table[2][3].</p>
+<p>Row 3, column 4: $table[3][4].product.</p>
+```
+
+Here `$table[2][3]` is the third iteration of the inner repeat in the second
+iteration of `table`, and `$table[3][4].product` the `<number name="product">`
+in the fourth iteration of the inner repeat in the third iteration.

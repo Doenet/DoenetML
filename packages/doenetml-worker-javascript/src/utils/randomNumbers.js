@@ -1,4 +1,58 @@
 import { codedDiagnostic } from "./diagnostics";
+import { levelFromSource } from "./decidedByDoenetML";
+import { fingerprint } from "./fingerprint";
+
+/**
+ * The attributes that set the parameters of each distribution whose
+ * parameters can be unusable (or slow to sample), and so what the
+ * diagnostics about them come from. `type` picks the distribution, so it is
+ * among them for every one.
+ */
+const PARAMETER_ATTRIBUTES_BY_TYPE = {
+    gaussian: ["mean", "standardDeviation", "variance"],
+    lognormal: ["logMean", "logStandardDeviation", "logVariance"],
+    normalmixture: ["means", "standardDeviations", "variances", "weights"],
+    hypergeometric: ["numTotal", "numSuccesses", "numDraws"],
+    binomial: ["numTrials", "probability"],
+    poisson: ["mean"],
+};
+
+/**
+ * One `decidedByDoenetML` dependency for each distribution of
+ * `<sampleRandomNumbers>` (and `<selectRandomNumbers>`): whether its
+ * parameters, and the `type` that chose it, are written in the DoenetML
+ * rather than coming from values that can change (DIAG-2).
+ */
+export function samplingParametersDecidedDependencies() {
+    return Object.fromEntries(
+        Object.entries(PARAMETER_ATTRIBUTES_BY_TYPE).map(
+            ([type, attributeNames]) => [
+                `${type}ParametersDecidedByDoenetML`,
+                {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["type", ...attributeNames],
+                },
+            ],
+        ),
+    );
+}
+
+/**
+ * `diagnostics` that sampling from the distribution `type` gave, each a
+ * warning when the parameters that caused it are written in the DoenetML and
+ * an info when they come from values that can change (DIAG-2), as the
+ * dependencies of {@link samplingParametersDecidedDependencies} say.
+ */
+export function withSamplingLevels(diagnostics, type, dependencyValues) {
+    const decided = dependencyValues[`${type}ParametersDecidedByDoenetML`];
+    // each diagnostic is constructed where it is raised; this sets the level
+    // of one already made
+    const level = levelFromSource(decided);
+    return diagnostics.map((diagnostic) => ({
+        ...diagnostic,
+        ["type"]: level,
+    }));
+}
 
 // The samplers below are exact, but each takes time linear in its parameters and runs
 // synchronously on the worker thread. A warning cannot call back a loop that is already
@@ -724,6 +778,15 @@ function slowSamplingDiagnostics(distribution, workPerVariate) {
 }
 
 /**
+ * Whether `diagnostic`, one {@link sampleFromRandomNumbers} gave, only says
+ * that drawing will be slow (`doenet-w0133`), rather than why it can't draw
+ * at all (its values are then NaN).
+ */
+export function isSlowSamplingNotice(diagnostic) {
+    return diagnostic.code === "doenet-w0133";
+}
+
+/**
  * Draw `numSamples` independent values from the distribution named by `type`.
  *
  * Returns the samples alongside any diagnostics they raised, rather than logging
@@ -1084,4 +1147,52 @@ export function sampleFromNumberList({
     let sampledValues = shuffledValues.slice(0, numSamples);
 
     return sampledValues;
+}
+
+/**
+ * Whether a sampler (`<sampleRandomNumbers>`, `<samplePrimeNumbers>`,
+ * `<sampleMultivariateRandomNumber>`) evaluating its draws for the first time
+ * already has them: carried by a `copyWithState` from its source, which
+ * shows the same draws (CPY-8). It keeps them rather than drawing again.
+ * Draws restored from saved state are kept the same way
+ * (`justUpdatedForNewComponent`), so they are made once and never again
+ * (COMP-8); a `copy` carries none and draws its own (D33).
+ *
+ * Carried draws are kept only if they were made from the parameters the
+ * sampler has now (`drawnFrom`, which the source records with its draws and
+ * a `copyWithState` carries with them). The source can have made them
+ * before what it draws from was all there, as when a parameter comes from a
+ * composite written after both, and then they were drawn from something
+ * else (too few, NaN, or ignoring an `exclude` or `type` not yet there): the
+ * copy draws its own, as the source does again once that composite is
+ * there.
+ */
+export function drawsCarried({ essentialValues, previousValues, drawnFrom }) {
+    return (
+        previousValues?.sampledValues === undefined &&
+        Array.isArray(essentialValues?.sampledValues) &&
+        essentialValues?.drawnFrom === drawnFrom
+    );
+}
+
+/**
+ * What a sampler's draws are made from, as `drawsCarried` compares it: a
+ * fingerprint of its `sampledValues` dependencies, without the random
+ * number generator, whether each parameter is written in the DoenetML, and
+ * what core adds for itself (`__determine_dependencies`, which names the
+ * component), none of which decide which values can be drawn or how many.
+ */
+export function drawnFromParameters(dependencyValues) {
+    const parameters = {};
+    for (const [name, value] of Object.entries(dependencyValues)) {
+        if (
+            name === "rng" ||
+            name.startsWith("__") ||
+            name.toLowerCase().endsWith("parametersdecidedbydoenetml")
+        ) {
+            continue;
+        }
+        parameters[name] = value;
+    }
+    return fingerprint(parameters);
 }

@@ -89,13 +89,9 @@ line-equation-invalid-format = Format nén valåbe po l' ecwåcion d' ene droete
 
 ray-overprescribed-through = Li dimeye-droete est dnêye pa through, endpoint et direction. On passe houte do through dné.
 
-ray-dimension-mismatch = numDimensions ni corespond nén dins ray.
-
 ## `<vector>`
 
 vector-overprescribed-head = Li vecteur est dné pa head, tail et displacement. On passe houte do head dné.
-
-vector-dimension-mismatch = numDimensions ni corespond nén dins vector.
 
 ## Attracting and constraining
 

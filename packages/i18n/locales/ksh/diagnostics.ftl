@@ -65,13 +65,9 @@ line-equation-invalid-format = Ungültich Form för de Jliechung vun der Linie e
 
 ray-overprescribed-through = Dä Strahl es döör through, endpoint un direction festjelaat.  Dat aanjejovve through weed nit beaach.
 
-ray-dimension-mismatch = numDimensions paß nit zesamme em Strahl.
-
 ## `<vector>`
 
 vector-overprescribed-head = Dä Vektor es döör head, tail un displacement festjelaat.  Dat aanjejovve head weed nit beaach.
-
-vector-dimension-mismatch = numDimensions paß nit zesamme em Vektor.
 
 ## Attracting and constraining
 

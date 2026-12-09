@@ -2,6 +2,7 @@ import BooleanComponent from "../Boolean";
 
 export default class BooleanBaseOperatorOfMath extends BooleanComponent {
     static componentType = "_booleanOperatorOfMath";
+
     static rendererType = "boolean";
 
     // Include children that can be added due to sugar

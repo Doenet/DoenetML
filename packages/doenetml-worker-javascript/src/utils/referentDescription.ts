@@ -9,6 +9,7 @@
  */
 
 import { isListEntryArrayVariable } from "./listEntryReference";
+import { listEntryVariablesByEntry } from "./listEntrySource";
 
 export type ReferentDescription = {
     componentIdx: number;
@@ -44,6 +45,21 @@ export type ReferentDescription = {
      * at least that.
      */
     listEntryPosition?: number;
+    /**
+     * For such an entry, the entries of the list's arrays holding `fixed`
+     * and `fixLocation` of each entry's source (`listEntryContextArrays`)
+     * that are its own (`entryFixed3`), where the list holds them entry by
+     * entry (`listEntryVariablesByEntry`, D79).
+     */
+    listEntryContextVariables?: Record<string, string>;
+    /**
+     * Whether the variable holds `null` for having no value (`nullIsMissing`,
+     * as `maxNumber` of a `<collect>` with no limit, or an `<award>`'s
+     * `feedbackText` with none), so that a reference reading `null` from it
+     * is missing (D37, D40). Every variable but one that opts out
+     * (`nullMeansMissing`).
+     */
+    nullIsMissing?: boolean;
 };
 
 /**
@@ -127,8 +143,27 @@ export function describeReferentVariable(
             variableName === component.constructor.variableForImplicitProp,
         companions,
         isLocation: Boolean(arrayStateVarObj?.isLocation),
-        ...(listEntryPosition === undefined ? {} : { listEntryPosition }),
+        ...(listEntryPosition === undefined
+            ? {}
+            : {
+                  listEntryPosition,
+                  ...listEntryContextVariablesOf(component, listEntryPosition),
+              }),
+        ...(nullMeansMissing(stateVarObj) ? { nullIsMissing: true } : {}),
     };
+}
+
+/**
+ * `listEntryContextVariables` of the entry at `position` (from 1) of the list
+ * component `component`, when it has any.
+ */
+function listEntryContextVariablesOf(component: any, position: number) {
+    const listEntryContextVariables = listEntryVariablesByEntry({
+        list: component,
+        variables: component.constructor.listEntryContextArrays,
+        index: position - 1,
+    });
+    return listEntryContextVariables ? { listEntryContextVariables } : {};
 }
 
 /**
@@ -225,4 +260,15 @@ function sameEntryOfArray(
         return undefined;
     }
     return `${otherPrefix}${index}`;
+}
+
+/**
+ * Whether a variable holding `null` has no value, so a reference reading
+ * `null` from it is missing, `＿` (D40, VAL-5, #2460): `null` is never shown
+ * to an author, and where it means "no value" the value is missing. #2483's
+ * `nullIsMissing`, once an opt-in for `maxNumber` alone, is the rule: it
+ * holds for every variable but one whose definition sets it to `false`.
+ */
+export function nullMeansMissing(stateVarObj: any): boolean {
+    return Boolean(stateVarObj) && stateVarObj.nullIsMissing !== false;
 }

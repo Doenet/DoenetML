@@ -62,13 +62,9 @@ line-equation-invalid-format = { $variable1 } iyən { $variable2 } dəyişənon�
 
 ray-overprescribed-through = Şüə through, endpoint iyən direction sədo təyin bə. Təyin bə through nəzərə səə nibe.
 
-ray-dimension-mismatch = şüədə numDimensions uyğun nibe.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektor head, tail iyən displacement sədo təyin bə. Təyin bə head nəzərə səə nibe.
-
-vector-dimension-mismatch = vektordə numDimensions uyğun nibe.
 
 ## Attracting and constraining
 

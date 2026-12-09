@@ -467,25 +467,7 @@ describe("DAST", async () => {
           {
             "children": [
               {
-                "attributes": {
-                  "y": {
-                    "children": [
-                      {
-                        "attributes": {},
-                        "path": [
-                          {
-                            "index": [],
-                            "name": "z",
-                            "type": "pathPart",
-                          },
-                        ],
-                        "type": "macro",
-                      },
-                    ],
-                    "name": "y",
-                    "type": "attribute",
-                  },
-                },
+                "attributes": {},
                 "path": [
                   {
                     "index": [],
@@ -494,6 +476,25 @@ describe("DAST", async () => {
                   },
                 ],
                 "type": "macro",
+              },
+              {
+                "type": "text",
+                "value": "{y="",
+              },
+              {
+                "attributes": {},
+                "path": [
+                  {
+                    "index": [],
+                    "name": "z",
+                    "type": "pathPart",
+                  },
+                ],
+                "type": "macro",
+              },
+              {
+                "type": "text",
+                "value": ""}",
               },
             ],
             "sources": [
@@ -1238,16 +1239,21 @@ describe("DAST", async () => {
                 expect(pathOf(`$(x)[<n/>].y`)).toEqual([["x", 0]]);
             });
 
-            it("takes a brace block on a reference but not on a function reference", () => {
-                // `$a[1]{z}` swallows the braces and `$$f[1]{z}` does not,
-                // because `FunctionMacro` has no `PropAttrs`. The tail has to
-                // keep that difference.
+            it("leaves a brace block as text, as `$a[1]{z}` does", () => {
+                // A reference takes no brace block (D66 decision 3), so the
+                // tail must not claim one either, on a reference or a function
+                // reference, nor stop claiming the path parts written before it.
                 const macro = lezerToDast(`$a[<n/>]{z}`)
                     .children[0] as DastMacro;
-                expect(Object.keys(macro.attributes)).toEqual(["z"]);
-                expect(tailTextOf(`$a[<n/>]{z}`)).toBe("");
-
+                expect(macro.attributes).toEqual({});
+                expect(tailTextOf(`$a[<n/>]{z}`)).toBe("{z}");
                 expect(tailTextOf(`$$f[<n/>]{z}`)).toBe("{z}");
+
+                expect(pathOf(`$a[<n/>].x{z}`)).toEqual([
+                    ["a", 1],
+                    ["x", 0],
+                ]);
+                expect(tailTextOf(`$a[<n/>].x{z}`)).toBe("{z}");
             });
 
             it("reports the position of what it claimed", () => {
@@ -1305,9 +1311,10 @@ describe("DAST", async () => {
                 expect(endOf(`$a[<n/>].x&#50;y rest`)).toMatchObject({
                     reference: 16,
                 });
-                // And inside a brace block, which the reference also spans.
+                // A brace block after it is text, so the reference stops at
+                // the `]` however many entities the braces hold.
                 expect(endOf(`$a[<n/>]{z="&#50;"}`)).toMatchObject({
-                    reference: 19,
+                    reference: 8,
                 });
                 // The literal spelling is unchanged, which is the control.
                 expect(endOf(`$a[<n/>][2]`)).toEqual({
@@ -1398,22 +1405,34 @@ describe("DAST", async () => {
                 }
             });
 
-            it("a reference already closed by braces or parens", () => {
-                // The DAST-level counterparts of the grammar assertions in
-                // `macro-parse.test.ts` for `$x{z}[5]` and `$(x)[1]`. `$x{…}`
-                // carries no meaning in v0.7 — the flattener drops a
-                // reference's attributes — but it still parses, so the shape
-                // still has to be declined rather than claimed.
-                for (const source of [`$x{z}[<n/>]`, `$(x)[<n/>]`]) {
-                    expect(indicesOf(source)).toHaveLength(0);
-                    expect(childrenOf(source)).toMatchObject([
-                        { type: "macro" },
-                        { type: "error", error_type: "warning" },
-                        { type: "text", value: "[" },
-                        { type: "element", name: "n" },
-                        { type: "text", value: "]" },
-                    ]);
-                }
+            it("a reference already closed by parens", () => {
+                // The DAST-level counterpart of the grammar assertion in
+                // `macro-parse.test.ts` for `$(x)[1]`.
+                const source = `$(x)[<n/>]`;
+                expect(indicesOf(source)).toHaveLength(0);
+                expect(childrenOf(source)).toMatchObject([
+                    { type: "macro" },
+                    { type: "error", error_type: "warning" },
+                    { type: "text", value: "[" },
+                    { type: "element", name: "n" },
+                    { type: "text", value: "]" },
+                ]);
+            });
+
+            it("brackets after a brace block, which is text", () => {
+                // A reference takes no brace block (D66 decision 3), so in
+                // `$x{z}[<n/>]` the text `{z}` stands between the reference
+                // and the brackets. They are not after the reference at all:
+                // nothing is claimed and nothing is reported, and the braces
+                // and brackets show on the page as written.
+                const source = `$x{z}[<n/>]`;
+                expect(indicesOf(source)).toHaveLength(0);
+                expect(childrenOf(source)).toMatchObject([
+                    { type: "macro", path: [{ name: "x", index: [] }] },
+                    { type: "text", value: "{z}[" },
+                    { type: "element", name: "n" },
+                    { type: "text", value: "]" },
+                ]);
             });
 
             it("a function reference already closed by its arguments", () => {
@@ -1439,7 +1458,7 @@ describe("DAST", async () => {
                 // Nothing here the macro parser had not already decided about.
                 expect(childrenOf(`$x{z}[5]`)).toMatchObject([
                     { type: "macro" },
-                    { type: "text", value: "[5]" },
+                    { type: "text", value: "{z}[5]" },
                 ]);
                 expect(indicesOf(`$a[1]`)).toMatchObject([
                     { value: [{ type: "text", value: "1" }] },
@@ -1526,7 +1545,7 @@ describe("DAST", async () => {
             // reference. An index's value admits no error node — it reaches Rust
             // as a variant that does not exist and fails the document — so the
             // warning belongs in the sibling array instead.
-            for (const source of [`$a[$(x)[<n/>]]`, `$a[$x{z}[<n/>]]`]) {
+            for (const source of [`$a[$(x)[<n/>]]`, `$a[$$f(1)[<n/>]]`]) {
                 const index = indicesOf(source);
                 expect(index).toHaveLength(1);
                 expect(
@@ -1634,13 +1653,19 @@ describe("DAST", async () => {
                 `$$f(1)[<m/>]`,
                 `$$f(<n/>)[<m/>]`,
                 `$$fs[<n/>](3)[<m/>]`,
-                `$x{z}[<n/>]`,
                 `$(x)[<n/>]`,
             ]) {
                 expect(
                     childrenOf(source).filter((n: any) => n.type === "error"),
                 ).toHaveLength(1);
             }
+            // A brace block is text, so nothing closes `$x` before its
+            // brackets: the brackets simply do not follow it.
+            expect(
+                childrenOf(`$x{z}[<n/>]`).filter(
+                    (n: any) => n.type === "error",
+                ),
+            ).toHaveLength(0);
             // And an element argument with no brackets after it stays quiet.
             expect(
                 childrenOf(`$$f(<n/>)`).some((n: any) => n.type === "error"),
@@ -1765,10 +1790,12 @@ describe("DAST", async () => {
             ]);
             // The reasons the first pass settles were never affected, and must
             // not now be reported twice.
-            expect(reasonsIn(`$$g($(x)[<n/>], $a{z}[<n/>])`)).toEqual([
+            expect(reasonsIn(`$$g($(x)[<n/>], $(a)[<n/>])`)).toEqual([
                 "parens",
-                "braces",
+                "parens",
             ]);
+            // A brace block is text, so it gives no reason at all.
+            expect(reasonsIn(`$$g($a{z}[<n/>])`)).toEqual([]);
             // An index that is claimed says nothing, inside an argument list as
             // anywhere else.
             for (const source of [`$$g($a[<n/>])`, `$$g(1, 2)`]) {

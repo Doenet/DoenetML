@@ -76,13 +76,9 @@ line-equation-invalid-format = متغیر { $variable1 } او { $variable2 } ٹ�
 
 ray-overprescribed-through = شعاع through، endpoint او direction آن مقرر اے۔  مقرر through نظرانداز اے۔
 
-ray-dimension-mismatch = شعاع ٹی numDimensions جوڑ اف۔
-
 ## `<vector>`
 
 vector-overprescribed-head = ویکٹر head، tail او displacement آن مقرر اے۔  مقرر head نظرانداز اے۔
-
-vector-dimension-mismatch = ویکٹر ٹی numDimensions جوڑ اف۔
 
 ## Attracting and constraining
 

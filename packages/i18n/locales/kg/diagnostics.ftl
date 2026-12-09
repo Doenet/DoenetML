@@ -39,13 +39,9 @@ line-equation-invalid-format = Mpila yambi ya kifwanisu kya nsinga mu { $variabl
 
 ray-overprescribed-through = Nsemo yatelwa kwa through, endpoint ye direction.  Through yatelwa yivezwanga.
 
-ray-dimension-mismatch = numDimensions kafwanani ve mu nsemo.
-
 ## `<vector>`
 
 vector-overprescribed-head = Vektele yatelwa kwa head, tail ye displacement.  Head yatelwa yivezwanga.
-
-vector-dimension-mismatch = numDimensions kafwanani ve mu vektele.
 
 ## Attracting and constraining
 

@@ -29,6 +29,8 @@ import type { DoenetMLFlags } from "../../../../doenetml/src/flags";
 import util from "util";
 import { createTestCoreRust } from "./test-core-rust";
 import { createTestCoreCells } from "./test-core-cells";
+import { registerTestCore } from "./errorsAfterLoad";
+import type { ErrorsAfterLoad } from "../../core/DiagnosticsManager";
 
 const origLog = console.log;
 console.log = (...args) => {
@@ -44,6 +46,7 @@ export type ResolvePathToNodeIdx = Awaited<
 type CreateTestCoreOptions = {
     doenetML: string;
     requestedVariantIndex?: number;
+    requestedVariant?: Record<string, any>;
     flags?: DoenetMLFlagsSubset;
     theme?: "dark" | "light";
     /** BCP-47 tag the hosting page asks for; `<document lang>` overrides it. */
@@ -57,11 +60,36 @@ type CreateTestCoreOptions = {
     }>;
     externalDoenetMLs?: Record<string, string>;
     initialState?: string;
+    /**
+     * What happens to an error reported after load (DIAG-7). `"assert"`,
+     * the default in tests, fails the test unless it takes the errors
+     * (`takeErrorsReportedAfterLoad`); `"warn"` is what production does.
+     */
+    errorsAfterLoad?: ErrorsAfterLoad;
+    /**
+     * Receives each recorded event's payload, as the host's `sendEvent`
+     * would. Ignored by the Rust-core stand-in.
+     */
+    sendEvent?: (payload: Record<string, any>) => void;
+    /**
+     * Receives each batch of renderer instructions, as the viewer's
+     * `updateRenderersCallback` does, the first (`init`) included.
+     */
+    updateRenderersCallback?: (args: any) => void;
+    /**
+     * How the host saves and puts back the resolver, for a load that stops
+     * on a circular dependency to be rebuilt (D57): `"saved"`, the default,
+     * as the worker does; `"none"`, a host that gives no way to (the backstop
+     * is then off); `"restoreFails"`, a host whose `restoreResolver` finds
+     * nothing saved. Ignored by the Rust-core stand-in.
+     */
+    resolverSave?: "saved" | "none" | "restoreFails";
 };
 
 export async function createTestCore({
     doenetML,
     requestedVariantIndex = 1,
+    requestedVariant,
     flags: specifiedFlags = {},
     theme,
     documentLocale,
@@ -71,6 +99,10 @@ export async function createTestCore({
     requestSolutionView = async () => ({ allowView: true }),
     externalDoenetMLs = {},
     initialState,
+    errorsAfterLoad,
+    sendEvent,
+    updateRenderersCallback,
+    resolverSave,
 }: CreateTestCoreOptions): Promise<
     Awaited<ReturnType<typeof createTestCoreJavascript>>
 > {
@@ -95,6 +127,7 @@ export async function createTestCore({
         return (await createTestCoreRust({
             doenetML,
             requestedVariantIndex,
+            requestedVariant,
             flags: specifiedFlags,
             theme,
             documentLocale,
@@ -108,6 +141,7 @@ export async function createTestCore({
     return createTestCoreJavascript({
         doenetML,
         requestedVariantIndex,
+        requestedVariant,
         flags: specifiedFlags,
         theme,
         documentLocale,
@@ -117,12 +151,17 @@ export async function createTestCore({
         requestSolutionView,
         externalDoenetMLs,
         initialState,
+        errorsAfterLoad,
+        sendEvent,
+        updateRenderersCallback,
+        resolverSave,
     });
 }
 
 async function createTestCoreJavascript({
     doenetML,
     requestedVariantIndex = 1,
+    requestedVariant,
     flags: specifiedFlags = {},
     theme,
     documentLocale,
@@ -132,6 +171,10 @@ async function createTestCoreJavascript({
     requestSolutionView = async () => ({ allowView: true }),
     externalDoenetMLs = {},
     initialState,
+    errorsAfterLoad,
+    sendEvent = () => null,
+    updateRenderersCallback = () => null,
+    resolverSave = "saved",
 }: CreateTestCoreOptions) {
     const wasmBuffer = fs.readFileSync(
         path.resolve(
@@ -205,10 +248,22 @@ async function createTestCoreJavascript({
     function deleteNodesFromResolver(node_list: NodeList) {
         rustCore.delete_nodes_from_resolver(node_list);
     }
+    // so that a load stopping on a circular dependency is rebuilt from
+    // the resolver as it was before (D57)
+    function saveResolver() {
+        rustCore.save_resolver();
+    }
+    function restoreResolver() {
+        return rustCore.restore_resolver();
+    }
+    function releaseSavedResolver() {
+        rustCore.release_saved_resolver();
+    }
 
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
 
     const core = new PublicDoenetMLCore();
+    registerTestCore(core);
 
     core.setSource(doenetML);
     core.setFlags(flags);
@@ -236,6 +291,16 @@ async function createTestCoreJavascript({
         deleteNodesFromResolver,
         resolvePath,
         updateRootNames,
+        ...(resolverSave === "none"
+            ? {}
+            : {
+                  saveResolver,
+                  restoreResolver:
+                      resolverSave === "restoreFails"
+                          ? () => false
+                          : restoreResolver,
+                  releaseSavedResolver,
+              }),
     });
 
     const scoreState = {
@@ -296,13 +361,15 @@ async function createTestCoreJavascript({
             theme,
             styleOverrides,
             stateVariableChanges: initialState,
+            requestedVariant,
+            errorsAfterLoad,
         },
-        () => null,
+        updateRenderersCallback,
         reportScoreAndStateCallback,
         () => null,
         () => null,
         () => null,
-        () => null,
+        sendEvent,
         requestSolutionView,
     );
 

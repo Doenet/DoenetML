@@ -11,7 +11,7 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 component that triggers an action based on a click interaction or a specified boolean condition. The 
 available actions are:
 - `addChildren`: Adds one or more children to the target component. Supported on
-  `<graph>{:dn}`, `<stickyGroup>{:dn}`, and the sectioning components (such as
+  `<graph>{:dn}`, `<stickyGroup>{:dn}`, `<tabular>{:dn}`, `<spreadsheet>{:dn}`, and the sectioning components (such as
   `<section>{:dn}`, `<subsection>{:dn}`, `<paragraphs>{:dn}`, `<problem>{:dn}`,
   `<exercise>{:dn}`, `<example>{:dn}`, and `<aside>{:dn}`).
 - `deleteChildren`: Deletes one or more children from the target component. Supported on the
@@ -25,6 +25,12 @@ available actions are:
 - `pauseVideo`: Pauses the target video component.
 - `navigateToTarget`: Navigates to a specified target, such as a reference link.
 - `copyDoenetMLToClipboard`: Copies the DoenetML of the target component to the clipboard.
+
+A target that is not shown now, such as one in a case of a
+[`<conditionalContent>{:dn}`](conditionalContent.mdx) that is not true, or in an
+iteration a repeat no longer has, acts as missing: the action does nothing, and
+the editor notes it. Actions triggered with it (`triggerWith`) do not run
+either. Once the target is shown again, the action reaches it.
 
 <AttrPropDisplay name='callAction'/>
 
@@ -552,7 +558,6 @@ time so that you can clearly see the new `<point>{:dn}` child that appears.
   name="changeColor" 
   target="$circ.styleNumber" 
   newValue="2" 
-  type="number" 
   disabled="$circ.styleNumber= 2">
     <label>Change circle color</label>
 </updateValue>
@@ -591,6 +596,8 @@ The `triggerWith` attribute references a named `<callAction>{:dn}`, `<updateValu
 When the user perfoms any interaction with the referenced 
 component (including submitting an incorrect answer or unchecking a checkbox), 
 the `<callAction>{:dn}` is performed.
+
+A disabled `<callAction>{:dn}` does not call its action, whether its button is clicked or it is triggered by `triggerWhen`, `triggerWith`, `triggerWhenObjectsClicked` or `triggerWhenObjectsFocused`.
 
 
 

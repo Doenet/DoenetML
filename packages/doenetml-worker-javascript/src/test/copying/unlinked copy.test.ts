@@ -10,10 +10,11 @@ import {
     updateTextInputValue,
     updateValue,
 } from "../utils/actions";
+import { getDiagnosticsByType } from "../utils/diagnostics";
+import { componentAtPath } from "../utils/instance-children";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
-vi.mock("hyperformula");
 
 function isUndefinedOrInactive(comp) {
     expect(
@@ -720,9 +721,13 @@ describe("Unlinked Copying Tests @group4", async () => {
 
         <p name="p1">g11: $g1[1], g12: $g1[2]</p>
         <p name="p2">g21: $g2[1], g22: $g2[2]</p>
+        <p name="p3">g1: $g1, g2: $g2</p>
     `,
         });
 
+        // Each group holds one component, a reference to the sequence, so an
+        // index after it selects among the sequence's numbers (NAME-2), the
+        // same for the copy as for the original group.
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
@@ -730,6 +735,15 @@ describe("Unlinked Copying Tests @group4", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
         ).eq("g21: 1, g22: 2");
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
+        ).eq("g1: 1, 2, g2: 1, 2");
+        expect(
+            getDiagnosticsByType(core).warnings.map((w) => [
+                w.code,
+                w.args?.reference,
+            ]),
+        ).eqls([]);
     });
 
     async function test_copy_group_copies_no_link(
@@ -1146,172 +1160,300 @@ describe("Unlinked Copying Tests @group4", async () => {
             if (n1 >= 1) {
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section1.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section1.r[1][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=1, v=11");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section2.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section2.r[1][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=1, v=11");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section4.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section4.r[1][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=1, v=11");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section5.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section5.r[1][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=1, v=11");
             } else {
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section1.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section1.r[1][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section2.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section2.r[1][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section4.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section4.r[1][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section5.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section5.r[1][1]",
+                        )
                     ],
                 );
             }
             if (n1 >= 2) {
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section1.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section1.r[2][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=2, v=12");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section2.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section2.r[2][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=2, v=12");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section4.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section4.r[2][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=2, v=12");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section5.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section5.r[2][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=2, v=12");
             } else {
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section1.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section1.r[2][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section2.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section2.r[2][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section4.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section4.r[2][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section5.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section5.r[2][1]",
+                        )
                     ],
                 );
             }
             if (n1 >= 3) {
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section1.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section1.r[3][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=3, v=13");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section2.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section2.r[3][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=3, v=13");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section4.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section4.r[3][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=3, v=13");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section5.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section5.r[3][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=3, v=13");
             } else {
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section1.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section1.r[3][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section2.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section2.r[3][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section4.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section4.r[3][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section5.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section5.r[3][1]",
+                        )
                     ],
                 );
             }
             if (n1 >= 4) {
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section1.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section1.r[4][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=4, v=14");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section2.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section2.r[4][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=4, v=14");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section4.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section4.r[4][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=4, v=14");
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section5.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section5.r[4][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=4, v=14");
             } else {
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section1.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section1.r[4][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section2.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section2.r[4][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section4.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section4.r[4][1]",
+                        )
                     ],
                 );
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section5.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section5.r[4][1]",
+                        )
                     ],
                 );
             }
@@ -1319,52 +1461,84 @@ describe("Unlinked Copying Tests @group4", async () => {
             if (n2 >= 1) {
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section3.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section3.r[1][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=1, v=11");
             } else {
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section3.r[1][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section3.r[1][1]",
+                        )
                     ],
                 );
             }
             if (n2 >= 2) {
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section3.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section3.r[2][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=2, v=12");
             } else {
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section3.r[2][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section3.r[2][1]",
+                        )
                     ],
                 );
             }
             if (n2 >= 3) {
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section3.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section3.r[3][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=3, v=13");
             } else {
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section3.r[3][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section3.r[3][1]",
+                        )
                     ],
                 );
             }
             if (n2 >= 4) {
                 expect(
                     stateVariables[
-                        await resolvePathToNodeIdx("section3.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section3.r[4][1]",
+                        )
                     ].stateValues.text,
                 ).eq("i=4, v=14");
             } else {
                 isUndefinedOrInactive(
                     stateVariables[
-                        await resolvePathToNodeIdx("section3.r[4][1]")
+                        await componentAtPath(
+                            core,
+                            resolvePathToNodeIdx,
+                            "section3.r[4][1]",
+                        )
                     ],
                 );
             }
@@ -1869,7 +2043,7 @@ describe("Unlinked Copying Tests @group4", async () => {
         // Instead, the unlinked copy needs to copy the state variables values directly
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<graph name="g" xmax="5">
+<graph name="g" xMax="5">
     <point name="A" styleNumber="2" labelIsName labelPosition="upperLeft">(1,2)</point>
 </graph>
 <graph extend="$g" name="g2" />
@@ -1887,7 +2061,7 @@ describe("Unlinked Copying Tests @group4", async () => {
     it("unlinked copy of linked copy copies state variables from uncopied children and attributes, group inside", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<graph name="g" xmax="5">
+<graph name="g" xMax="5">
     <group>
         <point name="A" styleNumber="2" labelIsName labelPosition="upperLeft">(1,2)</point>
     </group>
@@ -1908,7 +2082,7 @@ describe("Unlinked Copying Tests @group4", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <group name="gr">
-        <graph name="g" xmax="5">
+        <graph name="g" xMax="5">
             <point name="A" styleNumber="2" labelIsName labelPosition="upperLeft">(1,2)</point>
         </graph>
     </group>
@@ -1928,11 +2102,11 @@ describe("Unlinked Copying Tests @group4", async () => {
     it("unlinked copy of linked copy, overwrite attributes of linked copy", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<graph name="g" xmax="5">
+<graph name="g" xMax="5">
     <point name="A" styleNumber="2">(1,2)</point>
     <point name="B">(3,4)</point>
 </graph>
-<graph extend="$g" name="g2" styleNumber="3" xmin="-3" xmax="7" />
+<graph extend="$g" name="g2" styleNumber="3" xMin="-3" xMax="7" />
 <graph copy="$g2" name="g3" />
   `,
         });
@@ -1946,13 +2120,13 @@ describe("Unlinked Copying Tests @group4", async () => {
     it("unlinked copy of linked copy, overwrite attributes of linked copy, group inside", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph name="g" xmax="5">
+    <graph name="g" xMax="5">
         <group>
             <point name="A" styleNumber="2">(1,2)</point>
             <point name="B">(3,4)</point>
         </group>
     </graph>
-    <graph extend="$g" name="g2" styleNumber="3" xmin="-3" xmax="7" />
+    <graph extend="$g" name="g2" styleNumber="3" xMin="-3" xMax="7" />
     <graph copy="$g2" name="g3" />
   `,
         });
@@ -1967,12 +2141,12 @@ describe("Unlinked Copying Tests @group4", async () => {
     it("unlinked copy of linked copy, overwrite attributes of unlinked copy", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph name="g" xmax="5">
+    <graph name="g" xMax="5">
         <point name="A" styleNumber="2">(1,2)</point>
         <point name="B">(3,4)</point>
     </graph>
-    <graph extend="$g" name="g2" xmin="-3" />
-    <graph copy="$g2" name="g3" styleNumber="4" xmin="-5" xmax="7" ymax="8" />
+    <graph extend="$g" name="g2" xMin="-3" />
+    <graph copy="$g2" name="g3" styleNumber="4" xMin="-5" xMax="7" yMax="8" />
   `,
         });
 
@@ -1985,14 +2159,14 @@ describe("Unlinked Copying Tests @group4", async () => {
     it("unlinked copy of linked copy, overwrite attributes of unlinked copy, group inside", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <graph name="g" xmax="5">
+    <graph name="g" xMax="5">
         <group>
             <point name="A" styleNumber="2">(1,2)</point>
             <point name="B">(3,4)</point>
         </group>
     </graph>
-    <graph extend="$g" name="g2" xmin="-3" />
-    <graph copy="$g2" name="g3" styleNumber="4" xmin="-5" xmax="7" ymax="8" />
+    <graph extend="$g" name="g2" xMin="-3" />
+    <graph copy="$g2" name="g3" styleNumber="4" xMin="-5" xMax="7" yMax="8" />
   `,
         });
 
@@ -2126,7 +2300,7 @@ describe("Unlinked Copying Tests @group4", async () => {
 
     <graph name="graph2">
         <conditionalContent condition="$copy">
-            <group copy="$gr" />
+            <group copyWithState="$gr" />
         </conditionalContent>
     </graph>
   `,
@@ -2151,7 +2325,7 @@ describe("Unlinked Copying Tests @group4", async () => {
 
     <callAction name="takeSnapshot" target="$graph2" actionName="addChildren">
         <label>Take snapshot</label>
-        <group copy="$gr" />
+        <group copyWithState="$gr" />
     </callAction>
     <updateValue triggerWith="$takeSnapshot" target="$takeSnapshot.disabled" newValue="true" type="boolean" />
 
@@ -2172,7 +2346,7 @@ describe("Unlinked Copying Tests @group4", async () => {
     <graph name="graph1">
         <setup><sequence name="s" length="2" /></setup>
         <repeat name="mp" for="$s" valueName="i">
-            <point>(1, <number copy="$i" />)</point>
+            <point>(1, <number copyWithState="$i" />)</point>
         </repeat>
         <setup>
           <point extend="$mp[1]" name="P" />
@@ -2187,7 +2361,7 @@ describe("Unlinked Copying Tests @group4", async () => {
 
     <graph name="graph2">
         <conditionalContent name="cc" condition="$copy">
-            <repeat copy="$mp" />
+            <repeat copyWithState="$mp" />
         </conditionalContent>
     </graph>
   `,
@@ -2207,7 +2381,7 @@ describe("Unlinked Copying Tests @group4", async () => {
             doenetML: `
     <graph name="graph1">
         <repeatForSequence name="mp" length="2" valueName="i">
-            <point>(1, <number copy="$i" />)</point>
+            <point>(1, <number copyWithState="$i" />)</point>
         </repeatForSequence>
         <setup>
           <point extend="$mp[1]" name="P" />
@@ -2217,7 +2391,7 @@ describe("Unlinked Copying Tests @group4", async () => {
 
     <callAction name="takeSnapshot" target="$graph2" actionName="addChildren">
         <label>Take snapshot</label>
-        <repeatForSequence copy="$mp" />
+        <repeatForSequence copyWithState="$mp" />
     </callAction>
     <updateValue triggerWith="$takeSnapshot" target="$takeSnapshot.disabled" newValue="true" type="boolean" />
 
@@ -2241,7 +2415,7 @@ describe("Unlinked Copying Tests @group4", async () => {
     <graph name="graph1">
         <group name="gr">
             <repeatForSequence name="mp" length="2" valueName="i">
-                <point>(1, <number copy="$i" />)</point>
+                <point>(1, <number copyWithState="$i" />)</point>
             </repeatForSequence>
             <setup>
                 <point extend="$mp[1]" name="P" />
@@ -2258,7 +2432,7 @@ describe("Unlinked Copying Tests @group4", async () => {
 
     <graph name="graph2">
         <conditionalContent condition="$copy">
-            <group copy="$gr" />
+            <group copyWithState="$gr" />
         </conditionalContent>
     </graph>
   `,
@@ -2291,7 +2465,7 @@ describe("Unlinked Copying Tests @group4", async () => {
 
     <callAction name="takeSnapshot" target="$graph2" actionName="addChildren">
         <label>Take snapshot</label>
-            <group copy="$gr" />
+            <group copyWithState="$gr" />
     </callAction>
     <updateValue triggerWith="$takeSnapshot" target="$takeSnapshot.disabled" newValue="true" type="boolean" />
 
@@ -2314,13 +2488,13 @@ describe("Unlinked Copying Tests @group4", async () => {
             doenetML: `
     <graph name="graph1">
         <repeatForSequence name="mp" length="2" valueName="i">
-            <group>
-                <point>(1, <number copy="$i" />)</point>
+            <group name="g">
+                <point name="pt">(1, <number copy="$i" />)</point>
             </group>
         </repeatForSequence>
         <setup>
-            <point extend="$mp[1][1][1]" name="P" />
-            <point extend="$mp[2][1][1]" name="Q" />
+            <point extend="$mp[1].g.pt" name="P" />
+            <point extend="$mp[2].g.pt" name="Q" />
         </setup>
     </graph>
 
@@ -2332,7 +2506,7 @@ describe("Unlinked Copying Tests @group4", async () => {
 
     <graph name="graph2">
         <conditionalContent condition="$copy">
-            <repeatForSequence copy="$mp" />
+            <repeatForSequence copyWithState="$mp" />
         </conditionalContent>
     </graph>
   `,
@@ -2528,8 +2702,8 @@ describe("Unlinked Copying Tests @group4", async () => {
     <mathList name="ml" displayDigits="5">1.23456789 2</mathList>
     <math name="le" extend="$ml[1]" displayDecimals="1" />
     <math name="lc" copy="$ml[1]" displayDecimals="1" />
-    <math name="xu" copy="$P.x" link="false" displayDecimals="1" />
-    <math name="lu" copy="$ml[1]" link="false" displayDecimals="1" />
+    <math name="xu" copy="$P.x" displayDecimals="1" />
+    <math name="lu" copy="$ml[1]" displayDecimals="1" />
     `,
         });
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -2557,5 +2731,163 @@ describe("Unlinked Copying Tests @group4", async () => {
         for (const name of ["me", "mc", "xe", "xc", "xu", "le", "lc", "lu"]) {
             expect((await stateValues(name)).text, name).eq("1.2");
         }
+    });
+
+    it("link is not an attribute: it is treated as any unknown attribute, such as blink", async () => {
+        // Whether a component is linked to what it names is said by `extend`
+        // or `copy`. The copy's own settings, such as `_link`, start with `_`,
+        // which an author cannot write, so `link` is just a name, like `blink`
+        // (#2326).
+        async function outcome(attribute: string) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<point name="P">(1,2)</point>
+<point name="plain" ${attribute}="false">(1,2)</point>
+<point name="c" copy="$P" ${attribute}="true" />
+<point name="e" extend="$P" ${attribute}="false" />
+<module name="m"><moduleAttributes><text name="${attribute}">default</text></moduleAttributes><text name="t">$${attribute}</text></module>
+<module name="mc" copy="$m" ${attribute}="custom" />
+`,
+            });
+
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 3,
+                y: 4,
+                core,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const values: Record<string, string> = {};
+            for (const name of ["c", "e"]) {
+                values[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.coords.toString();
+            }
+            values.mc =
+                stateVariables[
+                    await resolvePathToNodeIdx("mc.t")
+                ].stateValues.text;
+
+            const diagnosticsByType = getDiagnosticsByType(core);
+            return {
+                values,
+                errors: diagnosticsByType.errors.map((error) =>
+                    error.message.replaceAll(attribute, "ATTR"),
+                ),
+                warnings: diagnosticsByType.warnings.map((warning) =>
+                    warning.message.replaceAll(attribute, "ATTR"),
+                ),
+            };
+        }
+
+        const link = await outcome("link");
+        expect(link).eqls(await outcome("blink"));
+        expect(link.values).eqls({ c: "(1, 2)", e: "(3, 4)", mc: "custom" });
+        // written plainly, on the copy and on the extend: each an error
+        // (D76)
+        expect(link.errors).eqls([
+            'Invalid attribute "ATTR" for a component of type `<point>`.',
+            'Invalid attribute "ATTR" for a component of type `<point>`.',
+            'Invalid attribute "ATTR" for a component of type `<point>`.',
+        ]);
+        expect(link.warnings).eqls([]);
+    });
+
+    it("an attribute starting with _ is rejected, so cannot set a copy's own settings", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<point name="P">(1,2)</point>
+<point name="c" copy="$P" _link="true" />
+`,
+        });
+
+        expect(
+            getDiagnosticsByType(core).errors.map((error) => error.message),
+        ).eqls([
+            'Invalid attribute "_link". Attribute names cannot start with an underscore.',
+        ]);
+
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("P"),
+            x: 3,
+            y: 4,
+            core,
+        });
+
+        // still a copy, not linked
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[
+                await resolvePathToNodeIdx("c")
+            ].stateValues.coords.toString(),
+        ).eq("(1, 2)");
+    });
+
+    it("removeEmptyArrayEntries on an extend of a list, in any case", async () => {
+        // It is the copy's to read, so it is moved off the list onto the copy
+        // whatever case it is written in; it used to be moved only as
+        // `removeEmptyArrayEntries`, and left on the list otherwise, which
+        // does not take it.
+        // The cells without a point are empty entries of `pointsInCells`.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row><cell>(1,2)</cell><cell>hello</cell></row>
+  <row><cell>5</cell><cell>(3,4)</cell></row>
+</spreadsheet>
+<pointList name="e0" extend="$s.pointsInCells" />
+<pointList name="e1" extend="$s.pointsInCells" removeEmptyArrayEntries />
+<pointList name="e2" extend="$s.pointsInCells" RemoveEmptyArrayEntries />
+`,
+        });
+
+        expect(getDiagnosticsByType(core).errors).eqls([]);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const points = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.points;
+        // one entry per cell, empty or not
+        expect((await points("e0")).length).eq(4);
+        for (const name of ["e1", "e2"]) {
+            expect(
+                (await points(name)).map((point) => point.toString()),
+                name,
+            ).eqls(["1,2", "3,4"]);
+        }
+    });
+
+    it("names inside a copy are reached only through the copy's own name (NAME-3)", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <p name="P"><math name="h">x</math></p>
+    <section name="R"><p copy="$P" /></section>
+    <section name="R2"><p copy="$P" name="P2" /></section>
+    <p name="Q1" copy="$P" />
+    <p name="Q2" copy="$Q1" />
+    <math name="bare">$h</math>
+    `,
+        });
+
+        // the copy's `h` has no name of its own outside the copy
+        expect(await resolvePathToNodeIdx("R.h")).eq(-1);
+        expect(await resolvePathToNodeIdx("R2.h")).eq(-1);
+        // through the copy's name, including a copy of a copy
+        for (const path of ["R2.P2.h", "Q1.h", "Q2.h"]) {
+            expect(await resolvePathToNodeIdx(path), path).not.eq(-1);
+            expect(await resolvePathToNodeIdx(path), path).not.eq(
+                await resolvePathToNodeIdx("P.h"),
+            );
+        }
+        // a bare `$h` beside the copies is still the original's, unambiguous
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("bare")].stateValues.value
+                .tree,
+        ).eq("x");
+        expect(getDiagnosticsByType(core).warnings).eqls([]);
     });
 });

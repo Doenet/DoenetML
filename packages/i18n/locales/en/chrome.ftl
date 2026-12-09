@@ -257,3 +257,41 @@ saved-state-unavailable = Your saved work could not be loaded.
 # cannot read (#1944). The document starts fresh; credit already recorded is
 # unaffected, since it is stored separately from the work itself.
 saved-state-from-older-version = It was saved by an earlier version of Doenet, so this activity has started fresh.
+
+# Follows the `saved-state-unavailable` notice. While it is up the viewer sends
+# the host nothing, so the saved work the host could not hand back is not
+# overwritten by the fresh document (#2759). Says what the reader gives up by
+# carrying on, and that the button below is the way out.
+saved-state-held = Your saved work is being kept, so nothing you do here is saved unless you replace it.
+
+# Label of the button beside `saved-state-held`. Pressing it gives up the saved
+# work for good: the document on screen is saved in its place from then on.
+saved-state-replace = Replace saved work with this
+
+## Parsons problems — `<parsons>`, where blocks are dragged into order.
+
+# Headings of the two lists: the shuffled blocks not yet used, and the
+# student's arrangement.
+parsons-source-heading = Drag from here
+parsons-solution-heading = Your solution
+
+# Button that returns every block to the unused list.
+parsons-reset = Reset
+
+# Read by a screen reader when a block takes focus.
+parsons-instructions =
+    Drag blocks into the solution, or press Enter or Space to move a block between the lists. Use the arrow keys to reorder.
+parsons-instructions-indent = Use the Left and Right arrow keys to change indentation.
+
+# Announced to a screen reader after a move. $block is the block's own text,
+# which is never translated; $position and $indent are numbers.
+parsons-moved-to-solution = Moved { $block } to solution position { $position }
+parsons-moved-to-solution-indent = Moved { $block } to solution position { $position }, indent { $indent }
+parsons-moved-to-source = Moved { $block } back to the unused blocks
+parsons-block-indent = { $block } indent { $indent }
+parsons-reset-done = All blocks returned to the unused blocks
+
+# A student can leave rows of the solution empty, as spacing. This is the
+# tooltip on such a row, and the announcement after clicking it.
+parsons-remove-empty-row = Empty row (click to remove)
+parsons-empty-row-removed = Empty row removed

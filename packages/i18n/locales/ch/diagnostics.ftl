@@ -40,13 +40,9 @@ line-equation-invalid-format = Ti maolek na fotmåtu i ekuasion i liña gi bari�
 
 ray-overprescribed-through = Madetetmina i raya ginen i through, endpoint yan direction.  Ma'ignora i through ni madetetmina.
 
-ray-dimension-mismatch = ti parehu i numDimensions gi raya.
-
 ## `<vector>`
 
 vector-overprescribed-head = Madetetmina i bektot ginen i head, tail yan displacement.  Ma'ignora i head ni madetetmina.
-
-vector-dimension-mismatch = ti parehu i numDimensions gi bektot.
 
 ## Attracting and constraining
 

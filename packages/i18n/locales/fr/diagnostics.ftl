@@ -40,13 +40,9 @@ line-equation-invalid-format = Format invalide pour l’équation d’une droite
 
 ray-overprescribed-through = La demi-droite est déterminée par through, endpoint et direction. Le through spécifié est ignoré.
 
-ray-dimension-mismatch = Incohérence de numDimensions dans la demi-droite.
-
 ## `<vector>`
 
 vector-overprescribed-head = Le vecteur est déterminé par head, tail et displacement. Le head spécifié est ignoré.
-
-vector-dimension-mismatch = Incohérence de numDimensions dans le vecteur.
 
 ## Attracting and constraining
 
