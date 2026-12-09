@@ -28,6 +28,10 @@ component! {
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
         draggable: by_planner { rendered },
         verticesDraggable: by_planner { rendered },
+        // Its perimeter and the area it encloses, from its vertices (ADR
+        // 0107).
+        perimeter: by_planner,
+        area: by_planner,
     }
     combined_props {
         center: [cx, cy],
@@ -81,6 +85,10 @@ pub const CY: usize = Props::AT.cy;
 pub const DRAGGABLE: usize = Props::AT.draggable;
 /// The position of `verticesDraggable`: whether a vertex's drag may.
 pub const VERTICES_DRAGGABLE: usize = Props::AT.verticesDraggable;
+/// The position of `perimeter`.
+pub const PERIMETER: usize = Props::AT.perimeter;
+/// The position of `area`: the area the vertices enclose.
+pub const AREA: usize = Props::AT.area;
 
 /// Plans a polygon from its `vertices` and, when it is `rigid` or
 /// `preserveSimilarity`, how a drag may move it.
@@ -207,28 +215,39 @@ pub(super) fn plan_vertices(
         // from its siblings without a cycle.
         _ => (0..n).map(vertex).collect(),
     };
-    // The center: one `Centroid` over the vertices, which reads at most
+    // The center, and the perimeter and area: one `Centroid` and one
+    // `PolygonMeasures` over the vertices, each reading at most
     // `MAX_VEC_IN` inputs.
-    let [cx, cy] = if n == 0 {
-        [Wire::absent(), Wire::absent()]
+    let [cx, cy, perimeter, area] = if n == 0 {
+        [Wire::absent(), Wire::absent(), Wire::absent(), Wire::absent()]
     } else if 2 * n > MAX_VEC_IN {
         let w = ctx.warn(
             "cells-polygon-center-unsupported",
             &format!(
-                "the center of a polygon of more than {} vertices is not supported",
+                "the center, perimeter and area of a polygon of more than {} vertices are not supported",
                 MAX_VEC_IN / 2
             ),
         );
-        [Wire::undefined(w), Wire::undefined(w)]
+        [(); 4].map(|_| Wire::undefined(w))
     } else {
-        let vertices = wiring.items().flatten().collect();
+        let vertices: Vec<Port> = wiring.items().flatten().collect();
         // A triangle's table is laid out as this one (`triangle.rs`).
         let ports = Props::PORTS;
-        ElemWiring::vector(
+        let [cx, cy] = ElemWiring::vector(
             [ports.cx, ports.cy],
             VecOp::Centroid { n: byte(n) },
-            vertices,
-        )
+            vertices.clone(),
+        );
+        let [perimeter, area] = if component_type == ComponentType::Polyline {
+            [Wire::absent(), Wire::absent()]
+        } else {
+            ElemWiring::vector(
+                [ports.perimeter, ports.area],
+                VecOp::PolygonMeasures { n: byte(n) },
+                vertices,
+            )
+        };
+        [cx, cy, perimeter, area]
     };
     let [draggable, vertices_draggable] = super::drag::flags(
         attrs.draggable,
@@ -237,13 +256,19 @@ pub(super) fn plan_vertices(
         attr::verticesDraggable,
         Props::PORTS.draggable,
     );
-    // A triangle's table is laid out as this one (`triangle.rs`).
-    wiring.set_planned(Planned {
-        cx,
-        cy,
-        draggable,
-        verticesDraggable: vertices_draggable,
-    });
+    // A triangle's and a polyline's tables are laid out as this one
+    // (`triangle.rs`, `polyline.rs`) up to the measures, which only a
+    // closed shape has.
+    let ports = Props::PORTS;
+    wiring.set_planned([
+        (ports.cx, cx),
+        (ports.cy, cy),
+        (ports.draggable, draggable),
+        (ports.verticesDraggable, vertices_draggable),
+    ]);
+    if component_type != ComponentType::Polyline {
+        wiring.set_planned([(ports.perimeter, perimeter), (ports.area, area)]);
+    }
     wiring.set_list(points);
     Ok(wiring)
 }

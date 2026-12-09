@@ -25,6 +25,10 @@ component! {
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
         draggable: by_planner { rendered },
         verticesDraggable: by_planner { rendered },
+        // Its perimeter and the area it encloses, from its vertices (ADR
+        // 0107).
+        perimeter: by_planner,
+        area: by_planner,
     }
     combined_props {
         center: [cx, cy],
@@ -75,7 +79,9 @@ const _: () = assert!(
         && Props::AT.cx == super::polygon::CX
         && Props::AT.cy == super::polygon::CY
         && Props::AT.draggable == super::polygon::DRAGGABLE
-        && Props::AT.verticesDraggable == super::polygon::VERTICES_DRAGGABLE,
+        && Props::AT.verticesDraggable == super::polygon::VERTICES_DRAGGABLE
+        && Props::AT.perimeter == super::polygon::PERIMETER
+        && Props::AT.area == super::polygon::AREA,
     "a triangle's props must be laid out as a polygon's"
 );
 

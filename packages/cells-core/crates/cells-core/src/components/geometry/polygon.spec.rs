@@ -134,4 +134,14 @@ spec! {
             "p3.coords" = (5, 12), "p4.coords" = (3, 1),
         }
     }
+
+    case "its perimeter and the area it encloses follow its vertices" {
+        doenet r#"<graph><polygon name="p" vertices="(0,0) (5,0) (6,1) (5,2) (0,10)"/><triangle name="t"/></graph>"#;
+        expect {
+            "p.area" = 31, "p.perimeter" = 15.0 + 2.0 * 2f64.sqrt() + 89f64.sqrt(),
+            "t.area" = 0.5, "t.perimeter" = 2.0 + 2f64.sqrt(),
+        }
+        request { "p.vertex2" = (-8, -4) }
+        expect { "p.area" = 36.5, "p.perimeter" = 80f64.sqrt() + 221f64.sqrt() + 2f64.sqrt() + 89f64.sqrt() + 10.0 }
+    }
 }
