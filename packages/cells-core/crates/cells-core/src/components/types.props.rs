@@ -328,6 +328,9 @@ impl ComponentType {
                 ("showNavigation", Is(Boolean)),
                 ("showBorder", Is(Boolean)),
                 ("fixAxes", Is(Boolean)),
+                // A grid's two spacings (ADR 0100).
+                ("xGridSpacing", Is(Number)),
+                ("yGridSpacing", Is(Number)),
             ],
             StickyGroup => &[
                 ("threshold", Is(Number)),
@@ -490,8 +493,13 @@ impl ComponentType {
                 ("selectedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
+                ("selectMultiple", Is(Boolean)),
+                ("numSelectedIndices", Is(Integer)),
+                ("selectedPlaces", Is(Integer)),
+                ("selectedIndices", ListOf(Integer)),
+                ("selectedValues", ListOf(Text)),
             ],
-            Choice => &[("selected", Is(Boolean))],
+            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),

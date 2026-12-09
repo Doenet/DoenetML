@@ -127,9 +127,9 @@ fn a_response_reads_what_the_input_is() {
             ResponseKind::Math(_) => Some(C::Math),
             ResponseKind::Boolean(_) => Some(C::Boolean),
             ResponseKind::Text(_) => Some(C::Text),
-            // A choice's index: what a choice input is follows its choices
-            // (D45 decision 2), from the element.
-            ResponseKind::Index(_) => None,
+            // A choice's index, but a choice input is the text of its
+            // choice (ADR 0077, amended by the user's decision, sweep 6).
+            ResponseKind::Index(_) => Some(C::Text),
         };
         assert_eq!(stands_in.map(StandsIn::ty), want, "{t:?}");
     }
