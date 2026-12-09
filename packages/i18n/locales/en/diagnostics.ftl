@@ -3613,3 +3613,44 @@ reference-index-into-branches = `{ $reference }` can't be used: an index after {
 # answers count individually, so its own weight has no effect. DoenetML names
 # (`weight`, `aggregateScores`, `<problem>`) stay in English.
 weight-ignored-without-aggregate-scores = This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.
+
+## `<parsons>`
+
+# Translators: `<parsons>`, `<block>` and `<anyOrder>` are DoenetML tags, and
+# `indent`, `maxIndent`, `layout` and `horizontal` are attribute names and
+# values; all stay in English.
+parsons-no-solution-blocks =
+    This `<parsons>` has no `<block>` that belongs in the solution, so it can never be marked correct. Add at least one `<block>` that is not a distractor.
+
+parsons-distractor-in-any-order =
+    A distractor `<block>` inside `<anyOrder>` is treated as an ordinary distractor; `<anyOrder>` only groups blocks that belong in the solution.
+
+# $indent is the indent the author gave a block; $maxIndent is the largest
+# indent a student can apply.
+parsons-indent-out-of-range =
+    A `<block>` has indent { $indent }, but a student can only indent from 0 to { $maxIndent }, so this problem cannot be solved. Change the block's `indent` or the `maxIndent` of the `<parsons>`.
+
+parsons-nested-any-order = An `<anyOrder>` cannot be nested inside another `<anyOrder>`.
+
+parsons-block-outside-parsons =
+    A `<block>` must be a child of `<parsons>`, or of an `<anyOrder>` inside one.
+
+parsons-horizontal-ignores-indent =
+    Indentation is not used when `layout` is `horizontal`, so the `indent` of the blocks was ignored.
+
+# $length is the number of characters in a block's text; $max is the
+# recommended limit.
+parsons-horizontal-block-too-long =
+    A `<block>` has { $length } characters. Blocks longer than { $max } characters are hard to arrange when `layout` is `horizontal`; shorten it or use the vertical layout.
+
+parsons-any-order-too-few =
+    An `<anyOrder>` needs at least two blocks that belong in the solution; with fewer it has no effect.
+
+parsons-single-solution-block =
+    This `<parsons>` has only one `<block>` that belongs in the solution, so there is nothing for a student to put in order.
+
+parsons-empty-block = A `<block>` has no content, so a student sees an empty block.
+
+# $text is the shared content of the two blocks, which is never translated.
+parsons-duplicate-blocks =
+    Two blocks have the same content ({ $text }), so a student cannot tell them apart and an answer that looks correct may be marked incorrect. Make them different, or put them next to each other inside an `<anyOrder>`.
