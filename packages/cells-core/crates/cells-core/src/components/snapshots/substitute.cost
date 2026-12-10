@@ -1,0 +1,7 @@
+in a math, everywhere, nested: cells 22 · essential 0 · constant 22 · instrs 0 · components 6
+simplify, and parameters that follow values: cells 25 · essential 6 · constant 14 · instrs 5 · components 7
+without a match or a replacement, the math as it is: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
+a request writes the math back: cells 22 · essential 6 · constant 10 · instrs 6 · components 7
+in a text, by each setting: cells 20 · essential 0 · constant 20 · instrs 0 · components 6
+a text that follows a value: cells 13 · essential 4 · constant 8 · instrs 1 · components 4
+a type it does not take is math: cells 11 · essential 0 · constant 11 · instrs 0 · components 2

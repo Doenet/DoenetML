@@ -15,6 +15,26 @@ pub enum SplitBy {
 }
 
 impl SplitBy {
+    /// Its code, as a cell holds it ([`SplitBy::from_code`]).
+    pub fn code(self) -> f64 {
+        match self {
+            SplitBy::Letter => 0.0,
+            SplitBy::Word => 1.0,
+            SplitBy::Comma => 2.0,
+        }
+    }
+
+    /// The way code `v` names; a letter's for any other.
+    pub fn from_code(v: f64) -> SplitBy {
+        if v == 1.0 {
+            SplitBy::Word
+        } else if v == 2.0 {
+            SplitBy::Comma
+        } else {
+            SplitBy::Letter
+        }
+    }
+
     /// The way `text` (trimmed, lower-cased) names; a letter's for any
     /// other, as the current core reads an invalid one.
     pub fn of(text: Option<&str>) -> SplitBy {

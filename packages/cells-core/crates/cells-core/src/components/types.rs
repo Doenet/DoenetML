@@ -450,8 +450,11 @@ impl ComponentType {
             ConsiderAsResponses => object(),
             // math-operators group
             SolveEquations | EigenDecomposition => object(),
-            ConvertSetToList => value(&[Math]),
+            ConvertSetToList | Substitute => value(&[Math]),
+            SubstituteText => value(&[Text]),
             HasSameFactoring | MatchesPattern => value(&[Boolean]),
+            Series => object(),
+            Split => ListOf(Text),
 
             // Lists (ADR 0041).
             NumberList

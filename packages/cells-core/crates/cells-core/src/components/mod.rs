@@ -448,6 +448,12 @@ component_types! {
     HasSameFactoring => operators::has_same_factoring::DEFINITION,
     /// `<matchesPattern>`: whether a math matches a pattern.
     MatchesPattern => operators::matches_pattern::DEFINITION,
+    /// `<substitute>`: a math with a symbol replaced.
+    Substitute => operators::substitute::DEFINITION,
+    /// `<substitute type="text">`: a text with a match replaced.
+    SubstituteText => operators::substitute::text::DEFINITION,
+    Split => operators::split::DEFINITION,
+    Series => operators::series::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

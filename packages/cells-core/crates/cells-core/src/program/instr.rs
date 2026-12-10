@@ -525,12 +525,12 @@ pub enum SymKind {
         /// How it breaks the text.
         by: crate::program::text_ops::SplitBy,
     },
-    /// Inputs (text, index): piece `index` (from 1) of the text, a string
-    /// id it makes; missing past the last.
-    SplitPiece {
-        /// How it breaks the text.
-        by: crate::program::text_ops::SplitBy,
-    },
+    /// Inputs (text, index, how): piece `index` (from 1) of the text,
+    /// broken as the code input 2 holds says
+    /// ([`crate::program::text_ops::SplitBy::code`]), a string id it
+    /// makes; missing past the last. A `<split>`'s item, which reads its
+    /// owner's ports alone.
+    SplitPiece,
 }
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
@@ -916,7 +916,7 @@ impl SymKind {
                 | SymKind::TextOnBlank
                 // math-operators group
                 | SymKind::SubstituteText { .. }
-                | SymKind::SplitPiece { .. }
+                | SymKind::SplitPiece
         )
     }
 
@@ -950,7 +950,7 @@ impl SymKind {
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitCount { .. }
-                | SymKind::SplitPiece { .. }
+                | SymKind::SplitPiece
         )
     }
 
@@ -1215,7 +1215,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
-            OpSpec::Sym(SymKind::SplitPiece { .. }) => 2,
+            OpSpec::Sym(SymKind::SplitPiece) => 3,
             _ => unreachable!(),
         }
     }
@@ -1503,9 +1503,7 @@ mod arity {
             OpSpec::Sym(SymKind::SplitCount {
                 by: crate::program::text_ops::SplitBy::Letter,
             }),
-            OpSpec::Sym(SymKind::SplitPiece {
-                by: crate::program::text_ops::SplitBy::Letter,
-            }),
+            OpSpec::Sym(SymKind::SplitPiece),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1653,7 +1651,7 @@ mod arity {
                     SymKind::MatchPattern { .. } => 80,
                     SymKind::SameFactoring { .. } => 81,
                     SymKind::SplitCount { .. } => 82,
-                    SymKind::SplitPiece { .. } => 83,
+                    SymKind::SplitPiece => 83,
                 }
             }
             _ => return None,

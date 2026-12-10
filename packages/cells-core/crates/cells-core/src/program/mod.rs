@@ -862,7 +862,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::MathOperator
         | SymKind::SubstituteText { .. }
         | SymKind::SplitCount { .. }
-        | SymKind::SplitPiece { .. } => {
+        | SymKind::SplitPiece => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -1193,7 +1193,8 @@ fn run_text(
                 text_ops::split(text, by).len() as f64
             };
         }
-        SymKind::SplitPiece { by } => {
+        SymKind::SplitPiece => {
+            let by = text_ops::SplitBy::from_code(v(2));
             let text = if is_missing(v(0)) || v(0).is_nan() {
                 None
             } else {

@@ -61,7 +61,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         variables: attrs.requireVariableMatches,
         with_blanks: attrs.matchExpressionWithBlanks,
     };
-    let mut absent = |wiring: &mut ElemWiring| wiring.hidden(Source::absent());
+    let absent = |wiring: &mut ElemWiring| wiring.hidden(Source::absent());
     let math = match held(ctx, &mut wiring, &attrs.children)? {
         Some(p) => p,
         None => absent(&mut wiring),

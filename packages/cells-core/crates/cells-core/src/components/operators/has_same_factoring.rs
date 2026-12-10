@@ -70,7 +70,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 fn maths_of(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<ExprId>> {
     let mut out = Vec::new();
     let mut text = String::new();
-    let mut flush = |ctx: &mut PlanCtx<'_, '_>, text: &mut String, out: &mut Vec<ExprId>| {
+    let flush = |ctx: &mut PlanCtx<'_, '_>, text: &mut String, out: &mut Vec<ExprId>| {
         if !text.trim().is_empty() {
             let id = ctx
                 .entry_math(&ListEntry::Text(0, std::mem::take(text)))
