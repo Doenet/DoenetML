@@ -64,3 +64,6 @@ export * from "./ul";
 export * from "./xref";
 // markup-text group
 export * from "./lorem";
+// structure viewer group
+export * from "./paginator";
+export * from "./animate-from-sequence";

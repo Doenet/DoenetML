@@ -151,6 +151,15 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     ),
     // markup-text group
     givenAnswer: { revealSolution: [{}], closeSolution: [{}] },
+    // structure viewer group
+    paginator: { setPage: [{ number: 2 }] },
+    paginatorControls: { setPage: [{ number: 1 }] },
+    animateFromSequence: {
+        startAnimation: [{}],
+        advanceAnimation: [{}],
+        toggleAnimation: [{}, {}],
+        stopAnimation: [{}],
+    },
 };
 
 /** A document with an element of every interactive kind (the removed cells
@@ -229,6 +238,11 @@ const DOC = `
 <fractionInput name="fi" prefillNumerator="1"/>
 <matrixInput name="mxi" prefill="(1,2)"/>
 <givenAnswer name="ga"><p>given</p></givenAnswer>
+<paginatorControls name="pc" paginator="$pgn"/>
+<paginator name="pgn"><p>page one</p><p>page two</p></paginator>
+<number name="anim">1</number>
+<animateFromSequence name="afs" target="$anim" from="1" to="5"/>
+<module name="mod"><moduleAttributes><text name="who">you</text></moduleAttributes><p>Hi $who</p></module>
 `;
 
 /** What the bridge must have requested, as `type.prop`: one per kind of
@@ -339,6 +353,12 @@ const EXPECTED_READS = [
     "_matrixComponentInput.expr",
     // markup-text group
     "givenAnswer.open",
+    // structure viewer group
+    "paginator.currentPage",
+    "paginatorControls.numPages",
+    "paginatorControls.disabled",
+    "animateFromSequence.animationOn",
+    "animateFromSequence.animationInterval",
 ];
 
 beforeAll(async () => {

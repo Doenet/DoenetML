@@ -623,7 +623,7 @@ export class CellsBridge {
         const contract = CONTRACTS[this.table.componentType(owner)];
         const type = this.table.componentType(k);
         if (OMITTED.has(type)) return;
-        if (contract?.excludeChild?.(this.table, owner, k)) return;
+        if (contract?.excludeChild?.(this.table, owner, k, reads)) return;
         if (hiddenByHide(this.table, k, (cell) => reads.cell(cell))) return;
         if (type === "case" && reads.num(k, "active") !== 1) return;
         // A step a cascade does not show, a message it does not choose.

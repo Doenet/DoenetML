@@ -245,8 +245,14 @@ export type Contract = {
     name?: (table: CellsTable, c: number, inGraph: boolean) => string;
     props?: (r: Reads, c: number, inGraph: boolean) => Record<string, unknown>;
     /** Leave this child component out of the element's children (a title
-     * drawn from a prop instead). */
-    excludeChild?: (table: CellsTable, c: number, child: number) => boolean;
+     * drawn from a prop instead). `r` records the cells it reads, so the
+     * element is recomputed when one changes (a paginator's page). */
+    excludeChild?: (
+        table: CellsTable,
+        c: number,
+        child: number,
+        r: Reads,
+    ) => boolean;
     /** Only an element's children are in its graph (a graph's own). */
     graph?: boolean;
     /** No children at all, text included: everything the element shows
@@ -2053,6 +2059,47 @@ export const CONTRACTS: Record<string, Contract> = {
             selectedBoxIndex: r.num(c, "selectedBoxIndex"),
         }),
     },
+    // structure viewer group
+    // A paginator shows its `currentPage`-th child component alone, as the
+    // current core's `childIndicesToRender`: the others are left out here,
+    // so a page not shown is not sent (its answers still count in the
+    // core).
+    paginator: {
+        props: (r, c) => ({
+            currentPage: r.num(c, "currentPage"),
+            numPages: r.num(c, "numPages"),
+        }),
+        excludeChild: (table, c, child, r) => {
+            const pages = table
+                .children(c)
+                .flatMap((k) => ("component" in k ? [k.component] : []));
+            return pages.indexOf(child) !== r.num(c, "currentPage") - 1;
+        },
+    },
+    // Its paginator's page and pages, and its labels as written (the
+    // renderer's words when absent, as the current core's localized
+    // defaults).
+    paginatorControls: {
+        props: (r, c) => ({
+            currentPage: r.num(c, "currentPage"),
+            numPages: r.num(c, "numPages"),
+            disabled: r.bool(c, "disabled"),
+            previousLabel: r.table.attr(c, "previousLabel"),
+            nextLabel: r.table.attr(c, "nextLabel"),
+            pageLabel: r.table.attr(c, "pageLabel"),
+        }),
+        noChildren: true,
+    },
+    // Drawn as nothing: its renderer is the clock that calls
+    // `advanceAnimation` every `animationInterval` ms while `animationOn`
+    // holds (ADR 0116).
+    animateFromSequence: {
+        props: (r, c) => ({
+            animationOn: r.bool(c, "animationOn"),
+            animationInterval: r.num(c, "animationInterval"),
+        }),
+        noChildren: true,
+    },
 };
 
 // A container's section-wide check work (ADR 0097), when it is under one
@@ -2321,6 +2368,9 @@ export const TRANSPARENT = new Set([
     "cellBlock",
     // math-operators group: a text's pieces, each a text.
     "split",
+    // structure viewer group
+    // A module is a group, looked through as one (ADR 0117).
+    "module",
 ]);
 
 /** Component types that show what they produce as a list, items
@@ -2438,4 +2488,9 @@ export const OMITTED = new Set([
     // nothing for either.
     "annotations",
     "annotation",
+    // structure viewer group
+    // A module's attributes (ADR 0117) and what a feedback code means,
+    // both read at load: neither is drawn, as in the current core.
+    "moduleAttributes",
+    "feedbackDefinition",
 ]);

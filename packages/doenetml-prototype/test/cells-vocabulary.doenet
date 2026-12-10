@@ -261,6 +261,20 @@
     </p>
 </section>
 
+<!-- structure viewer group -->
+<section>
+    <title>Structure</title>
+    <feedbackDefinition code="close" text="Close" />
+    <paginatorControls paginator="$pgn" />
+    <paginator name="pgn"><p>page one</p><p>page two</p></paginator>
+    <number name="stepped">1</number>
+    <animateFromSequence target="$stepped" from="1" to="3" />
+    <module name="mod">
+        <moduleAttributes><text name="who">you</text></moduleAttributes>
+        <p>Hi $who</p>
+    </module>
+</section>
+
 <graph name="g">
     <shortDescription>Every shape</shortDescription>
     <xLabel>x</xLabel>

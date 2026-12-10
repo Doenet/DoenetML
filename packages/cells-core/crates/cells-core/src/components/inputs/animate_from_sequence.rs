@@ -25,7 +25,7 @@ component! {
     /// the `selectedIndex`-th value of its sequence (a `<sequence>`'s:
     /// numbers, or letters from literal parameters), and each step of the
     /// animation sets it and its `target`. The core keeps no clock (ADR
-    /// 0117): while `animationOn` holds, the host calls `advanceAnimation`
+    /// 0116): while `animationOn` holds, the host calls `advanceAnimation`
     /// every `animationInterval` milliseconds, and each call is one tick.
     /// `startAnimation`, `stopAnimation` and `toggleAnimation` turn it on
     /// and off; starting begins at the value of the sequence nearest the
@@ -34,8 +34,12 @@ component! {
     /// core's inverse does (`tests/inverse_context.rs`); `direction` is 1
     /// while it increases, 0 while it decreases (the current core's
     /// `currentAnimationDirection`).
+    ///
+    /// It is rendered, though it draws nothing: the renderer is the host
+    /// that keeps its clock, reading `animationOn` and `animationInterval`,
+    /// which leave the core only from a rendered component (ADR 0019). The
+    /// current core's has no renderer, since that core keeps the clock.
     tags: ["animateFromSequence"],
-    renders: Never,
     props {
         from: by_planner { read_by_action },
         step: by_planner { read_by_action },

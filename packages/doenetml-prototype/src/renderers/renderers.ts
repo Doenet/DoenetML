@@ -69,6 +69,10 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    // structure viewer group
+    Paginator,
+    PaginatorControls,
+    AnimateFromSequence,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -374,6 +378,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     insert: passThroughWithRenamedTag("ins"),
     lorem: { component: Lorem, passthroughChildren: true },
 
+    // structure viewer group
+    paginator: { component: Paginator, passthroughChildren: true },
+    paginatorControls: { component: PaginatorControls },
+    animateFromSequence: { component: AnimateFromSequence },
+
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },
     article: { component: _Fragment, passthroughChildren: true },
@@ -486,4 +495,8 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     ...Object.fromEntries(
         VALUES_NOT_IN_A_GRAPH.map((name) => [name, OmitElementConverter]),
     ),
+    // structure viewer group
+    // Drawn as nothing wherever it is: its animation's clock.
+    animateFromSequence: { component: AnimateFromSequence },
+    paginatorControls: { component: inGraphControl(PaginatorControls) },
 };
