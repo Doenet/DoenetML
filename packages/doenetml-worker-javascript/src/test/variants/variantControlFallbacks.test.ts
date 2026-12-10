@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 
 const Mock = vi.fn();
@@ -458,17 +459,24 @@ ${select}
             expect(errors[0].position?.start.line).eq(3);
         });
 
-        it("whether or not what it extends is found", async () => {
-            const { variants, errors, warnings } = await load(`
+        it(
+            "whether or not what it extends is found (DIAG-1)",
+            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            async () => {
+                const { variants, errors, warnings } = await load(`
 <variantControl extend="$nothing" />
 ${select}
 `);
-            expect(variants.length).eq(100);
-            expect(errors.map((e) => e.code)).eqls(["doenet-e0088"]);
-            expect(errors[0].position?.start.line).eq(2);
-            // and the reference names nothing
-            expect(warnings.map((w) => w.code)).eqls(["doenet-w0104"]);
-        });
+                expect(variants.length).eq(100);
+                // and the reference names nothing, an error of its own (D75)
+                expect(errors.map((e) => e.code)).eqls([
+                    "doenet-e0104",
+                    "doenet-e0088",
+                ]);
+                expect(errors[1].position?.start.line).eq(2);
+                expect(warnings).eqls([]);
+            },
+        );
 
         it("a reference to a variantControl is not one", async () => {
             const { variants, errors } = await load(`
@@ -533,8 +541,8 @@ ${select}
 
         it("numVariants, with the other attributes followed", async () => {
             const { variants, errors } = await load(`
-<variantControl numVariants="$n" variantNames="x y" variantsToExclude="y" />
-<number name="n">3</number>
+<variantControl numVariants="$m" variantNames="x y" variantsToExclude="y" />
+<number name="m">3</number>
 ${select}
 `);
             // the default number of variants

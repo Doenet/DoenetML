@@ -4583,8 +4583,11 @@ Enter any letter:
     );
 
     // A credit is a `<number convertBoolean>`, so a blank one counts as 0
-    // (VAL-5, #2656): before, `$nothing` counted as true, full credit. A
-    // boolean is never blank, so `not $nothing` is true, full credit (D88).
+    // (VAL-5, #2656): before, a blank counted as true, full credit. A
+    // boolean is never blank, so `not $l[2]` is true, full credit (D88).
+    // The blank is an index past the end of a list, which names nothing now
+    // (`$nothing`, which names nothing whatever the document does, is the
+    // error in its place, D75).
     it(
         "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VAL-5, D88)",
         { tags: [...principle("VAL-5"), "changed:D88"] },
@@ -4592,8 +4595,9 @@ Enter any letter:
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <boolean name="b">true</boolean>
-    <boolean name="bm">not $nothing</boolean>
-    <answer name="a1"><award credit="$nothing"><when>true</when></award></answer>
+    <mathList name="l">1</mathList>
+    <boolean name="bm">not $l[2]</boolean>
+    <answer name="a1"><award credit="$l[2]"><when>true</when></award></answer>
     <answer name="a2"><award credit="$bm"><when>true</when></award></answer>
     <answer name="a3"><award credit="$b"><when>true</when></award></answer>
     `,
@@ -9363,35 +9367,47 @@ What is the derivative of <function name="f">x^2</function>?
         ).eqls(["description", "label", "award"]);
     });
 
-    it("exposes the resolved correctness settings, not the raw attribute values", async () => {
-        // Each attribute writes a `…Preliminary` variable so the resolved
-        // definition can tell an unspecified attribute from a specified one
-        // and fall back to the ancestor. Those raw variables are plumbing;
-        // the resolved names are the properties an author references.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "exposes the resolved correctness settings, not the raw attribute values (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            // Each attribute writes a `…Preliminary` variable so the resolved
+            // definition can tell an unspecified attribute from a specified one
+            // and fall back to the ancestor. Those raw variables are plumbing;
+            // the resolved names are the properties an author references.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <answer name="ans" colorCorrectness="false" showCorrectness="false">x</answer>
     <text name="colorResolved" extend="$ans.colorCorrectness" />
     <text name="colorRaw" extend="$ans.colorCorrectnessPreliminary" />
     <text name="showResolved" extend="$ans.showCorrectness" />
     <text name="showRaw" extend="$ans.showCorrectnessPreliminary" />
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const value = async (name) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const value = async (name) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .value;
 
-        expect(await value("colorResolved")).eq("false");
-        expect(await value("showResolved")).eq("false");
-        // A tag written with `extend` of a property its source does not
-        // have is a missing tag of its type, with a warning (D37).
-        for (const name of ["colorRaw", "showRaw"]) {
-            const component = stateVariables[await resolvePathToNodeIdx(name)];
-            expect(component.componentType, name).eq("text");
-            expect(component.stateValues.valueMissing, name).eq(true);
-        }
-    });
+            expect(await value("colorResolved")).eq("false");
+            expect(await value("showResolved")).eq("false");
+            // A tag written with `extend` of a property its source's tag does
+            // not have is the error `doenet-e0106` at load, in its place (D75).
+            expect(
+                getDiagnosticsByType(core).errors.map((e) => [
+                    e.code,
+                    e.args.property,
+                ]),
+            ).eqls([
+                ["doenet-e0106", "colorCorrectnessPreliminary"],
+                ["doenet-e0106", "showCorrectnessPreliminary"],
+            ]);
+        },
+    );
 
     it("color correctness set on sugared inputs", async () => {
         const doenetML = `
@@ -10150,9 +10166,36 @@ What is the derivative of <function name="f">x^2</function>?
         await checkResponse(["x", "y"], ["x", "y"]);
     });
 
-    it("invalid forAnswer ignored", async () => {
-        const doenetML = `
-    <mathInput name="mi1" forAnswer="$ansDoesNotExist" />
+    it(
+        "invalid forAnswer ignored (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        async () => {
+            // A `forAnswer` naming nothing is the error at load, at the
+            // reference (D75); the input is made, with a blank in its place,
+            // so it is for no answer (D76 decision 5, DIAG-5).
+            {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<mathInput name="mi1" forAnswer="$ansDoesNotExist" /><p name="p">rest</p>`,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("mi1")]
+                        .componentType,
+                ).eq("mathInput");
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => [
+                        e.code,
+                        e.args.reference,
+                    ]),
+                ).eqls([["doenet-e0104", "$ansDoesNotExist"]]);
+            }
+
+            // One naming a tag that is not an answer is ignored.
+            const doenetML = `
+    <mathInput name="mi1" forAnswer="$a" />
     <mathInput name="mi2" forAnswer="$ans1" />
     <math name="a">x</math>
     <math name="b">y</math>
@@ -10161,58 +10204,61 @@ What is the derivative of <function name="f">x^2</function>?
     </answer>
     `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        async function checkResponse(
-            currentResponses: string[],
-            submittedResponses: string[],
-            creditAchieved: number,
-        ) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const answerIdx = await resolvePathToNodeIdx("ans1");
-            expect(stateVariables[answerIdx].stateValues.numResponses).eq(
-                currentResponses.length,
-            );
-            expect(
-                stateVariables[answerIdx].stateValues.currentResponses.map(
-                    (x: Expression) => x.tree,
-                ),
-            ).eqls(currentResponses);
-            expect(
-                stateVariables[answerIdx].stateValues.submittedResponses.map(
-                    (x: Expression) => x.tree,
-                ),
-            ).eqls(submittedResponses);
-            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(
-                creditAchieved,
-            );
-        }
+            async function checkResponse(
+                currentResponses: string[],
+                submittedResponses: string[],
+                creditAchieved: number,
+            ) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const answerIdx = await resolvePathToNodeIdx("ans1");
+                expect(stateVariables[answerIdx].stateValues.numResponses).eq(
+                    currentResponses.length,
+                );
+                expect(
+                    stateVariables[answerIdx].stateValues.currentResponses.map(
+                        (x: Expression) => x.tree,
+                    ),
+                ).eqls(currentResponses);
+                expect(
+                    stateVariables[
+                        answerIdx
+                    ].stateValues.submittedResponses.map(
+                        (x: Expression) => x.tree,
+                    ),
+                ).eqls(submittedResponses);
+                expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(
+                    creditAchieved,
+                );
+            }
 
-        await checkResponse(["\uff3f"], [], 0);
+            await checkResponse(["\uff3f"], [], 0);
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await checkResponse(["\uff3f"], [], 0);
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        await checkResponse(["y"], [], 0);
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans1"),
-            core,
-        });
-        await checkResponse(["y"], ["y"], 1);
-    });
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await checkResponse(["\uff3f"], [], 0);
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
+            await checkResponse(["y"], [], 0);
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans1"),
+                core,
+            });
+            await checkResponse(["y"], ["y"], 1);
+        },
+    );
 
     it("answer coloring based on section-wide check work by default", async () => {
         const doenetML = `

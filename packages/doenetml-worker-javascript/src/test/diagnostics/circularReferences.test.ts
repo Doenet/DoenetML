@@ -11,6 +11,7 @@ import {
     INPUTS,
     PROPERTIES_READ,
 } from "../../utils/dast/referenceCycles";
+import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
 import {
     movePoint,
     updateBooleanInputValue,
@@ -678,9 +679,24 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     // cycle (D59, below).
     const notOwnOfList = (tag: string, property: string) =>
         tag.endsWith("List") && ["text", "latex"].includes(property);
+    // The lists match without regard to case; a property is written in the
+    // case the tag has it, as one in another case names nothing (D51,
+    // `doenet-e0106`).
+    const componentInfoObjects = createComponentInfoObjects();
+    function asWritten(tag: string, property: string) {
+        const info = (componentInfoObjects.publicStateVariableInfo as any)[tag];
+        const names = [
+            ...Object.keys(info?.stateVariableDescriptions ?? {}),
+            ...Object.keys(info?.aliases ?? {}),
+        ];
+        return (
+            names.find((name) => name.toLowerCase() === property) ?? property
+        );
+    }
     for (const [base, properties] of PROPERTIES_READ) {
         const tag = tagOf[base] ?? base;
-        for (const property of properties) {
+        for (const lowerProperty of properties) {
+            const property = asWritten(tag, lowerProperty);
             if (notOwnOfList(tag, property)) {
                 continue;
             }
@@ -716,7 +732,10 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     for (const [tag, { attributes, properties }] of INPUTS) {
         const children = tag === "choiceInput" ? choices : "";
         for (const [attribute, read] of [
-            ...properties.map((property) => [attributes[0], `$x.${property}`]),
+            ...properties.map((property) => [
+                attributes[0],
+                `$x.${asWritten(tag, property)}`,
+            ]),
             ...attributes.map((attribute) => [attribute, "$x"]),
         ]) {
             const doenetML = `<${tag} name="x" ${attribute}="${read}">${children}</${tag}>`;

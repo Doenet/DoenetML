@@ -6406,22 +6406,24 @@ $c7.radius
     });
 
     it("a circle, parabola, regular polygon or rectangle made from one missing point is missing", async () => {
+        // (`$nothing` named nothing here, which is now the error in its
+        // place, D75: an index from a value past the end names nothing now.)
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<pointList name="pl">(1,2) (3,4)</pointList>
+<pointList name="pl">(1,2) (3,4)</pointList><number name="five">5</number>
 <graph>
-  <circle name="c1" center="$nothing" radius="2"/>
+  <circle name="c1" center="$pl[$five]" radius="2"/>
   <circle name="c2" center="$pl[3]"/>
   <circle name="c3" center="$pl[1]"/>
-  <parabola name="pa1" vertex="$nothing"/>
+  <parabola name="pa1" vertex="$pl[$five]"/>
   <parabola name="pa2" vertex="$pl[3]"/>
   <parabola name="pa3" vertex="$pl[1]"/>
-  <regularPolygon name="rp1" center="$nothing"/>
+  <regularPolygon name="rp1" center="$pl[$five]"/>
   <regularPolygon name="rp2" center="$pl[3]" numVertices="4"/>
   <regularPolygon name="rp3" center="$pl[1]" numVertices="4"/>
   <rectangle name="re1" center="$pl[3]"/>
   <rectangle name="re2" center="$pl[1]"/>
-  <triangle name="t1" vertices="(1,2) $nothing (3,4)"/>
+  <triangle name="t1" vertices="(1,2) $pl[$five] (3,4)"/>
 </graph>
 `,
         });

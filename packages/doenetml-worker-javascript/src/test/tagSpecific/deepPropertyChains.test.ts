@@ -198,22 +198,25 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a step of a chain that names nothing gets the warning a single property gets, naming the reference (D75, DIAG-1, DIAG-3)",
-        { tags: principle("DIAG-1", "DIAG-3") },
+        "a step of a chain that names nothing gets the diagnostic a single property gets, naming the reference (D75, DIAG-1, DIAG-3)",
+        { tags: [...principle("DIAG-1", "DIAG-3"), "changed:D75"] },
         async () => {
+            // A first step the point's tag doesn't have is the error at load
+            // (D75). A step after a property's value, or after an index, is
+            // not checked at load yet, so it stays the warning (#2674).
             const diagnostics = await check([
-                ["$Q.bad", "＿"],
+                ["$Q.bad", ""],
                 ["$Q.x.bad", "＿"],
-                ["$Q.bad.x", "＿"],
+                ["$Q.bad.x", ""],
                 ["$Q.x.bad.latex", "＿"],
                 ["$Q.x.Latex", "＿"],
                 ["$l.points[1].bad", "＿"],
                 ["$l.points[1].x.bad", "＿"],
             ]);
             expect(diagnostics).eqls([
-                "warning doenet-w0104: No referent found for reference: `$Q.bad`",
+                "error doenet-e0106: `$Q.bad` names nothing: a `<point>` has no property `bad`.",
+                "error doenet-e0106: `$Q.bad.x` names nothing: a `<point>` has no property `bad`.",
                 "warning doenet-w0104: No referent found for reference: `$Q.x.bad`",
-                "warning doenet-w0104: No referent found for reference: `$Q.bad.x`",
                 "warning doenet-w0104: No referent found for reference: `$Q.x.bad.latex`",
                 "warning doenet-w0104: No referent found for reference: `$Q.x.Latex`. Did you mean `$Q.x.latex`?",
                 "warning doenet-w0104: No referent found for reference: `$l.points[1].bad`",

@@ -504,51 +504,75 @@ components, index what a `<repeat>`, a selector or a `<collect>` makes, such as
 <p>Wrapped: <text>$cc</text></p>
 ```
 
-A tag whose reference names nothing, more than one thing, or a property its
-source doesn't have is not an error: it is **missing**, with the same warning
-the bare reference gives. A missing tag shows as a blank, `＿`, whatever it
-adds: `<math extend="$nothing"/>{:dn}` shows `＿`, and so does
-`<p extend="$nothing">note</p>{:dn}`, without its children, and
-a missing point isn't drawn in a graph. It is not the same as the empty tag:
-`<text/>{:dn}` is `""`, while a missing text never equals anything, and a
-reference to it, or to a property of it, is missing too. `hide` still hides it.
-Written bare, `$nothing` shows `＿` too, with the same warning.
+A reference that can never name anything, whatever the document does, is an
+error too, bare or on a tag: a name no component has (`$nothing`, usually a
+typo), a name more than one component has, a property the tag of its component
+doesn't have (`$m.bogus` of a `<math>{:dn}`), and an index written as `0`
+(`$l[0]`). Where it is written among what a `<p>{:dn}`, a section or the
+document shows, the error is shown in its place: `$nothing`,
+`<math extend="$nothing"/>{:dn}` and `<p extend="$nothing">note</p>{:dn}` there
+are the error, and the children of a tag made with `extend` aren't used. A tag
+that can't show an error among what it holds, such as a `<math>{:dn}`, a list,
+a `<line>{:dn}` or an `<answer>{:dn}`, is still made, with a blank in the
+reference's place, and the error is shown right after it, in the nearest tag
+that can show it: `<math>$nothing + 1</math>{:dn}` is `＿ + 1`, followed by the
+error, and an `<answer>{:dn}` with such a reference in one `<award>{:dn}` keeps
+its input and its other awards. A `<p>{:dn}` inside such a tag, such as a
+`<feedback>{:dn}` or a table cell, is no exception: the tag is kept, and the
+error is shown after the outermost one. In a `<graph>{:dn}`, the error is shown
+below the graph. A reference in an attribute is the same: the tag is made, with a
+blank in the reference's place, and the error is shown after it:
+`<point styleNumber="$nothing">(1,2)</point>{:dn}` is the point (1,2), and
+`<case condition="$nothing">{:dn}` is never true. The error is decided when the
+document loads, also for a reference in a case that isn't shown, where it is
+shown once the case is.
+
+A tag whose reference names nothing only for now (an index past the end of a
+list that can grow, an index from an input, a case not shown) is not an error:
+it is **missing**. A missing tag shows as a blank, `＿`, whatever it adds:
+`<p extend="$r[$i]">note</p>{:dn}` shows `＿` while the index names no
+iteration, without its children, and a missing point isn't drawn in a graph.
+It is not the same as the empty tag: `<text/>{:dn}` is `""`, while a missing
+text never equals anything, and a reference to it, or to a property of it, is
+missing too. `hide` still hides it.
 
 A `<number>{:dn}`, `<integer>{:dn}`, `<boolean>{:dn}`, `<function>{:dn}` or
 shape whose content is only a missing reference is missing in the same way:
-`<number>$nothing</number>{:dn}` shows `＿`, not `NaN`, never equals anything,
-and a `<circle>$nothing</circle>{:dn}` isn't drawn. So is a `<point>{:dn}` or
-`<vector>{:dn}` whose content is a reference that names nothing, such as
-`<point>$nothing</point>{:dn}`, `<point>$pl[$i]</point>{:dn}` past the end of
-a `<pointList name="pl">{:dn}` or `<point>$ml[3]</point>{:dn}` of a two-entry
-`<mathList name="ml">{:dn}`, a blank entry of a list, or a missing point
-(`<point>$Q</point>{:dn}` of a missing `Q`), and so is one holding such a
-reference beside other content (`<ray through="(1,2) $nothing"/>{:dn}`). A
-blank inside one coordinate takes part in it: `<point>($nothing, 2)</point>{:dn}`
-is `(＿, 2)`. A point is missing only when a coordinate it uses is: its `x`, `y`
-and `z` come before its content, so `<point x="3" y="4">$nothing</point>{:dn}` is
-`(3, 4)`. A vector is missing when its content, or a `head` or `tail` it uses,
-names nothing: `<vector tail="$pl[$i]" head="(5,5)"/>{:dn}` past the end of
-`pl`. A shape whose center is a property of a missing shape, such as
-`<circle center="$c.center"/>{:dn}` of `<circle name="c">$nothing</circle>{:dn}`,
+with `<numberList name="nl">{:dn}` and an index `i` past its end,
+`<number>$nl[$i]</number>{:dn}` shows `＿`, not `NaN`, never equals anything,
+and a `<circle>$pl[$i]</circle>{:dn}` isn't drawn. So is a `<point>{:dn}` or
+`<vector>{:dn}` whose content is a reference that names nothing for now, such
+as `<point>$pl[$i]</point>{:dn}` past the end of a `<pointList name="pl">{:dn}`
+or `<point>$ml[3]</point>{:dn}` of a two-entry `<mathList name="ml">{:dn}`, a
+blank entry of a list, or a missing point (`<point>$Q</point>{:dn}` of a
+missing `Q`), and so is one holding such a reference beside other content
+(`<ray through="(1,2) $pl[$i]"/>{:dn}`). A blank inside one coordinate takes
+part in it: `<point>($nl[$i], 2)</point>{:dn}` is `(＿, 2)`. A point is missing
+only when a coordinate it uses is: its `x`, `y` and `z` come before its
+content, so `<point x="3" y="4">$pl[$i]</point>{:dn}` is `(3, 4)`. A vector is
+missing when its content, or a `head` or `tail` it uses, names nothing:
+`<vector tail="$pl[$i]" head="(5,5)"/>{:dn}` past the end of `pl`. A shape
+whose center is a property of a missing shape, such as
+`<circle center="$c.center"/>{:dn}` of `<circle name="c">$pl[$i]</circle>{:dn}`,
 is missing too. An `<award>{:dn}` whose
 condition is missing gives no credit. It is made from its content again once
 the reference names something, as `<number>$l[$i]</number>{:dn}` is once `i`
 is an index of `l`, and a reference to it, or a tag of it, follows it. Where the blank is part of an expression, it takes part:
-`<math>$nothing + 1</math>{:dn}` is `＿ + 1` and `<text>x $nothing y</text>{:dn}`
+with `<mathList name="ml">{:dn}` and an index `i` past its end,
+`<math>$ml[$i] + 1</math>{:dn}` is `＿ + 1` and `<text>x $ml[$i] y</text>{:dn}`
 is `x ＿ y`. A `<p>{:dn}` or other container shows the blank inline.
 
 What is computed from a missing value depends on the type of the result. A math
-can hold a blank, so it holds it, as above. A number or a boolean can't, so one
-computed from a missing value is missing too, whatever else it is computed
-from: `<number>$nothing + 1</number>{:dn}`, `<sum>{:dn}` or `<mean>{:dn}` of a
-`<numberList>{:dn}` with a blank entry, a function evaluated numerically at a
-blank (with `symbolic="false"` or `forceNumeric`), `<boolean>not $nothing</boolean>{:dn}` and
-`<boolean>$nothing or true</boolean>{:dn}` all show `＿`. So does a comparison:
-`<boolean>$nothing = 1</boolean>{:dn}` and `<boolean>$nothing != 1</boolean>{:dn}`
-are `＿`, neither true nor false, since a blank never equals anything; an
-`<answer>{:dn}` gives no credit for one, even for the response `false`. So are
-`<isNumber>$nothing</isNumber>{:dn}` and the other tests of a value. Wherever a
+can hold a blank, so it holds it, as above. A number can't, so one computed
+from a missing value is missing too, whatever else it is computed from:
+`<number>$ml[$i] + 1</number>{:dn}`, `<sum>{:dn}` or `<mean>{:dn}` of a
+`<numberList>{:dn}` with a blank entry, and a function evaluated numerically at a
+blank (with `symbolic="false"` or `forceNumeric`) all show `＿`. A boolean is
+always `true` or `false`: a blank is not true, and equals nothing, so
+`<boolean>$ml[$i] = 1</boolean>{:dn}` is `false` and
+`<boolean>not $ml[$i]</boolean>{:dn}` is `true` (see
+[`<boolean>`](../reference/boolean)), and `<isNumber>$ml[$i]</isNumber>{:dn}`
+and the other tests of a value are `false`. Wherever a
 missing boolean decides something, as a `hide`, a `<case>{:dn}`'s `condition` or
 an `<award>{:dn}`, it counts as false. An input
 left blank is not missing, though: it is a value, which a comparison compares.
@@ -561,7 +585,7 @@ had a value when the tag was made: `<math extend="$im.aspectRatio"/>{:dn}` is
 
 In a list, a missing entry is a blank entry: where `l` has fewer than five
 entries, `<mathList>$l[5] 2</mathList>{:dn}` holds two entries, `＿, 2`, and so
-does `<mathList>$nothing 2</mathList>{:dn}`. A reference to that entry, or a tag
+does `<mathList>$ml[$i] 2</mathList>{:dn}`. A reference to that entry, or a tag
 of it, is missing, and a list tag of an index that names nothing, such as
 `<numberList extend="$l[$i]"/>{:dn}` past the end of `l`, holds one blank entry
 (none if it is written with `removeEmptyArrayEntries`). A `copy` of a blank
@@ -668,11 +692,11 @@ finds the `<number name="n">` defined in its own section.
 ### When a reference is ambiguous
 
 If a name matches more than one component and none is nearer than the others,
-the reference is ambiguous, so DoenetML reports a warning rather than guessing
+the reference is ambiguous, so DoenetML reports an error rather than guessing
 which one you meant. Here, `$n` written outside both sections could equally
 mean either section's `n`, so it fails.
 
-```doenet-editor-horiz
+```doenet-editor-horiz expect-error
 <section>
   <number name="n">10</number>
 </section>
@@ -682,11 +706,11 @@ mean either section's `n`, so it fails.
 <p>Outside the sections, $n is ambiguous.</p>
 ```
 
-`$n` shows as a blank, `＿`, because DoenetML won't guess which `n` you meant.
-The editor surfaces the problem in the **Warnings** panel — its tab is marked
-with a <svg viewBox="0 0 16 16" width="1em" height="1em" fill="#c25a1a" style={{ display: "inline-block", verticalAlign: "-0.125em" }} role="img" aria-label="warning"><path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg> icon — reporting
-*Multiple referents found for reference: `$n`*. The same message also appears
-in a tooltip when you hover over `$n` in the editor.
+`$n` can never name one component, so it is an **error**, shown in its place,
+because DoenetML won't guess which `n` you meant. The editor reports it when the
+document loads, as *`$n` names nothing: more than one component has that name
+where it is written, so it names none of them. Give them different names.* The
+same message also appears in a tooltip when you hover over `$n` in the editor.
 
 ### Disambiguating with a named ancestor
 
@@ -870,25 +894,36 @@ pointing at that component, not at a component with the same name where the
 If nothing with the referenced name can be found, the reference fails. A common
 cause is a typo in the name.
 
-```doenet-editor-horiz
+```doenet-editor-horiz expect-error
 <number name="count">5</number>
 
 <p>$total has no referent, because nothing is named "total".</p>
 ```
 
-As with an ambiguous reference, `$total` shows a blank, `＿`, and DoenetML reports a
-warning — here, *No referent found for reference: `$total`* — shown in the
-Warnings panel and as a tooltip on hover.
+The reference can never name anything, so it is an **error**, shown in its
+place, and reported when the document loads, as
+*`$total` names nothing: no component named `total` can be reached from where
+it is written*.
+A name differing only in case from one in the document is suggested: `$Count`
+asks *Did you mean `$count`?* A name more than one component has where the
+reference is written is an error too.
 
-The same warning is given for a property the component doesn't have, such as
-`$count.total`. A property it has, but with no value now, such as `$P.z` of a
-point in two dimensions, shows `＿` with no warning, in a `<p>{:dn}` or a
+So is a property the component's tag doesn't have, such as `$count.total`,
+which says that a `<number>{:dn}` has no property `total`, suggesting the
+property in its case where it has one (`$count.Value` suggests
+`$count.value`). A property it has, but with no value now, such as `$P.z` of a
+point in two dimensions, shows `＿` with no diagnostic, in a `<p>{:dn}` or a
 `<text>{:dn}`. Written as a tag, such as `<number extend="$P.z"/>{:dn}`, it is
 missing while the property has no value, and holds the value once it has one.
 
 Written as a tag, such as `<number extend="$total"/>{:dn}`, the same reference
-gives the same warning, and the tag is missing: it shows `＿`, whatever the tag
-adds.
+gives the same error, in place of the tag in a paragraph; in a tag that can't
+show an error, such as a `<math>{:dn}`, the tag is a blank and the error is
+shown after the `<math>{:dn}`.
+
+Where what a property follows is decided only as the document runs, such as a
+property after a `<group>{:dn}` or an iteration of a `<repeat>{:dn}`, one that
+none of what it reaches has is a warning instead, and shows `＿`.
 
 ## Warnings and infos from values
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -17,7 +18,7 @@ vi.mock("hyperformula");
  * - an old attribute spelling differs from the new one only in case, so for
  *   one release it is applied with `doenet-w0197`, as any attribute in
  *   another case is;
- * - an old property spelling names nothing (`doenet-w0104`), with the new
+ * - an old property spelling names nothing, an error at load (`doenet-e0106`, D75), with the new
  *   one suggested.
  */
 async function load(doenetML: string) {
@@ -363,56 +364,65 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         }
     });
 
-    it("a renamed property's old spelling names nothing, with the new one suggested", async () => {
-        for (const c of RENAMED_PROPERTIES) {
-            const doenetML = `${c.setup}<p name="p">${c.oldReference}</p>`;
-            const { text, errors, warnings } = await load(doenetML);
-            expect(errors, doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                doenetML,
-            ).toEqual(["doenet-w0104"]);
-            expect(warnings[0].message, doenetML).toContain(
-                `No referent found for reference: \`${c.oldReference}\``,
-            );
-            expect(warnings[0].message, doenetML).toContain(
-                `Did you mean \`${c.suggestion ?? c.newReference}\`?`,
-            );
-            expect(await text("p"), doenetML).eq("＿");
-        }
-    });
+    it(
+        "a renamed property's old spelling names nothing, an error at load, with the new one suggested (DIAG-1, DIAG-3)",
+        { tags: [...principle("DIAG-1", "DIAG-3"), "changed:D75"] },
+        async () => {
+            for (const c of RENAMED_PROPERTIES) {
+                const doenetML = `${c.setup}<p name="p">${c.oldReference}</p>`;
+                const { text, errors, warnings } = await load(doenetML);
+                expect(warnings, doenetML).toHaveLength(0);
+                expect(
+                    errors.map((w) => w.code),
+                    doenetML,
+                ).toEqual(["doenet-e0106"]);
+                expect(errors[0].message, doenetML).toContain(
+                    `\`${c.oldReference}\` names nothing`,
+                );
+                expect(errors[0].message, doenetML).toContain(
+                    `Did you mean \`${c.suggestion ?? c.newReference}\`?`,
+                );
+                // the error in its place (DIAG-5)
+                expect(await text("p"), doenetML).eq("");
+            }
+        },
+    );
 
-    it("an entry in another case is suggested on the array name the author was writing", async () => {
-        // `<odeSystem>`'s entries `rhs1` and `rightHandSide1` are of the
-        // array `rhss`, which has the alias `rightHandSides`.
-        const cases = [
-            {
-                reference: "$o.righthandside1",
-                suggestion: "$o.rightHandSides[1]",
-            },
-            { reference: "$o.RHS1", suggestion: "$o.rhss[1]" },
-        ];
-        for (const c of cases) {
-            const doenetML = `<odeSystem name="o"><rightHandSide>x</rightHandSide></odeSystem><p name="p">${c.reference}</p>`;
-            const { warnings } = await load(doenetML);
-            expect(
-                warnings.map((w) => w.code),
-                doenetML,
-            ).toEqual(["doenet-w0104"]);
-            expect(warnings[0].message, doenetML).toContain(
-                `Did you mean \`${c.suggestion}\`?`,
-            );
-            // and the suggestion works
-            const {
-                text,
-                errors,
-                warnings: none,
-            } = await load(doenetML.replace(c.reference, c.suggestion));
-            expect(errors).toHaveLength(0);
-            expect(none).toHaveLength(0);
-            expect(await text("p")).eq("x");
-        }
-    });
+    it(
+        "an entry in another case is suggested on the array name the author was writing (DIAG-3)",
+        { tags: [...principle("DIAG-3"), "changed:D75"] },
+        async () => {
+            // `<odeSystem>`'s entries `rhs1` and `rightHandSide1` are of the
+            // array `rhss`, which has the alias `rightHandSides`.
+            const cases = [
+                {
+                    reference: "$o.righthandside1",
+                    suggestion: "$o.rightHandSides[1]",
+                },
+                { reference: "$o.RHS1", suggestion: "$o.rhss[1]" },
+            ];
+            for (const c of cases) {
+                const doenetML = `<odeSystem name="o"><rightHandSide>x</rightHandSide></odeSystem><p name="p">${c.reference}</p>`;
+                const { errors: found } = await load(doenetML);
+                expect(
+                    found.map((w) => w.code),
+                    doenetML,
+                ).toEqual(["doenet-e0106"]);
+                expect(found[0].message, doenetML).toContain(
+                    `Did you mean \`${c.suggestion}\`?`,
+                );
+                // and the suggestion works
+                const {
+                    text,
+                    errors,
+                    warnings: none,
+                } = await load(doenetML.replace(c.reference, c.suggestion));
+                expect(errors).toHaveLength(0);
+                expect(none).toHaveLength(0);
+                expect(await text("p")).eq("x");
+            }
+        },
+    );
 
     it("a function child's renamed xScale still sets how far extrema are sought", async () => {
         // With an infinite domain, extrema are sought within 100·xScale of

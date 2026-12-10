@@ -89,7 +89,7 @@ of" that component. If the items are values, write `type` to say which. There
 is no such warning for a reference to an entry of the list itself
 (`<list name="l">3 $l[1]</list>{:dn}`), or of another list being typed that
 reads this one: those lists take their types from their other items. Nor
-beside the warning of a reference to a property or an index that names nothing
+beside the error of a reference to a property that names nothing
 (`$x.nothere`), or the error of a name the cases of a
 `<conditionalContent>{:dn}` declare with different tags (`$cc.x`).
 

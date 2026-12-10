@@ -444,6 +444,9 @@ export const DIAGNOSTIC_CODES = {
     "doenet-e0101": "answer-response-field-names-nothing",
     "doenet-e0102": "answer-response-singular-of-several",
     "doenet-e0103": "reference-index-into-select-of-no-options",
+    "doenet-e0104": "reference-names-nothing",
+    "doenet-e0105": "reference-names-several",
+    "doenet-e0106": "reference-property-not-on-component",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",

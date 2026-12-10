@@ -687,12 +687,15 @@ describe("NumberList tag tests @group4", async () => {
     });
 
     it("numberList does not force composite replacement, even in boolean", async () => {
-        // `$nothing` is a blank entry (D40), which equals nothing, so the
+        // A reference past the end of a list is a blank (`$nothing`, which
+        // names nothing whatever the document does, is the error in its
+        // place, D75) entry (D40), which equals nothing, so the
         // lists differ; without it they are equal
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
+    <numberList name="blank">3</numberList><number name="five">5</number>
     <boolean name="b">
-      <numberList>$nothing 3</numberList> = <numberList>3</numberList>
+      <numberList>$blank[$five] 3</numberList> = <numberList>3</numberList>
     </boolean>
     <boolean name="b2">
       <numberList>3</numberList> = <numberList>3</numberList>

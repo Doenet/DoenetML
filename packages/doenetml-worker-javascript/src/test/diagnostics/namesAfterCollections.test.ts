@@ -5,6 +5,7 @@ import {
     updateMathInputValue,
 } from "../utils/actions";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -178,25 +179,37 @@ describe("A name or a property after a collection names nothing (D59)", () => {
         ]);
     });
 
-    it("is decided by the tag as written, not by how many items it holds", async () => {
-        const { texts, diagnostics } = await both(
-            `<number name="n">1</number>
+    it(
+        "is decided by the tag as written, not by how many items it holds (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            const { texts, diagnostics } = await both(
+                `<number name="n">1</number>
 <repeat name="r" for="5" valueName="v"><point name="P">($v,3)</point></repeat>
 <mathList name="ml">x</mathList>
 <select name="s" numToSelect="$n"><option><point name="P">(1,2)</point></option><option><point name="P">(3,4)</point></option></select>
 <p name="p1">$r.P.x</p><p name="p2">$r.numItems</p><p name="p3">$ml.x</p><p name="p4">$s.P</p><p name="p5">$P</p>`,
-            ["p1", "p2", "p3", "p4", "p5"],
-        );
-        expect(texts).eqls({ p1: "＿", p2: "1", p3: "＿", p4: "＿", p5: "＿" });
-        expect(diagnostics).eqls([
-            // `numToSelect` that isn't a constant (the variants)
-            "info doenet-i0023",
-            "warning doenet-w0104",
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-        ]);
-    });
+                ["p1", "p2", "p3", "p4", "p5"],
+            );
+            // `$P` names nothing that can be reached from where it is written,
+            // which the DoenetML alone decides: the error, in its place (D75)
+            expect(texts).eqls({
+                p1: "＿",
+                p2: "1",
+                p3: "＿",
+                p4: "＿",
+                p5: "",
+            });
+            expect(diagnostics).eqls([
+                "error doenet-e0104",
+                // `numToSelect` that isn't a constant (the variants)
+                "info doenet-i0023",
+                "warning doenet-w0200",
+                "warning doenet-w0200",
+                "warning doenet-w0200",
+            ]);
+        },
+    );
 
     it("keeps the collection's own properties", async () => {
         const { texts, diagnostics } = await both(

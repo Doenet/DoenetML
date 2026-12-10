@@ -115,10 +115,13 @@ When the array comes from a value that can change, such as a `<mathInput/>{:dn}`
 instead. A blank coordinate takes no drag: dragging the point leaves what the array
 comes from as it was.
 
-A point is missing only when a coordinate it uses names nothing:
-`<point x="3" y="4">$nothing</point>{:dn}` is `(3, 4)`, while
-`<point x="3">$nothing</point>{:dn}` is missing, since its `y` would come from
-the content.
+A point is missing only when a coordinate it uses names nothing for now, such
+as `$l[$i]{:dn}` with an index past the end of the list `l`:
+`<point x="3" y="4">$l[$i]</point>{:dn}` is `(3, 4)`, while
+`<point x="3">$l[$i]</point>{:dn}` is missing, since its `y` would come from
+the content. A reference that names nothing whatever the document does, such as
+a misspelled name, is an error instead (see
+[references](../concepts/references)).
 
 
 

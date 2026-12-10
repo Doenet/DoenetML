@@ -158,13 +158,14 @@ To keep components together while reordering them, use a [`<shuffle>{:dn}`](shuf
 
 
 ```doenet-editor-horiz
-<numberList name="scores">8 $missing 3</numberList>
+<p>Extra score: <mathInput name="extra"/></p>
+<numberList name="scores">8 $extra 3</numberList>
 
 <p><sort>$scores 5</sort></p>
 ```
 
 
-A reference that names nothing, like `$missing` here, is a blank (`＿`). A
+A value that is blank, like `$extra` here until a score is typed, is a blank (`＿`). A
 `<sort>{:dn}` keeps it and puts it after every value, whatever the type. A number that has no value (`NaN`) and a math holding a blank are blanks too, and go there in any list. Blanks keep the order they were written in.
 
 

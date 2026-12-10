@@ -229,7 +229,9 @@ describe("JavaScript headless core @group4", () => {
 
     it("reports diagnostics of every type it has", async () => {
         const core = await create(
-            `<answer>x</answer><mathInput name="a" /><p>$nothing</p><bogus/>`,
+            // `$l[$z]`, an index below 1 from a value, is a warning; one
+            // written as a number would be an error at load (D75)
+            `<answer>x</answer><mathInput name="a" /><mathList name="l">x</mathList><number name="z">0</number><p>$l[$z]</p><bogus/>`,
         );
         const types = new Set((await core.getDiagnostics()).map((d) => d.type));
         expect(types.has("accessibility")).toBe(true);

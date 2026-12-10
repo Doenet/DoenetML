@@ -147,7 +147,7 @@ function findSchemaAttribute(
 /**
  * The property of `el` named `name`, or, failing that, the one it differs
  * from only in case: help for the property an author meant, though the core
- * resolves none for it (`doenet-w0104`, which suggests the spelling).
+ * resolves none for it (`doenet-e0106`, which suggests the spelling).
  */
 function findSchemaProperty(
     el: SchemaEntryForHelp,

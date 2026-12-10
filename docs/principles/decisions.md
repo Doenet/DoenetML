@@ -4088,7 +4088,9 @@ such DoenetML. Chosen after community feedback, over keeping D37's warnings for 
    attribute. A tag that can't be made at all (`<math extend="$b"/>`, REF-5) is already an error.
 
 Revises D37 item 6 and the part of D37 that reverted #2447's errors for `w0104`/`w0105` on a tag.
-Implementation: #2674 (PR 66).
+Implementation: #2674 (PR 66). **Done in part by #TBD:** a name with no referent, an ambiguous
+name, a property the tag of its component doesn't have and a literal index below 1 (`e0104`–
+`e0106`); the other examples of item 1 remain warnings (#2674).
 
 ## D76. An invalid attribute is an error; an attribute ignored in deference to another is a warning (decided, November 2026)
 

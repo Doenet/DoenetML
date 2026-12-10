@@ -427,7 +427,11 @@ ${SOURCES.select.doenetML.replace('name="x"', 'name="s"')}
         });
 
         const diagnosticsByType = getDiagnosticsByType(core);
+        // `valueName="w"` is not taken (`doenet-e0056`), so `$w` names
+        // nothing whatever the document does: the error in its place (D75; a
+        // warning before)
         expect(diagnosticsByType.errors.map((error) => error.code)).eqls([
+            "doenet-e0104",
             "doenet-e0056",
             "doenet-e0056",
             "doenet-e0057",

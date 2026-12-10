@@ -3936,15 +3936,17 @@ describe("Ray Tag Tests @group1", function () {
     });
 
     it("a ray from or through a missing point is missing, and is made again once the point is there", async () => {
+        // (`$nothing` named nothing here, which is now the error in its
+        // place, D75: an index from a value past the end names nothing now.)
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<pointList name="pl">(1,2) (3,4)</pointList>
+<pointList name="pl">(1,2) (3,4)</pointList><number name="five">5</number>
 <mathInput name="i" prefill="3"/>
 <graph>
-  <ray name="r1" through="$nothing"/>
-  <ray name="r2" endpoint="$nothing" through="(1,2)"/>
+  <ray name="r1" through="$pl[$five]"/>
+  <ray name="r2" endpoint="$pl[$five]" through="(1,2)"/>
   <ray name="r3" endpoint="(0,0)" through="$pl[$i]"/>
-  <ray name="r4" endpoint="(0,0)" direction="$nothing"/>
+  <ray name="r4" endpoint="(0,0)" direction="$pl[$five]"/>
   <ray name="r5" endpoint="(0,0)" through="(1,2)"/>
 </graph>
 `,

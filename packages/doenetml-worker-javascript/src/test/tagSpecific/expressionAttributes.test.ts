@@ -1324,8 +1324,9 @@ describe("Lists of points held by a polyline @group4", () => {
   <polyline name="literal" vertices="(0,0) (1,1)" />
   <polyline name="listAndPoint" vertices="$L $A" />
   <polyline name="composite" vertices="$r" />
-  <polyline name="missing" vertices="$nothing" />
+  <polyline name="missing" vertices="$L[$five]" />
 </graph>
+<number name="five">5</number>
 `,
             names: [
                 "points",

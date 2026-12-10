@@ -98,6 +98,7 @@ import {
 } from "@doenet/parser/attribute-name-case";
 import { DiagnosticRecord } from "@doenet/utils";
 import { responseRecordAtLoad, type ResolvePath } from "./responseRecordAtLoad";
+import { showReferenceErrorsAtLoad } from "./referenceErrorsShown";
 import {
     doenetMLDollarsForReference,
     doenetMLReferenceAsWritten,
@@ -155,24 +156,20 @@ function withoutPathParentheses(reference: string): string {
 }
 
 /**
- * The warning for a reference the resolver could not resolve: `doenet-w0104`
- * when it names nothing, `doenet-w0105` when it names more than one thing. The
- * resolver marks the error node with the code, and its English message quotes
- * the path only up to the first index (`$l` for `$l[0]`); the code's argument
- * is the whole reference, read from the source here, in the same form the
- * worker quotes a reference it fails to resolve itself
+ * The reference the resolver could not resolve, as written: the resolver's
+ * English message quotes the path only up to the first index (`$l` for
+ * `$l[0]`), so the whole reference is read from the source here, in the
+ * same form the worker quotes a reference it fails to resolve itself
  * (`refResolutionDependencies.ts`).
  */
-function unresolvedReferenceDiagnostic(
+function unresolvedReferenceAsWritten(
     node: {
-        code?: string;
         unresolvedPath?: any[] | null;
         position?: any;
         sourceDoc?: number;
     },
     sources: readonly string[],
-    type: "warning" | "error" = "warning",
-): DiagnosticRecord {
+): string {
     // The path has a position for each of its parts, so it spans just the
     // reference even in the parenthesized form `$(l[0])`. The resolver gives
     // the path only when the reference names nothing; otherwise the node's own
@@ -199,16 +196,131 @@ function unresolvedReferenceDiagnostic(
             );
         }
     }
+    return reference;
+}
 
+/**
+ * Whether a literal index of `path` is one the resolver can never follow
+ * (`ref_resolve/resolve.rs`): one written as a single text that is not a
+ * whole number from 1 (`$l[0]`, `$l[1.5]`).
+ */
+function hasIndexBelowOne(path: any[] | null | undefined): boolean {
+    return (path ?? []).some((part) =>
+        (part?.index ?? []).some((index: any) => {
+            const value = index?.value;
+            if (
+                !Array.isArray(value) ||
+                value.length !== 1 ||
+                typeof value[0] !== "string"
+            ) {
+                return false;
+            }
+            return !/^\+?\d+$/.test(value[0]) || Number(value[0]) === 0;
+        }),
+    );
+}
+
+/**
+ * The error for a reference the resolver could not resolve, which it marked
+ * `doenet-w0104` (it names nothing) or `doenet-w0105` (it names more than one
+ * thing). The resolver reads only the DoenetML, so such a reference can never
+ * name anything, whatever the document does: an error at load, at the
+ * reference (D75, DIAG-1, DIAG-7), `doenet-e0104` or `doenet-e0105`, shown
+ * in its place. A name given to none suggests a name of the document it
+ * differs from only in case (`documentNames`, D51, DIAG-3). A reference the
+ * worker resolves itself, once what it goes through is made, keeps the
+ * warnings, as it may name something as the document runs
+ * (`refResolutionDependencies.ts`).
+ */
+function unresolvedReferenceError(
+    node: {
+        code?: string;
+        unresolvedPath?: any[] | null;
+        position?: any;
+        sourceDoc?: number;
+    },
+    sources: readonly string[],
+    documentNames: () => Iterable<string>,
+): DiagnosticRecord {
+    const reference = unresolvedReferenceAsWritten(node, sources);
+    if (node.code === "doenet-w0105") {
+        return codedDiagnostic({
+            type: "error",
+            code: "doenet-e0105",
+            args: { reference },
+            position: node.position,
+            sourceDoc: node.sourceDoc,
+        });
+    }
+    const path = node.unresolvedPath ?? [];
+    const kind = hasIndexBelowOne(path) ? "index" : "name";
+    const name: string = path[0]?.name ?? "";
+    let suggestion: string | undefined = undefined;
+    if (kind === "name" && name) {
+        const corrected = nameDifferingOnlyInCase(name, documentNames());
+        const at = reference.indexOf(name);
+        if (corrected !== undefined && at >= 0) {
+            suggestion =
+                reference.slice(0, at) +
+                corrected +
+                reference.slice(at + name.length);
+        }
+    }
     return codedDiagnostic({
-        type,
-        // Spread rather than a ternary on the value: the code has to sit
-        // next to `code:` as a literal, or `lint:i18n` reads it as a code
-        // nothing raises.
-        ...(node.code === "doenet-w0105"
-            ? { code: "doenet-w0105" as const }
-            : { code: "doenet-w0104" as const }),
-        args: { reference },
+        type: "error",
+        code: "doenet-e0104",
+        args: { reference, kind, name, ...suggestionArgs(suggestion) },
+        position: node.position,
+        sourceDoc: node.sourceDoc,
+    });
+}
+
+/**
+ * Whether a reference the resolver could not resolve, which it marked
+ * `doenet-w0104`, may still name something as far as the load check can
+ * tell (D75 item 3), so that it stays the warning, a blank in its place
+ * (D37). The resolver gives `doenet-w0104` too when an index passes, through
+ * a group of one, to a reference whose tag it can't tell (`$g[1]` of `<group
+ * name="g">$x</group>` while `$x` names nothing, or names `$g[1]` again):
+ * the first name names something, and what the index reaches is not decided
+ * here. So a reference whose first part is a name written in the document,
+ * and which has an index in that part or a later one (`$s.g[1]` of a section
+ * `s` holding that group), is not proved to name nothing.
+ */
+function mayNameSomething(
+    node: { code?: string; unresolvedPath?: any[] | null },
+    documentNames: () => Set<string>,
+): boolean {
+    if (node.code !== "doenet-w0104") {
+        return false;
+    }
+    const first = node.unresolvedPath?.[0];
+    return (
+        !hasIndexBelowOne(node.unresolvedPath) &&
+        (node.unresolvedPath ?? []).some(
+            (part) => (part?.index?.length ?? 0) > 0,
+        ) &&
+        documentNames().has(first?.name ?? "")
+    );
+}
+
+/**
+ * The warning for a reference that may still name something
+ * (`mayNameSomething`): `doenet-w0104`, quoting the whole reference, as the
+ * worker quotes one it fails to resolve itself.
+ */
+function unresolvedReferenceWarning(
+    node: {
+        unresolvedPath?: any[] | null;
+        position?: any;
+        sourceDoc?: number;
+    },
+    sources: readonly string[],
+): DiagnosticRecord {
+    return codedDiagnostic({
+        type: "warning",
+        code: "doenet-w0104",
+        args: { reference: unresolvedReferenceAsWritten(node, sources) },
         position: node.position,
         sourceDoc: node.sourceDoc,
     });
@@ -263,11 +375,50 @@ export async function normalizedDastToSerializedComponents(
     /**
      * The placeholders made for a reference in an `extend` or `copy`
      * attribute that names nothing, or more than one thing: the tag is then
-     * missing (D37), whatever it adds, with the warning the same reference
-     * written bare gives. The placeholder is replaced by the missing tag
-     * (`missingTag`).
+     * missing (D37), whatever it adds. The placeholder is replaced by the
+     * missing tag (`missingTag`). With the error for the reference, when it
+     * is one (D75, `unresolvedReferenceError`), which is shown beside the
+     * missing tag (`showReferenceErrorsAtLoad`); with nothing, when it may
+     * still name something (`mayNameSomething`), which keeps its warning.
      */
-    const missingInPlaceOfTag = new Set<UnflattenedComponent>();
+    const missingInPlaceOfTag = new Map<
+        UnflattenedComponent,
+        DiagnosticRecord | undefined
+    >();
+
+    /**
+     * The error for each reference that is an error at load (D75), by the
+     * index of the blank in its place, for `showReferenceErrorsAtLoad`.
+     */
+    const referenceErrors = new Map<number, DiagnosticRecord>();
+
+    /**
+     * The names written in the document, read once when a name given to none
+     * needs a suggestion (`unresolvedReferenceError`).
+     */
+    let namesWritten: Set<string> | undefined;
+    function documentNames(): Set<string> {
+        if (namesWritten === undefined) {
+            namesWritten = new Set();
+            for (const node of normalized_root.nodes) {
+                if (node.type !== "element") {
+                    continue;
+                }
+                const nameAttribute = node.attributes.find(
+                    (attribute) => attribute.name === "name",
+                );
+                if (
+                    nameAttribute &&
+                    nameAttribute.children.every(
+                        (child) => typeof child === "string",
+                    )
+                ) {
+                    namesWritten.add(nameAttribute.children.join("").trim());
+                }
+            }
+        }
+        return namesWritten;
+    }
 
     /**
      * Whether any element is a `<variantControl>`, noted as each is
@@ -609,8 +760,8 @@ export async function normalizedDastToSerializedComponents(
                         node.children,
                         diagnostics,
                     );
-                    const inPlaceOfTag = children.some(
-                        (child) =>
+                    const inPlaceOfTag = children.find(
+                        (child): child is UnflattenedComponent =>
                             typeof child === "object" &&
                             missingInPlaceOfTag.has(child),
                     );
@@ -637,7 +788,14 @@ export async function normalizedDastToSerializedComponents(
                     if (inPlaceOfTag) {
                         // The tag, with what its `extend` or `copy` names
                         // unresolved, is missing (D37), under its own index
-                        // and name, so a reference to it reads as missing.
+                        // and name, so a reference to it reads as missing,
+                        // and the error, if it is one, is shown beside it
+                        // (D75, `showReferenceErrorsAtLoad`).
+                        const diagnostic =
+                            missingInPlaceOfTag.get(inPlaceOfTag);
+                        if (diagnostic) {
+                            referenceErrors.set(idxOrString, diagnostic);
+                        }
                         unflattenedNodes.push(
                             missingTag(node, idxOrString, diagnostics),
                         );
@@ -735,18 +893,25 @@ export async function normalizedDastToSerializedComponents(
                                 sourceDoc: node.sourceDoc,
                             });
                         } else {
-                            // A reference the resolver could not resolve. It
-                            // names the code but cannot quote the reference,
-                            // as it does not have the source; quote all of it
-                            // here, as the worker does for a reference it
-                            // resolves itself, so `$l[0]` and `$l[$i]` with
-                            // `i` = 0 read the same (#2407).
-                            diagnostics.push(
-                                unresolvedReferenceDiagnostic(
-                                    node,
-                                    normalized_root.sources,
-                                ),
+                            // A reference the resolver could not resolve:
+                            // an error (D75, `unresolvedReferenceError`),
+                            // unless it may still name something
+                            // (`mayNameSomething`), which keeps its warning.
+                            const mayName = mayNameSomething(
+                                node,
+                                documentNames,
                             );
+                            const diagnostic = mayName
+                                ? unresolvedReferenceWarning(
+                                      node,
+                                      normalized_root.sources,
+                                  )
+                                : unresolvedReferenceError(
+                                      node,
+                                      normalized_root.sources,
+                                      documentNames,
+                                  );
+                            diagnostics.push(diagnostic);
 
                             // The arguments of a function reference that
                             // names nothing (`$a` of `$$f($a)`), which the
@@ -769,9 +934,15 @@ export async function normalizedDastToSerializedComponents(
                                 );
                             }
 
-                            // Depending on the parent, we still want something to show up for these invalid reference.
-                            // Since we already have that logic implemented for copy, we'll just make a copy
-                            // with no referent
+                            // A blank, as `<T extend="$l[5]"/>` is (D37,
+                            // `Copy.js`), so what holds it is made. When the
+                            // reference is an error, it is shown where what
+                            // holds the blank can show one
+                            // (`showReferenceErrorsAtLoad`): in its place in
+                            // a `<p>`, after the `<math>` holding it.
+                            if (!mayName) {
+                                referenceErrors.set(idxOrString, diagnostic);
+                            }
                             unflattenedNodes.push({
                                 type: "unflattened",
                                 componentType: "_copy",
@@ -779,8 +950,6 @@ export async function normalizedDastToSerializedComponents(
                                 attributes: {},
                                 position: node.position,
                                 sourceDoc: node.sourceDoc,
-                                // a blank, as `<T extend="$nothing"/>` is
-                                // (D37, `Copy.js`)
                                 doenetAttributes: { noReferent: true },
                                 extending: {
                                     Ref: {
@@ -801,17 +970,22 @@ export async function normalizedDastToSerializedComponents(
                         // A reference in the `extend` or `copy` attribute
                         // of a tag that names nothing, or more than one
                         // thing (`ref_expand.rs`, which marks it as an
-                        // error, as the attribute failed). Quoted as a
-                        // reference written as text is, at the warning
-                        // level the same reference written bare is (D37):
-                        // the tag is missing (`missingTag`).
-                        diagnostics.push(
-                            unresolvedReferenceDiagnostic(
-                                node,
-                                normalized_root.sources,
-                                "warning",
-                            ),
-                        );
+                        // error, as the attribute failed): the tag is
+                        // missing (`missingTag`), with the error the same
+                        // reference written bare gives (D75), or its
+                        // warning, if it may still name something
+                        // (`mayNameSomething`).
+                        const diagnostic = mayNameSomething(node, documentNames)
+                            ? unresolvedReferenceWarning(
+                                  node,
+                                  normalized_root.sources,
+                              )
+                            : unresolvedReferenceError(
+                                  node,
+                                  normalized_root.sources,
+                                  documentNames,
+                              );
+                        diagnostics.push(diagnostic);
                         const placeholder: UnflattenedComponent = {
                             type: "unflattened",
                             componentType: "_missing",
@@ -822,7 +996,12 @@ export async function normalizedDastToSerializedComponents(
                             state: {},
                             children: [],
                         };
-                        missingInPlaceOfTag.add(placeholder);
+                        missingInPlaceOfTag.set(
+                            placeholder,
+                            diagnostic.type === "error"
+                                ? diagnostic
+                                : undefined,
+                        );
                         unflattenedNodes.push(placeholder);
                     } else {
                         unflattenedNodes.push({
@@ -1421,8 +1600,22 @@ export async function normalizedDastToSerializedComponents(
             serializedComponents: sugarResult.components,
             componentInfoObjects,
             sources: normalized_root.sources,
+            referenceErrors,
         }),
     );
+
+    // Each reference that is an error at load (D75) is a blank in its
+    // place, so what holds it is made, as before; its error is shown in
+    // the nearest tag that can show one, after the tag holding it (DIAG-5).
+    // Once every reference in error is found, the property ones just above,
+    // and after every check that reads what a tag holds, which reads the
+    // blank, as before.
+    nComponents = showReferenceErrorsAtLoad({
+        serializedComponents: sugarResult.components,
+        componentInfoObjects,
+        referenceErrors,
+        nComponents,
+    }).nComponents;
 
     // An `<updateValue>` whose target is a container of several things,
     // which has no one value (COLL-3), is a warning at load (DIAG-1), not
@@ -1631,8 +1824,9 @@ function dropUnreadItemWarningsAtErrors(diagnostics: DiagnosticRecord[]) {
 }
 
 /**
- * Remove from `diagnostics` each warning that a reference names nothing, or
- * several things (`doenet-w0104`, `doenet-w0105`), written in an attribute
+ * Remove from `diagnostics` each diagnostic that a reference names nothing,
+ * or several things (`doenet-e0104`, `doenet-e0105`, and the warnings
+ * `doenet-w0104`, `doenet-w0105`), written in an attribute
  * the tag doesn't have (`doenet-e0004`, placed at the attribute): the
  * attribute is ignored, so what it holds is not resolved, and one cause
  * gives one diagnostic (DIAG-4, #2794). `<math foo="$nothere">` is only
@@ -1653,7 +1847,13 @@ function dropReferenceWarningsInInvalidAttributes(
     }
     for (let ind = diagnostics.length - 1; ind >= 0; ind--) {
         const { code, position, sourceDoc } = diagnostics[ind];
-        if ((code !== "doenet-w0104" && code !== "doenet-w0105") || !position) {
+        if (
+            (code !== "doenet-e0104" &&
+                code !== "doenet-e0105" &&
+                code !== "doenet-w0104" &&
+                code !== "doenet-w0105") ||
+            !position
+        ) {
             continue;
         }
         const inside = invalidAttributes.some(
