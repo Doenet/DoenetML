@@ -442,6 +442,9 @@ component_types! {
     Paginator => containers::paginator::DEFINITION,
     /// `<paginatorControls>`: the buttons that turn a paginator's pages.
     PaginatorControls => containers::paginator::CONTROLS,
+    /// `<animateFromSequence>`: a value stepped through a sequence, a step
+    /// an action the host calls on its clock (ADR 0114).
+    AnimateFromSequence => inputs::animate_from_sequence::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

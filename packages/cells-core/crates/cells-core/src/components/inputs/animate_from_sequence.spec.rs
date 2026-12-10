@@ -1,0 +1,141 @@
+//! `<animateFromSequence>`: each step an action the host calls on its
+//! clock (ADR 0114).
+
+use crate::spec;
+
+spec! {
+    animate_from_sequence;
+
+    case "steps its target through the sequence while on, and loops" {
+        doenet r#"<number name="n">1</number>
+                  <animateFromSequence name="a" target="$n" from="1" to="4"/>
+                  <number name="v" extend="$a.value"/>"#;
+        expect { "a.animationOn" = 0, "a.selectedIndex" = 1, "a.numValues" = 4, "v.value" = 1 }
+        // Off, a step does nothing.
+        act("a", "advanceAnimation")
+        expect { "n.value" = 1, "a.selectedIndex" = 1 }
+        act("a", "startAnimation")
+        expect { "a.animationOn" = 1, "n.value" = 1 }
+        act("a", "advanceAnimation")
+        expect { "n.value" = 2, "a.selectedIndex" = 2, "v.value" = 2 }
+        act("a", "advanceAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = 4, "a.selectedIndex" = 4 }
+        act("a", "advanceAnimation")
+        expect { "n.value" = 1, "a.selectedIndex" = 1, "a.animationOn" = 1 }
+        act("a", "stopAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = 1, "a.animationOn" = 0 }
+        act("a", "toggleAnimation")
+        expect { "a.animationOn" = 1 }
+        act("a", "toggleAnimation")
+        expect { "a.animationOn" = 0 }
+    }
+
+    case "starts from the value nearest its target's" {
+        doenet r#"<number name="n">5.4</number>
+                  <animateFromSequence name="a" target="$n" from="2" to="10" step="2"/>"#;
+        act("a", "startAnimation")
+        expect { "a.selectedIndex" = 3, "n.value" = 6 }
+        act("a", "advanceAnimation")
+        expect { "a.selectedIndex" = 4, "n.value" = 8 }
+    }
+
+    case "a mode that runs once stops at the end, and starts over from it" {
+        doenet r#"<number name="n">1</number>
+                  <animateFromSequence name="a" target="$n" from="1" to="3" animationMode="increase once" animationOn/>"#;
+        expect { "a.animationOn" = 1 }
+        act("a", "advanceAnimation")
+        expect { "n.value" = 2, "a.animationOn" = 1 }
+        act("a", "advanceAnimation")
+        expect { "n.value" = 3, "a.animationOn" = 0 }
+        act("a", "startAnimation")
+        expect { "n.value" = 1, "a.selectedIndex" = 1, "a.animationOn" = 1 }
+    }
+
+    case "decreasing, and oscillating turns at each end" {
+        doenet r#"<number name="n">3</number><number name="m">1</number>
+                  <animateFromSequence name="d" target="$n" from="1" to="3" animationMode="decrease"/>
+                  <animateFromSequence name="o" target="$m" from="1" to="3" animationMode="oscillate"/>"#;
+        act("d", "startAnimation")
+        act("d", "advanceAnimation")
+        expect { "n.value" = 2 }
+        act("d", "advanceAnimation")
+        act("d", "advanceAnimation")
+        expect { "n.value" = 3 }
+        act("o", "startAnimation")
+        act("o", "advanceAnimation")
+        act("o", "advanceAnimation")
+        expect { "m.value" = 3, "o.direction" = 0 }
+        act("o", "advanceAnimation")
+        expect { "m.value" = 2 }
+        act("o", "advanceAnimation")
+        expect { "m.value" = 1, "o.direction" = 1 }
+        act("o", "advanceAnimation")
+        expect { "m.value" = 2 }
+    }
+
+    case "steps a point's coordinate" {
+        doenet r#"<graph><point name="P">(1, 2)</point></graph>
+                  <animateFromSequence name="a" target="$P.x" from="1" to="5" animationOn/>"#;
+        act("a", "advanceAnimation")
+        expect { "P.x" = 2, "P.y" = 2 }
+    }
+
+    case "with allowAdjustmentsWhileRunning, steps from its target's value" {
+        doenet r#"<numberInput name="n" value="1"><label>n</label></numberInput>
+                  <animateFromSequence name="a" target="$n" from="1" to="10" animationOn allowAdjustmentsWhileRunning/>
+                  <animateFromSequence name="b" target="$n" from="1" to="10" animationOn/>"#;
+        request { "n.value" = 6 }
+        act("a", "advanceAnimation")
+        expect { "n.value" = 7 }
+        // Without it, from its own place.
+        act("b", "advanceAnimation")
+        expect { "n.value" = 2 }
+    }
+
+    case "letters step a text" {
+        doenet r#"<text name="t">b</text>
+                  <animateFromSequence name="a" type="letters" target="$t" from="a" to="d"/>
+                  <text name="v" extend="$a.value"/>"#;
+        expect { "v.value" = "a" }
+        act("a", "startAnimation")
+        expect { "a.selectedIndex" = 2, "t.value" = "b", "v.value" = "b" }
+        act("a", "advanceAnimation")
+        expect { "t.value" = "c", "v.value" = "c" }
+    }
+
+    // Its index wraps by an operator chain reading its count
+    // (`tests/inverse_context.rs`), which a step's request goes through;
+    // an input bound to it is refused, as a request reaching its source
+    // twice.
+    case "excludes values" {
+        doenet r#"<number name="n">1</number>
+                  <animateFromSequence name="a" target="$n" from="1" to="5" exclude="2 4"/>"#;
+        expect { "a.numValues" = 3 }
+        act("a", "startAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = 3 }
+        act("a", "advanceAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = 1, "a.selectedIndex" = 1, "a.value" = 1 }
+    }
+
+    case "with no target it steps its own value" {
+        doenet r#"<animateFromSequence name="a" from="10" to="30" step="10" animationOn/>"#;
+        act("a", "advanceAnimation")
+        expect { "a.value" = 20 }
+    }
+
+    case "steps a math" {
+        doenet r#"<math name="m">1</math>
+                  <animateFromSequence name="a" target="$m" from="1" to="5" animationOn/>"#;
+        act("a", "advanceAnimation")
+        expect { "m.value" = 2 }
+    }
+
+    case "refused: math" {
+        doenet r#"<animateFromSequence type="math" from="x" to="x+2"/>"#;
+        diagnostics["cells-unsupported"]
+    }
+}

@@ -798,6 +798,15 @@ impl ComponentType {
                 ("currentPage", Is(Integer)),
                 ("disabled", Is(Boolean)),
             ],
+            AnimateFromSequence => &[
+                ("value", ByElement),
+                ("selectedIndex", Is(Integer)),
+                ("numValues", Is(Integer)),
+                ("animationOn", Is(Boolean)),
+                ("animationInterval", Is(Number)),
+                ("allowAdjustmentsWhileRunning", Is(Boolean)),
+                ("target", Code),
+            ],
 
             #[cfg(test)]
             TestValue => &[("value", Is(Number)), ("double", Is(Number))],
