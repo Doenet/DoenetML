@@ -712,6 +712,23 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => 0.0,
             }
         }
+        SymKind::PeriodicSet { kinds } => {
+            // A number input as an expression, a missing one blank.
+            let mut math = |k: usize| {
+                let x = v(k);
+                if x.is_nan() {
+                    engine.blank()
+                } else if texts::kind_at(kinds, k) == texts::KIND_MATH {
+                    Handle::from_value(x)
+                } else {
+                    engine.num(x)
+                }
+            };
+            let (offsets, period) = (math(0), math(1));
+            let (set, redundant) = engine.periodic_set(offsets, period, v(2), v(3));
+            out[0] = set.to_value();
+            out[1] = redundant;
+        }
         SymKind::MathOnBlank => {
             let blank = match handle(v(0)) {
                 Some(h) => engine.is_wholly_blank(h),

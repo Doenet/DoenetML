@@ -1,0 +1,135 @@
+//! `<periodicSet>`: a periodic set of numbers, `{offset + k period}` over
+//! its offsets, as the current core's `PeriodicSet.js`. Its value is the
+//! math engine's `discrete_infinite_set` (the current core's
+//! `periodic_set`), which compares equal to another set of the same
+//! numbers ([`crate::sym::Engine::periodic_set`]).
+
+use super::super::operators::over_math;
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::error::{Error, Result};
+use crate::program::{Post, SymKind};
+
+component! {
+    /// `<periodicSet offsets="pi/4 3pi/4" period="pi"/>`: the numbers
+    /// `pi/4 + k pi` and `3pi/4 + k pi` for every integer `k` from
+    /// `minIndex` to `maxIndex` (every integer by default).
+    tags: ["periodicSet"],
+    flags: [copyable],
+    value: Math(expr),
+    props {
+        expr: by_planner { rendered, expr_of: expr },
+        value: by_planner { rendered, expr_of: expr },
+        // Its offsets, as a list, and how many.
+        offsets: by_planner { expr_of: offsets },
+        numOffsets: by_planner,
+        period: by_planner { expr_of: period },
+        minIndex: by_planner,
+        maxIndex: by_planner,
+        // 1 when two offsets differ by a multiple of the period.
+        redundantOffsets: by_planner { boolean },
+        ..anchor
+    }
+    attributes {
+        offsets: Entries,
+        period: Entries,
+        minIndex: Scalar,
+        maxIndex: Scalar,
+    }
+    children: None,
+    planner: Plan(plan),
+}
+
+/// The entries of an attribute as math cells: none, one, or the list of
+/// several.
+fn entries_math(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: Vec<ListPiece>,
+) -> Result<Option<(Port, usize)>> {
+    let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+    let ids = over_math::operand_exprs(ctx, &entries)?;
+    let ports: Vec<Port> = ids
+        .into_iter()
+        .map(|id| wiring.hidden(Source::sym_expr(id, Post::None)))
+        .collect();
+    Ok(match ports[..] {
+        [] => None,
+        [one] => Some((one, 1)),
+        _ => {
+            let n = u8::try_from(ports.len()).map_err(|_| {
+                Error::Unsupported("a periodic set of more than 255 offsets".into())
+            })?;
+            let n_ports = ports.len();
+            let list = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::ListOf { n, kinds: 0 }),
+                ports,
+            ));
+            Some((list, n_ports))
+        }
+    })
+}
+
+/// Its value from its offsets and period: blank without either.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let at = Props::PORTS;
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    let offsets = entries_math(ctx, &mut wiring, attrs.offsets)?;
+    let period = entries_math(ctx, &mut wiring, attrs.period)?;
+    let min = Wire::attr(attr::minIndex, attrs.minIndex.clone())
+        .unwrap_or_else(|| Wire::constant(f64::NEG_INFINITY));
+    let max = Wire::attr(attr::maxIndex, attrs.maxIndex.clone())
+        .unwrap_or_else(|| Wire::constant(f64::INFINITY));
+    let (offsets_wire, num_offsets) = match offsets {
+        // One entry may be a list (`$o.list`): its entries are the
+        // offsets.
+        Some((p, 1)) => (
+            Wire::own(p),
+            Wire::computed(OpSpec::Sym(SymKind::Count), vec![p]),
+        ),
+        Some((p, n)) => (Wire::own(p), Wire::constant(n as f64)),
+        None => (Wire::absent(), Wire::constant(0.0)),
+    };
+    let period_wire = match period {
+        Some((p, 1)) => Wire::own(p),
+        Some(_) => {
+            return Err(Error::Unsupported(
+                "a periodic set of more than one period".into(),
+            ));
+        }
+        None => Wire::absent(),
+    };
+    let (expr, redundant) = match (offsets, period) {
+        (Some((o, _)), Some((p, _))) => {
+            let set = wiring.hidden(Source::op(
+                OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
+                vec![
+                    Arg::Own(o),
+                    Arg::Own(p),
+                    Arg::Own(at.minIndex),
+                    Arg::Own(at.maxIndex),
+                ],
+            ));
+            let redundant = wiring.hidden(Source::Flow(Flow::VecOut(set, 1)));
+            (Wire::own(set), Wire::own(redundant))
+        }
+        _ => (Wire::absent(), Wire::constant(0.0)),
+    };
+    let value = over_math::value(&mut wiring, at.expr, Wire::absent());
+    wiring.set_planned(Planned {
+        expr,
+        value,
+        offsets: offsets_wire,
+        numOffsets: num_offsets,
+        period: period_wire,
+        minIndex: min,
+        maxIndex: max,
+        redundantOffsets: redundant,
+    });
+    Ok(wiring)
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "periodic_set.spec.rs"]
+mod spec;

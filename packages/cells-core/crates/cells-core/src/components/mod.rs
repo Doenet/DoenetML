@@ -449,6 +449,8 @@ component_types! {
     RegionBetweenCurveXAxis => geometry::region_between_curve_x_axis::DEFINITION,
     /// `<cobwebPolyline>`: a cobweb diagram of iterating a function.
     CobwebPolyline => geometry::cobweb_polyline::DEFINITION,
+    /// `<periodicSet>`: a periodic set of numbers.
+    PeriodicSet => values::periodic_set::DEFINITION,
     /// `<attractToConstraint>` among a point's constraints (ADR 0080).
     AttractToConstraint => geometry::attract_to_constraint::DEFINITION,
     /// `<constraintUnion>` among a point's constraints (ADR 0080).

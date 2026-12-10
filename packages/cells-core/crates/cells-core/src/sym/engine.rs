@@ -928,6 +928,65 @@ impl Engine {
         self.push(e)
     }
 
+    /// A `<periodicSet>`'s value (the current core's `PeriodicSet.js`):
+    /// the union over `offsets` (a list's entries, else the one value) of
+    /// `{offset + k period : min ≤ k ≤ max}`, the engine's
+    /// `discrete_infinite_set` of `(offset, period, min, max)` tuples; the
+    /// blank with no offset, one blank offset or a blank period. Second,
+    /// whether two offsets differ by a multiple of the period, as numbers
+    /// (1 or 0; 0 when the period is no number).
+    pub fn periodic_set(
+        &mut self,
+        offsets: Handle,
+        period: Handle,
+        min: f64,
+        max: f64,
+    ) -> (Handle, f64) {
+        let offsets: Vec<Expr> = match &self.exprs[offsets.index()] {
+            Expr::Seq(me::expr::SeqKind::List, xs) => xs.clone(),
+            e => vec![e.clone()],
+        };
+        let period_e = self.exprs[period.index()].clone();
+        // Redundant: two offsets whose difference is a multiple of the
+        // period, as numbers.
+        let p = self.evaluate(period, None);
+        let mut redundant = false;
+        if p.is_finite() {
+            let values: Vec<f64> = offsets
+                .iter()
+                .map(|o| {
+                    let h = self.push(o.clone());
+                    self.evaluate(h, None)
+                })
+                .collect();
+            for (i, a) in values.iter().enumerate() {
+                for b in &values[..i] {
+                    let d = a - b;
+                    if d.is_finite() && (d % p).abs() < 1e-10 * p {
+                        redundant = true;
+                    }
+                }
+            }
+        }
+        let blank = offsets.is_empty()
+            || (offsets.len() == 1 && matches!(offsets[0], Expr::Blank))
+            || matches!(period_e, Expr::Blank);
+        if blank {
+            return (self.blank(), f64::from(redundant));
+        }
+        let pieces = offsets
+            .into_iter()
+            .map(|o| {
+                Expr::Seq(
+                    me::expr::SeqKind::Tuple,
+                    vec![o, period_e.clone(), number(min), number(max)],
+                )
+            })
+            .collect();
+        let set = Expr::OtherOp(me::Sym::new("discrete_infinite_set"), pieces);
+        (self.push(set), f64::from(redundant))
+    }
+
     /// The tuple of `hs`.
     pub fn tuple(&mut self, hs: &[Handle]) -> Handle {
         let e = Expr::Seq(

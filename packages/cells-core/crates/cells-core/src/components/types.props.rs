@@ -829,6 +829,15 @@ impl ComponentType {
                 ("boundaryValue", Is(Number)),
                 ("greaterThan", Is(Boolean)),
             ],
+            PeriodicSet => &[
+                ("value", Is(Math)),
+                ("offsets", Is(Math)),
+                ("numOffsets", Is(Integer)),
+                ("period", Is(Math)),
+                ("minIndex", Is(Number)),
+                ("maxIndex", Is(Number)),
+                ("redundantOffsets", Is(Boolean)),
+            ],
             CobwebPolyline => &[
                 ("vertices", ListOf(Point)),
                 ("numPoints", Is(Integer)),

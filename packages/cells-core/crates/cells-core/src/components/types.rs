@@ -573,6 +573,8 @@ impl ComponentType {
             // regions-geometry group
             Pegboard | AttractToConstraint | ConstraintUnion | RegionHalfPlane => object(),
             RegionBetweenCurves | RegionBetweenCurveXAxis | CobwebPolyline => object(),
+            // Built on `<math>`, as `<interval>` is.
+            PeriodicSet => value(&[Math]),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),
