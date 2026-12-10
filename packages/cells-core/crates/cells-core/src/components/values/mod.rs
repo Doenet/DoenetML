@@ -26,6 +26,7 @@ pub(crate) mod list;
 pub mod math;
 pub(crate) mod piecewise_function;
 // regions-geometry group
+pub(crate) mod chart;
 pub(crate) mod periodic_set;
 pub(crate) mod pluralize;
 pub(crate) mod subset_of_reals;

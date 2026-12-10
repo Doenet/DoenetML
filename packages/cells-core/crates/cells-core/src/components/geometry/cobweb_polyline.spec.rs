@@ -73,12 +73,12 @@ spec! {
         expect { "cw.numPoints" = 18, "cw.lockToSolution" = 1, "cw.fractionCorrectVertices" = 1,
                  "cw.vertex2" = (f64::NAN, f64::NAN), "cw.vertex18" = (f64::NAN, f64::NAN) }
         request { "x0.expr" = "0.9" }
-        expect { "cw.vertex1" = (0.9, 0), "cw.vertex2" = (0.9, 0.81000000000000005),
-                 "cw.vertex3" = (0.81000000000000005, 0.81000000000000005) }
+        expect { "cw.vertex1" = (0.9, 0), "cw.vertex2" = (0.9, 0.81),
+                 "cw.vertex3" = (0.81, 0.81) }
         // A drag is dropped: the vertex stays where it belongs.
         request { "cw.vertex2" = (3, 3) }
         dropped(2)
-        expect { "cw.vertex2" = (0.9, 0.81000000000000005) }
+        expect { "cw.vertex2" = (0.9, 0.81) }
         request { "x0.expr" = "(1.1,3)" }
         expect { "cw.vertex1" = (1.1, 3), "cw.vertex2" = (1.1, 1.2100000000000002) }
     }

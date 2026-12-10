@@ -575,6 +575,8 @@ impl ComponentType {
             RegionBetweenCurves | RegionBetweenCurveXAxis | CobwebPolyline => object(),
             // Built on `<math>`, as `<interval>` is.
             PeriodicSet => value(&[Math]),
+            // Its values a list, as a `<numberList>`'s, drawn by no renderer.
+            Chart => ListOf(Number),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),

@@ -451,6 +451,8 @@ component_types! {
     CobwebPolyline => geometry::cobweb_polyline::DEFINITION,
     /// `<periodicSet>`: a periodic set of numbers.
     PeriodicSet => values::periodic_set::DEFINITION,
+    /// `<chart>`: the data of a chart of one series of values.
+    Chart => values::chart::DEFINITION,
     /// `<attractToConstraint>` among a point's constraints (ADR 0080).
     AttractToConstraint => geometry::attract_to_constraint::DEFINITION,
     /// `<constraintUnion>` among a point's constraints (ADR 0080).

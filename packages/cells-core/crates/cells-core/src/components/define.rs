@@ -71,7 +71,8 @@ const BLANK: PropDef = PropDef {
 const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> Prop {
     Prop {
         def: PropDef {
-            name,
+            // A keyword a raw identifier (`r#type` is `type`).
+            name: raw_name(name),
             default,
             ..BLANK
         },
@@ -787,7 +788,7 @@ pub(crate) const fn attr_index(attrs: &[super::AttrDecl], name: &str) -> u8 {
 
 /// An attribute's name as a block writes it, a keyword as a raw
 /// identifier (`r#type` is `type`).
-pub(crate) const fn raw_name(name: &'static str) -> &'static str {
+pub(crate) const fn raw_name(name: &str) -> &str {
     let bytes = name.as_bytes();
     if bytes.len() > 2 && bytes[0] == b'r' && bytes[1] == b'#' {
         match std::str::from_utf8(bytes.split_at(2).1) {
@@ -864,7 +865,7 @@ pub(crate) const fn sequence_only(
 }
 
 pub(crate) const fn at(defs: &[PropDef], name: &str) -> usize {
-    match find(defs, name) {
+    match find(defs, raw_name(name)) {
         Some(i) => i,
         None => panic!("no such prop"),
     }

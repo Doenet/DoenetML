@@ -268,7 +268,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let ax = if k == 1 {
                 wiring.hidden(Source::op(
                     OpSpec::BlankTo,
-                    vec![Arg::Own(px), Arg::Const(f64::NAN)],
+                    vec![Arg::Own(px), Arg::Const(NO_VALUE)],
                 ))
             } else {
                 px
@@ -304,14 +304,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     Arg::Own(start[j]),
                 ))
             });
-            let [vx, vy] = <[Wire; 2]>::try_from(ElemWiring::vector_from(
+            let Ok([vx, vy]) = <[Wire; 2]>::try_from(ElemWiring::vector_from(
                 x,
                 VecOp::Attract,
                 vec![original[0], original[1], ax, ay, threshold],
                 &[],
-            ))
-            .ok()
-            .expect("a point");
+            )) else {
+                unreachable!("an attraction is a point")
+            };
             points.push([vx, vy]);
             // Correct when attracted, so where it belongs, and shown.
             let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));

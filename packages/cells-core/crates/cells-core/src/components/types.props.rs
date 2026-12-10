@@ -838,9 +838,14 @@ impl ComponentType {
                 ("maxIndex", Is(Number)),
                 ("redundantOffsets", Is(Boolean)),
             ],
+            Chart => &[
+                ("values", ListOf(Number)),
+                ("numValues", Is(Integer)),
+                ("type", Is(Text)),
+                ("numSeries", Is(Integer)),
+            ],
             CobwebPolyline => &[
                 ("vertices", ListOf(Point)),
-                ("numPoints", Is(Integer)),
                 ("attractThreshold", Is(Number)),
                 ("lockToSolution", Is(Boolean)),
                 ("numIterationsRequired", Is(Integer)),
@@ -853,7 +858,6 @@ impl ComponentType {
                 ("numGradedVerticesAdjusted", Is(Integer)),
                 ("fractionCorrectVerticesAdjusted", Is(Number)),
                 ("numIterateValues", Is(Integer)),
-                ("draggable", Is(Boolean)),
                 ("correctVertices", ListOf(Boolean)),
                 ("iterateValues", ListOf(Number)),
             ],
