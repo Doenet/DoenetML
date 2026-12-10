@@ -212,6 +212,8 @@ impl ComponentType {
             | Setup
             | StyleDefinition
             | FeedbackDefinition
+            | Module
+            | ModuleAttributes
             | StylePalette
             | StyleDefinitions
             | VariantControl

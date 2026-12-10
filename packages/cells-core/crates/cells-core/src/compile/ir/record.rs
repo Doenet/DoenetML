@@ -559,17 +559,41 @@ impl Reader<'_> {
             let answer = self.outlined(t).elems[scope.index()].node;
             return self.parse_node_record(ar, t, scope, answer, planned_as);
         }
+        // A module's attribute naming it is its content instead (ADR 0115),
+        // read where the module's attributes are: from its parent.
+        let given = self.module_attr(ar, t, e).map(|(_, a)| a);
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
+            let children = match given {
+                Some(a) => {
+                    let kids = self.dast.attr_children(a);
+                    self.parse_children(
+                        ar,
+                        t,
+                        scope,
+                        kids,
+                        &planned_as.def().children,
+                        planned_as.tag(),
+                    )?
+                }
+                None => Children::default(),
+            };
             return Ok(Record {
                 values: vec![AttrValue::Absent; decls.len()],
                 own: vec![false; decls.len()],
-                children: Children::default(),
+                children,
                 tag: String::new(),
             });
         }
         self.one_value_commas(node, self.outlined(t).elems[e.index()].component_type)?;
-        self.parse_node_record(ar, t, scope, node, planned_as)
+        let mut record = self.parse_node_record(ar, t, scope, node, planned_as)?;
+        if let Some(a) = given {
+            let kids = self.dast.attr_children(a);
+            let tag = self.dast.str(node);
+            record.children =
+                self.parse_children(ar, t, scope, kids, &planned_as.def().children, tag)?;
+        }
+        Ok(record)
     }
 
     /// A comma outside brackets in what element `node`, of type
@@ -650,7 +674,14 @@ impl Reader<'_> {
             record.own.push(!matches!(value, AttrValue::Absent));
             record.values.push(value);
         }
-        record.children = self.parse_children(ar, t, scope, node, &def.children)?;
+        record.children = self.parse_children(
+            ar,
+            t,
+            scope,
+            self.dast.children(node),
+            &def.children,
+            self.dast.str(node),
+        )?;
         Ok(record)
     }
 
@@ -664,8 +695,9 @@ impl Reader<'_> {
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
-        node: NodeId,
+        kids: &[NodeId],
         decl: &ChildrenDecl,
+        tag: &str,
     ) -> Result<Children> {
         let mut children = Children {
             content: Content::Absent,
@@ -678,7 +710,7 @@ impl Reader<'_> {
         }
         let d = self.dast;
         let mut content = Vec::new();
-        for &n in d.children(node) {
+        for &n in kids {
             if self.is_not_content(n) {
                 continue;
             }
@@ -723,7 +755,7 @@ impl Reader<'_> {
                 let names: Vec<&str> = decl.groups.iter().map(|g| g.name).collect();
                 return Err(Error::Unsupported(format!(
                     "the children of <{}> must be among its {}",
-                    d.str(node),
+                    tag,
                     names.join(" or ")
                 )));
             }
@@ -731,11 +763,11 @@ impl Reader<'_> {
             // The blank text between two pieces of content is kept, so a
             // join of them keeps the space between (`$verb $animal`).
             ChildrenKind::Value => {
-                let spaced = self.with_inner_blanks(node, &content);
+                let spaced = self.with_inner_blanks(kids, &content);
                 Content::Value(self.parse_value_children(ar, t, scope, spaced)?)
             }
             ChildrenKind::List => {
-                Content::List(self.parse_list_children(ar, t, scope, node, &content)?)
+                Content::List(self.parse_list_children(ar, t, scope, tag, &content)?)
             }
         };
         Ok(children)
@@ -861,7 +893,7 @@ impl Reader<'_> {
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
-        owner: NodeId,
+        owner: &str,
         nodes: &[NodeId],
     ) -> Result<Vec<ListPiece>> {
         let d = self.dast;
@@ -941,7 +973,7 @@ impl Reader<'_> {
                 }
                 // Left out of a `<list>`, with a warning outlining gave.
                 NodeKind::Element
-                    if ComponentType::from_tag(d.str(owner))
+                    if ComponentType::from_tag(owner)
                         .is_some_and(crate::components::values::list::is_list)
                         && crate::components::values::list::leaves_out(d.str(n)) => {}
                 NodeKind::Element if depth <= 0 => {
@@ -958,7 +990,7 @@ impl Reader<'_> {
                     return Err(Error::Unsupported(format!(
                         "<{}> inside brackets among the children of <{}>",
                         d.str(n),
-                        d.str(owner)
+                        owner
                     )));
                 }
                 _ => {}
@@ -1023,11 +1055,10 @@ impl Reader<'_> {
         }))
     }
 
-    /// `content`, children of `node` in their order, with the blank text
-    /// children of `node` that sit between two of them.
-    fn with_inner_blanks(&self, node: NodeId, content: &[NodeId]) -> Vec<NodeId> {
+    /// `content`, among `kids` in their order, with the blank text among
+    /// `kids` that sits between two of them.
+    fn with_inner_blanks(&self, kids: &[NodeId], content: &[NodeId]) -> Vec<NodeId> {
         let d = self.dast;
-        let kids = d.children(node);
         let at = |n: &NodeId| kids.iter().position(|k| k == n);
         let (Some(first), Some(last)) = (content.first().and_then(at), content.last().and_then(at))
         else {

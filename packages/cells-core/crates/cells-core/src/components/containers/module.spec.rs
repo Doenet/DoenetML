@@ -1,0 +1,141 @@
+//! `<module>` and `<moduleAttributes>`: a group whose attributes, on it
+//! or on a copy of it, are the content of the components its
+//! `<moduleAttributes>` holds (ADR 0115).
+
+use crate::spec;
+
+spec! {
+    module;
+
+    // The current core's "module with sentence".
+    case "a copy's attribute is the content of the component of its name" {
+        doenet r#"<module name="m">
+                    <moduleAttributes>
+                      <text name="item">who?</text>
+                    </moduleAttributes>
+                    <p><text name="p">Hello $item!</text></p>
+                  </module>
+                  <p><text name="p2">Hello $item!</text></p>
+                  <p><text name="p2a">Hello $m.item!</text></p>
+                  <module copy="$m" item="plant" name="m2" />
+                  <p><textInput name="item2" prefill="animal" /></p>
+                  <module copy="$m" item="$item2" name="m3" />
+                  <module copy="$m" name="m4" />"#;
+        expect {
+            "m.p.value" = "Hello who?!",
+            "p2.value" = "Hello who?!",
+            "p2a.value" = "Hello who?!",
+            "m2.p.value" = "Hello plant!",
+            "m3.p.value" = "Hello animal!",
+            "m4.p.value" = "Hello who?!",
+        }
+        request { "item2.value" = "rock" }
+        expect { "m3.p.value" = "Hello rock!", "m2.p.value" = "Hello plant!" }
+    }
+
+    // The current core's "copy module and overwrite attribute values": a
+    // copy of a copy keeps what the copy was given.
+    case "a copy of a copy keeps what the copy was given" {
+        doenet r#"<module name="md">
+                    <moduleAttributes>
+                      <number name="n">2</number>
+                      <number name="m">1</number>
+                    </moduleAttributes>
+                    <p><number name="pm" extend="$m"/> <number name="pn" extend="$n"/></p>
+                  </module>
+                  <module copy="$md" name="md1" />
+                  <module copy="$md1" n="10" name="md2" />
+                  <module copy="$md2" m="100" name="md3" />
+                  <module copy="$md3" n="0" name="md4" />
+                  <module copy="$md" m="13" n="17" name="md5" />
+                  <module copy="$md5" m="b" n="a" name="md6" />"#;
+        expect {
+            "md.pm.value" = 1, "md.pn.value" = 2,
+            "md1.pm.value" = 1, "md1.pn.value" = 2,
+            "md2.pm.value" = 1, "md2.pn.value" = 10,
+            "md3.pm.value" = 100, "md3.pn.value" = 10,
+            "md4.pm.value" = 100, "md4.pn.value" = 0,
+            "md5.pm.value" = 13, "md5.pn.value" = 17,
+            "md6.pm.value" = f64::NAN, "md6.pn.value" = f64::NAN,
+        }
+    }
+
+    case "the module's own attribute is the content too" {
+        doenet r#"<module name="m" item="tree">
+                    <moduleAttributes><text name="item">who?</text></moduleAttributes>
+                    <text name="t">Hello $item!</text>
+                  </module>
+                  <module copy="$m" name="m2" />
+                  <module copy="$m" item="bush" name="m3" />"#;
+        expect {
+            "m.t.value" = "Hello tree!",
+            "m2.t.value" = "Hello tree!",
+            "m3.t.value" = "Hello bush!",
+        }
+    }
+
+    case "a math, from a value its copy names" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><math name="x">3</math><math name="y">5</math></moduleAttributes>
+                    <graph><point name="P" x="$x" y="$y" /></graph>
+                  </module>
+                  <mathInput name="px" prefill="7" />
+                  <module copy="$m" x="$px" y="2y" name="m2" />"#;
+        expect {
+            "m.P.x" = 3, "m.P.y" = 5,
+            "m2.x.value" = 7, "m2.y.expr" = "2 y", "m2.P.x" = 7,
+        }
+        request { "px.expr" = "4" }
+        expect { "m2.P.x" = 4, "m.P.x" = 3 }
+    }
+
+    case "an extend of a module shows the same module" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><text name="item">who?</text></moduleAttributes>
+                    <text name="t">Hello $item!</text>
+                  </module>
+                  <module extend="$m" item="plant" name="m2" />"#;
+        expect { "m2.t.value" = "Hello who?!" }
+        diagnostics ["cells-unsupported-attribute"]
+    }
+
+    case "an attribute its moduleAttributes does not declare is unsupported" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><text name="item">who?</text></moduleAttributes>
+                    <text name="t">Hello $item!</text>
+                  </module>
+                  <module copy="$m" thing="plant" name="m2" />"#;
+        expect { "m2.t.value" = "Hello who?!" }
+        diagnostics ["cells-unsupported-attribute"]
+    }
+
+    // The current core's "a module attribute replaces a default whose
+    // content is a reference or a tag", for a point and a boolean.
+    case "a point and a boolean" {
+        doenet r#"<module name="m">
+                    <moduleAttributes>
+                      <point name="P">(1,2)</point>
+                      <boolean name="b">true</boolean>
+                    </moduleAttributes>
+                    <graph><point name="Q" extend="$P" /></graph>
+                    <boolean name="nb">not $b</boolean>
+                  </module>
+                  <module copy="$m" P="(3,4)" b="false" name="m2" />"#;
+        expect {
+            "m.Q.x" = 1, "m.Q.y" = 2, "m.nb.value" = 0,
+            "m2.Q.x" = 3, "m2.Q.y" = 4, "m2.nb.value" = 1,
+        }
+    }
+
+    case "the moduleAttributes are not shown, and a container among them takes no attribute" {
+        doenet r#"<module name="m">
+                    <moduleAttributes>
+                      <graph name="g"><point name="A">(1,2)</point></graph>
+                    </moduleAttributes>
+                    <text name="t">shown</text>
+                  </module>
+                  <module copy="$m" g="(3,4)" name="m2" />"#;
+        expect { "m.t.value" = "shown", "m.A.x" = 1, "m2.A.x" = 1 }
+        diagnostics ["cells-unsupported-attribute"]
+    }
+}

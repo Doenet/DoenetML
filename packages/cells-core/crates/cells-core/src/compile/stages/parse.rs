@@ -117,7 +117,16 @@ impl Parsing<'_> {
     /// its children as the type reads them, parsed where the element sits.
     fn parse_records(&mut self, to_plan: &[(TemplateId, ElemId)], parsed: &mut Parsed) {
         for &(t, e) in to_plan {
-            if self.tables[t.index()].is_box(e) || self.rd.elem(t, e).cloned {
+            if self.tables[t.index()].is_box(e) {
+                continue;
+            }
+            // A clone has its original's record, unless a module's
+            // attribute is its content (ADR 0115).
+            if self.rd.elem(t, e).cloned {
+                if self.rd.module_attr(self.ar, t, e).is_some() {
+                    let record = self.rd.parse_record(self.ar, t, e);
+                    parsed.records.insert((t, e), record);
+                }
                 continue;
             }
             let def = self.rd.elem(t, e).planned_as.def();

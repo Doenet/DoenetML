@@ -722,7 +722,12 @@ impl<'a> Outlining<'a> {
         {
             Some(Settle::FromMathText(settled)) => {
                 let read = self.math_read(el);
-                let mt = self.rd().own_math_text(d.children(el), read);
+                // A module's attribute naming it is its text (ADR 0115).
+                let text = match self.rd().module_attr(&self.ar, t, e) {
+                    Some((_, a)) => d.attr_children(a),
+                    None => d.children(el),
+                };
+                let mt = self.rd().own_math_text(text, read);
                 if let Ok(mt) = &mt {
                     self.outlined_mut(t).elems[e.index()].component_type = settled(mt.tokens());
                 }

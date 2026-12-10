@@ -522,6 +522,12 @@ pub enum Role {
     /// What a feedback code means in its section, which an award's
     /// `feedbackCodes` read when compiled (a `<feedbackDefinition>`).
     FeedbackDefinition,
+    /// A group whose attributes give the content of the components its
+    /// `<moduleAttributes>` holds (a `<module>`, ADR 0115).
+    Module,
+    /// The components that are a module's attributes (a
+    /// `<moduleAttributes>`, ADR 0115).
+    ModuleAttributes,
 }
 
 impl Role {
@@ -552,6 +558,8 @@ impl Role {
         Role::ConsiderAsResponses,
         // structure-pages group
         Role::FeedbackDefinition,
+        Role::Module,
+        Role::ModuleAttributes,
     ];
 }
 

@@ -448,6 +448,11 @@ component_types! {
     /// `<feedbackDefinition>`: what a feedback code means in its section,
     /// read when compiled.
     FeedbackDefinition => values::feedback_definition::DEFINITION,
+    /// `<module>`: a group whose `<moduleAttributes>` declare the
+    /// attributes it, and a copy of it, may write (ADR 0115).
+    Module => containers::module::DEFINITION,
+    /// `<moduleAttributes>`: a module's attributes, each its default.
+    ModuleAttributes => containers::module::ATTRIBUTES,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

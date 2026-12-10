@@ -574,7 +574,9 @@ impl ComponentType {
             // structure-pages group
             | Paginator
             | PaginatorControls
-            | FeedbackDefinition => TypeDecl::Named(Typing::of(Content)),
+            | FeedbackDefinition
+            | Module
+            | ModuleAttributes => TypeDecl::Named(Typing::of(Content)),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),

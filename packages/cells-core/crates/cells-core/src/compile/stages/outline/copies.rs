@@ -234,6 +234,16 @@ impl Outlining<'_> {
                     // 0032), and is boxed with it should the original be
                     // boxed later.
                     record_read(&mut self.work.reads, t, ne, ep);
+                    // A `<math>` a module's attribute gives the content of
+                    // has that attribute as its text (ADR 0115).
+                    if matches!(component_type.def().settle, Some(Settle::FromMathText(_)))
+                        && let Some((_, a)) = self.rd().module_attr(&self.ar, t, ne)
+                    {
+                        let mt = self
+                            .rd()
+                            .own_math_text(self.dast.attr_children(a), MathRead::default());
+                        self.work.math_texts.push(((t, ne), mt));
+                    }
                     let child_scope = if name != StrId::NONE { ne } else { scope };
                     let copied = [copied, &[(c, ne)]].concat();
                     let sub = self.clone_children(t, ft, c, child_scope, &copied, ne)?;
