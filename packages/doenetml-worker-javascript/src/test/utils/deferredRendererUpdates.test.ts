@@ -258,89 +258,99 @@ function renderedDescendants(innerCore: any, componentIdx: number): number[] {
 }
 
 describe("an interaction sends what the reader is watching ahead of the rest @group4", () => {
-    it("a transient move sends its graph at once, and defers what is off it", async () => {
-        vi.useFakeTimers();
-        try {
-            const { core, innerCore, resolvePathToNodeIdx, batches } =
-                await setup();
-            const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
-            const otherPointIndices = [
-                await resolvePathToNodeIdx("Ps[2].P"),
-                await resolvePathToNodeIdx("Ps[3].P"),
-            ];
-            const meanIdx = await resolvePathToNodeIdx("mean");
-            const onGraph = new Set(
-                renderedDescendants(
-                    innerCore,
-                    innerCore._components[pointIdx].parentIdx,
-                ),
-            );
+    it(
+        "a transient move sends its graph at once, and defers what is off it",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const { core, innerCore, resolvePathToNodeIdx, batches } =
+                    await setup();
+                const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
+                const otherPointIndices = [
+                    await resolvePathToNodeIdx("Ps[2].P"),
+                    await resolvePathToNodeIdx("Ps[3].P"),
+                ];
+                const meanIdx = await resolvePathToNodeIdx("mean");
+                const onGraph = new Set(
+                    renderedDescendants(
+                        innerCore,
+                        innerCore._components[pointIdx].parentIdx,
+                    ),
+                );
 
-            await movePointTo({
-                core,
-                componentIdx: pointIdx,
-                x: 10,
-                transient: true,
-            });
-
-            // The dragged point and the points its move restacks, which are
-            // on the same graph, go out together — the graph was never
-            // reported visible, but it is the one being dragged in.
-            expect(batches).toHaveLength(1);
-            expect(batches[0].deferred).toBe(false);
-            expect(batches[0].componentIndices).toContain(pointIdx);
-            for (const idx of otherPointIndices) {
-                expect(batches[0].componentIndices).toContain(idx);
-            }
-            expect(batches[0].componentIndices).not.toContain(meanIdx);
-
-            // The rest is still pending, and arrives once the drag goes quiet.
-            await vi.advanceTimersByTimeAsync(500);
-
-            expect(batches).toHaveLength(2);
-            expect(batches[1].deferred).toBe(true);
-            expect(batches[1].componentIndices).toContain(meanIdx);
-            for (const idx of batches[1].componentIndices) {
-                expect(onGraph.has(idx), `${idx} is on the graph`).toBe(false);
-            }
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it("successive drag steps coalesce into one deferred batch", async () => {
-        vi.useFakeTimers();
-        try {
-            const { core, resolvePathToNodeIdx, batches } = await setup();
-            const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
-            const meanIdx = await resolvePathToNodeIdx("mean");
-
-            for (const x of [10, 11, 12, 13]) {
                 await movePointTo({
                     core,
                     componentIdx: pointIdx,
-                    x,
+                    x: 10,
                     transient: true,
                 });
+
+                // The dragged point and the points its move restacks, which are
+                // on the same graph, go out together — the graph was never
+                // reported visible, but it is the one being dragged in.
+                expect(batches).toHaveLength(1);
+                expect(batches[0].deferred).toBe(false);
+                expect(batches[0].componentIndices).toContain(pointIdx);
+                for (const idx of otherPointIndices) {
+                    expect(batches[0].componentIndices).toContain(idx);
+                }
+                expect(batches[0].componentIndices).not.toContain(meanIdx);
+
+                // The rest is still pending, and arrives once the drag goes quiet.
+                await vi.advanceTimersByTimeAsync(500);
+
+                expect(batches).toHaveLength(2);
+                expect(batches[1].deferred).toBe(true);
+                expect(batches[1].componentIndices).toContain(meanIdx);
+                for (const idx of batches[1].componentIndices) {
+                    expect(onGraph.has(idx), `${idx} is on the graph`).toBe(
+                        false,
+                    );
+                }
+            } finally {
+                vi.useRealTimers();
             }
+        },
+    );
 
-            // One batch of the graph per step, nothing off it yet.
-            expect(batches).toHaveLength(4);
-            for (const batch of batches) {
-                expect(batch.deferred).toBe(false);
-                expect(batch.componentIndices).toContain(pointIdx);
-                expect(batch.componentIndices).not.toContain(meanIdx);
+    it(
+        "successive drag steps coalesce into one deferred batch",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const { core, resolvePathToNodeIdx, batches } = await setup();
+                const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
+                const meanIdx = await resolvePathToNodeIdx("mean");
+
+                for (const x of [10, 11, 12, 13]) {
+                    await movePointTo({
+                        core,
+                        componentIdx: pointIdx,
+                        x,
+                        transient: true,
+                    });
+                }
+
+                // One batch of the graph per step, nothing off it yet.
+                expect(batches).toHaveLength(4);
+                for (const batch of batches) {
+                    expect(batch.deferred).toBe(false);
+                    expect(batch.componentIndices).toContain(pointIdx);
+                    expect(batch.componentIndices).not.toContain(meanIdx);
+                }
+
+                await vi.advanceTimersByTimeAsync(500);
+
+                // A single deferred batch for all four steps, not one per step.
+                expect(batches).toHaveLength(5);
+                expect(batches[4].deferred).toBe(true);
+            } finally {
+                vi.useRealTimers();
             }
-
-            await vi.advanceTimersByTimeAsync(500);
-
-            // A single deferred batch for all four steps, not one per step.
-            expect(batches).toHaveLength(5);
-            expect(batches[4].deferred).toBe(true);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+        },
+    );
 
     it.each([
         ["reported visible", [true], "step"],
@@ -348,6 +358,7 @@ describe("an interaction sends what the reader is watching ahead of the rest @gr
         ["scrolled back out of view", [true, false], "idle"],
     ])(
         "a second graph that is %s follows the drag accordingly",
+        { tags: ["internal"] },
         async (_label, visibility, bLane) => {
             vi.useFakeTimers();
             try {
@@ -398,154 +409,181 @@ describe("an interaction sends what the reader is watching ahead of the rest @gr
         },
     );
 
-    it("a visible document or paragraph does not pull its contents into the drag step", async () => {
-        // The viewer reports the document itself, and other blocks, as they
-        // scroll into view. Only a visible graph widens the drag step.
-        vi.useFakeTimers();
-        try {
-            const { core, innerCore, resolvePathToNodeIdx, batches } =
-                await setup(twoGraphsDoenetML);
-            const aIdx = await resolvePathToNodeIdx("A");
-            const echoIdx = await resolvePathToNodeIdx("echo");
-            const echoParagraphIdx = innerCore._components[echoIdx].parentIdx;
+    it(
+        "a visible document or paragraph does not pull its contents into the drag step",
+        { tags: ["internal"] },
+        async () => {
+            // The viewer reports the document itself, and other blocks, as they
+            // scroll into view. Only a visible graph widens the drag step.
+            vi.useFakeTimers();
+            try {
+                const { core, innerCore, resolvePathToNodeIdx, batches } =
+                    await setup(twoGraphsDoenetML);
+                const aIdx = await resolvePathToNodeIdx("A");
+                const echoIdx = await resolvePathToNodeIdx("echo");
+                const echoParagraphIdx =
+                    innerCore._components[echoIdx].parentIdx;
 
-            await setVisible(core, innerCore.documentIdx, true);
-            await setVisible(core, echoParagraphIdx, true);
-            batches.length = 0;
+                await setVisible(core, innerCore.documentIdx, true);
+                await setVisible(core, echoParagraphIdx, true);
+                batches.length = 0;
 
-            await movePointTo({
-                core,
-                componentIdx: aIdx,
-                x: 5,
-                transient: true,
-            });
+                await movePointTo({
+                    core,
+                    componentIdx: aIdx,
+                    x: 5,
+                    transient: true,
+                });
 
-            expect(batches).toHaveLength(1);
-            expect(batches[0].componentIndices).toContain(aIdx);
-            expect(batches[0].componentIndices).not.toContain(echoIdx);
+                expect(batches).toHaveLength(1);
+                expect(batches[0].componentIndices).toContain(aIdx);
+                expect(batches[0].componentIndices).not.toContain(echoIdx);
 
-            await vi.advanceTimersByTimeAsync(500);
-            expect(batches).toHaveLength(2);
-            expect(batches[1].componentIndices).toContain(echoIdx);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await vi.advanceTimersByTimeAsync(500);
+                expect(batches).toHaveLength(2);
+                expect(batches[1].componentIndices).toContain(echoIdx);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("a drag in a graph nested inside another sends the outer graph at once", async () => {
-        vi.useFakeTimers();
-        try {
-            const { core, resolvePathToNodeIdx, batches } =
-                await setup(nestedGraphDoenetML);
-            const aIdx = await resolvePathToNodeIdx("A");
-            const rIdx = await resolvePathToNodeIdx("R");
-            const echoIdx = await resolvePathToNodeIdx("echo");
+    it(
+        "a drag in a graph nested inside another sends the outer graph at once",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const { core, resolvePathToNodeIdx, batches } =
+                    await setup(nestedGraphDoenetML);
+                const aIdx = await resolvePathToNodeIdx("A");
+                const rIdx = await resolvePathToNodeIdx("R");
+                const echoIdx = await resolvePathToNodeIdx("echo");
 
-            await movePointTo({
-                core,
-                componentIdx: aIdx,
-                x: 5,
-                transient: true,
-            });
+                await movePointTo({
+                    core,
+                    componentIdx: aIdx,
+                    x: 5,
+                    transient: true,
+                });
 
-            expect(batches).toHaveLength(1);
-            expect(batches[0].componentIndices).toContain(aIdx);
-            expect(batches[0].componentIndices).toContain(rIdx);
-            expect(batches[0].componentIndices).not.toContain(echoIdx);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                expect(batches).toHaveLength(1);
+                expect(batches[0].componentIndices).toContain(aIdx);
+                expect(batches[0].componentIndices).toContain(rIdx);
+                expect(batches[0].componentIndices).not.toContain(echoIdx);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("a non-transient move sends everything at once", async () => {
-        const { core, resolvePathToNodeIdx, batches } = await setup();
-        const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
-
-        await movePointTo({
-            core,
-            componentIdx: pointIdx,
-            x: 10,
-            transient: false,
-        });
-
-        expect(batches).toHaveLength(1);
-        expect(batches[0].deferred).toBe(false);
-        expect(batches[0].componentIndices).toContain(pointIdx);
-        expect(batches[0].componentIndices.length).toBeGreaterThan(1);
-    });
-
-    it("the commit ending a drag flushes what the drag deferred", async () => {
-        const { core, innerCore, resolvePathToNodeIdx, batches } =
-            await setup();
-        const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
-
-        await movePointTo({
-            core,
-            componentIdx: pointIdx,
-            x: 10,
-            transient: true,
-        });
-        await movePointTo({
-            core,
-            componentIdx: pointIdx,
-            x: 11,
-            transient: false,
-        });
-
-        // Nothing is left waiting on a timer, and nothing is left unsent.
-        expect(
-            innerCore.rendererInstructionBuilder._deferredRendererTimeout,
-        ).toBe(null);
-        expect(innerCore.updateInfo.componentsToUpdateRenderers.size).toBe(0);
-
-        const everythingSent = new Set(
-            batches.flatMap((batch) => batch.componentIndices),
-        );
-        expect(everythingSent.has(pointIdx)).toBe(true);
-        expect(everythingSent.size).toBeGreaterThan(1);
-    });
-
-    it("a deferred drag still leaves the renderer state correct", async () => {
-        vi.useFakeTimers();
-        try {
-            const { core, innerCore, resolvePathToNodeIdx } = await setup();
+    it(
+        "a non-transient move sends everything at once",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, batches } = await setup();
             const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
 
-            // Point 1 starts at x=3, the largest, so it is ranked last. Move it
-            // below the others and its rank — and so its rendered y — changes.
             await movePointTo({
                 core,
                 componentIdx: pointIdx,
-                x: 0,
+                x: 10,
+                transient: false,
+            });
+
+            expect(batches).toHaveLength(1);
+            expect(batches[0].deferred).toBe(false);
+            expect(batches[0].componentIndices).toContain(pointIdx);
+            expect(batches[0].componentIndices.length).toBeGreaterThan(1);
+        },
+    );
+
+    it(
+        "the commit ending a drag flushes what the drag deferred",
+        { tags: ["internal"] },
+        async () => {
+            const { core, innerCore, resolvePathToNodeIdx, batches } =
+                await setup();
+            const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
+
+            await movePointTo({
+                core,
+                componentIdx: pointIdx,
+                x: 10,
                 transient: true,
             });
-            await vi.advanceTimersByTimeAsync(500);
+            await movePointTo({
+                core,
+                componentIdx: pointIdx,
+                x: 11,
+                transient: false,
+            });
 
-            const stateValues = await core.returnAllStateVariables(false, true);
-            const rendererState = innerCore.rendererInstructionBuilder
-                .rendererState as Record<number, any>;
+            // Nothing is left waiting on a timer, and nothing is left unsent.
+            expect(
+                innerCore.rendererInstructionBuilder._deferredRendererTimeout,
+            ).toBe(null);
+            expect(innerCore.updateInfo.componentsToUpdateRenderers.size).toBe(
+                0,
+            );
 
-            for (const idx of Object.keys(rendererState)) {
-                const cached = rendererState[Number(idx)]?.stateValues;
-                const actual = stateValues[Number(idx)]?.stateValues;
-                if (!cached || !actual || !("numericalXs" in cached)) {
-                    continue;
+            const everythingSent = new Set(
+                batches.flatMap((batch) => batch.componentIndices),
+            );
+            expect(everythingSent.has(pointIdx)).toBe(true);
+            expect(everythingSent.size).toBeGreaterThan(1);
+        },
+    );
+
+    it(
+        "a deferred drag still leaves the renderer state correct",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const { core, innerCore, resolvePathToNodeIdx } = await setup();
+                const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
+
+                // Point 1 starts at x=3, the largest, so it is ranked last. Move it
+                // below the others and its rank — and so its rendered y — changes.
+                await movePointTo({
+                    core,
+                    componentIdx: pointIdx,
+                    x: 0,
+                    transient: true,
+                });
+                await vi.advanceTimersByTimeAsync(500);
+
+                const stateValues = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const rendererState = innerCore.rendererInstructionBuilder
+                    .rendererState as Record<number, any>;
+
+                for (const idx of Object.keys(rendererState)) {
+                    const cached = rendererState[Number(idx)]?.stateValues;
+                    const actual = stateValues[Number(idx)]?.stateValues;
+                    if (!cached || !actual || !("numericalXs" in cached)) {
+                        continue;
+                    }
+                    expect(
+                        cached.numericalXs,
+                        `renderer state for component ${idx} is stale`,
+                    ).toEqual(actual.numericalXs);
                 }
-                expect(
-                    cached.numericalXs,
-                    `renderer state for component ${idx} is stale`,
-                ).toEqual(actual.numericalXs);
+            } finally {
+                vi.useRealTimers();
             }
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+        },
+    );
 
     it.each([
         ["removes", 2],
         ["adds", 8],
     ])(
         "a drag that %s rendered components leaves the same tree as an undeferred move",
+        { tags: ["internal"] },
         async (_label, x) => {
             // The deferred batch, unlike the priority one, is the batch that
             // reconciles changed rendered children off the graph. Pin that the
@@ -598,6 +636,7 @@ describe("an interaction sends what the reader is watching ahead of the rest @gr
         ["adds", 8],
     ])(
         "a drag that %s rendered components on the graph lands with the drag step",
+        { tags: ["internal"] },
         async (_label, x) => {
             // The priority batch reconciles changed rendered children under
             // the graph, so the graph is complete, and shows the moved values,
@@ -668,39 +707,45 @@ describe("an interaction sends what the reader is watching ahead of the rest @gr
         },
     );
 
-    it("a core terminated mid-drag sends nothing more", async () => {
-        vi.useFakeTimers();
-        try {
-            const { core, innerCore, resolvePathToNodeIdx, batches } =
-                await setup();
-            const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
+    it(
+        "a core terminated mid-drag sends nothing more",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const { core, innerCore, resolvePathToNodeIdx, batches } =
+                    await setup();
+                const pointIdx = await resolvePathToNodeIdx("Ps[1].P");
 
-            await movePointTo({
-                core,
-                componentIdx: pointIdx,
-                x: 10,
-                transient: true,
-            });
-            const sentBeforeTerminate = batches.length;
-            expect(
-                innerCore.rendererInstructionBuilder._deferredRendererTimeout,
-            ).not.toBe(null);
+                await movePointTo({
+                    core,
+                    componentIdx: pointIdx,
+                    x: 10,
+                    transient: true,
+                });
+                const sentBeforeTerminate = batches.length;
+                expect(
+                    innerCore.rendererInstructionBuilder
+                        ._deferredRendererTimeout,
+                ).not.toBe(null);
 
-            await (core as any).terminate();
+                await (core as any).terminate();
 
-            // The viewer is going away, so the remainder is dropped rather
-            // than pushed into it: terminating takes the timer down with it
-            // instead of leaving it to fire into a torn-down page.
-            expect(
-                innerCore.rendererInstructionBuilder._deferredRendererTimeout,
-            ).toBe(null);
+                // The viewer is going away, so the remainder is dropped rather
+                // than pushed into it: terminating takes the timer down with it
+                // instead of leaving it to fire into a torn-down page.
+                expect(
+                    innerCore.rendererInstructionBuilder
+                        ._deferredRendererTimeout,
+                ).toBe(null);
 
-            await vi.advanceTimersByTimeAsync(2000);
-            expect(batches).toHaveLength(sentBeforeTerminate);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await vi.advanceTimersByTimeAsync(2000);
+                expect(batches).toHaveLength(sentBeforeTerminate);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
     it.each([
         [
@@ -713,6 +758,7 @@ describe("an interaction sends what the reader is watching ahead of the rest @gr
         ["textInput", "ti", "updateImmediateValue", { text: "hello" }, "tEcho"],
     ])(
         "a keystroke in a %s sends what reads it in the same batch",
+        { tags: ["internal"] },
         async (_label, inputName, actionName, args, echoName) => {
             // Typing does not set `transient`, so it keeps the undeferred
             // behavior: the echo goes out with the input, not 150 ms later,
@@ -771,238 +817,295 @@ describe("updates hold back what is offscreen until core is idle @group4", () =>
         };
     }
 
-    it("a keystroke sends what is on screen at once and the rest when idle", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupOffscreen();
-            await setVisible(c.core, c.topIdx, true);
-            await setVisible(c.core, c.bottomIdx, false);
-            c.batches.length = 0;
+    it(
+        "a keystroke sends what is on screen at once and the rest when idle",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupOffscreen();
+                await setVisible(c.core, c.topIdx, true);
+                await setVisible(c.core, c.bottomIdx, false);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
+                await typeText(c.core, c.tiIdx, "hello");
 
-            expect(c.batches).toHaveLength(1);
-            expect(c.batches[0].deferred).toBe(false);
-            expect(c.batches[0].componentIndices).toContain(c.tiIdx);
-            expect(c.batches[0].componentIndices).toContain(c.nearEchoIdx);
-            expect(c.batches[0].componentIndices).not.toContain(c.farEcho1Idx);
-            expect(c.batches[0].componentIndices).not.toContain(c.farEcho2Idx);
+                expect(c.batches).toHaveLength(1);
+                expect(c.batches[0].deferred).toBe(false);
+                expect(c.batches[0].componentIndices).toContain(c.tiIdx);
+                expect(c.batches[0].componentIndices).toContain(c.nearEchoIdx);
+                expect(c.batches[0].componentIndices).not.toContain(
+                    c.farEcho1Idx,
+                );
+                expect(c.batches[0].componentIndices).not.toContain(
+                    c.farEcho2Idx,
+                );
 
-            await vi.advanceTimersByTimeAsync(100);
+                await vi.advanceTimersByTimeAsync(100);
 
-            const later = c.batches.slice(1);
-            expect(later.length).toBeGreaterThan(0);
-            expect(later.every((batch) => batch.deferred)).toBe(true);
-            const sentLater = later.flatMap((batch) => batch.componentIndices);
-            expect(sentLater).toContain(c.farEcho1Idx);
-            expect(sentLater).toContain(c.farEcho2Idx);
-            expect(
-                c.innerCore.updateInfo.componentsToUpdateRenderers.size,
-            ).toBe(0);
+                const later = c.batches.slice(1);
+                expect(later.length).toBeGreaterThan(0);
+                expect(later.every((batch) => batch.deferred)).toBe(true);
+                const sentLater = later.flatMap(
+                    (batch) => batch.componentIndices,
+                );
+                expect(sentLater).toContain(c.farEcho1Idx);
+                expect(sentLater).toContain(c.farEcho2Idx);
+                expect(
+                    c.innerCore.updateInfo.componentsToUpdateRenderers.size,
+                ).toBe(0);
 
-            const rendererState = c.innerCore.rendererInstructionBuilder
-                .rendererState as Record<number, any>;
-            expect(rendererState[c.farEcho1Idx].stateValues.text).toBe("hello");
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                const rendererState = c.innerCore.rendererInstructionBuilder
+                    .rendererState as Record<number, any>;
+                expect(rendererState[c.farEcho1Idx].stateValues.text).toBe(
+                    "hello",
+                );
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("an offscreen paragraph inside a visible section waits too", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupOffscreen();
-            await setVisible(c.core, c.bottomIdx, true);
-            await setVisible(c.core, c.pFar2Idx, false);
-            c.batches.length = 0;
+    it(
+        "an offscreen paragraph inside a visible section waits too",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupOffscreen();
+                await setVisible(c.core, c.bottomIdx, true);
+                await setVisible(c.core, c.pFar2Idx, false);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
+                await typeText(c.core, c.tiIdx, "hello");
 
-            expect(c.batches[0].componentIndices).toContain(c.farEcho1Idx);
-            expect(c.batches[0].componentIndices).not.toContain(c.farEcho2Idx);
+                expect(c.batches[0].componentIndices).toContain(c.farEcho1Idx);
+                expect(c.batches[0].componentIndices).not.toContain(
+                    c.farEcho2Idx,
+                );
 
-            await vi.advanceTimersByTimeAsync(100);
-            expect(
-                c.batches.slice(1).flatMap((batch) => batch.componentIndices),
-            ).toContain(c.farEcho2Idx);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await vi.advanceTimersByTimeAsync(100);
+                expect(
+                    c.batches
+                        .slice(1)
+                        .flatMap((batch) => batch.componentIndices),
+                ).toContain(c.farEcho2Idx);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("a block near the viewport counts as on screen", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupOffscreen();
-            await setVisible(c.core, c.bottomIdx, false);
-            await setVisible(c.core, c.pFar1Idx, false, true);
-            c.batches.length = 0;
+    it(
+        "a block near the viewport counts as on screen",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupOffscreen();
+                await setVisible(c.core, c.bottomIdx, false);
+                await setVisible(c.core, c.pFar1Idx, false, true);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
+                await typeText(c.core, c.tiIdx, "hello");
 
-            expect(c.batches[0].componentIndices).toContain(c.farEcho1Idx);
-            expect(c.batches[0].componentIndices).not.toContain(c.farEcho2Idx);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                expect(c.batches[0].componentIndices).toContain(c.farEcho1Idx);
+                expect(c.batches[0].componentIndices).not.toContain(
+                    c.farEcho2Idx,
+                );
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("what scrolls into view goes out before the rest of the idle lane", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupOffscreen();
-            await setVisible(c.core, c.bottomIdx, false);
-            c.batches.length = 0;
+    it(
+        "what scrolls into view goes out before the rest of the idle lane",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupOffscreen();
+                await setVisible(c.core, c.bottomIdx, false);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
-            expect(c.batches).toHaveLength(1);
+                await typeText(c.core, c.tiIdx, "hello");
+                expect(c.batches).toHaveLength(1);
 
-            // One component per chunk, so the order they go out in shows.
-            c.innerCore.rendererInstructionBuilder._idleRendererChunkSize = 1;
-            await setVisible(c.core, c.pFar2Idx, true);
-            await vi.advanceTimersByTimeAsync(200);
+                // One component per chunk, so the order they go out in shows.
+                c.innerCore.rendererInstructionBuilder._idleRendererChunkSize = 1;
+                await setVisible(c.core, c.pFar2Idx, true);
+                await vi.advanceTimersByTimeAsync(200);
 
-            const order = c.batches
-                .slice(1)
-                .flatMap((batch) => batch.componentIndices);
-            expect(order).toContain(c.farEcho1Idx);
-            expect(order.indexOf(c.farEcho2Idx)).toBeLessThan(
-                order.indexOf(c.farEcho1Idx),
-            );
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                const order = c.batches
+                    .slice(1)
+                    .flatMap((batch) => batch.componentIndices);
+                expect(order).toContain(c.farEcho1Idx);
+                expect(order.indexOf(c.farEcho2Idx)).toBeLessThan(
+                    order.indexOf(c.farEcho1Idx),
+                );
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("the idle lane waits while core is busy", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupOffscreen();
-            await setVisible(c.core, c.bottomIdx, false);
-            c.batches.length = 0;
+    it(
+        "the idle lane waits while core is busy",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupOffscreen();
+                await setVisible(c.core, c.bottomIdx, false);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
-            expect(c.batches).toHaveLength(1);
+                await typeText(c.core, c.tiIdx, "hello");
+                expect(c.batches).toHaveLength(1);
 
-            c.innerCore.processQueue.processing = true;
-            await vi.advanceTimersByTimeAsync(100);
-            expect(c.batches).toHaveLength(1);
+                c.innerCore.processQueue.processing = true;
+                await vi.advanceTimersByTimeAsync(100);
+                expect(c.batches).toHaveLength(1);
 
-            c.innerCore.processQueue.processing = false;
-            await vi.advanceTimersByTimeAsync(100);
-            expect(c.batches.length).toBeGreaterThan(1);
-            expect(
-                c.innerCore.updateInfo.componentsToUpdateRenderers.size,
-            ).toBe(0);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                c.innerCore.processQueue.processing = false;
+                await vi.advanceTimersByTimeAsync(100);
+                expect(c.batches.length).toBeGreaterThan(1);
+                expect(
+                    c.innerCore.updateInfo.componentsToUpdateRenderers.size,
+                ).toBe(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("a drag holds the idle lane until it settles", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupOffscreen();
-            await setVisible(c.core, c.bottomIdx, false);
-            c.batches.length = 0;
+    it(
+        "a drag holds the idle lane until it settles",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupOffscreen();
+                await setVisible(c.core, c.bottomIdx, false);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
-            c.innerCore.rendererInstructionBuilder.scheduleDeferredRendererUpdate();
+                await typeText(c.core, c.tiIdx, "hello");
+                c.innerCore.rendererInstructionBuilder.scheduleDeferredRendererUpdate();
 
-            await vi.advanceTimersByTimeAsync(100);
-            expect(c.batches).toHaveLength(1);
+                await vi.advanceTimersByTimeAsync(100);
+                expect(c.batches).toHaveLength(1);
 
-            await vi.advanceTimersByTimeAsync(500);
-            expect(
-                c.batches.slice(1).flatMap((batch) => batch.componentIndices),
-            ).toContain(c.farEcho1Idx);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await vi.advanceTimersByTimeAsync(500);
+                expect(
+                    c.batches
+                        .slice(1)
+                        .flatMap((batch) => batch.componentIndices),
+                ).toContain(c.farEcho1Idx);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("flushing pending renderers sends everything held back", async () => {
-        // What a save that includes renderer state does first.
-        vi.useFakeTimers();
-        try {
-            const c = await setupOffscreen();
-            await setVisible(c.core, c.bottomIdx, false);
-            c.batches.length = 0;
+    it(
+        "flushing pending renderers sends everything held back",
+        { tags: ["internal"] },
+        async () => {
+            // What a save that includes renderer state does first.
+            vi.useFakeTimers();
+            try {
+                const c = await setupOffscreen();
+                await setVisible(c.core, c.bottomIdx, false);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
-            await c.innerCore.flushPendingRenderers();
+                await typeText(c.core, c.tiIdx, "hello");
+                await c.innerCore.flushPendingRenderers();
 
-            expect(c.batches).toHaveLength(2);
-            expect(c.batches[1].componentIndices).toContain(c.farEcho1Idx);
-            expect(c.batches[1].componentIndices).toContain(c.farEcho2Idx);
-            expect(
-                c.innerCore.updateInfo.componentsToUpdateRenderers.size,
-            ).toBe(0);
-            expect(
-                c.innerCore.rendererInstructionBuilder._idleRendererTimeout,
-            ).toBe(null);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                expect(c.batches).toHaveLength(2);
+                expect(c.batches[1].componentIndices).toContain(c.farEcho1Idx);
+                expect(c.batches[1].componentIndices).toContain(c.farEcho2Idx);
+                expect(
+                    c.innerCore.updateInfo.componentsToUpdateRenderers.size,
+                ).toBe(0);
+                expect(
+                    c.innerCore.rendererInstructionBuilder._idleRendererTimeout,
+                ).toBe(null);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("a save that includes renderer state sends what was held back first", async () => {
-        vi.useFakeTimers();
-        try {
-            const { core, innerCore, resolvePathToNodeIdx } = await setup(
-                offscreenDoenetML,
-                { allowSaveState: true, saveRendererState: true },
-            );
-            const tiIdx = await resolvePathToNodeIdx("ti");
-            const farEcho1Idx = await resolvePathToNodeIdx("farEcho1");
-            await setVisible(core, await resolvePathToNodeIdx("bottom"), false);
+    it(
+        "a save that includes renderer state sends what was held back first",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const { core, innerCore, resolvePathToNodeIdx } = await setup(
+                    offscreenDoenetML,
+                    { allowSaveState: true, saveRendererState: true },
+                );
+                const tiIdx = await resolvePathToNodeIdx("ti");
+                const farEcho1Idx = await resolvePathToNodeIdx("farEcho1");
+                await setVisible(
+                    core,
+                    await resolvePathToNodeIdx("bottom"),
+                    false,
+                );
 
-            await typeText(core, tiIdx, "hello");
-            expect(
-                innerCore.updateInfo.componentsToUpdateRenderers.has(
-                    farEcho1Idx,
-                ),
-            ).toBe(true);
+                await typeText(core, tiIdx, "hello");
+                expect(
+                    innerCore.updateInfo.componentsToUpdateRenderers.has(
+                        farEcho1Idx,
+                    ),
+                ).toBe(true);
 
-            await innerCore.saveState(true);
+                await innerCore.saveState(true);
 
-            const saved = JSON.parse(
-                innerCore.statePersistence.docStateToBeSavedToDatabase
-                    .rendererState,
-            );
-            expect(saved[farEcho1Idx].stateValues.text).toBe("hello");
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                const saved = JSON.parse(
+                    innerCore.statePersistence.docStateToBeSavedToDatabase
+                        .rendererState,
+                );
+                expect(saved[farEcho1Idx].stateValues.text).toBe("hello");
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("a report from a block that no longer exists forgets it", async () => {
-        const { core, innerCore, resolvePathToNodeIdx } = await setup(`
+    it(
+        "a report from a block that no longer exists forgets it",
+        { tags: ["internal"] },
+        async () => {
+            const { core, innerCore, resolvePathToNodeIdx } = await setup(`
 <graph><point name="P">(5,0)</point></graph>
 <conditionalContent name="cc">
   <case condition="$P.x > 3"><p name="big">Big</p></case>
   <else><p name="small">Small</p></else>
 </conditionalContent>
 `);
-        const pointIdx = await resolvePathToNodeIdx("P");
-        const bigIdx = await resolvePathToNodeIdx("cc.big");
-        const renderVisibility = innerCore.visibilityTracker.renderVisibility;
+            const pointIdx = await resolvePathToNodeIdx("P");
+            const bigIdx = await resolvePathToNodeIdx("cc.big");
+            const renderVisibility =
+                innerCore.visibilityTracker.renderVisibility;
 
-        await setVisible(core, bigIdx, true);
-        expect(renderVisibility.get(bigIdx)).toBe(true);
+            await setVisible(core, bigIdx, true);
+            expect(renderVisibility.get(bigIdx)).toBe(true);
 
-        await movePointTo({
-            core,
-            componentIdx: pointIdx,
-            x: 2,
-            transient: false,
-        });
-        expect(innerCore._components[bigIdx]).toBeUndefined();
+            await movePointTo({
+                core,
+                componentIdx: pointIdx,
+                x: 2,
+                transient: false,
+            });
+            expect(innerCore._components[bigIdx]).toBeUndefined();
 
-        // The viewer's report as the block's renderer unmounts.
-        await setVisible(core, bigIdx, false, false);
-        expect(renderVisibility.has(bigIdx)).toBe(false);
-    });
+            // The viewer's report as the block's renderer unmounts.
+            await setVisible(core, bigIdx, false, false);
+            expect(renderVisibility.has(bigIdx)).toBe(false);
+        },
+    );
 
     /** As `offscreenDoenetML`, with enough offscreen echoes to span chunks. */
     const manyOffscreenDoenetML = `
@@ -1065,112 +1168,131 @@ describe("updates hold back what is offscreen until core is idle @group4", () =>
         };
     }
 
-    it("the idle lane sends its next chunk only once the viewer has drawn the last", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupManyOffscreen();
-            await setVisible(c.core, c.bottomIdx, false);
-            const viewer = answerDeferredBatchesLater(c.innerCore);
-            c.batches.length = 0;
+    it(
+        "the idle lane sends its next chunk only once the viewer has drawn the last",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupManyOffscreen();
+                await setVisible(c.core, c.bottomIdx, false);
+                const viewer = answerDeferredBatchesLater(c.innerCore);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
-            c.innerCore.rendererInstructionBuilder._idleRendererChunkSize = 1;
+                await typeText(c.core, c.tiIdx, "hello");
+                c.innerCore.rendererInstructionBuilder._idleRendererChunkSize = 1;
 
-            await vi.advanceTimersByTimeAsync(500);
-            expect(c.batches).toHaveLength(2);
-            expect(viewer.outstanding).toHaveLength(1);
+                await vi.advanceTimersByTimeAsync(500);
+                expect(c.batches).toHaveLength(2);
+                expect(viewer.outstanding).toHaveLength(1);
 
-            viewer.drawAll();
-            await vi.advanceTimersByTimeAsync(20);
-            expect(c.batches.length).toBeGreaterThan(2);
+                viewer.drawAll();
+                await vi.advanceTimersByTimeAsync(20);
+                expect(c.batches.length).toBeGreaterThan(2);
 
-            await drawUntilDone(viewer);
-            expect(
-                c.innerCore.updateInfo.componentsToUpdateRenderers.size,
-            ).toBe(0);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await drawUntilDone(viewer);
+                expect(
+                    c.innerCore.updateInfo.componentsToUpdateRenderers.size,
+                ).toBe(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("the idle lane goes on without a viewer that never answers", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupManyOffscreen();
-            await setVisible(c.core, c.bottomIdx, false);
-            answerDeferredBatchesLater(c.innerCore);
-            c.batches.length = 0;
+    it(
+        "the idle lane goes on without a viewer that never answers",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupManyOffscreen();
+                await setVisible(c.core, c.bottomIdx, false);
+                answerDeferredBatchesLater(c.innerCore);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
-            c.innerCore.rendererInstructionBuilder._idleRendererChunkSize = 1;
+                await typeText(c.core, c.tiIdx, "hello");
+                c.innerCore.rendererInstructionBuilder._idleRendererChunkSize = 1;
 
-            await vi.advanceTimersByTimeAsync(500);
-            expect(c.batches).toHaveLength(2);
+                await vi.advanceTimersByTimeAsync(500);
+                expect(c.batches).toHaveLength(2);
 
-            await vi.advanceTimersByTimeAsync(2500);
-            expect(c.batches.length).toBeGreaterThan(2);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await vi.advanceTimersByTimeAsync(2500);
+                expect(c.batches.length).toBeGreaterThan(2);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("an update arriving while the idle lane waits for the viewer is sent at once", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupManyOffscreen();
-            await setVisible(c.core, c.topIdx, true);
-            await setVisible(c.core, c.bottomIdx, false);
-            const viewer = answerDeferredBatchesLater(c.innerCore);
-            c.batches.length = 0;
+    it(
+        "an update arriving while the idle lane waits for the viewer is sent at once",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupManyOffscreen();
+                await setVisible(c.core, c.topIdx, true);
+                await setVisible(c.core, c.bottomIdx, false);
+                const viewer = answerDeferredBatchesLater(c.innerCore);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
-            c.innerCore.rendererInstructionBuilder._idleRendererChunkSize = 1;
-            await vi.advanceTimersByTimeAsync(500);
-            expect(viewer.outstanding).toHaveLength(1);
-            const before = c.batches.length;
+                await typeText(c.core, c.tiIdx, "hello");
+                c.innerCore.rendererInstructionBuilder._idleRendererChunkSize = 1;
+                await vi.advanceTimersByTimeAsync(500);
+                expect(viewer.outstanding).toHaveLength(1);
+                const before = c.batches.length;
 
-            await typeText(c.core, c.tiIdx, "hello!");
-            expect(c.batches).toHaveLength(before + 1);
-            expect(c.batches[before].deferred).toBe(false);
-            expect(c.batches[before].componentIndices).toContain(c.nearEchoIdx);
+                await typeText(c.core, c.tiIdx, "hello!");
+                expect(c.batches).toHaveLength(before + 1);
+                expect(c.batches[before].deferred).toBe(false);
+                expect(c.batches[before].componentIndices).toContain(
+                    c.nearEchoIdx,
+                );
 
-            await drawUntilDone(viewer);
-            const rendererState = c.innerCore.rendererInstructionBuilder
-                .rendererState as Record<number, any>;
-            expect(rendererState[c.lastFarEchoIdx].stateValues.text).toBe(
-                "hello!",
-            );
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await drawUntilDone(viewer);
+                const rendererState = c.innerCore.rendererInstructionBuilder
+                    .rendererState as Record<number, any>;
+                expect(rendererState[c.lastFarEchoIdx].stateValues.text).toBe(
+                    "hello!",
+                );
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
-    it("a core terminated with the idle lane pending sends nothing more", async () => {
-        vi.useFakeTimers();
-        try {
-            const c = await setupOffscreen();
-            await setVisible(c.core, c.bottomIdx, false);
-            c.batches.length = 0;
+    it(
+        "a core terminated with the idle lane pending sends nothing more",
+        { tags: ["internal"] },
+        async () => {
+            vi.useFakeTimers();
+            try {
+                const c = await setupOffscreen();
+                await setVisible(c.core, c.bottomIdx, false);
+                c.batches.length = 0;
 
-            await typeText(c.core, c.tiIdx, "hello");
-            expect(
-                c.innerCore.rendererInstructionBuilder._idleRendererTimeout,
-            ).not.toBe(null);
-            const sentBeforeTerminate = c.batches.length;
+                await typeText(c.core, c.tiIdx, "hello");
+                expect(
+                    c.innerCore.rendererInstructionBuilder._idleRendererTimeout,
+                ).not.toBe(null);
+                const sentBeforeTerminate = c.batches.length;
 
-            await (c.core as any).terminate();
-            await vi.advanceTimersByTimeAsync(2000);
-            expect(c.batches).toHaveLength(sentBeforeTerminate);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await (c.core as any).terminate();
+                await vi.advanceTimersByTimeAsync(2000);
+                expect(c.batches).toHaveLength(sentBeforeTerminate);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
     it.each([
         ["removes", 2],
         ["adds", 8],
     ])(
         "a move that %s offscreen rendered components leaves the same tree as an undeferred move",
+        { tags: ["internal"] },
         async (_label, x) => {
             vi.useFakeTimers();
             let idleTree: number[];

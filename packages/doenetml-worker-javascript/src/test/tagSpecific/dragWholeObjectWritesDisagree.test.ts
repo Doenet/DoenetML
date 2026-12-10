@@ -649,25 +649,105 @@ describe(
                 },
             );
 
-            it(`a rigid ${tag} drag that is undone sets off no trigger`, async () => {
-                // The triggers wait for the drag to be kept or undone: undone,
-                // x never exceeded 1, so n stays 0 and no event says it changed.
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `<math name="x">1/3</math><number name="n">0</number><graph><${tag} name="o" vertices="($x, 1) (2$x, 3) (5, 5)" rigid/></graph>
+            it(
+                `a rigid ${tag} drag that is undone sets off no trigger`,
+                { tags: ["internal"] },
+                async () => {
+                    // The triggers wait for the drag to be kept or undone: undone,
+                    // x never exceeded 1, so n stays 0 and no event says it changed.
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `<math name="x">1/3</math><number name="n">0</number><graph><${tag} name="o" vertices="($x, 1) (2$x, 3) (5, 5)" rigid/></graph>
                 <updateValue triggerWhen="$x > 1" target="$n" newValue="$n+1" type="number"/>
                 <mathInput name="mi" bindValueTo="$x"/>`,
-                });
-                const events: any[] = [];
-                const inner = (core as any).core;
-                const recordEvent = inner.requestRecordEvent.bind(inner);
-                inner.requestRecordEvent = (event: any) => {
-                    events.push(event);
-                    return recordEvent(event);
-                };
-                const o = await resolvePathToNodeIdx("o");
-                for (const transient of [true, false]) {
+                        },
+                    );
+                    const events: any[] = [];
+                    const inner = (core as any).core;
+                    const recordEvent = inner.requestRecordEvent.bind(inner);
+                    inner.requestRecordEvent = (event: any) => {
+                        events.push(event);
+                        return recordEvent(event);
+                    };
+                    const o = await resolvePathToNodeIdx("o");
+                    for (const transient of [true, false]) {
+                        await core.requestAction({
+                            componentIdx: o,
+                            actionName:
+                                tag === "polyline"
+                                    ? "movePolyline"
+                                    : "movePolygon",
+                            args: {
+                                pointCoords: {
+                                    0: [7 / 3, 1],
+                                    1: [8 / 3, 3],
+                                    2: [7, 5],
+                                },
+                                transient,
+                            },
+                        });
+                    }
+                    let stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("n")]
+                            .stateValues.value,
+                    ).eq(0);
+                    expect(
+                        events.filter(
+                            (e) => e.object.componentType === "updateValue",
+                        ),
+                    ).eqls([]);
+
+                    // a change that is kept still sets it off
+                    const mi = await resolvePathToNodeIdx("mi");
                     await core.requestAction({
-                        componentIdx: o,
+                        componentIdx: mi,
+                        actionName: "updateRawValue",
+                        args: { rawRendererValue: "2" },
+                    });
+                    await core.requestAction({
+                        componentIdx: mi,
+                        actionName: "updateValue",
+                        args: {},
+                    });
+                    stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("n")]
+                            .stateValues.value,
+                    ).eq(1);
+                },
+            );
+
+            it(
+                `a rigid ${tag} drag that is undone submits no answer`,
+                { tags: ["internal"] },
+                async () => {
+                    // A submission set off during the drag would be saved at once.
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `<math name="x">1/3</math><graph><${tag} name="o" vertices="($x, 1) (2$x, 3) (5, 5)" rigid/></graph>
+                <answer name="a"><award><when>$x > 1</when></award></answer>
+                <callAction triggerWhen="$x > 1" target="$a" actionName="submitAnswer"/>`,
+                        },
+                    );
+                    const inner = (core as any).core;
+                    const saveState = inner.saveState.bind(inner);
+                    const submissionSaves: boolean[] = [];
+                    inner.saveState = (
+                        overrideThrottle: boolean,
+                        onSubmission: boolean,
+                    ) => {
+                        submissionSaves.push(onSubmission);
+                        return saveState(overrideThrottle, onSubmission);
+                    };
+                    await core.requestAction({
+                        componentIdx: await resolvePathToNodeIdx("o"),
                         actionName:
                             tag === "polyline" ? "movePolyline" : "movePolygon",
                         args: {
@@ -676,85 +756,20 @@ describe(
                                 1: [8 / 3, 3],
                                 2: [7, 5],
                             },
-                            transient,
                         },
                     });
-                }
-                let stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                        .value,
-                ).eq(0);
-                expect(
-                    events.filter(
-                        (e) => e.object.componentType === "updateValue",
-                    ),
-                ).eqls([]);
-
-                // a change that is kept still sets it off
-                const mi = await resolvePathToNodeIdx("mi");
-                await core.requestAction({
-                    componentIdx: mi,
-                    actionName: "updateRawValue",
-                    args: { rawRendererValue: "2" },
-                });
-                await core.requestAction({
-                    componentIdx: mi,
-                    actionName: "updateValue",
-                    args: {},
-                });
-                stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                        .value,
-                ).eq(1);
-            });
-
-            it(`a rigid ${tag} drag that is undone submits no answer`, async () => {
-                // A submission set off during the drag would be saved at once.
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `<math name="x">1/3</math><graph><${tag} name="o" vertices="($x, 1) (2$x, 3) (5, 5)" rigid/></graph>
-                <answer name="a"><award><when>$x > 1</when></award></answer>
-                <callAction triggerWhen="$x > 1" target="$a" actionName="submitAnswer"/>`,
-                });
-                const inner = (core as any).core;
-                const saveState = inner.saveState.bind(inner);
-                const submissionSaves: boolean[] = [];
-                inner.saveState = (
-                    overrideThrottle: boolean,
-                    onSubmission: boolean,
-                ) => {
-                    submissionSaves.push(onSubmission);
-                    return saveState(overrideThrottle, onSubmission);
-                };
-                await core.requestAction({
-                    componentIdx: await resolvePathToNodeIdx("o"),
-                    actionName:
-                        tag === "polyline" ? "movePolyline" : "movePolygon",
-                    args: {
-                        pointCoords: {
-                            0: [7 / 3, 1],
-                            1: [8 / 3, 3],
-                            2: [7, 5],
-                        },
-                    },
-                });
-                expect(submissionSaves).eqls([]);
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                const a =
-                    stateVariables[await resolvePathToNodeIdx("a")].stateValues;
-                expect(a.numSubmissions).eq(0);
-                expect(a.creditAchieved).eq(0);
-            });
+                    expect(submissionSaves).eqls([]);
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const a =
+                        stateVariables[await resolvePathToNodeIdx("a")]
+                            .stateValues;
+                    expect(a.numSubmissions).eq(0);
+                    expect(a.creditAchieved).eq(0);
+                },
+            );
         }
 
         it("a line segment whose points agree moves rigidly", async () => {

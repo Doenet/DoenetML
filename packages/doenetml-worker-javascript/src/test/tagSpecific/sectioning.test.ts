@@ -1955,9 +1955,12 @@ describe("Sectioning tag tests @group3", async () => {
     // `<feedbackDefinition>` groups. Each such child shifted the positions down
     // by one and silently dropped a child off the end of the section.
 
-    it("renders all children of a section that configures its own style", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "renders all children of a section that configures its own style",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <section name="sec">
   <stylePalette palette="grumpynarwhal" />
   <styleDefinition styleNumber="2" lineOpacity="1" />
@@ -1970,22 +1973,26 @@ describe("Sectioning tag tests @group3", async () => {
     <circle filled center="(5,2)" />
   </graph>
 </section>`,
-        });
+            });
 
-        expect(
-            renderedChildComponentIndices(
-                core,
-                await resolvePathToNodeIdx("sec"),
-            ),
-        ).eqls([
-            await resolvePathToNodeIdx("g1"),
-            await resolvePathToNodeIdx("g2"),
-        ]);
-    });
+            expect(
+                renderedChildComponentIndices(
+                    core,
+                    await resolvePathToNodeIdx("sec"),
+                ),
+            ).eqls([
+                await resolvePathToNodeIdx("g1"),
+                await resolvePathToNodeIdx("g2"),
+            ]);
+        },
+    );
 
-    it("renders all children of a section that defines feedback and styles", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "renders all children of a section that defines feedback and styles",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <section name="sec">
   <stylePalette palette="okabeito" />
   <styleDefinition styleNumber="2" lineOpacity="1" />
@@ -1995,19 +2002,20 @@ describe("Sectioning tag tests @group3", async () => {
   <p name="p2">Second</p>
   <p name="p3">Third</p>
 </section>`,
-        });
+            });
 
-        expect(
-            renderedChildComponentIndices(
-                core,
-                await resolvePathToNodeIdx("sec"),
-            ),
-        ).eqls([
-            await resolvePathToNodeIdx("p1"),
-            await resolvePathToNodeIdx("p2"),
-            await resolvePathToNodeIdx("p3"),
-        ]);
-    });
+            expect(
+                renderedChildComponentIndices(
+                    core,
+                    await resolvePathToNodeIdx("sec"),
+                ),
+            ).eqls([
+                await resolvePathToNodeIdx("p1"),
+                await resolvePathToNodeIdx("p2"),
+                await resolvePathToNodeIdx("p3"),
+            ]);
+        },
+    );
 
     /**
      * A list item delegates its inline first-line rendering, and the alignment
