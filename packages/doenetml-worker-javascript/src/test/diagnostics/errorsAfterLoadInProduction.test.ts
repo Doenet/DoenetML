@@ -4,6 +4,7 @@ import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
 import { takeErrorsReportedAfterLoad } from "../utils/errorsAfterLoad";
 import type { ErrorsAfterLoad } from "../../core/DiagnosticsManager";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -56,7 +57,7 @@ describe("An error after load in production @group4", () => {
 
     it(
         "is a warning, with the component missing",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAG-7"), "internal"] },
         async () => {
             const { core, show, shown } = await setup("warn");
             expect(getDiagnosticsByType(core).errors).eqls([]);

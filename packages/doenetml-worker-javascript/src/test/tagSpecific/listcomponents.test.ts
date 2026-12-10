@@ -6,6 +6,7 @@ import {
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { renderedText } from "../utils/rendered-commas";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -567,9 +568,12 @@ describe("List operator results as children @group4", async () => {
         ).eq(3);
     });
 
-    it("a property of a result, or of every result, reads as that of a math or a number", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a property of a result, or of every result, reads as that of a math or a number",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="3" />
     <mathInput name="mi" prefill="2" />
     <mathInput name="ddi" prefill="3" />
@@ -602,90 +606,91 @@ describe("List operator results as children @group4", async () => {
     <p name="pNumbers">$s[2].math $s[2].text $s</p>
     <text name="tNumbers">$s[$i].text</text>
     `,
-        });
+            });
 
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pValue: "3.7",
-            pText: "3.7",
-            pLatex: "3.7",
-            pNumber: "3.7",
-            pIndexBy: "3.7",
-            pPast: "＿",
-            pSettings: "3 true false true 1 (0, 0)",
-            mValue: "3.7",
-            nValue: "3.7",
-            mExpr: "3.7 + 1",
-            tText: "3.7",
-            nDigits: "3",
-            pAllValue: "1.23, 3.7, 7.41",
-            pAllText: "1.23, 3.7, 7.41",
-            // a list's value and text are not properties of its own (D59);
-            // they were each entry's read together
-            pOld: "＿ ＿",
-            // a collection's own setting (COLL-2); each result is fixed
-            pAllFixed: "false",
-            pEachFixed: "true true",
-            pAllDigits: "3, 3, 3",
-            pAllStyle: "1",
-            // each result's `number`, read by a repeat: `$c.number` was each
-            // entry's (D41); a property after a list is its own (D59)
-            pSum: "12.35",
-            // `$s` for the indices: `$s.text` names nothing (D59)
-            pNumbers: "2 2 1, 2, 3",
-            tNumbers: "2",
-        });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pValue: "3.7",
+                pText: "3.7",
+                pLatex: "3.7",
+                pNumber: "3.7",
+                pIndexBy: "3.7",
+                pPast: "＿",
+                pSettings: "3 true false true 1 (0, 0)",
+                mValue: "3.7",
+                nValue: "3.7",
+                mExpr: "3.7 + 1",
+                tText: "3.7",
+                nDigits: "3",
+                pAllValue: "1.23, 3.7, 7.41",
+                pAllText: "1.23, 3.7, 7.41",
+                // a list's value and text are not properties of its own (D59);
+                // they were each entry's read together
+                pOld: "＿ ＿",
+                // a collection's own setting (COLL-2); each result is fixed
+                pAllFixed: "false",
+                pEachFixed: "true true",
+                pAllDigits: "3, 3, 3",
+                pAllStyle: "1",
+                // each result's `number`, read by a repeat: `$c.number` was each
+                // entry's (D41); a property after a list is its own (D59)
+                pSum: "12.35",
+                // `$s` for the indices: `$s.text` names nothing (D59)
+                pNumbers: "2 2 1, 2, 3",
+                tNumbers: "2",
+            });
 
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("ddi"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("ddi"),
+                core,
+            });
 
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pValue: "4",
-            pText: "4",
-            pNumber: "4",
-            pIndexBy: "7",
-            pSettings: "1 true false true 1 (0, 0)",
-            mValue: "4",
-            mExpr: "3.7 + 1",
-            tText: "4",
-            nDigits: "1",
-            pAllValue: "1, 4, 7, 10",
-            pAllText: "1, 4, 7, 10",
-            pAllFixed: "false",
-            pEachFixed: "true true",
-            pAllDigits: "1, 1, 1, 1",
-            pNumbers: "2 2 1, 2, 3, 4",
-            tNumbers: "3",
-        });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pValue: "4",
+                pText: "4",
+                pNumber: "4",
+                pIndexBy: "7",
+                pSettings: "1 true false true 1 (0, 0)",
+                mValue: "4",
+                mExpr: "3.7 + 1",
+                tText: "4",
+                nDigits: "1",
+                pAllValue: "1, 4, 7, 10",
+                pAllText: "1, 4, 7, 10",
+                pAllFixed: "false",
+                pEachFixed: "true true",
+                pAllDigits: "1, 1, 1, 1",
+                pNumbers: "2 2 1, 2, 3, 4",
+                tNumbers: "3",
+            });
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pValue: "＿",
-            pText: "＿",
-            pIndexBy: "＿",
-            pAllValue: "1",
-            pAllFixed: "false",
-            pEachFixed: "true ＿",
-            pNumbers: "＿ ＿ 1",
-        });
-    });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pValue: "＿",
+                pText: "＿",
+                pIndexBy: "＿",
+                pAllValue: "1",
+                pAllFixed: "false",
+                pEachFixed: "true ＿",
+                pNumbers: "＿ ＿ 1",
+            });
+        },
+    );
 
     it("a property a math computes from its value reads as that of a math", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

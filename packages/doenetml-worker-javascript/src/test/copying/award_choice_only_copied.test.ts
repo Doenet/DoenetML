@@ -6,6 +6,7 @@ import {
     updateMathInputValue,
     updateSelectedIndices,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -144,69 +145,83 @@ describe("An award or a choice can only be copied (D42) @group4", () => {
         }
     });
 
-    it("a copied award gives credit from its own answer's submission", async () => {
-        const { core, resolvePathToNodeIdx } = await load(
-            `${awardSetup}<mathInput name="mi2"/>
+    it(
+        "a copied award gives credit from its own answer's submission",
+        { tags: principle("CPY-1", "ANS-1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await load(
+                `${awardSetup}<mathInput name="mi2"/>
             <answer name="a1"><award name="aw1"><when>$mi = 2</when></award></answer>
             <answer name="a2"><award copy="$aw1"/></answer>`,
-        );
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("a1"),
-            core,
-        });
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a1")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues
-                .creditAchieved,
-        ).eq(0);
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("a2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues
-                .creditAchieved,
-        ).eq(1);
-    });
+            );
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a1"),
+                core,
+            });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a1")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        },
+    );
 
-    it("a copied choice is selected and submitted in its own choice input", async () => {
-        const { core, resolvePathToNodeIdx } = await load(`
+    it(
+        "a copied choice is selected and submitted in its own choice input",
+        { tags: principle("CPY-1", "ANS-1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await load(`
             <answer name="a1"><choiceInput name="ci1"><choice name="cat" credit="1">meow</choice><choice>woof</choice></choiceInput></answer>
             <answer name="a2"><choiceInput name="ci2"><choice>woof</choice><choice copy="$cat" credit="0.5"/></choiceInput></answer>`);
-        await updateSelectedIndices({
-            componentIdx: await resolvePathToNodeIdx("ci2"),
-            selectedIndices: [2],
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("a2"),
-            core,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues
-                .creditAchieved,
-        ).eq(0.5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a1")].stateValues
-                .creditAchieved,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("cat")].stateValues
-                .submitted,
-        ).eq(false);
-        expect(errorsOf(core)).eqls([]);
-    });
+            await updateSelectedIndices({
+                componentIdx: await resolvePathToNodeIdx("ci2"),
+                selectedIndices: [2],
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a2"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .creditAchieved,
+            ).eq(0.5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a1")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("cat")].stateValues
+                    .submitted,
+            ).eq(false);
+            expect(errorsOf(core)).eqls([]);
+        },
+    );
 });
 
 /**
@@ -214,22 +229,28 @@ describe("An award or a choice can only be copied (D42) @group4", () => {
  * type. A copied award is its source written in place (CPY-1), so the answer
  * decides as it does for the award written out (#2531).
  */
-describe("An answer holding a copied award adds the input the written-out award gets @group4", () => {
-    async function inputsOf(doenetML: string) {
-        const { core } = await createTestCore({ doenetML });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-        const types = Object.values(stateVariables).map(
-            (c: any) => c.componentType,
-        );
-        return {
-            mathInputs: types.filter((t) => t === "mathInput").length,
-            textInputs: types.filter((t) => t === "textInput").length,
-            booleanInputs: types.filter((t) => t === "booleanInput").length,
-        };
-    }
+describe(
+    "An answer holding a copied award adds the input the written-out award gets @group4",
+    { tags: principle("CPY-1") },
+    () => {
+        async function inputsOf(doenetML: string) {
+            const { core } = await createTestCore({ doenetML });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+            const types = Object.values(stateVariables).map(
+                (c: any) => c.componentType,
+            );
+            return {
+                mathInputs: types.filter((t) => t === "mathInput").length,
+                textInputs: types.filter((t) => t === "textInput").length,
+                booleanInputs: types.filter((t) => t === "booleanInput").length,
+            };
+        }
 
-    const sources = `<setup>
+        const sources = `<setup>
         <award name="when"><when>$mi = 2</when></award>
         <award name="math">x</award>
         <award name="text"><text>hi</text></award>
@@ -238,101 +259,102 @@ describe("An answer holding a copied award adds the input the written-out award 
         <award name="copyOfWhen" copy="$when"/>
     </setup><mathInput name="mi"/>`;
 
-    for (const [name, writtenOut] of [
-        ["when", `<award><when>$mi = 2</when></award>`],
-        ["math", `<award>x</award>`],
-        ["text", `<award><text>hi</text></award>`],
-        ["boolean", `<award><boolean>true</boolean></award>`],
-        [
-            "refs",
-            `<award referencesAreResponses="$mi"><math>$mi</math></award>`,
-        ],
-        ["copyOfWhen", `<award><when>$mi = 2</when></award>`],
-    ]) {
-        it(`an award with ${name}`, async () => {
+        for (const [name, writtenOut] of [
+            ["when", `<award><when>$mi = 2</when></award>`],
+            ["math", `<award>x</award>`],
+            ["text", `<award><text>hi</text></award>`],
+            ["boolean", `<award><boolean>true</boolean></award>`],
+            [
+                "refs",
+                `<award referencesAreResponses="$mi"><math>$mi</math></award>`,
+            ],
+            ["copyOfWhen", `<award><when>$mi = 2</when></award>`],
+        ]) {
+            it(`an award with ${name}`, async () => {
+                const expected = await inputsOf(
+                    `${sources}<answer>${writtenOut}</answer>`,
+                );
+                const copied = await inputsOf(
+                    `${sources}<answer><award copy="$${name}"/></answer>`,
+                );
+                expect(copied).eqls(expected);
+            });
+        }
+
+        it("children written on the copy count with its source's", async () => {
             const expected = await inputsOf(
-                `${sources}<answer>${writtenOut}</answer>`,
+                `${sources}<answer><award><when>$mi = 2</when><text>hi</text></award></answer>`,
             );
+            expect(expected.textInputs).eq(1);
             const copied = await inputsOf(
-                `${sources}<answer><award copy="$${name}"/></answer>`,
+                `${sources}<answer><award copy="$when"><text>hi</text></award></answer>`,
             );
             expect(copied).eqls(expected);
         });
-    }
 
-    it("children written on the copy count with its source's", async () => {
-        const expected = await inputsOf(
-            `${sources}<answer><award><when>$mi = 2</when><text>hi</text></award></answer>`,
-        );
-        expect(expected.textInputs).eq(1);
-        const copied = await inputsOf(
-            `${sources}<answer><award copy="$when"><text>hi</text></award></answer>`,
-        );
-        expect(copied).eqls(expected);
-    });
+        it("the references of a copied award in an answer with no input are its responses", async () => {
+            for (const award of [
+                `<award><when>$mi = 2</when></award>`,
+                `<award copy="$when"/>`,
+            ]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `${sources}<answer name="ans">${award}</answer>`,
+                });
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
+                const ans = await resolvePathToNodeIdx("ans");
+                await submitAnswer({ componentIdx: ans, core });
+                const stateValues = (
+                    await core.returnAllStateVariables(false, true)
+                )[ans].stateValues;
+                expect(stateValues.creditAchieved, award).eq(1);
+                expect(stateValues.numResponses, award).eq(1);
+                expect(stateValues.submittedResponses[0].tree, award).eq(2);
+            }
+        });
 
-    it("the references of a copied award in an answer with no input are its responses", async () => {
-        for (const award of [
-            `<award><when>$mi = 2</when></award>`,
-            `<award copy="$when"/>`,
-        ]) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `${sources}<answer name="ans">${award}</answer>`,
-            });
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            const ans = await resolvePathToNodeIdx("ans");
-            await submitAnswer({ componentIdx: ans, core });
-            const stateValues = (
-                await core.returnAllStateVariables(false, true)
-            )[ans].stateValues;
-            expect(stateValues.creditAchieved, award).eq(1);
-            expect(stateValues.numResponses, award).eq(1);
-            expect(stateValues.submittedResponses[0].tree, award).eq(2);
-        }
-    });
-
-    it("the source award's referencesAreResponses counts as if written on the copy", async () => {
-        // An award with `referencesAreResponses` has its references made no
-        // potential responses. Naming a reference the award does not hold
-        // makes that visible: the award has no response at all.
-        async function responsesOf(award: string) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<mathInput name="mi"/><mathInput name="mi2"/>
+        it("the source award's referencesAreResponses counts as if written on the copy", async () => {
+            // An award with `referencesAreResponses` has its references made no
+            // potential responses. Naming a reference the award does not hold
+            // makes that visible: the award has no response at all.
+            async function responsesOf(award: string) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<mathInput name="mi"/><mathInput name="mi2"/>
                 <setup>
                     <award name="src" referencesAreResponses="$mi2"><when>$mi = 2</when></award>
                     <award name="plain"><when>$mi = 2</when></award>
                 </setup>
                 <answer name="ans">${award}</answer>`,
-            });
-            expect(getDiagnosticsByType(core).errors, award).eqls([]);
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            const ans = await resolvePathToNodeIdx("ans");
-            await submitAnswer({ componentIdx: ans, core });
-            const stateValues = (
-                await core.returnAllStateVariables(false, true)
-            )[ans].stateValues;
-            return {
-                credit: stateValues.creditAchieved,
-                numResponses: stateValues.numResponses,
-            };
-        }
+                });
+                expect(getDiagnosticsByType(core).errors, award).eqls([]);
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
+                const ans = await resolvePathToNodeIdx("ans");
+                await submitAnswer({ componentIdx: ans, core });
+                const stateValues = (
+                    await core.returnAllStateVariables(false, true)
+                )[ans].stateValues;
+                return {
+                    credit: stateValues.creditAchieved,
+                    numResponses: stateValues.numResponses,
+                };
+            }
 
-        const writtenOut = await responsesOf(
-            `<award referencesAreResponses="$mi2"><when>$mi = 2</when></award>`,
-        );
-        expect(await responsesOf(`<award copy="$src"/>`)).eqls(writtenOut);
-        expect(
-            await responsesOf(
-                `<award copy="$plain" referencesAreResponses="$mi2"/>`,
-            ),
-        ).eqls(writtenOut);
-    });
-});
+            const writtenOut = await responsesOf(
+                `<award referencesAreResponses="$mi2"><when>$mi = 2</when></award>`,
+            );
+            expect(await responsesOf(`<award copy="$src"/>`)).eqls(writtenOut);
+            expect(
+                await responsesOf(
+                    `<award copy="$plain" referencesAreResponses="$mi2"/>`,
+                ),
+            ).eqls(writtenOut);
+        });
+    },
+);

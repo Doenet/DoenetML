@@ -5,6 +5,7 @@ import {
     updateBooleanInputValue,
     updateMathInputValue,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -287,122 +288,142 @@ describe("Options or cases that hold one component and several (#2520 item 1)", 
 });
 
 describe("An index after options or cases that hold several, decided at load (Doenet/DoenetML#2643 items 4 and 5)", () => {
-    it("every case holds several: one error at load, nothing more as the case changes", async () => {
-        const d = await setup(`<booleanInput name="b"/>
+    it(
+        "every case holds several: one error at load, nothing more as the case changes",
+        { tags: principle("DIAG-7", "DIAG-6") },
+        async () => {
+            const d = await setup(`<booleanInput name="b"/>
 <conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math><math>4</math></else></conditionalContent>
 <p name="p">[$cc[2]]</p>`);
-        const atLoad = [
-            "`$cc[2]` can't be used: an index after `cc` reaches into what the case shown holds, which must be one component of one type in every case, and case 1 and the `<else>` hold several. To use a component inside, give it a name in each and refer to it by that name.",
-        ];
-        expect(d.diagnostics().map((x: any) => x.message)).eqls(atLoad);
-        expect(d.codes()).eqls(["error doenet-e0095"]);
-        expect(await d.text()).eq("[]");
-        await d.setBoolean("b", true);
-        expect(await d.text()).eq("[]");
-        expect(d.codes()).eqls(["error doenet-e0095"]);
-        await d.reload();
-        expect(d.codes()).eqls(["error doenet-e0095"]);
-    });
-
-    it("every option holds several, in a group or not: the same error in every variant", async () => {
-        for (const doenetML of [
-            `<select name="s"><option><math>1</math><math>2</math></option><option><math>3</math><math>4</math></option></select>
-<p name="p">[$s[2]]</p>`,
-            `<select name="s"><option><group><math>1</math><math>2</math></group></option><option><group><math>3</math><math>4</math></group></option></select>
-<p name="p">[$s[2]]</p>`,
-        ]) {
-            for (const requestedVariantIndex of [1, 2]) {
-                const { core } = await createTestCore({
-                    doenetML,
-                    requestedVariantIndex,
-                });
-                const { errors, warnings, infos } = getDiagnosticsByType(core);
-                expect(
-                    errors.map((x) => x.code),
-                    `${doenetML}, variant ${requestedVariantIndex}`,
-                ).eqls(["doenet-e0095"]);
-                expect(warnings.map((x) => x.code)).eqls([]);
-                expect(infos.map((x) => x.code)).eqls([]);
-            }
-        }
-    });
-
-    it("options of different shapes: the error at load in every variant", async () => {
-        // the option holding several written as a group was counted as one
-        // component, so only the variants picking it were told, at run time;
-        // so was a group written with `extend` or `copy`, or a bare `$g2`,
-        // read through the group it names (Doenet/DoenetML#2654 item 6).
-        // An index after a one-pick select reaches into what it picks (D72),
-        // an error in its place when an option holds several (D74).
-
-        // `g1` extends `g2`, so an extend of `g1` reads through both
-        const groups = `<setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup>`;
-        for (const second of [
-            "<math>3</math><math>4</math>",
-            "<group><math>3</math><math>4</math></group>",
-            `<group extend="$g2"/>`,
-            `<group copy="$g2"/>`,
-            `<group><group extend="$g2"/></group>`,
-            `<group extend="$g1"/>`,
-            `$g2`,
-        ]) {
-            const doenetML = `${second.includes("$g") ? groups : ""}<select name="s"><option><math>(1,2)</math></option><option>${second}</option></select>
-<p name="p">[$s[2]]</p>`;
-            const texts = new Set<string>();
-            for (const requestedVariantIndex of [1, 2]) {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML,
-                    requestedVariantIndex,
-                });
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                const text =
-                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                        .text;
-                texts.add(text);
-                const { errors, warnings, infos } = getDiagnosticsByType(core);
-                expect(
-                    errors.map((x) => x.message),
-                    second,
-                ).eqls([
-                    "`$s[2]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 2 holds several. " +
-                        // through a group made from a reference, the advice
-                        // names the group too (Doenet/DoenetML#2669 item 8)
-                        (/\$g\d/.test(second)
-                            ? `To use a component inside, write the group as \`<group name="h" extend="${second.match(/\$g\d/)![0]}"/>\` in each, and refer to the component by both names, such as \`$s.h.P\`: a name inside \`${second.match(/\$g\d/)![0]}\` is the copy's own, and isn't found from \`s\` alone.`
-                            : "To use a component inside, give it a name in each and refer to it by that name."),
-                ]);
-                expect(errors.map((x) => x.code)).eqls(["doenet-e0095"]);
-                expect(warnings).eqls([]);
-                expect(infos).eqls([]);
-            }
-            expect([...texts]).eqls(["[]"]);
-        }
-    });
-
-    it("a case written as an extend of a group holding several: the error at load, whichever case is shown", async () => {
-        // read through what it extends, as is a bare `$g2`
-        // (Doenet/DoenetML#2654 item 6), as a group written in the case is
-        // (D74)
-        for (const second of [
-            `<group extend="$g2"/>`,
-            `<group copy="$g2"/>`,
-            "<group><math>3</math><math>4</math></group>",
-            "$g2",
-        ]) {
-            const d =
-                await setup(`<setup><group name="g2"><math>3</math><math>4</math></group></setup><booleanInput name="b"/>
-<conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else>${second}</else></conditionalContent>
-<p name="p">[$cc[2]]</p>`);
-            expect(d.codes(), second).eqls(["error doenet-e0095"]);
+            const atLoad = [
+                "`$cc[2]` can't be used: an index after `cc` reaches into what the case shown holds, which must be one component of one type in every case, and case 1 and the `<else>` hold several. To use a component inside, give it a name in each and refer to it by that name.",
+            ];
+            expect(d.diagnostics().map((x: any) => x.message)).eqls(atLoad);
+            expect(d.codes()).eqls(["error doenet-e0095"]);
             expect(await d.text()).eq("[]");
             await d.setBoolean("b", true);
             expect(await d.text()).eq("[]");
-            expect(d.codes(), second).eqls(["error doenet-e0095"]);
-        }
-    });
+            expect(d.codes()).eqls(["error doenet-e0095"]);
+            await d.reload();
+            expect(d.codes()).eqls(["error doenet-e0095"]);
+        },
+    );
+
+    it(
+        "every option holds several, in a group or not: the same error in every variant",
+        { tags: principle("DIAG-7") },
+        async () => {
+            for (const doenetML of [
+                `<select name="s"><option><math>1</math><math>2</math></option><option><math>3</math><math>4</math></option></select>
+<p name="p">[$s[2]]</p>`,
+                `<select name="s"><option><group><math>1</math><math>2</math></group></option><option><group><math>3</math><math>4</math></group></option></select>
+<p name="p">[$s[2]]</p>`,
+            ]) {
+                for (const requestedVariantIndex of [1, 2]) {
+                    const { core } = await createTestCore({
+                        doenetML,
+                        requestedVariantIndex,
+                    });
+                    const { errors, warnings, infos } =
+                        getDiagnosticsByType(core);
+                    expect(
+                        errors.map((x) => x.code),
+                        `${doenetML}, variant ${requestedVariantIndex}`,
+                    ).eqls(["doenet-e0095"]);
+                    expect(warnings.map((x) => x.code)).eqls([]);
+                    expect(infos.map((x) => x.code)).eqls([]);
+                }
+            }
+        },
+    );
+
+    it(
+        "options of different shapes: the error at load in every variant",
+        { tags: principle("DIAG-7") },
+        async () => {
+            // the option holding several written as a group was counted as one
+            // component, so only the variants picking it were told, at run time;
+            // so was a group written with `extend` or `copy`, or a bare `$g2`,
+            // read through the group it names (Doenet/DoenetML#2654 item 6).
+            // An index after a one-pick select reaches into what it picks (D72),
+            // an error in its place when an option holds several (D74).
+
+            // `g1` extends `g2`, so an extend of `g1` reads through both
+            const groups = `<setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup>`;
+            for (const second of [
+                "<math>3</math><math>4</math>",
+                "<group><math>3</math><math>4</math></group>",
+                `<group extend="$g2"/>`,
+                `<group copy="$g2"/>`,
+                `<group><group extend="$g2"/></group>`,
+                `<group extend="$g1"/>`,
+                `$g2`,
+            ]) {
+                const doenetML = `${second.includes("$g") ? groups : ""}<select name="s"><option><math>(1,2)</math></option><option>${second}</option></select>
+<p name="p">[$s[2]]</p>`;
+                const texts = new Set<string>();
+                for (const requestedVariantIndex of [1, 2]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML,
+                            requestedVariantIndex,
+                        },
+                    );
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const text =
+                        stateVariables[await resolvePathToNodeIdx("p")]
+                            .stateValues.text;
+                    texts.add(text);
+                    const { errors, warnings, infos } =
+                        getDiagnosticsByType(core);
+                    expect(
+                        errors.map((x) => x.message),
+                        second,
+                    ).eqls([
+                        "`$s[2]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 2 holds several. " +
+                            // through a group made from a reference, the advice
+                            // names the group too (Doenet/DoenetML#2669 item 8)
+                            (/\$g\d/.test(second)
+                                ? `To use a component inside, write the group as \`<group name="h" extend="${second.match(/\$g\d/)![0]}"/>\` in each, and refer to the component by both names, such as \`$s.h.P\`: a name inside \`${second.match(/\$g\d/)![0]}\` is the copy's own, and isn't found from \`s\` alone.`
+                                : "To use a component inside, give it a name in each and refer to it by that name."),
+                    ]);
+                    expect(errors.map((x) => x.code)).eqls(["doenet-e0095"]);
+                    expect(warnings).eqls([]);
+                    expect(infos).eqls([]);
+                }
+                expect([...texts]).eqls(["[]"]);
+            }
+        },
+    );
+
+    it(
+        "a case written as an extend of a group holding several: the error at load, whichever case is shown",
+        { tags: principle("DIAG-7") },
+        async () => {
+            // read through what it extends, as is a bare `$g2`
+            // (Doenet/DoenetML#2654 item 6), as a group written in the case is
+            // (D74)
+            for (const second of [
+                `<group extend="$g2"/>`,
+                `<group copy="$g2"/>`,
+                "<group><math>3</math><math>4</math></group>",
+                "$g2",
+            ]) {
+                const d =
+                    await setup(`<setup><group name="g2"><math>3</math><math>4</math></group></setup><booleanInput name="b"/>
+<conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else>${second}</else></conditionalContent>
+<p name="p">[$cc[2]]</p>`);
+                expect(d.codes(), second).eqls(["error doenet-e0095"]);
+                expect(await d.text()).eq("[]");
+                await d.setBoolean("b", true);
+                expect(await d.text()).eq("[]");
+                expect(d.codes(), second).eqls(["error doenet-e0095"]);
+            }
+        },
+    );
 
     it("an option written as an extend of a group holding one component passes the index into it", async () => {
         // read through what it extends (Doenet/DoenetML#2654 item 6), as a
@@ -547,49 +568,57 @@ describe("A property after a wrapper of several names nothing (D41 decision 3)",
         ]);
     });
 
-    it("the settings a composite keeps private are a group's own when it holds several", async () => {
-        // COLL-2: `hide`, `fixed` and `disabled` are settings every
-        // component has; a wrapper of several keeps them as its own. One
-        // holding one stands for it. (Was each child's, run together.)
-        const d =
-            await setup(`<booleanInput name="bi"/><group name="g" fixed="$bi"><point name="A">(1,2)</point><point>(3,4)</point></group>
+    it(
+        "the settings a composite keeps private are a group's own when it holds several",
+        { tags: principle("COLL-2") },
+        async () => {
+            // COLL-2: `hide`, `fixed` and `disabled` are settings every
+            // component has; a wrapper of several keeps them as its own. One
+            // holding one stands for it. (Was each child's, run together.)
+            const d =
+                await setup(`<booleanInput name="bi"/><group name="g" fixed="$bi"><point name="A">(1,2)</point><point>(3,4)</point></group>
 <group name="h" disabled><point fixed>(5,6)</point></group>
 <p name="p">[$g.fixed] [$g.disabled] [$g.fixLocation] [$g.Fixed] [$h.fixed] [$h.disabled]</p>
 <boolean name="b" extend="$g.fixed"/>`);
-        expect(await d.text()).eq(
-            "[false] [false] [false] [false] [true] [true]",
-        );
-        expect(await d.text("b")).eq("false");
-        expect(d.codes()).eqls([]);
-        await d.setBoolean("bi", true);
-        expect(await d.text()).eq(
-            "[true] [false] [false] [true] [true] [true]",
-        );
-        expect(await d.text("b")).eq("true");
-    });
+            expect(await d.text()).eq(
+                "[false] [false] [false] [false] [true] [true]",
+            );
+            expect(await d.text("b")).eq("false");
+            expect(d.codes()).eqls([]);
+            await d.setBoolean("bi", true);
+            expect(await d.text()).eq(
+                "[true] [false] [false] [true] [true] [true]",
+            );
+            expect(await d.text("b")).eq("true");
+        },
+    );
 
-    it("suggests an index after a repeat, or a select that picks several, and the name after it works", async () => {
-        // A property after a repeat or a select of several is its own (D59),
-        // so the warning suggests an index (`w0200`); the suggested index
-        // and a name after it reach one item (DIAG-3). (It suggested
-        // `$r.P.x`, every item's `P`, before.)
-        const d =
-            await setup(`<repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point><point>($v,2)</point></repeat>
+    it(
+        "suggests an index after a repeat, or a select that picks several, and the name after it works",
+        { tags: principle("DIAG-3") },
+        async () => {
+            // A property after a repeat or a select of several is its own (D59),
+            // so the warning suggests an index (`w0200`); the suggested index
+            // and a name after it reach one item (DIAG-3). (It suggested
+            // `$r.P.x`, every item's `P`, before.)
+            const d =
+                await setup(`<repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point><point>($v,2)</point></repeat>
 <group name="g">$r</group>
 <select name="s" numToSelect="2"><option><point name="P">(1,2)</point><point>(3,5)</point></option><option><point name="P">(1,4)</point><point>(7,2)</point></option></select>
 <p name="p">[$r.x] [$g.x] [$s.x]</p>
 <p name="q">[$r[2].P.x] [$g[2].P.x] [$s[1].P.x]</p>`);
-        expect(await d.text("q")).eq("[2] [2] [1]");
-        const suggestions = d
-            .diagnostics()
-            .map((x: any) => x.message.match(/such as `([^`]*)`\.$/)?.[1]);
-        expect(suggestions).eqls(["$g[1].x", "$r[1].x", "$s[1].x"]);
-        expect(d.codes()).eqls([
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-        ]);
-    });
+            expect(await d.text("q")).eq("[2] [2] [1]");
+            const suggestions = d
+                .diagnostics()
+                .map((x: any) => x.message.match(/such as `([^`]*)`\.$/)?.[1]);
+            expect(suggestions).eqls(["$g[1].x", "$r[1].x", "$s[1].x"]);
+            expect(d.codes()).eqls([
+                "warning doenet-w0200",
+                "warning doenet-w0200",
+                "warning doenet-w0200",
+            ]);
+        },
+    );
 
     it("an iteration reached by an index from an input is an info that follows it", async () => {
         const d = await setup(`<mathInput name="mi" prefill="1"/>
@@ -641,32 +670,40 @@ describe("A property after a wrapper of several names nothing (D41 decision 3)",
     });
 });
 
-describe("An index read from an iteration whose count follows an input (DIAG-2, DIAG-6)", () => {
-    it("is an info that goes with the iteration, as a reload shows", async () => {
-        // A select that picks several: an index after a one-pick select
-        // reaches into its pick (D72), so `w0181` does not arise for it.
-        const d = await setup(`<mathInput name="mi" prefill="3"/>
+describe(
+    "An index read from an iteration whose count follows an input (DIAG-2, DIAG-6)",
+    { tags: principle("DIAG-2") },
+    () => {
+        it(
+            "is an info that goes with the iteration, as a reload shows",
+            { tags: principle("DIAG-6") },
+            async () => {
+                // A select that picks several: an index after a one-pick select
+                // reaches into its pick (D72), so `w0181` does not arise for it.
+                const d = await setup(`<mathInput name="mi" prefill="3"/>
 <select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
 <repeatForSequence from="1" to="$mi" indexName="i"><math>$s[$i].x</math></repeatForSequence>
 <p name="p">done</p>`);
-        expect(d.codes()).eqls(["info doenet-w0181"]);
-        // Was: the w0181 warning stayed, and a w0104 warning came from the
-        // iteration going away.
-        await d.setMath("mi", "2");
-        expect(d.codes()).eqls([]);
-        await d.reload();
-        expect(d.codes()).eqls([]);
-        await d.setMath("mi", "3");
-        expect(d.codes()).eqls(["info doenet-w0181"]);
-    });
+                expect(d.codes()).eqls(["info doenet-w0181"]);
+                // Was: the w0181 warning stayed, and a w0104 warning came from the
+                // iteration going away.
+                await d.setMath("mi", "2");
+                expect(d.codes()).eqls([]);
+                await d.reload();
+                expect(d.codes()).eqls([]);
+                await d.setMath("mi", "3");
+                expect(d.codes()).eqls(["info doenet-w0181"]);
+            },
+        );
 
-    it("with a fixed number of iterations it stays a warning", async () => {
-        const d =
-            await setup(`<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
+        it("with a fixed number of iterations it stays a warning", async () => {
+            const d =
+                await setup(`<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
 <repeatForSequence from="1" to="3" indexName="i"><math>$s[$i].x</math></repeatForSequence>`);
-        expect(d.codes()).eqls(["warning doenet-w0181"]);
-    });
-});
+            expect(d.codes()).eqls(["warning doenet-w0181"]);
+        });
+    },
+);
 
 describe("An index after a conditionalContent reaches into the case shown (#2520 item 2, D72)", () => {
     it("is an error at load when a case holds several, also through a group", async () => {

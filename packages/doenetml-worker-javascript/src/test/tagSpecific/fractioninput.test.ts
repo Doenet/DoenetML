@@ -8,6 +8,7 @@ import {
     updateFractionInputValue,
     updateFractionInputValueToImmediateValue,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -778,35 +779,41 @@ describe("FractionInput tag tests @group3", async () => {
             ["fractionInput", `copyWithState="$g.denominator"`],
             ["mathInput", `extend="$g.value"`],
         ]) {
-            it(`<${tag} ${written}/> is an error, as from a math`, async () => {
-                const source = written.split('"')[1];
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                `<${tag} ${written}/> is an error, as from a math`,
+                { tags: principle("REF-5") },
+                async () => {
+                    const source = written.split('"')[1];
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
 <fractionInput name="g"/>
 <${tag} name="f" ${written}/>
 <math name="m">1/2</math>
 <${tag} name="fm" extend="$m"/>
 `,
-                });
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("f")]
-                        .componentType,
-                ).eq("_error");
-                const { errors, warnings } = getDiagnosticsByType(core);
-                expect(warnings).eqls([]);
-                expect(errors.map((e) => e.code)).eqls([
-                    "doenet-e0062",
-                    "doenet-e0062",
-                ]);
-                expect(errors[0].message).contains(
-                    `A \`<${tag}>\` can't be made from \`${source}\`, a \`<math>\`: an input isn't the same thing as its value. To edit \`${source}\`, write \`<${tag}>${source}</${tag}>\`.`,
-                );
-                expect(errors[0].position?.start.line).eq(3);
-            });
+                        },
+                    );
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("f")]
+                            .componentType,
+                    ).eq("_error");
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    expect(warnings).eqls([]);
+                    expect(errors.map((e) => e.code)).eqls([
+                        "doenet-e0062",
+                        "doenet-e0062",
+                    ]);
+                    expect(errors[0].message).contains(
+                        `A \`<${tag}>\` can't be made from \`${source}\`, a \`<math>\`: an input isn't the same thing as its value. To edit \`${source}\`, write \`<${tag}>${source}</${tag}>\`.`,
+                    );
+                    expect(errors[0].position?.start.line).eq(3);
+                },
+            );
         }
 
         it(

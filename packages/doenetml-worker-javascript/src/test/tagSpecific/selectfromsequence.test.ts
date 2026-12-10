@@ -12,6 +12,7 @@ import {
     componentOrListEntry,
     entriesOrReplacements,
 } from "../utils/list-entries";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -724,12 +725,15 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(num2);
     });
 
-    it("numToSelect and the range from an input are an error at load", async () => {
-        // What a selection chooses from can't come from an input
-        // (D39, SEL-1): an error at load in every variant, and the choice
-        // chooses nothing.
-        const { core } = await createTestCore({
-            doenetML: `
+    it(
+        "numToSelect and the range from an input are an error at load",
+        { tags: principle("SEL-1") },
+        async () => {
+            // What a selection chooses from can't come from an input
+            // (D39, SEL-1): an error at load in every variant, and the choice
+            // chooses nothing.
+            const { core } = await createTestCore({
+                doenetML: `
     <mathInput prefill="5" name="numToSelect"/>
     <mathInput prefill="3" name="maxNum"/>
     <p>
@@ -742,10 +746,13 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <selectFromSequence name="sample2" withReplacement length="$maxNum2" numToSelect="$numToSelect2" />
     </p>
     `,
-        });
-        const errors = getDiagnosticsByType(core).errors;
-        expect(errors.map((e) => e.code)).eqls(Array(2).fill("doenet-e0070"));
-    });
+            });
+            const errors = getDiagnosticsByType(core).errors;
+            expect(errors.map((e) => e.code)).eqls(
+                Array(2).fill("doenet-e0070"),
+            );
+        },
+    );
 
     it(
         "select doesn't resample in dynamic repeat",

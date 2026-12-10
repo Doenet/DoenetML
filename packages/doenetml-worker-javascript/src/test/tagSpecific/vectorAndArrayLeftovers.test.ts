@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { movePoint, moveVector, updateMathInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -105,8 +106,11 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
         ]);
     });
 
-    it("an array written as coordinates is a warning; from a value that can change, an info", async () => {
-        const { diagnostics, type } = await load(`
+    it(
+        "an array written as coordinates is a warning; from a value that can change, an info",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, type } = await load(`
     <graph><shortDescription>g</shortDescription>
       <point>[5,6]</point>
       <pointList>[3,4] (1,2)</pointList>
@@ -115,15 +119,16 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     <mathInput name="mi" prefill="[1,2]"><shortDescription>m</shortDescription></mathInput>
     <point>$mi</point>
     `);
-        expect(diagnostics("doenet-i0053")).eqls([
-            `warning: ${arrayIn("This `<point>` reads", "[5, 6]", "(5, 6)")}`,
-            `warning: ${arrayIn("An entry of this list,", "[3, 4]", "(3, 4)").replace("[3, 4], an array", "[3, 4], is an array")}`,
-            `warning: ${arrayIn("`endpoint` reads", "[3, 4]", "(3, 4)")}`,
-            `info: ${arrayIn("This `<point>` reads", "[1, 2]", "(1, 2)")}`,
-        ]);
-        await type("mi", "(1,2)");
-        expect(diagnostics("doenet-i0053")).toHaveLength(3);
-    });
+            expect(diagnostics("doenet-i0053")).eqls([
+                `warning: ${arrayIn("This `<point>` reads", "[5, 6]", "(5, 6)")}`,
+                `warning: ${arrayIn("An entry of this list,", "[3, 4]", "(3, 4)").replace("[3, 4], an array", "[3, 4], is an array")}`,
+                `warning: ${arrayIn("`endpoint` reads", "[3, 4]", "(3, 4)")}`,
+                `info: ${arrayIn("This `<point>` reads", "[1, 2]", "(1, 2)")}`,
+            ]);
+            await type("mi", "(1,2)");
+            expect(diagnostics("doenet-i0053")).toHaveLength(3);
+        },
+    );
 
     it("angle brackets are a vector: ⟨ ⟩ in text, \\langle \\rangle in LaTeX", async () => {
         const { text } = await load(`
@@ -178,8 +183,11 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
         ]);
     });
 
-    it("a math holding an array as an entry of a list of points or vectors is blank, with the entry's diagnostic", async () => {
-        const { text, located, diagnostics, type } = await load(`
+    it(
+        "a math holding an array as an entry of a list of points or vectors is blank, with the entry's diagnostic",
+        { tags: principle("DIAG-2", "DIAG-4") },
+        async () => {
+            const { text, located, diagnostics, type } = await load(`
     <math name="m">[3,4]</math>
     <mathInput name="mi" prefill="[1,2]"><shortDescription>m</shortDescription></mathInput>
     <pointList name="pl">$m (1,2)</pointList>
@@ -187,27 +195,34 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     <pointList name="pl2">$mi</pointList>
     <p name="p">$pl; $vl; $pl2</p>
     `);
-        // a vector list's blank entry is one coordinate, as a point list's
-        // is (each entry keeps its own dimension, D53 item 1)
-        expect(await text("p")).eq("＿, (1, 2); ＿, (1, 2); ＿");
-        // at the list; a warning for a math the author wrote, an info for
-        // an input (DIAG-2)
-        expect(located("doenet-i0053")).eqls([
-            "warning 4:5",
-            "warning 5:5",
-            "info 6:5",
-        ]);
-        expect(diagnostics("doenet-i0053")[0]).eq(
-            "warning: An entry of this list, [3, 4], is an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
-        );
-        // withdrawn when the value is coordinates
-        await type("mi", "(7,8)");
-        expect(await text("p")).eq("＿, (1, 2); ＿, (1, 2); (7, 8)");
-        expect(located("doenet-i0053")).eqls(["warning 4:5", "warning 5:5"]);
-    });
+            // a vector list's blank entry is one coordinate, as a point list's
+            // is (each entry keeps its own dimension, D53 item 1)
+            expect(await text("p")).eq("＿, (1, 2); ＿, (1, 2); ＿");
+            // at the list; a warning for a math the author wrote, an info for
+            // an input (DIAG-2)
+            expect(located("doenet-i0053")).eqls([
+                "warning 4:5",
+                "warning 5:5",
+                "info 6:5",
+            ]);
+            expect(diagnostics("doenet-i0053")[0]).eq(
+                "warning: An entry of this list, [3, 4], is an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
+            );
+            // withdrawn when the value is coordinates
+            await type("mi", "(7,8)");
+            expect(await text("p")).eq("＿, (1, 2); ＿, (1, 2); (7, 8)");
+            expect(located("doenet-i0053")).eqls([
+                "warning 4:5",
+                "warning 5:5",
+            ]);
+        },
+    );
 
-    it("a blank coordinate takes no write: a drag leaves the array it comes from", async () => {
-        const { text, core, resolvePathToNodeIdx } = await load(`
+    it(
+        "a blank coordinate takes no write: a drag leaves the array it comes from",
+        { tags: principle("INT-1") },
+        async () => {
+            const { text, core, resolvePathToNodeIdx } = await load(`
     <math name="arr">[5,6]</math>
     <graph decorative>
       <vector name="v">$arr</vector>
@@ -216,28 +231,32 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     </graph>
     <p name="p">$arr; $v; $P; $pl</p>
     `);
-        expect(await text("p")).eq("[5, 6]; ＿; ＿; ＿, (1, 2)");
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v"),
-            headcoords: [4, 7],
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 4,
-            y: 7,
-            core,
-        });
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("pl"),
-            actionName: "movePoint",
-            args: { x: 4, y: 7, listEntryIndex: 0 },
-        });
-        expect(await text("p")).eq("[5, 6]; ＿; ＿; ＿, (1, 2)");
-    });
+            expect(await text("p")).eq("[5, 6]; ＿; ＿; ＿, (1, 2)");
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v"),
+                headcoords: [4, 7],
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 4,
+                y: 7,
+                core,
+            });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("pl"),
+                actionName: "movePoint",
+                args: { x: 4, y: 7, listEntryIndex: 0 },
+            });
+            expect(await text("p")).eq("[5, 6]; ＿; ＿; ＿, (1, 2)");
+        },
+    );
 
-    it("a math holding an array in a list an object reads, or in a vector list, is blank there too, and takes no drag", async () => {
-        const { sv, text, core, resolvePathToNodeIdx } = await load(`
+    it(
+        "a math holding an array in a list an object reads, or in a vector list, is blank there too, and takes no drag",
+        { tags: principle("INT-1") },
+        async () => {
+            const { sv, text, core, resolvePathToNodeIdx } = await load(`
     <math name="arr">[5,6]</math>
     <graph decorative>
       <lineSegment name="ls" endpoints="$arr (1,2)"/>
@@ -246,36 +265,42 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     </graph>
     <p name="p">$arr</p>
     `);
-        const tree = (value: any) => value.tree;
-        expect((await sv("ls")).endpoints.map((e: any) => e.map(tree))).eqls([
-            ["＿", 0],
-            [1, 2],
-        ]);
-        expect((await sv("pg")).vertices[0].map(tree)).eqls(["＿", 0]);
-        // the vector list's blank entry keeps its own one coordinate
-        expect(tree((await sv("vl")).entryHeads[0])).eqls("＿");
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("ls"),
-            actionName: "moveLineSegment",
-            args: { point1coords: [4, 7], point2coords: [2, 3] },
-        });
-        expect(await text("p")).eq("[5, 6]");
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("pg"),
-            actionName: "movePolygon",
-            args: { pointCoords: { 0: [4, 7] } },
-        });
-        expect(await text("p")).eq("[5, 6]");
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("vl"),
-            actionName: "moveVector",
-            args: { headcoords: [4, 7], listEntryIndex: 0 },
-        });
-        expect(await text("p")).eq("[5, 6]");
-    });
+            const tree = (value: any) => value.tree;
+            expect(
+                (await sv("ls")).endpoints.map((e: any) => e.map(tree)),
+            ).eqls([
+                ["＿", 0],
+                [1, 2],
+            ]);
+            expect((await sv("pg")).vertices[0].map(tree)).eqls(["＿", 0]);
+            // the vector list's blank entry keeps its own one coordinate
+            expect(tree((await sv("vl")).entryHeads[0])).eqls("＿");
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("ls"),
+                actionName: "moveLineSegment",
+                args: { point1coords: [4, 7], point2coords: [2, 3] },
+            });
+            expect(await text("p")).eq("[5, 6]");
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("pg"),
+                actionName: "movePolygon",
+                args: { pointCoords: { 0: [4, 7] } },
+            });
+            expect(await text("p")).eq("[5, 6]");
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("vl"),
+                actionName: "moveVector",
+                args: { headcoords: [4, 7], listEntryIndex: 0 },
+            });
+            expect(await text("p")).eq("[5, 6]");
+        },
+    );
 
-    it("one cause, one diagnostic: an array beside another piece of a vector or ray, and a copy", async () => {
-        const { diagnostics, located } = await load(`
+    it(
+        "one cause, one diagnostic: an array beside another piece of a vector or ray, and a copy",
+        { tags: principle("DIAG-4") },
+        async () => {
+            const { diagnostics, located } = await load(`
     <graph decorative>
       <vector tail="[1,2]" head="(3,4)"/>
       <vector head="(3,4)">[1,2]</vector>
@@ -291,20 +316,24 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
       <ray extend="$r2"/>
     </graph>
     `);
-        expect(diagnostics("doenet-i0053")).toHaveLength(4);
-        // only the vector whose own pieces disagree, and the copy whose own
-        // written `tail` does, report the count; a copy of the first
-        // doesn't again at its place, linked (`extend`) or not (`copy`)
-        expect(
-            located("doenet-w0008").map((where) => where.split(" ")[1]),
-        ).eqls(["7:7", "10:7"]);
-        expect(diagnostics("doenet-w0006")).eqls([
-            "warning: `endpoint` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
-        ]);
-    });
+            expect(diagnostics("doenet-i0053")).toHaveLength(4);
+            // only the vector whose own pieces disagree, and the copy whose own
+            // written `tail` does, report the count; a copy of the first
+            // doesn't again at its place, linked (`extend`) or not (`copy`)
+            expect(
+                located("doenet-w0008").map((where) => where.split(" ")[1]),
+            ).eqls(["7:7", "10:7"]);
+            expect(diagnostics("doenet-w0006")).eqls([
+                "warning: `endpoint` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
+            ]);
+        },
+    );
 
-    it("the diagnostic of an entry of a list is at the list, also inside a repeat or a group", async () => {
-        const { located } = await load(`
+    it(
+        "the diagnostic of an entry of a list is at the list, also inside a repeat or a group",
+        { tags: principle("DIAG-4") },
+        async () => {
+            const { located } = await load(`
     <repeat for="1 2" valueName="i">
       <pointList>[3,4] (1,2)</pointList>
     </repeat>
@@ -312,36 +341,48 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
       <vectorList>[3,4] (1,2)</vectorList>
     </group>
     `);
-        // (the two iterations' are one message at one place)
-        expect(located("doenet-i0053")).eqls(["warning 3:7", "warning 6:7"]);
-    });
+            // (the two iterations' are one message at one place)
+            expect(located("doenet-i0053")).eqls([
+                "warning 3:7",
+                "warning 6:7",
+            ]);
+        },
+    );
 
-    it("says what was written: x and z, with y 0; a blank head is a blank", async () => {
-        const { text, diagnostics } = await load(`
+    it(
+        "says what was written: x and z, with y 0; a blank head is a blank",
+        { tags: principle("DIAG-3") },
+        async () => {
+            const { text, diagnostics } = await load(`
     <graph decorative>
       <point name="P" x="3" z="7">5</point>
       <vector name="v" head="[3,4]"/>
     </graph>
     <p name="p">$P $v</p>
     `);
-        expect(await text("p")).eq("(3, 0, 7) ＿");
-        expect(diagnostics("doenet-w0202")).eqls([
-            "warning: Every coordinate the content of this `<point>` would give is given by `x` and `z`, so its content isn't used. Remove the content or `x` and `z`.",
-        ]);
-    });
+            expect(await text("p")).eq("(3, 0, 7) ＿");
+            expect(diagnostics("doenet-w0202")).eqls([
+                "warning: Every coordinate the content of this `<point>` would give is given by `x` and `z`, so its content isn't used. Remove the content or `x` and `z`.",
+            ]);
+        },
+    );
 
-    it("w0006 names the ray's attributes that disagree, as w0008 names a vector's", async () => {
-        const { diagnostics } = await load(`
+    it(
+        "w0006 names the ray's attributes that disagree, as w0008 names a vector's",
+        { tags: principle("DIAG-3") },
+        async () => {
+            const { diagnostics } = await load(`
     <graph decorative>
       <ray through="(1,2)" endpoint="(3,4,5)"/>
       <ray through="(1,2)" direction="(3,4,5)"/>
       <ray endpoint="(1,2)" direction="(3,4,5)"/>
     </graph>
     `);
-        expect(diagnostics("doenet-w0006")).eqls([
-            "warning: `endpoint` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
-            "warning: `direction` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
-            "warning: `direction` gives this `<ray>` 3 coordinates, and its `endpoint` has 2, so the ray has no value. Give them the same number of coordinates.",
-        ]);
-    });
+            expect(diagnostics("doenet-w0006")).eqls([
+                "warning: `endpoint` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
+                "warning: `direction` gives this `<ray>` 3 coordinates, and its `through` has 2, so the ray has no value. Give them the same number of coordinates.",
+                "warning: `direction` gives this `<ray>` 3 coordinates, and its `endpoint` has 2, so the ray has no value. Give them the same number of coordinates.",
+            ]);
+        },
+    );
 });

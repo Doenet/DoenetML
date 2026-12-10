@@ -83,8 +83,11 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         ["one item", "5"],
         ["two items", "3 4"],
     ]) {
-        it(`a list of ${count} in a math outside brackets is a mismatch`, async () => {
-            const { tree, codes, messages } = await load(`
+        it(
+            `a list of ${count} in a math outside brackets is a mismatch`,
+            { tags: principle("COLL-1", "TYPE-1") },
+            async () => {
+                const { tree, codes, messages } = await load(`
     <list name="l">${items}</list>
     <function name="f" variables="a">2a</function>
     <math name="sum">$l + 1</math>
@@ -92,33 +95,38 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <math name="times">2$l</math>
     <math name="inner">($l + 1)</math>
     `);
-            expect(await tree("sum")).eqls(["+", "＿", 1]);
-            expect(await tree("bare")).eq("＿");
-            expect(await tree("times")).eqls(["*", 2, "＿"]);
-            expect(await tree("inner")).eqls(["+", "＿", 1]);
-            expect(codes("warning")).eqls(Array(4).fill("doenet-w0203"));
-            expect(messages("doenet-w0203")[0]).eq(
-                "`$l` is a list, several values, and a math is one value, so it is a blank here. To use its items, write them in brackets, such as `($l)`, or give them to a function, such as `$$f($l)`; to use one item, write `$l[1]`.",
-            );
-        });
+                expect(await tree("sum")).eqls(["+", "＿", 1]);
+                expect(await tree("bare")).eq("＿");
+                expect(await tree("times")).eqls(["*", 2, "＿"]);
+                expect(await tree("inner")).eqls(["+", "＿", 1]);
+                expect(codes("warning")).eqls(Array(4).fill("doenet-w0203"));
+                expect(messages("doenet-w0203")[0]).eq(
+                    "`$l` is a list, several values, and a math is one value, so it is a blank here. To use its items, write them in brackets, such as `($l)`, or give them to a function, such as `$$f($l)`; to use one item, write `$l[1]`.",
+                );
+            },
+        );
     }
 
-    it("a list written in the math outside brackets is a mismatch, for every count", async () => {
-        const { tree, codes, messages } = await load(`
+    it(
+        "a list written in the math outside brackets is a mismatch, for every count",
+        { tags: principle("COLL-1", "TYPE-1") },
+        async () => {
+            const { tree, codes, messages } = await load(`
     <math name="one"><sequence length="1" /> + 1</math>
     <math name="none"><sequence length="0" /> + 1</math>
     <math name="between">5<sequence length="0" />1</math>
     <math name="list"><list>3 4</list> + 1</math>
     `);
-        expect(await tree("one")).eqls(["+", "＿", 1]);
-        expect(await tree("none")).eqls(["+", "＿", 1]);
-        expect(await tree("between")).eqls(["*", 5, "＿", 1]);
-        expect(await tree("list")).eqls(["+", "＿", 1]);
-        expect(codes("warning")).eqls(Array(4).fill("doenet-w0203"));
-        expect(messages("doenet-w0203")[0]).eq(
-            "This `<sequence>` is a list, several values, and a math is one value, so it is a blank here. To use its items, write it in brackets, as a tuple, or give its items to a function; to use one item, write it outside the `<math>`, give it a name, and write that name followed by `[1]`.",
-        );
-    });
+            expect(await tree("one")).eqls(["+", "＿", 1]);
+            expect(await tree("none")).eqls(["+", "＿", 1]);
+            expect(await tree("between")).eqls(["*", 5, "＿", 1]);
+            expect(await tree("list")).eqls(["+", "＿", 1]);
+            expect(codes("warning")).eqls(Array(4).fill("doenet-w0203"));
+            expect(messages("doenet-w0203")[0]).eq(
+                "This `<sequence>` is a list, several values, and a math is one value, so it is a blank here. To use its items, write it in brackets, as a tuple, or give its items to a function; to use one item, write it outside the `<math>`, give it a name, and write that name followed by `[1]`.",
+            );
+        },
+    );
 
     it("in brackets, as function arguments, by index and in a sum, a list is fine", async () => {
         const { tree, text, codes, sv } = await load(`
@@ -150,8 +158,11 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(codes("warning")).eqls([]);
     });
 
-    it("a property holding several values and a collection are lists too", async () => {
-        const { tree, codes } = await load(`
+    it(
+        "a property holding several values and a collection are lists too",
+        { tags: principle("COLL-1") },
+        async () => {
+            const { tree, codes } = await load(`
     <point name="P" xs="1 2" />
     <sequence name="s" length="1" />
     <group name="g" hide><math>1</math><math>2</math></group>
@@ -162,13 +173,14 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <math name="latex" format="latex">\\frac{$s}{2}</math>
     <math name="latexSet" format="latex">\\{$s\\}</math>
     `);
-        for (const name of ["property", "sequence", "collect"]) {
-            expect(await tree(name), name).eqls(["+", "＿", 1]);
-        }
-        expect(await tree("latex")).eqls(["/", "＿", 2]);
-        expect(await tree("latexSet")).eqls(["set", 1]);
-        expect(codes("warning")).eqls(Array(4).fill("doenet-w0203"));
-    });
+            for (const name of ["property", "sequence", "collect"]) {
+                expect(await tree(name), name).eqls(["+", "＿", 1]);
+            }
+            expect(await tree("latex")).eqls(["/", "＿", 2]);
+            expect(await tree("latexSet")).eqls(["set", 1]);
+            expect(codes("warning")).eqls(Array(4).fill("doenet-w0203"));
+        },
+    );
 
     it("angle brackets are brackets too, in either spelling", async () => {
         // D82, amended: `⟨$l⟩` and `\langle $l \rangle` hold the items; the
@@ -184,9 +196,12 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(codes("warning")).eqls(["doenet-w0203"]);
     });
 
-    it("asList never changes what a list is: in brackets its items are separate entries", async () => {
-        // D82, COMP-2: `asList` says only how a list is shown
-        const { tree, text, codes } = await load(`
+    it(
+        "asList never changes what a list is: in brackets its items are separate entries",
+        { tags: principle("COMP-2") },
+        async () => {
+            // D82, COMP-2: `asList` says only how a list is shown
+            const { tree, text, codes } = await load(`
     <mathList name="l" asList="false">3 4</mathList>
     <function name="f" variables="a b">a - b</function>
     <math name="tuple">(<sequence length="3" asList="false"/>)</math>
@@ -198,18 +213,19 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <math name="repeatForSequence">(<repeatForSequence length="2" valueName="v" asList="false">$v</repeatForSequence>)</math>
     <p name="shown">$l</p>
     `);
-        expect(await tree("tuple")).eqls(["tuple", 1, 2, 3]);
-        expect(await tree("sum")).eq(6);
-        expect(await tree("ref")).eqls(["tuple", 3, 4]);
-        expect(await tree("spread")).eq(-1);
-        expect(await tree("repeatForSequence")).eqls(["tuple", 1, 2]);
-        // outside brackets, the mismatch, as any list
-        expect(await tree("outside")).eqls(["+", "＿", 1]);
-        expect(await tree("writtenOutside")).eqls(["+", "＿", 1]);
-        expect(codes("warning")).eqls(Array(2).fill("doenet-w0203"));
-        // shown outside a math as `asList` says: no commas
-        expect(await text("shown")).eq("34");
-    });
+            expect(await tree("tuple")).eqls(["tuple", 1, 2, 3]);
+            expect(await tree("sum")).eq(6);
+            expect(await tree("ref")).eqls(["tuple", 3, 4]);
+            expect(await tree("spread")).eq(-1);
+            expect(await tree("repeatForSequence")).eqls(["tuple", 1, 2]);
+            // outside brackets, the mismatch, as any list
+            expect(await tree("outside")).eqls(["+", "＿", 1]);
+            expect(await tree("writtenOutside")).eqls(["+", "＿", 1]);
+            expect(codes("warning")).eqls(Array(2).fill("doenet-w0203"));
+            // shown outside a math as `asList` says: no commas
+            expect(await text("shown")).eq("34");
+        },
+    );
 
     it(
         "a mathInput list is a list of maths (COMP-3, DIAG-2)",
@@ -328,11 +344,14 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.text("pl")).eq("1");
     });
 
-    it("a mathInput list bound to a list whose entries come from elsewhere writes the same number of items, and snaps back for another", async () => {
-        // references, a property of several values, a mix of a reference
-        // and a literal piece (D85 item 3); an extend of a list of its own
-        // pieces is that list, which takes any count (D85 amended, below)
-        const doenetML = `
+    it(
+        "a mathInput list bound to a list whose entries come from elsewhere writes the same number of items, and snaps back for another",
+        { tags: principle("INT-1") },
+        async () => {
+            // references, a property of several values, a mix of a reference
+            // and a literal piece (D85 item 3); an extend of a list of its own
+            // pieces is that list, which takes any count (D85 amended, below)
+            const doenetML = `
     <math name="a">1</math>
     <math name="b">2</math>
     <list name="refs">$a $b</list>
@@ -350,39 +369,40 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <p name="pl0">$l0</p>
     <p name="pxs">$P.xs</p>
     `;
-        let loaded = await load(doenetML);
+            let loaded = await load(doenetML);
 
-        // the same count writes each entry through where it comes from
-        await loaded.type("mrefs", "x, y");
-        expect(await loaded.text("a")).eq("x");
-        expect(await loaded.text("b")).eq("y");
-        await loaded.type("mmix", "z, 9");
-        expect(await loaded.text("a")).eq("z");
-        expect(await loaded.text("pmix")).eq("z, 9");
-        await loaded.type("mext", "8, 9");
-        expect(await loaded.text("pl0")).eq("8, 9");
-        expect(await loaded.text("pext")).eq("8, 9");
-        await loaded.type("mxs", "1, 2");
-        expect(await loaded.text("pxs")).eq("1, 2");
+            // the same count writes each entry through where it comes from
+            await loaded.type("mrefs", "x, y");
+            expect(await loaded.text("a")).eq("x");
+            expect(await loaded.text("b")).eq("y");
+            await loaded.type("mmix", "z, 9");
+            expect(await loaded.text("a")).eq("z");
+            expect(await loaded.text("pmix")).eq("z, 9");
+            await loaded.type("mext", "8, 9");
+            expect(await loaded.text("pl0")).eq("8, 9");
+            expect(await loaded.text("pext")).eq("8, 9");
+            await loaded.type("mxs", "1, 2");
+            expect(await loaded.text("pxs")).eq("1, 2");
 
-        // another count snaps back, with no message (INT-1)
-        await loaded.type("mrefs", "1, 2, 3");
-        expect(await loaded.text("prefs")).eq("z, y");
-        expect(await loaded.tree("mrefs")).eqls(["list", "z", "y"]);
-        await loaded.type("mmix", "1");
-        expect(await loaded.text("pmix")).eq("z, 9");
-        expect(await loaded.tree("mmix")).eqls(["list", "z", 9]);
-        await loaded.type("mxs", "1, 2, 3");
-        expect(await loaded.text("pxs")).eq("1, 2");
-        expect(await loaded.tree("mxs")).eqls(["list", 1, 2]);
-        expect(loaded.codes()).eqls([]);
+            // another count snaps back, with no message (INT-1)
+            await loaded.type("mrefs", "1, 2, 3");
+            expect(await loaded.text("prefs")).eq("z, y");
+            expect(await loaded.tree("mrefs")).eqls(["list", "z", "y"]);
+            await loaded.type("mmix", "1");
+            expect(await loaded.text("pmix")).eq("z, 9");
+            expect(await loaded.tree("mmix")).eqls(["list", "z", 9]);
+            await loaded.type("mxs", "1, 2, 3");
+            expect(await loaded.text("pxs")).eq("1, 2");
+            expect(await loaded.tree("mxs")).eqls(["list", 1, 2]);
+            expect(loaded.codes()).eqls([]);
 
-        // and after a reload
-        await loaded.core.saveImmediately();
-        loaded = await load(doenetML, loaded.scoreState.state);
-        expect(await loaded.text("prefs")).eq("z, y");
-        expect(await loaded.text("pext")).eq("8, 9");
-    });
+            // and after a reload
+            await loaded.core.saveImmediately();
+            loaded = await load(doenetML, loaded.scoreState.state);
+            expect(await loaded.text("prefs")).eq("z, y");
+            expect(await loaded.text("pext")).eq("8, 9");
+        },
+    );
 
     it("a list whose whole content is one list passes a write as a whole to it (D85 amended)", async () => {
         const doenetML = `
@@ -550,14 +570,17 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.text("pml")).eq("1");
     });
 
-    it("a list whose whole content shows one list passes a write to the list shown now (D85 item 7)", async () => {
-        // `<list>$cc</list>` of a `<conditionalContent>` showing one list is
-        // that list (D72, COLL-3): the write goes to the list shown now,
-        // whose own rule decides the count; a case showing nothing is no
-        // list, so the count is fixed (none), and another snaps back. The
-        // same for a one-pick `<select>`, a `<group>` of one list and a
-        // `<conditionalContent>` written as the whole content
-        const doenetML = `
+    it(
+        "a list whose whole content shows one list passes a write to the list shown now (D85 item 7)",
+        { tags: principle("COLL-3") },
+        async () => {
+            // `<list>$cc</list>` of a `<conditionalContent>` showing one list is
+            // that list (D72, COLL-3): the write goes to the list shown now,
+            // whose own rule decides the count; a case showing nothing is no
+            // list, so the count is fixed (none), and another snaps back. The
+            // same for a one-pick `<select>`, a `<group>` of one list and a
+            // `<conditionalContent>` written as the whole content
+            const doenetML = `
     <mathInput name="n" prefill="1" />
     <mathList name="m1">1 2</mathList>
     <mathInput list name="mi" prefill="3, 4, 5" />
@@ -586,63 +609,67 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <p name="pm3">$m3</p>
     <p name="pm4">$m4</p>
     `;
-        let loaded = await load(doenetML);
+            let loaded = await load(doenetML);
 
-        // the case shows `m1`: any count, which reaches it
-        await loaded.type("iw", "5, 6, 7");
-        expect(await loaded.text("pm1")).eq("5, 6, 7");
-        expect(await loaded.text("pw")).eq("5, 6, 7");
-        // the case shows `mi`: any count, which reaches it
-        await loaded.type("n", "2");
-        expect(await loaded.text("pw")).eq("3, 4, 5");
-        await loaded.type("iw", "8");
-        expect(await loaded.text("pmi")).eq("8");
-        expect(await loaded.text("pm1")).eq("5, 6, 7");
-        // the case shows a sequence: snaps back
-        await loaded.type("n", "3");
-        await loaded.type("iw", "9, 9, 9");
-        expect(await loaded.text("pw")).eq("1, 2");
-        expect(await loaded.tree("iw")).eqls(["list", 1, 2]);
-        // no case shown: another count snaps back
-        await loaded.type("n", "4");
-        await loaded.type("iw", "1");
-        expect(await loaded.text("pw")).eq("");
-        // back to `m1`
-        await loaded.type("n", "1");
-        expect(await loaded.text("pw")).eq("5, 6, 7");
+            // the case shows `m1`: any count, which reaches it
+            await loaded.type("iw", "5, 6, 7");
+            expect(await loaded.text("pm1")).eq("5, 6, 7");
+            expect(await loaded.text("pw")).eq("5, 6, 7");
+            // the case shows `mi`: any count, which reaches it
+            await loaded.type("n", "2");
+            expect(await loaded.text("pw")).eq("3, 4, 5");
+            await loaded.type("iw", "8");
+            expect(await loaded.text("pmi")).eq("8");
+            expect(await loaded.text("pm1")).eq("5, 6, 7");
+            // the case shows a sequence: snaps back
+            await loaded.type("n", "3");
+            await loaded.type("iw", "9, 9, 9");
+            expect(await loaded.text("pw")).eq("1, 2");
+            expect(await loaded.tree("iw")).eqls(["list", 1, 2]);
+            // no case shown: another count snaps back
+            await loaded.type("n", "4");
+            await loaded.type("iw", "1");
+            expect(await loaded.text("pw")).eq("");
+            // back to `m1`
+            await loaded.type("n", "1");
+            expect(await loaded.text("pw")).eq("5, 6, 7");
 
-        // written, a one-pick select, a group of one list
-        await loaded.type("iww", "1, 2, 3");
-        expect(await loaded.text("pm2")).eq("1, 2, 3");
-        await loaded.type("isel", "4");
-        expect(await loaded.text("pm3")).eq("4");
-        await loaded.type("ig", "3, 2, 1");
-        expect(await loaded.text("pm4")).eq("3, 2, 1");
-        expect(loaded.codes()).eqls([]);
+            // written, a one-pick select, a group of one list
+            await loaded.type("iww", "1, 2, 3");
+            expect(await loaded.text("pm2")).eq("1, 2, 3");
+            await loaded.type("isel", "4");
+            expect(await loaded.text("pm3")).eq("4");
+            await loaded.type("ig", "3, 2, 1");
+            expect(await loaded.text("pm4")).eq("3, 2, 1");
+            expect(loaded.codes()).eqls([]);
 
-        // and after a reload, following the case still
-        await loaded.core.saveImmediately();
-        loaded = await load(doenetML, loaded.scoreState.state);
-        expect(await loaded.text("pw")).eq("5, 6, 7");
-        expect(await loaded.text("pmi")).eq("8");
-        expect(await loaded.text("pm2")).eq("1, 2, 3");
-        expect(await loaded.text("pm3")).eq("4");
-        expect(await loaded.text("pm4")).eq("3, 2, 1");
-        await loaded.type("iw", "2");
-        expect(await loaded.text("pm1")).eq("2");
-        await loaded.type("n", "2");
-        await loaded.type("iw", "6, 6");
-        expect(await loaded.text("pmi")).eq("6, 6");
-        expect(await loaded.text("pm1")).eq("2");
-    });
+            // and after a reload, following the case still
+            await loaded.core.saveImmediately();
+            loaded = await load(doenetML, loaded.scoreState.state);
+            expect(await loaded.text("pw")).eq("5, 6, 7");
+            expect(await loaded.text("pmi")).eq("8");
+            expect(await loaded.text("pm2")).eq("1, 2, 3");
+            expect(await loaded.text("pm3")).eq("4");
+            expect(await loaded.text("pm4")).eq("3, 2, 1");
+            await loaded.type("iw", "2");
+            expect(await loaded.text("pm1")).eq("2");
+            await loaded.type("n", "2");
+            await loaded.type("iw", "6, 6");
+            expect(await loaded.text("pmi")).eq("6, 6");
+            expect(await loaded.text("pm1")).eq("2");
+        },
+    );
 
-    it("a list holding a select of two, or a group of several, has its count fixed (D72 item 5, COLL-1, COLL-3)", async () => {
-        // a `<select numToSelect="2">` is a collection, not a one-shown-thing,
-        // and a `<group>` of two lists holds several: the list's entries come
-        // from elsewhere, written entry by entry (D85 item 3), and another
-        // count snaps back. A group of one list is that list (COLL-3): a
-        // write is passed through to it, which takes any count
-        const doenetML = `
+    it(
+        "a list holding a select of two, or a group of several, has its count fixed (D72 item 5, COLL-1, COLL-3)",
+        { tags: principle("COLL-1", "COLL-3") },
+        async () => {
+            // a `<select numToSelect="2">` is a collection, not a one-shown-thing,
+            // and a `<group>` of two lists holds several: the list's entries come
+            // from elsewhere, written entry by entry (D85 item 3), and another
+            // count snaps back. A group of one list is that list (COLL-3): a
+            // write is passed through to it, which takes any count
+            const doenetML = `
     <mathList name="sel"><select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></mathList>
     <mathInput list name="isel">$sel</mathInput>
     <list name="g2"><group><mathList name="a">1 2</mathList><mathList name="b">3</mathList></group></list>
@@ -654,39 +681,40 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <p name="pb">$b</p>
     <p name="pc">$c</p>
     `;
-        let loaded = await load(doenetML);
-        const picked = await loaded.text("psel");
-        expect(picked.split(", ").sort()).eqls(["1", "2"]);
+            let loaded = await load(doenetML);
+            const picked = await loaded.text("psel");
+            expect(picked.split(", ").sort()).eqls(["1", "2"]);
 
-        // another count snaps back
-        await loaded.type("isel", "7, 8, 9");
-        expect(await loaded.text("psel")).eq(picked);
-        expect((await loaded.sv("isel")).rawRendererValue).eq(picked);
-        await loaded.type("ig2", "7");
-        expect(await loaded.text("pa")).eq("1, 2");
-        expect(await loaded.text("pb")).eq("3");
-        await loaded.type("ig2", "4, 5, 6, 7");
-        expect(await loaded.text("pa")).eq("1, 2");
-        expect(await loaded.text("pb")).eq("3");
-        // a group of one list passes the write through: any count
-        await loaded.type("ig1", "7, 8, 9");
-        expect(await loaded.text("pc")).eq("7, 8, 9");
-        expect(loaded.codes()).eqls([]);
+            // another count snaps back
+            await loaded.type("isel", "7, 8, 9");
+            expect(await loaded.text("psel")).eq(picked);
+            expect((await loaded.sv("isel")).rawRendererValue).eq(picked);
+            await loaded.type("ig2", "7");
+            expect(await loaded.text("pa")).eq("1, 2");
+            expect(await loaded.text("pb")).eq("3");
+            await loaded.type("ig2", "4, 5, 6, 7");
+            expect(await loaded.text("pa")).eq("1, 2");
+            expect(await loaded.text("pb")).eq("3");
+            // a group of one list passes the write through: any count
+            await loaded.type("ig1", "7, 8, 9");
+            expect(await loaded.text("pc")).eq("7, 8, 9");
+            expect(loaded.codes()).eqls([]);
 
-        // and after a reload
-        await loaded.core.saveImmediately();
-        loaded = await load(doenetML, loaded.scoreState.state);
-        expect(await loaded.text("psel")).eq(picked);
-        expect(await loaded.text("pa")).eq("1, 2");
-        expect(await loaded.text("pc")).eq("7, 8, 9");
-        await loaded.type("isel", "7");
-        expect(await loaded.text("psel")).eq(picked);
-        await loaded.type("ig2", "1, 2");
-        expect(await loaded.text("pa")).eq("1, 2");
-        expect(await loaded.text("pb")).eq("3");
-        await loaded.type("ig1", "1");
-        expect(await loaded.text("pc")).eq("1");
-    });
+            // and after a reload
+            await loaded.core.saveImmediately();
+            loaded = await load(doenetML, loaded.scoreState.state);
+            expect(await loaded.text("psel")).eq(picked);
+            expect(await loaded.text("pa")).eq("1, 2");
+            expect(await loaded.text("pc")).eq("7, 8, 9");
+            await loaded.type("isel", "7");
+            expect(await loaded.text("psel")).eq(picked);
+            await loaded.type("ig2", "1, 2");
+            expect(await loaded.text("pa")).eq("1, 2");
+            expect(await loaded.text("pb")).eq("3");
+            await loaded.type("ig1", "1");
+            expect(await loaded.text("pc")).eq("1");
+        },
+    );
 
     it("a list with a component written in it has its count fixed, though it shows nothing (D85 item 3)", async () => {
         // an empty `<group>`, two of them, a `<conditionalContent>` showing
@@ -778,15 +806,18 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.text("pw")).eq("8");
     });
 
-    it("a write through a select reached by a reference follows what the load read it as (D72 item 5, D85 items 3 and 7)", async () => {
-        // a `<select>` whose `numToSelect` is a reference is a collection
-        // (COLL-1), though it picks one now: a list holding a reference to
-        // it has its count fixed, written entry by entry (D85 item 3). So is
-        // a copy of it with no `numToSelect` of its own, and a group holding
-        // a reference to it. A select that picks one by its tag stands for
-        // its pick (D72), so a list holding a reference to it passes the
-        // write to the list it shows (D85 item 7), with any count
-        const doenetML = `
+    it(
+        "a write through a select reached by a reference follows what the load read it as (D72 item 5, D85 items 3 and 7)",
+        { tags: principle("COLL-1") },
+        async () => {
+            // a `<select>` whose `numToSelect` is a reference is a collection
+            // (COLL-1), though it picks one now: a list holding a reference to
+            // it has its count fixed, written entry by entry (D85 item 3). So is
+            // a copy of it with no `numToSelect` of its own, and a group holding
+            // a reference to it. A select that picks one by its tag stands for
+            // its pick (D72), so a list holding a reference to it passes the
+            // write to the list it shows (D85 item 7), with any count
+            const doenetML = `
     <number name="n">1</number>
     <select name="sel" numToSelect="$n"><option><mathList>1 2</mathList></option></select>
     <list name="w">$sel</list>
@@ -808,48 +839,52 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <p name="pw1">$w1</p>
     <p name="pw2">$w2</p>
     `;
-        let loaded = await load(doenetML);
-        expect(await loaded.text("pw")).eq("1, 2");
+            let loaded = await load(doenetML);
+            expect(await loaded.text("pw")).eq("1, 2");
 
-        // another count snaps back
-        await loaded.type("iw", "7, 8, 9");
-        expect(await loaded.text("pw")).eq("1, 2");
-        expect((await loaded.sv("iw")).rawRendererValue).eq("1, 2");
-        await loaded.type("iwg", "7");
-        expect(await loaded.text("pwg")).eq("1, 2");
-        await loaded.type("iwc", "7, 8, 9");
-        expect(await loaded.text("pwc")).eq("1, 2");
-        // the same count is written entry by entry, through the reference
-        await loaded.type("iw", "5, 6");
-        expect(await loaded.text("pw")).eq("5, 6");
-        expect(await loaded.text("pwg")).eq("5, 6");
+            // another count snaps back
+            await loaded.type("iw", "7, 8, 9");
+            expect(await loaded.text("pw")).eq("1, 2");
+            expect((await loaded.sv("iw")).rawRendererValue).eq("1, 2");
+            await loaded.type("iwg", "7");
+            expect(await loaded.text("pwg")).eq("1, 2");
+            await loaded.type("iwc", "7, 8, 9");
+            expect(await loaded.text("pwc")).eq("1, 2");
+            // the same count is written entry by entry, through the reference
+            await loaded.type("iw", "5, 6");
+            expect(await loaded.text("pw")).eq("5, 6");
+            expect(await loaded.text("pwg")).eq("5, 6");
 
-        // a select that picks one by its tag takes any count
-        await loaded.type("iw1", "7, 8, 9");
-        expect(await loaded.text("pw1")).eq("7, 8, 9");
-        await loaded.type("iw2", "7, 8, 9");
-        expect(await loaded.text("pw2")).eq("7, 8, 9");
-        // (the select's variants can't be counted, `numToSelect` being a
-        // reference: an info)
-        expect(loaded.codes()).eqls(["doenet-i0023"]);
+            // a select that picks one by its tag takes any count
+            await loaded.type("iw1", "7, 8, 9");
+            expect(await loaded.text("pw1")).eq("7, 8, 9");
+            await loaded.type("iw2", "7, 8, 9");
+            expect(await loaded.text("pw2")).eq("7, 8, 9");
+            // (the select's variants can't be counted, `numToSelect` being a
+            // reference: an info)
+            expect(loaded.codes()).eqls(["doenet-i0023"]);
 
-        // and after a reload
-        await loaded.core.saveImmediately();
-        loaded = await load(doenetML, loaded.scoreState.state);
-        expect(await loaded.text("pw")).eq("5, 6");
-        await loaded.type("iw", "1");
-        expect(await loaded.text("pw")).eq("5, 6");
-        expect(await loaded.text("pw1")).eq("7, 8, 9");
-        await loaded.type("iw1", "1");
-        expect(await loaded.text("pw1")).eq("1");
-    });
+            // and after a reload
+            await loaded.core.saveImmediately();
+            loaded = await load(doenetML, loaded.scoreState.state);
+            expect(await loaded.text("pw")).eq("5, 6");
+            await loaded.type("iw", "1");
+            expect(await loaded.text("pw")).eq("5, 6");
+            expect(await loaded.text("pw1")).eq("7, 8, 9");
+            await loaded.type("iw1", "1");
+            expect(await loaded.text("pw1")).eq("1");
+        },
+    );
 
-    it("a group holding one list and a setup is passed a write, as the load reads it (D85 item 7, COLL-3)", async () => {
-        // a `<setup>`, blank text and a comment aren't counted: the group
-        // holds one list and stands for it, so the write goes to that list,
-        // which takes any count. Also through a reference to the group, and
-        // for the option of a one-pick select
-        const doenetML = `
+    it(
+        "a group holding one list and a setup is passed a write, as the load reads it (D85 item 7, COLL-3)",
+        { tags: principle("COLL-3") },
+        async () => {
+            // a `<setup>`, blank text and a comment aren't counted: the group
+            // holds one list and stands for it, so the write goes to that list,
+            // which takes any count. Also through a reference to the group, and
+            // for the option of a one-pick select
+            const doenetML = `
     <list name="gs"><group><mathList name="a">1 2</mathList><setup><number name="k">3</number></setup></group></list>
     <mathInput list name="igs">$gs</mathInput>
     <group name="g"><mathList name="b">1 2</mathList><setup><number name="k2">3</number></setup></group>
@@ -867,30 +902,34 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <p name="pb">$b</p>
     <p name="pd">$d</p>
     `;
-        let loaded = await load(doenetML);
-        await loaded.type("igs", "7, 8, 9");
-        expect(await loaded.text("pa")).eq("7, 8, 9");
-        await loaded.type("irg", "4, 5, 6");
-        expect(await loaded.text("pb")).eq("4, 5, 6");
-        await loaded.type("igc", "3");
-        expect(await loaded.text("pd")).eq("3");
-        await loaded.type("iso", "5, 6, 7");
-        expect(await loaded.text("pe")).eq("5, 6, 7");
-        expect(loaded.codes()).eqls([]);
+            let loaded = await load(doenetML);
+            await loaded.type("igs", "7, 8, 9");
+            expect(await loaded.text("pa")).eq("7, 8, 9");
+            await loaded.type("irg", "4, 5, 6");
+            expect(await loaded.text("pb")).eq("4, 5, 6");
+            await loaded.type("igc", "3");
+            expect(await loaded.text("pd")).eq("3");
+            await loaded.type("iso", "5, 6, 7");
+            expect(await loaded.text("pe")).eq("5, 6, 7");
+            expect(loaded.codes()).eqls([]);
 
-        // and after a reload
-        await loaded.core.saveImmediately();
-        loaded = await load(doenetML, loaded.scoreState.state);
-        expect(await loaded.text("pa")).eq("7, 8, 9");
-        expect(await loaded.text("pb")).eq("4, 5, 6");
-        expect(await loaded.text("pd")).eq("3");
-        expect(await loaded.text("pe")).eq("5, 6, 7");
-        await loaded.type("igs", "1");
-        expect(await loaded.text("pa")).eq("1");
-    });
+            // and after a reload
+            await loaded.core.saveImmediately();
+            loaded = await load(doenetML, loaded.scoreState.state);
+            expect(await loaded.text("pa")).eq("7, 8, 9");
+            expect(await loaded.text("pb")).eq("4, 5, 6");
+            expect(await loaded.text("pd")).eq("3");
+            expect(await loaded.text("pe")).eq("5, 6, 7");
+            await loaded.type("igs", "1");
+            expect(await loaded.text("pa")).eq("1");
+        },
+    );
 
-    it("a mathInput list bound to a sequence, a collect or a fixed list snaps back", async () => {
-        const { text, tree, type, codes, sv } = await load(`
+    it(
+        "a mathInput list bound to a sequence, a collect or a fixed list snaps back",
+        { tags: principle("INT-1") },
+        async () => {
+            const { text, tree, type, codes, sv } = await load(`
     <sequence name="s" length="2" />
     <group name="g"><math>1</math><math>2</math></group>
     <collect name="c" componentType="math" from="$g" />
@@ -905,30 +944,31 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <p name="pf">$f</p>
     <p name="pm">$m</p>
     `);
-        for (const [input, list, before] of [
-            ["ms", "ps", "1, 2"],
-            ["mc", "pc", "1, 2"],
-            ["mf", "pf", "3, 4"],
-        ]) {
-            await type(input, "7, 8");
-            expect(await text(list)).eq(before);
-            await type(input, "7, 8, 9");
-            expect(await text(list)).eq(before);
-            expect(await tree(input)).eqls([
-                "list",
-                ...before.split(", ").map(Number),
-            ]);
-            // the field shows the list again, not what was entered
-            expect((await sv(input)).rawRendererValue).eq(before);
-        }
+            for (const [input, list, before] of [
+                ["ms", "ps", "1, 2"],
+                ["mc", "pc", "1, 2"],
+                ["mf", "pf", "3, 4"],
+            ]) {
+                await type(input, "7, 8");
+                expect(await text(list)).eq(before);
+                await type(input, "7, 8, 9");
+                expect(await text(list)).eq(before);
+                expect(await tree(input)).eqls([
+                    "list",
+                    ...before.split(", ").map(Number),
+                ]);
+                // the field shows the list again, not what was entered
+                expect((await sv(input)).rawRendererValue).eq(before);
+            }
 
-        // more items than `maxNumber` would be kept only in part: refused
-        await type("mm", "7, 8, 9");
-        expect(await text("pm")).eq("5, 6");
-        await type("mm", "7");
-        expect(await text("pm")).eq("7");
-        expect(codes()).eqls([]);
-    });
+            // more items than `maxNumber` would be kept only in part: refused
+            await type("mm", "7, 8, 9");
+            expect(await text("pm")).eq("5, 6");
+            await type("mm", "7");
+            expect(await text("pm")).eq("7");
+            expect(codes()).eqls([]);
+        },
+    );
 
     it("a mathInput list bound to another list input writes back every item", async () => {
         const { tree, type, codes } = await load(`
@@ -969,8 +1009,11 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         ]);
     });
 
-    it("an extend or copy of a mathInput list is one too", async () => {
-        const { text, type } = await load(`
+    it(
+        "an extend or copy of a mathInput list is one too",
+        { tags: principle("REF-7", "CPY-1") },
+        async () => {
+            const { text, type } = await load(`
     <mathInput list name="mi" prefill="1, 2" />
     <mathInput name="e" extend="$mi" />
     <mathInput name="c" copy="$mi" />
@@ -979,15 +1022,16 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     <p name="pc">$c</p>
     <p name="ne">$e2.numItems</p>
     `);
-        expect(await text("pe")).eq("1, 2");
-        expect(await text("pc")).eq("1, 2");
-        expect(await text("ne")).eq("2");
-        // the extend is the same input (REF-7); the copy is its own (CPY-1)
-        await type("e2", "x, y, z");
-        expect(await text("pe")).eq("x, y, z");
-        expect(await text("ne")).eq("3");
-        expect(await text("pc")).eq("1, 2");
-    });
+            expect(await text("pe")).eq("1, 2");
+            expect(await text("pc")).eq("1, 2");
+            expect(await text("ne")).eq("2");
+            // the extend is the same input (REF-7); the copy is its own (CPY-1)
+            await type("e2", "x, y, z");
+            expect(await text("pe")).eq("x, y, z");
+            expect(await text("ne")).eq("3");
+            expect(await text("pc")).eq("1, 2");
+        },
+    );
 
     it("list is literal: a reference there is an error, and false is a plain input", async () => {
         const { codes, sv, type } = await load(`
