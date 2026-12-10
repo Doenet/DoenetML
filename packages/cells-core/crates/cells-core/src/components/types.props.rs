@@ -286,6 +286,32 @@ impl ComponentType {
             | ConstrainToInterior
             | BezierControls
             | ControlVectors => &[],
+            // parsons group
+            Parsons => &[
+                ("numBlocks", Is(Integer)),
+                ("numBlocksNeeded", Is(Integer)),
+                ("numBlocksInSolution", Is(Integer)),
+                ("shuffle", Is(Boolean)),
+                ("layout", Is(Text)),
+                ("horizontalAlign", Is(Text)),
+                ("indentationGraded", Is(Boolean)),
+                ("maxIndent", Is(Integer)),
+                ("solutionTooShort", Is(Boolean)),
+                ("solutionTooLong", Is(Boolean)),
+                ("correct", Is(Boolean)),
+                ("partialCredit", Is(Number)),
+                ("valueChanged", Is(Boolean)),
+                ("initialOrder", ListOf(Integer)),
+                ("solutionOrder", ListOf(Integer)),
+                ("solutionIndents", ListOf(Integer)),
+            ],
+            Block => &[
+                ("indent", Is(Integer)),
+                ("distractor", Is(Boolean)),
+                ("solutionRow", Is(Integer)),
+                ("solutionIndent", Is(Integer)),
+            ],
+            AnyOrder => &[],
             Image => &[
                 ("size", Is(Text)),
                 ("width", Is(Number)),

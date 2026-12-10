@@ -437,6 +437,13 @@ component_types! {
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
     NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
+    // parsons group
+    /// `<parsons>`: blocks a student arranges into a solution column.
+    Parsons => inputs::parsons::DEFINITION,
+    /// `<block>`: one block of a `<parsons>`.
+    Block => inputs::parsons::block::DEFINITION,
+    /// `<anyOrder>`: a `<parsons>`' blocks that may come in any order.
+    AnyOrder => inputs::parsons::any_order::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1690,7 +1697,10 @@ mod tests {
         // mix (D68).
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
-        const PLAN_CTX_METHODS: usize = 65;
+        // The parsons group added `children_through`, a parsons's blocks
+        // read through its `<anyOrder>`s, and `has_content`, a block
+        // warning when it is empty.
+        const PLAN_CTX_METHODS: usize = 67;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

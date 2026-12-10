@@ -26,6 +26,7 @@ use crate::compile::*;
 use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
 // part of planning, which `api` re-exports to the components.
+pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;

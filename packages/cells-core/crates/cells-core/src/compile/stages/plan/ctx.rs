@@ -1027,6 +1027,53 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// The element's element children in document order, each child whose
+    /// type `through` accepts looked through to its own (an `<anyOrder>`'s
+    /// blocks inside a `<parsons>`): every child reached, with what it sits
+    /// in. A dependency in the tree (ADR 0050).
+    pub(crate) fn children_through(&self, through: impl Fn(ComponentType) -> bool) -> Vec<Reached> {
+        let mut out = Vec::new();
+        let mut wrappers = 0;
+        self.reach(self.e, None, 0, &through, &mut wrappers, &mut out);
+        out
+    }
+
+    fn reach(
+        &self,
+        at: ElemId,
+        within: Option<usize>,
+        depth: usize,
+        through: &impl Fn(ComponentType) -> bool,
+        wrappers: &mut usize,
+        out: &mut Vec<Reached>,
+    ) {
+        for x in self.p.rd.elem_children(self.t, at) {
+            let ty = self.p.rd.owned_row(self.t, self.e, x).component_type;
+            out.push(Reached {
+                inner: Inner(x),
+                ty,
+                record: self.p.parsed.record_ref(self.t, x).cloned(),
+                within,
+                depth,
+            });
+            if through(ty) {
+                *wrappers += 1;
+                let w = *wrappers;
+                self.reach(x, Some(w), depth + 1, through, wrappers, out);
+            }
+        }
+    }
+
+    /// Whether the element has a child other than blank text: a `<block>`
+    /// with none shows nothing.
+    pub(crate) fn has_content(&self) -> bool {
+        let d = self.p.rd.dast;
+        self.elem().children.iter().any(|c| match c {
+            Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+            _ => true,
+        })
+    }
+
     /// How many items a list of components holds: its element and `$ref`
     /// children (D46 part 2).
     pub(crate) fn item_count(&self) -> usize {
@@ -1144,6 +1191,24 @@ impl<'a> PlanCtx<'_, 'a> {
 /// piecewise function (ADR 0049, [`PlanCtx::children_playing`]).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Inner(ElemId);
+
+/// A child [`PlanCtx::children_through`] reaches: the child, its type, its
+/// record as parsed (none for one that failed to parse), the place (from
+/// 1, in document order) of the innermost child looked through that it
+/// sits in, and how many it sits in.
+#[derive(Debug, Clone)]
+pub(crate) struct Reached {
+    /// The child, whose ports the planner reads.
+    pub(crate) inner: Inner,
+    /// Its type.
+    pub(crate) ty: ComponentType,
+    /// Its record, as its type parsed it.
+    pub(crate) record: Option<record::Record>,
+    /// The innermost child looked through that holds it, by place.
+    pub(crate) within: Option<usize>,
+    /// How many children looked through hold it.
+    pub(crate) depth: usize,
+}
 
 impl Inner {
     /// Its port `port`, read by the owner.

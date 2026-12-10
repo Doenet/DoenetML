@@ -570,6 +570,14 @@ impl ComponentType {
             | Image
             | Video => TypeDecl::Named(Typing::of(Content)),
 
+            // parsons group
+            // A Parsons problem is read through its props, an object (D46);
+            // its blocks are content; an `<anyOrder>` is typed from what is
+            // written in it, as a `<group>`.
+            Parsons => object(),
+            Block => TypeDecl::Named(Typing::of(Content)),
+            AnyOrder => ByElement,
+
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),
         }
