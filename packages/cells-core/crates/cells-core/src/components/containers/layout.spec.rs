@@ -53,14 +53,14 @@ spec! {
     }
 
     case "a tabular's columns are presentation around its cells" {
-        doenet r#"<tabular><col width="40%" halign="end"/><col/>
+        doenet r#"<tabular><col width="40%" hAlign="end"/><col/>
                     <row><cell><number name="n">2</number></cell><cell><number name="m">$n+1</number></cell></row>
                   </tabular>"#;
         expect { "n.value" = 2, "m.value" = 3 }
     }
 
     case "a graph's axis labels load" {
-        doenet r#"<graph name="g" xmin="-3"><xLabel>x</xLabel><yLabel><m>y</m></yLabel>
+        doenet r#"<graph name="g" xMin="-3"><xLabel>x</xLabel><yLabel><m>y</m></yLabel>
                     <point name="P">(1,2)</point></graph>"#;
         expect { "g.xmin" = -3, "P.x" = 1 }
     }

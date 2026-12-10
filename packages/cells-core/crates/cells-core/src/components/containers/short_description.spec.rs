@@ -9,7 +9,7 @@ spec! {
 
     case "a value in a graph's description follows its source" {
         doenet r#"<numberInput name="k" value="2"><label>k</label></numberInput>
-                  <graph name="g" xmin="-4">
+                  <graph name="g" xMin="-4">
                     <shortDescription>A point at x = <number name="d">2$k</number></shortDescription>
                     <point name="P" x="$d" y="0"/>
                   </graph>"#;

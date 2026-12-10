@@ -51,7 +51,7 @@ fn a_submit_runs_one_check() {
 fn function_and_derivative_curves_resample_on_a_drag() {
     let mut doc = load_unpruned(
         r#"<numberInput name="a" value="3"/>
-           <graph xmin="-2" xmax="2"><function name="f">$a x^2</function><derivative name="df">$f</derivative></graph>"#,
+           <graph xMin="-2" xMax="2"><function name="f">$a x^2</function><derivative name="df">$f</derivative></graph>"#,
     )
     .unwrap();
     let ys = |doc: &Document, name: &str| {

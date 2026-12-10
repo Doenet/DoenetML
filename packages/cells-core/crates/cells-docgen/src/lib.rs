@@ -358,7 +358,7 @@ pub fn curves(n: usize) -> String {
     for i in 0..n {
         let _ = writeln!(s, "<numberInput name=\"b{i}\" value=\"{}\"/>", i % 5);
     }
-    s.push_str("<graph name=\"g\" xmin=\"-5\" xmax=\"5\">\n");
+    s.push_str("<graph name=\"g\" xMin=\"-5\" xMax=\"5\">\n");
     for i in 0..n {
         let _ = writeln!(
             s,

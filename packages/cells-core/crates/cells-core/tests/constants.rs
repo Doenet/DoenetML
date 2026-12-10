@@ -110,11 +110,11 @@ fn a_full_recompute_changes_no_constant() {
 fn a_folded_curve_is_still_drawn() {
     for (src, folds) in [
         (
-            r#"<graph xmin="-1" xmax="1"><function name="f">x^2</function></graph>"#,
+            r#"<graph xMin="-1" xMax="1"><function name="f">x^2</function></graph>"#,
             false,
         ),
         (
-            r#"<graph xmin="-1" xmax="1" fixAxes><function name="f">x^2</function></graph>"#,
+            r#"<graph xMin="-1" xMax="1" fixAxes><function name="f">x^2</function></graph>"#,
             true,
         ),
     ] {
@@ -199,7 +199,7 @@ fn a_document_constant_keeps_its_cell_across_rebuilds() {
 #[test]
 fn a_shared_folded_curve_is_still_drawn() {
     let src = r#"<number name="a">2</number>
-<graph xmin="-1" xmax="1" fixAxes>
+<graph xMin="-1" xMax="1" fixAxes>
   <function name="f">$a x^2</function>
   <function name="g" styleNumber="2">$a x^2</function>
 </graph>"#;

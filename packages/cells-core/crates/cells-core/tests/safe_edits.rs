@@ -33,7 +33,7 @@ const DOCS: &[(&str, &str)] = &[
     (
         "graph",
         r#"<numberInput name="n" value="1"/><number name="k">2</number>
-<graph name="g" xmin="-10" xmax="10" ymin="-10" ymax="10">
+<graph name="g" xMin="-10" xMax="10" yMin="-10" yMax="10">
   <point name="p" x="1" y="2"/><point name="q" x="$k $n" y="3"/>
   <point name="c" extend="$p"/><polygon name="poly" vertices="(0,0) (1,0) (0,1)"/>
 </graph>"#,

@@ -21,12 +21,12 @@ spec! {
     }
 
     case "the ranges given, and the current core's names for them" {
-        doenet r#"<graph name="g" xmin="2" xmax="8" ymin="-3" aspectRatio="2"/>"#;
+        doenet r#"<graph name="g" xMin="2" xMax="8" yMin="-3" aspectRatio="2"/>"#;
         expect { "g.xMin" = 2, "g.xMax" = 8, "g.yMin" = -3, "g.yMax" = 10, "g.aspectRatio" = 2 }
     }
 
     case "a scale request keeps the midpoint; one not positive is refused" {
-        doenet r#"<graph name="g" xmin="2" xmax="8" ymin="-3" ymax="7" />
+        doenet r#"<graph name="g" xMin="2" xMax="8" yMin="-3" yMax="7" />
                   <mathInput name="xs" bindValueTo="$g.xScale" />"#;
         expect { "g.xScale" = 6, "g.yScale" = 10 }
         request { "xs.value" = 4 }
@@ -44,13 +44,13 @@ spec! {
 
     case "identical scales: xmin given" {
         doenet r#"<mathInput name="ar" prefill="2" />
-                  <graph name="g" identicalAxisScales aspectRatio="$ar" xmin="-5" />"#;
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" xMin="-5" />"#;
         expect { "g.xmin" = -5, "g.xmax" = 15, "g.ymin" = -5, "g.ymax" = 5 }
     }
 
     case "identical scales: the x range follows from the y range given" {
         doenet r#"<mathInput name="ar" prefill="2" />
-                  <graph name="g" identicalAxisScales aspectRatio="$ar" ymin="-20" ymax="40" />"#;
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" yMin="-20" yMax="40" />"#;
         expect { "g.xmin" = -60, "g.xmax" = 60, "g.ymin" = -20, "g.ymax" = 40 }
         // It follows a new ratio while nothing has written it.
         request { "ar.expr" = "1" }
@@ -66,7 +66,7 @@ spec! {
 
     case "identical scales: xmin follows from xmax and the y range given" {
         doenet r#"<mathInput name="ar" prefill="2" />
-                  <graph name="g" identicalAxisScales aspectRatio="$ar" xmax="30" ymin="-20" ymax="40" />"#;
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" xMax="30" yMin="-20" yMax="40" />"#;
         expect { "g.xmin" = -90, "g.xmax" = 30, "g.ymin" = -20, "g.ymax" = 40 }
         request { "g.xmin" = -80, "g.xmax" = 40, "g.ymin" = -10, "g.ymax" = 50 }
         expect { "g.xmin" = -80, "g.xmax" = 40, "g.ymin" = -10, "g.ymax" = 50 }
@@ -74,7 +74,7 @@ spec! {
 
     case "identical scales: every range given, the larger scale wins" {
         doenet r#"<mathInput name="ar" prefill="2" />
-                  <graph name="g" identicalAxisScales aspectRatio="$ar" xmin="-50" xmax="30" ymin="-20" ymax="40" />"#;
+                  <graph name="g" identicalAxisScales aspectRatio="$ar" xMin="-50" xMax="30" yMin="-20" yMax="40" />"#;
         expect { "g.xmin" = -50, "g.xmax" = 70, "g.ymin" = -20, "g.ymax" = 40 }
         // A pan moves all four and keeps the scales.
         request { "g.xmin" = -40, "g.xmax" = 80, "g.ymin" = -15, "g.ymax" = 45 }
@@ -96,12 +96,12 @@ spec! {
     }
 
     case "identical scales without an aspect ratio: the ratio follows the scales" {
-        doenet r#"<graph name="g" identicalAxisScales xmin="-5" />"#;
+        doenet r#"<graph name="g" identicalAxisScales xMin="-5" />"#;
         expect { "g.aspectRatio" = 0.75 }
     }
 
     case "a graph inside a graph has its parent's ranges" {
-        doenet r#"<graph name="p" xmin="1" xmax="7" ymin="-5" ymax="3"><graph name="g" /></graph>
+        doenet r#"<graph name="p" xMin="1" xMax="7" yMin="-5" yMax="3"><graph name="g" /></graph>
                   <mathInput name="xs" bindValueTo="$g.xScale" />"#;
         expect { "g.xmin" = 1, "g.xmax" = 7, "g.ymin" = -5, "g.ymax" = 3 }
         request { "xs.value" = 10 }
@@ -111,7 +111,7 @@ spec! {
     case "fixAxes given by a reference holds the ranges while it is set" {
         doenet r#"<booleanInput name="fa" prefill="true"/>
                   <booleanInput name="f" prefill="false"/>
-                  <graph name="g" xmin="-5" fixAxes="$fa" fixed="$f"/>"#;
+                  <graph name="g" xMin="-5" fixAxes="$fa" fixed="$f"/>"#;
         request { "g.xmin" = -3 }
         dropped(1)
         request { "g.ymax" = 3 }

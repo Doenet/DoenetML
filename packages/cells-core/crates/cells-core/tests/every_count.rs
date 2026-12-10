@@ -342,7 +342,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
         // A drawn bound: the point's domain holds the value drawn.
         "drawn-bound",
         r#"<selectFromSequence name="s" from="1" to="100"/>
-        <graph xmax="$s"><point name="p">(1,2)</point></graph>"#,
+        <graph xMax="$s"><point name="p">(1,2)</point></graph>"#,
     ),
     (
         // Load-time choices over constants (ADR 0037): a pick over another,

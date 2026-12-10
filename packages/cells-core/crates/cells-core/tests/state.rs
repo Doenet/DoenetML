@@ -437,7 +437,7 @@ fn only_what_a_request_writes_is_touched() {
 // their default, dropped when the author changes it.
 #[test]
 fn a_pan_is_kept_until_the_author_changes_the_bounds() {
-    let before = r#"<graph name="g" xmin="-10"><point name="p" x="1" y="2"/></graph>"#;
+    let before = r#"<graph name="g" xMin="-10"><point name="p" x="1" y="2"/></graph>"#;
     let pan = |doc: &mut Document| {
         set(doc, "g", "xmin", -4.0);
         set(doc, "p", "x", 5.0);
@@ -451,7 +451,7 @@ fn a_pan_is_kept_until_the_author_changes_the_bounds() {
     let changed = carried(
         before,
         pan,
-        &before.replace(r#"xmin="-10""#, r#"xmin="-20""#),
+        &before.replace(r#"xMin="-10""#, r#"xMin="-20""#),
     );
     assert_eq!(v(&changed, "g", "xmin"), -20.0);
     // The student's work is kept either way.
@@ -462,7 +462,7 @@ fn a_pan_is_kept_until_the_author_changes_the_bounds() {
 // holds a pan in a value of its own, which a reload brings back.
 #[test]
 fn a_pan_of_a_range_that_follows_from_the_others_comes_back() {
-    let src = r#"<graph name="g" identicalAxisScales aspectRatio="2" ymin="-20" ymax="40"/>"#;
+    let src = r#"<graph name="g" identicalAxisScales aspectRatio="2" yMin="-20" yMax="40"/>"#;
     let doc = carried(
         src,
         |doc| {
@@ -474,12 +474,12 @@ fn a_pan_of_a_range_that_follows_from_the_others_comes_back() {
     assert_eq!([v(&doc, "g", "xmin"), v(&doc, "g", "xmax")], [-40.0, 20.0]);
 }
 
-// With `xmin="$n"` a pan inverts onto `n`, an input: the student's work,
+// With `xMin="$n"` a pan inverts onto `n`, an input: the student's work,
 // never dropped as view state.
 #[test]
 fn bounds_given_by_an_input_are_the_students_work() {
-    let before = r#"<numberInput name="n" value="-10"/><graph name="g" xmin="$n"/>"#;
-    let after = r#"<numberInput name="n" value="-20"/><graph name="g" xmin="$n"/>"#;
+    let before = r#"<numberInput name="n" value="-10"/><graph name="g" xMin="$n"/>"#;
+    let after = r#"<numberInput name="n" value="-20"/><graph name="g" xMin="$n"/>"#;
     let doc = carried(before, |doc| drop(set(doc, "g", "xmin", -4.0)), after);
     assert_eq!(v(&doc, "n", "value"), -4.0);
     assert_eq!(v(&doc, "g", "xmin"), -4.0);

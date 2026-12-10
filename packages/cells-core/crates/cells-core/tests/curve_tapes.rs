@@ -7,7 +7,7 @@ use cells_core::testing::test_utils::dast_json;
 use cells_core::{Document, LoadOptions, Request};
 
 const SRC: &str = r#"<numberInput name="a" value="1.5"/><numberInput name="b" value="-2"/><mathInput name="mi" prefill="x^3"/>
-<graph xmin="-3" xmax="4">
+<graph xMin="-3" xMax="4">
   <function name="f">$a x^2 + $b x + 3</function><derivative name="df">$f</derivative>
   <function name="g">sin($a x) e^($b x/10) + sqrt(x) + x^(1/3)</function><derivative name="dg">$g</derivative>
   <function name="h">ln(abs($b) x^2 + 1)/($a + x^2) - tan(x/$a)</function>

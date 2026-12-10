@@ -9,7 +9,7 @@ spec! {
 
     case "its layout attributes are presentation" {
         doenet r#"<tabular>
-                    <row header halign="start" valign="bottom" startBorder="minor" bottomBorder="major"><cell>x</cell><cell>2x</cell></row>
+                    <row header hAlign="start" vAlign="bottom" startBorder="minor" bottomBorder="major"><cell>x</cell><cell>2x</cell></row>
                     <row><cell><number name="x">3</number></cell><cell><number name="y">2$x</number></cell></row>
                   </tabular>"#;
         expect { "y.value" = 6 }

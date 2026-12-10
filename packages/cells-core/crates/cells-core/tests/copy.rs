@@ -670,8 +670,8 @@ fn a_group_copied_across_templates_reads_through_its_path() {
 fn a_copy_of_an_extended_container_takes_the_chains_attributes() {
     for kind in ["copy", "copyWithState"] {
         let doc = load(&format!(
-            r#"<graph name="g" xmax="5"><point name="A">(1,2)</point></graph>
-<graph extend="$g" name="g2" xmin="-3"/>
+            r#"<graph name="g" xMax="5"><point name="A">(1,2)</point></graph>
+<graph extend="$g" name="g2" xMin="-3"/>
 <graph {kind}="$g2" name="g3"/>"#
         ))
         .unwrap();

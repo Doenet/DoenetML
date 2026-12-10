@@ -239,13 +239,13 @@ mod tests {
     #[test]
     fn layout_attributes_are_presentation() {
         let doc = load(
-            r#"<sbsGroup width="40%" widths="30% 70%" margins="1% 2%" valign="middle" valigns="top bottom">
-                 <sideBySide width="40%" widths="30% 60%" margins="5%" valign="bottom" valigns="top"><p>a</p><p>b</p></sideBySide>
+            r#"<sbsGroup width="40%" widths="30% 70%" margins="1% 2%" vAlign="middle" vAligns="top bottom">
+                 <sideBySide width="40%" widths="30% 60%" margins="5%" vAlign="bottom" vAligns="top"><p>a</p><p>b</p></sideBySide>
                </sbsGroup>
-               <tabular width="80%" height="200" halign="end" valign="top" topBorder="minor" startBorder="major" bottomBorder="medium" endBorder="minor">
-                 <col width="25%" halign="center" topBorder="major" endBorder="minor"/>
-                 <row header halign="start" valign="bottom" startBorder="minor" bottomBorder="major">
-                   <cell halign="center" bottomBorder="minor" endBorder="major" colSpan="2">A</cell>
+               <tabular width="80%" height="200" hAlign="end" vAlign="top" topBorder="minor" startBorder="major" bottomBorder="medium" endBorder="minor">
+                 <col width="25%" hAlign="center" topBorder="major" endBorder="minor"/>
+                 <row header hAlign="start" vAlign="bottom" startBorder="minor" bottomBorder="major">
+                   <cell hAlign="center" bottomBorder="minor" endBorder="major" colSpan="2">A</cell>
                  </row>
                </tabular>"#,
         )
@@ -260,7 +260,7 @@ mod tests {
     fn a_reference_in_a_layout_attribute_is_refused() {
         for src in [
             r#"<text name="w">40%</text><sideBySide name="s" widths="$w"><p>a</p></sideBySide>"#,
-            r#"<text name="a">end</text><tabular><row><cell name="s" halign="$a">B</cell></row></tabular>"#,
+            r#"<text name="a">end</text><tabular><row><cell name="s" hAlign="$a">B</cell></row></tabular>"#,
             r#"<text name="w">40%</text><tabular><col name="s" width="$w"/><row><cell>B</cell></row></tabular>"#,
         ] {
             let doc = load(src).unwrap();

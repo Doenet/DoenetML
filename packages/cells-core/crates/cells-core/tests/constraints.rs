@@ -17,7 +17,7 @@ fn two_contradictory_grids_apply_in_order_and_again_on_a_drag() {
     let mut doc = load_unpruned(
         r#"<graph><point name="P" xs="1 3.1">
              <constrainToGrid dx="2" dy="2"/>
-             <constrainToGrid dx="2" dy="2" xoffset="1" yoffset="1"/>
+             <constrainToGrid dx="2" dy="2" xOffset="1" yoffset="1"/>
            </point></graph>"#,
     )
     .unwrap();

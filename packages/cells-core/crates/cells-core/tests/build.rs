@@ -181,7 +181,7 @@ fn forward_references_schedule_correctly() {
 
 #[test]
 fn graph_defaults_and_tree() {
-    let doc = load_ok(r#"<graph name="g" xmin="-5"><point name="p"/></graph>"#);
+    let doc = load_ok(r#"<graph name="g" xMin="-5"><point name="p"/></graph>"#);
     assert_eq!(doc.value("g", "xmin"), Some(-5.0));
     assert_eq!(doc.value("g", "xmax"), Some(10.0));
     assert_eq!(doc.value("p", "x"), Some(0.0));

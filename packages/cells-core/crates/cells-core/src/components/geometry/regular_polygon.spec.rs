@@ -57,7 +57,7 @@ spec! {
     case "a center and a vertex; the sizes are not used" {
         doenet r#"<graph>
                     <point name="c">(1, 1)</point>
-                    <regularPolygon name="p" center="$c" vertices="(3,1)" circumradius="7"/>
+                    <regularPolygon name="p" center="$c" vertices="(3,1)" circumRadius="7"/>
                   </graph>"#;
         expect { "p[2].coords" = (0, 1.0 + 3f64.sqrt()), "p.circumradius" = 2 }
         // A whole drag moves the center's point.
@@ -91,14 +91,14 @@ spec! {
 
     case "a circumradius from a number, which a vertex drag writes" {
         doenet r#"<number name="n">2</number>
-                  <graph><regularPolygon name="p" numVertices="4" circumradius="$n"/></graph>"#;
+                  <graph><regularPolygon name="p" numVertices="4" circumRadius="$n"/></graph>"#;
         expect { "p[2].coords" = (0, 2) }
         request { "p[1].coords" = (3, 0) }
         expect { "n.value" = 3, "p[3].coords" = (-3, 0) }
     }
 
     case "the count written is its first value: an input bound to it rebuilds it" {
-        doenet r#"<graph><regularPolygon name="p" numVertices="4" circumradius="2"/></graph>
+        doenet r#"<graph><regularPolygon name="p" numVertices="4" circumRadius="2"/></graph>
                   <mathInput name="n" bindValueTo="$p.numVertices"/>
                   <mathInput name="s" bindValueTo="$p.numSides"/>"#;
         expect { "p.numVertices" = 4, "p[4].coords" = (0, -2) }

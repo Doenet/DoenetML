@@ -93,7 +93,7 @@ spec! {
     }
 
     case "the curve is cut to the domain" {
-        doenet r#"<graph xmin="-10" xmax="10">
+        doenet r#"<graph xMin="-10" xMax="10">
                     <function name="f" domain="[-4, 7)">x</function>
                     <function name="g" domain="(20, 30)">x</function>
                   </graph>"#;

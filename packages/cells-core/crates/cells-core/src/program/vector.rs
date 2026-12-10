@@ -1936,7 +1936,7 @@ pub use crate::limits::MAX_VEC_IN;
 /// finds its domain.
 fn domain_hull(ds: &[f64]) -> [f64; 4] {
     let mut hull: Option<[f64; 4]> = None;
-    for d in ds.chunks_exact(4) {
+    for d in ds.as_chunks::<4>().0 {
         if d[0].is_nan() || d[1].is_nan() {
             continue;
         }
@@ -3187,7 +3187,9 @@ fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64;
 /// points share one x. NaN with no such point.
 fn best_fit_line(p: &[f64]) -> [f64; 2] {
     let points = || {
-        p.chunks_exact(2)
+        p.as_chunks::<2>()
+            .0
+            .iter()
             .filter(|xy| xy[0].is_finite() && xy[1].is_finite())
     };
     let n = points().count() as f64;

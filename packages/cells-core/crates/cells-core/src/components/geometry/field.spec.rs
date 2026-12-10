@@ -10,7 +10,7 @@ spec! {
     case "a lattice by default, and as written" {
         doenet r#"<graph>
                     <slopeField name="a">x</slopeField>
-                    <slopeField name="b" dx="0.5" dy="2" xoffset="0.25" markLength="30" maxMarks="900">x</slopeField>
+                    <slopeField name="b" dx="0.5" dy="2" xOffset="0.25" markLength="30" maxMarks="900">x</slopeField>
                     <vectorField name="v" normalize>(y, -x)</vectorField>
                   </graph>"#;
         expect {

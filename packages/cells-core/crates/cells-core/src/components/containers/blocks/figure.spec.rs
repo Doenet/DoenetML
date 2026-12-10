@@ -10,7 +10,7 @@ spec! {
 
     case "a figure takes no place among the divisions" {
         doenet r#"<section name="a"/>
-                  <figure><caption>A graph</caption><graph name="g" xmin="-2"/></figure>
+                  <figure><caption>A graph</caption><graph name="g" xMin="-2"/></figure>
                   <section name="b"/>"#;
         expect { "a.number" = 1, "b.number" = 2, "g.xmin" = -2 }
     }

@@ -9,7 +9,7 @@ spec! {
     curve;
 
     case "a function's graph, cut to its domain" {
-        doenet r#"<graph xmin="-2" xmax="2">
+        doenet r#"<graph xMin="-2" xMax="2">
                     <curve name="c"><function domain="[-1, 5]">x^2</function></curve>
                   </graph>"#;
         expect {
@@ -19,7 +19,7 @@ spec! {
     }
 
     case "a function's graph flipped is sampled over the graph's y-range (ADR 0092)" {
-        doenet r#"<graph ymin="-2" ymax="3">
+        doenet r#"<graph yMin="-2" yMax="3">
                     <curve name="c" flipFunction><function>x^2</function></curve>
                   </graph>"#;
         expect {

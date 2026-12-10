@@ -122,7 +122,7 @@ spec! {
     }
 
     case "its curve spans the graph" {
-        doenet r#"<graph xmin="-4" xmax="6"><parabola name="p"/></graph>"#;
+        doenet r#"<graph xMin="-4" xMax="6"><parabola name="p"/></graph>"#;
         expect { "p.xmin" = -4, "p.xmax" = 6, "p.curve" = 1, "p.samples" = 16 }
     }
 }

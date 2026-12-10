@@ -7,7 +7,7 @@ spec! {
     piecewise_function;
 
     case "a step: each piece on its domain, the last everywhere else" {
-        doenet r#"<graph xmin="-2" xmax="2">
+        doenet r#"<graph xMin="-2" xMax="2">
                     <piecewiseFunction name="f">
                       <function domain="(0, Infinity)">1</function>
                       <function>0</function>
@@ -35,7 +35,7 @@ spec! {
     }
 
     case "a piece whose domain is no number is left out" {
-        doenet r#"<graph xmin="8" xmax="12">
+        doenet r#"<graph xMin="8" xMax="12">
                     <piecewiseFunction name="f">
                       <function domain="(s, t)">x</function>
                       <function domain="[8, 10]">x^2</function>
@@ -45,7 +45,7 @@ spec! {
     }
 
     case "its own domain cuts its pieces" {
-        doenet r#"<graph xmin="-5" xmax="5">
+        doenet r#"<graph xMin="-5" xMax="5">
                     <piecewiseFunction name="f" domain="[1, 3]">
                       <function>x</function>
                     </piecewiseFunction>
@@ -54,7 +54,7 @@ spec! {
     }
 
     case "pieces in variables of their own" {
-        doenet r#"<graph xmin="-1" xmax="1">
+        doenet r#"<graph xMin="-1" xMax="1">
                     <piecewiseFunction name="f">
                       <function variables="t" domain="[-1, 0)">t + 5</function>
                       <function variables="u">u^2</function>

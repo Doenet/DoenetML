@@ -767,8 +767,7 @@ impl<'c> Builder<'c> {
     /// counted anything.
     fn settle(&mut self, counter: &mut Counter, mark: Mark) {
         if counter.follows && !mark.follows {
-            for i in mark.start..counter.numbered.len() {
-                let s = counter.numbered[i];
+            for &s in &counter.numbered[mark.start..] {
                 self.is_counted(s);
             }
         }

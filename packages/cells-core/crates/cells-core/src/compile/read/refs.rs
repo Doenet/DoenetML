@@ -184,8 +184,8 @@ impl<'a> SourceReader<'a> {
         let mut cur: Option<ElemId> = None;
         let mut last = None;
         let mut ty = None;
-        for i in 0..ar.refs[p.index()].steps.len() {
-            match ar.refs[p.index()].steps[i].clone() {
+        for step in &ar.refs[p.index()].steps {
+            match step.clone() {
                 // Names nothing: no type (ADR 0046).
                 Step::Nothing => return Ok((None, None)),
                 Step::Elem(e) => {

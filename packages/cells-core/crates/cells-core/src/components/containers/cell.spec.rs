@@ -9,7 +9,7 @@ spec! {
 
     case "its layout attributes are presentation" {
         doenet r#"<tabular>
-                    <row><cell halign="center" bottomBorder="minor" endBorder="major" colSpan="2"><number name="a">1</number></cell></row>
+                    <row><cell hAlign="center" bottomBorder="minor" endBorder="major" colSpan="2"><number name="a">1</number></cell></row>
                     <row><cell><number name="b">$a+1</number></cell><cell><number name="c">$b+1</number></cell></row>
                   </tabular>"#;
         expect { "a.value" = 1, "b.value" = 2, "c.value" = 3 }
@@ -26,7 +26,7 @@ spec! {
     }
 
     case "a reference in a layout attribute is refused" {
-        doenet r#"<text name="a">end</text><tabular><row><cell name="s" halign="$a">B</cell></row></tabular>
+        doenet r#"<text name="a">end</text><tabular><row><cell name="s" hAlign="$a">B</cell></row></tabular>
                   <number name="n">1</number>"#;
         expect { "n.value" = 1 }
         diagnostics["cells-banned"]

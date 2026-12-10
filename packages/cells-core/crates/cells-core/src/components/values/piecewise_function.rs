@@ -129,7 +129,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         domain
     } else {
         let hull_inputs = pieces
-            .chunks_exact(crate::program::PIECE_CELLS)
+            .as_chunks::<{ crate::program::PIECE_CELLS }>()
+            .0
+            .iter()
             .flat_map(|p| p[2..].to_vec())
             .collect();
         let hull = wiring.hidden_vector(VecOp::DomainHull { n: n as u8 }, hull_inputs);

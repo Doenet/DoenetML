@@ -1028,7 +1028,7 @@ fn plan_interpolated(
         at.domainMaxClosed,
     ];
     let mut f = domain_ports.to_vec();
-    for piece in outs.chunks_exact(interpolate::PIECE_OUT) {
+    for piece in outs.as_chunks::<{ interpolate::PIECE_OUT }>().0 {
         f.extend([piece[0], at.variable]);
         f.extend(&piece[1..]);
     }

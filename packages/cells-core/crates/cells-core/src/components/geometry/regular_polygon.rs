@@ -13,7 +13,7 @@ use crate::limits::MAX_VERTICES;
 use crate::program::{RegularBy, VecOp};
 
 component! {
-    /// `<regularPolygon numVertices="5" center="(1,2)" circumradius="3"/>`:
+    /// `<regularPolygon numVertices="5" center="(1,2)" circumRadius="3"/>`:
     /// its vertices, counterclockwise from the first, its center and its
     /// sizes. Its number of vertices is state, the literal written only
     /// its first value (ADR 0091): a structural count, its vertices one

@@ -23,7 +23,7 @@ fn values(given: &[Given], scales: (f64, f64), xs: &[f64]) -> Vec<f64> {
     let out = &all[1..];
     let var = engine.parse("x").unwrap().to_value();
     let mut f = vec![f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
-    for piece in out.chunks_exact(PIECE_OUT) {
+    for piece in out.as_chunks::<PIECE_OUT>().0 {
         f.extend([piece[0], var, piece[1], piece[2], piece[3], piece[4]]);
     }
     let mut ys = vec![0.0; xs.len()];

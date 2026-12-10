@@ -680,7 +680,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             use crate::sym::interpolate::{Given, given_by};
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let given: Vec<Given> = vals[3..]
-                .chunks_exact(INTERPOLATE_POINT_CELLS)
+                .as_chunks::<INTERPOLATE_POINT_CELLS>()
+                .0
+                .iter()
                 .take(n as usize)
                 .map(|p| {
                     let (kind, has_x, has_y, has_slope) = given_by(p[0]);
@@ -1110,7 +1112,7 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
     let mut todo: Vec<usize> = (0..xs.len())
         .filter(|&i| in_domain(xs[i], domain, false))
         .collect();
-    for piece in pieces.chunks_exact(PIECE_CELLS) {
+    for piece in pieces.as_chunks::<PIECE_CELLS>().0 {
         if todo.is_empty() {
             break;
         }
@@ -1229,7 +1231,7 @@ pub fn eval_function_at(
         && values.iter().all(|v| !v.is_nan())
         && values
             .iter()
-            .zip(domains.chunks_exact(DOMAIN_CELLS))
+            .zip(domains.as_chunks::<DOMAIN_CELLS>().0)
             .any(|(&v, d)| !in_domain(v, d, false))
     {
         return if symbolic {

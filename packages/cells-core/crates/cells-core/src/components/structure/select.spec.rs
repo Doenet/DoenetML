@@ -103,6 +103,7 @@ spec! {
 
     case "pieces of no type load" {
         doenet r#"<select name="s" type="nothing">x</select>"#;
+        diagnostics["doenet-w0145"]
     }
 
     case "hide hides its picks" {

@@ -37,7 +37,7 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
     let var_expr = var.map(|v| engine.expr(v).clone());
     let mut unused = Subset::whole_line();
     let mut lines: Vec<Line> = Vec::new();
-    for piece in pieces.chunks_exact(PIECE_CELLS) {
+    for piece in pieces.as_chunks::<PIECE_CELLS>().0 {
         let (lo, hi) = (piece[2], piece[3]);
         let (lo_in, hi_in) = (piece[4] == 1.0, piece[5] == 1.0);
         if lo.is_nan() || hi.is_nan() || hi < lo || (hi == lo && !(lo_in && hi_in)) {

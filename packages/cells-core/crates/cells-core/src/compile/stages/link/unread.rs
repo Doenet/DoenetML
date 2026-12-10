@@ -61,8 +61,10 @@ impl Linking<'_, '_> {
 /// The elements, outside every boxed element, with an attribute nothing
 /// read while the document was planned and checked, with the error for
 /// each such attribute. Presentation attributes
-/// (`PRESENTATION_ATTRS` and the type's `presentation`) and anything in an
-/// element the normalizer made (a tag starting with `_`) are accepted; a
+/// (`PRESENTATION_ATTRS` and the type's `presentation`), the normalizer's own
+/// marks (a name starting with `_`, as `_madeBySugar` on a `<case>` it made)
+/// and anything in an element the normalizer made (a tag starting with `_`)
+/// are accepted; a
 /// layout attribute written with a reference is refused (ADR 0089).
 fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error)> {
     let presentation = |tag: &str, name: &str| {
@@ -112,10 +114,10 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
                 ));
                 continue;
             }
-            for a in dast
-                .attrs(n)
-                .filter(|&a| !dast.attr_read(a) && !presentation(tag, dast.attr_name(a)))
-            {
+            for a in dast.attrs(n).filter(|&a| {
+                let name = dast.attr_name(a);
+                !dast.attr_read(a) && !name.starts_with('_') && !presentation(tag, name)
+            }) {
                 out.push((
                     n,
                     Error::UnsupportedAttribute {

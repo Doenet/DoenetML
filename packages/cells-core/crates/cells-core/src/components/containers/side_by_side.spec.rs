@@ -11,7 +11,7 @@ spec! {
     side_by_side;
 
     case "its layout attributes are presentation" {
-        doenet r#"<sideBySide width="40%" widths="30% 60%" margins="5%" valign="bottom" valigns="top middle">
+        doenet r#"<sideBySide width="40%" widths="30% 60%" margins="5%" vAlign="bottom" vAligns="top middle">
                     <p><numberInput name="k" value="2"><label>k</label></numberInput></p>
                     <p><number name="d">2$k</number></p>
                   </sideBySide>"#;

@@ -39,7 +39,7 @@ fn fails_with(old: &str, new: &str, key: &str, condition: u8) {
     );
 }
 
-const GRAPH: &str = r#"<graph name="g" xmin="-10" xmax="10"><point name="p" x="1" y="2"/></graph>"#;
+const GRAPH: &str = r#"<graph name="g" xMin="-10" xMax="10"><point name="p" x="1" y="2"/></graph>"#;
 
 #[test]
 fn an_unchanged_document_is_safe() {
@@ -89,7 +89,7 @@ fn widening_the_bounds_is_safe() {
 fn raising_xmin_fails_condition_1() {
     fails_with(
         GRAPH,
-        &GRAPH.replace(r#"xmin="-10""#, r#"xmin="0""#),
+        &GRAPH.replace(r#"xMin="-10""#, r#"xMin="0""#),
         "g.p",
         1,
     );
@@ -230,7 +230,7 @@ fn a_recorded_rename_is_safe() {
 #[test]
 fn an_unrelated_insertion_moves_no_hash() {
     let old = r#"<numberInput name="n" value="1"/><number name="k">2</number>
-<graph name="g" xmin="$k"><point name="q" x="$k $n" y="0"/></graph><mathInput name="mi" prefill="x"/>"#;
+<graph name="g" xMin="$k"><point name="q" x="$k $n" y="0"/></graph><mathInput name="mi" prefill="x"/>"#;
     let new = format!(
         "<p>One</p><number name=\"z\">5</number><graph><point/></graph>{}",
         old.replace("<graph name", "<text>between</text><graph name")

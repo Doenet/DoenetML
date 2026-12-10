@@ -687,7 +687,7 @@ impl Engine {
         let pieces = spline(&pts);
         let n = pieces.len();
         for (k, (x0, c)) in pieces.into_iter().enumerate() {
-            let Some(cells) = out.chunks_exact_mut(PIECE_OUT).nth(k) else {
+            let Some(cells) = out.as_chunks_mut::<PIECE_OUT>().0.get_mut(k) else {
                 break;
             };
             let t = Expr::Add(vec![Expr::sym(var), number(-x0)]);

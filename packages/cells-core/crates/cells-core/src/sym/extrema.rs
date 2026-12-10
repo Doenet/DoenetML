@@ -759,7 +759,7 @@ pub(crate) fn search(engine: &Engine, f: &[f64], xscale: f64, max: bool, of: Pie
     };
     let (d, cells) = f.split_at(DOMAIN_CELLS);
     let mut pieces = Vec::new();
-    for p in cells.chunks_exact(PIECE_CELLS) {
+    for p in cells.as_chunks::<PIECE_CELLS>().0 {
         let (Some(e), Some(var)) = (handle(p[0]), handle(p[1]).and_then(|v| engine.symbol(v)))
         else {
             if piecewise {
