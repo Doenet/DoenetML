@@ -22,6 +22,10 @@
         "./*": {
             "import": "./dist/*",
             "require": "./dist/*"
+        },
+        "./dist-cells/*": {
+            "import": "./dist-cells/*",
+            "require": "./dist-cells/*"
         }
     },
     "scripts": {
@@ -47,7 +51,8 @@
                 "dist/**/*.map",
                 "dist/**/*.d.ts",
                 "dist/**/*.json",
-                "dist/**/*.wasm*"
+                "dist/**/*.wasm*",
+                "dist-cells/**"
             ],
             "dependencies": [
                 "../utils:build",

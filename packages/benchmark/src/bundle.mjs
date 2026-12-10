@@ -16,6 +16,7 @@ import { appendRecord, openRun } from "./results.mjs";
 const standalone = resolve(repoRoot, "packages/standalone/dist");
 const rustViewer = resolve(packageRoot, "browser/rust-viewer/dist");
 const coreWorker = resolve(repoRoot, "packages/doenetml-worker/dist");
+const cellsWorker = resolve(repoRoot, "packages/doenetml-worker/dist-cells");
 
 /** Files matched under a dist root; a `*` matches one hashed segment. */
 function files(root, patterns) {
@@ -76,10 +77,10 @@ const SETS = {
         ],
     ],
     "cells (prototype viewer page)": () => [
-        [rustViewer, coreWorker],
+        [rustViewer, cellsWorker],
         [
             ...files(rustViewer, ["index.html", "assets/*.js", "assets/*.css"]),
-            ...files(coreWorker, ["cells-worker.js", "cells_wasm_bg.wasm"]),
+            ...files(cellsWorker, ["cells-worker.js", "cells_wasm_bg.wasm"]),
         ],
     ],
 };

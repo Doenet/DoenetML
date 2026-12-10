@@ -57,6 +57,15 @@ export default defineConfig({
                     dest: "doenetml-worker/",
                 },
                 {
+                    // The cells core's worker and WASM, served beside the
+                    // other worker (ADR 0020 in packages/cells-core).
+                    src: path.join(
+                        require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
+                        "../*",
+                    ),
+                    dest: "doenetml-worker/",
+                },
+                {
                     src: "package.json",
                     dest: "./",
                     transform: transformPackageJson,

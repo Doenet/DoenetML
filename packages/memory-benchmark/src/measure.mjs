@@ -50,6 +50,11 @@ const PAGES = path.resolve(HERE, "../pages");
 const WORKER_DIST = path.dirname(
     require.resolve("@doenet/doenetml-worker/index.js"),
 );
+// The cells core's worker, built apart from the others and served beside
+// them at /doenetml-worker/.
+const CELLS_WORKER_DIST = path.dirname(
+    require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
+);
 // Comlink (the worker's RPC layer), served to the workers-* page.
 const COMLINK_ESM = require.resolve("comlink/dist/esm/comlink.mjs");
 
@@ -205,9 +210,11 @@ function startServer(docs, { cors = false, json = {}, extra = {} } = {}) {
             root = WORKER_DIST;
             rel = url.pathname.slice("/worker/".length);
         } else if (url.pathname.startsWith("/doenetml-worker/")) {
-            // Where the Rust core's page loads the core worker from.
-            root = WORKER_DIST;
+            // Where the prototype's page loads the core workers from.
             rel = url.pathname.slice("/doenetml-worker/".length);
+            root = fs.existsSync(path.join(CELLS_WORKER_DIST, rel))
+                ? CELLS_WORKER_DIST
+                : WORKER_DIST;
         } else if (url.pathname.startsWith("/rust/")) {
             root = RUST_VIEWER_DIST;
             rel = url.pathname.slice("/rust/".length) || "index.html";

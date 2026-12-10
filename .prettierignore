@@ -2,6 +2,7 @@
 node_modules
 target
 dist
+dist-cells
 lib-js-wasm-binding/pkg
 **/generated/*.json
 **/generated-assets/*.json

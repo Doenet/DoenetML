@@ -23,7 +23,10 @@ Before the merge into main (December 2026), the cells core left
 `CoreWorker`: it runs only in `cells-worker.js`, so the worker that hosts
 the other cores is as main has it, and the inlined-worker build has no
 cells core. The prototype raises an error for a cells document when no
-cells worker is configured.
+cells worker is configured. It is built into
+`packages/doenetml-worker/dist-cells/`, not `dist/`: `@doenet/doenetml`
+publishes everything in `dist/`, and nothing it ships runs a cells core.
+Pages that do serve both folders at `/doenetml-worker/`.
 
 The prototype's renderer interface is the one DoenetML keeps, so the
 cells core uses it as it was: the shared parts of the prototype (the

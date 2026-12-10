@@ -160,8 +160,8 @@ its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
   snippets with `testing::test_utils::load` and read cells by component
   name and prop; copy one to try a document without the browser.
 - `npm run build`: compiles the core to wasm in `pkg/`, which
-  `packages/doenetml-worker` builds into `cells-worker.js` and serves beside
-  it; its build depends on this through wireit, so it rebuilds a stale
+  `packages/doenetml-worker` builds into `dist-cells/cells-worker.js` and
+  copies beside it (not into `dist/`, which the published packages ship); its build depends on this through wireit, so it rebuilds a stale
   `pkg/`. The prototype's dev page (`npm run dev -w
   @doenet/doenetml-prototype`, core `cells`) shows a document.
   wasm-pack then runs `wasm-opt`, from its PATH or the binaryen it

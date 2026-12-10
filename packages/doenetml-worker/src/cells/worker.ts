@@ -1,6 +1,8 @@
 /**
  * The cells core's own worker (ADR 0020 in `packages/cells-core`), built as
- * `cells-worker.js` beside the worker that hosts every core (`index.js`). It
+ * `dist-cells/cells-worker.js`, apart from the worker that hosts every core
+ * (`dist/index.js`), so packages that publish that one do not carry it;
+ * a page that runs the cells core serves both at one URL. It
  * answers the calls the prototype makes of `CoreWorker` for a cells document,
  * and carries neither the JavaScript core nor the Rust core: starting that
  * worker evaluates both, the JavaScript core's math library among them,

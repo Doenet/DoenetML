@@ -13,7 +13,7 @@ The **parser** (`packages/parser`) converts DoenetML XML into a **DAST** (Docume
 The **worker** (`packages/doenetml-worker`) runs in a Web Worker and manages document state and computation. It combines:
 - **JavaScript logic** (`packages/doenetml-worker-javascript`) for component evaluation, dependency tracking, and state updates
 - **Rust/WASM logic** (`packages/doenetml-worker-rust/lib-js-wasm-binding`). Reference-resolution paths run in Rust today; the rest of the worker is slowly being transitioned over.
-- **Cells core** (`packages/cells-core`, behind the prototype's renderers as its `"cells"` core type, through the bridge in `packages/doenetml-worker/src/cells`, which runs in a worker of its own, `cells-worker.js`): a candidate replacement core organized around a flat array of cells, Rust compiled to wasm. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it.
+- **Cells core** (`packages/cells-core`, behind the prototype's renderers as its `"cells"` core type, through the bridge in `packages/doenetml-worker/src/cells`, which runs in a worker of its own, `cells-worker.js`, built into `packages/doenetml-worker/dist-cells/` so the published packages do not carry it): a candidate replacement core organized around a flat array of cells, Rust compiled to wasm. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it.
 
 Communication between main thread and worker uses structured messages. The worker is responsible for evaluating components, tracking dependencies (DAG), and managing variants.
 

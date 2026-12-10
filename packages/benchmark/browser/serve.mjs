@@ -98,7 +98,8 @@ function serve(port, roots, cache = NO_STORE, compress = false) {
             if (!file.startsWith(resolve(dir))) break;
             if (existsSync(file) && statSync(file).isDirectory())
                 file = join(file, "index.html");
-            if (!existsSync(file)) break;
+            // A later root with the same prefix may hold it.
+            if (!existsSync(file)) continue;
             const headers = {
                 "content-type":
                     TYPES[extname(file)] ?? "application/octet-stream",
@@ -131,6 +132,11 @@ serve(JS_PORT, [
 ]);
 serve(RUST_PORT, [
     ["/doenetml-worker/", resolve(repoRoot, "packages/doenetml-worker/dist")],
+    // The cells core's worker, built apart from the others.
+    [
+        "/doenetml-worker/",
+        resolve(repoRoot, "packages/doenetml-worker/dist-cells"),
+    ],
     ["/rust/", resolve(here, "rust-viewer/dist")],
 ]);
 console.log(

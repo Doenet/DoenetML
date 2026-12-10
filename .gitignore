@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 dist-dev
+dist-cells
 *.local
 
 # Editor directories and files

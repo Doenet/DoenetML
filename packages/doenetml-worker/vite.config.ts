@@ -41,13 +41,6 @@ export default defineConfig({
                     src: "../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm*",
                     dest: "./",
                 },
-                {
-                    // The cells core's WASM, fetched the same way, and only
-                    // by a worker that loads a cells core (ADR 0020 in
-                    // packages/cells-core).
-                    src: "../cells-core/pkg/cells_wasm_bg.wasm",
-                    dest: "./",
-                },
             ],
         }),
     ],
