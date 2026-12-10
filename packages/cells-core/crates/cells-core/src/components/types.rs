@@ -652,6 +652,14 @@ impl ComponentType {
             | Module
             | ModuleAttributes => TypeDecl::Named(Typing::of(Content)),
 
+            // regions-geometry group
+            Pegboard | AttractToConstraint | ConstraintUnion | RegionHalfPlane => object(),
+            RegionBetweenCurves | RegionBetweenCurveXAxis | CobwebPolyline => object(),
+            // Built on `<math>`, as `<interval>` is.
+            PeriodicSet => value(&[Math]),
+            // Its values a list, as a `<numberList>`'s, drawn by no renderer.
+            Chart => ListOf(Number),
+
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),
         }

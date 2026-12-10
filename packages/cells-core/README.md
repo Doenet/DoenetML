@@ -153,6 +153,66 @@ section) gives it, each naming a combination of its load-time choices
 where they can be counted; an `option`'s `selectForVariants` picks it for
 its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
 
+The rest of the current core's tags:
+
+- Markup and text. `delete` and `insert` are inline markup. `givenAnswer` is a
+  solution titled "Answer". `description`, `annotations`, `annotation`
+  (literal `text` and `speech`, `sonify`, `circular`) and `cellBlock` (its
+  rows; `rowNum` and `colNum` are presentation) are containers. `lorem` makes
+  placeholder paragraphs, sentences or words from the document's seed (not
+  the current core's text; a bare copy is refused). `displayDoenetML` shows
+  its children's normalized DoenetML as text, without comments (ADR 0114).
+- Math operators. `solveEquations` finds the numerical solutions of one
+  equation in one variable on an interval. `eigenDecomposition` gives the
+  numeric eigenvalues and eigenvectors of a square matrix of numbers.
+  `substitute` replaces a symbol in a math, and a request writes back through
+  the inverse substitution; with `type="text"` it replaces text in a text.
+  `convertSetToList` turns a set into the list of its distinct entries.
+  `matchesPattern` tests a math against a pattern and reports what each
+  placeholder matched. `hasSameFactoring` compares two maths' factoring, also
+  inside a `when`. `split` breaks a text into `text` pieces by letter, word or
+  comma. `series` holds a data group's values and five-number summary.
+- Geometry. `pegboard`, `regionHalfPlane`, `regionBetweenCurves` and
+  `regionBetweenCurveXAxis` are drawn, and a point may be constrained to a
+  region. `attractToConstraint` and `constraintUnion` combine a point's
+  constraints. `cobwebPolyline` draws the cobweb of iterating a function, its
+  vertices snapping to the cobweb and graded (at most 18 vertices).
+  `periodicSet` is the set of `offset + k·period`, equal to the same set
+  written otherwise (no partial credit). `chart` keeps a chart's type and
+  values but draws nothing: there is no PreFigure renderer, and its `series`
+  children are not read.
+- Inputs and ODEs. `subsetOfRealsInput` is a number-line subset input with the
+  current core's point and interval actions, which write the subset as an
+  expression. `codeEditor` holds a text from `prefill` or its children written
+  back as DoenetML, with an `immediateValue` edit in progress; nothing it
+  holds is run. `odeSystem` and its `rightHandSide` children: a first-order
+  system whose `numericalSolutions` are integrated lazily, in chunks, with the
+  current core's Dormand-Prince solver, read by `evaluate` and `function
+  extend` (ADR 0118).
+- Chemistry. `atom`, `ion` and `ionicCompound`: an element of the embedded
+  periodic table (the current core's CSV) by symbol or atomic number, its
+  table columns, an ion's charge and name, a compound's formula; drawn as
+  math, made into text as their name (D69). `electronConfiguration` is a math
+  with superscript text, `orbitalDiagram` rows of boxes as JSON text, and
+  `orbitalDiagramInput` a capped grid its actions write: rows, boxes, arrows,
+  labels and selections.
+- Structure. `paginator` shows one child at a time; `setPage` and
+  `paginatorControls` turn its `currentPage`, and every page's answers count.
+  `animateFromSequence` steps a value through a sequence, the host calling
+  `advanceAnimation` every `animationInterval` while `animationOn` holds (ADR
+  0116). `feedbackDefinition` defines feedback codes that an award's literal
+  `feedbackCodes` read when compiled; an award and an answer report
+  `feedback` and `numFeedbacks`. `module` and `moduleAttributes`: an
+  attribute on a module, or on a copy of it, gives the content of the
+  component of its name (ADR 0117).
+- Parsons problems. `parsons`, with its `block`s and `anyOrder`s: `shuffle`
+  drawn from the seed, `layout`, `horizontalAlign`, `maxIndent`, `disabled`;
+  the arrangement is each block's own row and indent, written by
+  `updateArrangement`; `correct` and `partialCredit`. `pretzel`: its problems'
+  numbered responses, each problem's own box; `mode="circuit"`,
+  `maxNumColumns`; the problem order drawn from the seed; scored and submitted
+  as an answer is, also under a section-wide check work.
+
 ## Running locally
 
 - `npm test`: builds `@doenet/parser`, then `cargo test --workspace`

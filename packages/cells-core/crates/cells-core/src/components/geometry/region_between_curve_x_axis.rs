@@ -1,0 +1,89 @@
+//! `<regionBetweenCurveXAxis>`: the region between a function's graph and
+//! the x-axis over an interval, as the current core's
+//! `RegionBetweenCurveXAxis.js`; planned, and held a point constrained to
+//! it, as `<regionBetweenCurves>` is (`region_between_curves.rs`).
+
+use super::region_between_curves::{boundary_values, function_props};
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::components::{ComponentType, ConstrainTarget};
+use crate::error::Result;
+
+component! {
+    /// `<regionBetweenCurveXAxis function="$f" boundaryValues="a b"/>`: the
+    /// points between the graph of `f` and the x-axis over `[a, b]` (`[0,
+    /// 1]` by default).
+    tags: ["regionBetweenCurveXAxis"],
+    renders: InGraph,
+    props {
+        boundaryValue1: by_planner { rendered },
+        boundaryValue2: by_planner { rendered },
+        // Whether it has a function of one input with one output.
+        haveFunction: by_planner { boolean, rendered },
+        function1: by_planner { rendered },
+        variable1: by_planner { rendered },
+        domainMin1: by_planner { rendered },
+        domainMax1: by_planner { rendered },
+        domainMinClosed1: by_planner { rendered },
+        domainMaxClosed1: by_planner { rendered },
+    }
+    combined_props {
+        boundaryValues: [boundaryValue1, boundaryValue2],
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { fillOpacity, fillPatternOpacity, fillStyle }
+    constrain_target { by_element: constrain_target }
+    attributes {
+        boundaryValues: Scalars,
+        function: Ref,
+    }
+    children: None,
+    planner: Plan(plan),
+}
+
+/// What a point constrained to it is held in: the region over the axis.
+fn constrain_target(_ctx: &mut PlanCtx<'_, '_>, _record: &Record) -> Result<ConstrainTarget> {
+    Ok(ConstrainTarget::Region {
+        x_axis: true,
+        flipped: false,
+    })
+}
+
+/// Its interval and the function its `function` names; without one, no
+/// function, as the current core's `haveFunction` false.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ComponentType::RegionBetweenCurveXAxis);
+    let [b1, b2] = boundary_values(attrs.boundaryValues, attr::boundaryValues)?;
+    let (f, have) = match attrs.function {
+        Some(p) => function_props(ctx, &mut wiring, p)?,
+        None => (
+            [
+                Wire::absent(),
+                Wire::absent(),
+                Wire::absent(),
+                Wire::absent(),
+                Wire::absent(),
+                Wire::absent(),
+            ],
+            Wire::constant(0.0),
+        ),
+    };
+    let [g, v, lo, hi, loc, hic] = f;
+    wiring.set_planned(Planned {
+        boundaryValue1: b1,
+        boundaryValue2: b2,
+        haveFunction: have,
+        function1: g,
+        variable1: v,
+        domainMin1: lo,
+        domainMax1: hi,
+        domainMinClosed1: loc,
+        domainMaxClosed1: hic,
+    });
+    Ok(wiring)
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "region_between_curve_x_axis.spec.rs"]
+mod spec;

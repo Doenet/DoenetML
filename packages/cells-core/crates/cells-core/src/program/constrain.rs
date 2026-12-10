@@ -21,11 +21,15 @@
 //! | `NEAREST`      | sx, sy, n, then n targets                             | the nearest point of the nearest target (`<constrainTo>`)      |
 //! | `ATTRACT`      | sx, sy, threshold, n, then n targets                  | that, when within `threshold` in the scales (`<attractTo>`)    |
 //! | `INTERIOR`     | sx, sy, n, then n targets                             | unchanged inside a target, else onto the nearest one's edge    |
+//! | `ATTRACT_CONSTRAINT` | threshold, len, then a program of len values    | that program's result, when it applied within `threshold`      |
+//! | `UNION`        | n, then n times: len, then a program of len values    | the result nearest the point among those that applied          |
 //!
 //! A target is a code and its points: `LINE`, `SEGMENT` and `RAY` (two
 //! points, a ray from the first through the second), `POINT` (one),
 //! `CIRCLE` (its center and radius), `PARABOLA` (its coefficients `a`,
-//! `b`, `c`, ADR 0100), and `POLYGON` and `POLYLINE` (`n`, then `n`
+//! `b`, `c`, ADR 0100), `HALF_PLANE` (whether its boundary is vertical,
+//! the boundary's value, whether it is the greater side; no nearest point
+//! from inside it), and `POLYGON` and `POLYLINE` (`n`, then `n`
 //! points). `sx`, `sy` are the graph's scales when the constraint
 //! is `relativeToGraphScales`, else 1: a line, a segment and a ray are
 //! projected in them, and an attraction's distance is measured in them,
@@ -47,6 +51,12 @@ pub mod code {
     pub const ATTRACT: f64 = 5.0;
     /// `<constrainToInterior>`.
     pub const INTERIOR: f64 = 6.0;
+    /// `<attractToConstraint>`: a threshold, then one constraint's program,
+    /// its length first.
+    pub const ATTRACT_CONSTRAINT: f64 = 7.0;
+    /// `<constraintUnion>`: how many constraints, then each one's program,
+    /// its length first.
+    pub const UNION: f64 = 8.0;
 
     /// A line through two points.
     pub const LINE: f64 = 16.0;
@@ -64,6 +74,10 @@ pub mod code {
     pub const POLYLINE: f64 = 22.0;
     /// A parabola `y = a x² + b x + c`: its coefficients (ADR 0100).
     pub const PARABOLA: f64 = 23.0;
+    /// A half-plane (`<regionHalfPlane>`): whether its boundary is the
+    /// vertical line `x = value` (1) or the horizontal one `y = value`
+    /// (0), the value, and whether it is the side greater than it (1).
+    pub const HALF_PLANE: f64 = 24.0;
 
     /// How many operands a target of `code` reads after its code, given
     /// the count that follows a polygon's; None for no target's code.
@@ -71,7 +85,7 @@ pub mod code {
         Some(match code {
             LINE | SEGMENT | RAY => 4,
             POINT => 2,
-            CIRCLE | PARABOLA => 3,
+            CIRCLE | PARABOLA | HALF_PLANE => 3,
             POLYGON | POLYLINE => 1 + 2 * count as usize,
             _ => return None,
         })
@@ -95,6 +109,9 @@ pub enum Target {
     Circle,
     /// A parabola: its coefficients `a`, `b`, `c` (ADR 0100).
     Parabola,
+    /// A half-plane: whether it is bounded by a vertical line, the line's
+    /// value, and whether it is the greater side.
+    HalfPlane,
 }
 
 impl Target {
@@ -107,6 +124,7 @@ impl Target {
             Target::Point => code::POINT,
             Target::Circle => code::CIRCLE,
             Target::Parabola => code::PARABOLA,
+            Target::HalfPlane => code::HALF_PLANE,
         }
     }
 }
@@ -141,124 +159,192 @@ pub fn apply(x: f64, y: f64, program: &[f64]) -> (f64, f64, bool) {
         at: 0,
     };
     while let Some(c) = r.next() {
-        let applied = match c {
-            code::GRID => {
-                let Some(&[dx, dy, xo, yo]) = r.take(4).map(|s| <&[f64; 4]>::try_from(s).unwrap())
-                else {
-                    break;
-                };
-                let mut any = false;
-                for (v, (d, o)) in p.iter_mut().zip([(dx, xo), (dy, yo)]) {
-                    if let Some(g) = grid(*v, d, o) {
-                        *v = g;
-                        any = true;
-                    }
-                }
-                any
-            }
-            code::ATTRACT_GRID => {
-                let Some(&[dx, dy, xo, yo, xt, yt, lines]) =
-                    r.take(7).map(|s| <&[f64; 7]>::try_from(s).unwrap())
-                else {
-                    break;
-                };
-                let near =
-                    |v: f64, d: f64, o: f64, t: f64| grid(v, d, o).filter(|g| (v - g).abs() < t);
-                let (gx, gy) = (near(p[0], dx, xo, xt), near(p[1], dy, yo, yt));
-                if lines != 0.0 && !lines.is_nan() {
-                    // Each coordinate on its own, as the current core
-                    // applies a constraint that holds them apart.
-                    if let Some(g) = gx {
-                        p[0] = g;
-                    }
-                    if let Some(g) = gy {
-                        p[1] = g;
-                    }
-                    gx.is_some() || gy.is_some()
-                } else if let (Some(gx), Some(gy)) = (gx, gy) {
-                    p = [gx, gy];
-                    true
-                } else {
-                    false
-                }
-            }
-            code::BOUNDS => {
-                let Some(&[xmin, xmax, ymin, ymax, buffer]) =
-                    r.take(5).map(|s| <&[f64; 5]>::try_from(s).unwrap())
-                else {
-                    break;
-                };
-                let mut any = false;
-                for (v, (lo, hi)) in p.iter_mut().zip([(xmin, xmax), (ymin, ymax)]) {
-                    if !(v.is_finite() && lo.is_finite() && hi.is_finite()) {
-                        continue;
-                    }
-                    let (mut lo, mut hi) = (lo, hi);
-                    if buffer > 0.0 {
-                        let adjust = buffer * (hi - lo);
-                        lo += adjust;
-                        hi -= adjust;
-                    }
-                    *v = hi.min(*v).max(lo);
-                    any = true;
-                }
-                any
-            }
-            code::NEAREST | code::ATTRACT | code::INTERIOR => {
-                let Some(&[sx, sy]) = r.take(2).map(|s| <&[f64; 2]>::try_from(s).unwrap()) else {
-                    break;
-                };
-                let threshold = if c == code::ATTRACT { r.next() } else { None };
-                let Some(n) = r.next() else { break };
-                let scales = [positive_or_one(sx), positive_or_one(sy)];
-                let mut best: Option<([f64; 2], f64)> = None;
-                let mut inside = false;
-                for _ in 0..n.max(0.0) as usize {
-                    let Some(t) = r.next() else { break };
-                    let count = r.inp.get(r.at).copied().unwrap_or(0.0);
-                    let Some(k) = code::target_operands(t, count) else {
-                        return (p[0], p[1], used);
-                    };
-                    let Some(ops) = r.take(k) else { break };
-                    if !(p[0].is_finite() && p[1].is_finite()) {
-                        continue;
-                    }
-                    if c == code::INTERIOR && contains(t, ops, p) {
-                        inside = true;
-                    }
-                    let Some(q) = nearest(t, ops, p, scales) else {
-                        continue;
-                    };
-                    // An attraction measures in the scales; a constraint
-                    // does not, as in the current core.
-                    let (wx, wy) = if c == code::ATTRACT {
-                        (scales[0], scales[1])
-                    } else {
-                        (1.0, 1.0)
-                    };
-                    let d2 = ((p[0] - q[0]) / wx).powi(2) + ((p[1] - q[1]) / wy).powi(2);
-                    if best.is_none_or(|(_, b)| d2 < b) {
-                        best = Some((q, d2));
-                    }
-                }
-                if inside {
-                    true
-                } else {
-                    match (best, threshold) {
-                        (Some((_, d2)), Some(t)) if d2 > t * t => false,
-                        (Some((q, _)), _) => {
-                            p = q;
-                            true
-                        }
-                        (None, _) => false,
-                    }
-                }
-            }
-            _ => break,
+        let Some((q, applied)) = apply_one(c, &mut r, p) else {
+            break;
         };
+        p = q;
         used |= applied;
     }
     (p[0], p[1], used)
+}
+
+/// The constraint of code `c`, its operands read from `r`, applied to
+/// `p`: where it puts the point and whether it applied; None when its
+/// operands end early or are no program.
+fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], bool)> {
+    let applied = match c {
+        code::GRID => {
+            let &[dx, dy, xo, yo] = <&[f64; 4]>::try_from(r.take(4)?).ok()?;
+            let mut any = false;
+            for (v, (d, o)) in p.iter_mut().zip([(dx, xo), (dy, yo)]) {
+                if let Some(g) = grid(*v, d, o) {
+                    *v = g;
+                    any = true;
+                }
+            }
+            any
+        }
+        code::ATTRACT_GRID => {
+            let &[dx, dy, xo, yo, xt, yt, lines] = <&[f64; 7]>::try_from(r.take(7)?).ok()?;
+            let near = |v: f64, d: f64, o: f64, t: f64| grid(v, d, o).filter(|g| (v - g).abs() < t);
+            let (gx, gy) = (near(p[0], dx, xo, xt), near(p[1], dy, yo, yt));
+            if lines != 0.0 && !lines.is_nan() {
+                // Each coordinate on its own, as the current core
+                // applies a constraint that holds them apart.
+                if let Some(g) = gx {
+                    p[0] = g;
+                }
+                if let Some(g) = gy {
+                    p[1] = g;
+                }
+                gx.is_some() || gy.is_some()
+            } else if let (Some(gx), Some(gy)) = (gx, gy) {
+                p = [gx, gy];
+                true
+            } else {
+                false
+            }
+        }
+        code::BOUNDS => {
+            let &[xmin, xmax, ymin, ymax, buffer] = <&[f64; 5]>::try_from(r.take(5)?).ok()?;
+            let mut any = false;
+            for (v, (lo, hi)) in p.iter_mut().zip([(xmin, xmax), (ymin, ymax)]) {
+                if !(v.is_finite() && lo.is_finite() && hi.is_finite()) {
+                    continue;
+                }
+                let (mut lo, mut hi) = (lo, hi);
+                if buffer > 0.0 {
+                    let adjust = buffer * (hi - lo);
+                    lo += adjust;
+                    hi -= adjust;
+                }
+                *v = hi.min(*v).max(lo);
+                any = true;
+            }
+            any
+        }
+        code::NEAREST | code::ATTRACT | code::INTERIOR => {
+            let &[sx, sy] = <&[f64; 2]>::try_from(r.take(2)?).ok()?;
+            let threshold = if c == code::ATTRACT {
+                Some(r.next()?)
+            } else {
+                None
+            };
+            let n = r.next()?;
+            let scales = [positive_or_one(sx), positive_or_one(sy)];
+            let mut best: Option<([f64; 2], f64)> = None;
+            let mut inside = false;
+            for _ in 0..n.max(0.0) as usize {
+                let t = r.next()?;
+                let count = r.inp.get(r.at).copied().unwrap_or(0.0);
+                let k = code::target_operands(t, count)?;
+                let ops = r.take(k)?;
+                if !(p[0].is_finite() && p[1].is_finite()) {
+                    continue;
+                }
+                if c == code::INTERIOR && contains(t, ops, p) {
+                    inside = true;
+                }
+                let Some(q) = nearest(t, ops, p, scales) else {
+                    continue;
+                };
+                // An attraction measures in the scales; a constraint
+                // does not, as in the current core.
+                let (wx, wy) = if c == code::ATTRACT {
+                    (scales[0], scales[1])
+                } else {
+                    (1.0, 1.0)
+                };
+                let d2 = ((p[0] - q[0]) / wx).powi(2) + ((p[1] - q[1]) / wy).powi(2);
+                if best.is_none_or(|(_, b)| d2 < b) {
+                    best = Some((q, d2));
+                }
+            }
+            if inside {
+                true
+            } else {
+                match (best, threshold) {
+                    (Some((_, d2)), Some(t)) if d2 > t * t => false,
+                    (Some((q, _)), _) => {
+                        p = q;
+                        true
+                    }
+                    (None, _) => false,
+                }
+            }
+        }
+        code::ATTRACT_CONSTRAINT => {
+            // `<attractToConstraint>`: its constraint's result, when that
+            // applied within `threshold` of the point, as the current
+            // core's `AttractToConstraint.js`.
+            let threshold = r.next()?;
+            let len = r.next()?;
+            let inner = r.take(len.max(0.0) as usize)?;
+            let (x, y, used) = apply(p[0], p[1], inner);
+            let q = [x, y];
+            match distance2(p, q) {
+                Some(d2) if used && d2 <= threshold * threshold => {
+                    p = q;
+                    true
+                }
+                _ => false,
+            }
+        }
+        code::UNION => {
+            // `<constraintUnion>`: the result nearest the point among its
+            // constraints that applied, the first of equals; one
+            // constraint alone is applied as it is, as the current core's
+            // `ConstraintUnion.js`.
+            let n = r.next()?.max(0.0) as usize;
+            let mut members = Vec::with_capacity(n);
+            for _ in 0..n {
+                let len = r.next()?;
+                members.push(r.take(len.max(0.0) as usize)?);
+            }
+            if let [only] = members[..] {
+                let (x, y, used) = apply(p[0], p[1], only);
+                p = [x, y];
+                used
+            } else {
+                let mut best: Option<([f64; 2], f64)> = None;
+                for m in members {
+                    let (x, y, used) = apply(p[0], p[1], m);
+                    let Some(d2) = distance2(p, [x, y]).filter(|_| used) else {
+                        continue;
+                    };
+                    if best.is_none_or(|(_, b)| d2 < b) {
+                        best = Some(([x, y], d2));
+                    }
+                }
+                match best {
+                    Some((q, _)) => {
+                        p = q;
+                        true
+                    }
+                    None => false,
+                }
+            }
+        }
+        _ => return None,
+    };
+    Some((p, applied))
+}
+
+/// The squared distance from `p` to `q`, a coordinate a constraint left
+/// as it was counting nothing; None when a coordinate it moved is no
+/// number, as the current core measures only numbers.
+fn distance2(p: [f64; 2], q: [f64; 2]) -> Option<f64> {
+    let mut d2 = 0.0;
+    for (a, b) in p.into_iter().zip(q) {
+        if a.to_bits() == b.to_bits() {
+            continue;
+        }
+        if !(a.is_finite() && b.is_finite()) {
+            return None;
+        }
+        d2 += (a - b).powi(2);
+    }
+    Some(d2)
 }
 
 /// `v` on its grid line of spacing `d` offset by `o`, rounded as
@@ -290,6 +376,27 @@ fn nearest(t: f64, ops: &[f64], p: [f64; 2], [sx, sy]: [f64; 2]) -> Option<[f64;
             [cx + r * theta.cos(), cy + r * theta.sin()]
         }
         code::PARABOLA => nearest_on_parabola([ops[0], ops[1], ops[2]], p, [sx, sy])?,
+        code::HALF_PLANE => {
+            // The boundary from outside; nothing from inside, as the
+            // current core's `RegionHalfPlane.js`, so a point inside is
+            // left alone and the constraint not used.
+            let [vertical, value, greater] = [ops[0], ops[1], ops[2]];
+            if !value.is_finite() {
+                return None;
+            }
+            let k = if vertical != 0.0 { 0 } else { 1 };
+            let outside = if greater != 0.0 {
+                p[k] < value
+            } else {
+                p[k] > value
+            };
+            if !outside {
+                return None;
+            }
+            let mut q = p;
+            q[k] = value;
+            q
+        }
         code::LINE | code::SEGMENT | code::RAY => {
             let (a, b) = ([ops[0] / sx, ops[1] / sy], [ops[2] / sx, ops[3] / sy]);
             let lo = if t == code::LINE {
@@ -538,6 +645,31 @@ mod tests {
         assert_eq!(apply(0.5, 0.0, &circle), (0.5, 0.0, true));
         let (x, y, _) = apply(2.0, 0.0, &circle);
         assert!((x - 1.0).abs() < 1e-12 && y.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_union_takes_the_nearest_that_applied() {
+        // The line y = 0, or the grid of 2: the grid is nearer (1.9, 1.9).
+        let program = [
+            UNION, 2.0, 9.0, NEAREST, 1.0, 1.0, 1.0, LINE, 0.0, 0.0, 1.0, 0.0, 5.0, GRID, 2.0, 2.0,
+            0.0, 0.0,
+        ];
+        assert_eq!(apply(1.9, 1.9, &program), (2.0, 2.0, true));
+        assert_eq!(apply(1.1, 0.5, &program), (1.1, 0.0, true));
+        // Attracted to it within 0.5 only.
+        let mut attract = vec![ATTRACT_CONSTRAINT, 0.5, program.len() as f64];
+        attract.extend(program);
+        assert_eq!(apply(1.1, 0.4, &attract), (1.1, 0.0, true));
+        assert_eq!(apply(1.0, 0.9, &attract), (1.0, 0.9, false));
+    }
+
+    #[test]
+    fn a_half_plane_moves_only_a_point_outside() {
+        let x_at_least_2 = [NEAREST, 1.0, 1.0, 1.0, HALF_PLANE, 1.0, 2.0, 1.0];
+        assert_eq!(apply(1.0, 5.0, &x_at_least_2), (2.0, 5.0, true));
+        assert_eq!(apply(3.0, 5.0, &x_at_least_2), (3.0, 5.0, false));
+        let y_at_most_0 = [NEAREST, 1.0, 1.0, 1.0, HALF_PLANE, 0.0, 0.0, 0.0];
+        assert_eq!(apply(1.0, 5.0, &y_at_most_0), (1.0, 0.0, true));
     }
 
     #[test]

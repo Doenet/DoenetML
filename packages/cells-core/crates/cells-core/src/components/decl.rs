@@ -400,6 +400,19 @@ pub enum ConstrainTarget {
         /// and its `x` the function there. Only a function's may be.
         flipped: bool,
     },
+    /// The point is held in a region between graphs over an interval (a
+    /// `<regionBetweenCurves>`, a `<regionBetweenCurveXAxis>`), by its own
+    /// wiring as a graph is ridden: the target's props
+    /// `boundaryValue1`, `boundaryValue2` and its functions'
+    /// (`components::geometry::region_between_curves`). Decided by
+    /// element, for `flipped`.
+    Region {
+        /// Whether the region is between one function's graph and the
+        /// x-axis, rather than two functions' graphs.
+        x_axis: bool,
+        /// Whether the functions are of `y`, drawn `x = f(y)`.
+        flipped: bool,
+    },
     /// Decided per element, by what its record says it is (ADR 0087): a
     /// `<curve>` that is a function's graph is ridden as the function, a
     /// parametric or Bézier one refused. The function returns the target

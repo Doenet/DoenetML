@@ -2230,6 +2230,10 @@ impl VecOp {
                     _ => p | q,
                 }
             }
+            // A request lands on P as asked, whatever its attraction: Q,
+            // computed from P (a point held in a region, as
+            // `region_between_curves.rs` plans it), is no second path.
+            VecOp::Attract => 0b11,
             _ => u64::MAX,
         }
     }
@@ -2368,6 +2372,10 @@ impl VecOp {
             | VecOp::BinCounts { .. }
             | VecOp::Constrain { .. }
             | VecOp::Intersect { .. } => false,
+            // A point left where it is when what attracts it is missing,
+            // a coordinate missing of its own kept (a point held in a
+            // region, `region_between_curves.rs`).
+            VecOp::Attract => false,
             VecOp::Reduce { op, .. } => !matches!(
                 op,
                 Reduction::Between

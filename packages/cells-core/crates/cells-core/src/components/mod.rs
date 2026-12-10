@@ -525,6 +525,26 @@ component_types! {
     /// `<subsetOfRealsInput>`: a number line on which a subset of the
     /// reals is marked (ADR 0118).
     SubsetOfRealsInput => inputs::subset_of_reals_input::DEFINITION,
+    // regions-geometry group
+    /// `<pegboard>`: a lattice of pegs over its graph.
+    Pegboard => geometry::pegboard::DEFINITION,
+    /// `<regionHalfPlane>`: a half-plane a point may be constrained to.
+    RegionHalfPlane => geometry::region_half_plane::DEFINITION,
+    /// `<regionBetweenCurves>`: the region between two functions' graphs.
+    RegionBetweenCurves => geometry::region_between_curves::DEFINITION,
+    /// `<regionBetweenCurveXAxis>`: the region between a function's graph
+    /// and the x-axis.
+    RegionBetweenCurveXAxis => geometry::region_between_curve_x_axis::DEFINITION,
+    /// `<cobwebPolyline>`: a cobweb diagram of iterating a function.
+    CobwebPolyline => geometry::cobweb_polyline::DEFINITION,
+    /// `<periodicSet>`: a periodic set of numbers.
+    PeriodicSet => values::periodic_set::DEFINITION,
+    /// `<chart>`: the data of a chart of one series of values.
+    Chart => values::chart::DEFINITION,
+    /// `<attractToConstraint>` among a point's constraints (ADR 0080).
+    AttractToConstraint => geometry::attract_to_constraint::DEFINITION,
+    /// `<constraintUnion>` among a point's constraints (ADR 0080).
+    ConstraintUnion => geometry::constraint_union::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1085,8 +1105,18 @@ impl ComponentType {
 
     /// Whether prop `pi` of an element with `n_props` public props is
     /// interactive: marked so in the table, or a point of a list marked
-    /// so.
+    /// so. Of a capped list (ADR 0041 decision 2), only the entries' cells:
+    /// its named sequences and hide sequence are what its planner derives
+    /// (a cobweb's grades and its rows' `hide`).
     pub fn is_interactive_prop(self, n_props: usize, pi: usize) -> bool {
+        let n_table = self.prop_defs().len();
+        if pi >= n_table && self.live_len().is_some() {
+            let shape = self.shape();
+            let entries = shape.width() * shape.list_len(n_props);
+            if pi >= n_table + entries {
+                return false;
+            }
+        }
         self.is_marked(n_props, pi, |d| d.interactive, |l| l.interactive)
     }
 

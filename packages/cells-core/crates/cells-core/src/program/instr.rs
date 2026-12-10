@@ -216,6 +216,17 @@ pub enum SymKind {
         /// What it looks for.
         find: crate::program::TextFind,
     },
+    // regions-geometry group
+    /// A `<periodicSet>`'s value from its offsets (input 0: a list, or one
+    /// value), period (input 1) and least and greatest index (inputs 2 and
+    /// 3, numbers): the engine's `discrete_infinite_set`
+    /// ([`crate::sym::Engine::periodic_set`]), then 1 when two offsets
+    /// differ by a multiple of the period. Inputs 0 and 1 may be numbers
+    /// or math cells. No inverse.
+    PeriodicSet {
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
     /// 1 when input 0 is wholly blank (`isblank()`, D88 items 5 and 8):
     /// the blank, missing or NaN, or an expression that is the blank
     /// itself; 0 for anything else, `x + ＿` included. Never blank.
@@ -925,6 +936,7 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::LineCoeffs => 3,
             SymKind::MatchPattern { .. } => 2,
+            SymKind::PeriodicSet { .. } => 2,
             SymKind::Interpolate { n } => {
                 1 + crate::sym::interpolate::PIECE_OUT
                     * crate::sym::interpolate::max_pieces(n as usize)
@@ -984,7 +996,10 @@ impl SymKind {
         self.reads_text()
             || matches!(
                 self,
-                SymKind::Tuple { .. } | SymKind::ListOf { .. } | SymKind::OdeSolution { .. }
+                SymKind::Tuple { .. }
+                    | SymKind::ListOf { .. }
+                    | SymKind::OdeSolution { .. }
+                    | SymKind::PeriodicSet { .. }
             )
     }
 
@@ -1055,6 +1070,9 @@ impl SymKind {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
             },
+            SymKind::PeriodicSet { .. } => SymKind::PeriodicSet {
+                kinds: crate::program::texts::kinds_of(types),
+            },
             SymKind::JoinWith { n, sep, .. } => SymKind::JoinWith {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
@@ -1101,6 +1119,8 @@ impl SymKind {
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
                 | SymKind::MathOnBlank
+                // Its first output, the set; the second a number.
+                | SymKind::PeriodicSet { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
@@ -1296,6 +1316,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
+            OpSpec::Sym(SymKind::PeriodicSet { .. }) => 4,
             _ => unreachable!(),
         }
     }
@@ -1589,6 +1610,7 @@ mod arity {
                 by: crate::program::text_ops::SplitBy::Letter,
             }),
             OpSpec::Sym(SymKind::SplitPiece),
+            OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1748,12 +1770,13 @@ mod arity {
                     SymKind::SplitPiece => 85,
                     SymKind::OdeSolution { .. } => 86,
                     SymKind::OdeLatex { .. } => 87,
+                    SymKind::PeriodicSet { .. } => 88,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 116;
+    const N_TAGS: usize = 117;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
