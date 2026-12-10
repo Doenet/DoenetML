@@ -136,8 +136,9 @@ export default class Tabular extends BlockComponent {
         return [
             // PreTeXt writes the `<col>` elements ahead of the rows, and so
             // does HTML with its `<colgroup>`, so the column group comes first
-            // here as well. A `<column>` can be placed anywhere among the
-            // rows, though: it is placed by `colNum`, not by position.
+            // here as well. A `<column>` can be written anywhere among the
+            // rows, though: where it lands depends only on its `colNum` and
+            // the `<column>`s before it (`placeColumns`), not on the rows.
             {
                 group: "columns",
                 componentTypes: ["column"],

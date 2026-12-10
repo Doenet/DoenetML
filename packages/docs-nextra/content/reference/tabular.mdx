@@ -13,8 +13,8 @@ inside a `<tabular>{:dn}` component are the [`<row>{:dn}`](row.mdx) and [`<cell>
 components. Settings that belong to a whole column instead of a whole row go on
 [`<column>{:dn}`](column_table) components — that is where a column's width
 lives. A `<column>{:dn}` lands at the column its `colNum` names, or one past the
-previous `<column>{:dn}`; it holds no cells of its own here, because a
-`<tabular>{:dn}` is built row by row.
+previous `<column>{:dn}`. A `<tabular>{:dn}` is built row by row, so any
+`<cell>{:dn}` inside a `<column>{:dn}` is ignored, with a warning.
 
 Rows can also be added to or removed from a `<tabular>{:dn}` at runtime using the
 [`<callAction>{:dn}`](callAction) `addChildren` and `deleteChildren` actions. Added rows
