@@ -39,6 +39,9 @@
             ],
             "output": [
                 "pkg/**"
+            ],
+            "dependencies": [
+                "../doenetml-worker-rust:build:rust"
             ]
         },
         "test": {
