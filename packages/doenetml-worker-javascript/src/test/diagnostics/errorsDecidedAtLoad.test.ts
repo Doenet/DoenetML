@@ -1460,7 +1460,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a paragraph in a feedback in a repeat: the error with each iteration, after the feedback (DIAGNOSTICS-2.5, DIAGNOSTICS-1.1)",
+        "in a paragraph in a feedback in a repeat: the error with each iteration, after the feedback (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="q">q</p><repeat name="r" for="1 2" valueName="v"><feedback><p>$v $typo</p></feedback></repeat>`;

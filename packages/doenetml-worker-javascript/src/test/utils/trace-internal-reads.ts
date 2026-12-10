@@ -115,7 +115,11 @@ export function traceInternalRead(what: string) {
         read: what,
         stack: (new Error().stack ?? "")
             .split("\n")
-            .filter((line) => line.includes("/src/test/"))
+            .filter(
+                (line) =>
+                    line.includes("/src/test/") &&
+                    !line.includes("trace-internal-reads"),
+            )
             .slice(0, 6)
             .map((line) => line.trim()),
     });

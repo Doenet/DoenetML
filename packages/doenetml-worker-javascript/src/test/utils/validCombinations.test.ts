@@ -22,7 +22,9 @@ const coprimePair = (values: number[]) => gcd(values[0], values[1]) === 1;
 
 describe(
     "Valid combinations, found exactly (CHOICES-2.4) @group4",
-    { tags: principle("CHOICES-2.4") },
+    // A unit test of a module of the JavaScript core, which another core
+    // won't have.
+    { tags: [...principle("CHOICES-2.4"), "internal"] },
     () => {
         it("finds that a combination exists without looking at every value", () => {
             let looked = 0;
