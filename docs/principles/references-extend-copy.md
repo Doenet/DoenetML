@@ -591,7 +591,7 @@ hold nothing, the tag is missing while it does:
 
 | Cause | Diagnostic | While it lasts |
 |---|---|---|
-| no referent, an ambiguous name, a property the type doesn't have, a literal index below 1 | the same error as the bare reference (`e0104`–`e0106`, D75, **done by #TBD**); the cases of #2674 still open keep the warning (`w0104`, `w0181`) | missing, for good, shown as the error where its parent can show one, else with the error after the tag holding it (with the warning for the cases still open) |
+| no referent, an ambiguous name, a property the type doesn't have, a literal index below 1 | the same error as the bare reference (`e0104`–`e0106`, D75, **done by #2855**); the cases of #2674 still open keep the warning (`w0104`, `w0181`) | missing, for good, shown as the error where its parent can show one, else with the error after the tag holding it (with the warning for the cases still open) |
 | a name or index D74's every-branch rule rejects | the same error as the bare reference (`e0093`–`e0095`, since #2679) | in error |
 | no case active, a `<conditionalContent>` with no `<else>`, a case or option holding nothing | info | missing while no case holds one |
 | an index that names nothing because of its value | info `i0054` | missing until it names one |

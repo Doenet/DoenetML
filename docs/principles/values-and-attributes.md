@@ -293,7 +293,7 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
   `$f.minima`) give their members, possibly none. A bare `$g` shows what the group holds, but a
   property after a group of several names nothing (COLL-3, D41).
 
-Since D75 (**done by #TBD**), `$nothing` in the examples below, a name no component has, is an
+Since D75 (**done by #2855**), `$nothing` in the examples below, a name no component has, is an
 error at load (`e0104`); they hold for a reference that names nothing for now, such as an index
 past the end from a value (`$l[$i]`).
 

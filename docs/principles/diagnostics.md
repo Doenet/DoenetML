@@ -23,7 +23,7 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
     depends on the branch shown (D74). There is nothing reasonable to show. The branch cases are
     errors since #2679 (`e0093`–`e0095`). A name with no referent, an ambiguous name, a property
     the tag of its component doesn't have and a literal index below 1 are errors, bare or on a
-    tag (`e0104`–`e0106`), **done by #TBD** (part of #2674): shown in place where the parent can
+    tag (`e0104`–`e0106`), **done by #2855** (part of #2674): shown in place where the parent can
     show an error, and otherwise after the outermost tag holding it that can't (a `<math>`, a
     list, an `<answer>`, a `<feedback>` or table cell holding the `<p>`), which is made with a
     blank in the reference's place. **Known violation** (#2674):
@@ -34,8 +34,7 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
   `copyWithState` or `extend` too (D76). **Done by #2726** (`w0187` retired; a `<module>` attribute it doesn't declare too).
   **In every form the error sits at the attribute, and the tag is made as if it weren't
   written** (decided December 2026, #2738 item 1; DIAG-4, DIAG-5): `<math foo="1">x</math>`
-  shows `x`. **Known violation** (#2738): written plainly, the whole tag is the error, marked at
-  the tag; done so far on a copy only.
+  shows `x`. **Done by #2780** (closing #2738) for a tag written plainly as well as for a copy.
 - **Warning:** the DoenetML is valid, but almost certainly not what was meant, or does nothing.
   The author should change it. Examples:
   - an attribute ignored in deference to another (overspecified: `w0007`, `w0202`; written
@@ -190,15 +189,25 @@ shown (DIAG-8: every error shows as a box). The rest of the document
 renders. A reference to a component in error is missing (VAL-5): it shows a blank `＿`, and
 reports nothing more. The error is reported once, at its cause (DIAG-4, #2449).
 
+**Inside a tag that can't show an error** (a `<math>`, a list, an `<answer>`, a `<line>`, a
+`<feedback>` or table cell holding a `<p>`), the tag is made with a blank in the error's place, and
+the error is shown once, right after the outermost such tag, in the nearest tag that can show it,
+or below a `<graph>`. Content made in its parent's place (a case, an option, a repeat's template,
+a `<group>`) shows it where it is made, so a case not shown shows nothing until it is, though the
+error is reported at load (DIAG-7). Decided December 2026 on review of #2855, which does it for
+`e0104`–`e0106`. **Known violation** (#2857): other errors there (`<bogus/>`, `e0093`, `e0100`)
+still make the whole tag the error.
+
 **Known violations:**
 - **fixed by #2625** (D57): a state-variable cycle thrown while the document loads is rebuilt as
   `e0005` at one authored node, and the rest renders; since #2639 (D61), up to five independent
   cycles at load. **Left:** a cycle after an update or first reached after load still stops the
   document (D14, NAME-7, for the cells core);
 - a loop where no composite can be singled out still stops the document (#2425);
-- an unknown tag (or any child in error) inside a `<graph>` or `<point>` makes the whole graph
-  or point the error, since neither can show a child's error, so nothing else in the graph is
-  drawn (#2738 item 2);
+- **fixed by #2780** (#2738 item 2): an unknown tag (or any child in error) inside a `<graph>` or
+  `<point>` made the whole graph or point the error; the graph is drawn and shows the error below
+  it. **Left (#2857):** a `<bogus/>` in a graph's `<annotations>` or `<legend>` still makes the
+  whole `<annotations>` or `<legend>` the error, dropping its other children;
 - **fixed by #2724:** `<constrainToAngles>` and `<attractToAngles>` stopped the document at load
   (never ported to the current core); they now work, with a `center` attribute for the old
   `<point>` child (#1957). `<collaborateGroups>`, `<collaborateGroupSetup>`, the inputs'
