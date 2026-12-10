@@ -2102,9 +2102,12 @@ describe("Line tag tests @group3", async () => {
         ).closeTo(yIntercept, 1e-12);
     });
 
-    it("copy public state variables of line", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy public state variables of line",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <line name="l" through="(5,-4) (1,4)" />
   </graph>
@@ -2115,79 +2118,88 @@ describe("Line tag tests @group3", async () => {
   <p name="p4">Slope is <math extend="$l.slope" name="slope" />.</p>
   <p name="p5">Equation is <math extend="$l.equation" name="equation" />.</p>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("Variables are x and y.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("x-intercept is 3.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).eq("y-intercept is 6.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p4")].stateValues.text,
-        ).eq("Slope is -2.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("Variables are x and y.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("x-intercept is 3.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
+                    .text,
+            ).eq("y-intercept is 6.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p4")].stateValues
+                    .text,
+            ).eq("Slope is -2.");
 
-        // eventually hope we get a better form of the equation
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p5")].stateValues.text,
-        ).eq("Equation is 0 = -8 x - 4 y + 24.");
+            // eventually hope we get a better form of the equation
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p5")].stateValues
+                    .text,
+            ).eq("Equation is 0 = -8 x - 4 y + 24.");
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("l")
-            ].stateValues.equation.equals(me.fromText("y = -2x+6")),
-        ).to.be.true;
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l")].stateValues.var1
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l")].stateValues.var2
-                .tree,
-        ).eq("y");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l")].stateValues.slope
-                .tree,
-        ).eq(-2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l")].stateValues
-                .xIntercept.tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("l")].stateValues
-                .yIntercept.tree,
-        ).eq(6);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("var1")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("var2")].stateValues.value
-                .tree,
-        ).eq("y");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("xIntercept")].stateValues
-                .value.tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("yIntercept")].stateValues
-                .value.tree,
-        ).eq(6);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("slope")].stateValues
-                .value.tree,
-        ).eq(-2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("equation")
-            ].stateValues.value.equals(me.fromText("y = -2x+6")),
-        ).to.be.true;
-    });
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("l")
+                ].stateValues.equation.equals(me.fromText("y = -2x+6")),
+            ).to.be.true;
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l")].stateValues.var1
+                    .tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l")].stateValues.var2
+                    .tree,
+            ).eq("y");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l")].stateValues
+                    .slope.tree,
+            ).eq(-2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l")].stateValues
+                    .xIntercept.tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l")].stateValues
+                    .yIntercept.tree,
+            ).eq(6);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("var1")].stateValues
+                    .value.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("var2")].stateValues
+                    .value.tree,
+            ).eq("y");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("xIntercept")]
+                    .stateValues.value.tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("yIntercept")]
+                    .stateValues.value.tree,
+            ).eq(6);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("slope")].stateValues
+                    .value.tree,
+            ).eq(-2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("equation")
+                ].stateValues.value.equals(me.fromText("y = -2x+6")),
+            ).to.be.true;
+        },
+    );
 
     it("extracting point coordinates of symmetric line", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5573,9 +5585,12 @@ describe("Line tag tests @group3", async () => {
         expect(x).closeTo(20 * y, 1e-10);
     });
 
-    it("copy propIndex of points, array notation", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy propIndex of points, array notation",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <line name="l" through="(2,-3) (3,4)" />
     </graph>
@@ -5587,88 +5602,89 @@ describe("Line tag tests @group3", async () => {
     <p><math extend="$l.points[2][$n]" name="xa" /></p>
 
     `,
-        });
+            });
 
-        let t1x = 2,
-            t1y = -3;
-        let t2x = 3,
-            t2y = 4;
+            let t1x = 2,
+                t1y = -3;
+            let t2x = 3,
+                t2y = 4;
 
-        async function check_items(n: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function check_items(n: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            if (n === 1) {
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("Ps[1]")
-                    ].stateValues.xs.map((v) => v.tree),
-                ).eqls([t1x, t1y]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                        .value.tree,
-                ).eq(t2x);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                        .value.tree,
-                ).eq(t2x);
-            } else if (n === 2) {
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("Ps[1]")
-                    ].stateValues.xs.map((v) => v.tree),
-                ).eqls([t2x, t2y]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                        .value.tree,
-                ).eq(t2y);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                        .value.tree,
-                ).eq(t2y);
-            } else {
-                // an index that names nothing gives one blank entry (D40)
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
-                        .entriesMissing,
-                ).eqls([true]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                        .value.tree,
-                ).eq("\uff3f");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                        .value.tree,
-                ).eq("\uff3f");
+                if (n === 1) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("Ps[1]")
+                        ].stateValues.xs.map((v) => v.tree),
+                    ).eqls([t1x, t1y]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("x")]
+                            .stateValues.value.tree,
+                    ).eq(t2x);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("xa")]
+                            .stateValues.value.tree,
+                    ).eq(t2x);
+                } else if (n === 2) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("Ps[1]")
+                        ].stateValues.xs.map((v) => v.tree),
+                    ).eqls([t2x, t2y]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("x")]
+                            .stateValues.value.tree,
+                    ).eq(t2y);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("xa")]
+                            .stateValues.value.tree,
+                    ).eq(t2y);
+                } else {
+                    // an index that names nothing gives one blank entry (D40)
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("Ps")]
+                            .stateValues.entriesMissing,
+                    ).eqls([true]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("x")]
+                            .stateValues.value.tree,
+                    ).eq("\uff3f");
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("xa")]
+                            .stateValues.value.tree,
+                    ).eq("\uff3f");
+                }
+                expect(await resolvePathToNodeIdx("Ps[2]")).eq(-1);
             }
-            expect(await resolvePathToNodeIdx("Ps[2]")).eq(-1);
-        }
 
-        await check_items(NaN);
+            await check_items(NaN);
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(1);
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(1);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(2);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(2);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(3);
-    });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(3);
+        },
+    );
 
     it("display digits and decimals, overwrite in copies", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

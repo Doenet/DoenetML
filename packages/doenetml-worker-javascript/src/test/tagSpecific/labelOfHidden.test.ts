@@ -171,9 +171,12 @@ describe("The label of a hidden object @group2", async () => {
         ).eq("Hi there");
     });
 
-    it("a reference to a label in loose text of a section makes no cycle", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference to a label in loose text of a section makes no cycle",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <boolean name="flag">false</boolean>
 <section name="sec">
 Click the $toggle.label button.
@@ -187,35 +190,43 @@ See $P.label.
 <p><mathInput name="P"><label>the input</label></mathInput></p>
 </section>
 `,
-        });
+            });
 
-        const diagnostics = getDiagnosticsByType(core);
-        expect(diagnostics.errors).toHaveLength(0);
-        expect(diagnostics.warnings.map((w: any) => w.message)).eqls([]);
+            const diagnostics = getDiagnosticsByType(core);
+            expect(diagnostics.errors).toHaveLength(0);
+            expect(diagnostics.warnings.map((w: any) => w.message)).eqls([]);
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        // the loose text of a section, with the label a reference copies
-        async function looseText(name: string) {
-            const sec = stateVariables[await resolvePathToNodeIdx(name)];
-            return sec.activeChildren
-                .map((child: any) =>
-                    typeof child === "string"
-                        ? child
-                        : child.componentType === "label"
-                          ? stateVariables[child.componentIdx].stateValues.text
-                          : "",
-                )
-                .join("")
-                .trim();
-        }
-        expect(await looseText("sec")).eq("Click the Toggle the flag button.");
-        expect(await looseText("sec2")).eq("See the input.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("toggle")].stateValues
-                .label,
-        ).eq("Toggle the flag");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.label,
-        ).eq("the input");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            // the loose text of a section, with the label a reference copies
+            async function looseText(name: string) {
+                const sec = stateVariables[await resolvePathToNodeIdx(name)];
+                return sec.activeChildren
+                    .map((child: any) =>
+                        typeof child === "string"
+                            ? child
+                            : child.componentType === "label"
+                              ? stateVariables[child.componentIdx].stateValues
+                                    .text
+                              : "",
+                    )
+                    .join("")
+                    .trim();
+            }
+            expect(await looseText("sec")).eq(
+                "Click the Toggle the flag button.",
+            );
+            expect(await looseText("sec2")).eq("See the input.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("toggle")].stateValues
+                    .label,
+            ).eq("Toggle the flag");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .label,
+            ).eq("the input");
+        },
+    );
 });

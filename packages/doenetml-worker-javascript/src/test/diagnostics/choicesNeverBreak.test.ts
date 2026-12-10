@@ -154,41 +154,49 @@ describe("A requested variant's choices are taken as given @group4", async () =>
         });
     }
 
-    it("a select taking its indices gives the options it picks their subvariants", async () => {
-        const before = `<select name="s"><option><selectFromSequence name="a" to="10"/></option><option>b</option></select>`;
-        const after = `<select name="s" numToSelect="2"><option><selectFromSequence name="a" to="10" numToSelect="2"/></option><option>b</option></select>`;
-        for (const requestedVariantIndex of [1, 2, 3, 4]) {
-            const original = await load({
-                doenetML: before,
-                requestedVariantIndex,
-                variable: "selectedIndices",
-            });
-            const { errors, selected } = await load({
-                doenetML: after,
-                requestedVariant: original.generatedVariantInfo,
-                variable: "selectedIndices",
-            });
-            expect(errors).eqls([]);
-            expect(selected).eqls(original.selected);
-        }
-    });
+    it(
+        "a select taking its indices gives the options it picks their subvariants",
+        { tags: ["internal"] },
+        async () => {
+            const before = `<select name="s"><option><selectFromSequence name="a" to="10"/></option><option>b</option></select>`;
+            const after = `<select name="s" numToSelect="2"><option><selectFromSequence name="a" to="10" numToSelect="2"/></option><option>b</option></select>`;
+            for (const requestedVariantIndex of [1, 2, 3, 4]) {
+                const original = await load({
+                    doenetML: before,
+                    requestedVariantIndex,
+                    variable: "selectedIndices",
+                });
+                const { errors, selected } = await load({
+                    doenetML: after,
+                    requestedVariant: original.generatedVariantInfo,
+                    variable: "selectedIndices",
+                });
+                expect(errors).eqls([]);
+                expect(selected).eqls(original.selected);
+            }
+        },
+    );
 
-    it("choices from the variant the document generated are the same choices", async () => {
-        const doenetML = `<select name="s" numToSelect="2">a b c d e</select><selectFromSequence name="t" to="100" numToSelect="3"/>`;
-        for (const requestedVariantIndex of [1, 2, 3]) {
-            const first = await load({
-                doenetML,
-                requestedVariantIndex,
-                variable: "selectedIndices",
-            });
-            const specified = await load({
-                doenetML,
-                requestedVariant: first.generatedVariantInfo,
-                variable: "selectedIndices",
-            });
-            expect(specified.selected).eqls(first.selected);
-        }
-    });
+    it(
+        "choices from the variant the document generated are the same choices",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<select name="s" numToSelect="2">a b c d e</select><selectFromSequence name="t" to="100" numToSelect="3"/>`;
+            for (const requestedVariantIndex of [1, 2, 3]) {
+                const first = await load({
+                    doenetML,
+                    requestedVariantIndex,
+                    variable: "selectedIndices",
+                });
+                const specified = await load({
+                    doenetML,
+                    requestedVariant: first.generatedVariantInfo,
+                    variable: "selectedIndices",
+                });
+                expect(specified.selected).eqls(first.selected);
+            }
+        },
+    );
 });
 
 /**
@@ -246,20 +254,24 @@ describe("A selection that a value decides can't be made @group4", async () => {
     ];
 
     for (const { tag, doenetML, code, variable } of valueCases) {
-        it(`${tag}: an error at load in every variant (SEL-5)`, async () => {
-            for (const requestedVariantIndex of variantIndices) {
-                const { errors, infos, texts } = await load({
-                    doenetML,
-                    requestedVariantIndex,
-                    variable,
-                    paragraphs: ["p"],
-                });
-                expect(errors).eqls(["doenet-e0073"]);
-                expect(infos).not.toContain(code);
-                // the rest renders
-                expect(typeof texts.p).eq("string");
-            }
-        });
+        it(
+            `${tag}: an error at load in every variant (SEL-5)`,
+            { tags: ["internal"] },
+            async () => {
+                for (const requestedVariantIndex of variantIndices) {
+                    const { errors, infos, texts } = await load({
+                        doenetML,
+                        requestedVariantIndex,
+                        variable,
+                        paragraphs: ["p"],
+                    });
+                    expect(errors).eqls(["doenet-e0073"]);
+                    expect(infos).not.toContain(code);
+                    // the rest renders
+                    expect(typeof texts.p).eq("string");
+                }
+            },
+        );
     }
 
     // A `<select>` whose options a random index copies (`$g[$k]`): `k` is 1
@@ -276,37 +288,41 @@ ${p}`;
     const variantOptionsError =
         "doenet-e0073: DoenetML can't show that `<select>` can always select as written: the option it copies with `$g[$k]` can be a different option in each variant, so a variant may have no option for it, while another option names the variants it is for (`selectForVariants`). Copy an option that the DoenetML decides, or name no variants.";
 
-    it("a <select> whose options a value decides, with options for variants, is an error at load in every variant, and a reference to it is that error", async () => {
-        const doenetML = noOptionForVariant(
-            `<p name="p">A ${selectWithNoOption} B</p><p name="q">C $s D</p>`,
-        );
-        for (const requestedVariantIndex of [1, 2, 3, 4, 5, 6]) {
-            const { core, infos, texts } = await load({
-                doenetML,
-                requestedVariantIndex,
-                variable: "selectedIndices",
-                paragraphs: ["p", "q"],
-            });
-            const errors = getDiagnosticsByType(core).errors.map(
-                (d) => `${d.code}: ${d.message}`,
+    it(
+        "a <select> whose options a value decides, with options for variants, is an error at load in every variant, and a reference to it is that error",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = noOptionForVariant(
+                `<p name="p">A ${selectWithNoOption} B</p><p name="q">C $s D</p>`,
             );
-            expect(errors).eqls([variantOptionsError]);
-            expect(infos).not.toContain("doenet-e0033");
-            // the rest renders
-            expect(texts.p.startsWith("A ")).eq(true);
-            expect(texts.q.startsWith("C ")).eq(true);
-        }
+            for (const requestedVariantIndex of [1, 2, 3, 4, 5, 6]) {
+                const { core, infos, texts } = await load({
+                    doenetML,
+                    requestedVariantIndex,
+                    variable: "selectedIndices",
+                    paragraphs: ["p", "q"],
+                });
+                const errors = getDiagnosticsByType(core).errors.map(
+                    (d) => `${d.code}: ${d.message}`,
+                );
+                expect(errors).eqls([variantOptionsError]);
+                expect(infos).not.toContain("doenet-e0033");
+                // the rest renders
+                expect(texts.p.startsWith("A ")).eq(true);
+                expect(texts.q.startsWith("C ")).eq(true);
+            }
 
-        // with no option for variants, which options it copies decides
-        // nothing it is checked for
-        const { errors } = await load({
-            doenetML: `<setup><group name="options"><option>x</option><option>y</option></group><collect name="g" componentType="option" from="$options"/></setup>
+            // with no option for variants, which options it copies decides
+            // nothing it is checked for
+            const { errors } = await load({
+                doenetML: `<setup><group name="options"><option>x</option><option>y</option></group><collect name="g" componentType="option" from="$options"/></setup>
 <selectFromSequence name="k" from="1" to="2"/>
 <select name="s"><option copy="$g[$k]"/><option>z</option></select>`,
-            variable: "selectedIndices",
-        });
-        expect(errors).eqls([]);
-    });
+                variable: "selectedIndices",
+            });
+            expect(errors).eqls([]);
+        },
+    );
 
     const literalCases: { tag: string; doenetML: string; code: string }[] = [
         {
@@ -368,39 +384,47 @@ ${p}`;
     ];
 
     for (const { code, written, fromValue } of sequenceCases) {
-        it(`<selectFromSequence> ${code}: an error at load from a value, its own error when written`, async () => {
-            const valued = await load({ doenetML: fromValue });
-            expect(valued.errors).eqls(
-                code === "doenet-e0044" ? [code] : ["doenet-e0073"],
-            );
-            expect(valued.infos).not.toContain(code);
-            if (code === "doenet-e0044") {
-                // one combination is left, so the check finds a selection
-                // can be made; the select still rejects it, by excluding
-                // over 70% of them (`doenet-e0044`, left to the select,
-                // #2509 PR 16), and its failure is an error, as every
-                // selection's is
-                expect(valued.selected).eq(null);
-            }
+        it(
+            `<selectFromSequence> ${code}: an error at load from a value, its own error when written`,
+            { tags: ["internal"] },
+            async () => {
+                const valued = await load({ doenetML: fromValue });
+                expect(valued.errors).eqls(
+                    code === "doenet-e0044" ? [code] : ["doenet-e0073"],
+                );
+                expect(valued.infos).not.toContain(code);
+                if (code === "doenet-e0044") {
+                    // one combination is left, so the check finds a selection
+                    // can be made; the select still rejects it, by excluding
+                    // over 70% of them (`doenet-e0044`, left to the select,
+                    // #2509 PR 16), and its failure is an error, as every
+                    // selection's is
+                    expect(valued.selected).eq(null);
+                }
 
-            const literal = await load({ doenetML: written });
-            expect(literal.errors).eqls([code]);
-            expect(literal.infos).not.toContain(code);
-        });
+                const literal = await load({ doenetML: written });
+                expect(literal.errors).eqls([code]);
+                expect(literal.infos).not.toContain(code);
+            },
+        );
     }
 
     for (const { tag, doenetML, code } of literalCases) {
-        it(`${tag} written so it can't select is an error in every variant`, async () => {
-            for (const requestedVariantIndex of [1, 2, 3]) {
-                const { errors, infos } = await load({
-                    doenetML,
-                    requestedVariantIndex,
-                    variable: "selectedIndices",
-                });
-                expect(errors).eqls([code]);
-                expect(infos).not.toContain(code);
-            }
-        });
+        it(
+            `${tag} written so it can't select is an error in every variant`,
+            { tags: ["internal"] },
+            async () => {
+                for (const requestedVariantIndex of [1, 2, 3]) {
+                    const { errors, infos } = await load({
+                        doenetML,
+                        requestedVariantIndex,
+                        variable: "selectedIndices",
+                    });
+                    expect(errors).eqls([code]);
+                    expect(infos).not.toContain(code);
+                }
+            },
+        );
     }
 });
 
@@ -474,7 +498,7 @@ describe("A selection that couldn't be made, given back @group4", async () => {
     ];
 
     for (const { tag, doenetML, variable, code, type } of cases) {
-        it(`${tag}, reloaded`, async () => {
+        it(`${tag}, reloaded`, { tags: ["internal"] }, async () => {
             const first = await load({ doenetML, variable });
             expect(first[type === "load" ? "errors" : type]).toContain(code);
             const reloaded = await load({
@@ -487,7 +511,7 @@ describe("A selection that couldn't be made, given back @group4", async () => {
             expect(reloaded.numToSelect).eq(first.numToSelect);
         });
 
-        it(`${tag}, copied`, async () => {
+        it(`${tag}, copied`, { tags: ["internal"] }, async () => {
             const tagName = doenetML.match(/<(select\w*) name="s"/)![1];
             const { errors, infos } = await load({
                 doenetML: `${doenetML}<${tagName} copy="$s" name="c"/>`,
@@ -537,67 +561,88 @@ describe("Errors the DoenetML decides, beside ones a value decides @group4", asy
         expect([...counts].sort()).eqls([1, 2]);
     });
 
-    it("coprime values that random draws rarely find are found in every variant (SEL-4)", async () => {
-        // 1 and the even numbers to 2002: a coprime pair must include 1,
-        // which 200 random draws miss in some variants, so those variants
-        // draw among the coprime pairs exactly
-        const exclude = [...Array(1000).keys()].map((i) => 2 * i + 3).join(" ");
-        const doenetML = `<selectFromSequence name="s" from="1" to="2002" exclude="${exclude}" numToSelect="2" coprime/>`;
-        const pairs = new Set<string>();
-        for (const requestedVariantIndex of [1, 2, 3, 4, 5, 6, 7, 8]) {
-            const { errors, infos, selected } = await load({
-                doenetML,
-                requestedVariantIndex,
-            });
-            expect(errors).eqls([]);
-            // only that the number of variants can't be counted
-            // (`doenet-i0026`), which `coprime` always gives
-            expect(infos).eqls(["doenet-i0026"]);
-            expect(selected).toHaveLength(2);
-            expect(selected).toContain(1);
-            pairs.add(JSON.stringify(selected));
-        }
-        // a draw, not the same pair each time
-        expect(pairs.size).gt(1);
-    });
+    it(
+        "coprime values that random draws rarely find are found in every variant (SEL-4)",
+        { tags: ["internal"] },
+        async () => {
+            // 1 and the even numbers to 2002: a coprime pair must include 1,
+            // which 200 random draws miss in some variants, so those variants
+            // draw among the coprime pairs exactly
+            const exclude = [...Array(1000).keys()]
+                .map((i) => 2 * i + 3)
+                .join(" ");
+            const doenetML = `<selectFromSequence name="s" from="1" to="2002" exclude="${exclude}" numToSelect="2" coprime/>`;
+            const pairs = new Set<string>();
+            for (const requestedVariantIndex of [1, 2, 3, 4, 5, 6, 7, 8]) {
+                const { errors, infos, selected } = await load({
+                    doenetML,
+                    requestedVariantIndex,
+                });
+                expect(errors).eqls([]);
+                // only that the number of variants can't be counted
+                // (`doenet-i0026`), which `coprime` always gives
+                expect(infos).eqls(["doenet-i0026"]);
+                expect(selected).toHaveLength(2);
+                expect(selected).toContain(1);
+                pairs.add(JSON.stringify(selected));
+            }
+            // a draw, not the same pair each time
+            expect(pairs.size).gt(1);
+        },
+    );
 
-    it("coprime values rare among very many combinations are found quickly", async () => {
-        // 1 and the even numbers to 2000, three at a time: about 10^9
-        // combinations, of which only those holding 1 are coprime. Going
-        // through them all would not finish; they are counted instead.
-        const doenetML = `<sequence name="odds" from="3" to="1999" step="2" hide/>
+    it(
+        "coprime values rare among very many combinations are found quickly",
+        { tags: ["internal"] },
+        async () => {
+            // 1 and the even numbers to 2000, three at a time: about 10^9
+            // combinations, of which only those holding 1 are coprime. Going
+            // through them all would not finish; they are counted instead.
+            const doenetML = `<sequence name="odds" from="3" to="1999" step="2" hide/>
 <selectFromSequence name="s" from="1" to="2000" exclude="$odds" numToSelect="3" coprime/>`;
-        for (const requestedVariantIndex of [1, 2, 3, 4]) {
-            const { errors, selected } = await load({
-                doenetML,
-                requestedVariantIndex,
-            });
-            expect(errors).eqls([]);
-            expect(selected).toHaveLength(3);
-            expect(selected).toContain(1);
-        }
-    });
+            for (const requestedVariantIndex of [1, 2, 3, 4]) {
+                const { errors, selected } = await load({
+                    doenetML,
+                    requestedVariantIndex,
+                });
+                expect(errors).eqls([]);
+                expect(selected).toHaveLength(3);
+                expect(selected).toContain(1);
+            }
+        },
+    );
 
-    it("values with no common factor, but no coprime pair, are an error in every variant", async () => {
-        // 6, 10 and 15 have no common factor, but each two of them have one
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="6" to="15" exclude="7 8 9 11 12 13 14" coprime/>`;
-        for (const requestedVariantIndex of [1, 2, 3]) {
-            const { errors, selected } = await load({
-                doenetML,
-                requestedVariantIndex,
-            });
-            expect(errors).eqls(["doenet-e0045"]);
-            expect(selected).eq(null);
-        }
-    });
+    it(
+        "values with no common factor, but no coprime pair, are an error in every variant",
+        { tags: ["internal"] },
+        async () => {
+            // 6, 10 and 15 have no common factor, but each two of them have one
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="6" to="15" exclude="7 8 9 11 12 13 14" coprime/>`;
+            for (const requestedVariantIndex of [1, 2, 3]) {
+                const { errors, selected } = await load({
+                    doenetML,
+                    requestedVariantIndex,
+                });
+                expect(errors).eqls(["doenet-e0045"]);
+                expect(selected).eq(null);
+            }
+        },
+    );
 
-    it("coprime values that all share a factor are an error in every variant", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="2" to="4" exclude="3" coprime/>`;
-        for (const requestedVariantIndex of [1, 2, 3]) {
-            const { errors } = await load({ doenetML, requestedVariantIndex });
-            expect(errors).eqls(["doenet-e0045"]);
-        }
-    });
+    it(
+        "coprime values that all share a factor are an error in every variant",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="2" to="4" exclude="3" coprime/>`;
+            for (const requestedVariantIndex of [1, 2, 3]) {
+                const { errors } = await load({
+                    doenetML,
+                    requestedVariantIndex,
+                });
+                expect(errors).eqls(["doenet-e0045"]);
+            }
+        },
+    );
 
     it("selectForVariants doesn't take a reference, so it can't make the count a value", async () => {
         const doenetML = `<variantControl numVariants="2" variantNames="a b"/>
@@ -632,32 +677,40 @@ describe("What a selection is made from is fixed with it @group4", async () => {
     // from an input is an error at load (D39, SEL-1). A value that changes
     // after a selection is made, a repeat's value in an iteration that was
     // removed and made again, is in `selectionParameters.test.ts`.
-    it("a numToSelect or a range from an input is an error at load", async () => {
-        for (const doenetML of [
-            `<mathInput name="mi" prefill="1"/><select name="s" numToSelect="$mi">a b c d</select>`,
-            `<mathInput name="mi" prefill="1"/><selectFromSequence name="s" to="10" numToSelect="$mi"/>`,
-            `<mathInput name="mi" prefill="1"/><selectPrimeNumbers name="s" to="50" numToSelect="$mi"/>`,
-            `<mathInput name="mi" prefill="1"/><selectRandomNumbers name="s" numToSelect="$mi"/>`,
-            `<mathInput name="mi" prefill="10"/><selectFromSequence name="s" to="$mi"/>`,
-        ]) {
-            const { errors } = await load({ doenetML });
-            expect(errors, doenetML).eqls(["doenet-e0070"]);
-        }
-    });
+    it(
+        "a numToSelect or a range from an input is an error at load",
+        { tags: ["internal"] },
+        async () => {
+            for (const doenetML of [
+                `<mathInput name="mi" prefill="1"/><select name="s" numToSelect="$mi">a b c d</select>`,
+                `<mathInput name="mi" prefill="1"/><selectFromSequence name="s" to="10" numToSelect="$mi"/>`,
+                `<mathInput name="mi" prefill="1"/><selectPrimeNumbers name="s" to="50" numToSelect="$mi"/>`,
+                `<mathInput name="mi" prefill="1"/><selectRandomNumbers name="s" numToSelect="$mi"/>`,
+                `<mathInput name="mi" prefill="10"/><selectFromSequence name="s" to="$mi"/>`,
+            ]) {
+                const { errors } = await load({ doenetML });
+                expect(errors, doenetML).eqls(["doenet-e0070"]);
+            }
+        },
+    );
 
-    it("<selectRandomNumbers>: values replayed as given, even NaN", async () => {
-        const doenetML = `<selectRandomNumbers name="s" type="binomial" numTrials="-1"/>`;
-        const first = await load({ doenetML, requestedVariantIndex: 1 });
-        const replayed = await load({
-            doenetML,
-            requestedVariant: first.generatedVariantInfo,
-        });
-        // it can't select as written, which is an error, replayed or not
-        expect(first.errors).eqls(["doenet-w0129"]);
-        expect(replayed.errors).eqls(["doenet-w0129"]);
-        // taken as given: the variant, JSON round-tripped, holds `null`
-        expect(replayed.selected).eqls([null]);
-    });
+    it(
+        "<selectRandomNumbers>: values replayed as given, even NaN",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectRandomNumbers name="s" type="binomial" numTrials="-1"/>`;
+            const first = await load({ doenetML, requestedVariantIndex: 1 });
+            const replayed = await load({
+                doenetML,
+                requestedVariant: first.generatedVariantInfo,
+            });
+            // it can't select as written, which is an error, replayed or not
+            expect(first.errors).eqls(["doenet-w0129"]);
+            expect(replayed.errors).eqls(["doenet-w0129"]);
+            // taken as given: the variant, JSON round-tripped, holds `null`
+            expect(replayed.selected).eqls([null]);
+        },
+    );
 });
 
 /**
@@ -746,70 +799,86 @@ describe("Requested choices come before a fresh selection @group4", async () => 
         });
     }
 
-    it("a failure the DoenetML decides is still an error with choices given", async () => {
-        const original = await load({
-            doenetML: `<select name="s" numToSelect="2">a b c</select>`,
-            variable: "selectedIndices",
-        });
-        const replayed = await load({
-            doenetML: `<select name="s" numToSelect="4">a b c</select>`,
-            requestedVariant: original.generatedVariantInfo,
-            variable: "selectedIndices",
-        });
-        expect(replayed.errors).eqls(["doenet-e0035"]);
-    });
-
-    it("a coprime failure the DoenetML decides, found only from the values, is still an error with choices given", async () => {
-        // every value left, 2, 4 and 6, shares the factor 2, which the
-        // select finds before it would draw (`selectionWithRequested`)
-        const original = await load({
-            doenetML: `<selectFromSequence name="s" from="2" to="6" exclude="5" numToSelect="2" coprime/>`,
-        });
-        expect(original.errors).eqls([]);
-        const replayed = await load({
-            doenetML: `<selectFromSequence name="s" from="2" to="6" exclude="3 5" numToSelect="2" coprime/>`,
-            requestedVariant: original.generatedVariantInfo,
-        });
-        expect(replayed.errors).eqls(["doenet-e0045"]);
-        expect(replayed.selected).eq(null);
-    });
-
-    it("a selection whose weights come from an input is an error at load", async () => {
-        // an option's weight can't come from an input (D39, SEL-1)
-        const doenetML = `<mathInput name="w" prefill="1"/><select name="s"><option selectWeight="$w">a</option><option selectWeight="1-$w">b</option></select>`;
-        const { errors } = await load({ doenetML });
-        expect(errors).eqls(["doenet-e0070"]);
-    });
-
-    it("a copied option with no weight is taken when a variant gives it", async () => {
-        // a variant that picked the copied option while it had a weight
-        const weighted = (weight: string) =>
-            `<setup><option name="o" selectWeight="${weight}">q</option></setup><select name="s"><option>a</option><option copy="$o"/></select>`;
-        let variantPickingIt;
-        for (
-            let requestedVariantIndex = 1;
-            requestedVariantIndex <= 10;
-            requestedVariantIndex++
-        ) {
+    it(
+        "a failure the DoenetML decides is still an error with choices given",
+        { tags: ["internal"] },
+        async () => {
             const original = await load({
-                doenetML: weighted("1"),
-                requestedVariantIndex,
+                doenetML: `<select name="s" numToSelect="2">a b c</select>`,
                 variable: "selectedIndices",
             });
-            if (original.selected[0] === 2) {
-                variantPickingIt = original.generatedVariantInfo;
-                break;
+            const replayed = await load({
+                doenetML: `<select name="s" numToSelect="4">a b c</select>`,
+                requestedVariant: original.generatedVariantInfo,
+                variable: "selectedIndices",
+            });
+            expect(replayed.errors).eqls(["doenet-e0035"]);
+        },
+    );
+
+    it(
+        "a coprime failure the DoenetML decides, found only from the values, is still an error with choices given",
+        { tags: ["internal"] },
+        async () => {
+            // every value left, 2, 4 and 6, shares the factor 2, which the
+            // select finds before it would draw (`selectionWithRequested`)
+            const original = await load({
+                doenetML: `<selectFromSequence name="s" from="2" to="6" exclude="5" numToSelect="2" coprime/>`,
+            });
+            expect(original.errors).eqls([]);
+            const replayed = await load({
+                doenetML: `<selectFromSequence name="s" from="2" to="6" exclude="3 5" numToSelect="2" coprime/>`,
+                requestedVariant: original.generatedVariantInfo,
+            });
+            expect(replayed.errors).eqls(["doenet-e0045"]);
+            expect(replayed.selected).eq(null);
+        },
+    );
+
+    it(
+        "a selection whose weights come from an input is an error at load",
+        { tags: ["internal"] },
+        async () => {
+            // an option's weight can't come from an input (D39, SEL-1)
+            const doenetML = `<mathInput name="w" prefill="1"/><select name="s"><option selectWeight="$w">a</option><option selectWeight="1-$w">b</option></select>`;
+            const { errors } = await load({ doenetML });
+            expect(errors).eqls(["doenet-e0070"]);
+        },
+    );
+
+    it(
+        "a copied option with no weight is taken when a variant gives it",
+        { tags: ["internal"] },
+        async () => {
+            // a variant that picked the copied option while it had a weight
+            const weighted = (weight: string) =>
+                `<setup><option name="o" selectWeight="${weight}">q</option></setup><select name="s"><option>a</option><option copy="$o"/></select>`;
+            let variantPickingIt;
+            for (
+                let requestedVariantIndex = 1;
+                requestedVariantIndex <= 10;
+                requestedVariantIndex++
+            ) {
+                const original = await load({
+                    doenetML: weighted("1"),
+                    requestedVariantIndex,
+                    variable: "selectedIndices",
+                });
+                if (original.selected[0] === 2) {
+                    variantPickingIt = original.generatedVariantInfo;
+                    break;
+                }
             }
-        }
-        expect(variantPickingIt).toBeDefined();
-        const { selected, errors } = await load({
-            doenetML: weighted("0"),
-            requestedVariant: variantPickingIt,
-            variable: "selectedIndices",
-        });
-        expect(errors).eqls([]);
-        expect(selected).eqls([2]);
-    });
+            expect(variantPickingIt).toBeDefined();
+            const { selected, errors } = await load({
+                doenetML: weighted("0"),
+                requestedVariant: variantPickingIt,
+                variable: "selectedIndices",
+            });
+            expect(errors).eqls([]);
+            expect(selected).eqls([2]);
+        },
+    );
 });
 
 /**
@@ -851,129 +920,181 @@ describe("A reference to what cannot change decides a selection @group4", async 
     ];
 
     for (const { tag, select, variable, code } of cases) {
-        it(`${tag} from a reference to a literal is an error at load, in every variant`, async () => {
-            for (const requestedVariantIndex of [1, 2, 3]) {
-                const { errors, infos } = await load({
-                    doenetML: `<number name="n">4</number>${select("$n")}`,
-                    requestedVariantIndex,
+        it(
+            `${tag} from a reference to a literal is an error at load, in every variant`,
+            { tags: ["internal"] },
+            async () => {
+                for (const requestedVariantIndex of [1, 2, 3]) {
+                    const { errors, infos } = await load({
+                        doenetML: `<number name="n">4</number>${select("$n")}`,
+                        requestedVariantIndex,
+                        variable,
+                    });
+                    expect(errors).eqls([code]);
+                    expect(infos).not.toContain(code);
+                }
+            },
+        );
+
+        it(
+            `${tag} through a chain of references to literals is an error`,
+            { tags: ["internal"] },
+            async () => {
+                const { errors } = await load({
+                    doenetML: `<number name="m">4</number><number name="n">$m</number>${select("$n")}`,
                     variable,
                 });
                 expect(errors).eqls([code]);
-                expect(infos).not.toContain(code);
-            }
-        });
+            },
+        );
 
-        it(`${tag} through a chain of references to literals is an error`, async () => {
-            const { errors } = await load({
-                doenetML: `<number name="m">4</number><number name="n">$m</number>${select("$n")}`,
-                variable,
-            });
-            expect(errors).eqls([code]);
-        });
-
-        it(`${tag} from an input is an error at load, a reader can change it (SEL-1)`, async () => {
-            const { errors, infos } = await load({
-                doenetML: `<mathInput name="n" prefill="4"/>${select("$n")}`,
-                variable,
-            });
-            expect(errors).eqls(["doenet-e0070"]);
-            expect(infos).not.toContain(code);
-        });
-
-        it(`${tag} from a literal an input is bound to is an error at load, a reader can change it (SEL-1)`, async () => {
-            const { errors, infos } = await load({
-                doenetML: `<number name="n">4</number><mathInput bindValueTo="$n"/>${select("$n")}`,
-                variable,
-            });
-            expect(errors).eqls(["doenet-e0070"]);
-            expect(infos).not.toContain(code);
-        });
-
-        it(`${tag} from a literal in an iteration of a repeat is an error`, async () => {
-            const { errors } = await load({
-                doenetML: `<repeat name="r" for="1" valueName="v"><number name="n">4</number></repeat>${select("$r[1].n")}`,
-                variable,
-            });
-            expect(errors).eqls([code]);
-        });
-
-        it(`${tag} from a literal an input in an iteration of a repeat is bound to is an error at load, a reader can change it (SEL-1)`, async () => {
-            const { errors, infos } = await load({
-                doenetML: `<repeat name="r" for="1" valueName="v"><number name="n">4</number><mathInput bindValueTo="$n"/></repeat>${select("$r[1].n")}`,
-                variable,
-            });
-            expect(errors).eqls(["doenet-e0070"]);
-            expect(infos).not.toContain(code);
-        });
-
-        it(`${tag} from a literal a spreadsheet's cell references is an error at load, a reader can change it (SEL-1)`, async () => {
-            const { errors, infos } = await load({
-                doenetML: `<number name="n">4</number><spreadsheet><cell>$n</cell></spreadsheet>${select("$n")}`,
-                variable,
-            });
-            expect(errors).eqls(["doenet-e0070"]);
-            expect(infos).not.toContain(code);
-        });
-
-        it(`${tag} from a literal an input holds as its child is an error at load, a reader can change it (SEL-1)`, async () => {
-            for (const input of [
-                `<mathInput>$n</mathInput>`,
-                `<mathInput><math>$n</math></mathInput>`,
-            ]) {
+        it(
+            `${tag} from an input is an error at load, a reader can change it (SEL-1)`,
+            { tags: ["internal"] },
+            async () => {
                 const { errors, infos } = await load({
-                    doenetML: `<number name="n">4</number>${input}${select("$n")}`,
+                    doenetML: `<mathInput name="n" prefill="4"/>${select("$n")}`,
                     variable,
                 });
                 expect(errors).eqls(["doenet-e0070"]);
                 expect(infos).not.toContain(code);
-            }
-        });
+            },
+        );
 
-        it(`${tag} from a literal a fixed input holds as its child is an error`, async () => {
-            const { errors } = await load({
-                doenetML: `<number name="n">4</number><mathInput fixed>$n</mathInput>${select("$n")}`,
-                variable,
-            });
-            expect(errors).eqls([code]);
-        });
+        it(
+            `${tag} from a literal an input is bound to is an error at load, a reader can change it (SEL-1)`,
+            { tags: ["internal"] },
+            async () => {
+                const { errors, infos } = await load({
+                    doenetML: `<number name="n">4</number><mathInput bindValueTo="$n"/>${select("$n")}`,
+                    variable,
+                });
+                expect(errors).eqls(["doenet-e0070"]);
+                expect(infos).not.toContain(code);
+            },
+        );
 
-        it(`${tag} from a literal a fixed cell of a spreadsheet references is an error`, async () => {
-            for (const spreadsheet of [
-                `<spreadsheet><cell fixed>$n</cell></spreadsheet>`,
-                `<spreadsheet><row fixed><cell>Count</cell><cell>$n</cell></row></spreadsheet>`,
-            ]) {
+        it(
+            `${tag} from a literal in an iteration of a repeat is an error`,
+            { tags: ["internal"] },
+            async () => {
                 const { errors } = await load({
-                    doenetML: `<number name="n">4</number>${spreadsheet}${select("$n")}`,
+                    doenetML: `<repeat name="r" for="1" valueName="v"><number name="n">4</number></repeat>${select("$r[1].n")}`,
                     variable,
                 });
                 expect(errors).eqls([code]);
-            }
-        });
+            },
+        );
 
-        it(`${tag} from a literal in a fixed point in a group in a graph is an error`, async () => {
-            const { errors } = await load({
-                doenetML: `<number name="n">4</number><graph><group><point fixed>($n,1)</point></group></graph>${select("$n")}`,
-                variable,
-            });
-            expect(errors).eqls([code]);
-        });
+        it(
+            `${tag} from a literal an input in an iteration of a repeat is bound to is an error at load, a reader can change it (SEL-1)`,
+            { tags: ["internal"] },
+            async () => {
+                const { errors, infos } = await load({
+                    doenetML: `<repeat name="r" for="1" valueName="v"><number name="n">4</number><mathInput bindValueTo="$n"/></repeat>${select("$r[1].n")}`,
+                    variable,
+                });
+                expect(errors).eqls(["doenet-e0070"]);
+                expect(infos).not.toContain(code);
+            },
+        );
 
-        it(`${tag} from a literal in a point in a group a reader drags is an error at load, a reader can change it (SEL-1)`, async () => {
-            const { errors, infos } = await load({
-                doenetML: `<number name="n">4</number><graph><group><point>($n,1)</point></group></graph>${select("$n")}`,
-                variable,
-            });
-            expect(errors).eqls(["doenet-e0070"]);
-            expect(infos).not.toContain(code);
-        });
+        it(
+            `${tag} from a literal a spreadsheet's cell references is an error at load, a reader can change it (SEL-1)`,
+            { tags: ["internal"] },
+            async () => {
+                const { errors, infos } = await load({
+                    doenetML: `<number name="n">4</number><spreadsheet><cell>$n</cell></spreadsheet>${select("$n")}`,
+                    variable,
+                });
+                expect(errors).eqls(["doenet-e0070"]);
+                expect(infos).not.toContain(code);
+            },
+        );
 
-        it(`${tag} from another random choice is an error at load (SEL-5)`, async () => {
-            const { errors, infos } = await load({
-                doenetML: `<selectFromSequence name="n" from="4" to="5"/>${select("$n")}`,
-                variable,
-            });
-            expect(errors).eqls(["doenet-e0073"]);
-            expect(infos).not.toContain(code);
-        });
+        it(
+            `${tag} from a literal an input holds as its child is an error at load, a reader can change it (SEL-1)`,
+            { tags: ["internal"] },
+            async () => {
+                for (const input of [
+                    `<mathInput>$n</mathInput>`,
+                    `<mathInput><math>$n</math></mathInput>`,
+                ]) {
+                    const { errors, infos } = await load({
+                        doenetML: `<number name="n">4</number>${input}${select("$n")}`,
+                        variable,
+                    });
+                    expect(errors).eqls(["doenet-e0070"]);
+                    expect(infos).not.toContain(code);
+                }
+            },
+        );
+
+        it(
+            `${tag} from a literal a fixed input holds as its child is an error`,
+            { tags: ["internal"] },
+            async () => {
+                const { errors } = await load({
+                    doenetML: `<number name="n">4</number><mathInput fixed>$n</mathInput>${select("$n")}`,
+                    variable,
+                });
+                expect(errors).eqls([code]);
+            },
+        );
+
+        it(
+            `${tag} from a literal a fixed cell of a spreadsheet references is an error`,
+            { tags: ["internal"] },
+            async () => {
+                for (const spreadsheet of [
+                    `<spreadsheet><cell fixed>$n</cell></spreadsheet>`,
+                    `<spreadsheet><row fixed><cell>Count</cell><cell>$n</cell></row></spreadsheet>`,
+                ]) {
+                    const { errors } = await load({
+                        doenetML: `<number name="n">4</number>${spreadsheet}${select("$n")}`,
+                        variable,
+                    });
+                    expect(errors).eqls([code]);
+                }
+            },
+        );
+
+        it(
+            `${tag} from a literal in a fixed point in a group in a graph is an error`,
+            { tags: ["internal"] },
+            async () => {
+                const { errors } = await load({
+                    doenetML: `<number name="n">4</number><graph><group><point fixed>($n,1)</point></group></graph>${select("$n")}`,
+                    variable,
+                });
+                expect(errors).eqls([code]);
+            },
+        );
+
+        it(
+            `${tag} from a literal in a point in a group a reader drags is an error at load, a reader can change it (SEL-1)`,
+            { tags: ["internal"] },
+            async () => {
+                const { errors, infos } = await load({
+                    doenetML: `<number name="n">4</number><graph><group><point>($n,1)</point></group></graph>${select("$n")}`,
+                    variable,
+                });
+                expect(errors).eqls(["doenet-e0070"]);
+                expect(infos).not.toContain(code);
+            },
+        );
+
+        it(
+            `${tag} from another random choice is an error at load (SEL-5)`,
+            { tags: ["internal"] },
+            async () => {
+                const { errors, infos } = await load({
+                    doenetML: `<selectFromSequence name="n" from="4" to="5"/>${select("$n")}`,
+                    variable,
+                });
+                expect(errors).eqls(["doenet-e0073"]);
+                expect(infos).not.toContain(code);
+            },
+        );
     }
 });

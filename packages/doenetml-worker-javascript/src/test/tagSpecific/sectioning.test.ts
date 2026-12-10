@@ -160,9 +160,12 @@ describe("Sectioning tag tests @group3", async () => {
         await check_items(ansCredits);
     }
 
-    it("sections default to not aggregating scores", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sections default to not aggregating scores",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <title>Activity</title>
     <p>Credit achieved for $_document1.title:
     <number extend="$_document1.creditAchieved" name="docCa" />, or <number extend="$_document1.percentCreditAchieved" name="docPca" />%</p>
@@ -217,79 +220,84 @@ describe("Sectioning tag tests @group3", async () => {
 
     </section>
     `,
-        });
+            });
 
-        let weight = [1, 1, 2, 1, 0.5, 1, 1, 1, 3];
-        let totWeight = weight.reduce((a, b) => a + b);
+            let weight = [1, 1, 2, 1, 0.5, 1, 1, 1, 3];
+            let totWeight = weight.reduce((a, b) => a + b);
 
-        let sectionNames = [
-            "section1",
-            "section2",
-            "section21",
-            "section22",
-            "section221",
-            "section222",
-        ];
+            let sectionNames = [
+                "section1",
+                "section2",
+                "section21",
+                "section22",
+                "section221",
+                "section222",
+            ];
 
-        async function check_items(ansCredits: number[]) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function check_items(ansCredits: number[]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            for (let [i, credit] of ansCredits.entries()) {
+                for (let [i, credit] of ansCredits.entries()) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`ans${i + 1}`)
+                        ].stateValues.creditAchieved,
+                    ).eq(credit);
+                }
+
+                let docCredit =
+                    weight.reduce((a, c, i) => a + ansCredits[i] * c, 0) /
+                    totWeight;
+
                 expect(
-                    stateVariables[await resolvePathToNodeIdx(`ans${i + 1}`)]
+                    stateVariables[await resolvePathToNodeIdx("docCa")]
+                        .stateValues.value,
+                ).eq(docCredit);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("docPca")]
+                        .stateValues.value,
+                ).eq(docCredit * 100);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
                         .stateValues.creditAchieved,
-                ).eq(credit);
+                ).eq(docCredit);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .stateValues.percentCreditAchieved,
+                ).eq(docCredit * 100);
+                for (let name of sectionNames) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.creditAchieved,
+                    ).eq(0);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.percentCreditAchieved,
+                    ).eq(0);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`${name}Ca`)]
+                            .stateValues.value,
+                    ).eq(0);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`${name}Pca`)]
+                            .stateValues.value,
+                    ).eq(0);
+                }
             }
 
-            let docCredit =
-                weight.reduce((a, c, i) => a + ansCredits[i] * c, 0) /
-                totWeight;
+            await test_section_credit(core, resolvePathToNodeIdx, check_items);
+        },
+    );
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                    .value,
-            ).eq(docCredit);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("docPca")].stateValues
-                    .value,
-            ).eq(docCredit * 100);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .stateValues.creditAchieved,
-            ).eq(docCredit);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .stateValues.percentCreditAchieved,
-            ).eq(docCredit * 100);
-            for (let name of sectionNames) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .creditAchieved,
-                ).eq(0);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .percentCreditAchieved,
-                ).eq(0);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`${name}Ca`)]
-                        .stateValues.value,
-                ).eq(0);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`${name}Pca`)]
-                        .stateValues.value,
-                ).eq(0);
-            }
-        }
-
-        await test_section_credit(core, resolvePathToNodeIdx, check_items);
-    });
-
-    it("sections aggregating scores default to weight 1", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sections aggregating scores default to weight 1",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <document name="doc">
     <title>Activity</title>
     <p>Credit achieved for $doc.title:
@@ -346,91 +354,96 @@ describe("Sectioning tag tests @group3", async () => {
     </section>
     </document>
     `,
-        });
+            });
 
-        let weight = [1, 1, 2, 1, 0.5, 1, 1, 1, 3];
+            let weight = [1, 1, 2, 1, 0.5, 1, 1, 1, 3];
 
-        let sectionNames = [
-            "doc",
-            "section1",
-            "section2",
-            "section21",
-            "section22",
-            "section221",
-            "section222",
-        ];
+            let sectionNames = [
+                "doc",
+                "section1",
+                "section2",
+                "section21",
+                "section22",
+                "section221",
+                "section222",
+            ];
 
-        async function check_items(ansCredits: number[]) {
-            let sectionCredits = Array(7).fill(0);
+            async function check_items(ansCredits: number[]) {
+                let sectionCredits = Array(7).fill(0);
 
-            // section 1
-            sectionCredits[1] =
-                (ansCredits[1] * weight[1] + ansCredits[2] * weight[2]) /
-                (weight[1] + weight[2]);
+                // section 1
+                sectionCredits[1] =
+                    (ansCredits[1] * weight[1] + ansCredits[2] * weight[2]) /
+                    (weight[1] + weight[2]);
 
-            // section 21
-            sectionCredits[3] =
-                (ansCredits[4] * weight[4] + ansCredits[5] * weight[5]) /
-                (weight[4] + weight[5]);
-            // section 221
-            sectionCredits[5] = ansCredits[7];
-            // section 222
-            sectionCredits[6] = ansCredits[8];
+                // section 21
+                sectionCredits[3] =
+                    (ansCredits[4] * weight[4] + ansCredits[5] * weight[5]) /
+                    (weight[4] + weight[5]);
+                // section 221
+                sectionCredits[5] = ansCredits[7];
+                // section 222
+                sectionCredits[6] = ansCredits[8];
 
-            // section 2
-            sectionCredits[2] =
-                (ansCredits[3] * weight[3] +
-                    sectionCredits[3] +
-                    ansCredits[6] * weight[6] +
-                    sectionCredits[5] +
-                    sectionCredits[6]) /
-                (weight[3] + weight[6] + 3);
+                // section 2
+                sectionCredits[2] =
+                    (ansCredits[3] * weight[3] +
+                        sectionCredits[3] +
+                        ansCredits[6] * weight[6] +
+                        sectionCredits[5] +
+                        sectionCredits[6]) /
+                    (weight[3] + weight[6] + 3);
 
-            // doc
-            sectionCredits[0] =
-                (ansCredits[0] * weight[0] +
-                    sectionCredits[1] +
-                    sectionCredits[2]) /
-                (weight[0] + 2);
+                // doc
+                sectionCredits[0] =
+                    (ansCredits[0] * weight[0] +
+                        sectionCredits[1] +
+                        sectionCredits[2]) /
+                    (weight[0] + 2);
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            for (let [i, credit] of ansCredits.entries()) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`ans${i + 1}`)]
-                        .stateValues.creditAchieved,
-                ).eq(credit);
+                for (let [i, credit] of ansCredits.entries()) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`ans${i + 1}`)
+                        ].stateValues.creditAchieved,
+                    ).eq(credit);
+                }
+
+                for (let [i, name] of sectionNames.entries()) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.creditAchieved,
+                    ).eq(sectionCredits[i]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.percentCreditAchieved,
+                    ).eq(sectionCredits[i] * 100);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`${name}Ca`)]
+                            .stateValues.value,
+                    ).eq(sectionCredits[i]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`${name}Pca`)]
+                            .stateValues.value,
+                    ).eq(sectionCredits[i] * 100);
+                }
             }
 
-            for (let [i, name] of sectionNames.entries()) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .creditAchieved,
-                ).eq(sectionCredits[i]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .percentCreditAchieved,
-                ).eq(sectionCredits[i] * 100);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`${name}Ca`)]
-                        .stateValues.value,
-                ).eq(sectionCredits[i]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`${name}Pca`)]
-                        .stateValues.value,
-                ).eq(sectionCredits[i] * 100);
-            }
-        }
+            await test_section_credit(core, resolvePathToNodeIdx, check_items);
+        },
+    );
 
-        await test_section_credit(core, resolvePathToNodeIdx, check_items);
-    });
-
-    it("sections aggregating scores, with weights", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sections aggregating scores, with weights",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <document name="doc">
     <title>Activity</title>
     <p>Credit achieved for $doc.title:
@@ -487,93 +500,95 @@ describe("Sectioning tag tests @group3", async () => {
     </section>
     </document>
     `,
-        });
+            });
 
-        let weight = [1, 1, 2, 1, 0.5, 1, 1, 1, 3];
-        let sectionWeight = [NaN, 0.5, 2, 3, 4, 5, 1];
+            let weight = [1, 1, 2, 1, 0.5, 1, 1, 1, 3];
+            let sectionWeight = [NaN, 0.5, 2, 3, 4, 5, 1];
 
-        let sectionNames = [
-            "doc",
-            "section1",
-            "section2",
-            "section21",
-            "section22",
-            "section221",
-            "section222",
-        ];
+            let sectionNames = [
+                "doc",
+                "section1",
+                "section2",
+                "section21",
+                "section22",
+                "section221",
+                "section222",
+            ];
 
-        async function check_items(ansCredits: number[]) {
-            let sectionCredits = Array(7).fill(0);
+            async function check_items(ansCredits: number[]) {
+                let sectionCredits = Array(7).fill(0);
 
-            // section 1
-            sectionCredits[1] =
-                (ansCredits[1] * weight[1] + ansCredits[2] * weight[2]) /
-                (weight[1] + weight[2]);
+                // section 1
+                sectionCredits[1] =
+                    (ansCredits[1] * weight[1] + ansCredits[2] * weight[2]) /
+                    (weight[1] + weight[2]);
 
-            // section 21
-            sectionCredits[3] =
-                (ansCredits[4] * weight[4] + ansCredits[5] * weight[5]) /
-                (weight[4] + weight[5]);
-            // section 221
-            sectionCredits[5] = ansCredits[7];
-            // section 222
-            sectionCredits[6] = ansCredits[8];
+                // section 21
+                sectionCredits[3] =
+                    (ansCredits[4] * weight[4] + ansCredits[5] * weight[5]) /
+                    (weight[4] + weight[5]);
+                // section 221
+                sectionCredits[5] = ansCredits[7];
+                // section 222
+                sectionCredits[6] = ansCredits[8];
 
-            // section 22
-            sectionCredits[4] =
-                (ansCredits[6] * weight[6] +
-                    sectionCredits[5] * sectionWeight[5] +
-                    sectionCredits[6] * sectionWeight[6]) /
-                (weight[6] + sectionWeight[5] + sectionWeight[6]);
+                // section 22
+                sectionCredits[4] =
+                    (ansCredits[6] * weight[6] +
+                        sectionCredits[5] * sectionWeight[5] +
+                        sectionCredits[6] * sectionWeight[6]) /
+                    (weight[6] + sectionWeight[5] + sectionWeight[6]);
 
-            // section 2
-            sectionCredits[2] =
-                (ansCredits[3] * weight[3] +
-                    sectionCredits[3] * sectionWeight[3] +
-                    sectionCredits[4] * sectionWeight[4]) /
-                (weight[3] + sectionWeight[3] + sectionWeight[4]);
+                // section 2
+                sectionCredits[2] =
+                    (ansCredits[3] * weight[3] +
+                        sectionCredits[3] * sectionWeight[3] +
+                        sectionCredits[4] * sectionWeight[4]) /
+                    (weight[3] + sectionWeight[3] + sectionWeight[4]);
 
-            // doc
-            sectionCredits[0] =
-                (ansCredits[0] * weight[0] +
-                    sectionCredits[1] * sectionWeight[1] +
-                    sectionCredits[2] * sectionWeight[2]) /
-                (weight[0] + sectionWeight[1] + sectionWeight[2]);
+                // doc
+                sectionCredits[0] =
+                    (ansCredits[0] * weight[0] +
+                        sectionCredits[1] * sectionWeight[1] +
+                        sectionCredits[2] * sectionWeight[2]) /
+                    (weight[0] + sectionWeight[1] + sectionWeight[2]);
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            for (let [i, credit] of ansCredits.entries()) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`ans${i + 1}`)]
-                        .stateValues.creditAchieved,
-                ).eq(credit);
+                for (let [i, credit] of ansCredits.entries()) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`ans${i + 1}`)
+                        ].stateValues.creditAchieved,
+                    ).eq(credit);
+                }
+
+                for (let [i, name] of sectionNames.entries()) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.creditAchieved,
+                    ).eq(sectionCredits[i]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.percentCreditAchieved,
+                    ).eq(sectionCredits[i] * 100);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`${name}Ca`)]
+                            .stateValues.value,
+                    ).eq(sectionCredits[i]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`${name}Pca`)]
+                            .stateValues.value,
+                    ).eq(sectionCredits[i] * 100);
+                }
             }
 
-            for (let [i, name] of sectionNames.entries()) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .creditAchieved,
-                ).eq(sectionCredits[i]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .percentCreditAchieved,
-                ).eq(sectionCredits[i] * 100);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`${name}Ca`)]
-                        .stateValues.value,
-                ).eq(sectionCredits[i]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`${name}Pca`)]
-                        .stateValues.value,
-                ).eq(sectionCredits[i] * 100);
-            }
-        }
-
-        await test_section_credit(core, resolvePathToNodeIdx, check_items);
-    });
+            await test_section_credit(core, resolvePathToNodeIdx, check_items);
+        },
+    );
 
     it("section-wide check work button implies aggregate scores", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -611,7 +626,7 @@ describe("Sectioning tag tests @group3", async () => {
         ).eq(true);
     });
 
-    it("paragraphs", async () => {
+    it("paragraphs", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <paragraphs name="ps"><title>Some paragraphs</title>
@@ -636,7 +651,7 @@ describe("Sectioning tag tests @group3", async () => {
         expect(stateVariables[pNames[4]].stateValues.text).eq("Paragraph 2");
     });
 
-    it("copy and overwrite title", async () => {
+    it("copy and overwrite title", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <section includeAutoName includeAutoNumber name="sec">
@@ -1366,9 +1381,12 @@ describe("Sectioning tag tests @group3", async () => {
         ).eq("This is the text of the proof.");
     });
 
-    it("Exercise with statement, hint, givenanswer, and solution", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Exercise with statement, hint, givenanswer, and solution",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <exercise name="exer">
       <title name="title">An exercise</title>
@@ -1385,69 +1403,79 @@ describe("Sectioning tag tests @group3", async () => {
     </exercise>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("title")].stateValues
-                .value,
-        ).eq("An exercise");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("statement")]
-                .activeChildren,
-        ).eqls(["The exercise"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("hint")].stateValues
-                .title,
-        ).eq("Hint");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("hint")].stateValues.open,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("statement")]
-                .activeChildren,
-        ).eqls(["The exercise"]);
-        expect(stateVariables[await resolvePathToNodeIdx("pGivenAns")]).be
-            .undefined;
-        expect(stateVariables[await resolvePathToNodeIdx("pSol")]).be.undefined;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("title")].stateValues
+                    .value,
+            ).eq("An exercise");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("statement")]
+                    .activeChildren,
+            ).eqls(["The exercise"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("hint")].stateValues
+                    .title,
+            ).eq("Hint");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("hint")].stateValues
+                    .open,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("statement")]
+                    .activeChildren,
+            ).eqls(["The exercise"]);
+            expect(stateVariables[await resolvePathToNodeIdx("pGivenAns")]).be
+                .undefined;
+            expect(stateVariables[await resolvePathToNodeIdx("pSol")]).be
+                .undefined;
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("hint"),
-            actionName: "revealHint",
-            args: {},
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("hint")].stateValues.open,
-        ).eq(true);
-        expect(stateVariables[await resolvePathToNodeIdx("pGivenAns")]).be
-            .undefined;
-        expect(stateVariables[await resolvePathToNodeIdx("pSol")]).be.undefined;
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("hint"),
+                actionName: "revealHint",
+                args: {},
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("hint")].stateValues
+                    .open,
+            ).eq(true);
+            expect(stateVariables[await resolvePathToNodeIdx("pGivenAns")]).be
+                .undefined;
+            expect(stateVariables[await resolvePathToNodeIdx("pSol")]).be
+                .undefined;
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("givenAnswer"),
-            actionName: "revealSolution",
-            args: {},
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pGivenAns")].stateValues
-                .text,
-        ).eq("The correct answer");
-        expect(stateVariables[await resolvePathToNodeIdx("pSol")]).be.undefined;
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("givenAnswer"),
+                actionName: "revealSolution",
+                args: {},
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pGivenAns")]
+                    .stateValues.text,
+            ).eq("The correct answer");
+            expect(stateVariables[await resolvePathToNodeIdx("pSol")]).be
+                .undefined;
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("solution"),
-            actionName: "revealSolution",
-            args: {},
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pSol")].stateValues.text,
-        ).eq("Here's how you do it.");
-    });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("solution"),
+                actionName: "revealSolution",
+                args: {},
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pSol")].stateValues
+                    .text,
+            ).eq("Here's how you do it.");
+        },
+    );
 
-    it("Title color based on progress", async () => {
+    it("Title color based on progress", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 
@@ -1529,9 +1557,12 @@ describe("Sectioning tag tests @group3", async () => {
     // A hand-graded answer scores 0 until an instructor gets to it, which is
     // long after the reader has finished. The bar reflects what the reader can
     // act on, so by default it goes green once they have answered everything.
-    it("title color counts a hand-graded answer as completed once answered", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "title color counts a hand-graded answer as completed once answered",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <exercise name="exer" boxed notStartedColor="beige" inProgressColor="cyan" completedColor="blue">
       <title>An exercise</title>
 
@@ -1539,59 +1570,66 @@ describe("Sectioning tag tests @group3", async () => {
       <p>Why? <answer handGraded name="ans2" type="text" /></p>
     </exercise>
     `,
-        });
+            });
 
-        const exerIdx = await resolvePathToNodeIdx("exer");
-        const answer1Idx = await resolvePathToNodeIdx("ans1");
-        const answer2Idx = await resolvePathToNodeIdx("ans2");
+            const exerIdx = await resolvePathToNodeIdx("exer");
+            const answer1Idx = await resolvePathToNodeIdx("ans1");
+            const answer2Idx = await resolvePathToNodeIdx("ans2");
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const mathInputIdx =
-            stateVariables[answer1Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const textInputIdx =
-            stateVariables[answer2Idx].stateValues.inputChildren[0]
-                .componentIdx;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const mathInputIdx =
+                stateVariables[answer1Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const textInputIdx =
+                stateVariables[answer2Idx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        expect(stateVariables[exerIdx].stateValues.titleColor).eq("beige");
+            expect(stateVariables[exerIdx].stateValues.titleColor).eq("beige");
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answer1Idx, core });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answer1Idx, core });
 
-        // Half the answers are done, so the bar is in progress either way.
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[exerIdx].stateValues.titleColor).eq("cyan");
+            // Half the answers are done, so the bar is in progress either way.
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[exerIdx].stateValues.titleColor).eq("cyan");
 
-        // An untouched input is not an answer, so it does not finish the bar.
-        await submitAnswer({ componentIdx: answer2Idx, core });
+            // An untouched input is not an answer, so it does not finish the bar.
+            await submitAnswer({ componentIdx: answer2Idx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[exerIdx].stateValues.titleColor).eq("cyan");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[exerIdx].stateValues.titleColor).eq("cyan");
 
-        await updateTextInputValue({
-            text: "because it is",
-            componentIdx: textInputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answer2Idx, core });
+            await updateTextInputValue({
+                text: "because it is",
+                componentIdx: textInputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answer2Idx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[exerIdx].stateValues.titleColor).eq("blue");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[exerIdx].stateValues.titleColor).eq("blue");
 
-        // The score itself is still half, awaiting the grade.
-        expect(stateVariables[exerIdx].stateValues.creditAchieved).eq(0.5);
-    });
+            // The score itself is still half, awaiting the grade.
+            expect(stateVariables[exerIdx].stateValues.creditAchieved).eq(0.5);
+        },
+    );
 
     // The opt-out, for an instructor who wants the bar to mean "graded and
     // correct". It inherits, so setting it on the enclosing section covers
     // every section within.
-    it("completedColorRequiresCredit holds the bar until the grade arrives", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "completedColorRequiresCredit holds the bar until the grade arrives",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="outer" completedColorRequiresCredit>
       <exercise name="exer" boxed notStartedColor="beige" inProgressColor="cyan" completedColor="blue">
         <title>An exercise</title>
@@ -1612,60 +1650,71 @@ describe("Sectioning tag tests @group3", async () => {
       <p>Why? <answer handGraded name="ans" type="text" /></p>
     </exercise>
     `,
-        });
-
-        const exerIdx = await resolvePathToNodeIdx("exer");
-        const looseIdx = await resolvePathToNodeIdx("loose");
-        const optedOutIdx = await resolvePathToNodeIdx("optedOut");
-        const strictAnswerIdx = await resolvePathToNodeIdx("exer.ans");
-        const looseAnswerIdx = await resolvePathToNodeIdx("loose.ans");
-        const optedOutAnswerIdx = await resolvePathToNodeIdx("optedOut.ans");
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        // Inherited from the enclosing section rather than set on the exercise.
-        expect(
-            stateVariables[exerIdx].stateValues.completedColorRequiresCredit,
-        ).eq(true);
-        expect(
-            stateVariables[looseIdx].stateValues.completedColorRequiresCredit,
-        ).eq(false);
-
-        // An explicit value wins over an inheriting ancestor, in the direction
-        // that returns to the default as well as away from it. This is what the
-        // `usedDefault` guard buys: without it the ancestor would overwrite a
-        // value the author wrote out.
-        expect(
-            stateVariables[optedOutIdx].stateValues
-                .completedColorRequiresCredit,
-        ).eq(false);
-
-        for (const [answerIdx, sectionIdx] of [
-            [strictAnswerIdx, exerIdx],
-            [looseAnswerIdx, looseIdx],
-            [optedOutAnswerIdx, optedOutIdx],
-        ]) {
-            const textInputIdx =
-                stateVariables[answerIdx].stateValues.inputChildren[0]
-                    .componentIdx;
-            await updateTextInputValue({
-                text: "because it is",
-                componentIdx: textInputIdx,
-                core,
             });
-            await submitAnswer({ componentIdx: answerIdx, core });
-        }
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            const exerIdx = await resolvePathToNodeIdx("exer");
+            const looseIdx = await resolvePathToNodeIdx("loose");
+            const optedOutIdx = await resolvePathToNodeIdx("optedOut");
+            const strictAnswerIdx = await resolvePathToNodeIdx("exer.ans");
+            const looseAnswerIdx = await resolvePathToNodeIdx("loose.ans");
+            const optedOutAnswerIdx =
+                await resolvePathToNodeIdx("optedOut.ans");
 
-        // Same response, same ungraded score, opposite bars.
-        expect(stateVariables[exerIdx].stateValues.titleColor).eq("beige");
-        expect(stateVariables[looseIdx].stateValues.titleColor).eq("blue");
-        expect(stateVariables[optedOutIdx].stateValues.titleColor).eq("blue");
-        expect(stateVariables[exerIdx].stateValues.creditAchieved).eq(0);
-        expect(stateVariables[looseIdx].stateValues.creditAchieved).eq(0);
-        expect(stateVariables[optedOutIdx].stateValues.creditAchieved).eq(0);
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            // Inherited from the enclosing section rather than set on the exercise.
+            expect(
+                stateVariables[exerIdx].stateValues
+                    .completedColorRequiresCredit,
+            ).eq(true);
+            expect(
+                stateVariables[looseIdx].stateValues
+                    .completedColorRequiresCredit,
+            ).eq(false);
+
+            // An explicit value wins over an inheriting ancestor, in the direction
+            // that returns to the default as well as away from it. This is what the
+            // `usedDefault` guard buys: without it the ancestor would overwrite a
+            // value the author wrote out.
+            expect(
+                stateVariables[optedOutIdx].stateValues
+                    .completedColorRequiresCredit,
+            ).eq(false);
+
+            for (const [answerIdx, sectionIdx] of [
+                [strictAnswerIdx, exerIdx],
+                [looseAnswerIdx, looseIdx],
+                [optedOutAnswerIdx, optedOutIdx],
+            ]) {
+                const textInputIdx =
+                    stateVariables[answerIdx].stateValues.inputChildren[0]
+                        .componentIdx;
+                await updateTextInputValue({
+                    text: "because it is",
+                    componentIdx: textInputIdx,
+                    core,
+                });
+                await submitAnswer({ componentIdx: answerIdx, core });
+            }
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            // Same response, same ungraded score, opposite bars.
+            expect(stateVariables[exerIdx].stateValues.titleColor).eq("beige");
+            expect(stateVariables[looseIdx].stateValues.titleColor).eq("blue");
+            expect(stateVariables[optedOutIdx].stateValues.titleColor).eq(
+                "blue",
+            );
+            expect(stateVariables[exerIdx].stateValues.creditAchieved).eq(0);
+            expect(stateVariables[looseIdx].stateValues.creditAchieved).eq(0);
+            expect(stateVariables[optedOutIdx].stateValues.creditAchieved).eq(
+                0,
+            );
+        },
+    );
 
     // Mirrors the `completedColorRequiresCredit` example on the `<section>`
     // reference page, which nothing else executes — docs examples are rendered
@@ -1673,9 +1722,12 @@ describe("Sectioning tag tests @group3", async () => {
     // `aggregateScores` spelled out to roll up the answers it contains at all;
     // the third section here is the same markup without it, and is why the
     // example says so.
-    it("the section reference example for completedColorRequiresCredit", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "the section reference example for completedColorRequiresCredit",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section boxed aggregateScores name="lenient">
       <title>Colored once answered</title>
       <p><answer name="auto"><label>What is <m>1+1</m>?</label>2</answer></p>
@@ -1700,74 +1752,81 @@ describe("Sectioning tag tests @group3", async () => {
       </answer></p>
     </section>
     `,
-        });
+            });
 
-        const sectionNames = ["lenient", "strict", "unaggregated"] as const;
+            const sectionNames = ["lenient", "strict", "unaggregated"] as const;
 
-        async function answerSection(name: string) {
+            async function answerSection(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const autoIdx = await resolvePathToNodeIdx(`${name}.auto`);
+                const handIdx = await resolvePathToNodeIdx(`${name}.hand`);
+
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx:
+                        stateVariables[autoIdx].stateValues.inputChildren[0]
+                            .componentIdx,
+                    core,
+                });
+                await submitAnswer({ componentIdx: autoIdx, core });
+
+                await updateTextInputValue({
+                    text: "because it is",
+                    componentIdx:
+                        stateVariables[handIdx].stateValues.inputChildren[0]
+                            .componentIdx,
+                    core,
+                });
+                await submitAnswer({ componentIdx: handIdx, core });
+            }
+
+            // Every input the example creates carries a label, so the page does not
+            // model markup that trips the accessibility diagnostic. Matched on the
+            // record's `type` rather than on its English message, the way the
+            // heading-contrast tests below do.
+            expect(
+                core.core!.diagnostics.filter(
+                    (d: any) => d.type === "accessibility",
+                ),
+            ).eqls([]);
+
+            for (const name of sectionNames) {
+                await answerSection(name);
+            }
+
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const autoIdx = await resolvePathToNodeIdx(`${name}.auto`);
-            const handIdx = await resolvePathToNodeIdx(`${name}.hand`);
+            const titleColorOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .titleColor;
 
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx:
-                    stateVariables[autoIdx].stateValues.inputChildren[0]
-                        .componentIdx,
-                core,
-            });
-            await submitAnswer({ componentIdx: autoIdx, core });
+            // The claim the page makes: answering both questions turns the first
+            // banner green, and the second stays gray awaiting the grade.
+            expect(await titleColorOf("lenient")).eq("var(--lightGreen)");
+            expect(await titleColorOf("strict")).eq("var(--mainGray)");
 
-            await updateTextInputValue({
-                text: "because it is",
-                componentIdx:
-                    stateVariables[handIdx].stateValues.inputChildren[0]
-                        .componentIdx,
-                core,
-            });
-            await submitAnswer({ componentIdx: handIdx, core });
-        }
+            // And the reason `aggregateScores` is in the example: without it a
+            // plain section rolls up nothing, so the banner never turns green
+            // however much the reader answers.
+            expect(await titleColorOf("unaggregated")).eq("var(--mainGray)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("unaggregated")]
+                    .stateValues.creditAchieved,
+            ).eq(0);
+        },
+    );
 
-        // Every input the example creates carries a label, so the page does not
-        // model markup that trips the accessibility diagnostic. Matched on the
-        // record's `type` rather than on its English message, the way the
-        // heading-contrast tests below do.
-        expect(
-            core.core!.diagnostics.filter(
-                (d: any) => d.type === "accessibility",
-            ),
-        ).eqls([]);
-
-        for (const name of sectionNames) {
-            await answerSection(name);
-        }
-
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const titleColorOf = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .titleColor;
-
-        // The claim the page makes: answering both questions turns the first
-        // banner green, and the second stays gray awaiting the grade.
-        expect(await titleColorOf("lenient")).eq("var(--lightGreen)");
-        expect(await titleColorOf("strict")).eq("var(--mainGray)");
-
-        // And the reason `aggregateScores` is in the example: without it a
-        // plain section rolls up nothing, so the banner never turns green
-        // however much the reader answers.
-        expect(await titleColorOf("unaggregated")).eq("var(--mainGray)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("unaggregated")]
-                .stateValues.creditAchieved,
-        ).eq(0);
-    });
-
-    it("determine if starts with introduction or ends with conclusion", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "determine if starts with introduction or ends with conclusion",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <section name="sec1">
       <title>Section 1</title>
@@ -1813,59 +1872,63 @@ describe("Sectioning tag tests @group3", async () => {
       </conclusion>
     </section>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec1")].stateValues
-                .startsWithIntroduction,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec1")].stateValues
-                .endsWithConclusion,
-        ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec1")].stateValues
+                    .startsWithIntroduction,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec1")].stateValues
+                    .endsWithConclusion,
+            ).eq(true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec2")].stateValues
-                .startsWithIntroduction,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec2")].stateValues
-                .endsWithConclusion,
-        ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec2")].stateValues
+                    .startsWithIntroduction,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec2")].stateValues
+                    .endsWithConclusion,
+            ).eq(false);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec3")].stateValues
-                .startsWithIntroduction,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec3")].stateValues
-                .endsWithConclusion,
-        ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec3")].stateValues
+                    .startsWithIntroduction,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec3")].stateValues
+                    .endsWithConclusion,
+            ).eq(true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec4")].stateValues
-                .startsWithIntroduction,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec4")].stateValues
-                .endsWithConclusion,
-        ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec4")].stateValues
+                    .startsWithIntroduction,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec4")].stateValues
+                    .endsWithConclusion,
+            ).eq(false);
 
-        // `startsWithIntroduction`/`endsWithConclusion` look up
-        // `childIndicesToRender` in their own child list, so the two must be
-        // derived from the same (complete) list of children. The unrendered
-        // configuration children of `sec5` occupy slots in that list.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec5")].stateValues
-                .startsWithIntroduction,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec5")].stateValues
-                .endsWithConclusion,
-        ).eq(true);
-    });
+            // `startsWithIntroduction`/`endsWithConclusion` look up
+            // `childIndicesToRender` in their own child list, so the two must be
+            // derived from the same (complete) list of children. The unrendered
+            // configuration children of `sec5` occupy slots in that list.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec5")].stateValues
+                    .startsWithIntroduction,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec5")].stateValues
+                    .endsWithConclusion,
+            ).eq(true);
+        },
+    );
 
     /**
      * The component indices of the children a section actually handed to the
@@ -2156,9 +2219,12 @@ describe("Sectioning tag tests @group3", async () => {
     // it would have had if it had been a list item all along. This is the guard
     // on the gate: without the rebuild, the lead stays `null` and nothing is
     // delegated to.
-    it("picks up a lead when a section becomes a list item", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "picks up a lead when a section becomes a list item",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <booleanInput name="b" />
 <section name="sec" asList="$b">
   <problem name="prob">
@@ -2166,44 +2232,46 @@ describe("Sectioning tag tests @group3", async () => {
     <p name="lead">Lead</p>
   </problem>
 </section>`,
-        });
+            });
 
-        async function leadOfProb() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return {
-                isListItem:
-                    stateVariables[await resolvePathToNodeIdx("prob")]
-                        .stateValues.isListItem,
-                lead:
-                    stateVariables[await resolvePathToNodeIdx("prob")]
-                        .stateValues.firstVisibleChild?.componentIdx ?? null,
-                leadDelegatedTo:
-                    stateVariables[await resolvePathToNodeIdx("lead")]
-                        .stateValues.renderInlineForListItem,
-            };
-        }
+            async function leadOfProb() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return {
+                    isListItem:
+                        stateVariables[await resolvePathToNodeIdx("prob")]
+                            .stateValues.isListItem,
+                    lead:
+                        stateVariables[await resolvePathToNodeIdx("prob")]
+                            .stateValues.firstVisibleChild?.componentIdx ??
+                        null,
+                    leadDelegatedTo:
+                        stateVariables[await resolvePathToNodeIdx("lead")]
+                            .stateValues.renderInlineForListItem,
+                };
+            }
 
-        expect(await leadOfProb()).eqls({
-            isListItem: false,
-            lead: null,
-            leadDelegatedTo: false,
-        });
+            expect(await leadOfProb()).eqls({
+                isListItem: false,
+                lead: null,
+                leadDelegatedTo: false,
+            });
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
 
-        expect(await leadOfProb()).eqls({
-            isListItem: true,
-            lead: await resolvePathToNodeIdx("lead"),
-            leadDelegatedTo: true,
-        });
-    });
+            expect(await leadOfProb()).eqls({
+                isListItem: true,
+                lead: await resolvePathToNodeIdx("lead"),
+                leadDelegatedTo: true,
+            });
+        },
+    );
 
     // Asking a child for its `hiddenIgnoreParent` is not free: it reaches the
     // child's `hide`, an author may point `hide` at another component's `hidden`,
@@ -2814,61 +2882,65 @@ describe("Sectioning tag tests @group3", async () => {
 
         // The divisions a `<select>` or `<shuffle>` puts in a container are
         // numbered in the order they are shown.
-        it("divisions selected or shuffled into a container are numbered in the order shown", async () => {
-            for (const composite of ["select", "shuffle"]) {
-                const children =
-                    composite === "select"
-                        ? `<select numToSelect="3">
+        it(
+            "divisions selected or shuffled into a container are numbered in the order shown",
+            { tags: ["internal"] },
+            async () => {
+                for (const composite of ["select", "shuffle"]) {
+                    const children =
+                        composite === "select"
+                            ? `<select numToSelect="3">
     <option><section><title>X</title></section></option>
     <option><section><title>Y</title></section></option>
     <option><section><title>Z</title></section></option>
   </select>`
-                        : `<shuffle>
+                            : `<shuffle>
     <section><title>X</title></section>
     <section><title>Y</title></section>
     <section><title>Z</title></section>
   </shuffle>`;
-                const orders = new Set<string>();
-                for (const requestedVariantIndex of [1, 2, 3]) {
-                    const { core, resolvePathToNodeIdx } = await createTestCore(
-                        {
-                            doenetML: `
+                    const orders = new Set<string>();
+                    for (const requestedVariantIndex of [1, 2, 3]) {
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({
+                                doenetML: `
 <section name="a"/>
 <div name="d">
   ${children}
 </div>
 <section name="b"/>`,
-                            requestedVariantIndex,
-                        },
-                    );
-                    const stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    const shown = stateVariables[
-                        await resolvePathToNodeIdx("d")
-                    ].activeChildren
-                        .filter((child: any) => typeof child === "object")
-                        .map(
-                            (child: any) =>
-                                stateVariables[child.componentIdx].stateValues,
-                        )
-                        .filter((sv: any) => sv.sectionNumber !== undefined);
-                    orders.add(shown.map((sv: any) => sv.title).join(""));
-                    expect(shown.map((sv: any) => sv.sectionNumber)).eqls([
-                        "2",
-                        "3",
-                        "4",
-                    ]);
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("b")]
-                            .stateValues.sectionNumber,
-                    ).eq("5");
+                                requestedVariantIndex,
+                            });
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        const shown = stateVariables[
+                            await resolvePathToNodeIdx("d")
+                        ].activeChildren
+                            .filter((child: any) => typeof child === "object")
+                            .map(
+                                (child: any) =>
+                                    stateVariables[child.componentIdx]
+                                        .stateValues,
+                            )
+                            .filter(
+                                (sv: any) => sv.sectionNumber !== undefined,
+                            );
+                        orders.add(shown.map((sv: any) => sv.title).join(""));
+                        expect(shown.map((sv: any) => sv.sectionNumber)).eqls([
+                            "2",
+                            "3",
+                            "4",
+                        ]);
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx("b")]
+                                .stateValues.sectionNumber,
+                        ).eq("5");
+                    }
+                    // The variants put the divisions in different orders.
+                    expect(orders.size).greaterThan(1);
                 }
-                // The variants put the divisions in different orders.
-                expect(orders.size).greaterThan(1);
-            }
-        });
+            },
+        );
 
         // Regression guard: inside a `<problems>`, the problems are numbered
         // as items of its list, through a cascade, while the `<problems>`
@@ -3443,29 +3515,33 @@ describe("Sectioning tag tests @group3", async () => {
             expect(getDiagnosticsByType(core).errors).eqls([]);
         });
 
-        it("a sectioning component numbered as a list item", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a sectioning component numbered as a list item",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="sec" asList>
   <problem name="p1"/>
   <problem name="p2"/>
 </section>
 <p name="p">$p2.ownNumber, $p2.sectionNumber</p>
 `,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
-                    .isListItem,
-            ).eq(true);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).eq("2, 2");
-        });
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                        .isListItem,
+                ).eq(true);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                ).eq("2, 2");
+            },
+        );
 
         it("two references that a repeat's count reads are each e0005", async () => {
             // Without `ownnumber` among the numbering check's properties,
@@ -3533,9 +3609,12 @@ describe("Sectioning tag tests @group3", async () => {
     // to a property, in the section's siblings, in a div before it, or in its
     // parent's siblings. It failed with a circular dependency (#2614 item
     // 2a).
-    it("a composite that can make no section reads the number of a section after it", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a composite that can make no section reads the number of a section after it",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="bi"/>
     <section name="first"/>
     <conditionalContent name="cc"><case condition="$s.sectionNumber = 3"><text>third</text></case><else><text>not third</text></else></conditionalContent>
@@ -3557,39 +3636,42 @@ describe("Sectioning tag tests @group3", async () => {
     <p name="pb">$cb</p>
     <p name="pr">$r</p>
     `,
-        });
-        async function check(sNumber: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("first")).sectionNumber).eq("1");
-            expect((await sv("s")).sectionNumber).eq(sNumber);
-            expect((await sv("pc")).text).eq(
-                sNumber === "3" ? "third" : "not third",
-            );
-            expect((await sv("po")).text).eq(sNumber);
-            expect((await sv("pr")).text).eq(
-                Array.from({ length: Number(sNumber) }, (_, i) => i + 1).join(
-                    ", ",
-                ),
-            );
-            expect((await sv("t")).value).eq(`Section ${sNumber}`);
-            expect((await sv("b")).sectionNumber).eq("2");
-            expect((await sv("pb")).text).eq("second");
-        }
-        await check("2");
-        expect(getDiagnosticsByType(core).errors).eqls([]);
+            });
+            async function check(sNumber: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("first")).sectionNumber).eq("1");
+                expect((await sv("s")).sectionNumber).eq(sNumber);
+                expect((await sv("pc")).text).eq(
+                    sNumber === "3" ? "third" : "not third",
+                );
+                expect((await sv("po")).text).eq(sNumber);
+                expect((await sv("pr")).text).eq(
+                    Array.from(
+                        { length: Number(sNumber) },
+                        (_, i) => i + 1,
+                    ).join(", "),
+                );
+                expect((await sv("t")).value).eq(`Section ${sNumber}`);
+                expect((await sv("b")).sectionNumber).eq("2");
+                expect((await sv("pb")).text).eq("second");
+            }
+            await check("2");
+            expect(getDiagnosticsByType(core).errors).eqls([]);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        await check("3");
-    });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            await check("3");
+        },
+    );
 
     // A composite given the type of a section makes exactly one, so it is
     // counted as one without waiting for it to expand, and it can read the
@@ -3817,9 +3899,12 @@ describe("Sectioning tag tests @group3", async () => {
     // failed with a circular dependency. A placeholder for a pass-through
     // such as a `<div>`, or for a composite that may make a section, still
     // waits, as does such a composite with no type (the tests above).
-    it("a text before a section reads the section's number", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a text before a section reads the section's number",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="bi"/>
     <text name="t1" extend="$s.sectionNumber"/>
     <div>
@@ -3829,29 +3914,31 @@ describe("Sectioning tag tests @group3", async () => {
     </div>
     <problem><text name="t2" extend="$a.sectionNumber"/><part name="a"/></problem>
     `,
-        });
-        async function check(sNumber: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("s")).sectionNumber).eq(sNumber);
-            expect((await sv("t1")).value).eq(sNumber);
-            expect((await sv("n1")).value).eq(Number(sNumber));
-            expect((await sv("a")).sectionNumber).eq("1");
-            expect((await sv("t2")).value).eq("1");
-        }
-        await check("1");
+            });
+            async function check(sNumber: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("s")).sectionNumber).eq(sNumber);
+                expect((await sv("t1")).value).eq(sNumber);
+                expect((await sv("n1")).value).eq(Number(sNumber));
+                expect((await sv("a")).sectionNumber).eq("1");
+                expect((await sv("t2")).value).eq("1");
+            }
+            await check("1");
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        await check("2");
-    });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            await check("2");
+        },
+    );
 
     // A section or `<div>` that extends one written later, or one in a
     // `<repeatForSequence>`, is made in place as a section or `<div>` (not a
@@ -3935,8 +4022,11 @@ describe("Sectioning tag tests @group3", async () => {
     // read "one" while `s` was 3, from the text of the `<p>` the case holds,
     // which is made, and withheld, whatever the condition: it was never
     // shown.
-    it("a condition reading a section's number agrees with the number", async () => {
-        const doenetML = `
+    it(
+        "a condition reading a section's number agrees with the number",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <booleanInput name="bi"/>
     <conditionalContent condition="$bi"><section/></conditionalContent>
     <group><section/><section/></group>
@@ -3946,75 +4036,82 @@ describe("Sectioning tag tests @group3", async () => {
     <conditionalContent name="cc3" condition="$s.sectionNumber = 1"><p name="p3">one</p></conditionalContent>
     <boolean name="b">$s.sectionNumber = 3</boolean>
     `;
-        const shownParagraphs: number[][] = [];
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-            updateRenderersCallback: (batch: any) => {
-                for (const instruction of batch.updateInstructions ?? []) {
-                    for (const state of instruction.rendererStatesToUpdate ??
-                        []) {
-                        if (state.componentIdx === 0) {
-                            shownParagraphs.push(
-                                (state.childrenInstructions ?? [])
-                                    .filter(
-                                        (child: any) =>
-                                            typeof child === "object" &&
-                                            child.componentType === "p",
-                                    )
-                                    .map((child: any) => child.componentIdx),
-                            );
+            const shownParagraphs: number[][] = [];
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                    updateRenderersCallback: (batch: any) => {
+                        for (const instruction of batch.updateInstructions ??
+                            []) {
+                            for (const state of instruction.rendererStatesToUpdate ??
+                                []) {
+                                if (state.componentIdx === 0) {
+                                    shownParagraphs.push(
+                                        (state.childrenInstructions ?? [])
+                                            .filter(
+                                                (child: any) =>
+                                                    typeof child === "object" &&
+                                                    child.componentType === "p",
+                                            )
+                                            .map(
+                                                (child: any) =>
+                                                    child.componentIdx,
+                                            ),
+                                    );
+                                }
+                            }
                         }
-                    }
-                }
-            },
-        });
+                    },
+                });
 
-        async function check(three: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const svOf = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)];
-            expect((await svOf("s")).stateValues.sectionNumber).eq(
-                three ? "3" : "4",
-            );
-            expect((await svOf("b")).stateValues.value).eq(three);
-            expect((await svOf("cc1")).stateValues.selectedIndex).eq(
-                three ? 0 : null,
-            );
-            expect((await svOf("cc2")).stateValues.selectedIndex).eq(
-                three ? 0 : null,
-            );
-            expect((await svOf("cc3")).stateValues.selectedIndex).eq(null);
-            // what the document shows
-            const shown = stateVariables[0].activeChildren
-                .map((child: any) => child.componentIdx)
-                .filter(
-                    (idx: number) => stateVariables[idx]?.componentType === "p",
-                )
-                .map((idx: number) => stateVariables[idx].stateValues.text);
-            expect(shown).eqls(three ? ["three", "three"] : []);
-        }
+            async function check(three: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const svOf = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)];
+                expect((await svOf("s")).stateValues.sectionNumber).eq(
+                    three ? "3" : "4",
+                );
+                expect((await svOf("b")).stateValues.value).eq(three);
+                expect((await svOf("cc1")).stateValues.selectedIndex).eq(
+                    three ? 0 : null,
+                );
+                expect((await svOf("cc2")).stateValues.selectedIndex).eq(
+                    three ? 0 : null,
+                );
+                expect((await svOf("cc3")).stateValues.selectedIndex).eq(null);
+                // what the document shows
+                const shown = stateVariables[0].activeChildren
+                    .map((child: any) => child.componentIdx)
+                    .filter(
+                        (idx: number) =>
+                            stateVariables[idx]?.componentType === "p",
+                    )
+                    .map((idx: number) => stateVariables[idx].stateValues.text);
+                expect(shown).eqls(three ? ["three", "three"] : []);
+            }
 
-        await check(true);
-        // the `<p>`s first sent to the viewer
-        expect(shownParagraphs[0]?.length).eq(2);
+            await check(true);
+            // the `<p>`s first sent to the viewer
+            expect(shownParagraphs[0]?.length).eq(2);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        await check(false);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            await check(false);
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        await check(false);
-    });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            await check(false);
+        },
+    );
 });
 
 describe("Section heading color accessibility diagnostics @group3", async () => {

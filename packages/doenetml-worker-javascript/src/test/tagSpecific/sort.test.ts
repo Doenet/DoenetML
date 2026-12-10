@@ -57,7 +57,7 @@ describe("Sort tag tests @group4", async () => {
         }
     }
 
-    it("sort numbers and math", async () => {
+    it("sort numbers and math", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort>
@@ -92,43 +92,51 @@ describe("Sort tag tests @group4", async () => {
         await test_sort({ core, resolvePathToNodeIdx, sorted_result });
     });
 
-    it("sort a referenced list with an explicit type", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sort a referenced list with an explicit type",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <textList name="names">Ann Cal Bob</textList>
   <p name="pList"><sort type="text">$names Zoe</sort></p>
   `,
-        });
+            });
 
-        // `type` says what bare strings become; a reference already has a type
-        // of its own, so it is passed through rather than wrapped. Wrapping it
-        // used to fuse the list into the single value "Ann, Cal, Bob", leaving
-        // only two things to sort.
-        await test_sort({
-            core,
-            resolvePathToNodeIdx,
-            sorted_result: ["Ann", "Bob", "Cal", "Zoe"],
-            replacements_all_of_type: "text",
-        });
-    });
+            // `type` says what bare strings become; a reference already has a type
+            // of its own, so it is passed through rather than wrapped. Wrapping it
+            // used to fuse the list into the single value "Ann, Cal, Bob", leaving
+            // only two things to sort.
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result: ["Ann", "Bob", "Cal", "Zoe"],
+                replacements_all_of_type: "text",
+            });
+        },
+    );
 
-    it("sort a referenced list with an explicit type and no strings", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sort a referenced list with an explicit type and no strings",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <numberList name="nums">30 10 20</numberList>
   <p name="pList"><sort type="number">$nums</sort></p>
   `,
-        });
+            });
 
-        await test_sort({
-            core,
-            resolvePathToNodeIdx,
-            sorted_result: ["10", "20", "30"],
-            replacements_all_of_type: "number",
-        });
-    });
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result: ["10", "20", "30"],
+                replacements_all_of_type: "number",
+            });
+        },
+    );
 
-    it("sort dynamic maths", async () => {
+    it("sort dynamic maths", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p>Values to sort: 
@@ -191,9 +199,12 @@ describe("Sort tag tests @group4", async () => {
         await test_sort({ core, resolvePathToNodeIdx, sorted_result });
     });
 
-    it("sort nested lists of numbers and math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sort nested lists of numbers and math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p name="pList"><sort>
     <numberList displayDigits="5">
       <numberList>
@@ -219,28 +230,29 @@ describe("Sort tag tests @group4", async () => {
     </mathList>
   </sort></p>
   `,
-        });
+            });
 
-        const sorted_result = [
-            "-3",
-            "-2/3",
-            "1/e",
-            "log(2)",
-            "sin(2)",
-            "1",
-            "1.4142",
-            "sqrt(3)",
-            "2",
-            "e",
-            "3",
-            "π",
-            "10",
-        ];
+            const sorted_result = [
+                "-3",
+                "-2/3",
+                "1/e",
+                "log(2)",
+                "sin(2)",
+                "1",
+                "1.4142",
+                "sqrt(3)",
+                "2",
+                "e",
+                "3",
+                "π",
+                "10",
+            ];
 
-        await test_sort({ core, resolvePathToNodeIdx, sorted_result });
-    });
+            await test_sort({ core, resolvePathToNodeIdx, sorted_result });
+        },
+    );
 
-    it("sort points", async () => {
+    it("sort points", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <point name="A">(0,1)</point>
@@ -313,7 +325,7 @@ describe("Sort tag tests @group4", async () => {
         await test_sort({ core, resolvePathToNodeIdx, sorted_result });
     });
 
-    it("sort points by component", async () => {
+    it("sort points by component", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <point name="A">(0,5)</point>
@@ -381,7 +393,7 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort vectors", async () => {
+    it("sort vectors", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <vector name="A" displacement="(0,5)" tail="(5,2)" />
@@ -525,7 +537,7 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort by prop", async () => {
+    it("sort by prop", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 
@@ -582,7 +594,7 @@ describe("Sort tag tests @group4", async () => {
         await test_sort({ core, resolvePathToNodeIdx, sorted_result });
     });
 
-    it("sort texts", async () => {
+    it("sort texts", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort>
@@ -622,7 +634,7 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort texts", async () => {
+    it("sort texts", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort>
@@ -655,11 +667,14 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("texts, numbers and maths together are an error at load", async () => {
-        // A `<sort>` takes items of one type (COLL-4, D41): this used to sort
-        // them all as text.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "texts, numbers and maths together are an error at load",
+        { tags: ["internal"] },
+        async () => {
+            // A `<sort>` takes items of one type (COLL-4, D41): this used to sort
+            // them all as text.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="pList"><sort>
         <text>b</text>
         <number>3</number>
@@ -669,17 +684,22 @@ describe("Sort tag tests @group4", async () => {
         <numberList>99 765</numberList>
     </sort></p>
   `,
-        });
+            });
 
-        await test_sort({ core, resolvePathToNodeIdx, sorted_result: [""] });
-        const errors = getDiagnosticsByType(core).errors;
-        expect(errors.map((e) => e.code)).eqls(["doenet-e0076"]);
-        expect(errors[0].message).eq(
-            "`<sort>` takes items of one type, but it has a `<text>` and a `<number>`. Give each type a `<sort>` of its own.",
-        );
-    });
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result: [""],
+            });
+            const errors = getDiagnosticsByType(core).errors;
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0076"]);
+            expect(errors[0].message).eq(
+                "`<sort>` takes items of one type, but it has a `<text>` and a `<number>`. Give each type a `<sort>` of its own.",
+            );
+        },
+    );
 
-    it("sort sugar type math", async () => {
+    it("sort sugar type math", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort type="math">
@@ -698,7 +718,7 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort sugar type number", async () => {
+    it("sort sugar type number", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort type="number">
@@ -717,7 +737,7 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort sugar type text", async () => {
+    it("sort sugar type text", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort type="text">
@@ -893,34 +913,38 @@ describe("Sort tag tests @group4", async () => {
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
     });
 
-    it("sugar with invalid type reports it and reads the children anyway", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sugar with invalid type reports it and reads the children anyway",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="pList"><sort type="bad">d a b</sort></p>
   `,
-        });
+            });
 
-        const sorted_result = ["a", "b", "d"];
+            const sorted_result = ["a", "b", "d"];
 
-        // Read as maths, as text with no `type` is — the invalid value is
-        // dropped rather than replaced by a guess, so the children are read as
-        // though no type had been written.
-        await test_sort({
-            core,
-            resolvePathToNodeIdx,
-            sorted_result,
-            replacements_all_of_type: "math",
-        });
+            // Read as maths, as text with no `type` is — the invalid value is
+            // dropped rather than replaced by a guess, so the children are read as
+            // though no type had been written.
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result,
+                replacements_all_of_type: "math",
+            });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.warnings.length).eq(1);
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "Invalid type bad for sort component",
-        );
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "reading the values as though no type had been given",
-        );
-    });
+            let diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.warnings.length).eq(1);
+            expect(diagnosticsByType.warnings[0].message).contain(
+                "Invalid type bad for sort component",
+            );
+            expect(diagnosticsByType.warnings[0].message).contain(
+                "reading the values as though no type had been given",
+            );
+        },
+    );
 
     // The round trip these were written for: type into a sorted position, save,
     // reload, and get back the list that was on screen. They come from the
@@ -979,125 +1003,147 @@ describe("Sort tag tests @group4", async () => {
         return { live, reloaded: await sortedValues(second), savedState };
     }
 
-    it("a value typed into a sorted position survives a reload", async () => {
-        const { live, reloaded } = await typeThenReload({
-            doenetML: `
+    it(
+        "a value typed into a sorted position survives a reload",
+        { tags: ["internal"] },
+        async () => {
+            const { live, reloaded } = await typeThenReload({
+                doenetML: `
     <sort name="s">5 3 1</sort>
     <p name="pList">$s</p>
     <mathInput name="mi" bindValueTo="$s[1]" />
   `,
-            latex: "7",
-        });
+                latex: "7",
+            });
 
-        expect(live).eqls(["3", "5", "7"]);
-        expect(reloaded).eqls(live);
-    });
+            expect(live).eqls(["3", "5", "7"]);
+            expect(reloaded).eqls(live);
+        },
+    );
 
-    it("a value typed into the second sorted position survives a reload", async () => {
-        const { live, reloaded } = await typeThenReload({
-            doenetML: `
+    it(
+        "a value typed into the second sorted position survives a reload",
+        { tags: ["internal"] },
+        async () => {
+            const { live, reloaded } = await typeThenReload({
+                doenetML: `
     <sort name="s">5 3 1</sort>
     <p name="pList">$s</p>
     <mathInput name="mi" bindValueTo="$s[2]" />
   `,
-            latex: "0",
-        });
+                latex: "0",
+            });
 
-        expect(live).eqls(["0", "1", "5"]);
-        expect(reloaded).eqls(live);
-    });
+            expect(live).eqls(["0", "1", "5"]);
+            expect(reloaded).eqls(live);
+        },
+    );
 
-    it("a value typed into the last sorted position survives a reload", async () => {
-        const { live, reloaded } = await typeThenReload({
-            doenetML: `
+    it(
+        "a value typed into the last sorted position survives a reload",
+        { tags: ["internal"] },
+        async () => {
+            const { live, reloaded } = await typeThenReload({
+                doenetML: `
     <sort name="s">2 4 6 8</sort>
     <p name="pList">$s</p>
     <mathInput name="mi" bindValueTo="$s[4]" />
   `,
-            latex: "1",
-        });
+                latex: "1",
+            });
 
-        expect(live).eqls(["1", "2", "4", "6"]);
-        expect(reloaded).eqls(live);
-    });
+            expect(live).eqls(["1", "2", "4", "6"]);
+            expect(reloaded).eqls(live);
+        },
+    );
 
-    it("gives its replacements ids that a rebuild reproduces", async () => {
-        // The round trips above pass either way; this is the assertion that
-        // does not. The replacements have to carry an id the composite minted
-        // off its own document-derived id, so that a second build of the same
-        // document hands them the same ids. Without it
-        // `createNewComponentIndices` clears `stateId` and the key falls back
-        // to `componentIdx`, a position in the build.
-        //
-        // Across builds of the same document, that is. Within one build, a
-        // rebuild — a changed set of values, or a reorder that moves too much
-        // to be worth rearranging — recreates every replacement with fresh
-        // ids, so this says nothing about work done on a replacement such a
-        // rebuild recreates (see `Sort.js`).
-        //
-        // A mix of numbers and maths, which it copies; values of one type it
-        // would hold as a list.
-        const doenetML = `
+    it(
+        "gives its replacements ids that a rebuild reproduces",
+        { tags: ["internal"] },
+        async () => {
+            // The round trips above pass either way; this is the assertion that
+            // does not. The replacements have to carry an id the composite minted
+            // off its own document-derived id, so that a second build of the same
+            // document hands them the same ids. Without it
+            // `createNewComponentIndices` clears `stateId` and the key falls back
+            // to `componentIdx`, a position in the build.
+            //
+            // Across builds of the same document, that is. Within one build, a
+            // rebuild — a changed set of values, or a reorder that moves too much
+            // to be worth rearranging — recreates every replacement with fresh
+            // ids, so this says nothing about work done on a replacement such a
+            // rebuild recreates (see `Sort.js`).
+            //
+            // A mix of numbers and maths, which it copies; values of one type it
+            // would hold as a list.
+            const doenetML = `
     <sort name="s"><number>5</number><math>3</math><number>1</number></sort>
     <p name="pList">$s</p>
   `;
 
-        async function replacementStateIds() {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            const components = core.core!._components!;
-            const composite = components[await resolvePathToNodeIdx("s")];
-            return {
-                prefix: `${composite.stateId}|`,
-                stateIds: composite.replacements.map(
-                    (replacement: any) =>
-                        components[replacement.componentIdx].stateId,
-                ),
-            };
-        }
+            async function replacementStateIds() {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const components = core.core!._components!;
+                const composite = components[await resolvePathToNodeIdx("s")];
+                return {
+                    prefix: `${composite.stateId}|`,
+                    stateIds: composite.replacements.map(
+                        (replacement: any) =>
+                            components[replacement.componentIdx].stateId,
+                    ),
+                };
+            }
 
-        const { prefix, stateIds } = await replacementStateIds();
-        expect(stateIds.length).eq(3);
-        for (const stateId of stateIds) {
-            // Minted by the composite, off its own document-derived id — not
-            // the component index, a position in the build that moves
-            // whenever anything built ahead of the composite does.
-            expect(
-                stateId,
-                `a sort replacement fell back to its component index: ${stateId}`,
-            ).satisfy(
-                (id: string) =>
-                    id.startsWith(prefix) &&
-                    /^\d+$/.test(id.slice(prefix.length)),
+            const { prefix, stateIds } = await replacementStateIds();
+            expect(stateIds.length).eq(3);
+            for (const stateId of stateIds) {
+                // Minted by the composite, off its own document-derived id — not
+                // the component index, a position in the build that moves
+                // whenever anything built ahead of the composite does.
+                expect(
+                    stateId,
+                    `a sort replacement fell back to its component index: ${stateId}`,
+                ).satisfy(
+                    (id: string) =>
+                        id.startsWith(prefix) &&
+                        /^\d+$/.test(id.slice(prefix.length)),
+                );
+            }
+            expect(new Set(stateIds).size, "two replacements share an id").eq(
+                3,
             );
-        }
-        expect(new Set(stateIds).size, "two replacements share an id").eq(3);
 
-        // The property the saved state actually depends on: a second build of
-        // the same document hands the same replacements the same ids.
-        expect((await replacementStateIds()).stateIds).eqls(stateIds);
-    });
+            // The property the saved state actually depends on: a second build of
+            // the same document hands the same replacements the same ids.
+            expect((await replacementStateIds()).stateIds).eqls(stateIds);
+        },
+    );
 
-    it("text beside components is read as their type", async () => {
-        // It used to be left out, with a warning (#2525 item 3).
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "text beside components is read as their type",
+        { tags: ["internal"] },
+        async () => {
+            // It used to be left out, with a warning (#2525 item 3).
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="pList"><sort>
         <math>d</math> a <math>b</math>
     </sort></p>
   `,
-        });
+            });
 
-        await test_sort({
-            core,
-            resolvePathToNodeIdx,
-            sorted_result: ["a", "b", "d"],
-            replacements_all_of_type: "math",
-        });
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result: ["a", "b", "d"],
+                replacements_all_of_type: "math",
+            });
 
-        expect(getDiagnosticsByType(core).warnings).eqls([]);
-    });
+            expect(getDiagnosticsByType(core).warnings).eqls([]);
+        },
+    );
     // A composite's replacements. A `<sort>` of points or values of one type
     // is a list (`listcomponentcollections.test.ts`); `hide="false"`, which
     // changes nothing, keeps it a composite.
@@ -1116,189 +1162,204 @@ describe("Sort tag tests @group4", async () => {
             ].replacements!.map((x) => x.componentIdx);
         }
 
-        it("a value moving past another keeps every replacement component", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a value moving past another keeps every replacement component",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="m" prefill="3" />
     <sort name="s" hide="false">5 $m 1 20 30</sort>
     <p name="pList">$s</p>
     <p name="pSecond">$s[2]</p>
   `,
-            });
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "3", "5", "20", "30"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "3", "5", "20", "30"],
+                });
 
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            // 3 becomes 9, which sorts past 5 rather than before it
-            await updateMathInputValue({
-                latex: "9",
-                componentIdx: await resolvePathToNodeIdx("m"),
-                core,
-            });
+                // 3 becomes 9, which sorts past 5 rather than before it
+                await updateMathInputValue({
+                    latex: "9",
+                    componentIdx: await resolvePathToNodeIdx("m"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "5", "9", "20", "30"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "5", "9", "20", "30"],
+                });
 
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            // The same components, moved: recreating them would have handed
-            // out fresh indices.
-            expect([...after].sort()).eqls([...before].sort());
-            expect(after).not.eqls(before);
+                // The same components, moved: recreating them would have handed
+                // out fresh indices.
+                expect([...after].sort()).eqls([...before].sort());
+                expect(after).not.eqls(before);
 
-            // an index into the sort follows the new order
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pSecond")]
-                    .stateValues.text,
-            ).eq("5");
-        });
+                // an index into the sort follows the new order
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pSecond")]
+                        .stateValues.text,
+                ).eq("5");
+            },
+        );
 
-        it("a reorder that moves nearly everything rebuilds instead", async () => {
-            // What rearranging saves is the replacements that stay put, so a
-            // step that moves almost all of them saves nothing and costs the
-            // move on top of the rebuild that whatever copies the list pays
-            // anyway. Past half the list moving, `<sort>` rebuilds.
-            //
-            // `1 2 3 4 $m` with `m` at 5 is already sorted. Dropping `m` below
-            // 1 shifts all five entries by one, leaving none where it was.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a reorder that moves nearly everything rebuilds instead",
+            { tags: ["internal"] },
+            async () => {
+                // What rearranging saves is the replacements that stay put, so a
+                // step that moves almost all of them saves nothing and costs the
+                // move on top of the rebuild that whatever copies the list pays
+                // anyway. Past half the list moving, `<sort>` rebuilds.
+                //
+                // `1 2 3 4 $m` with `m` at 5 is already sorted. Dropping `m` below
+                // 1 shifts all five entries by one, leaving none where it was.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="m" prefill="5" />
     <sort name="s" hide="false">1 2 3 4 $m</sort>
     <p name="pList">$s</p>
   `,
-            });
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "2", "3", "4", "5"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "2", "3", "4", "5"],
+                });
 
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            await updateMathInputValue({
-                latex: "0",
-                componentIdx: await resolvePathToNodeIdx("m"),
-                core,
-            });
+                await updateMathInputValue({
+                    latex: "0",
+                    componentIdx: await resolvePathToNodeIdx("m"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["0", "1", "2", "3", "4"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["0", "1", "2", "3", "4"],
+                });
 
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            // Rebuilt, so every replacement has a fresh index.
-            expect(after.length).eq(before.length);
-            expect(
-                after.some((idx) => before.includes(idx)),
-                "expected a rebuild, but some replacement survived",
-            ).eq(false);
+                // Rebuilt, so every replacement has a fresh index.
+                expect(after.length).eq(before.length);
+                expect(
+                    after.some((idx) => before.includes(idx)),
+                    "expected a rebuild, but some replacement survived",
+                ).eq(false);
 
-            // Moving it back one place leaves three of the five where they
-            // are, so that one rearranges and the components survive.
-            await updateMathInputValue({
-                latex: "1.5",
-                componentIdx: await resolvePathToNodeIdx("m"),
-                core,
-            });
+                // Moving it back one place leaves three of the five where they
+                // are, so that one rearranges and the components survive.
+                await updateMathInputValue({
+                    latex: "1.5",
+                    componentIdx: await resolvePathToNodeIdx("m"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "1.5", "2", "3", "4"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "1.5", "2", "3", "4"],
+                });
 
-            const rearranged = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const rearranged = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            expect([...rearranged].sort()).eqls([...after].sort());
-            expect(rearranged).not.eqls(after);
-        });
+                expect([...rearranged].sort()).eqls([...after].sort());
+                expect(rearranged).not.eqls(after);
+            },
+        );
 
-        it("exactly half the replacements staying put still rearranges", async () => {
-            // The cut point itself: `1 2 $m 4` with `m` at 3 is already
-            // sorted, and dropping `m` between 1 and 2 leaves the first and
-            // last of the four where they were — half of them.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "exactly half the replacements staying put still rearranges",
+            { tags: ["internal"] },
+            async () => {
+                // The cut point itself: `1 2 $m 4` with `m` at 3 is already
+                // sorted, and dropping `m` between 1 and 2 leaves the first and
+                // last of the four where they were — half of them.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="m" prefill="3" />
     <sort name="s" hide="false">1 2 $m 4</sort>
     <p name="pList">$s</p>
   `,
-            });
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "2", "3", "4"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "2", "3", "4"],
+                });
 
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            await updateMathInputValue({
-                latex: "1.5",
-                componentIdx: await resolvePathToNodeIdx("m"),
-                core,
-            });
+                await updateMathInputValue({
+                    latex: "1.5",
+                    componentIdx: await resolvePathToNodeIdx("m"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "1.5", "2", "4"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "1.5", "2", "4"],
+                });
 
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            expect([...after].sort()).eqls([...before].sort());
-            expect(after).not.eqls(before);
-        });
+                expect([...after].sort()).eqls([...before].sort());
+                expect(after).not.eqls(before);
+            },
+        );
 
-        it("a repeated child is matched off in order", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a repeated child is matched off in order",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="m" prefill="4" />
     <setup><math name="a">2</math></setup>
     <sort name="s"
@@ -1307,145 +1368,157 @@ describe("Sort tag tests @group4", async () => {
     >
     <p name="pList">$s</p>
   `,
-            });
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["2", "2", "4", "20", "30", "40"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["2", "2", "4", "20", "30", "40"],
+                });
 
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            await updateMathInputValue({
-                latex: "-1",
-                componentIdx: await resolvePathToNodeIdx("m"),
-                core,
-            });
+                await updateMathInputValue({
+                    latex: "-1",
+                    componentIdx: await resolvePathToNodeIdx("m"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["-1", "2", "2", "20", "30", "40"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["-1", "2", "2", "20", "30", "40"],
+                });
 
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            expect([...after].sort()).eqls([...before].sort());
-            expect(after).not.eqls(before);
-        });
+                expect([...after].sort()).eqls([...before].sort());
+                expect(after).not.eqls(before);
+            },
+        );
 
-        it("a changed set of children still recreates", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a changed set of children still recreates",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="n" prefill="3" />
     <sequence name="seq" from="1" to="$n" />
     <sort name="s">$seq</sort>
     <p name="pList">$s</p>
   `,
-            });
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "2", "3"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "2", "3"],
+                });
 
-            await updateMathInputValue({
-                latex: "5",
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
-            });
+                await updateMathInputValue({
+                    latex: "5",
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "2", "3", "4", "5"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "2", "3", "4", "5"],
+                });
 
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
-            });
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "2"],
-            });
-        });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "2"],
+                });
+            },
+        );
 
-        it("a copy of the sort is reordered with it", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a copy of the sort is reordered with it",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="m" prefill="3" />
     <sort name="s" hide="false">5 $m 1 20 30</sort>
     <p name="pList">$s</p>
     <p name="pCopy">$s</p>
     <p name="pCopySecond">$s[2]</p>
   `,
-            });
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "3", "5", "20", "30"],
-                pName: "pCopy",
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "3", "5", "20", "30"],
+                    pName: "pCopy",
+                });
 
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            await updateMathInputValue({
-                latex: "9",
-                componentIdx: await resolvePathToNodeIdx("m"),
-                core,
-            });
+                await updateMathInputValue({
+                    latex: "9",
+                    componentIdx: await resolvePathToNodeIdx("m"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "5", "9", "20", "30"],
-                pName: "pCopy",
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "5", "9", "20", "30"],
+                    pName: "pCopy",
+                });
 
-            // The sort rearranged rather than rebuilt, which is the case this
-            // test is about: the copy follows a rearrangement.
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
-            expect([...after].sort()).eqls([...before].sort());
-            expect(after).not.eqls(before);
+                // The sort rearranged rather than rebuilt, which is the case this
+                // test is about: the copy follows a rearrangement.
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
+                expect([...after].sort()).eqls([...before].sort());
+                expect(after).not.eqls(before);
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pCopySecond")]
-                    .stateValues.text,
-            ).eq("5");
-        });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pCopySecond")]
+                        .stateValues.text,
+                ).eq("5");
+            },
+        );
 
         // Each item by index: a property after the sort itself is the sort's
         // own, so `$s.x` names nothing (D59).
-        it("a prop reference follows the reorder", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a prop reference follows the reorder",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <graph name="g">
       <point name="A">(5,0)</point>
       <point name="B">(2,0)</point>
@@ -1457,222 +1530,243 @@ describe("Sort tag tests @group4", async () => {
     <p name="pList">$s</p>
     <p name="pProp">$s[1].x, $s[2].x, $s[3].x, $s[4].x, $s[5].x</p>
   `,
-            });
+                });
 
-            async function expectProp(text: string) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
+                async function expectProp(text: string) {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("pProp")]
+                            .stateValues.text,
+                    ).eq(text);
+                }
+
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: [
+                        "(2, 0)",
+                        "(5, 0)",
+                        "(9, 0)",
+                        "(200, 0)",
+                        "(300, 0)",
+                    ],
+                });
+                await expectProp("2, 5, 9, 200, 300");
+
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
                 );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("pProp")]
-                        .stateValues.text,
-                ).eq(text);
-            }
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: [
-                    "(2, 0)",
-                    "(5, 0)",
-                    "(9, 0)",
-                    "(200, 0)",
-                    "(300, 0)",
-                ],
-            });
-            await expectProp("2, 5, 9, 200, 300");
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx("A"),
+                    x: 100,
+                    y: 0,
+                    core,
+                });
 
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: [
+                        "(2, 0)",
+                        "(9, 0)",
+                        "(100, 0)",
+                        "(200, 0)",
+                        "(300, 0)",
+                    ],
+                });
+                await expectProp("2, 9, 100, 200, 300");
 
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx("A"),
-                x: 100,
-                y: 0,
-                core,
-            });
+                // The prop reference is following a rearrangement rather than a
+                // rebuild.
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
+                expect([...after].sort()).eqls([...before].sort());
+                expect(after).not.eqls(before);
+            },
+        );
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: [
-                    "(2, 0)",
-                    "(9, 0)",
-                    "(100, 0)",
-                    "(200, 0)",
-                    "(300, 0)",
-                ],
-            });
-            await expectProp("2, 9, 100, 200, 300");
-
-            // The prop reference is following a rearrangement rather than a
-            // rebuild.
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
-            expect([...after].sort()).eqls([...before].sort());
-            expect(after).not.eqls(before);
-        });
-
-        it("a list that empties and refills", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a list that empties and refills",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="n" prefill="0" />
     <sequence name="seq" from="1" to="$n" />
     <sort name="s">$seq</sort>
     <p name="pList">$s</p>
   `,
-            });
-
-            // Nothing to sort: the composite has no replacements to keep.
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: [],
-            });
-
-            for (const [latex, sorted_result] of [
-                ["3", ["1", "2", "3"]],
-                ["0", []],
-                ["1", ["1"]],
-            ] as [string, string[]][]) {
-                await updateMathInputValue({
-                    latex,
-                    componentIdx: await resolvePathToNodeIdx("n"),
-                    core,
                 });
 
-                await test_sort({ core, resolvePathToNodeIdx, sorted_result });
-            }
-        });
+                // Nothing to sort: the composite has no replacements to keep.
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: [],
+                });
 
-        it("values that do not parse as numbers are rearranged like any other", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+                for (const [latex, sorted_result] of [
+                    ["3", ["1", "2", "3"]],
+                    ["0", []],
+                    ["1", ["1"]],
+                ] as [string, string[]][]) {
+                    await updateMathInputValue({
+                        latex,
+                        componentIdx: await resolvePathToNodeIdx("n"),
+                        core,
+                    });
+
+                    await test_sort({
+                        core,
+                        resolvePathToNodeIdx,
+                        sorted_result,
+                    });
+                }
+            },
+        );
+
+        it(
+            "values that do not parse as numbers are rearranged like any other",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="m" prefill="3" />
     <numberList name="nl">x y</numberList>
     <sort name="s">5 $m 1 $nl</sort>
     <p name="pList">$s</p>
   `,
-            });
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "3", "5", "NaN", "NaN"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "3", "5", "NaN", "NaN"],
+                });
 
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            await updateMathInputValue({
-                latex: "9",
-                componentIdx: await resolvePathToNodeIdx("m"),
-                core,
-            });
+                await updateMathInputValue({
+                    latex: "9",
+                    componentIdx: await resolvePathToNodeIdx("m"),
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "5", "9", "NaN", "NaN"],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "5", "9", "NaN", "NaN"],
+                });
 
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            expect([...after].sort()).eqls([...before].sort());
-            expect(after).not.eqls(before);
-        });
+                expect([...after].sort()).eqls([...before].sort());
+                expect(after).not.eqls(before);
+            },
+        );
 
-        it("replacements of different types carry their types into the new order", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "replacements of different types carry their types into the new order",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="m" prefill="3" />
     <setup><number name="five">5</number><math name="one">1</math
         ><math name="twenty">20</math><number name="thirty">30</number></setup>
     <sort name="s">$five $m $one $twenty $thirty</sort>
     <p name="pList">$s</p>
   `,
-            });
+                });
 
-            async function replacementTypes() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
+                async function replacementTypes() {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    return stateVariables[
+                        await resolvePathToNodeIdx("pList")
+                    ].activeChildren.map(
+                        (child) =>
+                            stateVariables[child.componentIdx].componentType,
+                    );
+                }
+
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "3", "5", "20", "30"],
+                });
+                expect(await replacementTypes()).eqls([
+                    "math",
+                    "math",
+                    "number",
+                    "math",
+                    "number",
+                ]);
+
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
                 );
-                return stateVariables[
-                    await resolvePathToNodeIdx("pList")
-                ].activeChildren.map(
-                    (child) => stateVariables[child.componentIdx].componentType,
+
+                // 3 becomes 9, so the number moves out of third place
+                await updateMathInputValue({
+                    latex: "9",
+                    componentIdx: await resolvePathToNodeIdx("m"),
+                    core,
+                });
+
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: ["1", "5", "9", "20", "30"],
+                });
+                expect(await replacementTypes()).eqls([
+                    "math",
+                    "number",
+                    "math",
+                    "math",
+                    "number",
+                ]);
+
+                // The types travel with the components, so this has to be the
+                // rearranging path rather than a rebuild that would have made
+                // them afresh.
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
                 );
-            }
+                expect([...after].sort()).eqls([...before].sort());
+                expect(after).not.eqls(before);
+            },
+        );
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "3", "5", "20", "30"],
-            });
-            expect(await replacementTypes()).eqls([
-                "math",
-                "math",
-                "number",
-                "math",
-                "number",
-            ]);
-
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
-
-            // 3 becomes 9, so the number moves out of third place
-            await updateMathInputValue({
-                latex: "9",
-                componentIdx: await resolvePathToNodeIdx("m"),
-                core,
-            });
-
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: ["1", "5", "9", "20", "30"],
-            });
-            expect(await replacementTypes()).eqls([
-                "math",
-                "number",
-                "math",
-                "math",
-                "number",
-            ]);
-
-            // The types travel with the components, so this has to be the
-            // rearranging path rather than a rebuild that would have made
-            // them afresh.
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
-            expect([...after].sort()).eqls([...before].sort());
-            expect(after).not.eqls(before);
-        });
-
-        it("sorted points stay live after they reorder", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "sorted points stay live after they reorder",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <graph name="g">
       <point name="A">(1,0)</point>
       <point name="B">(2,0)</point>
@@ -1684,86 +1778,90 @@ describe("Sort tag tests @group4", async () => {
     <graph name="g2"><sort name="s" hide="false">$A $B $C $D $E $F</sort></graph>
     <p name="pList">$s</p>
   `,
-            });
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: [
-                    "(1, 0)",
-                    "(2, 0)",
-                    "(3, 0)",
-                    "(100, 0)",
-                    "(200, 0)",
-                    "(300, 0)",
-                ],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: [
+                        "(1, 0)",
+                        "(2, 0)",
+                        "(3, 0)",
+                        "(100, 0)",
+                        "(200, 0)",
+                        "(300, 0)",
+                    ],
+                });
 
-            const before = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const before = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            // move A past the others, so the sorted order changes
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx("A"),
-                x: 10,
-                y: 0,
-                core,
-            });
+                // move A past the others, so the sorted order changes
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx("A"),
+                    x: 10,
+                    y: 0,
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: [
-                    "(2, 0)",
-                    "(3, 0)",
-                    "(10, 0)",
-                    "(100, 0)",
-                    "(200, 0)",
-                    "(300, 0)",
-                ],
-            });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: [
+                        "(2, 0)",
+                        "(3, 0)",
+                        "(10, 0)",
+                        "(100, 0)",
+                        "(200, 0)",
+                        "(300, 0)",
+                    ],
+                });
 
-            const after = await replacementIndices(
-                core,
-                resolvePathToNodeIdx,
-                "s",
-            );
+                const after = await replacementIndices(
+                    core,
+                    resolvePathToNodeIdx,
+                    "s",
+                );
 
-            expect([...after].sort()).eqls([...before].sort());
-            expect(after).not.eqls(before);
+                expect([...after].sort()).eqls([...before].sort());
+                expect(after).not.eqls(before);
 
-            // the rearranged copies still track the points they copy
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx("B"),
-                x: 20,
-                y: 0,
-                core,
-            });
+                // the rearranged copies still track the points they copy
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx("B"),
+                    x: 20,
+                    y: 0,
+                    core,
+                });
 
-            await test_sort({
-                core,
-                resolvePathToNodeIdx,
-                sorted_result: [
-                    "(3, 0)",
-                    "(10, 0)",
-                    "(20, 0)",
-                    "(100, 0)",
-                    "(200, 0)",
-                    "(300, 0)",
-                ],
-            });
-        });
+                await test_sort({
+                    core,
+                    resolvePathToNodeIdx,
+                    sorted_result: [
+                        "(3, 0)",
+                        "(10, 0)",
+                        "(20, 0)",
+                        "(100, 0)",
+                        "(200, 0)",
+                        "(300, 0)",
+                    ],
+                });
+            },
+        );
     });
 
-    it("keeps a copy whose source is rebuilt under the same index", async () => {
-        // The first submission rebuilds `$ans.submittedResponse` under the
-        // same component index, deleting its sorted copy, while the indices
-        // sorted stay the same.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "keeps a copy whose source is rebuilt under the same index",
+        { tags: ["internal"] },
+        async () => {
+            // The first submission rebuilds `$ans.submittedResponse` under the
+            // same component index, deleting its sorted copy, while the indices
+            // sorted stay the same.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <answer name="ans"><mathInput name="mi" /><award><math>x</math></award></answer>
     <p name="pList"><sort name="s">
         <math>1</math><math>2</math><math>3</math>
@@ -1772,42 +1870,43 @@ describe("Sort tag tests @group4", async () => {
     </sort></p>
     <p name="pCopy">$s</p>
   `,
-        });
-
-        async function submit(latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
             });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans"),
-                core,
-            });
-        }
 
-        async function check(sorted_result: string[]) {
-            for (const pName of ["pList", "pCopy"]) {
-                await test_sort({
+            async function submit(latex: string) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("mi"),
                     core,
-                    resolvePathToNodeIdx,
-                    sorted_result,
-                    pName,
-                    replacements_all_of_type: "math",
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans"),
+                    core,
                 });
             }
-        }
 
-        await submit("x");
-        await check(["1", "2", "3", "4", "5", "6", "x"]);
+            async function check(sorted_result: string[]) {
+                for (const pName of ["pList", "pCopy"]) {
+                    await test_sort({
+                        core,
+                        resolvePathToNodeIdx,
+                        sorted_result,
+                        pName,
+                        replacements_all_of_type: "math",
+                    });
+                }
+            }
 
-        // a small move, which rearranges rather than rebuilds
-        await submit("5.5");
-        await check(["1", "2", "3", "4", "5", "5.5", "6"]);
+            await submit("x");
+            await check(["1", "2", "3", "4", "5", "6", "x"]);
 
-        await submit("0");
-        await check(["0", "1", "2", "3", "4", "5", "6"]);
-    });
+            // a small move, which rearranges rather than rebuilds
+            await submit("5.5");
+            await check(["1", "2", "3", "4", "5", "5.5", "6"]);
+
+            await submit("0");
+            await check(["0", "1", "2", "3", "4", "5", "6"]);
+        },
+    );
 
     // `sortByComponent` is an attribute of a `<sort>`, not a property (since
     // #2565): `$s.sortByComponent` names nothing, as any name that isn't a

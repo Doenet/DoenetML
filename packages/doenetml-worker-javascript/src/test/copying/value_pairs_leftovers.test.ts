@@ -595,25 +595,29 @@ describe("Children written on a copy of a value or an object replace its content
         ]);
     });
 
-    it("a container's children are still added after the source's (REF-4)", async () => {
-        const d = await load(`
+    it(
+        "a container's children are still added after the source's (REF-4)",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <p name="p">a</p>
 <p name="pc" copy="$p">b</p>
 <section name="s"><title>T</title><p>one</p></section>
 <section name="sc" copy="$s"><p name="two">two</p></section>
 `);
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.text("pc")).eq("ab");
-        expect(await d.stateValue("sc", "title")).eq("T");
-        const sc = (d.core() as any).core._components[
-            await d.resolvePathToNodeIdx("sc")
-        ];
-        expect(
-            sc.activeChildren
-                .filter((c: any) => c.componentType === "p")
-                .map((c: any) => c.stateValues.text),
-        ).toHaveLength(2);
-    });
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.text("pc")).eq("ab");
+            expect(await d.stateValue("sc", "title")).eq("T");
+            const sc = (d.core() as any).core._components[
+                await d.resolvePathToNodeIdx("sc")
+            ];
+            expect(
+                sc.activeChildren
+                    .filter((c: any) => c.componentType === "p")
+                    .map((c: any) => c.stateValues.text),
+            ).toHaveLength(2);
+        },
+    );
 
     it("a <triggerSet>'s actions are still added after the source's", async () => {
         const d = await load(`

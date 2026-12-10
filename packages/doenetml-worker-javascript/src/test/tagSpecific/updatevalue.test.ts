@@ -1129,9 +1129,12 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eq("2z");
     });
 
-    it("chained updates, copies don't copy triggers", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "chained updates, copies don't copy triggers",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>n: <number name="n">1</number></p>
     <p>m1: <number name="m1">1</number></p>
     <p>m2: <number name="m2">1</number></p>
@@ -1144,86 +1147,105 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue triggerWith="$uv2" target="$m2" newValue="$m2+1" />
                     
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(1);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(1);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("uv"),
-            core,
-        });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("uv"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(1);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(1);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("uv2"),
-            core,
-        });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("uv2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(2);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(2);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("uv3"),
-            core,
-        });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("uv3"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(4);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(2);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(4);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(2);
 
-        // Note: we expect the macro to trigger the updateValue with triggerWith="$uv"
-        // because it doesn't have a name.
-        let macroIdx =
-            stateVariables[await resolvePathToNodeIdx("pmacro")]
-                .activeChildren[0].componentIdx;
+            // Note: we expect the macro to trigger the updateValue with triggerWith="$uv"
+            // because it doesn't have a name.
+            let macroIdx =
+                stateVariables[await resolvePathToNodeIdx("pmacro")]
+                    .activeChildren[0].componentIdx;
 
-        await updateValue({ componentIdx: macroIdx, core });
+            await updateValue({ componentIdx: macroIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(2);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(2);
+        },
+    );
 
     it("update based on trigger", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1695,9 +1717,12 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eq("9x");
     });
 
-    it("update triggered when objects clicked, trigger with unnamed copies", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "update triggered when objects clicked, trigger with unnamed copies",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
       <point name="P">(-1,2)</point>
     </setup>
@@ -1716,75 +1741,79 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="trip" target="$x" newValue="3$x" simplify triggerWhenObjectsClicked="$P" />
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let PcopyIdx =
-            stateVariables[await resolvePathToNodeIdx("graph1")]
-                .activeChildren[0].componentIdx;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let PcopyIdx =
+                stateVariables[await resolvePathToNodeIdx("graph1")]
+                    .activeChildren[0].componentIdx;
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("trip")].stateValues
-                .hidden,
-        ).eq(true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("trip")].stateValues
+                    .hidden,
+            ).eq(true);
 
-        // clicking unnamed copy triggers update
+            // clicking unnamed copy triggers update
 
-        await clickPoint({ componentIdx: PcopyIdx, core });
+            await clickPoint({ componentIdx: PcopyIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        // clicking extended point does not trigger update
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("P2"),
-            core,
-        });
+            // clicking extended point does not trigger update
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("P2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        // clicking point with copySource does not trigger update
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("point2"),
-            core,
-        });
+            // clicking point with copySource does not trigger update
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("point2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        // clicking unnamed copy triggers update again
-        await clickPoint({ componentIdx: PcopyIdx, core });
+            // clicking unnamed copy triggers update again
+            await clickPoint({ componentIdx: PcopyIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("9x");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("9x");
+        },
+    );
 
     it("chained updates based on trigger", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3527,7 +3556,7 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eqls(["doenet-w0200", "doenet-w0200", "doenet-w0200"]);
     });
 
-    it("set a math list to blank entries", async () => {
+    it("set a math list to blank entries", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="ml">() 3 () x+1</mathList>
@@ -3763,9 +3792,12 @@ describe("UpdateValue tag tests @group1", async () => {
         await test_in_graph(doenetMLsnippet, moveButton);
     });
 
-    it("handle removed updateValue when shadowing", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "handle removed updateValue when shadowing",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="sec">
     <group extend="$grp" name="grp2" />
 
@@ -3784,37 +3816,41 @@ describe("UpdateValue tag tests @group1", async () => {
     </section>
                     
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("grp2.p")].stateValues
-                .text,
-        ).eq("true");
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("sec")
-            ].activeChildren.filter((x) => x.componentIdx).length,
-        ).eq(3);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("grp2.p")].stateValues
+                    .text,
+            ).eq("true");
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("sec")
+                ].activeChildren.filter((x) => x.componentIdx).length,
+            ).eq(3);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("grp2.cc.uv"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("grp2.cc.uv"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("grp2.p")].stateValues
-                .text,
-        ).eq("false");
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("sec")
-            ].activeChildren.filter((x) => x.componentIdx).length,
-        ).eq(2);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("grp2.p")].stateValues
+                    .text,
+            ).eq("false");
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("sec")
+                ].activeChildren.filter((x) => x.componentIdx).length,
+            ).eq(2);
+        },
+    );
 
-    it("buttons can be styled", async () => {
+    it("buttons can be styled", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>

@@ -131,22 +131,29 @@ describe("Missing values and missing tags (D37) @group2", () => {
         },
     );
 
-    it("shows a missing paragraph as a blank, without its children", async () => {
-        // an index past the end names nothing now (D75 item 2)
-        const { core, resolvePathToNodeIdx, warnings, errors } =
-            await shownAndReported(
-                `<repeatForSequence name="r" length="2" valueName="v"><p>$v</p></repeatForSequence><section name="sec"><p name="p2" extend="$r[5]">note</p></section><p name="p">x</p>`,
+    it(
+        "shows a missing paragraph as a blank, without its children",
+        { tags: ["internal"] },
+        async () => {
+            // an index past the end names nothing now (D75 item 2)
+            const { core, resolvePathToNodeIdx, warnings, errors } =
+                await shownAndReported(
+                    `<repeatForSequence name="r" length="2" valueName="v"><p>$v</p></repeatForSequence><section name="sec"><p name="p2" extend="$r[5]">note</p></section><p name="p">x</p>`,
+                );
+            expect(errors).eqls([]);
+            expect(warnings).eqls([]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-        expect(errors).eqls([]);
-        expect(warnings).eqls([]);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const p2 = stateVariables[await resolvePathToNodeIdx("p2")];
-        expect(p2.componentType).eq("p");
-        expect(p2.stateValues.valueMissing).eq(true);
-        expect(
-            rendererTypesOf(core, await resolvePathToNodeIdx("sec")),
-        ).toContain("_blank");
-    });
+            const p2 = stateVariables[await resolvePathToNodeIdx("p2")];
+            expect(p2.componentType).eq("p");
+            expect(p2.stateValues.valueMissing).eq(true);
+            expect(
+                rendererTypesOf(core, await resolvePathToNodeIdx("sec")),
+            ).toContain("_blank");
+        },
+    );
 
     it("is not `<T/>`: `<T/>` keeps its value, a missing tag reads as missing", async () => {
         const { text } = await shownAndReported(`
@@ -157,23 +164,30 @@ describe("Missing values and missing tags (D37) @group2", () => {
         expect(text).eq("[][NaN][false][(0, 0)][＿][＿][＿][＿]");
     });
 
-    it("hides a hidden missing tag, and draws nothing of a missing point in a graph", async () => {
-        const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
+    it(
+        "hides a hidden missing tag, and draws nothing of a missing point in a graph",
+        { tags: ["internal"] },
+        async () => {
+            const { text, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <mathList name="l">1</mathList><pointList name="pl">(3,4)</pointList>
     <p name="p">[<math extend="$l[5]" hide/>]</p>
     <graph name="g"><point name="Q" extend="$pl[5]"/><point name="R">(1,2)</point></graph>
     `);
-        expect(text).eq("[]");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const Q = stateVariables[await resolvePathToNodeIdx("Q")];
-        expect(Q.componentType).eq("point");
-        expect(Q.stateValues.valueMissing).eq(true);
-        // the blank renderer draws nothing in a graph
-        expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls([
-            "_blank",
-            "point",
-        ]);
-    });
+            expect(text).eq("[]");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const Q = stateVariables[await resolvePathToNodeIdx("Q")];
+            expect(Q.componentType).eq("point");
+            expect(Q.stateValues.valueMissing).eq(true);
+            // the blank renderer draws nothing in a graph
+            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
+                ["_blank", "point"],
+            );
+        },
+    );
 
     it(
         "reports a property the type doesn't have as the error in its place, bare or tag (DIAG-1)",
@@ -206,108 +220,130 @@ describe("Missing values and missing tags (D37) @group2", () => {
         ]);
     });
 
-    it("makes a tag of a conditionalContent with no else missing, with an info, while no case is active", async () => {
-        const { text, errors, infos, core, resolvePathToNodeIdx } =
-            await shownAndReported(`
+    it(
+        "makes a tag of a conditionalContent with no else missing, with an info, while no case is active",
+        { tags: ["internal"] },
+        async () => {
+            const { text, errors, infos, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <booleanInput name="b" />
     <conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case></conditionalContent>
     <p name="p">[<math extend="$cc"/>][$cc.x][<math extend="$cc.x"/>]</p>
     `);
-        expect(errors).eqls([]);
-        expect(text).eq("[＿][＿][＿]");
-        expect(infos.map((i) => i.code)).eqls(["doenet-i0055"]);
-        expect(infos[0].args).eqls({
-            componentType: "math",
-            source: "$cc",
-        });
+            expect(errors).eqls([]);
+            expect(text).eq("[＿][＿][＿]");
+            expect(infos.map((i) => i.code)).eqls(["doenet-i0055"]);
+            expect(infos[0].args).eqls({
+                componentType: "math",
+                source: "$cc",
+            });
 
-        async function current() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return {
-                text: stateVariables[await resolvePathToNodeIdx("p")]
-                    .stateValues.text,
-                infos: getDiagnosticsByType(core).infos.map((i) => i.code),
-            };
-        }
+            async function current() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return {
+                    text: stateVariables[await resolvePathToNodeIdx("p")]
+                        .stateValues.text,
+                    infos: getDiagnosticsByType(core).infos.map((i) => i.code),
+                };
+            }
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(await current()).eqls({ text: "[1][1][1]", infos: [] });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(await current()).eqls({ text: "[1][1][1]", infos: [] });
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(await current()).eqls({
-            text: "[＿][＿][＿]",
-            infos: ["doenet-i0055"],
-        });
-    });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(await current()).eqls({
+                text: "[＿][＿][＿]",
+                infos: ["doenet-i0055"],
+            });
+        },
+    );
 
-    it("makes a tag whose index names nothing missing, and remakes it with its children", async () => {
-        const { text, infos, core, resolvePathToNodeIdx } =
-            await shownAndReported(`
+    it(
+        "makes a tag whose index names nothing missing, and remakes it with its children",
+        { tags: ["internal"] },
+        async () => {
+            const { text, infos, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <mathInput name="i" prefill="5" />
     <repeatForSequence name="r" length="2" valueName="v"><p>$v</p></repeatForSequence>
     <mathList name="l">1 2</mathList>
     <section name="sec"><p name="pr" extend="$r[$i]">note</p></section>
     <p name="p">[$l[$i]][<math extend="$l[$i]"/>]</p>
     `);
-        expect(text).eq("[＿][＿]");
-        // one for each tag; the bare reference reports nothing past the end
-        expect(infos.map((i) => i.code)).eqls(["doenet-i0054", "doenet-i0054"]);
-        expect(infos[0].message).contain("is missing until it does");
+            expect(text).eq("[＿][＿]");
+            // one for each tag; the bare reference reports nothing past the end
+            expect(infos.map((i) => i.code)).eqls([
+                "doenet-i0054",
+                "doenet-i0054",
+            ]);
+            expect(infos[0].message).contain("is missing until it does");
 
-        async function shownParagraph() {
+            async function shownParagraph() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sec = stateVariables[await resolvePathToNodeIdx("sec")];
+                const replacement =
+                    stateVariables[sec.activeChildren[0].componentIdx];
+                return {
+                    missing: Boolean(replacement.stateValues.valueMissing),
+                    text: replacement.stateValues.text,
+                };
+            }
+            expect((await shownParagraph()).missing).eq(true);
+
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const sec = stateVariables[await resolvePathToNodeIdx("sec")];
-            const replacement =
-                stateVariables[sec.activeChildren[0].componentIdx];
-            return {
-                missing: Boolean(replacement.stateValues.valueMissing),
-                text: replacement.stateValues.text,
-            };
-        }
-        expect((await shownParagraph()).missing).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("[2][2]");
+            expect(await shownParagraph()).eqls({
+                missing: false,
+                text: "2note",
+            });
+            expect(getDiagnosticsByType(core).infos).eqls([]);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[2][2]");
-        expect(await shownParagraph()).eqls({ missing: false, text: "2note" });
-        expect(getDiagnosticsByType(core).infos).eqls([]);
-
-        // past the end again, at run time
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        const stateVariables2 = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables2[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[＿][＿]");
-        expect((await shownParagraph()).missing).eq(true);
-        expect(getDiagnosticsByType(core).infos.map((i) => i.code)).eqls([
-            "doenet-i0054",
-            "doenet-i0054",
-        ]);
-    });
+            // past the end again, at run time
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            const stateVariables2 = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables2[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("[＿][＿]");
+            expect((await shownParagraph()).missing).eq(true);
+            expect(getDiagnosticsByType(core).infos.map((i) => i.code)).eqls([
+                "doenet-i0054",
+                "doenet-i0054",
+            ]);
+        },
+    );
 
     it("makes a tag whose value doesn't convert missing", async () => {
         const { text, infos } = await shownAndReported(
@@ -486,31 +522,39 @@ describe("Missing values and missing tags (D37) @group2", () => {
         expect(warnings).eqls([]);
     });
 
-    it("shows a choice input's selected value once a choice is made, and a blank before", async () => {
-        // The tag is linked to the entry, so a write reaches it, and it is
-        // missing only while the entry holds no value (#2487).
-        const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
+    it(
+        "shows a choice input's selected value once a choice is made, and a blank before",
+        { tags: ["internal"] },
+        async () => {
+            // The tag is linked to the entry, so a write reaches it, and it is
+            // missing only while the entry holds no value (#2487).
+            const { text, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
     <p name="p">[<text extend="$ci.selectedValue"/>][$ci.selectedValue]</p>
     `);
-        expect(text).eq("[＿][＿]");
-        expect(rendererTypesOf(core, await resolvePathToNodeIdx("p"))).eqls([
-            "_blank",
-            "_blank",
-        ]);
-        await updateSelectedIndices({
-            selectedIndices: [2],
-            componentIdx: await resolvePathToNodeIdx("ci"),
-            core,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[b][b]");
-        expect(
-            rendererTypesOf(core, await resolvePathToNodeIdx("p")),
-        ).not.toContain("_blank");
-    });
+            expect(text).eq("[＿][＿]");
+            expect(rendererTypesOf(core, await resolvePathToNodeIdx("p"))).eqls(
+                ["_blank", "_blank"],
+            );
+            await updateSelectedIndices({
+                selectedIndices: [2],
+                componentIdx: await resolvePathToNodeIdx("ci"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("[b][b]");
+            expect(
+                rendererTypesOf(core, await resolvePathToNodeIdx("p")),
+            ).not.toContain("_blank");
+        },
+    );
 
     it("still reports a later branch holding several components after an empty one", async () => {
         for (const branches of [
@@ -529,9 +573,12 @@ describe("Missing values and missing tags (D37) @group2", () => {
         }
     });
 
-    it("gives a missing source's missing value to a math, a fixed reference and a tag", async () => {
-        const { text, errors, core, resolvePathToNodeIdx } =
-            await shownAndReported(`
+    it(
+        "gives a missing source's missing value to a math, a fixed reference and a tag",
+        { tags: ["internal"] },
+        async () => {
+            const { text, errors, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <number name="n" extend="$noNumber[$two]"/>
     <repeatForSequence name="rm" length="1" valueName="v"><math>$v</math></repeatForSequence>
     <repeatForSequence name="rp" length="1"><p>x</p></repeatForSequence>
@@ -541,13 +588,17 @@ describe("Missing values and missing tags (D37) @group2", () => {
     <p name="p">[<math>$n + 1</math>][<math extend="$g"/>][$r[1].m.value]</p>
     <section name="sec"><p name="target" extend="$src"><text name="child">note</text></p></section>
     `);
-        expect(errors).eqls([]);
-        expect(text).eq("[＿ + 1][＿][＿]");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const target = stateVariables[await resolvePathToNodeIdx("target")];
-        expect(target.stateValues.valueMissing).eq(true);
-        expect(target.activeChildren).eqls([]);
-    });
+            expect(errors).eqls([]);
+            expect(text).eq("[＿ + 1][＿][＿]");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const target = stateVariables[await resolvePathToNodeIdx("target")];
+            expect(target.stateValues.valueMissing).eq(true);
+            expect(target.activeChildren).eqls([]);
+        },
+    );
 
     it("shows an index that names nothing the same, bare or as a tag", async () => {
         // `$x` is `<X extend="$x"/>` (rule 5): both show a blank while an
@@ -617,14 +668,23 @@ describe("Missing values and missing tags (D37) @group2", () => {
         expect(getDiagnosticsByType(core).infos).eqls([]);
     });
 
-    it("reads a property that holds no value, as `aspectRatio` of an image with none, as missing", async () => {
-        // `aspectRatio` is `null` for an image with none known, which is no
-        // value (#2416): of an image (`y`), through a composite (`w`, a
-        // `<collect>`, read at an index), and with one given (`z`). (This
-        // read a `<collect>`'s `maxNumber`, `null` for no limit, which is an
-        // attribute and not a property, D41 decision 2.)
-        const { text, warnings, errors, infos, core, resolvePathToNodeIdx } =
-            await shownAndReported(`
+    it(
+        "reads a property that holds no value, as `aspectRatio` of an image with none, as missing",
+        { tags: ["internal"] },
+        async () => {
+            // `aspectRatio` is `null` for an image with none known, which is no
+            // value (#2416): of an image (`y`), through a composite (`w`, a
+            // `<collect>`, read at an index), and with one given (`z`). (This
+            // read a `<collect>`'s `maxNumber`, `null` for no limit, which is an
+            // attribute and not a property, D41 decision 2.)
+            const {
+                text,
+                warnings,
+                errors,
+                infos,
+                core,
+                resolvePathToNodeIdx,
+            } = await shownAndReported(`
     <graph name="gr"><image name="y" source="./a.png"/><image name="z" source="./b.png" aspectRatio="1"/></graph>
     <collect name="w" componentType="image" from="$gr"/>
     <p name="p">[$y.aspectRatio][$z.aspectRatio][$w[1].aspectRatio]</p>
@@ -634,29 +694,31 @@ describe("Missing values and missing tags (D37) @group2", () => {
     <boolean name="b1">$y.aspectRatio = 3</boolean>
     <boolean name="b2">$z.aspectRatio = 1</boolean>
     `);
-        expect(text).eq("[＿][1][＿]");
-        expect([...errors, ...warnings, ...infos]).eqls([]);
+            expect(text).eq("[＿][1][＿]");
+            expect([...errors, ...warnings, ...infos]).eqls([]);
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const stateValues = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        for (const name of ["n1", "n2"]) {
-            expect((await stateValues(name)).valueMissing, name).eq(true);
-        }
-        expect((await stateValues("n3")).value).eq(1);
-        expect((await stateValues("n3")).valueMissing).eq(false);
-        expect((await stateValues("m1")).text).eq("＿");
-        expect((await stateValues("m2")).text).eq("＿ + 1");
-        expect((await stateValues("b1")).value).eq(false);
-        expect((await stateValues("b2")).value).eq(true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const stateValues = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            for (const name of ["n1", "n2"]) {
+                expect((await stateValues(name)).valueMissing, name).eq(true);
+            }
+            expect((await stateValues("n3")).value).eq(1);
+            expect((await stateValues("n3")).valueMissing).eq(false);
+            expect((await stateValues("m1")).text).eq("＿");
+            expect((await stateValues("m2")).text).eq("＿ + 1");
+            expect((await stateValues("b1")).value).eq(false);
+            expect((await stateValues("b2")).value).eq(true);
 
-        // a missing number is drawn as a blank
-        expect(rendererTypesOf(core, await resolvePathToNodeIdx("pn"))).eqls([
-            "_blank",
-            "_blank",
-            "number",
-        ]);
-    });
+            // a missing number is drawn as a blank
+            expect(
+                rendererTypesOf(core, await resolvePathToNodeIdx("pn")),
+            ).eqls(["_blank", "_blank", "number"]);
+        },
+    );
 });
 
 /**
@@ -752,30 +814,34 @@ describe("Missing content and missing values (D40) @group2", () => {
         },
     );
 
-    it("makes a shape whose content is only a missing reference missing, not drawn in a graph", async () => {
-        const { core, resolvePathToNodeIdx } = await shownAndReported(`
+    it(
+        "makes a shape whose content is only a missing reference missing, not drawn in a graph",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await shownAndReported(`
     <graph name="g"><circle name="c">$noMath[$two]</circle><polygon name="pg">$noMath[$two]</polygon><curve name="cv">$noMath[$two]</curve><circle name="c2"/></graph>
     <p name="p">x</p>
     `);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["c", "pg", "cv"]) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["c", "pg", "cv"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .valueMissing,
+                    name,
+                ).eq(true);
+            }
             expect(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
                     .valueMissing,
-                name,
-            ).eq(true);
-        }
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c2")].stateValues
-                .valueMissing,
-        ).eq(false);
-        expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls([
-            "_blank",
-            "_blank",
-            "_blank",
-            "circle",
-        ]);
-    });
+            ).eq(false);
+            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
+                ["_blank", "_blank", "_blank", "circle"],
+            );
+        },
+    );
 
     it(
         "reads a reference to a number whose content is missing as missing, never equal (VAL-5, D88)",
@@ -792,109 +858,124 @@ describe("Missing content and missing values (D40) @group2", () => {
         },
     );
 
-    it("makes a number whose content is missing from it again once the reference names something", async () => {
-        const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
+    it(
+        "makes a number whose content is missing from it again once the reference names something",
+        { tags: ["internal"] },
+        async () => {
+            const { text, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <mathInput name="i" prefill="5" />
     <mathList name="l">1 2</mathList>
     <p name="p"><number name="n">$l[$i]</number></p>
     `);
-        expect(text).eq("＿");
-        // drawn as a blank now, so the viewer is told to load the renderer
-        // it is drawn with once it is not
-        expect(core.core!.rendererTypesInDocument).toContain("number");
+            expect(text).eq("＿");
+            // drawn as a blank now, so the viewer is told to load the renderer
+            // it is drawn with once it is not
+            expect(core.core!.rendererTypesInDocument).toContain("number");
 
-        async function current() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return {
-                text: stateVariables[await resolvePathToNodeIdx("p")]
-                    .stateValues.text,
-                missing:
-                    stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                        .valueMissing,
-                drawn: rendererTypesOf(core, await resolvePathToNodeIdx("p")),
-            };
-        }
-        expect(await current()).eqls({
-            text: "＿",
-            missing: true,
-            drawn: ["_blank"],
-        });
+            async function current() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return {
+                    text: stateVariables[await resolvePathToNodeIdx("p")]
+                        .stateValues.text,
+                    missing:
+                        stateVariables[await resolvePathToNodeIdx("n")]
+                            .stateValues.valueMissing,
+                    drawn: rendererTypesOf(
+                        core,
+                        await resolvePathToNodeIdx("p"),
+                    ),
+                };
+            }
+            expect(await current()).eqls({
+                text: "＿",
+                missing: true,
+                drawn: ["_blank"],
+            });
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(await current()).eqls({
-            text: "2",
-            missing: false,
-            drawn: ["number"],
-        });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(await current()).eqls({
+                text: "2",
+                missing: false,
+                drawn: ["number"],
+            });
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(await current()).eqls({
-            text: "＿",
-            missing: true,
-            drawn: ["_blank"],
-        });
-    });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(await current()).eqls({
+                text: "＿",
+                missing: true,
+                drawn: ["_blank"],
+            });
+        },
+    );
 
-    it("makes a tag or a property of a number whose content is missing missing while it is", async () => {
-        // A tag of it (`b`), a tag of a property of it (`a`), a tag of
-        // another type made around it (`c`, `d`), and the math a math reads
-        // of it (its adapter, in `m`) are missing while it is, and come back
-        // with it. An unlinked copy made while it is missing stays missing.
-        const { core, resolvePathToNodeIdx } = await shownAndReported(`
+    it(
+        "makes a tag or a property of a number whose content is missing missing while it is",
+        { tags: ["internal"] },
+        async () => {
+            // A tag of it (`b`), a tag of a property of it (`a`), a tag of
+            // another type made around it (`c`, `d`), and the math a math reads
+            // of it (its adapter, in `m`) are missing while it is, and come back
+            // with it. An unlinked copy made while it is missing stays missing.
+            const { core, resolvePathToNodeIdx } = await shownAndReported(`
     <mathInput name="i" prefill="5"/>
     <mathList name="l">1 2</mathList>
     <number name="n">$l[$i]</number>
     <p name="p">[<number name="a" extend="$n.value"/>][<number name="b" extend="$n"/>][<math name="c" extend="$n"/>][<text name="d" extend="$n"/>][<math name="m"><number extend="$n"/></math>][<number name="e" copy="$n.value"/>]</p>
     `);
-        async function current() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const missing: Record<string, boolean> = {};
-            for (const name of ["a", "b", "c", "d", "e"]) {
-                missing[name] = Boolean(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .valueMissing,
+            async function current() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
+                const missing: Record<string, boolean> = {};
+                for (const name of ["a", "b", "c", "d", "e"]) {
+                    missing[name] = Boolean(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.valueMissing,
+                    );
+                }
+                return {
+                    text: stateVariables[await resolvePathToNodeIdx("p")]
+                        .stateValues.text,
+                    missing,
+                    drawn: rendererTypesOf(
+                        core,
+                        await resolvePathToNodeIdx("p"),
+                    ),
+                };
             }
-            return {
-                text: stateVariables[await resolvePathToNodeIdx("p")]
-                    .stateValues.text,
-                missing,
-                drawn: rendererTypesOf(core, await resolvePathToNodeIdx("p")),
-            };
-        }
-        expect(await current()).eqls({
-            text: "[＿][＿][＿][＿][＿][＿]",
-            missing: { a: true, b: true, c: true, d: true, e: true },
-            drawn: Array(6)
-                .fill("_blank")
-                .map((t, i) => (i === 4 ? "math" : t)),
-        });
+            expect(await current()).eqls({
+                text: "[＿][＿][＿][＿][＿][＿]",
+                missing: { a: true, b: true, c: true, d: true, e: true },
+                drawn: Array(6)
+                    .fill("_blank")
+                    .map((t, i) => (i === 4 ? "math" : t)),
+            });
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(await current()).eqls({
-            text: "[2][2][2][2][2][＿]",
-            missing: { a: false, b: false, c: false, d: false, e: true },
-            drawn: ["number", "number", "math", "text", "math", "_blank"],
-        });
-    });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(await current()).eqls({
+                text: "[2][2][2][2][2][＿]",
+                missing: { a: false, b: false, c: false, d: false, e: true },
+                drawn: ["number", "number", "math", "text", "math", "_blank"],
+            });
+        },
+    );
 
     it("keeps an unlinked copy of a number whose content is missing as it was made, after a reload too", async () => {
         // Made while `n` is missing, a copy is missing for good; made while
@@ -959,55 +1040,71 @@ describe("Missing content and missing values (D40) @group2", () => {
         }
     });
 
-    it("makes a tag of a property entry that holds no value missing", async () => {
-        const { text, errors, warnings, core, resolvePathToNodeIdx } =
-            await shownAndReported(`
+    it(
+        "makes a tag of a property entry that holds no value missing",
+        { tags: ["internal"] },
+        async () => {
+            const { text, errors, warnings, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <point name="P">(1,2)</point>
     <function name="f">x</function>
     <p name="p">[<number name="n1" extend="$P.z"/>][<number name="n2" extend="$P.x3"/>][<math name="n3" extend="$P.z"/>][<number name="n4" extend="$f.minimumValue1"/>][<number name="n5" copy="$P.z"/>][$P.z][<math name="m" extend="$P.x"/>]</p>
     `);
-        expect([...errors, ...warnings]).eqls([]);
-        expect(text).eq("[＿][＿][＿][＿][＿][＿][1]");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["n1", "n2", "n3", "n4", "n5"]) {
+            expect([...errors, ...warnings]).eqls([]);
+            expect(text).eq("[＿][＿][＿][＿][＿][＿][1]");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["n1", "n2", "n3", "n4", "n5"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .valueMissing,
+                    name,
+                ).eq(true);
+            }
+            // a property of a point that has one is not missing (a point can be
+            // missing for a while, so `m` follows it: #2525)
             expect(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .valueMissing,
-                name,
-            ).eq(true);
-        }
-        // a property of a point that has one is not missing (a point can be
-        // missing for a while, so `m` follows it: #2525)
-        expect(
-            Boolean(
-                stateVariables[await resolvePathToNodeIdx("m")].stateValues
-                    .valueMissing,
-            ),
-        ).eq(false);
-    });
+                Boolean(
+                    stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                        .valueMissing,
+                ),
+            ).eq(false);
+        },
+    );
 
-    it("keeps a tag of an array that holds no entries, which is a list, not missing", async () => {
-        const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
+    it(
+        "keeps a tag of an array that holds no entries, which is a list, not missing",
+        { tags: ["internal"] },
+        async () => {
+            const { text, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <function name="f">x</function>
     <function name="g">(x-1)^2</function>
     <p name="p">[<text name="t1">$f.minima</text>][<text name="t2">$f.minimumValues</text>][$f.minima][<pointList name="pl1" extend="$f.minima"/>][<pointList name="pl2" extend="$g.minima"/>][<numberList name="nl" extend="$g.minimumValues"/>]</p>
     `);
-        // A tag of an array holds its entries, possibly none.
-        expect(text).eq("[][][][][(1, 0)][0]");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1")].stateValues.value,
-        ).eq("");
-        for (const name of ["pl1", "pl2", "nl"]) {
+            // A tag of an array holds its entries, possibly none.
+            expect(text).eq("[][][][][(1, 0)][0]");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
             expect(
-                Boolean(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .valueMissing,
-                ),
-                name,
-            ).eq(false);
-        }
-    });
+                stateVariables[await resolvePathToNodeIdx("t1")].stateValues
+                    .value,
+            ).eq("");
+            for (const name of ["pl1", "pl2", "nl"]) {
+                expect(
+                    Boolean(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.valueMissing,
+                    ),
+                    name,
+                ).eq(false);
+            }
+        },
+    );
 
     // The submitted response is the blank of its type before a submission,
     // as `$ans` is (D88): a math holding `＿`, not a tag that names nothing.
@@ -1124,12 +1221,15 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         expect(warnings.map((w) => w.code).sort()).eqls(["doenet-w0200"]);
     });
 
-    it("makes a blank entry of a list of points missing, not drawn, and a shape made from it missing", async () => {
-        // A missing point is not `<point/>`'s (0, 0) (VAL-5): it shows `＿`
-        // inline and is not drawn, and a shape whose points include it is
-        // missing (D40), until the reference names a point again.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a blank entry of a list of points missing, not drawn, and a shape made from it missing",
+        { tags: ["internal"] },
+        async () => {
+            // A missing point is not `<point/>`'s (0, 0) (VAL-5): it shows `＿`
+            // inline and is not drawn, and a shape whose points include it is
+            // missing (D40), until the reference names a point again.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pts">(1,2) (3,4)</pointList>
     <mathInput name="i" prefill="3"/>
     <point name="M" extend="$noPoint[$two]"/>
@@ -1145,69 +1245,79 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     </graph>
     <p name="p">[$q][$q[1]][$q[1].x][<point extend="$q[1]"/>]</p>
     `,
-        });
-        const shapes = ["A", "poly", "ls", "c", "l", "poly3"];
-        async function check(missing: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
+            });
+            const shapes = ["A", "poly", "ls", "c", "l", "poly3"];
+            async function check(missing: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("q")).entriesMissing).eqls([missing, false]);
+                for (const name of shapes) {
+                    expect((await sv(name)).valueMissing, name).eq(missing);
+                }
+                expect((await sv("poly2")).valueMissing).eq(true);
+                const rendererState =
+                    core.core!.rendererInstructionBuilder.rendererState;
+                const drawn = rendererState[
+                    await resolvePathToNodeIdx("g")
+                ].childrenInstructions.map((child: any) => child.rendererType);
+                const blank = missing ? "_blank" : undefined;
+                expect(drawn).eqls([
+                    blank ?? "point",
+                    "point",
+                    blank ?? "angle",
+                    blank ?? "polygon",
+                    "_blank",
+                    blank ?? "polygon",
+                    blank ?? "lineSegment",
+                    blank ?? "circle",
+                    blank ?? "line",
+                ]);
+            }
+            let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("q")).entriesMissing).eqls([missing, false]);
-            for (const name of shapes) {
-                expect((await sv(name)).valueMissing, name).eq(missing);
-            }
-            expect((await sv("poly2")).valueMissing).eq(true);
-            const rendererState =
-                core.core!.rendererInstructionBuilder.rendererState;
-            const drawn = rendererState[
-                await resolvePathToNodeIdx("g")
-            ].childrenInstructions.map((child: any) => child.rendererType);
-            const blank = missing ? "_blank" : undefined;
-            expect(drawn).eqls([
-                blank ?? "point",
-                "point",
-                blank ?? "angle",
-                blank ?? "polygon",
-                "_blank",
-                blank ?? "polygon",
-                blank ?? "lineSegment",
-                blank ?? "circle",
-                blank ?? "line",
-            ]);
-        }
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[＿, (5, 6)][＿][＿][＿]");
-        await check(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("[＿, (5, 6)][＿][＿][＿]");
+            await check(true);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[(3, 4), (5, 6)][(3, 4)][3][(3, 4)]");
-        await check(false);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("[(3, 4), (5, 6)][(3, 4)][3][(3, 4)]");
+            await check(false);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check(true);
-    });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check(true);
+        },
+    );
 
-    it("gives a blank point entry no action, and moves the entry after it, through a `<collect>` too", async () => {
-        // A blank point can't be dragged (VAL-5); the entries after it keep
-        // their places, so a drag of one moves that point, and only it.
-        const { core, resolvePathToNodeIdx } = withListEntriesAsComponents(
-            await createTestCore({
-                doenetML: `
+    it(
+        "gives a blank point entry no action, and moves the entry after it, through a `<collect>` too",
+        { tags: ["internal"] },
+        async () => {
+            // A blank point can't be dragged (VAL-5); the entries after it keep
+            // their places, so a drag of one moves that point, and only it.
+            const { core, resolvePathToNodeIdx } = withListEntriesAsComponents(
+                await createTestCore({
+                    doenetML: `
     <pointList name="pts">(1,2) (3,4)</pointList>
     <mathInput name="i" prefill="3"/>
     <graph name="g">
@@ -1216,88 +1326,92 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     <graph name="g2"><collect name="c" from="$pl" componentType="point"/></graph>
     <p name="p">[$pl][$Q][$pts]</p>
     `,
-            }),
-        );
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+                }),
             );
-            return stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .text;
-        }
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        for (const graph of ["g", "g2"]) {
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx("p")]
+                    .stateValues.text;
+            }
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            for (const graph of ["g", "g2"]) {
+                expect(
+                    rendererState[
+                        await resolvePathToNodeIdx(graph)
+                    ].childrenInstructions.map(
+                        (child: any) => Object.keys(child.actions).length > 0,
+                    ),
+                    graph,
+                ).eqls([true, false, true, true]);
+            }
+            expect(await shown()).eq(
+                "[(1, 2), ＿, (5, 6), (7, 8)][(7, 8)][(1, 2), (3, 4)]",
+            );
+
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("pl[3]"),
+                x: -1,
+                y: -2,
+                core,
+            });
+            expect(await shown()).eq(
+                "[(1, 2), ＿, (-1, -2), (7, 8)][(7, 8)][(1, 2), (3, 4)]",
+            );
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("c[4]"),
+                x: -3,
+                y: -4,
+                core,
+            });
+            expect(await shown()).eq(
+                "[(1, 2), ＿, (-1, -2), (-3, -4)][(-3, -4)][(1, 2), (3, 4)]",
+            );
+            // a move sent to the blank is not taken
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("pl[2]"),
+                x: 9,
+                y: 9,
+                core,
+            });
+            expect(await shown()).eq(
+                "[(1, 2), ＿, (-1, -2), (-3, -4)][(-3, -4)][(1, 2), (3, 4)]",
+            );
+
+            // once the entry names a point, it is dragged as the others
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
             expect(
                 rendererState[
-                    await resolvePathToNodeIdx(graph)
+                    await resolvePathToNodeIdx("g")
                 ].childrenInstructions.map(
                     (child: any) => Object.keys(child.actions).length > 0,
                 ),
-                graph,
-            ).eqls([true, false, true, true]);
-        }
-        expect(await shown()).eq(
-            "[(1, 2), ＿, (5, 6), (7, 8)][(7, 8)][(1, 2), (3, 4)]",
-        );
+            ).eqls([true, true, true, true]);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("pl[2]"),
+                x: 9,
+                y: 9,
+                core,
+            });
+            expect(await shown()).eq(
+                "[(1, 2), (9, 9), (-1, -2), (-3, -4)][(-3, -4)][(1, 2), (9, 9)]",
+            );
+        },
+    );
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("pl[3]"),
-            x: -1,
-            y: -2,
-            core,
-        });
-        expect(await shown()).eq(
-            "[(1, 2), ＿, (-1, -2), (7, 8)][(7, 8)][(1, 2), (3, 4)]",
-        );
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("c[4]"),
-            x: -3,
-            y: -4,
-            core,
-        });
-        expect(await shown()).eq(
-            "[(1, 2), ＿, (-1, -2), (-3, -4)][(-3, -4)][(1, 2), (3, 4)]",
-        );
-        // a move sent to the blank is not taken
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("pl[2]"),
-            x: 9,
-            y: 9,
-            core,
-        });
-        expect(await shown()).eq(
-            "[(1, 2), ＿, (-1, -2), (-3, -4)][(-3, -4)][(1, 2), (3, 4)]",
-        );
-
-        // once the entry names a point, it is dragged as the others
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(
-            rendererState[
-                await resolvePathToNodeIdx("g")
-            ].childrenInstructions.map(
-                (child: any) => Object.keys(child.actions).length > 0,
-            ),
-        ).eqls([true, true, true, true]);
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("pl[2]"),
-            x: 9,
-            y: 9,
-            core,
-        });
-        expect(await shown()).eq(
-            "[(1, 2), (9, 9), (-1, -2), (-3, -4)][(-3, -4)][(1, 2), (9, 9)]",
-        );
-    });
-
-    it("makes a blank entry of a list of vectors missing and not drawn", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a blank entry of a list of vectors missing and not drawn",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <vectorList name="vs">(1,2) (3,4)</vectorList>
     <mathInput name="i" prefill="3"/>
     <graph name="g">
@@ -1306,49 +1420,54 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     </graph>
     <p name="p">[$vl][$vl[2]][$v]</p>
     `,
-        });
-        async function check(missing: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("vl")).entriesMissing).eqls([false, missing]);
-            expect((await sv("v")).valueMissing).eq(missing);
-            expect((await sv("p")).text).eq(
-                missing
-                    ? "[(1, 2), ＿][＿][＿]"
-                    : "[(1, 2), (3, 4)][(3, 4)][(3, 4)]",
-            );
-            const blank = missing ? "_blank" : undefined;
-            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
-                ["vector", blank ?? "vector", blank ?? "vector"],
-            );
-        }
-        await check(true);
+            });
+            async function check(missing: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("vl")).entriesMissing).eqls([false, missing]);
+                expect((await sv("v")).valueMissing).eq(missing);
+                expect((await sv("p")).text).eq(
+                    missing
+                        ? "[(1, 2), ＿][＿][＿]"
+                        : "[(1, 2), (3, 4)][(3, 4)][(3, 4)]",
+                );
+                const blank = missing ? "_blank" : undefined;
+                expect(
+                    rendererTypesOf(core, await resolvePathToNodeIdx("g")),
+                ).eqls(["vector", blank ?? "vector", blank ?? "vector"]);
+            }
+            await check(true);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check(false);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check(false);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check(true);
-    });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check(true);
+        },
+    );
 
-    it("makes a function through, or a best-fit line of, a missing point missing, not made through the origin", async () => {
-        // A blank point among a function's `through` or a best-fit line's
-        // `data` is missing, as it is among a shape's points (D40, VAL-5),
-        // rather than a point at (0, 0) it is made through.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a function through, or a best-fit line of, a missing point missing, not made through the origin",
+        { tags: ["internal"] },
+        async () => {
+            // A blank point among a function's `through` or a best-fit line's
+            // `data` is missing, as it is among a shape's points (D40, VAL-5),
+            // rather than a point at (0, 0) it is made through.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pts">(1,2) (3,4)</pointList>
     <mathInput name="i" prefill="3"/>
     <function name="f" through="(0,1) $pts[$i] (5,1)"/>
@@ -1358,40 +1477,42 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     </graph>
     <derivative name="d">$f</derivative>
     `,
-        });
-        async function check(missing: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            for (const name of ["f", "c", "b"]) {
-                expect((await sv(name)).valueMissing, name).eq(missing);
+            });
+            async function check(missing: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                for (const name of ["f", "c", "b"]) {
+                    expect((await sv(name)).valueMissing, name).eq(missing);
+                }
+                const blank = missing ? "_blank" : undefined;
+                expect(
+                    rendererTypesOf(core, await resolvePathToNodeIdx("g")),
+                ).eqls([blank ?? "curve", blank ?? "line"]);
+                return (await sv("b")).slope.evaluate_to_constant();
             }
-            const blank = missing ? "_blank" : undefined;
-            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
-                [blank ?? "curve", blank ?? "line"],
-            );
-            return (await sv("b")).slope.evaluate_to_constant();
-        }
-        await check(true);
+            await check(true);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        // the line fit to (0, 1), (3, 4), (5, 7)
-        expect(await check(false)).closeTo(45 / 38, 1e-12);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            // the line fit to (0, 1), (3, 4), (5, 7)
+            expect(await check(false)).closeTo(45 / 38, 1e-12);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check(true);
-    });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check(true);
+        },
+    );
 
     it("holds no blank entry in a list tag that removes empty entries", async () => {
         const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
@@ -1415,28 +1536,36 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         ).eq("[2][(3, 4)][6][2]");
     });
 
-    it("shows a list tag over an index that names nothing as one blank entry", async () => {
-        const { text, core, resolvePathToNodeIdx } = await shownAndReported(`
+    it(
+        "shows a list tag over an index that names nothing as one blank entry",
+        { tags: ["internal"] },
+        async () => {
+            const { text, core, resolvePathToNodeIdx } =
+                await shownAndReported(`
     <mathList name="l">1 2 3</mathList>
     <numberList name="nl">1 2 3</numberList>
     <mathInput name="i" prefill="5"/>
     <p name="p">[<numberList name="a" extend="$nl[$i]"/>][<mathList name="b" extend="$l[5]"/>]</p>
     `);
-        expect(text).eq("[＿][＿]");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["a", "b"]) {
-            const sv = stateVariables[await resolvePathToNodeIdx(name)];
-            expect(sv.stateValues.entriesMissing, name).eqls([true]);
-        }
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect((await texts(core, resolvePathToNodeIdx, ["p"])).p).eq(
-            "[2][＿]",
-        );
-    });
+            expect(text).eq("[＿][＿]");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["a", "b"]) {
+                const sv = stateVariables[await resolvePathToNodeIdx(name)];
+                expect(sv.stateValues.entriesMissing, name).eqls([true]);
+            }
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect((await texts(core, resolvePathToNodeIdx, ["p"])).p).eq(
+                "[2][＿]",
+            );
+        },
+    );
 
     it(
         "is missing, as is what reads it, until the reference names something again (VAL-5, D88)",
@@ -1590,11 +1719,14 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         },
     );
 
-    it("keeps an unlinked copy of a blank entry missing, after a reload too", async () => {
-        // Made while the entry is a blank entry, a `copy` is missing for
-        // good, as an unlinked copy made while its source is missing is; made
-        // while it is not, it keeps the value it was made with.
-        const doenetML = `
+    it(
+        "keeps an unlinked copy of a blank entry missing, after a reload too",
+        { tags: ["internal"] },
+        async () => {
+            // Made while the entry is a blank entry, a `copy` is missing for
+            // good, as an unlinked copy made while its source is missing is; made
+            // while it is not, it keeps the value it was made with.
+            const doenetML = `
     <mathInput name="i" prefill="5"/>
     <mathInput name="j" prefill="1"/>
     <numberList name="l">1 2</numberList>
@@ -1607,58 +1739,64 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     <boolean name="eq">$c1 = $c1</boolean>
     <graph name="g"><point name="c6" copy="$pl[2]"/></graph>
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        async function check() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            for (const name of ["c1", "c2", "c3", "c6"]) {
-                expect((await sv(name)).valueMissing, name).eq(true);
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            async function check() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                for (const name of ["c1", "c2", "c3", "c6"]) {
+                    expect((await sv(name)).valueMissing, name).eq(true);
+                }
+                for (const name of ["c4", "c5"]) {
+                    expect((await sv(name)).valueMissing, name).not.eq(true);
+                }
+                expect((await sv("eq")).value).eq(false);
+                expect(
+                    rendererTypesOf(core, await resolvePathToNodeIdx("g")),
+                ).eqls(["_blank"]);
+                expect((await sv("p")).text).eq("[＿][＿][＿][2][1]");
             }
-            for (const name of ["c4", "c5"]) {
-                expect((await sv(name)).valueMissing, name).not.eq(true);
-            }
-            expect((await sv("eq")).value).eq(false);
-            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
-                ["_blank"],
-            );
-            expect((await sv("p")).text).eq("[＿][＿][＿][2][1]");
-        }
-        await check();
+            await check();
 
-        // unlinked, so made neither again nor from the new entry
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("j"),
-            core,
-        });
-        await check();
+            // unlinked, so made neither again nor from the new entry
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("j"),
+                core,
+            });
+            await check();
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        await check();
-    });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            await check();
+        },
+    );
 
-    it("keeps an unlinked copy made before its entry was blank as made, after a reload too", async () => {
-        // A copy holds the value it was made with. Made again on reload from
-        // the entry, now blank, it pastes fewer attribute components (the
-        // entry's `styleNumber` is not pasted), which must not change its
-        // `stateId`, or its held snapshot would not apply, and pastes them
-        // anyway where its snapshot holds them, to take what they held.
-        const doenetML = `
+    it(
+        "keeps an unlinked copy made before its entry was blank as made, after a reload too",
+        { tags: ["internal"] },
+        async () => {
+            // A copy holds the value it was made with. Made again on reload from
+            // the entry, now blank, it pastes fewer attribute components (the
+            // entry's `styleNumber` is not pasted), which must not change its
+            // `stateId`, or its held snapshot would not apply, and pastes them
+            // anyway where its snapshot holds them, to take what they held.
+            const doenetML = `
     <mathInput name="i" prefill="1"/>
     <pointList name="pts"><point styleNumber="3">(1,2)</point> (3,4)</pointList>
     <vectorList name="vs">(5,6) (7,8)</vectorList>
@@ -1669,47 +1807,50 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     <graph name="g"><point name="gp" copy="$pl[2]"/><vector name="gv" copy="$vl[2]"/></graph>
     <p name="p"><number name="n" copy="$a[2]"/> <math name="x" copy="$pl[2].x"/></p>
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        async function check() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("gp")).coords.tree).eqls(["vector", 1, 2]);
-            // what it took from the entry's source and the list too
-            expect((await sv("gp")).styleNumber).eq(3);
-            expect((await sv("n")).displayDigits).eq(2);
-            expect((await sv("gv")).displacement.map((x: any) => x.tree)).eqls([
-                5, 6,
-            ]);
-            for (const name of ["gp", "gv", "n", "x"]) {
-                expect((await sv(name)).valueMissing, name).not.eq(true);
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            async function check() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("gp")).coords.tree).eqls(["vector", 1, 2]);
+                // what it took from the entry's source and the list too
+                expect((await sv("gp")).styleNumber).eq(3);
+                expect((await sv("n")).displayDigits).eq(2);
+                expect(
+                    (await sv("gv")).displacement.map((x: any) => x.tree),
+                ).eqls([5, 6]);
+                for (const name of ["gp", "gv", "n", "x"]) {
+                    expect((await sv(name)).valueMissing, name).not.eq(true);
+                }
+                expect(
+                    rendererTypesOf(core, await resolvePathToNodeIdx("g")),
+                ).eqls(["point", "vector"]);
+                expect((await sv("p")).text).eq("1.2 1");
             }
-            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
-                ["point", "vector"],
-            );
-            expect((await sv("p")).text).eq("1.2 1");
-        }
-        await check();
+            await check();
 
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check();
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check();
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        await check();
-    });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            await check();
+        },
+    );
 
     it("gives a property computed from each entry's value the blank for a blank entry", async () => {
         // The `y` of every entry, read by a repeat over the list (`$pl.y`
@@ -1744,12 +1885,15 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         });
     });
 
-    it("keeps a blank entry of a list a `<collect>` collects missing", async () => {
-        // A `<collect>` of a list with a blank entry has that blank entry:
-        // a blank point is not drawn, a shape made from it is missing, and a
-        // reference to it is missing (D40, VAL-5), until it names a point.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "keeps a blank entry of a list a `<collect>` collects missing",
+        { tags: ["internal"] },
+        async () => {
+            // A `<collect>` of a list with a blank entry has that blank entry:
+            // a blank point is not drawn, a shape made from it is missing, and a
+            // reference to it is missing (D40, VAL-5), until it names a point.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pts">(1,2) (3,4)</pointList>
     <mathInput name="i" prefill="3"/>
     <graph name="g">
@@ -1762,26 +1906,28 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     <collect name="cm" from="$ml" componentType="math"/>
     <p name="p">[$c][$c[3]][<math name="m" extend="$cm[1]"/>]</p>
     `,
-        });
-        async function check(missing: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("c")).entriesMissing).eqls([
-                false,
-                false,
-                missing,
-            ]);
-            expect((await sv("cm")).entriesMissing).eqls([missing, false]);
-            for (const name of ["poly", "P", "m"]) {
-                expect((await sv(name)).valueMissing, name).eq(missing);
-            }
-            const blank = missing ? "_blank" : undefined;
-            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
-                [
+            });
+            async function check(missing: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("c")).entriesMissing).eqls([
+                    false,
+                    false,
+                    missing,
+                ]);
+                expect((await sv("cm")).entriesMissing).eqls([missing, false]);
+                for (const name of ["poly", "P", "m"]) {
+                    expect((await sv(name)).valueMissing, name).eq(missing);
+                }
+                const blank = missing ? "_blank" : undefined;
+                expect(
+                    rendererTypesOf(core, await resolvePathToNodeIdx("g")),
+                ).eqls([
                     "point",
                     "point",
                     blank ?? "point",
@@ -1790,28 +1936,28 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
                     blank ?? "point",
                     blank ?? "polygon",
                     blank ?? "point",
-                ],
+                ]);
+                return (await sv("p")).text;
+            }
+            expect(await check(true)).eq("[(0, 0), (1, 0), ＿][＿][＿]");
+
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(await check(false)).eq(
+                "[(0, 0), (1, 0), (3, 4)][(3, 4)][(3, 4)]",
             );
-            return (await sv("p")).text;
-        }
-        expect(await check(true)).eq("[(0, 0), (1, 0), ＿][＿][＿]");
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(await check(false)).eq(
-            "[(0, 0), (1, 0), (3, 4)][(3, 4)][(3, 4)]",
-        );
-
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check(true);
-    });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check(true);
+        },
+    );
 });
 
 /**
@@ -2059,47 +2205,57 @@ describe("A value computed from a missing input (D40) @group2", () => {
         expect(texts.p).eq("[＿][＿][＿][＿]");
     });
 
-    it("writes through an input bound to a property that holds null, which then has a value", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "writes through an input bound to a property that holds null, which then has a value",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph><image source="./a.png" name="im"/></graph>
     <mathInput name="mi" bindValueTo="$im.aspectRatio"/>
     <p name="p">[$im.aspectRatio][<number extend="$im.aspectRatio"/>][<number copy="$im.aspectRatio"/>]</p>
     `,
-        });
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return {
-                aspectRatio:
-                    stateVariables[await resolvePathToNodeIdx("im")].stateValues
-                        .aspectRatio,
-                text: stateVariables[await resolvePathToNodeIdx("p")]
-                    .stateValues.text,
-            };
-        }
-        expect(await shown()).eqls({ aspectRatio: null, text: "[＿][＿][＿]" });
+            });
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return {
+                    aspectRatio:
+                        stateVariables[await resolvePathToNodeIdx("im")]
+                            .stateValues.aspectRatio,
+                    text: stateVariables[await resolvePathToNodeIdx("p")]
+                        .stateValues.text,
+                };
+            }
+            expect(await shown()).eqls({
+                aspectRatio: null,
+                text: "[＿][＿][＿]",
+            });
 
-        await updateMathInputValue({
-            latex: "1/2",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        // the unlinked copy, made while it held null, stays missing
-        expect(await shown()).eqls({
-            aspectRatio: 0.5,
-            text: "[0.5][0.5][＿]",
-        });
+            await updateMathInputValue({
+                latex: "1/2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            // the unlinked copy, made while it held null, stays missing
+            expect(await shown()).eqls({
+                aspectRatio: 0.5,
+                text: "[0.5][0.5][＿]",
+            });
 
-        await updateMathInputValue({
-            latex: "",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await shown()).eqls({ aspectRatio: null, text: "[＿][＿][＿]" });
-    });
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await shown()).eqls({
+                aspectRatio: null,
+                text: "[＿][＿][＿]",
+            });
+        },
+    );
 
     it("keeps an unlinked copy made while a property held null missing through a reload", async () => {
         const doenetML = `
@@ -2208,51 +2364,55 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
         expect(await text()).eq("[2][2][2][＿][2][2 + 1]");
     });
 
-    it("redraws the parent of a component that can be missing only when whether it is missing changes", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "redraws the parent of a component that can be missing only when whether it is missing changes",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="x" prefill="1"/>
     <numberList name="l">1 2</numberList>
     <mathInput name="i" prefill="1"/>
     <p name="p"><number name="n">$x</number> <number name="m">$l[$i]</number></p>
     `,
-        });
-        const builder = (core.core as any).rendererInstructionBuilder;
-        const pIdx = await resolvePathToNodeIdx("p");
-        const original =
-            builder.markParentRenderedChildrenChanged.bind(builder);
-        const marked: number[] = [];
-        builder.markParentRenderedChildrenChanged = (component: any) => {
-            marked.push(component.componentIdx);
-            return original(component);
-        };
+            });
+            const builder = (core.core as any).rendererInstructionBuilder;
+            const pIdx = await resolvePathToNodeIdx("p");
+            const original =
+                builder.markParentRenderedChildrenChanged.bind(builder);
+            const marked: number[] = [];
+            builder.markParentRenderedChildrenChanged = (component: any) => {
+                marked.push(component.componentIdx);
+                return original(component);
+            };
 
-        // typing changes what `n` reads, not whether it is missing
-        for (const latex of ["2", "3", "4"]) {
+            // typing changes what `n` reads, not whether it is missing
+            for (const latex of ["2", "3", "4"]) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("x"),
+                    core,
+                });
+            }
+            expect(marked).eqls([]);
+
+            // `m` becomes missing, and is drawn as a blank
             await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx("x"),
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("i"),
                 core,
             });
-        }
-        expect(marked).eqls([]);
+            expect(marked).eqls([await resolvePathToNodeIdx("m")]);
+            expect(rendererTypesOf(core, pIdx)).eqls(["number", "_blank"]);
 
-        // `m` becomes missing, and is drawn as a blank
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(marked).eqls([await resolvePathToNodeIdx("m")]);
-        expect(rendererTypesOf(core, pIdx)).eqls(["number", "_blank"]);
-
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(rendererTypesOf(core, pIdx)).eqls(["number", "number"]);
-    });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(rendererTypesOf(core, pIdx)).eqls(["number", "number"]);
+        },
+    );
 
     it(
         "makes a math list entry whose content is a reference past the end a blank entry (VAL-5, D88)",
@@ -2281,52 +2441,56 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
         },
     );
 
-    it("reads the blank entries of a property of every entry, by a repeat, while they are blank", async () => {
-        // `$pl.y` read the y of every entry, as a list whose blank entries
-        // were marked (D41, #2525); a property after a list is the list's
-        // own (D59), so it names nothing, and every entry's is read by a
-        // repeat over the list
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reads the blank entries of a property of every entry, by a repeat, while they are blank",
+        { tags: ["internal"] },
+        async () => {
+            // `$pl.y` read the y of every entry, as a list whose blank entries
+            // were marked (D41, #2525); a property after a list is the list's
+            // own (D59), so it names nothing, and every entry's is read by a
+            // repeat over the list
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pts">(3,4)</pointList>
     <mathInput name="i" prefill="5"/>
     <pointList name="pl">(1,2) $pts[$i]</pointList>
     <p name="p"><repeat for="$pl" valueName="ev">$ev.y</repeat></p>
     <p name="old">$pl.y</p>
     `,
-        });
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return [
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-                stateVariables[await resolvePathToNodeIdx("old")].stateValues
-                    .text,
-            ];
-        }
-        expect(await shown()).eqls(["2, ＿", "＿"]);
-        expect(
-            core
-                .core!.diagnostics.filter(
-                    (d: any) => !d.code?.startsWith("doenet-a"),
-                )
-                .map((d: any) => d.code),
-        ).eqls(["doenet-w0200"]);
-        for (const [latex, expected] of [
-            ["1", "2, 4"],
-            ["7", "2, ＿"],
-        ] as const) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx("i"),
-                core,
             });
-            expect(await shown()).eqls([expected, "＿"]);
-        }
-    });
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return [
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                    stateVariables[await resolvePathToNodeIdx("old")]
+                        .stateValues.text,
+                ];
+            }
+            expect(await shown()).eqls(["2, ＿", "＿"]);
+            expect(
+                core
+                    .core!.diagnostics.filter(
+                        (d: any) => !d.code?.startsWith("doenet-a"),
+                    )
+                    .map((d: any) => d.code),
+            ).eqls(["doenet-w0200"]);
+            for (const [latex, expected] of [
+                ["1", "2, 4"],
+                ["7", "2, ＿"],
+            ] as const) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("i"),
+                    core,
+                });
+                expect(await shown()).eqls([expected, "＿"]);
+            }
+        },
+    );
 
     it("reads a point with a label in a point list through an index", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2346,74 +2510,73 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
 });
 
 describe("Missing values, round 3 (#2544) @group2", () => {
-    it("makes a tag of a property missing while the property holds null, though it had a value when made", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a tag of a property missing while the property holds null, though it had a value when made",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph><image source="./a.png" name="im" aspectRatio="2"/></graph>
     <mathInput name="mi" bindValueTo="$im.aspectRatio"/>
     <p name="p">[$im.aspectRatio][<number extend="$im.aspectRatio"/>][<math extend="$im.aspectRatio"/>][<text>$im.aspectRatio</text>][<number>$im.aspectRatio + 1</number>][<math copy="$im.aspectRatio"/>]</p>
     <math name="m" extend="$im.aspectRatio"/>
     <math name="m2" extend="$m"/>
     `,
-        });
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+            });
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return {
+                    text: stateVariables[await resolvePathToNodeIdx("p")]
+                        .stateValues.text,
+                    input: stateVariables[await resolvePathToNodeIdx("mi")]
+                        .stateValues.text,
+                    mMissing:
+                        stateVariables[await resolvePathToNodeIdx("m")]
+                            .stateValues.valueMissing,
+                    m2Missing:
+                        stateVariables[await resolvePathToNodeIdx("m2")]
+                            .stateValues.valueMissing,
+                };
+            }
+            expect(await shown()).eqls({
+                text: "[2][2][2][2][3][2]",
+                input: "2",
+                mMissing: false,
+                m2Missing: false,
+            });
+
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            // the unlinked copy, made while it had a value, keeps it
+            expect(await shown()).eqls({
+                text: "[＿][＿][＿][＿][＿][2]",
+                input: "＿",
+                mMissing: true,
+                m2Missing: true,
+            });
+            expect(rendererTypesOf(core, await resolvePathToNodeIdx("p"))).eqls(
+                ["_blank", "_blank", "_blank", "text", "_blank", "math"],
             );
-            return {
-                text: stateVariables[await resolvePathToNodeIdx("p")]
-                    .stateValues.text,
-                input: stateVariables[await resolvePathToNodeIdx("mi")]
-                    .stateValues.text,
-                mMissing:
-                    stateVariables[await resolvePathToNodeIdx("m")].stateValues
-                        .valueMissing,
-                m2Missing:
-                    stateVariables[await resolvePathToNodeIdx("m2")].stateValues
-                        .valueMissing,
-            };
-        }
-        expect(await shown()).eqls({
-            text: "[2][2][2][2][3][2]",
-            input: "2",
-            mMissing: false,
-            m2Missing: false,
-        });
 
-        await updateMathInputValue({
-            latex: "",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        // the unlinked copy, made while it had a value, keeps it
-        expect(await shown()).eqls({
-            text: "[＿][＿][＿][＿][＿][2]",
-            input: "＿",
-            mMissing: true,
-            m2Missing: true,
-        });
-        expect(rendererTypesOf(core, await resolvePathToNodeIdx("p"))).eqls([
-            "_blank",
-            "_blank",
-            "_blank",
-            "text",
-            "_blank",
-            "math",
-        ]);
-
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await shown()).eqls({
-            text: "[3][3][3][3][4][2]",
-            input: "3",
-            mMissing: false,
-            m2Missing: false,
-        });
-    });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await shown()).eqls({
+                text: "[3][3][3][3][4][2]",
+                input: "3",
+                mMissing: false,
+                m2Missing: false,
+            });
+        },
+    );
 
     it(
         "makes a point or vector holding a reference past the end, or a blank entry, missing while it does (VAL-5, D88)",
@@ -2487,9 +2650,12 @@ describe("Missing values, round 3 (#2544) @group2", () => {
         },
     );
 
-    it("makes a point or vector given a blank entry of a pointList, as content or by an attribute, missing", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a point or vector given a blank entry of a pointList, as content or by an attribute, missing",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pb">(1,2) $noMath[$two]</pointList>
     <graph name="g">
       <point name="B">$pb[2]</point>
@@ -2500,92 +2666,108 @@ describe("Missing values, round 3 (#2544) @group2", () => {
     </graph>
     <p name="p">[$B][$VB][$C][$D][$E]</p>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["B", "VB", "C", "D"]) {
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["B", "VB", "C", "D"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .valueMissing,
+                    name,
+                ).eq(true);
+            }
             expect(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .valueMissing,
-                name,
-            ).eq(true);
-        }
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[＿][＿][＿][＿][(1, 2)]");
-        expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls([
-            "_blank",
-            "_blank",
-            "_blank",
-            "_blank",
-            "point",
-        ]);
-    });
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("[＿][＿][＿][＿][(1, 2)]");
+            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
+                ["_blank", "_blank", "_blank", "_blank", "point"],
+            );
+        },
+    );
 
-    it("keeps an unlinked copy of a point made while it is missing missing, after a reload too", async () => {
-        // As a copy of a missing number is: made while `P` is missing, `C`
-        // is missing for good.
-        const doenetML = `
+    it(
+        "keeps an unlinked copy of a point made while it is missing missing, after a reload too",
+        { tags: ["internal"] },
+        async () => {
+            // As a copy of a missing number is: made while `P` is missing, `C`
+            // is missing for good.
+            const doenetML = `
     <pointList name="pl">(1,2) (3,4)</pointList>
     <mathInput name="i" prefill="3"/>
     <graph name="g"><point name="P">$pl[$i]</point><point name="C" copy="$P"/></graph>
     <p name="p">[$P][$C]</p>
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return {
-                text: stateVariables[await resolvePathToNodeIdx("p")]
-                    .stateValues.text,
-                drawn: rendererTypesOf(core, await resolvePathToNodeIdx("g")),
-            };
-        }
-        expect(await shown()).eqls({
-            text: "[＿][＿]",
-            drawn: ["_blank", "_blank"],
-        });
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(await shown()).eqls({
-            text: "[(1, 2)][＿]",
-            drawn: ["point", "_blank"],
-        });
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return {
+                    text: stateVariables[await resolvePathToNodeIdx("p")]
+                        .stateValues.text,
+                    drawn: rendererTypesOf(
+                        core,
+                        await resolvePathToNodeIdx("g"),
+                    ),
+                };
+            }
+            expect(await shown()).eqls({
+                text: "[＿][＿]",
+                drawn: ["_blank", "_blank"],
+            });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(await shown()).eqls({
+                text: "[(1, 2)][＿]",
+                drawn: ["point", "_blank"],
+            });
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        expect(await shown()).eqls({
-            text: "[(1, 2)][＿]",
-            drawn: ["point", "_blank"],
-        });
-    });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            expect(await shown()).eqls({
+                text: "[(1, 2)][＿]",
+                drawn: ["point", "_blank"],
+            });
+        },
+    );
 
-    it("keeps a point and a vector defined from each other free of a cycle", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "keeps a point and a vector defined from each other free of a cycle",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <vector name="v1" head="$(v1.tail)" tail="(3,4)" />
       <vector name="v5" displacement="$(v5.head)" head="(3,4)" />
     </graph>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["v1", "v5"]) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .valueMissing,
-            ).eq(false);
-        }
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["v1", "v5"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .valueMissing,
+                ).eq(false);
+            }
+        },
+    );
 });
 
 describe("Missing values, round 4 (#2596) @group2", () => {
@@ -2689,9 +2871,12 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         },
     );
 
-    it("keeps a point holding a present entry, or a point, not missing", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "keeps a point holding a present entry, or a point, not missing",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathList name="ml">1 2</mathList>
     <point name="Q">(1,2)</point>
     <graph>
@@ -2704,34 +2889,38 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     </graph>
     <p name="p">[$A][$B][$C][$D][$E][$F]</p>
     `,
-        });
-        // A blank in one coordinate takes part in that coordinate's math
-        // (D37), written as content or as `coords` or `displacement`.
-        expect(
-            await missingAndShown(core, resolvePathToNodeIdx, [
-                "A",
-                "B",
-                "C",
-                "D",
-                "E",
-                "F",
-            ]),
-        ).eqls({
-            missing: {
-                A: false,
-                B: false,
-                C: false,
-                D: false,
-                E: false,
-                F: false,
-            },
-            text: "[2][(1, 2)][(＿, 2)][(1, ＿ + 2)][(＿, 2)][(1, ＿)]",
-        });
-    });
+            });
+            // A blank in one coordinate takes part in that coordinate's math
+            // (D37), written as content or as `coords` or `displacement`.
+            expect(
+                await missingAndShown(core, resolvePathToNodeIdx, [
+                    "A",
+                    "B",
+                    "C",
+                    "D",
+                    "E",
+                    "F",
+                ]),
+            ).eqls({
+                missing: {
+                    A: false,
+                    B: false,
+                    C: false,
+                    D: false,
+                    E: false,
+                    F: false,
+                },
+                text: "[2][(1, 2)][(＿, 2)][(1, ＿ + 2)][(＿, 2)][(1, ＿)]",
+            });
+        },
+    );
 
-    it("makes a point missing only when a coordinate it uses is missing (D49)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a point missing only when a coordinate it uses is missing (D49)",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="A" x="3" y="4">(5,6)</point>
       <point name="B" x="3">(5,6)</point>
@@ -2746,38 +2935,39 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     </graph>
     <p name="p">[$A][$B][$C][$D][$E][$F][$G][$H][$I][$J]</p>
     `,
-        });
-        expect(
-            await missingAndShown(core, resolvePathToNodeIdx, [
-                "A",
-                "B",
-                "C",
-                "D",
-                "E",
-                "F",
-                "G",
-                "H",
-                "I",
-                "J",
-            ]),
-        ).eqls({
-            missing: {
-                A: false,
-                B: false,
-                C: false,
-                D: false,
-                E: false,
-                // its `y` comes from the content
-                F: true,
-                // its `y` comes from the content
-                G: true,
-                H: false,
-                I: false,
-                J: false,
-            },
-            text: "[(3, 4)][(3, 6)][(3, 4)][(3, 6)][(3, 4)][＿][＿][(3, 4, 5)][(3, 4)][(3, 4)]",
-        });
-    });
+            });
+            expect(
+                await missingAndShown(core, resolvePathToNodeIdx, [
+                    "A",
+                    "B",
+                    "C",
+                    "D",
+                    "E",
+                    "F",
+                    "G",
+                    "H",
+                    "I",
+                    "J",
+                ]),
+            ).eqls({
+                missing: {
+                    A: false,
+                    B: false,
+                    C: false,
+                    D: false,
+                    E: false,
+                    // its `y` comes from the content
+                    F: true,
+                    // its `y` comes from the content
+                    G: true,
+                    H: false,
+                    I: false,
+                    J: false,
+                },
+                text: "[(3, 4)][(3, 6)][(3, 4)][(3, 6)][(3, 4)][＿][＿][(3, 4, 5)][(3, 4)][(3, 4)]",
+            });
+        },
+    );
 
     it("warns at load of content the attributes override entirely, and only then (D49)", async () => {
         async function warningsOf(doenetML: string) {
@@ -2884,9 +3074,12 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         }
     });
 
-    it("gives a point or vector its written coords or displacement over its content, whatever form the content takes (D49)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "gives a point or vector its written coords or displacement over its content, whatever form the content takes (D49)",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <point name="Q">(7,8)</point>
     <graph>
       <point name="A" coords="(3,4)">$Q</point>
@@ -2900,39 +3093,43 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     </graph>
     <p name="p">[$A][$B][$C][$D][$E][$F][$G][$H]</p>
     `,
-        });
-        // A vector's content is its displacement, which `head` and `tail`
-        // don't override, so `H`'s is used, and missing. `x` and `y` come
-        // first, as for a point, so `G`'s isn't (D67).
-        expect(
-            await missingAndShown(core, resolvePathToNodeIdx, [
-                "A",
-                "B",
-                "C",
-                "D",
-                "E",
-                "F",
-                "G",
-                "H",
-            ]),
-        ).eqls({
-            missing: {
-                A: false,
-                B: false,
-                C: false,
-                D: false,
-                E: false,
-                F: false,
-                G: false,
-                H: true,
-            },
-            text: "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][＿]",
-        });
-    });
+            });
+            // A vector's content is its displacement, which `head` and `tail`
+            // don't override, so `H`'s is used, and missing. `x` and `y` come
+            // first, as for a point, so `G`'s isn't (D67).
+            expect(
+                await missingAndShown(core, resolvePathToNodeIdx, [
+                    "A",
+                    "B",
+                    "C",
+                    "D",
+                    "E",
+                    "F",
+                    "G",
+                    "H",
+                ]),
+            ).eqls({
+                missing: {
+                    A: false,
+                    B: false,
+                    C: false,
+                    D: false,
+                    E: false,
+                    F: false,
+                    G: false,
+                    H: true,
+                },
+                text: "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][＿]",
+            });
+        },
+    );
 
-    it("makes a vector whose head or tail it uses names nothing missing", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a vector whose head or tail it uses names nothing missing",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pl">(1,2) (3,4)</pointList>
     <mathInput name="i" prefill="3"/>
     <graph name="g">
@@ -2943,55 +3140,56 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     </graph>
     <p name="p">[$A][$B][$C][$D]</p>
     `,
-        });
-        // `D`'s head is overridden by its tail and displacement
-        // (`doenet-w0007`), so it isn't used
-        expect(
-            await missingAndShown(core, resolvePathToNodeIdx, [
-                "A",
-                "B",
-                "C",
-                "D",
-            ]),
-        ).eqls({
-            missing: { A: true, B: true, C: true, D: false },
-            text: "[＿][＿][＿][(1, 1)]",
-        });
-        expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls([
-            "_blank",
-            "_blank",
-            "_blank",
-            "vector",
-        ]);
-        // a missing vector has no dimensions to disagree
-        const { warnings, infos } = getDiagnosticsByType(core);
-        expect(
-            [...warnings, ...infos].filter(
-                (d: any) => d.code === "doenet-w0008",
-            ),
-        ).eqls([]);
+            });
+            // `D`'s head is overridden by its tail and displacement
+            // (`doenet-w0007`), so it isn't used
+            expect(
+                await missingAndShown(core, resolvePathToNodeIdx, [
+                    "A",
+                    "B",
+                    "C",
+                    "D",
+                ]),
+            ).eqls({
+                missing: { A: true, B: true, C: true, D: false },
+                text: "[＿][＿][＿][(1, 1)]",
+            });
+            expect(rendererTypesOf(core, await resolvePathToNodeIdx("g"))).eqls(
+                ["_blank", "_blank", "_blank", "vector"],
+            );
+            // a missing vector has no dimensions to disagree
+            const { warnings, infos } = getDiagnosticsByType(core);
+            expect(
+                [...warnings, ...infos].filter(
+                    (d: any) => d.code === "doenet-w0008",
+                ),
+            ).eqls([]);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(
-            await missingAndShown(core, resolvePathToNodeIdx, [
-                "A",
-                "B",
-                "C",
-                "D",
-            ]),
-        ).eqls({
-            missing: { A: false, B: false, C: false, D: false },
-            text: "[(2, 1)][(3, 4)][(1, 1)][(1, 1)]",
-        });
-    });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(
+                await missingAndShown(core, resolvePathToNodeIdx, [
+                    "A",
+                    "B",
+                    "C",
+                    "D",
+                ]),
+            ).eqls({
+                missing: { A: false, B: false, C: false, D: false },
+                text: "[(2, 1)][(3, 4)][(1, 1)][(1, 1)]",
+            });
+        },
+    );
 
-    it("keeps vectors and points defined from each other free of a cycle", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "keeps vectors and points defined from each other free of a cycle",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <vector name="v1" head="$(v1.tail)" tail="(3,4)" />
       <vector name="v2" tail="$(v1.head)" head="(5,5)" />
@@ -3001,21 +3199,28 @@ describe("Missing values, round 4 (#2596) @group2", () => {
       <vector name="v6" tail="$P" head="$(v6.tail)" />
     </graph>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["v1", "v2", "v3", "v5", "P", "v6"]) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .valueMissing,
-                name,
-            ).eq(false);
-        }
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["v1", "v2", "v3", "v5", "P", "v6"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .valueMissing,
+                    name,
+                ).eq(false);
+            }
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        },
+    );
 
-    it("makes a ray through two things in one point, or a shape whose center is a property of a missing shape, missing, with no w0006", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a ray through two things in one point, or a shape whose center is a property of a missing shape, missing, with no w0006",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pl">(1,2)</pointList>
     <graph name="g">
       <ray name="A" through="(1,2) $noMath[$two]"/>
@@ -3028,40 +3233,44 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     </graph>
     <p name="p">[$B]</p>
     `,
-        });
-        expect(
-            await missingAndShown(core, resolvePathToNodeIdx, [
-                "A",
-                "B",
-                "Q",
-                "C",
-                "D",
-                "E",
-                "F",
-            ]),
-        ).eqls({
-            missing: {
-                A: true,
-                B: true,
-                Q: true,
-                C: true,
-                D: true,
-                E: true,
-                F: true,
-            },
-            text: "[＿]",
-        });
-        // a missing ray has no dimensions to disagree
-        const { warnings, infos } = getDiagnosticsByType(core);
-        expect(
-            [...warnings, ...infos].filter(
-                (d: any) => d.code === "doenet-w0006",
-            ),
-        ).eqls([]);
-    });
+            });
+            expect(
+                await missingAndShown(core, resolvePathToNodeIdx, [
+                    "A",
+                    "B",
+                    "Q",
+                    "C",
+                    "D",
+                    "E",
+                    "F",
+                ]),
+            ).eqls({
+                missing: {
+                    A: true,
+                    B: true,
+                    Q: true,
+                    C: true,
+                    D: true,
+                    E: true,
+                    F: true,
+                },
+                text: "[＿]",
+            });
+            // a missing ray has no dimensions to disagree
+            const { warnings, infos } = getDiagnosticsByType(core);
+            expect(
+                [...warnings, ...infos].filter(
+                    (d: any) => d.code === "doenet-w0006",
+                ),
+            ).eqls([]);
+        },
+    );
 
-    it("makes a numeric evaluate in a repeat missing at a missing input, as a list and as a composite", async () => {
-        const doenetML = `
+    it(
+        "makes a numeric evaluate in a repeat missing at a missing input, as a list and as a composite",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <function name="f" symbolic="false">x^2</function>
     <function name="g">x^2</function>
     <mathList name="l">1 2</mathList>
@@ -3070,36 +3279,37 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     <p name="p3"><repeatForSequence name="r3" from="1" to="3" indexName="i"><evaluate function="$f" input="$l[$i]"/></repeatForSequence></p>
     <p name="p4"><repeatForSequence name="r4" from="1" to="3" indexName="i"><evaluate function="$g" input="$l[$i]"/></repeatForSequence></p>
     `;
-        for (const asList of [true, false]) {
-            setRepeatListsEnabled(asList);
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            setRepeatListsEnabled(true);
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const texts = [];
-            for (const name of ["p", "p2", "p3", "p4"]) {
-                texts.push(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .text,
+            for (const asList of [true, false]) {
+                setRepeatListsEnabled(asList);
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                setRepeatListsEnabled(true);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
+                const texts = [];
+                for (const name of ["p", "p2", "p3", "p4"]) {
+                    texts.push(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.text,
+                    );
+                }
+                // a symbolic function holds the blank
+                expect(texts, `asList: ${asList}`).eqls([
+                    "1, 4, ＿",
+                    "1, 4, ＿",
+                    "1, 4, ＿",
+                    "1, 4, ＿²",
+                ]);
+                expect(
+                    core.core!._components[await resolvePathToNodeIdx("r")]
+                        .componentType,
+                ).eq(asList ? "_repeatValueList" : "repeatForSequence");
             }
-            // a symbolic function holds the blank
-            expect(texts, `asList: ${asList}`).eqls([
-                "1, 4, ＿",
-                "1, 4, ＿",
-                "1, 4, ＿",
-                "1, 4, ＿²",
-            ]);
-            expect(
-                core.core!._components[await resolvePathToNodeIdx("r")]
-                    .componentType,
-            ).eq(asList ? "_repeatValueList" : "repeatForSequence");
-        }
-    });
+        },
+    );
 
     it(
         "makes a number computed from a missing reference in a repeat missing, as outside it (VAL-5, D88)",
@@ -3129,11 +3339,14 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         },
     );
 
-    it("makes a point, vector or shape holding a reference that names nothing in a repeat missing, as outside it", async () => {
-        // An iteration's copy of `$noMath[$two]` is a typeless `_missing`, not a
-        // missing point, and it names nothing as one does (D49, VAL-5).
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "makes a point, vector or shape holding a reference that names nothing in a repeat missing, as outside it",
+        { tags: ["internal"] },
+        async () => {
+            // An iteration's copy of `$noMath[$two]` is a typeless `_missing`, not a
+            // missing point, and it names nothing as one does (D49, VAL-5).
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <repeatForSequence name="r" from="1" to="1" indexName="i">
         <point name="P">$noMath[$two]</point>
@@ -3146,33 +3359,37 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     <point name="P0">$noMath[$two]</point>
     </graph>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const missing = {};
-        for (const name of [
-            "r[1].P",
-            "r[1].v",
-            "r[1].c",
-            "r[1].Q",
-            "r[1].R",
-            "r[1].S",
-            "P0",
-        ]) {
-            missing[name] =
-                stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.valueMissing;
-        }
-        expect(missing).eqls({
-            "r[1].P": true,
-            "r[1].v": true,
-            "r[1].c": true,
-            "r[1].Q": true,
-            "r[1].R": false,
-            "r[1].S": false,
-            P0: true,
-        });
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const missing = {};
+            for (const name of [
+                "r[1].P",
+                "r[1].v",
+                "r[1].c",
+                "r[1].Q",
+                "r[1].R",
+                "r[1].S",
+                "P0",
+            ]) {
+                missing[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.valueMissing;
+            }
+            expect(missing).eqls({
+                "r[1].P": true,
+                "r[1].v": true,
+                "r[1].c": true,
+                "r[1].Q": true,
+                "r[1].R": false,
+                "r[1].S": false,
+                P0: true,
+            });
+        },
+    );
 
     it(
         "makes a math holding only a reference that names nothing the error in a repeat and a case, as outside them (DIAG-1, DIAG-7)",
@@ -3275,9 +3492,12 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         };
     }
 
-    it("gives a vector's x, y and z before its displacement, xs and content, coordinate by coordinate, as a point's (D67)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "gives a vector's x, y and z before its displacement, xs and content, coordinate by coordinate, as a point's (D67)",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <vector name="A" x="3" y="4">(5,6)</vector>
       <vector name="B" x="3">(5,6)</vector>
@@ -3292,44 +3512,52 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$D][$E][$F][$G][$H][$I][$J]</p>
     `,
-        });
-        const names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
-        expect(await missingAndShown(core, resolvePathToNodeIdx, names)).eqls({
-            missing: {
-                A: false,
-                B: false,
-                C: false,
-                D: false,
-                E: false,
-                // its `y` comes from the content
-                F: true,
-                // its `y` comes from the content
-                G: true,
-                H: false,
-                I: false,
-                J: false,
-            },
-            text: "[(3, 4)][(3, 6)][(3, 6)][(5, 4)][(3, 4)][＿][＿][(3, 4, 5)][(3, 4)][(3, 4)]",
-        });
-
-        // a drag writes `x` and `y` where they give a coordinate, and the
-        // rest where it comes from
-        for (const name of ["A", "B", "C", "D"]) {
-            await moveVector({
-                componentIdx: await resolvePathToNodeIdx(name),
-                tailcoords: [0, 0],
-                headcoords: [7, 8],
-                core,
             });
-        }
-        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
-            "[(7, 8)][(7, 8)][(7, 8)][(7, 8)][(3, 4)][＿][＿][(3, 4, 5)][(3, 4)][(3, 4)]",
-        );
-    });
+            const names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+            expect(
+                await missingAndShown(core, resolvePathToNodeIdx, names),
+            ).eqls({
+                missing: {
+                    A: false,
+                    B: false,
+                    C: false,
+                    D: false,
+                    E: false,
+                    // its `y` comes from the content
+                    F: true,
+                    // its `y` comes from the content
+                    G: true,
+                    H: false,
+                    I: false,
+                    J: false,
+                },
+                text: "[(3, 4)][(3, 6)][(3, 6)][(5, 4)][(3, 4)][＿][＿][(3, 4, 5)][(3, 4)][(3, 4)]",
+            });
 
-    it("gives a written xs before the content, as coords and displacement (D67)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // a drag writes `x` and `y` where they give a coordinate, and the
+            // rest where it comes from
+            for (const name of ["A", "B", "C", "D"]) {
+                await moveVector({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    tailcoords: [0, 0],
+                    headcoords: [7, 8],
+                    core,
+                });
+            }
+            expect(
+                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
+            ).eq(
+                "[(7, 8)][(7, 8)][(7, 8)][(7, 8)][(3, 4)][＿][＿][(3, 4, 5)][(3, 4)][(3, 4)]",
+            );
+        },
+    );
+
+    it(
+        "gives a written xs before the content, as coords and displacement (D67)",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <point name="Q">(7,8)</point>
     <graph>
       <point name="A" xs="3 4">(5,6)</point>
@@ -3345,27 +3573,33 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$D][$E][$F][$G][$H][$I][$J]</p>
     `,
-        });
-        const names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
-        expect(await missingAndShown(core, resolvePathToNodeIdx, names)).eqls({
-            missing: Object.fromEntries(names.map((name) => [name, false])),
-            text: "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(5, 4)][(3, 4)][(3, 4)][(3, 4)][(1, 2)][(1, 2)]",
-        });
-        // each one whose content is unused, and only those
-        expect(
-            getDiagnosticsByType(core)
-                .warnings.filter((d: any) => d.code === "doenet-w0202")
-                .map((d: any) => d.position?.start.line),
-        ).eqls([4, 5, 6, 7, 9, 10, 11, 12, 13]);
-    });
+            });
+            const names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+            expect(
+                await missingAndShown(core, resolvePathToNodeIdx, names),
+            ).eqls({
+                missing: Object.fromEntries(names.map((name) => [name, false])),
+                text: "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(5, 4)][(3, 4)][(3, 4)][(3, 4)][(1, 2)][(1, 2)]",
+            });
+            // each one whose content is unused, and only those
+            expect(
+                getDiagnosticsByType(core)
+                    .warnings.filter((d: any) => d.code === "doenet-w0202")
+                    .map((d: any) => d.position?.start.line),
+            ).eqls([4, 5, 6, 7, 9, 10, 11, 12, 13]);
+        },
+    );
 
-    it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)", async () => {
-        // A copy's written content replaces its source's (D78 decision 2),
-        // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
-        // which come before the content (D49, D67), with it. Those written
-        // on the copy still come first.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)",
+        { tags: ["internal"] },
+        async () => {
+            // A copy's written content replaces its source's (D78 decision 2),
+            // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
+            // which come before the content (D49, D67), with it. Those written
+            // on the copy still come first.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="S" x="1" y="2"/>
       <point name="Q" xs="1 2"/>
@@ -3384,22 +3618,28 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$E][$F][$G][$H][$I]</p>
     `,
-        });
-        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
-            "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(9, 4)][(3, 9)]",
-        );
-        expect(
-            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
-        ).eqls([]);
-    });
+            });
+            expect(
+                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
+            ).eq(
+                "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(9, 4)][(3, 9)]",
+            );
+            expect(
+                getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+            ).eqls([]);
+        },
+    );
 
-    it("keeps the attribute a copy given content writes itself, when its source's sugar made one of that name", async () => {
-        // The source's `xs`, `coords` or `displacement` that its sugar made
-        // of its content is dropped with that content, but the same
-        // attribute written on the copy is the copy's own, and comes before
-        // the copy's content (D49, D67), with a warning.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "keeps the attribute a copy given content writes itself, when its source's sugar made one of that name",
+        { tags: ["internal"] },
+        async () => {
+            // The source's `xs`, `coords` or `displacement` that its sugar made
+            // of its content is dropped with that content, but the same
+            // attribute written on the copy is the copy's own, and comes before
+            // the copy's content (D49, D67), with a warning.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="S">(1,2)</point>
       <point name="T"><math>(1,2)</math></point>
@@ -3412,24 +3652,28 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$D]</p>
     `,
-        });
-        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
-            "[(7, 8)][(7, 8)][(7, 8)][(7, 8)]",
-        );
-        expect(
-            getDiagnosticsByType(core)
-                .warnings.filter((d: any) => d.code === "doenet-w0202")
-                .map((d: any) => d.position?.start.line),
-        ).eqls([7, 8, 9, 10]);
-    });
+            });
+            expect(
+                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
+            ).eq("[(7, 8)][(7, 8)][(7, 8)][(7, 8)]");
+            expect(
+                getDiagnosticsByType(core)
+                    .warnings.filter((d: any) => d.code === "doenet-w0202")
+                    .map((d: any) => d.position?.start.line),
+            ).eqls([7, 8, 9, 10]);
+        },
+    );
 
-    it("replaces the value of a copy of a property with content written on the copy (D78)", async () => {
-        // A point or vector made from a property's value holds it in its
-        // `xs` or `displacement`, which the written content replaces, as it
-        // replaces a whole source's. Those written on the copy still come
-        // first.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "replaces the value of a copy of a property with content written on the copy (D78)",
+        { tags: ["internal"] },
+        async () => {
+            // A point or vector made from a property's value holds it in its
+            // `xs` or `displacement`, which the written content replaces, as it
+            // replaces a whole source's. Those written on the copy still come
+            // first.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <vector name="V">(1,2)</vector>
       <polygon name="pg" vertices="(1,2) (3,4) (5,1)"/>
@@ -3442,20 +3686,24 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$D][$E][$F]</p>
     `,
-        });
-        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
-            "[(7, 8)][(7, 8)][(7, 8)][(9, 8)][(7, 8)][(1, 2)]",
-        );
-        expect(
-            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
-        ).eqls([]);
-    });
+            });
+            expect(
+                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
+            ).eq("[(7, 8)][(7, 8)][(7, 8)][(9, 8)][(7, 8)][(1, 2)]");
+            expect(
+                getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+            ).eqls([]);
+        },
+    );
 
-    it("writes a drag of a point or vector whose x is written to the rest of a vector inside it", async () => {
-        // `x` takes the first coordinate, so the vector inside is written
-        // only its second, and keeps its first
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "writes a drag of a point or vector whose x is written to the rest of a vector inside it",
+        { tags: ["internal"] },
+        async () => {
+            // `x` takes the first coordinate, so the vector inside is written
+            // only its second, and keeps its first
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <vector name="U">(1,2)</vector>
       <vector name="V">(1,2)</vector>
@@ -3464,25 +3712,26 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$U][$V][$A][$B]</p>
     `,
-        });
-        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
-            "[(1, 2)][(1, 2)][(3, 2)][(3, 2)]",
-        );
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            headcoords: [5, 7],
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("B"),
-            x: 5,
-            y: 7,
-            core,
-        });
-        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
-            "[(1, 7)][(1, 7)][(5, 7)][(5, 7)]",
-        );
-    });
+            });
+            expect(
+                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
+            ).eq("[(1, 2)][(1, 2)][(3, 2)][(3, 2)]");
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                headcoords: [5, 7],
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("B"),
+                x: 5,
+                y: 7,
+                core,
+            });
+            expect(
+                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
+            ).eq("[(1, 7)][(1, 7)][(5, 7)][(5, 7)]");
+        },
+    );
 
     it("shows a missing child of a latex as a blank, in a repeat or not", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

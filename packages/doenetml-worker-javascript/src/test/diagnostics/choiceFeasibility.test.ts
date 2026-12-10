@@ -1618,42 +1618,46 @@ describe("An iteration index ranges over every iteration (SEL-5) @group4", () =>
         ]);
     });
 
-    it("a letters sequence that reads the variant leaves out the letters its exclude writes", async () => {
-        // the letters were compiled as their numbers, which the selection
-        // reads as no letters: it left out nothing
-        const doenetML = `<selectFromSequence name="a" from="3" to="4"/><selectFromSequence name="s" type="letters" from="a" length="$a" exclude="a b" numToSelect="$a-2"/>`;
-        for (const v of [1, 2, 3, 4]) {
-            const { core, resolvePathToNodeIdx, codes } = await load(
-                doenetML,
-                v,
-            );
-            expect(codes).eqls([]);
-            const s = (await core.returnAllStateVariables(false, true))[
-                await resolvePathToNodeIdx("s")
-            ];
-            expect(s.stateValues.exclude).eqls([1, 2]);
-            expect(s.stateValues.selectedValues).not.toContain("a");
-            expect(s.stateValues.selectedValues).not.toContain("b");
-        }
-        expect(
-            (
-                await load(
-                    `<selectFromSequence name="a" from="3" to="4"/><selectFromSequence type="letters" from="a" length="$a" exclude="a b" numToSelect="$a-1"/>`,
-                )
-            ).errors,
-        ).eqls([
-            "doenet-e0073: `<selectFromSequence>` can't always select as written: when `$a` = 3, it has 1 value to select 2 from.",
-        ]);
-        expect(
-            (
-                await load(
-                    `<selectFromSequence name="a" type="letters" from="c" to="d"/><selectFromSequence type="letters" from="a" to="$a" excludeCombinations="(a b) (b a) (a c) (c a) (b c) (c b)" numToSelect="2"/>`,
-                )
-            ).errors,
-        ).eqls([
-            "doenet-e0073: `<selectFromSequence>` can't always select as written: when `$a` = c, every combination of 2 values is excluded.",
-        ]);
-    });
+    it(
+        "a letters sequence that reads the variant leaves out the letters its exclude writes",
+        { tags: ["internal"] },
+        async () => {
+            // the letters were compiled as their numbers, which the selection
+            // reads as no letters: it left out nothing
+            const doenetML = `<selectFromSequence name="a" from="3" to="4"/><selectFromSequence name="s" type="letters" from="a" length="$a" exclude="a b" numToSelect="$a-2"/>`;
+            for (const v of [1, 2, 3, 4]) {
+                const { core, resolvePathToNodeIdx, codes } = await load(
+                    doenetML,
+                    v,
+                );
+                expect(codes).eqls([]);
+                const s = (await core.returnAllStateVariables(false, true))[
+                    await resolvePathToNodeIdx("s")
+                ];
+                expect(s.stateValues.exclude).eqls([1, 2]);
+                expect(s.stateValues.selectedValues).not.toContain("a");
+                expect(s.stateValues.selectedValues).not.toContain("b");
+            }
+            expect(
+                (
+                    await load(
+                        `<selectFromSequence name="a" from="3" to="4"/><selectFromSequence type="letters" from="a" length="$a" exclude="a b" numToSelect="$a-1"/>`,
+                    )
+                ).errors,
+            ).eqls([
+                "doenet-e0073: `<selectFromSequence>` can't always select as written: when `$a` = 3, it has 1 value to select 2 from.",
+            ]);
+            expect(
+                (
+                    await load(
+                        `<selectFromSequence name="a" type="letters" from="c" to="d"/><selectFromSequence type="letters" from="a" to="$a" excludeCombinations="(a b) (b a) (a c) (c a) (b c) (c b)" numToSelect="2"/>`,
+                    )
+                ).errors,
+            ).eqls([
+                "doenet-e0073: `<selectFromSequence>` can't always select as written: when `$a` = c, every combination of 2 values is excluded.",
+            ]);
+        },
+    );
 
     it("an iteration far along with no end is named", async () => {
         expect(

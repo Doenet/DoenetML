@@ -24,7 +24,7 @@ async function changeValue({
 }
 
 describe("Slider tag tests @group1", async () => {
-    it("two number slider", async () => {
+    it("two number slider", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <slider name="s">
@@ -114,154 +114,186 @@ describe("Slider tag tests @group1", async () => {
         ).eq(2);
     });
 
-    it("no arguments, default to number slider from 0 to 10", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "no arguments, default to number slider from 0 to 10",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <slider name="s" />
   <p>Value: <number name="sv">$s</number></p>
   <p>Change value: <mathInput name="mi" bindValueTo="$s" /></p>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.type,
-        ).eqls("number");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.items,
-        ).eqls([]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.from,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.to,
-        ).eq(10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.step,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues
-                .firstItem,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues
-                .lastItem,
-        ).eqls(10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.index,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.value,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sv")].stateValues.value,
-        ).eq(0);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .type,
+            ).eqls("number");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .items,
+            ).eqls([]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .from,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues.to,
+            ).eq(10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .step,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .firstItem,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .lastItem,
+            ).eqls(10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .index,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .value,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sv")].stateValues
+                    .value,
+            ).eq(0);
 
-        // change to 1
-        await changeValue({
-            value: 1.4,
-            componentIdx: await resolvePathToNodeIdx("s"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.index,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sv")].stateValues.value,
-        ).eq(1);
+            // change to 1
+            await changeValue({
+                value: 1.4,
+                componentIdx: await resolvePathToNodeIdx("s"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .index,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sv")].stateValues
+                    .value,
+            ).eq(1);
 
-        // change to 9
-        await changeValue({
-            value: 8.6,
-            componentIdx: await resolvePathToNodeIdx("s"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.index,
-        ).eq(9);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.value,
-        ).eq(9);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sv")].stateValues.value,
-        ).eq(9);
+            // change to 9
+            await changeValue({
+                value: 8.6,
+                componentIdx: await resolvePathToNodeIdx("s"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .index,
+            ).eq(9);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .value,
+            ).eq(9);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sv")].stateValues
+                    .value,
+            ).eq(9);
 
-        // enter 2.5
-        await updateMathInputValue({
-            latex: "2.5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.index,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.value,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sv")].stateValues.value,
-        ).eq(3);
+            // enter 2.5
+            await updateMathInputValue({
+                latex: "2.5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .index,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .value,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sv")].stateValues
+                    .value,
+            ).eq(3);
 
-        // enter -103.9
-        await updateMathInputValue({
-            latex: "-103.9",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.index,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.value,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sv")].stateValues.value,
-        ).eq(0);
+            // enter -103.9
+            await updateMathInputValue({
+                latex: "-103.9",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .index,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .value,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sv")].stateValues
+                    .value,
+            ).eq(0);
 
-        // enter x, ignored
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.index,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.value,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sv")].stateValues.value,
-        ).eq(0);
+            // enter x, ignored
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .index,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .value,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sv")].stateValues
+                    .value,
+            ).eq(0);
 
-        // set to maximum
-        await changeValue({
-            value: 20,
-            componentIdx: await resolvePathToNodeIdx("s"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.index,
-        ).eq(10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.value,
-        ).eq(10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sv")].stateValues.value,
-        ).eq(10);
-    });
+            // set to maximum
+            await changeValue({
+                value: 20,
+                componentIdx: await resolvePathToNodeIdx("s"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .index,
+            ).eq(10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .value,
+            ).eq(10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sv")].stateValues
+                    .value,
+            ).eq(10);
+        },
+    );
 
-    it("step 0.1", async () => {
+    it("step 0.1", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <slider name="s" step="0.1" />
@@ -328,7 +360,7 @@ describe("Slider tag tests @group1", async () => {
         ).closeTo(9.3, 1e-12);
     });
 
-    it("from 100 to 200", async () => {
+    it("from 100 to 200", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <slider name="s" from="100" to="200" />
@@ -395,7 +427,7 @@ describe("Slider tag tests @group1", async () => {
         ).eq(199);
     });
 
-    it("initial value", async () => {
+    it("initial value", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <slider name="s" initialValue="7" />
@@ -448,7 +480,7 @@ describe("Slider tag tests @group1", async () => {
         ).eq(3);
     });
 
-    it("bind value to", async () => {
+    it("bind value to", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <mathInput name="mi0" />
@@ -685,9 +717,12 @@ describe("Slider tag tests @group1", async () => {
         ).eq("my slider");
     });
 
-    it("text slider displays each text value whole", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "text slider displays each text value whole",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <slider name="fruit" type="text">
     <label>choose a fruit</label>
     <text>apple</text>
@@ -695,39 +730,49 @@ describe("Slider tag tests @group1", async () => {
     <text>hello world</text>
   </slider>
     `,
-        });
+            });
 
-        const sliderIdx = await resolvePathToNodeIdx("fruit");
+            const sliderIdx = await resolvePathToNodeIdx("fruit");
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[sliderIdx].stateValues.value).eq("apple");
-        expect(stateVariables[sliderIdx].stateValues.valueForDisplay).eq(
-            "apple",
-        );
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[sliderIdx].stateValues.value).eq("apple");
+            expect(stateVariables[sliderIdx].stateValues.valueForDisplay).eq(
+                "apple",
+            );
 
-        await changeValue({ value: "banana", componentIdx: sliderIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[sliderIdx].stateValues.value).eq("banana");
-        expect(stateVariables[sliderIdx].stateValues.valueForDisplay).eq(
-            "banana",
-        );
+            await changeValue({
+                value: "banana",
+                componentIdx: sliderIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[sliderIdx].stateValues.value).eq("banana");
+            expect(stateVariables[sliderIdx].stateValues.valueForDisplay).eq(
+                "banana",
+            );
 
-        await changeValue({
-            value: "hello world",
-            componentIdx: sliderIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[sliderIdx].stateValues.value).eq("hello world");
-        expect(stateVariables[sliderIdx].stateValues.valueForDisplay).eq(
-            "hello world",
-        );
-    });
+            await changeValue({
+                value: "hello world",
+                componentIdx: sliderIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[sliderIdx].stateValues.value).eq(
+                "hello world",
+            );
+            expect(stateVariables[sliderIdx].stateValues.valueForDisplay).eq(
+                "hello world",
+            );
+        },
+    );
 
     // `items` is a list of the slider's type, decided by its written `type`
     // (TYPE-1): it was declared one number while it held a list, so a
     // reference to it showed `NaN` (#2545)
-    it("the items of a slider are a list", async () => {
+    it("the items of a slider are a list", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <slider name="sn"><number>5</number><number>3</number><number>8</number></slider>

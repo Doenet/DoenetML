@@ -225,43 +225,51 @@ describe("A hidden entry of a list @group4", async () => {
         });
     }
 
-    it("a hidden child of a group shown as a list is not drawn, and an index after the group names nothing", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a hidden child of a group shown as a list is not drawn, and an index after the group names nothing",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="direct"><group name="l" asList><number hide>1</number><number>2</number></group></p>
     <p name="ref">$l</p>
     <p name="entry">$l[1] $l[2]</p>
     <math name="value">$l</math>
     `,
-        });
+            });
 
-        for (const name of ["direct", "ref"]) {
-            expect(await drawnIn(core, resolvePathToNodeIdx, name), name).eqls([
-                "number",
+            for (const name of ["direct", "ref"]) {
+                expect(
+                    await drawnIn(core, resolvePathToNodeIdx, name),
+                    name,
+                ).eqls(["number"]);
+            }
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "direct",
+                    "ref",
+                    "entry",
+                    "value",
+                ]),
+            ).eqls({ direct: "2", ref: "2", entry: "＿ ＿", value: "1, 2" });
+            expect(
+                getDiagnosticsByType(core).warnings.map((w) => [
+                    w.code,
+                    w.args?.reference,
+                ]),
+            ).eqls([
+                ["doenet-w0188", "$l[1]"],
+                ["doenet-w0188", "$l[2]"],
             ]);
-        }
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "direct",
-                "ref",
-                "entry",
-                "value",
-            ]),
-        ).eqls({ direct: "2", ref: "2", entry: "＿ ＿", value: "1, 2" });
-        expect(
-            getDiagnosticsByType(core).warnings.map((w) => [
-                w.code,
-                w.args?.reference,
-            ]),
-        ).eqls([
-            ["doenet-w0188", "$l[1]"],
-            ["doenet-w0188", "$l[2]"],
-        ]);
-    });
+        },
+    );
 
-    it("a hidden list hides its entries, but not a reference to an entry, whose `hide` is its source's", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a hidden list hides its entries, but not a reference to an entry, whose `hide` is its source's",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="s"><number>1</number><number>2</number></section>
     <p name="direct">
       <mathList name="ml" hide>1 2</mathList>
@@ -271,52 +279,67 @@ describe("A hidden entry of a list @group4", async () => {
     <p name="entries">$ml[1] $st[1] $c[1]</p>
     <p name="props">$ml[1].hide $ml[1].hidden $st[1].hide $st[1].hidden $c[1].hide $c[1].hidden $c[2].hide</p>
     `,
-        });
+            });
 
-        expect(await drawnIn(core, resolvePathToNodeIdx, "direct")).eqls([]);
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["entries", "props"]),
-        ).eqls({
-            entries: "1 1 1",
-            props: "false true false true false true false",
-        });
-    });
+            expect(await drawnIn(core, resolvePathToNodeIdx, "direct")).eqls(
+                [],
+            );
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["entries", "props"]),
+            ).eqls({
+                entries: "1 1 1",
+                props: "false true false true false true false",
+            });
+        },
+    );
 
-    it("an entry hidden by an attribute that changes is drawn as it changes", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry hidden by an attribute that changes is drawn as it changes",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     <p name="p"><numberList name="nl"><number hide="$h">1</number><number>2</number></numberList></p>
     <graph name="g"><pointList name="pl"><point hide="$h">(1,2)</point><point>(3,4)</point></pointList></graph>
     <p name="props">$nl[1].hide $pl[1].hide</p>
     `,
-        });
+            });
 
-        expect(await drawnIn(core, resolvePathToNodeIdx, "p")).eqls([
-            "number",
-            "number",
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "g")).eqls([
-            "point",
-            "point",
-        ]);
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p", "props"])).eqls({
-            p: "1, 2",
-            props: "false false",
-        });
+            expect(await drawnIn(core, resolvePathToNodeIdx, "p")).eqls([
+                "number",
+                "number",
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                "point",
+                "point",
+            ]);
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p", "props"]),
+            ).eqls({
+                p: "1, 2",
+                props: "false false",
+            });
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await drawnIn(core, resolvePathToNodeIdx, "p")).eqls(["number"]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "g")).eqls(["point"]);
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p", "props"])).eqls({
-            p: "2",
-            props: "true true",
-        });
-    });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await drawnIn(core, resolvePathToNodeIdx, "p")).eqls([
+                "number",
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                "point",
+            ]);
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p", "props"]),
+            ).eqls({
+                p: "2",
+                props: "true true",
+            });
+        },
+    );
 
     it("an entry of a generated list has no `hide` of its own", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

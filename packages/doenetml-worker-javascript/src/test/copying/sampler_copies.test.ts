@@ -36,37 +36,85 @@ describe("Copies of a sampler @group4", () => {
     ];
 
     for (const { tag, attributes, variable, copyDrawsDiffer } of samplers) {
-        it(`${tag}: copyWithState shows its source's draws, copy draws its own, and both keep them through a reload`, async () => {
-            const doenetML = `
+        it(
+            `${tag}: copyWithState shows its source's draws, copy draws its own, and both keep them through a reload`,
+            { tags: ["internal"] },
+            async () => {
+                const doenetML = `
     <${tag} name="s" ${attributes}/>
     <${tag} name="cs" copyWithState="$s"/>
     <${tag} name="c" copy="$s"/>
     <section><${tag} name="cs2" copyWithState="$s"/></section>
     `;
+                let { core, resolvePathToNodeIdx, scoreState } =
+                    await createTestCore({ doenetML });
+                async function draws() {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const result: Record<string, any> = {};
+                    for (const name of ["s", "cs", "c", "cs2"]) {
+                        result[name] =
+                            stateVariables[
+                                await resolvePathToNodeIdx(name)
+                            ].stateValues[variable];
+                    }
+                    return result;
+                }
+
+                const before = await draws();
+                expect(before.s.length).greaterThan(0);
+                expect(before.cs).eqls(before.s);
+                expect(before.cs2).eqls(before.s);
+                if (copyDrawsDiffer) {
+                    expect(before.c).not.eqls(before.s);
+                }
+
+                await core.saveImmediately();
+                ({ core, resolvePathToNodeIdx, scoreState } =
+                    await createTestCore({
+                        doenetML,
+                        initialState: scoreState.state,
+                    }));
+                expect(await draws()).eqls(before);
+            },
+        );
+    }
+
+    it(
+        "an extend of a sampler drawing from what is written after it keeps the draws through a reload",
+        { tags: ["internal"] },
+        async () => {
+            // An extend shows the sampler's draws as they are, so they are not
+            // made before what they are drawn from is all there, which would
+            // draw them again once it is, at each reload (COMP-8).
+            const doenetML = `
+    <sampleRandomNumbers name="s" numSamples="$g.n" />
+    <sampleRandomNumbers name="e" extend="$s" />
+    <group name="g"><number name="n">2</number></group>
+    `;
             let { core, resolvePathToNodeIdx, scoreState } =
-                await createTestCore({ doenetML });
+                await createTestCore({
+                    doenetML,
+                });
             async function draws() {
                 const stateVariables = await core.returnAllStateVariables(
                     false,
                     true,
                 );
-                const result: Record<string, any> = {};
-                for (const name of ["s", "cs", "c", "cs2"]) {
-                    result[name] =
-                        stateVariables[
-                            await resolvePathToNodeIdx(name)
-                        ].stateValues[variable];
+                const result = [];
+                for (const name of ["s", "e"]) {
+                    result.push(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.sampledValues,
+                    );
                 }
                 return result;
             }
-
             const before = await draws();
-            expect(before.s.length).greaterThan(0);
-            expect(before.cs).eqls(before.s);
-            expect(before.cs2).eqls(before.s);
-            if (copyDrawsDiffer) {
-                expect(before.c).not.eqls(before.s);
-            }
+            expect(before[0].length).eq(2);
+            expect(before[1]).eqls(before[0]);
 
             await core.saveImmediately();
             ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -74,46 +122,8 @@ describe("Copies of a sampler @group4", () => {
                 initialState: scoreState.state,
             }));
             expect(await draws()).eqls(before);
-        });
-    }
-
-    it("an extend of a sampler drawing from what is written after it keeps the draws through a reload", async () => {
-        // An extend shows the sampler's draws as they are, so they are not
-        // made before what they are drawn from is all there, which would
-        // draw them again once it is, at each reload (COMP-8).
-        const doenetML = `
-    <sampleRandomNumbers name="s" numSamples="$g.n" />
-    <sampleRandomNumbers name="e" extend="$s" />
-    <group name="g"><number name="n">2</number></group>
-    `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        async function draws() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const result = [];
-            for (const name of ["s", "e"]) {
-                result.push(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .sampledValues,
-                );
-            }
-            return result;
-        }
-        const before = await draws();
-        expect(before[0].length).eq(2);
-        expect(before[1]).eqls(before[0]);
-
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        expect(await draws()).eqls(before);
-    });
+        },
+    );
 
     describe("a sampler drawing from what is written after it and its copyWithState draws once, and the copy shows its draws (#2553 item 1)", () => {
         // The sampler's parameters are read once what they come from is
@@ -252,26 +262,33 @@ describe("Copies of a sampler @group4", () => {
         }
     });
 
-    it("a copyWithState of a sampler with a fractional numSamples shows its source's draws", async () => {
-        // The sampler draws the ceiling of a fractional count.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a copyWithState of a sampler with a fractional numSamples shows its source's draws",
+        { tags: ["internal"] },
+        async () => {
+            // The sampler draws the ceiling of a fractional count.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <sampleRandomNumbers name="s" numSamples="2.5" />
     <sampleRandomNumbers name="c" copyWithState="$s" />
     <samplePrimeNumbers name="ps" numSamples="2.5" maxValue="100000" />
     <samplePrimeNumbers name="pc" copyWithState="$ps" />
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        async function draws(name: string) {
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .sampledValues;
-        }
-        expect((await draws("s")).length).eq(3);
-        expect(await draws("c")).eqls(await draws("s"));
-        expect((await draws("ps")).length).eq(3);
-        expect(await draws("pc")).eqls(await draws("ps"));
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            async function draws(name: string) {
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues.sampledValues;
+            }
+            expect((await draws("s")).length).eq(3);
+            expect(await draws("c")).eqls(await draws("s"));
+            expect((await draws("ps")).length).eq(3);
+            expect(await draws("pc")).eqls(await draws("ps"));
+        },
+    );
 
     it("a copyWithState of a group whose sampler draws from that copy reports the cycle", async () => {
         // Making the sampler's draws before it is copied reaches the copy

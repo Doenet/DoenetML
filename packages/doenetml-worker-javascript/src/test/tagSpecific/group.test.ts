@@ -797,7 +797,7 @@ describe("Group tag tests @group2", async () => {
         ).eq("that");
     });
 
-    it("change rendered", async () => {
+    it("change rendered", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <p><booleanInput name="ren1"><label>rendered 1</label></booleanInput></p>

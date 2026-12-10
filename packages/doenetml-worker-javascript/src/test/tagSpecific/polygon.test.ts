@@ -4545,9 +4545,12 @@ describe("Polygon tag tests @group2", async () => {
         ).eqls([-2, 6]);
     });
 
-    it("copy propIndex of vertices, dot and array notation", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy propIndex of vertices, dot and array notation",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <text>a</text>
     <graph>
       <polygon name="pl" vertices="(2,-3) (3,4) (-3,4)" />
@@ -4561,175 +4564,179 @@ describe("Polygon tag tests @group2", async () => {
 
     <p><mathList extend="$pl.vertices[2][$n]" name="xa" /></p>
     `,
-        });
+            });
 
-        let t1x = 2,
-            t1y = -3;
-        let t2x = 3,
-            t2y = 4;
-        let t3x = -3,
-            t3y = 4;
+            let t1x = 2,
+                t1y = -3;
+            let t2x = 3,
+                t2y = 4;
+            let t3x = -3,
+                t3y = 4;
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // an index that names nothing gives one blank point (D40)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
-                .entriesMissing,
-        ).eqls([true]);
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
-            undefined,
-        );
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
-            undefined,
-        );
-        // a list of values over an index that names nothing holds one blank
-        // entry (D40)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                .entriesMissing,
-        ).eqls([true]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                .entriesMissing,
-        ).eqls([true]);
+            // an index that names nothing gives one blank point (D40)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
+                    .entriesMissing,
+            ).eqls([true]);
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
+                undefined,
+            );
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
+                undefined,
+            );
+            // a list of values over an index that names nothing holds one blank
+            // entry (D40)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .entriesMissing,
+            ).eqls([true]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("xa")].stateValues
+                    .entriesMissing,
+            ).eqls([true]);
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("Ps[1]")
-            ].stateValues.xs.map((x) => x.tree),
-        ).eqls([t1x, t1y]);
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
-            undefined,
-        );
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
-            undefined,
-        );
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "x[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq(t2x);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xa[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq(t2x);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Ps[1]")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([t1x, t1y]);
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
+                undefined,
+            );
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
+                undefined,
+            );
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "x[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq(t2x);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "xa[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq(t2x);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("Ps[1]")
-            ].stateValues.xs.map((x) => x.tree),
-        ).eqls([t2x, t2y]);
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
-            undefined,
-        );
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
-            undefined,
-        );
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "x[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq(t2y);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xa[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq(t2y);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Ps[1]")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([t2x, t2y]);
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
+                undefined,
+            );
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
+                undefined,
+            );
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "x[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq(t2y);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "xa[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq(t2y);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("Ps[1]")
-            ].stateValues.xs.map((x) => x.tree),
-        ).eqls([t3x, t3y]);
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
-            undefined,
-        );
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
-            undefined,
-        );
-        // a list of values over an index that names nothing holds one blank
-        // entry (D40)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                .entriesMissing,
-        ).eqls([true]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                .entriesMissing,
-        ).eqls([true]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Ps[1]")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([t3x, t3y]);
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
+                undefined,
+            );
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
+                undefined,
+            );
+            // a list of values over an index that names nothing holds one blank
+            // entry (D40)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .entriesMissing,
+            ).eqls([true]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("xa")].stateValues
+                    .entriesMissing,
+            ).eqls([true]);
 
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        // an index that names nothing gives one blank point (D40)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
-                .entriesMissing,
-        ).eqls([true]);
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
-            undefined,
-        );
-        expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
-            undefined,
-        );
-        // a list of values over an index that names nothing holds one blank
-        // entry (D40)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                .entriesMissing,
-        ).eqls([true]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                .entriesMissing,
-        ).eqls([true]);
-    });
+            // an index that names nothing gives one blank point (D40)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
+                    .entriesMissing,
+            ).eqls([true]);
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
+                undefined,
+            );
+            expect(stateVariables[await resolvePathToNodeIdx("Ps[3]")]).eq(
+                undefined,
+            );
+            // a list of values over an index that names nothing holds one blank
+            // entry (D40)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .entriesMissing,
+            ).eqls([true]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("xa")].stateValues
+                    .entriesMissing,
+            ).eqls([true]);
+        },
+    );
 
     it("polygon from vector operations", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -7615,32 +7622,39 @@ describe("Polygon tag tests @group2", async () => {
         await test_items("dark");
     });
 
-    it("a symbolic vertex makes the centroid NaN, not a number", async () => {
-        // `calculateNumericalCentroid` sums the vertices. While the engine
-        // reported a still-symbolic coordinate as `null`, `null` was `0` to
-        // `+=`, so the centroid of `(q,b) (1,1) (4,0)` came out as the mean of
-        // the two numeric vertices and the origin — a plausible number where
-        // there is no centroid at all. It is what the rotate, dilate and
-        // reflect actions measure from.
-        //
-        // This asserts the engine's answer, not the guard's, and there is no
-        // `Complex` leg that would change that: a `Complex` reaches `+=` as a
-        // string and divides back to `NaN` too (measured at the twenty-third
-        // pass). Falsify it by simulating the old sentinel (`toNumberOrNaN`
-        // returning `0` for a value with no numeric reading), not by
-        // reverting the guard.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a symbolic vertex makes the centroid NaN, not a number",
+        { tags: ["internal"] },
+        async () => {
+            // `calculateNumericalCentroid` sums the vertices. While the engine
+            // reported a still-symbolic coordinate as `null`, `null` was `0` to
+            // `+=`, so the centroid of `(q,b) (1,1) (4,0)` came out as the mean of
+            // the two numeric vertices and the origin — a plausible number where
+            // there is no centroid at all. It is what the rotate, dilate and
+            // reflect actions measure from.
+            //
+            // This asserts the engine's answer, not the guard's, and there is no
+            // `Complex` leg that would change that: a `Complex` reaches `+=` as a
+            // string and divides back to `NaN` too (measured at the twenty-third
+            // pass). Falsify it by simulating the old sentinel (`toNumberOrNaN`
+            // returning `0` for a value with no numeric reading), not by
+            // reverting the guard.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph><polygon name="p" vertices="(q,b) (1,1) (4,0)" /></graph>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const centroid =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalCentroidUnconstrained;
-        expect(centroid).eqls([NaN, NaN]);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const centroid =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalCentroidUnconstrained;
+            expect(centroid).eqls([NaN, NaN]);
+        },
+    );
 
     /**
      * A `<constrainTo>` a polygon hands `nearestPoint` the point's coordinates

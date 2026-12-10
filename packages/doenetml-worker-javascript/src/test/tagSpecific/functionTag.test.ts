@@ -36,7 +36,7 @@ function constantFromAst(tree) {
 }
 
 describe("Function tag tests @group4", async () => {
-    it("function with nothing", async () => {
+    it("function with nothing", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function name="f" />
@@ -54,97 +54,117 @@ describe("Function tag tests @group4", async () => {
         expect(f(-2)).closeTo(0, 1e-12);
     });
 
-    it("function with single minimum as number", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum as number",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(2)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(2, 1e-12);
-        expect(f(1)).closeTo(2 + 1, 1e-12);
-        expect(f(2)).closeTo(2 + 4, 1e-12);
-        expect(f(-1)).closeTo(2 + 1, 1e-12);
-        expect(f(-2)).closeTo(2 + 4, 1e-12);
-    });
+            expect(f(0)).closeTo(2, 1e-12);
+            expect(f(1)).closeTo(2 + 1, 1e-12);
+            expect(f(2)).closeTo(2 + 4, 1e-12);
+            expect(f(-1)).closeTo(2 + 1, 1e-12);
+            expect(f(-2)).closeTo(2 + 4, 1e-12);
+        },
+    );
 
-    it("function with single minimum as half-empty tuple", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum as half-empty tuple",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="( ,2)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(2, 1e-12);
-        expect(f(1)).closeTo(2 + 1, 1e-12);
-        expect(f(2)).closeTo(2 + 4, 1e-12);
-        expect(f(-1)).closeTo(2 + 1, 1e-12);
-        expect(f(-2)).closeTo(2 + 4, 1e-12);
-    });
+            expect(f(0)).closeTo(2, 1e-12);
+            expect(f(1)).closeTo(2 + 1, 1e-12);
+            expect(f(2)).closeTo(2 + 4, 1e-12);
+            expect(f(-1)).closeTo(2 + 1, 1e-12);
+            expect(f(-2)).closeTo(2 + 4, 1e-12);
+        },
+    );
 
-    it("function with single minimum as half-empty tuple (no space)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum as half-empty tuple (no space)",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(,2)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(2, 1e-12);
-        expect(f(1)).closeTo(2 + 1, 1e-12);
-        expect(f(2)).closeTo(2 + 4, 1e-12);
-        expect(f(-1)).closeTo(2 + 1, 1e-12);
-        expect(f(-2)).closeTo(2 + 4, 1e-12);
-    });
+            expect(f(0)).closeTo(2, 1e-12);
+            expect(f(1)).closeTo(2 + 1, 1e-12);
+            expect(f(2)).closeTo(2 + 4, 1e-12);
+            expect(f(-1)).closeTo(2 + 1, 1e-12);
+            expect(f(-2)).closeTo(2 + 4, 1e-12);
+        },
+    );
 
-    it("function with single minimum, change x-scale", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum, change x-scale",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function xScale="3" minima="(2)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(2, 1e-12);
-        expect(f(3)).closeTo(2 + 1, 1e-12);
-        expect(f(6)).closeTo(2 + 4, 1e-12);
-        expect(f(-3)).closeTo(2 + 1, 1e-12);
-        expect(f(-6)).closeTo(2 + 4, 1e-12);
-    });
+            expect(f(0)).closeTo(2, 1e-12);
+            expect(f(3)).closeTo(2 + 1, 1e-12);
+            expect(f(6)).closeTo(2 + 4, 1e-12);
+            expect(f(-3)).closeTo(2 + 1, 1e-12);
+            expect(f(-6)).closeTo(2 + 4, 1e-12);
+        },
+    );
 
-    it("function with single minimum, change x-scale and y-scale", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum, change x-scale and y-scale",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function xScale="3" yScale="5" minima="(2)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(2, 1e-12);
-        expect(f(3)).closeTo(2 + 1 * 5, 1e-12);
-        expect(f(6)).closeTo(2 + 4 * 5, 1e-12);
-        expect(f(-3)).closeTo(2 + 1 * 5, 1e-12);
-        expect(f(-6)).closeTo(2 + 4 * 5, 1e-12);
-    });
+            expect(f(0)).closeTo(2, 1e-12);
+            expect(f(3)).closeTo(2 + 1 * 5, 1e-12);
+            expect(f(6)).closeTo(2 + 4 * 5, 1e-12);
+            expect(f(-3)).closeTo(2 + 1 * 5, 1e-12);
+            expect(f(-6)).closeTo(2 + 4 * 5, 1e-12);
+        },
+    );
 
-    it("function with single maximum", async () => {
+    it("function with single maximum", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function maxima="(3)" name="f" />
@@ -162,133 +182,161 @@ describe("Function tag tests @group4", async () => {
         expect(f(-2)).closeTo(3 - 4, 1e-12);
     });
 
-    it("function with single maximum, change x-scale", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single maximum, change x-scale",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function xScale="3" maxima="(3)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(3, 1e-12);
-        expect(f(3)).closeTo(3 - 1, 1e-12);
-        expect(f(6)).closeTo(3 - 4, 1e-12);
-        expect(f(-3)).closeTo(3 - 1, 1e-12);
-        expect(f(-6)).closeTo(3 - 4, 1e-12);
-    });
+            expect(f(0)).closeTo(3, 1e-12);
+            expect(f(3)).closeTo(3 - 1, 1e-12);
+            expect(f(6)).closeTo(3 - 4, 1e-12);
+            expect(f(-3)).closeTo(3 - 1, 1e-12);
+            expect(f(-6)).closeTo(3 - 4, 1e-12);
+        },
+    );
 
-    it("function with single maximum, change x-scale and y-scale", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single maximum, change x-scale and y-scale",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function xScale="3" yScale="5" maxima="(3)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(3, 1e-12);
-        expect(f(3)).closeTo(3 - 1 * 5, 1e-12);
-        expect(f(6)).closeTo(3 - 4 * 5, 1e-12);
-        expect(f(-3)).closeTo(3 - 1 * 5, 1e-12);
-        expect(f(-6)).closeTo(3 - 4 * 5, 1e-12);
-    });
+            expect(f(0)).closeTo(3, 1e-12);
+            expect(f(3)).closeTo(3 - 1 * 5, 1e-12);
+            expect(f(6)).closeTo(3 - 4 * 5, 1e-12);
+            expect(f(-3)).closeTo(3 - 1 * 5, 1e-12);
+            expect(f(-6)).closeTo(3 - 4 * 5, 1e-12);
+        },
+    );
 
-    it("function with single minimum, specify location as half-empty tuple", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum, specify location as half-empty tuple",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(2, )" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(4, 1e-12);
-        expect(f(1)).closeTo(1, 1e-12);
-        expect(f(2)).closeTo(0, 1e-12);
-        expect(f(3)).closeTo(1, 1e-12);
-        expect(f(4)).closeTo(4, 1e-12);
-    });
+            expect(f(0)).closeTo(4, 1e-12);
+            expect(f(1)).closeTo(1, 1e-12);
+            expect(f(2)).closeTo(0, 1e-12);
+            expect(f(3)).closeTo(1, 1e-12);
+            expect(f(4)).closeTo(4, 1e-12);
+        },
+    );
 
-    it("function with single minimum, specify location as half-empty tuple (no space)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum, specify location as half-empty tuple (no space)",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(2,)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(4, 1e-12);
-        expect(f(1)).closeTo(1, 1e-12);
-        expect(f(2)).closeTo(0, 1e-12);
-        expect(f(3)).closeTo(1, 1e-12);
-        expect(f(4)).closeTo(4, 1e-12);
-    });
+            expect(f(0)).closeTo(4, 1e-12);
+            expect(f(1)).closeTo(1, 1e-12);
+            expect(f(2)).closeTo(0, 1e-12);
+            expect(f(3)).closeTo(1, 1e-12);
+            expect(f(4)).closeTo(4, 1e-12);
+        },
+    );
 
-    it("function with single minimum, specify location and value as tuple", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum, specify location and value as tuple",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(2, -3)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(4 - 3, 1e-12);
-        expect(f(1)).closeTo(1 - 3, 1e-12);
-        expect(f(2)).closeTo(0 - 3, 1e-12);
-        expect(f(3)).closeTo(1 - 3, 1e-12);
-        expect(f(4)).closeTo(4 - 3, 1e-12);
-    });
+            expect(f(0)).closeTo(4 - 3, 1e-12);
+            expect(f(1)).closeTo(1 - 3, 1e-12);
+            expect(f(2)).closeTo(0 - 3, 1e-12);
+            expect(f(3)).closeTo(1 - 3, 1e-12);
+            expect(f(4)).closeTo(4 - 3, 1e-12);
+        },
+    );
 
-    it("function with single minimum, specify location and value as tuple", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single minimum, specify location and value as tuple",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(2, -3)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(4 - 3, 1e-12);
-        expect(f(1)).closeTo(1 - 3, 1e-12);
-        expect(f(2)).closeTo(0 - 3, 1e-12);
-        expect(f(3)).closeTo(1 - 3, 1e-12);
-        expect(f(4)).closeTo(4 - 3, 1e-12);
-    });
+            expect(f(0)).closeTo(4 - 3, 1e-12);
+            expect(f(1)).closeTo(1 - 3, 1e-12);
+            expect(f(2)).closeTo(0 - 3, 1e-12);
+            expect(f(3)).closeTo(1 - 3, 1e-12);
+            expect(f(4)).closeTo(4 - 3, 1e-12);
+        },
+    );
 
-    it("function with single extremum, specify location and value as tuple", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single extremum, specify location and value as tuple",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function extrema="(2, -3)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(-4 - 3, 1e-12);
-        expect(f(1)).closeTo(-1 - 3, 1e-12);
-        expect(f(2)).closeTo(0 - 3, 1e-12);
-        expect(f(3)).closeTo(-1 - 3, 1e-12);
-        expect(f(4)).closeTo(-4 - 3, 1e-12);
-    });
+            expect(f(0)).closeTo(-4 - 3, 1e-12);
+            expect(f(1)).closeTo(-1 - 3, 1e-12);
+            expect(f(2)).closeTo(0 - 3, 1e-12);
+            expect(f(3)).closeTo(-1 - 3, 1e-12);
+            expect(f(4)).closeTo(-4 - 3, 1e-12);
+        },
+    );
 
-    it("function with min and max", async () => {
+    it("function with min and max", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function minima="(0,0)" maxima="(1,1)" name="f" />
@@ -312,7 +360,7 @@ describe("Function tag tests @group4", async () => {
         expect(f(4)).closeTo(-8, 1e-12);
     });
 
-    it("function with min and extremum", async () => {
+    it("function with min and extremum", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function minima="(0,0)" extrema="(1,1)" name="f" />
@@ -336,7 +384,7 @@ describe("Function tag tests @group4", async () => {
         expect(f(4)).closeTo(-8, 1e-12);
     });
 
-    it("function with extremum and max", async () => {
+    it("function with extremum and max", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function extrema="(0,0)" maxima="(1,1)" name="f" />
@@ -360,79 +408,91 @@ describe("Function tag tests @group4", async () => {
         expect(f(4)).closeTo(-8, 1e-12);
     });
 
-    it("function two extrema, same height", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function two extrema, same height",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function extrema="(0,0) (1,0)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(0, 1e-12);
-        expect(f(1)).closeTo(0, 1e-12);
-        expect(f(0.5)).closeTo(-1, 1e-12);
-        // like parabola to left of maximum
-        expect(f(-1)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-4, 1e-12);
-        expect(f(-3)).closeTo(-9, 1e-12);
-        // like parabola to right of maximum
-        expect(f(2)).closeTo(-1, 1e-12);
-        expect(f(3)).closeTo(-4, 1e-12);
-        expect(f(4)).closeTo(-9, 1e-12);
-    });
+            expect(f(0)).closeTo(0, 1e-12);
+            expect(f(1)).closeTo(0, 1e-12);
+            expect(f(0.5)).closeTo(-1, 1e-12);
+            // like parabola to left of maximum
+            expect(f(-1)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-4, 1e-12);
+            expect(f(-3)).closeTo(-9, 1e-12);
+            // like parabola to right of maximum
+            expect(f(2)).closeTo(-1, 1e-12);
+            expect(f(3)).closeTo(-4, 1e-12);
+            expect(f(4)).closeTo(-9, 1e-12);
+        },
+    );
 
-    it("function two extrema, second higher", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function two extrema, second higher",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function extrema="(0,0) (1,2)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(0, 1e-12);
-        expect(f(1)).closeTo(2, 1e-12);
-        expect(f(0.5)).closeTo(1, 1e-12);
-        // like parabola to left of minimum
-        expect(f(-1)).closeTo(1, 1e-12);
-        expect(f(-2)).closeTo(4, 1e-12);
-        expect(f(-3)).closeTo(9, 1e-12);
-        // like parabola to right of maximum
-        expect(f(2)).closeTo(1, 1e-12);
-        expect(f(3)).closeTo(-2, 1e-12);
-        expect(f(4)).closeTo(-7, 1e-12);
-    });
+            expect(f(0)).closeTo(0, 1e-12);
+            expect(f(1)).closeTo(2, 1e-12);
+            expect(f(0.5)).closeTo(1, 1e-12);
+            // like parabola to left of minimum
+            expect(f(-1)).closeTo(1, 1e-12);
+            expect(f(-2)).closeTo(4, 1e-12);
+            expect(f(-3)).closeTo(9, 1e-12);
+            // like parabola to right of maximum
+            expect(f(2)).closeTo(1, 1e-12);
+            expect(f(3)).closeTo(-2, 1e-12);
+            expect(f(4)).closeTo(-7, 1e-12);
+        },
+    );
 
-    it("function two extrema, second lower", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function two extrema, second lower",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function extrema="(0,0) (1,-2)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(0, 1e-12);
-        expect(f(1)).closeTo(-2, 1e-12);
-        expect(f(0.5)).closeTo(-1, 1e-12);
-        // like parabola to left of maximum
-        expect(f(-1)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-4, 1e-12);
-        expect(f(-3)).closeTo(-9, 1e-12);
-        // like parabola to right of minimum
-        expect(f(2)).closeTo(-1, 1e-12);
-        expect(f(3)).closeTo(2, 1e-12);
-        expect(f(4)).closeTo(7, 1e-12);
-    });
+            expect(f(0)).closeTo(0, 1e-12);
+            expect(f(1)).closeTo(-2, 1e-12);
+            expect(f(0.5)).closeTo(-1, 1e-12);
+            // like parabola to left of maximum
+            expect(f(-1)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-4, 1e-12);
+            expect(f(-3)).closeTo(-9, 1e-12);
+            // like parabola to right of minimum
+            expect(f(2)).closeTo(-1, 1e-12);
+            expect(f(3)).closeTo(2, 1e-12);
+            expect(f(4)).closeTo(7, 1e-12);
+        },
+    );
 
-    it("function with two minima", async () => {
+    it("function with two minima", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function minima='(-2, ) (2, 1)' name="f" />
@@ -456,158 +516,189 @@ describe("Function tag tests @group4", async () => {
         expect(f(5)).closeTo(9 + 1, 1e-12);
     });
 
-    it("function with two minima and maximum with specified height", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with two minima and maximum with specified height",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(-2, )  (2,1)" maxima="( , 5)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-2)).closeTo(1, 1e-12);
-        expect(f(2)).closeTo(1, 1e-12);
-        expect(f(0)).closeTo(5, 1e-12);
-        // like parabola to left of minimum
-        expect(f(-3)).closeTo(1 + 1, 1e-12);
-        expect(f(-4)).closeTo(4 + 1, 1e-12);
-        expect(f(-5)).closeTo(9 + 1, 1e-12);
-        // like parabola to right of minimum
-        expect(f(3)).closeTo(1 + 1, 1e-12);
-        expect(f(4)).closeTo(4 + 1, 1e-12);
-        expect(f(5)).closeTo(9 + 1, 1e-12);
-    });
+            expect(f(-2)).closeTo(1, 1e-12);
+            expect(f(2)).closeTo(1, 1e-12);
+            expect(f(0)).closeTo(5, 1e-12);
+            // like parabola to left of minimum
+            expect(f(-3)).closeTo(1 + 1, 1e-12);
+            expect(f(-4)).closeTo(4 + 1, 1e-12);
+            expect(f(-5)).closeTo(9 + 1, 1e-12);
+            // like parabola to right of minimum
+            expect(f(3)).closeTo(1 + 1, 1e-12);
+            expect(f(4)).closeTo(4 + 1, 1e-12);
+            expect(f(5)).closeTo(9 + 1, 1e-12);
+        },
+    );
 
-    it("function with two minima and extremum with specified height", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with two minima and extremum with specified height",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(-2,) (2, 1) " extrema="(,5)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-2)).closeTo(1, 1e-12);
-        expect(f(2)).closeTo(1, 1e-12);
-        expect(f(0)).closeTo(5, 1e-12);
-        // like parabola to left of minimum
-        expect(f(-3)).closeTo(1 + 1, 1e-12);
-        expect(f(-4)).closeTo(4 + 1, 1e-12);
-        expect(f(-5)).closeTo(9 + 1, 1e-12);
-        // like parabola to right of minimum
-        expect(f(3)).closeTo(1 + 1, 1e-12);
-        expect(f(4)).closeTo(4 + 1, 1e-12);
-        expect(f(5)).closeTo(9 + 1, 1e-12);
-    });
+            expect(f(-2)).closeTo(1, 1e-12);
+            expect(f(2)).closeTo(1, 1e-12);
+            expect(f(0)).closeTo(5, 1e-12);
+            // like parabola to left of minimum
+            expect(f(-3)).closeTo(1 + 1, 1e-12);
+            expect(f(-4)).closeTo(4 + 1, 1e-12);
+            expect(f(-5)).closeTo(9 + 1, 1e-12);
+            // like parabola to right of minimum
+            expect(f(3)).closeTo(1 + 1, 1e-12);
+            expect(f(4)).closeTo(4 + 1, 1e-12);
+            expect(f(5)).closeTo(9 + 1, 1e-12);
+        },
+    );
 
-    it("function with maximum and higher minimum", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with maximum and higher minimum",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function maxima="(-2,1)" minima="(2,2)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-2)).closeTo(1, 1e-12);
-        expect(f(-3)).closeTo(0, 1e-12);
-        expect(f(-2 + 4 / 3)).closeTo(0, 1e-12);
+            expect(f(-2)).closeTo(1, 1e-12);
+            expect(f(-3)).closeTo(0, 1e-12);
+            expect(f(-2 + 4 / 3)).closeTo(0, 1e-12);
 
-        expect(f(2)).closeTo(2, 1e-12);
-        expect(f(3)).closeTo(3, 1e-12);
-        expect(f(2 - 4 / 3)).closeTo(3, 1e-12);
+            expect(f(2)).closeTo(2, 1e-12);
+            expect(f(3)).closeTo(3, 1e-12);
+            expect(f(2 - 4 / 3)).closeTo(3, 1e-12);
 
-        expect(f(0)).closeTo(1.5, 1e-12);
-    });
+            expect(f(0)).closeTo(1.5, 1e-12);
+        },
+    );
 
-    it("function with maximum and higher extremum", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with maximum and higher extremum",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function maxima="(-2,1)" extrema="(2,2)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-2)).closeTo(1, 1e-12);
-        expect(f(-3)).closeTo(0, 1e-12);
-        expect(f(0)).closeTo(0, 1e-12);
+            expect(f(-2)).closeTo(1, 1e-12);
+            expect(f(-3)).closeTo(0, 1e-12);
+            expect(f(0)).closeTo(0, 1e-12);
 
-        expect(f(2)).closeTo(2, 1e-12);
-        expect(f(3)).closeTo(1, 1e-12);
-    });
+            expect(f(2)).closeTo(2, 1e-12);
+            expect(f(3)).closeTo(1, 1e-12);
+        },
+    );
 
-    it("function with minimum and lower maximum", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with minimum and lower maximum",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(-2,3)" maxima="(2,2)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-2)).closeTo(3, 1e-12);
-        expect(f(-3)).closeTo(4, 1e-12);
-        expect(f(-2 + 4 / 3)).closeTo(4, 1e-12);
+            expect(f(-2)).closeTo(3, 1e-12);
+            expect(f(-3)).closeTo(4, 1e-12);
+            expect(f(-2 + 4 / 3)).closeTo(4, 1e-12);
 
-        expect(f(2)).closeTo(2, 1e-12);
-        expect(f(3)).closeTo(1, 1e-12);
-        expect(f(2 - 4 / 3)).closeTo(1, 1e-12);
+            expect(f(2)).closeTo(2, 1e-12);
+            expect(f(3)).closeTo(1, 1e-12);
+            expect(f(2 - 4 / 3)).closeTo(1, 1e-12);
 
-        expect(f(0)).closeTo(2.5, 1e-12);
-    });
+            expect(f(0)).closeTo(2.5, 1e-12);
+        },
+    );
 
-    it("function with minimum and lower extremum", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with minimum and lower extremum",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(-2,3)" extrema="(2,2)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-2)).closeTo(3, 1e-12);
-        expect(f(-3)).closeTo(4, 1e-12);
-        expect(f(0)).closeTo(4, 1e-12);
+            expect(f(-2)).closeTo(3, 1e-12);
+            expect(f(-3)).closeTo(4, 1e-12);
+            expect(f(0)).closeTo(4, 1e-12);
 
-        expect(f(2)).closeTo(2, 1e-12);
-        expect(f(3)).closeTo(3, 1e-12);
-    });
+            expect(f(2)).closeTo(2, 1e-12);
+            expect(f(3)).closeTo(3, 1e-12);
+        },
+    );
 
-    it("function with extremum and lower maximum", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with extremum and lower maximum",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function extrema="(-2,3)" maxima="(2,2)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-2)).closeTo(3, 1e-12);
-        expect(f(-3)).closeTo(2, 1e-12);
-        expect(f(0)).closeTo(1, 1e-12);
+            expect(f(-2)).closeTo(3, 1e-12);
+            expect(f(-3)).closeTo(2, 1e-12);
+            expect(f(0)).closeTo(1, 1e-12);
 
-        expect(f(2)).closeTo(2, 1e-12);
-        expect(f(3)).closeTo(1, 1e-12);
-    });
+            expect(f(2)).closeTo(2, 1e-12);
+            expect(f(3)).closeTo(1, 1e-12);
+        },
+    );
 
-    it("functions with copied extrema that overwrite attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "functions with copied extrema that overwrite attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <extremum name="ex1" location="3" value="-2" />
     <extremum extend="$ex1" location="5" name="ex2" />
     <extremum extend="$ex1" value="2" name="ex3" />
@@ -617,273 +708,298 @@ describe("Function tag tests @group4", async () => {
       <function extrema="$ex2 $ex3" name="g"/>
     </graph>
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(3)).closeTo(-2, 1e-12);
-        expect(f(5)).closeTo(-2, 1e-12);
+            expect(f(3)).closeTo(-2, 1e-12);
+            expect(f(5)).closeTo(-2, 1e-12);
 
-        expect(f(2)).closeTo(-3, 1e-12);
-        expect(f(4)).closeTo(-3, 1e-12);
-        expect(f(6)).closeTo(-3, 1e-12);
+            expect(f(2)).closeTo(-3, 1e-12);
+            expect(f(4)).closeTo(-3, 1e-12);
+            expect(f(6)).closeTo(-3, 1e-12);
 
-        let g =
-            await core.core!.components![await resolvePathToNodeIdx("g")].state
-                .numericalf.value;
+            let g =
+                await core.core!.components![await resolvePathToNodeIdx("g")]
+                    .state.numericalf.value;
 
-        expect(g(3)).closeTo(2, 1e-12);
-        expect(g(5)).closeTo(-2, 1e-12);
+            expect(g(3)).closeTo(2, 1e-12);
+            expect(g(5)).closeTo(-2, 1e-12);
 
-        expect(g(2)).closeTo(1, 1e-12);
-        expect(g(4)).closeTo(0, 1e-12);
-        expect(g(6)).closeTo(-1, 1e-12);
-    });
+            expect(g(2)).closeTo(1, 1e-12);
+            expect(g(4)).closeTo(0, 1e-12);
+            expect(g(6)).closeTo(-1, 1e-12);
+        },
+    );
 
-    it("copy function and overwrite extrema", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy function and overwrite extrema",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <function minima="(2,3)" maxima="(4,4)" name="f" />
       <function extend="$f" maxima="(0,4)" name="g" styleNumber="2" />
       <function extend="$f" minima="(6,3)" name="h" styleNumber="3" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(2)).closeTo(3, 1e-12);
-        expect(f(4)).closeTo(4, 1e-12);
+            expect(f(2)).closeTo(3, 1e-12);
+            expect(f(4)).closeTo(4, 1e-12);
 
-        expect(f(1)).closeTo(4, 1e-12);
-        expect(f(3)).closeTo(3.5, 1e-12);
-        expect(f(5)).closeTo(3, 1e-12);
+            expect(f(1)).closeTo(4, 1e-12);
+            expect(f(3)).closeTo(3.5, 1e-12);
+            expect(f(5)).closeTo(3, 1e-12);
 
-        let g =
-            await core.core!.components![await resolvePathToNodeIdx("g")].state
-                .numericalf.value;
+            let g =
+                await core.core!.components![await resolvePathToNodeIdx("g")]
+                    .state.numericalf.value;
 
-        expect(g(0)).closeTo(4, 1e-12);
-        expect(g(2)).closeTo(3, 1e-12);
+            expect(g(0)).closeTo(4, 1e-12);
+            expect(g(2)).closeTo(3, 1e-12);
 
-        expect(g(-1)).closeTo(3, 1e-12);
-        expect(g(1)).closeTo(3.5, 1e-12);
-        expect(g(3)).closeTo(4, 1e-12);
+            expect(g(-1)).closeTo(3, 1e-12);
+            expect(g(1)).closeTo(3.5, 1e-12);
+            expect(g(3)).closeTo(4, 1e-12);
 
-        let h =
-            await core.core!.components![await resolvePathToNodeIdx("h")].state
-                .numericalf.value;
+            let h =
+                await core.core!.components![await resolvePathToNodeIdx("h")]
+                    .state.numericalf.value;
 
-        expect(h(4)).closeTo(4, 1e-12);
-        expect(h(6)).closeTo(3, 1e-12);
+            expect(h(4)).closeTo(4, 1e-12);
+            expect(h(6)).closeTo(3, 1e-12);
 
-        expect(h(3)).closeTo(3, 1e-12);
-        expect(h(5)).closeTo(3.5, 1e-12);
-        expect(h(7)).closeTo(4, 1e-12);
-    });
+            expect(h(3)).closeTo(3, 1e-12);
+            expect(h(5)).closeTo(3.5, 1e-12);
+            expect(h(7)).closeTo(4, 1e-12);
+        },
+    );
 
-    it("function with maximum through points", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with maximum through points",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function maxima="(-2,2)" through="(-5,0) (-6,-1) (0, 0) (1, 0)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-2)).closeTo(2, 1e-12);
-        expect(f(-5)).closeTo(0, 1e-12);
-        expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(2, 1e-12);
+            expect(f(-5)).closeTo(0, 1e-12);
+            expect(f(-6)).closeTo(-1, 1e-12);
 
-        // extrapolates linearly
-        let slope = f(-6) - f(-7);
-        expect(f(-8)).closeTo(-1 - slope * 2, 1e-12);
-        expect(f(-9)).closeTo(-1 - slope * 3, 1e-12);
-        expect(f(-10)).closeTo(-1 - slope * 4, 1e-12);
+            // extrapolates linearly
+            let slope = f(-6) - f(-7);
+            expect(f(-8)).closeTo(-1 - slope * 2, 1e-12);
+            expect(f(-9)).closeTo(-1 - slope * 3, 1e-12);
+            expect(f(-10)).closeTo(-1 - slope * 4, 1e-12);
 
-        expect(f(0)).closeTo(0, 1e-12);
-        expect(f(1)).closeTo(0, 1e-12);
-        // extrapolates linearly
-        expect(f(2)).closeTo(0, 1e-12);
-        expect(f(3)).closeTo(0, 1e-12);
-    });
+            expect(f(0)).closeTo(0, 1e-12);
+            expect(f(1)).closeTo(0, 1e-12);
+            // extrapolates linearly
+            expect(f(2)).closeTo(0, 1e-12);
+            expect(f(3)).closeTo(0, 1e-12);
+        },
+    );
 
-    it("function with single through point", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single through point",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function through="(-6,-1)" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-1, 1e-12);
-        expect(f(-12)).closeTo(-1, 1e-12);
-        expect(f(12)).closeTo(-1, 1e-12);
-    });
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-1, 1e-12);
+            expect(f(-12)).closeTo(-1, 1e-12);
+            expect(f(12)).closeTo(-1, 1e-12);
+        },
+    );
 
-    it("function with single through point with slope", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single through point with slope",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function through="(-6,-1)" throughSlopes="3" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-1 + 3 * (-2 + 6), 1e-12);
-        expect(f(-12)).closeTo(-1 + 3 * (-12 + 6), 1e-12);
-        expect(f(12)).closeTo(-1 + 3 * (12 + 6), 1e-12);
-    });
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-1 + 3 * (-2 + 6), 1e-12);
+            expect(f(-12)).closeTo(-1 + 3 * (-12 + 6), 1e-12);
+            expect(f(12)).closeTo(-1 + 3 * (12 + 6), 1e-12);
+        },
+    );
 
-    it("function with single through point with dynamic slope", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with single through point with dynamic slope",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>slope: <mathInput name="mi" /></p>
     <function throughSlopes="$mi" through="(-6,-1)" name="f" />
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-1 + 0 * (-2 + 6), 1e-12);
-        expect(f(-12)).closeTo(-1 + 0 * (-12 + 6), 1e-12);
-        expect(f(12)).closeTo(-1 + 0 * (12 + 6), 1e-12);
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-1 + 0 * (-2 + 6), 1e-12);
+            expect(f(-12)).closeTo(-1 + 0 * (-12 + 6), 1e-12);
+            expect(f(12)).closeTo(-1 + 0 * (12 + 6), 1e-12);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-1 + 2 * (-2 + 6), 1e-12);
-        expect(f(-12)).closeTo(-1 + 2 * (-12 + 6), 1e-12);
-        expect(f(12)).closeTo(-1 + 2 * (12 + 6), 1e-12);
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-1 + 2 * (-2 + 6), 1e-12);
+            expect(f(-12)).closeTo(-1 + 2 * (-12 + 6), 1e-12);
+            expect(f(12)).closeTo(-1 + 2 * (12 + 6), 1e-12);
 
-        await updateMathInputValue({
-            latex: "-3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            await updateMathInputValue({
+                latex: "-3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-1 - 3 * (-2 + 6), 1e-12);
-        expect(f(-12)).closeTo(-1 - 3 * (-12 + 6), 1e-12);
-        expect(f(12)).closeTo(-1 - 3 * (12 + 6), 1e-12);
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-1 - 3 * (-2 + 6), 1e-12);
+            expect(f(-12)).closeTo(-1 - 3 * (-12 + 6), 1e-12);
+            expect(f(12)).closeTo(-1 - 3 * (12 + 6), 1e-12);
 
-        await updateMathInputValue({
-            latex: "",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-1 + 0 * (-2 + 6), 1e-12);
-        expect(f(-12)).closeTo(-1 + 0 * (-12 + 6), 1e-12);
-        expect(f(12)).closeTo(-1 + 0 * (12 + 6), 1e-12);
-    });
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-1 + 0 * (-2 + 6), 1e-12);
+            expect(f(-12)).closeTo(-1 + 0 * (-12 + 6), 1e-12);
+            expect(f(12)).closeTo(-1 + 0 * (12 + 6), 1e-12);
+        },
+    );
 
-    it("function with two through points with dynamic slope", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with two through points with dynamic slope",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>slope: <mathInput name="mi" /></p>
     <function throughSlopes="$mi $mi" through="(-6,-1) (3,8)" name="f" />
     `,
-        });
+            });
 
-        // with undefined slope, get line through points
+            // with undefined slope, get line through points
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-1 + 1 * (-2 + 6), 1e-12);
-        expect(f(-12)).closeTo(-1 + 1 * (-12 + 6), 1e-12);
-        expect(f(12)).closeTo(-1 + 1 * (12 + 6), 1e-12);
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-1 + 1 * (-2 + 6), 1e-12);
+            expect(f(-12)).closeTo(-1 + 1 * (-12 + 6), 1e-12);
+            expect(f(12)).closeTo(-1 + 1 * (12 + 6), 1e-12);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6 - 0.01)).closeTo(-1 - 0.01 * 2, 1e-3);
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-6 + 0.01)).closeTo(-1 + 0.01 * 2, 1e-3);
+            expect(f(-6 - 0.01)).closeTo(-1 - 0.01 * 2, 1e-3);
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-6 + 0.01)).closeTo(-1 + 0.01 * 2, 1e-3);
 
-        expect(f(3 - 0.01)).closeTo(8 - 0.01 * 2, 1e-3);
-        expect(f(3)).closeTo(8, 1e-12);
-        expect(f(3 + 0.01)).closeTo(8 + 0.01 * 2, 1e-3);
+            expect(f(3 - 0.01)).closeTo(8 - 0.01 * 2, 1e-3);
+            expect(f(3)).closeTo(8, 1e-12);
+            expect(f(3 + 0.01)).closeTo(8 + 0.01 * 2, 1e-3);
 
-        // extrapolate linearly
-        expect(f(-6 - 3)).closeTo(-1 - 3 * 2, 1e-12);
-        expect(f(3 + 3)).closeTo(8 + 3 * 2, 1e-12);
+            // extrapolate linearly
+            expect(f(-6 - 3)).closeTo(-1 - 3 * 2, 1e-12);
+            expect(f(3 + 3)).closeTo(8 + 3 * 2, 1e-12);
 
-        await updateMathInputValue({
-            latex: "-3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            await updateMathInputValue({
+                latex: "-3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6 - 0.01)).closeTo(-1 - 0.01 * -3, 1e-3);
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-6 + 0.01)).closeTo(-1 + 0.01 * -3, 1e-3);
+            expect(f(-6 - 0.01)).closeTo(-1 - 0.01 * -3, 1e-3);
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-6 + 0.01)).closeTo(-1 + 0.01 * -3, 1e-3);
 
-        expect(f(3 - 0.01)).closeTo(8 - 0.01 * -3, 1e-3);
-        expect(f(3)).closeTo(8, 1e-12);
-        expect(f(3 + 0.01)).closeTo(8 + 0.01 * -3, 1e-3);
+            expect(f(3 - 0.01)).closeTo(8 - 0.01 * -3, 1e-3);
+            expect(f(3)).closeTo(8, 1e-12);
+            expect(f(3 + 0.01)).closeTo(8 + 0.01 * -3, 1e-3);
 
-        // extrapolate linearly
-        expect(f(-6 - 3)).closeTo(-1 - 3 * -3, 1e-12);
-        expect(f(3 + 3)).closeTo(8 + 3 * -3, 1e-12);
+            // extrapolate linearly
+            expect(f(-6 - 3)).closeTo(-1 - 3 * -3, 1e-12);
+            expect(f(3 + 3)).closeTo(8 + 3 * -3, 1e-12);
 
-        await updateMathInputValue({
-            latex: "",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-6)).closeTo(-1, 1e-12);
-        expect(f(-2)).closeTo(-1 + 1 * (-2 + 6), 1e-12);
-        expect(f(-12)).closeTo(-1 + 1 * (-12 + 6), 1e-12);
-        expect(f(12)).closeTo(-1 + 1 * (12 + 6), 1e-12);
-    });
+            expect(f(-6)).closeTo(-1, 1e-12);
+            expect(f(-2)).closeTo(-1 + 1 * (-2 + 6), 1e-12);
+            expect(f(-12)).closeTo(-1 + 1 * (-12 + 6), 1e-12);
+            expect(f(12)).closeTo(-1 + 1 * (12 + 6), 1e-12);
+        },
+    );
 
-    it("function through three points", async () => {
+    it("function through three points", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function through="(0,2) (2,1) (3,2)" name="f" />
@@ -908,75 +1024,87 @@ describe("Function tag tests @group4", async () => {
         expect(f(-4)).closeTo(2 - slope * 4, 1e-12);
     });
 
-    it("function through three points, label with math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function through three points, label with math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function through="(0,2) (2,1) (3,2)" name="f" >
       <label><m>\\int f</m></label>
     </function>
     </graph>
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(0)).closeTo(2, 1e-12);
-        expect(f(2)).closeTo(1, 1e-12);
-        expect(f(3)).closeTo(2, 1e-12);
-        // extrapolate linearly
-        let slope = f(4) - f(3);
-        expect(f(5)).closeTo(2 + slope * 2, 1e-12);
-        expect(f(6)).closeTo(2 + slope * 3, 1e-12);
-        expect(f(7)).closeTo(2 + slope * 4, 1e-12);
-        slope = f(0) - f(-1);
-        expect(f(-2)).closeTo(2 - slope * 2, 1e-12);
-        expect(f(-3)).closeTo(2 - slope * 3, 1e-12);
-        expect(f(-4)).closeTo(2 - slope * 4, 1e-12);
+            expect(f(0)).closeTo(2, 1e-12);
+            expect(f(2)).closeTo(1, 1e-12);
+            expect(f(3)).closeTo(2, 1e-12);
+            // extrapolate linearly
+            let slope = f(4) - f(3);
+            expect(f(5)).closeTo(2 + slope * 2, 1e-12);
+            expect(f(6)).closeTo(2 + slope * 3, 1e-12);
+            expect(f(7)).closeTo(2 + slope * 4, 1e-12);
+            slope = f(0) - f(-1);
+            expect(f(-2)).closeTo(2 - slope * 2, 1e-12);
+            expect(f(-3)).closeTo(2 - slope * 3, 1e-12);
+            expect(f(-4)).closeTo(2 - slope * 4, 1e-12);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.label,
-        ).eq("\\(\\int f\\)");
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .label,
+            ).eq("\\(\\int f\\)");
+        },
+    );
 
-    it("function through three points with slopes", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function through three points with slopes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <point>(2,1)</point>
     <function through="(0,2) (2,1) (3,2)" throughSlopes="0.5 2 -1" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        expect(f(-0.01)).closeTo(2 - 0.01 * 0.5, 1e-3);
-        expect(f(0)).closeTo(2, 1e-12);
-        expect(f(0.01)).closeTo(2 + 0.01 * 0.5, 1e-3);
+            expect(f(-0.01)).closeTo(2 - 0.01 * 0.5, 1e-3);
+            expect(f(0)).closeTo(2, 1e-12);
+            expect(f(0.01)).closeTo(2 + 0.01 * 0.5, 1e-3);
 
-        expect(f(2 - 0.01)).closeTo(1 - 0.01 * 2, 1e-3);
-        expect(f(2)).closeTo(1, 1e-12);
-        expect(f(2 + 0.01)).closeTo(1 + 0.01 * 2, 1e-3);
+            expect(f(2 - 0.01)).closeTo(1 - 0.01 * 2, 1e-3);
+            expect(f(2)).closeTo(1, 1e-12);
+            expect(f(2 + 0.01)).closeTo(1 + 0.01 * 2, 1e-3);
 
-        expect(f(3 - 0.01)).closeTo(2 - 0.01 * -1, 1e-3);
-        expect(f(3)).closeTo(2, 1e-12);
-        expect(f(3 + 0.01)).closeTo(2 + 0.01 * -1, 1e-3);
+            expect(f(3 - 0.01)).closeTo(2 - 0.01 * -1, 1e-3);
+            expect(f(3)).closeTo(2, 1e-12);
+            expect(f(3 + 0.01)).closeTo(2 + 0.01 * -1, 1e-3);
 
-        // extrapolate linearly
-        let slope = -1;
-        expect(f(5)).closeTo(2 + slope * 2, 1e-12);
-        expect(f(6)).closeTo(2 + slope * 3, 1e-12);
-        expect(f(7)).closeTo(2 + slope * 4, 1e-12);
-        slope = 0.5;
-        expect(f(-2)).closeTo(2 - slope * 2, 1e-12);
-        expect(f(-3)).closeTo(2 - slope * 3, 1e-12);
-        expect(f(-4)).closeTo(2 - slope * 4, 1e-12);
-    });
+            // extrapolate linearly
+            let slope = -1;
+            expect(f(5)).closeTo(2 + slope * 2, 1e-12);
+            expect(f(6)).closeTo(2 + slope * 3, 1e-12);
+            expect(f(7)).closeTo(2 + slope * 4, 1e-12);
+            slope = 0.5;
+            expect(f(-2)).closeTo(2 - slope * 2, 1e-12);
+            expect(f(-3)).closeTo(2 - slope * 3, 1e-12);
+            expect(f(-4)).closeTo(2 - slope * 4, 1e-12);
+        },
+    );
 
-    it("function with conflicting points", async () => {
+    it("function with conflicting points", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function through="(0,2) (2,1) (2,2)" name="f" />
@@ -1006,72 +1134,76 @@ describe("Function tag tests @group4", async () => {
         expect(diagnosticsByType.warnings[0].position.end.column).eq(54);
     });
 
-    it("function with non-numerical points and slope", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with non-numerical points and slope",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function through="(1,2) (a,b)" extrema="(5,6) (2,a)" maxima="(c,3)" minima="(d,e)" throughSlopes="5a" name="f" />
    `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        let fleft = (x) => 6 - (x - 5) ** 2 / 4;
-        let fright = (x) => 6 - (x - 5) ** 2;
-        expect(f(5)).closeTo(6, 1e-12);
-        expect(f(1)).closeTo(2, 1e-12);
-        expect(f(-2)).closeTo(fleft(-2), 1e-12);
-        expect(f(7)).closeTo(fright(7), 1e-12);
+            let fleft = (x) => 6 - (x - 5) ** 2 / 4;
+            let fright = (x) => 6 - (x - 5) ** 2;
+            expect(f(5)).closeTo(6, 1e-12);
+            expect(f(1)).closeTo(2, 1e-12);
+            expect(f(-2)).closeTo(fleft(-2), 1e-12);
+            expect(f(7)).closeTo(fright(7), 1e-12);
 
-        // calculate line/char begin on all warnings
-        let diagnosticsByType = getDiagnosticsByType(core);
+            // calculate line/char begin on all warnings
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(5);
+            expect(diagnosticsByType.errors.length).eq(0);
+            expect(diagnosticsByType.warnings.length).eq(5);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            `Ignoring non-numerical maximum of function`,
-        );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(2);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(119);
+            expect(diagnosticsByType.warnings[0].message).contain(
+                `Ignoring non-numerical maximum of function`,
+            );
+            expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(2);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(119);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            `Ignoring non-numerical minimum of function`,
-        );
-        expect(diagnosticsByType.warnings[1].position.start.line).eq(2);
-        expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[1].position.end.line).eq(2);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(119);
+            expect(diagnosticsByType.warnings[1].message).contain(
+                `Ignoring non-numerical minimum of function`,
+            );
+            expect(diagnosticsByType.warnings[1].position.start.line).eq(2);
+            expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[1].position.end.line).eq(2);
+            expect(diagnosticsByType.warnings[1].position.end.column).eq(119);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
-            `Ignoring non-numerical extremum of function`,
-        );
-        expect(diagnosticsByType.warnings[2].position.start.line).eq(2);
-        expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[2].position.end.line).eq(2);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(119);
+            expect(diagnosticsByType.warnings[2].message).contain(
+                `Ignoring non-numerical extremum of function`,
+            );
+            expect(diagnosticsByType.warnings[2].position.start.line).eq(2);
+            expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[2].position.end.line).eq(2);
+            expect(diagnosticsByType.warnings[2].position.end.column).eq(119);
 
-        expect(diagnosticsByType.warnings[3].message).contain(
-            `Ignoring non-numerical slope of function`,
-        );
-        expect(diagnosticsByType.warnings[3].position.start.line).eq(2);
-        expect(diagnosticsByType.warnings[3].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[3].position.end.line).eq(2);
-        expect(diagnosticsByType.warnings[3].position.end.column).eq(119);
+            expect(diagnosticsByType.warnings[3].message).contain(
+                `Ignoring non-numerical slope of function`,
+            );
+            expect(diagnosticsByType.warnings[3].position.start.line).eq(2);
+            expect(diagnosticsByType.warnings[3].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[3].position.end.line).eq(2);
+            expect(diagnosticsByType.warnings[3].position.end.column).eq(119);
 
-        expect(diagnosticsByType.warnings[4].message).contain(
-            `Ignoring non-numerical point of function`,
-        );
-        expect(diagnosticsByType.warnings[4].position.start.line).eq(2);
-        expect(diagnosticsByType.warnings[4].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[4].position.end.line).eq(2);
-        expect(diagnosticsByType.warnings[4].position.end.column).eq(119);
-    });
+            expect(diagnosticsByType.warnings[4].message).contain(
+                `Ignoring non-numerical point of function`,
+            );
+            expect(diagnosticsByType.warnings[4].position.start.line).eq(2);
+            expect(diagnosticsByType.warnings[4].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[4].position.end.line).eq(2);
+            expect(diagnosticsByType.warnings[4].position.end.column).eq(119);
+        },
+    );
 
-    it("function with empty maximum", async () => {
+    it("function with empty maximum", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <function maxima="(,)" minima="(4,)" name="f" />
@@ -1103,71 +1235,78 @@ describe("Function tag tests @group4", async () => {
         expect(diagnosticsByType.warnings[0].position.end.column).eq(55);
     });
 
-    it("copy function and overwrite through points and slopes", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy function and overwrite through points and slopes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function through="(0,2) (2,1) (3,2)" name="f" styleNumber="1" />
     <function extend="$f" through="(1,5) (4,2)" name="g" styleNumber="2" />
     <function extend="$f" throughSlopes="1 2 -3" name="h" styleNumber="3" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let f = createFunctionFromDefinition(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .fDefinitions[0],
-        );
-        expect(f(0)).closeTo(2, 1e-12);
-        expect(f(2)).closeTo(1, 1e-12);
-        expect(f(3)).closeTo(2, 1e-12);
-        // extrapolate linearly
-        let slope = f(4) - f(3);
-        expect(f(5)).closeTo(2 + slope * 2, 1e-12);
-        expect(f(6)).closeTo(2 + slope * 3, 1e-12);
-        expect(f(7)).closeTo(2 + slope * 4, 1e-12);
-        slope = f(0) - f(-1);
-        expect(f(-2)).closeTo(2 - slope * 2, 1e-12);
-        expect(f(-3)).closeTo(2 - slope * 3, 1e-12);
-        expect(f(-4)).closeTo(2 - slope * 4, 1e-12);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let f = createFunctionFromDefinition(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .fDefinitions[0],
+            );
+            expect(f(0)).closeTo(2, 1e-12);
+            expect(f(2)).closeTo(1, 1e-12);
+            expect(f(3)).closeTo(2, 1e-12);
+            // extrapolate linearly
+            let slope = f(4) - f(3);
+            expect(f(5)).closeTo(2 + slope * 2, 1e-12);
+            expect(f(6)).closeTo(2 + slope * 3, 1e-12);
+            expect(f(7)).closeTo(2 + slope * 4, 1e-12);
+            slope = f(0) - f(-1);
+            expect(f(-2)).closeTo(2 - slope * 2, 1e-12);
+            expect(f(-3)).closeTo(2 - slope * 3, 1e-12);
+            expect(f(-4)).closeTo(2 - slope * 4, 1e-12);
 
-        let g = createFunctionFromDefinition(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .fDefinitions[0],
-        );
-        expect(g(1)).closeTo(5, 1e-12);
-        expect(g(4)).closeTo(2, 1e-12);
-        // linear function
-        slope = g(1) - g(0);
-        expect(g(2)).closeTo(5 + slope * 1, 1e-12);
-        expect(g(3)).closeTo(5 + slope * 2, 1e-12);
-        expect(g(4)).closeTo(5 + slope * 3, 1e-12);
-        expect(g(0)).closeTo(5 + slope * -1, 1e-12);
-        expect(g(-1)).closeTo(5 + slope * -2, 1e-12);
-        expect(g(-2)).closeTo(5 + slope * -3, 1e-12);
+            let g = createFunctionFromDefinition(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .fDefinitions[0],
+            );
+            expect(g(1)).closeTo(5, 1e-12);
+            expect(g(4)).closeTo(2, 1e-12);
+            // linear function
+            slope = g(1) - g(0);
+            expect(g(2)).closeTo(5 + slope * 1, 1e-12);
+            expect(g(3)).closeTo(5 + slope * 2, 1e-12);
+            expect(g(4)).closeTo(5 + slope * 3, 1e-12);
+            expect(g(0)).closeTo(5 + slope * -1, 1e-12);
+            expect(g(-1)).closeTo(5 + slope * -2, 1e-12);
+            expect(g(-2)).closeTo(5 + slope * -3, 1e-12);
 
-        let h = createFunctionFromDefinition(
-            stateVariables[await resolvePathToNodeIdx("h")].stateValues
-                .fDefinitions[0],
-        );
-        expect(h(0)).closeTo(2, 1e-12);
-        expect(h(2)).closeTo(1, 1e-12);
-        expect(h(3)).closeTo(2, 1e-12);
-        // extrapolate linearly at given slopes
-        slope = -3;
-        expect(h(5)).closeTo(2 + slope * 2, 1e-12);
-        expect(h(6)).closeTo(2 + slope * 3, 1e-12);
-        expect(h(7)).closeTo(2 + slope * 4, 1e-12);
-        slope = 1;
-        expect(h(-2)).closeTo(2 - slope * 2, 1e-12);
-        expect(h(-3)).closeTo(2 - slope * 3, 1e-12);
-        expect(h(-4)).closeTo(2 - slope * 4, 1e-12);
-        // close to given slope near middle point
-        slope = 2;
-        expect(h(2.0001)).closeTo(1 + slope * 0.0001, 1e-7);
-        expect(h(1.9999)).closeTo(1 + slope * -0.0001, 1e-7);
-    });
+            let h = createFunctionFromDefinition(
+                stateVariables[await resolvePathToNodeIdx("h")].stateValues
+                    .fDefinitions[0],
+            );
+            expect(h(0)).closeTo(2, 1e-12);
+            expect(h(2)).closeTo(1, 1e-12);
+            expect(h(3)).closeTo(2, 1e-12);
+            // extrapolate linearly at given slopes
+            slope = -3;
+            expect(h(5)).closeTo(2 + slope * 2, 1e-12);
+            expect(h(6)).closeTo(2 + slope * 3, 1e-12);
+            expect(h(7)).closeTo(2 + slope * 4, 1e-12);
+            slope = 1;
+            expect(h(-2)).closeTo(2 - slope * 2, 1e-12);
+            expect(h(-3)).closeTo(2 - slope * 3, 1e-12);
+            expect(h(-4)).closeTo(2 - slope * 4, 1e-12);
+            // close to given slope near middle point
+            slope = 2;
+            expect(h(2.0001)).closeTo(1 + slope * 0.0001, 1e-7);
+            expect(h(1.9999)).closeTo(1 + slope * -0.0001, 1e-7);
+        },
+    );
 
-    it("check monotonicity", async () => {
+    it("check monotonicity", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function through="(-5,0) (-4,0.1) (-3,0.3) (-2,3) (-1,3.1) (0,3.2) (1,5)" maxima="(6,6)" name="f" />
@@ -1595,9 +1734,12 @@ describe("Function tag tests @group4", async () => {
         ).eq(true);
     }
 
-    it("function determined by formula via sugar", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by formula via sugar",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
     3/(1+e^(-x/2))
     </function>
@@ -1605,14 +1747,18 @@ describe("Function tag tests @group4", async () => {
     <evaluate function="$f" input="z" name="fz" />
 
     `,
-        });
+            });
 
-        await test_function_3_over_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_3_over_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function determined by formula via sugar, label with math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by formula via sugar, label with math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
     3/(1+e^(-x/2))
     <label>Hello $f.formula</label>
@@ -1620,20 +1766,28 @@ describe("Function tag tests @group4", async () => {
 
     <evaluate function="$f" input="z" name="fz" />
     `,
-        });
+            });
 
-        await test_function_3_over_exp(core, resolvePathToNodeIdx);
+            await test_function_3_over_exp(core, resolvePathToNodeIdx);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.label,
-        ).eq("Hello \\(\\frac{3}{1 + e^{-\\frac{x}{2}}}\\)");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .label,
+            ).eq("Hello \\(\\frac{3}{1 + e^{-\\frac{x}{2}}}\\)");
+        },
+    );
 
-    it("function determined by formula via sugar, with strings and macros", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by formula via sugar, with strings and macros",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
     $a/(1+e^(-x/$b))
     </function>
@@ -1642,40 +1796,52 @@ describe("Function tag tests @group4", async () => {
 
     <evaluate function="$f" input="z" name="fz" />
     `,
-        });
+            });
 
-        await test_function_3_over_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_3_over_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function determined by formula via sugar, with strings and maths", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by formula via sugar, with strings and maths",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
     <number>3</number>/(1+e^(-x/<math>2</math>))
     </function>
 
     <evaluate function="$f" input="z" name="fz" />
     `,
-        });
+            });
 
-        await test_function_3_over_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_3_over_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function determined by math formula", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by math formula",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f"><math>3/(1+e^(-x/2))</math></function>
 
     <evaluate function="$f" input="z" name="fz" />
     `,
-        });
+            });
 
-        await test_function_3_over_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_3_over_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function determined by math formula, label with math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by math formula, label with math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
       <label>Hello $f.formula</label>
       <math>3/(1+e^(-x/2))</math>
@@ -1683,20 +1849,28 @@ describe("Function tag tests @group4", async () => {
 
     <evaluate function="$f" input="z" name="fz" />
     `,
-        });
+            });
 
-        await test_function_3_over_exp(core, resolvePathToNodeIdx);
+            await test_function_3_over_exp(core, resolvePathToNodeIdx);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.label,
-        ).eq("Hello \\(\\frac{3}{1 + e^{-\\frac{x}{2}}}\\)");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .label,
+            ).eq("Hello \\(\\frac{3}{1 + e^{-\\frac{x}{2}}}\\)");
+        },
+    );
 
-    it("function determined by math formula, with macros", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by math formula, with macros",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
     <math>$a/(1+e^(-x/$b))</math>
     </function>
@@ -1705,10 +1879,11 @@ describe("Function tag tests @group4", async () => {
 
     <evaluate function="$f" input="z" name="fz" />
     `,
-        });
+            });
 
-        await test_function_3_over_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_3_over_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
     async function test_function_squared_time_sin(
         core: PublicDoenetMLCore,
@@ -1747,22 +1922,29 @@ describe("Function tag tests @group4", async () => {
         ).eq(true);
     }
 
-    it("function determined by sugar formula in different variable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by sugar formula in different variable",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function variables="q" name="f">
       q^2 sin(pi q/2)/100
     </function>
 
     `,
-        });
+            });
 
-        await test_function_squared_time_sin(core, resolvePathToNodeIdx);
-    });
+            await test_function_squared_time_sin(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function determined by sugar formula in different variable, with strings and macros", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by sugar formula in different variable, with strings and macros",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function variable="$var" name="f">
       $var^$c sin(pi $var/$c)/$d
     </function>
@@ -1771,34 +1953,43 @@ describe("Function tag tests @group4", async () => {
     <number name="c">2</number>
     <number name="d">100</number>
     `,
-        });
+            });
 
-        await test_function_squared_time_sin(core, resolvePathToNodeIdx);
-    });
+            await test_function_squared_time_sin(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function determined by math formula in different variable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by math formula in different variable",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <function variables="q" name="f"><math>q^2 sin(pi q/2)/100</math></function>
     `,
-        });
+            });
 
-        await test_function_squared_time_sin(core, resolvePathToNodeIdx);
-    });
+            await test_function_squared_time_sin(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function with empty variables attribute", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function with empty variables attribute",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function variables="" name="f">
       x^2 sin(pi x/2)/100
     </function>
     `,
-        });
+            });
 
-        await test_function_squared_time_sin(core, resolvePathToNodeIdx);
-    });
+            await test_function_squared_time_sin(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function determined by function", async () => {
+    it("function determined by function", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function variable="q" name="f0"><math>q^2 sin(pi q/2)/100</math></function>
@@ -1811,27 +2002,38 @@ describe("Function tag tests @group4", async () => {
         await test_function_squared_time_sin(core, resolvePathToNodeIdx);
     });
 
-    it("function determined by function, label with math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by function, label with math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function variables="q" name="f0"><math>q^2 sin(pi q/2)/100</math></function>
       <function name="f">
         $f0
         <label>$f.formula</label>
       </function>
     `,
-        });
+            });
 
-        await test_function_squared_time_sin(core, resolvePathToNodeIdx);
+            await test_function_squared_time_sin(core, resolvePathToNodeIdx);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.label
-                .replaceAll("\\,", "")
-                .replaceAll(" ", ""),
-        ).eq("\\(\\frac{q^{2}\\sin\\left(\\frac{\\piq}{2}\\right)}{100}\\)");
-    });
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("f")
+                ].stateValues.label
+                    .replaceAll("\\,", "")
+                    .replaceAll(" ", ""),
+            ).eq(
+                "\\(\\frac{q^{2}\\sin\\left(\\frac{\\piq}{2}\\right)}{100}\\)",
+            );
+        },
+    );
 
     it("warnings for bad variable or variable attribute", async () => {
         let { core } = await createTestCore({
@@ -3081,7 +3283,7 @@ describe("Function tag tests @group4", async () => {
         });
     });
 
-    it("extrema of rational function", async () => {
+    it("extrema of rational function", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <function name="f">
@@ -3132,9 +3334,12 @@ describe("Function tag tests @group4", async () => {
         });
     });
 
-    it("extrema of rational function with a pole between grid samples", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extrema of rational function with a pole between grid samples",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
       (x+8)(x-8)/((x-2)(x+4)(x-5.1)^2)
     </function>
@@ -3142,76 +3347,80 @@ describe("Function tag tests @group4", async () => {
       -(x+8)(x-8)/((x-2)(x+4)(x-5.1)^2)
     </function>
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        // The same shape as the test above with the double pole moved to 5.1,
-        // which is *not* a grid point: on the default [-100, 100] over 1000
-        // intervals every sample near it is finite, the two straddling cells
-        // each see f' flip sign, and `fzero` used to refine into the pole and
-        // report a minimum at 5.100000624836199. Recognizing the pole from the
-        // exact root set removes it here too, which is the general property —
-        // the on-grid test above cannot distinguish it from the accident of a
-        // sample landing on the pole.
-        //
-        // Locations from `critical_points` (checked against a sign scan of f'):
-        let minimumLocations = [-2.28205595296559];
-        let minima = minimumLocations.map((x) => [x, f(x)]);
-        let maximumLocations = [
-            -11.681167550861327, 3.2319992003041587, 9.731224303522758,
-        ];
-        let maxima = maximumLocations.map((x) => [x, f(x)]);
+            // The same shape as the test above with the double pole moved to 5.1,
+            // which is *not* a grid point: on the default [-100, 100] over 1000
+            // intervals every sample near it is finite, the two straddling cells
+            // each see f' flip sign, and `fzero` used to refine into the pole and
+            // report a minimum at 5.100000624836199. Recognizing the pole from the
+            // exact root set removes it here too, which is the general property —
+            // the on-grid test above cannot distinguish it from the accident of a
+            // sample landing on the pole.
+            //
+            // Locations from `critical_points` (checked against a sign scan of f'):
+            let minimumLocations = [-2.28205595296559];
+            let minima = minimumLocations.map((x) => [x, f(x)]);
+            let maximumLocations = [
+                -11.681167550861327, 3.2319992003041587, 9.731224303522758,
+            ];
+            let maxima = maximumLocations.map((x) => [x, f(x)]);
 
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima,
-            minima,
-            globalsupLargerThan: 1e5,
-            haveGlobalMax: true,
-            globalinfSmallerThan: -1e5,
-            haveGlobalMin: true,
-        });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima,
+                minima,
+                globalsupLargerThan: 1e5,
+                haveGlobalMax: true,
+                globalinfSmallerThan: -1e5,
+                haveGlobalMin: true,
+            });
 
-        // `check_extrema`'s 1e-3 tolerance cannot tell an exact root from a
-        // refined one, so pin that half separately: these locations come
-        // straight from `critical_points`, not from `fzero`.
-        let fState = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("f")
-        ].stateValues;
-        expect(fState.minima[0][0]).closeTo(minimumLocations[0], 1e-12);
-        for (let [i, loc] of maximumLocations.entries()) {
-            expect(fState.maxima[i][0]).closeTo(loc, 1e-12);
-        }
+            // `check_extrema`'s 1e-3 tolerance cannot tell an exact root from a
+            // refined one, so pin that half separately: these locations come
+            // straight from `critical_points`, not from `fzero`.
+            let fState = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("f")
+            ].stateValues;
+            expect(fState.minima[0][0]).closeTo(minimumLocations[0], 1e-12);
+            for (let [i, loc] of maximumLocations.entries()) {
+                expect(fState.maxima[i][0]).closeTo(loc, 1e-12);
+            }
 
-        // `-f` must be the mirror image, and it exercises a second seam: the
-        // maximum hunt is the minimum hunt on a negated formula, and negating
-        // by rebuilding from `.tree` sent `5.1` through an f64, which made
-        // `critical_points` decline and put the pole rejection out of reach on
-        // that side only. That reported a spurious *maximum* at
-        // 5.100000370673212.
-        let g =
-            await core.core!.components![await resolvePathToNodeIdx("g")].state
-                .numericalf.value;
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            fName: "g",
-            maxima: minimumLocations.map((x) => [x, g(x)]),
-            minima: maximumLocations.map((x) => [x, g(x)]),
-            globalsupLargerThan: 1e5,
-            haveGlobalMax: true,
-            globalinfSmallerThan: -1e5,
-            haveGlobalMin: true,
-        });
-    });
+            // `-f` must be the mirror image, and it exercises a second seam: the
+            // maximum hunt is the minimum hunt on a negated formula, and negating
+            // by rebuilding from `.tree` sent `5.1` through an f64, which made
+            // `critical_points` decline and put the pole rejection out of reach on
+            // that side only. That reported a spurious *maximum* at
+            // 5.100000370673212.
+            let g =
+                await core.core!.components![await resolvePathToNodeIdx("g")]
+                    .state.numericalf.value;
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                fName: "g",
+                maxima: minimumLocations.map((x) => [x, g(x)]),
+                minima: maximumLocations.map((x) => [x, g(x)]),
+                globalsupLargerThan: 1e5,
+                haveGlobalMax: true,
+                globalinfSmallerThan: -1e5,
+                haveGlobalMin: true,
+            });
+        },
+    );
 
-    it("extrema of rational function with a root and a pole in one grid cell", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extrema of rational function with a root and a pole in one grid cell",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
       (x-5)^2/(x-5.1)^2
     </function>
@@ -3219,54 +3428,58 @@ describe("Function tag tests @group4", async () => {
       -(x-5)^2/(x-5.1)^2
     </function>
     `,
-        });
+            });
 
-        // The pole test above asks whether *the cell* holds one of the exact
-        // roots of f'. That is not enough on its own, and this is the shape it
-        // misses: the only root of f' in [-100, 100] is 5, which sits on the
-        // left edge of the cell [5.0, 5.2] — and the pole at 5.1 is in the same
-        // cell. The cell test is satisfied there, so `fminbr` still descended
-        // into the pole and reported a maximum of 3.01e10 at 5.100000576002722.
-        //
-        // Asking the question of the converged *point* instead closes it: a
-        // reported minimum has to be at one of the known roots, within
-        // `fminbr`'s own convergence width. Which leaves the genuine double
-        // root at 5, exactly.
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            // The pole test above asks whether *the cell* holds one of the exact
+            // roots of f'. That is not enough on its own, and this is the shape it
+            // misses: the only root of f' in [-100, 100] is 5, which sits on the
+            // left edge of the cell [5.0, 5.2] — and the pole at 5.1 is in the same
+            // cell. The cell test is satisfied there, so `fminbr` still descended
+            // into the pole and reported a maximum of 3.01e10 at 5.100000576002722.
+            //
+            // Asking the question of the converged *point* instead closes it: a
+            // reported minimum has to be at one of the known roots, within
+            // `fminbr`'s own convergence width. Which leaves the genuine double
+            // root at 5, exactly.
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            minima: [[5, f(5)]],
-            maxima: [],
-            globalsupLargerThan: 1e5,
-            haveGlobalMax: true,
-            globalinf: 0,
-            haveGlobalMin: true,
-            globalinfLocation: 5,
-        });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                minima: [[5, f(5)]],
+                maxima: [],
+                globalsupLargerThan: 1e5,
+                haveGlobalMax: true,
+                globalinf: 0,
+                haveGlobalMin: true,
+                globalinfLocation: 5,
+            });
 
-        let fState = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("f")
-        ].stateValues;
-        expect(fState.minima.length).eq(1);
-        expect(fState.minima[0][0]).closeTo(5, 1e-12);
-        expect(fState.maxima.length).eq(0);
+            let fState = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("f")
+            ].stateValues;
+            expect(fState.minima.length).eq(1);
+            expect(fState.minima[0][0]).closeTo(5, 1e-12);
+            expect(fState.maxima.length).eq(0);
 
-        // …and the mirror image, so the negated path is covered too.
-        let gState = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("g")
-        ].stateValues;
-        expect(gState.maxima.length).eq(1);
-        expect(gState.maxima[0][0]).closeTo(5, 1e-12);
-        expect(gState.minima.length).eq(0);
-    });
+            // …and the mirror image, so the negated path is covered too.
+            let gState = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("g")
+            ].stateValues;
+            expect(gState.maxima.length).eq(1);
+            expect(gState.maxima[0][0]).closeTo(5, 1e-12);
+            expect(gState.minima.length).eq(0);
+        },
+    );
 
-    it("intervals of extrema are not counted", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "intervals of extrema are not counted",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f1" through="(-8,7) (-7,2) (-6,2) (-4,3) (-2,5) (8,5) (10,4)" />
     <function name="f2" styleNumber="2" through="(-8,2) (-7,2) (-6,2) (-4,3) (-2,5) (2,5) (6,4) (8,4)" />
     <function name="f3" extend="$f1" domain="(-7.5, 10)" />
@@ -3274,243 +3487,256 @@ describe("Function tag tests @group4", async () => {
     <function name="f5" styleNumber="3" through="(-8,2) (-2,5) (2,5) (6,1)" throughSlopes="0 0 0 0" />
     <function name="f6" styleNumber="4" through="(-8,2) (-2,5) (2,5) (6,7)" throughSlopes="0 0 0 0" />
     `,
-        });
+            });
 
-        let f4 =
-            await core.core!.components![await resolvePathToNodeIdx("f4")].state
-                .numericalf.value;
+            let f4 =
+                await core.core!.components![await resolvePathToNodeIdx("f4")]
+                    .state.numericalf.value;
 
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: Infinity,
-            globalinf: -Infinity,
-            globalsupLocation: -Infinity,
-            globalinfLocation: Infinity,
-            fName: "f1",
-        });
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: 5,
-            haveGlobalMax: true,
-            globalinf: 2,
-            haveGlobalMin: true,
-            globalsupLocation: -2,
-            globalinfLocation: -8,
-            fName: "f2",
-        });
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: 5,
-            haveGlobalMax: true,
-            globalinf: 2,
-            haveGlobalMin: true,
-            globalsupLocation: -2,
-            globalinfLocation: -7,
-            fName: "f3",
-        });
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: f4(-9, true),
-            globalinf: f4(14, true),
-            globalsupLocation: -9,
-            globalinfLocation: 14,
-            fName: "f4",
-        });
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: 5,
-            haveGlobalMax: true,
-            globalinf: 1,
-            haveGlobalMin: true,
-            globalsupLocation: -2,
-            globalinfLocation: 6,
-            fName: "f5",
-        });
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: 7,
-            haveGlobalMax: true,
-            globalinf: 2,
-            haveGlobalMin: true,
-            globalsupLocation: 6,
-            globalinfLocation: -8,
-            fName: "f6",
-        });
-    });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: Infinity,
+                globalinf: -Infinity,
+                globalsupLocation: -Infinity,
+                globalinfLocation: Infinity,
+                fName: "f1",
+            });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: 5,
+                haveGlobalMax: true,
+                globalinf: 2,
+                haveGlobalMin: true,
+                globalsupLocation: -2,
+                globalinfLocation: -8,
+                fName: "f2",
+            });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: 5,
+                haveGlobalMax: true,
+                globalinf: 2,
+                haveGlobalMin: true,
+                globalsupLocation: -2,
+                globalinfLocation: -7,
+                fName: "f3",
+            });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: f4(-9, true),
+                globalinf: f4(14, true),
+                globalsupLocation: -9,
+                globalinfLocation: 14,
+                fName: "f4",
+            });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: 5,
+                haveGlobalMax: true,
+                globalinf: 1,
+                haveGlobalMin: true,
+                globalsupLocation: -2,
+                globalinfLocation: 6,
+                fName: "f5",
+            });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: 7,
+                haveGlobalMax: true,
+                globalinf: 2,
+                haveGlobalMin: true,
+                globalsupLocation: 6,
+                globalinfLocation: -8,
+                fName: "f6",
+            });
+        },
+    );
 
-    it("extrema of function with restricted domain, not explicit", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extrema of function with restricted domain, not explicit",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">
       log(x^2-1)*sqrt((x-5)^2-1)
     </function>
     `,
-        });
+            });
 
-        let f =
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .numericalf.value;
+            let f =
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.numericalf.value;
 
-        let calculatedMinLocation = (
-            await core.core!.components![await resolvePathToNodeIdx("f")].state
-                .globalMinimum.value
-        )[0];
+            let calculatedMinLocation = (
+                await core.core!.components![await resolvePathToNodeIdx("f")]
+                    .state.globalMinimum.value
+            )[0];
 
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [[2.614, 3.82]],
-            minima: [],
-            globalsup: f(-100),
-            globalinf: f(calculatedMinLocation),
-            haveGlobalMin: true,
-            globalsupLocation: -100,
-            globalinfLocation: -1,
-        });
-    });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [[2.614, 3.82]],
+                minima: [],
+                globalsup: f(-100),
+                globalinf: f(calculatedMinLocation),
+                haveGlobalMin: true,
+                globalsupLocation: -100,
+                globalinfLocation: -1,
+            });
+        },
+    );
 
-    it("extrema in flat regions of functions", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extrema in flat regions of functions",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f1">2-(x-1.0131)^10</function>
     <function name="f2">3+(x+pi)^20</function>
     <function name="f3" domain="(1,5)">-8+3/(1+exp(-100sin(3x)))</function>
     `,
-        });
+            });
 
-        let f1 =
-            await core.core!.components![await resolvePathToNodeIdx("f1")].state
-                .numericalf.value;
-        let f2 =
-            await core.core!.components![await resolvePathToNodeIdx("f2")].state
-                .numericalf.value;
+            let f1 =
+                await core.core!.components![await resolvePathToNodeIdx("f1")]
+                    .state.numericalf.value;
+            let f2 =
+                await core.core!.components![await resolvePathToNodeIdx("f2")]
+                    .state.numericalf.value;
 
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [[1.0131, 2]],
-            minima: [],
-            globalsup: 2,
-            haveGlobalMax: true,
-            globalinf: f1(-100),
-            globalsupLocation: 1.0131,
-            globalinfLocation: -100,
-            fName: "f1",
-        });
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [[-Math.PI, 3]],
-            globalsup: f2(100),
-            globalinf: 3,
-            haveGlobalMin: true,
-            globalsupLocation: 100,
-            globalinfLocation: -Math.PI,
-            fName: "f2",
-        });
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [
-                [(5 * Math.PI) / 6, -5],
-                [(9 * Math.PI) / 6, -5],
-            ],
-            minima: [
-                [(3 * Math.PI) / 6, -8],
-                [(7 * Math.PI) / 6, -8],
-            ],
-            globalsup: -5,
-            haveGlobalMax: true,
-            globalinf: -8,
-            haveGlobalMin: true,
-            globalsupLocation: (5 * Math.PI) / 6,
-            globalinfLocation: (3 * Math.PI) / 6,
-            fName: "f3",
-        });
-    });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [[1.0131, 2]],
+                minima: [],
+                globalsup: 2,
+                haveGlobalMax: true,
+                globalinf: f1(-100),
+                globalsupLocation: 1.0131,
+                globalinfLocation: -100,
+                fName: "f1",
+            });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [[-Math.PI, 3]],
+                globalsup: f2(100),
+                globalinf: 3,
+                haveGlobalMin: true,
+                globalsupLocation: 100,
+                globalinfLocation: -Math.PI,
+                fName: "f2",
+            });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [
+                    [(5 * Math.PI) / 6, -5],
+                    [(9 * Math.PI) / 6, -5],
+                ],
+                minima: [
+                    [(3 * Math.PI) / 6, -8],
+                    [(7 * Math.PI) / 6, -8],
+                ],
+                globalsup: -5,
+                haveGlobalMax: true,
+                globalinf: -8,
+                haveGlobalMin: true,
+                globalsupLocation: (5 * Math.PI) / 6,
+                globalinfLocation: (3 * Math.PI) / 6,
+                fName: "f3",
+            });
+        },
+    );
 
-    it("global extrema, in flat regions too flat for local extrema", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "global extrema, in flat regions too flat for local extrema",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f1">2-(x-1.0131)^100</function>
     <function name="f2">3+(x+pi)^200</function>
     <function name="f3" domain="(1,5)">-8+3/(1+exp(-1000sin(3x)))</function>
     `,
-        });
+            });
 
-        let f1 =
-            await core.core!.components![await resolvePathToNodeIdx("f1")].state
-                .numericalf.value;
+            let f1 =
+                await core.core!.components![await resolvePathToNodeIdx("f1")]
+                    .state.numericalf.value;
 
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: 2,
-            haveGlobalMax: true,
-            globalinf: f1(-100),
-            globalinfLocation: -100,
-            fName: "f1",
-        });
-        expect(
-            core.core!.components![await resolvePathToNodeIdx("f1")].stateValues
-                .globalMaximum[0],
-        ).within(0.0131, 2.0131);
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: 2,
+                haveGlobalMax: true,
+                globalinf: f1(-100),
+                globalinfLocation: -100,
+                fName: "f1",
+            });
+            expect(
+                core.core!.components![await resolvePathToNodeIdx("f1")]
+                    .stateValues.globalMaximum[0],
+            ).within(0.0131, 2.0131);
 
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: Infinity,
-            globalinf: 3,
-            haveGlobalMin: true,
-            fName: "f2",
-        });
-        expect(
-            core.core!.components![await resolvePathToNodeIdx("f2")].stateValues
-                .globalMinimum[0],
-        ).within(-Math.PI - 1, -Math.PI + 1);
-        await check_extrema({
-            core,
-            resolvePathToNodeIdx,
-            maxima: [],
-            minima: [],
-            globalsup: -5,
-            haveGlobalMax: true,
-            globalinf: -8,
-            haveGlobalMin: true,
-            fName: "f3",
-        });
-        expect(
-            core.core!.components![await resolvePathToNodeIdx("f3")].stateValues
-                .globalMaximum[0],
-        ).within(1, Math.PI / 3);
-        expect(
-            core.core!.components![await resolvePathToNodeIdx("f3")].stateValues
-                .globalMinimum[0],
-        ).within(Math.PI / 3, (2 * Math.PI) / 3);
-    });
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: Infinity,
+                globalinf: 3,
+                haveGlobalMin: true,
+                fName: "f2",
+            });
+            expect(
+                core.core!.components![await resolvePathToNodeIdx("f2")]
+                    .stateValues.globalMinimum[0],
+            ).within(-Math.PI - 1, -Math.PI + 1);
+            await check_extrema({
+                core,
+                resolvePathToNodeIdx,
+                maxima: [],
+                minima: [],
+                globalsup: -5,
+                haveGlobalMax: true,
+                globalinf: -8,
+                haveGlobalMin: true,
+                fName: "f3",
+            });
+            expect(
+                core.core!.components![await resolvePathToNodeIdx("f3")]
+                    .stateValues.globalMaximum[0],
+            ).within(1, Math.PI / 3);
+            expect(
+                core.core!.components![await resolvePathToNodeIdx("f3")]
+                    .stateValues.globalMinimum[0],
+            ).within(Math.PI / 3, (2 * Math.PI) / 3);
+        },
+    );
 
     it("extrema at domain endpoints, function from formula", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4045,9 +4271,12 @@ describe("Function tag tests @group4", async () => {
         await check_items({ numMaxf2: 2, numMinf2: 2, maxf1: [2, 2] });
     });
 
-    it("shadowed works correctly with initially unresolved", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "shadowed works correctly with initially unresolved",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi1" />
     <mathInput name="mi2" />
     
@@ -4059,94 +4288,104 @@ describe("Function tag tests @group4", async () => {
     <p name="p2">$f1.xScale</p>
     
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("NaN");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("NaN");
 
-        expect(
-            cleanLatex(
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("f1")].stateValues
+                        .latex,
+                ),
+            ).eq("＿x^{3}+1");
+
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("1");
+
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("f1")].stateValues
+                        .latex,
+                ),
+            ).eq("2x^{3}+1");
+
+            let f =
                 stateVariables[await resolvePathToNodeIdx("f1")].stateValues
-                    .latex,
-            ),
-        ).eq("＿x^{3}+1");
+                    .numericalf;
+            expect(f(-2)).eq(2 * (-2) ** 3 + 1);
+            let fa =
+                stateVariables[await resolvePathToNodeIdx("f1a")].stateValues
+                    .numericalf;
+            expect(fa(-2)).eq(2 * (-2) ** 3 + 1);
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("1");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("3");
 
-        expect(
-            cleanLatex(
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("f1")].stateValues
+                        .latex,
+                ),
+            ).eq("4x^{3}+1");
+
+            f =
                 stateVariables[await resolvePathToNodeIdx("f1")].stateValues
-                    .latex,
-            ),
-        ).eq("2x^{3}+1");
-
-        let f =
-            stateVariables[await resolvePathToNodeIdx("f1")].stateValues
-                .numericalf;
-        expect(f(-2)).eq(2 * (-2) ** 3 + 1);
-        let fa =
-            stateVariables[await resolvePathToNodeIdx("f1a")].stateValues
-                .numericalf;
-        expect(fa(-2)).eq(2 * (-2) ** 3 + 1);
-
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("3");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("3");
-
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("f1")].stateValues
-                    .latex,
-            ),
-        ).eq("4x^{3}+1");
-
-        f =
-            stateVariables[await resolvePathToNodeIdx("f1")].stateValues
-                .numericalf;
-        expect(f(-2)).eq(4 * (-2) ** 3 + 1);
-        fa =
-            stateVariables[await resolvePathToNodeIdx("f1a")].stateValues
-                .numericalf;
-        expect(fa(-2)).eq(4 * (-2) ** 3 + 1);
-    });
+                    .numericalf;
+            expect(f(-2)).eq(4 * (-2) ** 3 + 1);
+            fa =
+                stateVariables[await resolvePathToNodeIdx("f1a")].stateValues
+                    .numericalf;
+            expect(fa(-2)).eq(4 * (-2) ** 3 + 1);
+        },
+    );
 
     it("extrema of quartic, copied multiple times", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4288,9 +4527,12 @@ describe("Function tag tests @group4", async () => {
         });
     });
 
-    it("function of function formula can redefine variable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of function formula can redefine variable",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function variables="t" name="f" symbolic simplify="false">st^3</function>
 
     <function name="f2" symbolic simplify="false">$f</function>
@@ -4308,101 +4550,108 @@ describe("Function tag tests @group4", async () => {
     <p name="f6Ofu">$$f6(u)</p>
     
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .variables[0].tree,
-        ).eq("t");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues
-                .variables[0].tree,
-        ).eq("t");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues
-                .variables[0].tree,
-        ).eq("s");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f4")].stateValues
-                .variables[0].tree,
-        ).eq("t");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f5")].stateValues
-                .variables[0].tree,
-        ).eq("t");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f6")].stateValues
-                .variables[0].tree,
-        ).eq("s");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .variables[0].tree,
+            ).eq("t");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .variables[0].tree,
+            ).eq("t");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .variables[0].tree,
+            ).eq("s");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f4")].stateValues
+                    .variables[0].tree,
+            ).eq("t");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f5")].stateValues
+                    .variables[0].tree,
+            ).eq("t");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f6")].stateValues
+                    .variables[0].tree,
+            ).eq("s");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.formula
-                .tree,
-        ).eqls(["*", "s", ["^", "t", 3]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues.formula
-                .tree,
-        ).eqls(["*", "s", ["^", "t", 3]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues.formula
-                .tree,
-        ).eqls(["*", "s", ["^", "t", 3]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f4")].stateValues.formula
-                .tree,
-        ).eqls(["*", "s", ["^", "t", 3]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f5")].stateValues.formula
-                .tree,
-        ).eqls(["*", "s", ["^", "t", 3]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f6")].stateValues.formula
-                .tree,
-        ).eqls(["*", "s", ["^", "t", 3]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .formula.tree,
+            ).eqls(["*", "s", ["^", "t", 3]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .formula.tree,
+            ).eqls(["*", "s", ["^", "t", 3]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .formula.tree,
+            ).eqls(["*", "s", ["^", "t", 3]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f4")].stateValues
+                    .formula.tree,
+            ).eqls(["*", "s", ["^", "t", 3]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f5")].stateValues
+                    .formula.tree,
+            ).eqls(["*", "s", ["^", "t", 3]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f6")].stateValues
+                    .formula.tree,
+            ).eqls(["*", "s", ["^", "t", 3]]);
 
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("fOfu")]
-                    .activeChildren[0].componentIdx
-            ].stateValues.value.tree,
-        ).eqls(["*", "s", ["^", "u", 3]]);
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("f2Ofu")]
-                    .activeChildren[0].componentIdx
-            ].stateValues.value.tree,
-        ).eqls(["*", "s", ["^", "u", 3]]);
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("f3Ofu")]
-                    .activeChildren[0].componentIdx
-            ].stateValues.value.tree,
-        ).eqls(["*", "u", ["^", "t", 3]]);
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("f4Ofu")]
-                    .activeChildren[0].componentIdx
-            ].stateValues.value.tree,
-        ).eqls(["*", "s", ["^", "u", 3]]);
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("f5Ofu")]
-                    .activeChildren[0].componentIdx
-            ].stateValues.value.tree,
-        ).eqls(["*", "s", ["^", "u", 3]]);
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("f6Ofu")]
-                    .activeChildren[0].componentIdx
-            ].stateValues.value.tree,
-        ).eqls(["*", "u", ["^", "t", 3]]);
-    });
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("fOfu")]
+                        .activeChildren[0].componentIdx
+                ].stateValues.value.tree,
+            ).eqls(["*", "s", ["^", "u", 3]]);
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("f2Ofu")]
+                        .activeChildren[0].componentIdx
+                ].stateValues.value.tree,
+            ).eqls(["*", "s", ["^", "u", 3]]);
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("f3Ofu")]
+                        .activeChildren[0].componentIdx
+                ].stateValues.value.tree,
+            ).eqls(["*", "u", ["^", "t", 3]]);
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("f4Ofu")]
+                        .activeChildren[0].componentIdx
+                ].stateValues.value.tree,
+            ).eqls(["*", "s", ["^", "u", 3]]);
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("f5Ofu")]
+                        .activeChildren[0].componentIdx
+                ].stateValues.value.tree,
+            ).eqls(["*", "s", ["^", "u", 3]]);
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("f6Ofu")]
+                        .activeChildren[0].componentIdx
+                ].stateValues.value.tree,
+            ).eqls(["*", "u", ["^", "t", 3]]);
+        },
+    );
 
-    it("function of interpolated function can redefine variable without changing function", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of interpolated function can redefine variable without changing function",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function minima="(2)" name="f" />
 
     <function name="f2">$f</function>
@@ -4441,72 +4690,100 @@ describe("Function tag tests @group4", async () => {
     <p name="f6Of2">$$f6(2)</p>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .variables[0].tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues
-                .variables[0].tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues
-                .variables[0].tree,
-        ).eq("s");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f4")].stateValues
-                .variables[0].tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f5")].stateValues
-                .variables[0].tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f6")].stateValues
-                .variables[0].tree,
-        ).eq("s");
-
-        let Of0names = ["fOf0", "f2Of0", "f3Of0", "f4Of0", "f5Of0", "f6Of0"];
-
-        for (let name of Of0names) {
             expect(
-                stateVariables[
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .activeChildren[0].componentIdx
-                ].stateValues.value.tree,
-            ).eqls(2);
-        }
-
-        let Of1names = ["fOf1", "f2Of1", "f3Of1", "f4Of1", "f5Of1", "f6Of1"];
-
-        for (let name of Of1names) {
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .variables[0].tree,
+            ).eq("x");
             expect(
-                stateVariables[
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .activeChildren[0].componentIdx
-                ].stateValues.value.tree,
-            ).eqls(3);
-        }
-
-        let Of2names = ["fOf2", "f2Of2", "f3Of2", "f4Of2", "f5Of2", "f6Of2"];
-
-        for (let name of Of2names) {
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .variables[0].tree,
+            ).eq("x");
             expect(
-                stateVariables[
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .activeChildren[0].componentIdx
-                ].stateValues.value.tree,
-            ).eqls(6);
-        }
-    });
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .variables[0].tree,
+            ).eq("s");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f4")].stateValues
+                    .variables[0].tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f5")].stateValues
+                    .variables[0].tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f6")].stateValues
+                    .variables[0].tree,
+            ).eq("s");
 
-    it("extrema not resolved if not requested", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            let Of0names = [
+                "fOf0",
+                "f2Of0",
+                "f3Of0",
+                "f4Of0",
+                "f5Of0",
+                "f6Of0",
+            ];
+
+            for (let name of Of0names) {
+                expect(
+                    stateVariables[
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .activeChildren[0].componentIdx
+                    ].stateValues.value.tree,
+                ).eqls(2);
+            }
+
+            let Of1names = [
+                "fOf1",
+                "f2Of1",
+                "f3Of1",
+                "f4Of1",
+                "f5Of1",
+                "f6Of1",
+            ];
+
+            for (let name of Of1names) {
+                expect(
+                    stateVariables[
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .activeChildren[0].componentIdx
+                    ].stateValues.value.tree,
+                ).eqls(3);
+            }
+
+            let Of2names = [
+                "fOf2",
+                "f2Of2",
+                "f3Of2",
+                "f4Of2",
+                "f5Of2",
+                "f6Of2",
+            ];
+
+            for (let name of Of2names) {
+                expect(
+                    stateVariables[
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .activeChildren[0].componentIdx
+                    ].stateValues.value.tree,
+                ).eqls(6);
+            }
+        },
+    );
+
+    it(
+        "extrema not resolved if not requested",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">sin(x)</function>
     <function extend="$f" name="f2" />
     <function name="f3">$f</function>
@@ -4514,315 +4791,320 @@ describe("Function tag tests @group4", async () => {
     <function extend="$g" name="g2" />
     <function name="g3">$g</function>
     `,
-        });
+            });
 
-        let stateVariables = core.core!.components!;
+            let stateVariables = core.core!.components!;
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.formula
-                .isResolved,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.symbolicfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.numericalfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.allMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.allMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.allExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.numMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.numMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.numExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.maxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.minima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].state.extrema
-                .isResolved,
-        ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.formula
+                    .isResolved,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.symbolicfs
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state
+                    .numericalfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.allMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.allMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.allExtrema
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.numMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.numMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.numExtrema
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.maxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.minima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].state.extrema
+                    .isResolved,
+            ).eq(false);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.formula
-                .isResolved,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.symbolicfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.numericalfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.allMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.allMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.allExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.numMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.numMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.numExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.maxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.minima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].state.extrema
-                .isResolved,
-        ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state.formula
+                    .isResolved,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state
+                    .symbolicfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state
+                    .numericalfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state.allMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state.allMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state
+                    .allExtrema.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state.numMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state.numMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state
+                    .numExtrema.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state.maxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state.minima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].state.extrema
+                    .isResolved,
+            ).eq(false);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.formula
-                .isResolved,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.symbolicfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.numericalfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.allMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.allMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.allExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.numMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.numMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.numExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.maxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.minima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].state.extrema
-                .isResolved,
-        ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state.formula
+                    .isResolved,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state
+                    .symbolicfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state
+                    .numericalfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state.allMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state.allMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state
+                    .allExtrema.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state.numMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state.numMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state
+                    .numExtrema.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state.maxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state.minima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].state.extrema
+                    .isResolved,
+            ).eq(false);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.formula
-                .isResolved,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.symbolicfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.numericalfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.allMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.allMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.allExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.numMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.numMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.numExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.maxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.minima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].state.extrema
-                .isResolved,
-        ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.formula
+                    .isResolved,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.symbolicfs
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state
+                    .numericalfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.allMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.allMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.allExtrema
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.numMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.numMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.numExtrema
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.maxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.minima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].state.extrema
+                    .isResolved,
+            ).eq(false);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.formula
-                .isResolved,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.symbolicfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.numericalfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.allMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.allMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.allExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.numMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.numMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.numExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.maxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.minima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].state.extrema
-                .isResolved,
-        ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state.formula
+                    .isResolved,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state
+                    .symbolicfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state
+                    .numericalfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state.allMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state.allMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state
+                    .allExtrema.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state.numMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state.numMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state
+                    .numExtrema.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state.maxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state.minima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].state.extrema
+                    .isResolved,
+            ).eq(false);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.formula
-                .isResolved,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.symbolicfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.numericalfs
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.allMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.allMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.allExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.numMaxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.numMinima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.numExtrema
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.maxima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.minima
-                .isResolved,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].state.extrema
-                .isResolved,
-        ).eq(false);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state.formula
+                    .isResolved,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state
+                    .symbolicfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state
+                    .numericalfs.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state.allMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state.allMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state
+                    .allExtrema.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state.numMaxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state.numMinima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state
+                    .numExtrema.isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state.maxima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state.minima
+                    .isResolved,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].state.extrema
+                    .isResolved,
+            ).eq(false);
+        },
+    );
 
-    it("function determined by formula, specify 1 input", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function determined by formula, specify 1 input",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function numInputs="1" name="f">3/(1+e^(-x/2))</function>
     <evaluate function="$f" input="z" name="fz" />
     `,
-        });
+            });
 
-        await test_function_3_over_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_3_over_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
     async function test_function_two_var_exp(
         core: PublicDoenetMLCore,
@@ -4859,66 +5141,85 @@ describe("Function tag tests @group4", async () => {
         expect(f(1, 4)).closeTo(3 / (4 + Math.exp(-1 / 2)), 1e-12);
     }
 
-    it("function of two variables determined by formula", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of two variables determined by formula",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function numInputs="2" name="f">3/(y+e^(-x/2))</function>
     `,
-        });
+            });
 
-        await test_function_two_var_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_two_var_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function of two variables determined by formula, specify variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of two variables determined by formula, specify variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" numInputs="2" variables="q r">3/(r+e^(-q/2))</function>
     `,
-        });
+            });
 
-        await test_function_two_var_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_two_var_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function of two variables determined by formula, specify variables, no numInputs specified", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of two variables determined by formula, specify variables, no numInputs specified",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variables="q r">3/(r+e^(-q/2))</function>
     `,
-        });
+            });
 
-        await test_function_two_var_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_two_var_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function of two variables determined by formula, specify variables, no numInputs specified, restrict domain", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of two variables determined by formula, specify variables, no numInputs specified, restrict domain",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variables="q r" domain="(-4,2] [1,3)">3/(r+e^(-q/2))</function>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numInputs,
-        ).eq(2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("f")
-            ].stateValues.domain.map((x) => x.tree),
-        ).eqls([
-            ["interval", ["tuple", -4, 2], ["tuple", false, true]],
-            ["interval", ["tuple", 1, 3], ["tuple", true, false]],
-        ]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numInputs,
+            ).eq(2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("f")
+                ].stateValues.domain.map((x) => x.tree),
+            ).eqls([
+                ["interval", ["tuple", -4, 2], ["tuple", false, true]],
+                ["interval", ["tuple", 1, 3], ["tuple", true, false]],
+            ]);
 
-        const f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalf;
+            const f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalf;
 
-        expect(f(-4, 2)).eqls(NaN);
-        expect(f(3, 3)).eqls(NaN);
-        expect(f(2, 1)).closeTo(3 / (1 + Math.exp(-1)), 1e-12);
-        expect(f(-3, 2)).closeTo(3 / (2 + Math.exp(3 / 2)), 1e-12);
-    });
+            expect(f(-4, 2)).eqls(NaN);
+            expect(f(3, 3)).eqls(NaN);
+            expect(f(2, 1)).closeTo(3 / (1 + Math.exp(-1)), 1e-12);
+            expect(f(-3, 2)).closeTo(3 / (2 + Math.exp(3 / 2)), 1e-12);
+        },
+    );
 
     async function test_function_three_var_exp(
         core: PublicDoenetMLCore,
@@ -4959,57 +5260,72 @@ describe("Function tag tests @group4", async () => {
         expect(f(1, 4, -9)).closeTo(-9 / (4 + Math.exp(-1 / 2)), 1e-12);
     }
 
-    it("function of three variables determined by formula", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of three variables determined by formula",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" numInputs="3">z/(y+e^(-x/2))</function>
     `,
-        });
+            });
 
-        await test_function_three_var_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_three_var_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function of three variables determined by formula, specify variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of three variables determined by formula, specify variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variables="q r s">s/(r+e^(-q/2))</function>
     `,
-        });
+            });
 
-        await test_function_three_var_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_three_var_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function of three variables determined by formula, specify variables, restrict domain", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of three variables determined by formula, specify variables, restrict domain",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variables="q r s" domain="(2,5) [-4, 4] [-3, -1)">s/(r+e^(-q/2))</function>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numInputs,
-        ).eq(3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("f")
-            ].stateValues.domain.map((x) => x.tree),
-        ).eqls([
-            ["interval", ["tuple", 2, 5], ["tuple", false, false]],
-            ["interval", ["tuple", -4, 4], ["tuple", true, true]],
-            ["interval", ["tuple", -3, -1], ["tuple", true, false]],
-        ]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numInputs,
+            ).eq(3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("f")
+                ].stateValues.domain.map((x) => x.tree),
+            ).eqls([
+                ["interval", ["tuple", 2, 5], ["tuple", false, false]],
+                ["interval", ["tuple", -4, 4], ["tuple", true, true]],
+                ["interval", ["tuple", -3, -1], ["tuple", true, false]],
+            ]);
 
-        const f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalf;
+            const f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalf;
 
-        expect(f(5, 3, -3)).eqls(NaN);
-        expect(f(4, 3, -3)).closeTo(-3 / (3 + Math.exp(-2)), 1e-12);
-        expect(f(3, 2, -1)).eqls(NaN);
-        expect(f(3, 2, -2)).closeTo(-2 / (2 + Math.exp(-3 / 2)), 1e-12);
-    });
+            expect(f(5, 3, -3)).eqls(NaN);
+            expect(f(4, 3, -3)).closeTo(-3 / (3 + Math.exp(-2)), 1e-12);
+            expect(f(3, 2, -1)).eqls(NaN);
+            expect(f(3, 2, -2)).closeTo(-2 / (2 + Math.exp(-3 / 2)), 1e-12);
+        },
+    );
 
     async function test_function_four_var_exp(
         core: PublicDoenetMLCore,
@@ -5055,56 +5371,74 @@ describe("Function tag tests @group4", async () => {
         expect(f(1, 4, -9, -8)).closeTo(-9 / (4 + Math.exp(-1 / 2)) - 8, 1e-12);
     }
 
-    it("function of four variables determined by formula", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of four variables determined by formula",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" numInputs="4">x_3/(x_2+e^(-x_1/2))+x_4</function>
     `,
-        });
+            });
 
-        await test_function_four_var_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_four_var_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function of four variables determined by formula, specify some variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of four variables determined by formula, specify some variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" numInputs="4" variables="x y z">z/(y+e^(-x/2))+x_4</function>
     `,
-        });
+            });
 
-        await test_function_four_var_exp(core, resolvePathToNodeIdx);
-    });
+            await test_function_four_var_exp(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("function of four variables determined by formula, specify some variables, restrict domain", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function of four variables determined by formula, specify some variables, restrict domain",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" numInputs="4" variables="x y z" domain="[-5,1] [2,4) (4, 7] (-8, -4)">z/(y+e^(-x/2))+x_4</function>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numInputs,
-        ).eq(4);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("f")
-            ].stateValues.domain.map((x) => x.tree),
-        ).eqls([
-            ["interval", ["tuple", -5, 1], ["tuple", true, true]],
-            ["interval", ["tuple", 2, 4], ["tuple", true, false]],
-            ["interval", ["tuple", 4, 7], ["tuple", false, true]],
-            ["interval", ["tuple", -8, -4], ["tuple", false, false]],
-        ]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numInputs,
+            ).eq(4);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("f")
+                ].stateValues.domain.map((x) => x.tree),
+            ).eqls([
+                ["interval", ["tuple", -5, 1], ["tuple", true, true]],
+                ["interval", ["tuple", 2, 4], ["tuple", true, false]],
+                ["interval", ["tuple", 4, 7], ["tuple", false, true]],
+                ["interval", ["tuple", -8, -4], ["tuple", false, false]],
+            ]);
 
-        const f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalf;
+            const f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalf;
 
-        expect(f(-5, 2, 7, -4)).eqls(NaN);
-        expect(f(-5, 2, 7, -5)).closeTo(7 / (2 + Math.exp(5 / 2)) - 5, 1e-12);
-    });
+            expect(f(-5, 2, 7, -4)).eqls(NaN);
+            expect(f(-5, 2, 7, -5)).closeTo(
+                7 / (2 + Math.exp(5 / 2)) - 5,
+                1e-12,
+            );
+        },
+    );
 
     async function test_2d_vector_function_single_var(
         core: PublicDoenetMLCore,
@@ -5159,35 +5493,56 @@ describe("Function tag tests @group4", async () => {
         expect(symbolicf2(me.fromAst("z")).equals(me.fromText("z^3"))).eq(true);
     }
 
-    it("2D vector-valued function of a single variable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "2D vector-valued function of a single variable",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">(x^2, x^3)</function>
     `,
-        });
+            });
 
-        await test_2d_vector_function_single_var(core, resolvePathToNodeIdx);
-    });
+            await test_2d_vector_function_single_var(
+                core,
+                resolvePathToNodeIdx,
+            );
+        },
+    );
 
-    it("2D vector-valued function of a single variable, specify variable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "2D vector-valued function of a single variable, specify variable",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variable="t">(t^2, t^3)</function>
     `,
-        });
+            });
 
-        await test_2d_vector_function_single_var(core, resolvePathToNodeIdx);
-    });
+            await test_2d_vector_function_single_var(
+                core,
+                resolvePathToNodeIdx,
+            );
+        },
+    );
 
-    it("2D vector-valued function of a single variable, specify numOutputs", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "2D vector-valued function of a single variable, specify numOutputs",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variables="t" numOutputs="2">(t^2, t^3)</function>
     `,
-        });
+            });
 
-        await test_2d_vector_function_single_var(core, resolvePathToNodeIdx);
-    });
+            await test_2d_vector_function_single_var(
+                core,
+                resolvePathToNodeIdx,
+            );
+        },
+    );
 
     async function test_3d_vector_function_single_var(
         core: PublicDoenetMLCore,
@@ -5260,113 +5615,148 @@ describe("Function tag tests @group4", async () => {
         expect(symbolicf3(me.fromAst("z")).equals(me.fromText("z^4"))).eq(true);
     }
 
-    it("3D vector-valued function of a single variable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "3D vector-valued function of a single variable",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f">(x^2, x^3, x^4)</function>
     `,
-        });
+            });
 
-        await test_3d_vector_function_single_var(core, resolvePathToNodeIdx);
-    });
+            await test_3d_vector_function_single_var(
+                core,
+                resolvePathToNodeIdx,
+            );
+        },
+    );
 
-    it("3D vector-valued function of a single variable, specify variable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "3D vector-valued function of a single variable, specify variable",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variable="t">(t^2, t^3, t^4)</function>
     `,
-        });
+            });
 
-        await test_3d_vector_function_single_var(core, resolvePathToNodeIdx);
-    });
+            await test_3d_vector_function_single_var(
+                core,
+                resolvePathToNodeIdx,
+            );
+        },
+    );
 
-    it("2D vector-valued function of two variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "2D vector-valued function of two variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" numInputs="2">(x^2y^3, x^3y^2)</function>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numInputs,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numOutputs,
-        ).eq(2);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numInputs,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numOutputs,
+            ).eq(2);
 
-        let f1 =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.fs[0];
-        let f2 =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.fs[1];
-        let numericalf1 =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        let numericalf2 =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[1];
-        let symbolicf1 =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .symbolicfs[0];
-        let symbolicf2 =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .symbolicfs[1];
+            let f1 =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .fs[0];
+            let f2 =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .fs[1];
+            let numericalf1 =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            let numericalf2 =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[1];
+            let symbolicf1 =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .symbolicfs[0];
+            let symbolicf2 =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .symbolicfs[1];
 
-        expect(
-            f1(me.fromAst(-5), me.fromAst(2)).equals(me.fromText("(-5)^2*2^3")),
-        ).eq(true);
-        expect(
-            f2(me.fromAst(-5), me.fromAst(2)).equals(me.fromText("(-5)^3*2^2")),
-        ).eq(true);
-        expect(
-            f1(me.fromAst(3), me.fromAst(-4)).equals(me.fromText("3^2*(-4)^3")),
-        ).eq(true);
-        expect(
-            f2(me.fromAst(3), me.fromAst(-4)).equals(me.fromText("3^3*(-4)^2")),
-        ).eq(true);
-        expect(
-            f1(me.fromAst("z"), me.fromAst("w")).equals(me.fromText("z^2w^3")),
-        ).eq(true);
-        expect(
-            f2(me.fromAst("z"), me.fromAst("w")).equals(me.fromText("z^3w^2")),
-        ).eq(true);
-        expect(numericalf1(-5, 2)).closeTo(200, 1e-12);
-        expect(numericalf2(-5, 2)).closeTo(-500, 1e-12);
-        expect(numericalf1(3, -4)).closeTo(-576, 1e-12);
-        expect(numericalf2(3, -4)).closeTo(432, 1e-12);
-        expect(
-            symbolicf1(me.fromAst(-5), me.fromAst(2)).equals(
-                me.fromText("(-5)^2*2^3"),
-            ),
-        ).eq(true);
-        expect(
-            symbolicf2(me.fromAst(-5), me.fromAst(2)).equals(
-                me.fromText("(-5)^3*2^2"),
-            ),
-        ).eq(true);
-        expect(
-            symbolicf1(me.fromAst(3), me.fromAst(-4)).equals(
-                me.fromText("3^2*(-4)^3"),
-            ),
-        ).eq(true);
-        expect(
-            symbolicf2(me.fromAst(3), me.fromAst(-4)).equals(
-                me.fromText("3^3*(-4)^2"),
-            ),
-        ).eq(true);
-        expect(
-            symbolicf1(me.fromAst("z"), me.fromAst("w")).equals(
-                me.fromText("z^2w^3"),
-            ),
-        ).eq(true);
-        expect(
-            symbolicf2(me.fromAst("z"), me.fromAst("w")).equals(
-                me.fromText("z^3w^2"),
-            ),
-        ).eq(true);
-    });
+            expect(
+                f1(me.fromAst(-5), me.fromAst(2)).equals(
+                    me.fromText("(-5)^2*2^3"),
+                ),
+            ).eq(true);
+            expect(
+                f2(me.fromAst(-5), me.fromAst(2)).equals(
+                    me.fromText("(-5)^3*2^2"),
+                ),
+            ).eq(true);
+            expect(
+                f1(me.fromAst(3), me.fromAst(-4)).equals(
+                    me.fromText("3^2*(-4)^3"),
+                ),
+            ).eq(true);
+            expect(
+                f2(me.fromAst(3), me.fromAst(-4)).equals(
+                    me.fromText("3^3*(-4)^2"),
+                ),
+            ).eq(true);
+            expect(
+                f1(me.fromAst("z"), me.fromAst("w")).equals(
+                    me.fromText("z^2w^3"),
+                ),
+            ).eq(true);
+            expect(
+                f2(me.fromAst("z"), me.fromAst("w")).equals(
+                    me.fromText("z^3w^2"),
+                ),
+            ).eq(true);
+            expect(numericalf1(-5, 2)).closeTo(200, 1e-12);
+            expect(numericalf2(-5, 2)).closeTo(-500, 1e-12);
+            expect(numericalf1(3, -4)).closeTo(-576, 1e-12);
+            expect(numericalf2(3, -4)).closeTo(432, 1e-12);
+            expect(
+                symbolicf1(me.fromAst(-5), me.fromAst(2)).equals(
+                    me.fromText("(-5)^2*2^3"),
+                ),
+            ).eq(true);
+            expect(
+                symbolicf2(me.fromAst(-5), me.fromAst(2)).equals(
+                    me.fromText("(-5)^3*2^2"),
+                ),
+            ).eq(true);
+            expect(
+                symbolicf1(me.fromAst(3), me.fromAst(-4)).equals(
+                    me.fromText("3^2*(-4)^3"),
+                ),
+            ).eq(true);
+            expect(
+                symbolicf2(me.fromAst(3), me.fromAst(-4)).equals(
+                    me.fromText("3^3*(-4)^2"),
+                ),
+            ).eq(true);
+            expect(
+                symbolicf1(me.fromAst("z"), me.fromAst("w")).equals(
+                    me.fromText("z^2w^3"),
+                ),
+            ).eq(true);
+            expect(
+                symbolicf2(me.fromAst("z"), me.fromAst("w")).equals(
+                    me.fromText("z^3w^2"),
+                ),
+            ).eq(true);
+        },
+    );
 
     async function test_3d_vector_function_two_vars(
         core: PublicDoenetMLCore,
@@ -5433,25 +5823,33 @@ describe("Function tag tests @group4", async () => {
         expect(symbolicf3("z", "w").equals(me.fromText("zw"))).eq(true);
     }
 
-    it("3D vector-valued function of two variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "3D vector-valued function of two variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variables="s t">(s^2t^3, s^3t^2, st)</function>
     `,
-        });
+            });
 
-        await test_3d_vector_function_two_vars(core, resolvePathToNodeIdx);
-    });
+            await test_3d_vector_function_two_vars(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("3D vector-valued function of two variables, as alt vector", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "3D vector-valued function of two variables, as alt vector",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <function name="f" variables="s t">⟨s^2t^3, s^3t^2, st⟩</function>
     `,
-        });
+            });
 
-        await test_3d_vector_function_two_vars(core, resolvePathToNodeIdx);
-    });
+            await test_3d_vector_function_two_vars(core, resolvePathToNodeIdx);
+        },
+    );
 
     it("copy function and overwrite symbolic attribute", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -7715,93 +8113,112 @@ describe("Function tag tests @group4", async () => {
         expect(f2Latex).contain("2000000000000000000000");
     });
 
-    it("radical functions evaluate numerically, including at negative inputs", async () => {
-        // `numericalfs` is the plotting and extremum-finding path, and it is
-        // not the path a `<number>$$f(-8)</number>` takes — that one
-        // substitutes and evaluates symbolically, and answered correctly even
-        // while this one did not. `nthroot` reached the engine's compiled
-        // evaluator under a name math.js does not have, which is not a compile
-        // error: it threw on every sample, so a `<function>` written that way
-        // drew nothing at all, at any input. Fixed in the engine
-        // (`functionConversions` in `tree-to-mathjs.ts`); asserted here because
-        // this is the surface an author sees.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "radical functions evaluate numerically, including at negative inputs",
+        { tags: ["internal"] },
+        async () => {
+            // `numericalfs` is the plotting and extremum-finding path, and it is
+            // not the path a `<number>$$f(-8)</number>` takes — that one
+            // substitutes and evaluates symbolically, and answered correctly even
+            // while this one did not. `nthroot` reached the engine's compiled
+            // evaluator under a name math.js does not have, which is not a compile
+            // error: it threw on every sample, so a `<function>` written that way
+            // drew nothing at all, at any input. Fixed in the engine
+            // (`functionConversions` in `tree-to-mathjs.ts`); asserted here because
+            // this is the surface an author sees.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <function name="fnth">nthroot(x,3)</function>
   <function name="fcbrt">cbrt(x)</function>
   <function name="fsqrt">nthroot(x,2)</function>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const numericalf = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .numericalfs[0];
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const numericalf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .numericalfs[0];
 
-        const fnth = await numericalf("fnth");
-        const fcbrt = await numericalf("fcbrt");
-        const fsqrt = await numericalf("fsqrt");
+            const fnth = await numericalf("fnth");
+            const fcbrt = await numericalf("fcbrt");
+            const fsqrt = await numericalf("fsqrt");
 
-        expect(fnth(8)).eq(2);
-        expect(fsqrt(9)).eq(3);
-        expect(fcbrt(8)).eq(2);
+            expect(fnth(8)).eq(2);
+            expect(fsqrt(9)).eq(3);
+            expect(fcbrt(8)).eq(2);
 
-        // Odd roots of negatives read on the real branch here too, so the
-        // curve continues through the origin instead of stopping at it.
-        expect(fnth(-8)).eq(-2);
-        expect(fcbrt(-8)).eq(-2);
+            // Odd roots of negatives read on the real branch here too, so the
+            // curve continues through the origin instead of stopping at it.
+            expect(fnth(-8)).eq(-2);
+            expect(fcbrt(-8)).eq(-2);
 
-        // An even root of a negative has no real value: a gap in the plot,
-        // spelled `NaN`. Not `null` and not a complex object — a consumer that
-        // does arithmetic on the result would turn the first into 0.
-        expect(fsqrt(-9)).to.be.NaN;
-    });
+            // An even root of a negative has no real value: a gap in the plot,
+            // spelled `NaN`. Not `null` and not a complex object — a consumer that
+            // does arithmetic on the result would turn the first into 0.
+            expect(fsqrt(-9)).to.be.NaN;
+        },
+    );
 
-    it("global extremum entries have no keys when there is no such extremum", async () => {
-        // A global extremum array has size [2] (location, value) when the
-        // extremum exists and [0] when it doesn't, and its location and
-        // value entries must not ask for keys outside that size
-        // (Doenet/DoenetML#2266).
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "global extremum entries have no keys when there is no such extremum",
+        { tags: ["internal"] },
+        async () => {
+            // A global extremum array has size [2] (location, value) when the
+            // extremum exists and [0] when it doesn't, and its location and
+            // value entries must not ask for keys outside that size
+            // (Doenet/DoenetML#2266).
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <mathInput name="ai" prefill="1" />
 <function name="f">$ai x^2</function>
 <p name="p">$f.globalMinimumLocation, $f.globalMinimumValue, $f.globalMaximumLocation, $f.globalMaximumValue</p>
 <p name="p2">$f.globalInfimumLocation, $f.globalInfimumValue, $f.globalSupremumLocation, $f.globalSupremumValue</p>
 `,
-        });
-        const components = core.core!.components!;
-        const p = components[await resolvePathToNodeIdx("p")];
-        const p2 = components[await resolvePathToNodeIdx("p2")];
-        const f = components[await resolvePathToNodeIdx("f")];
+            });
+            const components = core.core!.components!;
+            const p = components[await resolvePathToNodeIdx("p")];
+            const p2 = components[await resolvePathToNodeIdx("p2")];
+            const f = components[await resolvePathToNodeIdx("f")];
 
-        async function check(text: string) {
-            expect(await p.stateValues.text).toBe(text);
-            await p2.stateValues.text;
-            for (const extremum of [
-                "Minimum",
-                "Maximum",
-                "Infimum",
-                "Supremum",
-            ]) {
-                const exists =
-                    (await f.state[`global${extremum}`].arraySize)[0] > 0;
-                expect(
-                    await f.state[`global${extremum}Location`].arrayKeys,
-                ).toEqual(exists ? ["0"] : []);
-                expect(
-                    await f.state[`global${extremum}Value`].arrayKeys,
-                ).toEqual(exists ? ["1"] : []);
+            async function check(text: string) {
+                expect(await p.stateValues.text).toBe(text);
+                await p2.stateValues.text;
+                for (const extremum of [
+                    "Minimum",
+                    "Maximum",
+                    "Infimum",
+                    "Supremum",
+                ]) {
+                    const exists =
+                        (await f.state[`global${extremum}`].arraySize)[0] > 0;
+                    expect(
+                        await f.state[`global${extremum}Location`].arrayKeys,
+                    ).toEqual(exists ? ["0"] : []);
+                    expect(
+                        await f.state[`global${extremum}Value`].arrayKeys,
+                    ).toEqual(exists ? ["1"] : []);
+                }
             }
-        }
 
-        await check("0, 0, ＿, ＿");
-        const aiIdx = await resolvePathToNodeIdx("ai");
-        await updateMathInputValue({ latex: "-1", componentIdx: aiIdx, core });
-        await check("＿, ＿, 0, 0");
-        await updateMathInputValue({ latex: "2", componentIdx: aiIdx, core });
-        await check("0, 0, ＿, ＿");
-    });
+            await check("0, 0, ＿, ＿");
+            const aiIdx = await resolvePathToNodeIdx("ai");
+            await updateMathInputValue({
+                latex: "-1",
+                componentIdx: aiIdx,
+                core,
+            });
+            await check("＿, ＿, 0, 0");
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: aiIdx,
+                core,
+            });
+            await check("0, 0, ＿, ＿");
+        },
+    );
 
     it("domain from a function child has one interval per input", async () => {
         // A function's domain from its function child is taken at its own

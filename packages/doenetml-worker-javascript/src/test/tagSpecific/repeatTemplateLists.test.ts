@@ -160,9 +160,12 @@ describe("Repeat templates that are one value @group3", async () => {
         });
     });
 
-    it("a point with a nested number and constraints, as in the dot plots", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a point with a nested number and constraints, as in the dot plots",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <numberList name="values">1.2 3.9 4.1</numberList>
     <numberList name="heights">1 1 2</numberList>
     <number name="dx">1</number>
@@ -176,25 +179,29 @@ describe("Repeat templates that are one value @group3", async () => {
     </graph>
     <p name="pxs"><repeat for="$Ps" valueName="ev">$ev.x</repeat></p>
     `,
-        });
+            });
 
-        expect(
-            (await pointsDrawnIn(core, resolvePathToNodeIdx, "g")).map(
-                (p) => p.coords,
-            ),
-        ).eqls([
-            [1, 0.5],
-            [4, 0.5],
-            [4, 1],
-        ]);
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pxs"])).eqls({
-            pxs: "1, 4, 4",
-        });
-    });
+            expect(
+                (await pointsDrawnIn(core, resolvePathToNodeIdx, "g")).map(
+                    (p) => p.coords,
+                ),
+            ).eqls([
+                [1, 0.5],
+                [4, 0.5],
+                [4, 1],
+            ]);
+            expect(await textsOf(core, resolvePathToNodeIdx, ["pxs"])).eqls({
+                pxs: "1, 4, 4",
+            });
+        },
+    );
 
-    it("a drag writes through the template: an entry of a list, a fixed index and a literal", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a drag writes through the template: an entry of a list, a fixed index and a literal",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <numberList name="ns">1 2 3</numberList>
     <graph name="g">
       <repeatForSequence from="1" to="3" indexName="i" name="Ps">
@@ -210,46 +217,58 @@ describe("Repeat templates that are one value @group3", async () => {
     <p name="pPs">$Ps</p>
     <p name="pQs">$Qs</p>
     `,
-        });
+            });
 
-        // x is entry 2 of ns, y the literal 1 of that iteration alone
-        await dragPoint({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            x: 5,
-            y: 7,
-        });
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["pns", "pPs", "pQs"]),
-        ).eqls({
-            pns: "1, 5, 3",
-            pPs: "(1, 1), (5, 7), (3, 1)",
-            pQs: "(1, 1), (2, 5), (3, 3)",
-        });
+            // x is entry 2 of ns, y the literal 1 of that iteration alone
+            await dragPoint({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                x: 5,
+                y: 7,
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "pns",
+                    "pPs",
+                    "pQs",
+                ]),
+            ).eqls({
+                pns: "1, 5, 3",
+                pPs: "(1, 1), (5, 7), (3, 1)",
+                pQs: "(1, 1), (2, 5), (3, 3)",
+            });
 
-        // x is the index, which is fixed: the drag moves y only
-        await dragPoint({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g2",
-            index: 2,
-            x: 9,
-            y: 8,
-        });
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["pns", "pPs", "pQs"]),
-        ).eqls({
-            pns: "1, 5, 8",
-            pPs: "(1, 1), (5, 7), (8, 1)",
-            pQs: "(1, 1), (2, 5), (3, 8)",
-        });
-    });
+            // x is the index, which is fixed: the drag moves y only
+            await dragPoint({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g2",
+                index: 2,
+                x: 9,
+                y: 8,
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "pns",
+                    "pPs",
+                    "pQs",
+                ]),
+            ).eqls({
+                pns: "1, 5, 8",
+                pPs: "(1, 1), (5, 7), (8, 1)",
+                pQs: "(1, 1), (2, 5), (3, 8)",
+            });
+        },
+    );
 
-    it("a drag that writes a value outside the template moves every entry", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a drag that writes a value outside the template moves every entry",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <number name="c">1</number>
     <graph name="g">
       <repeatForSequence from="1" to="3" indexName="i" name="Ps">
@@ -259,21 +278,24 @@ describe("Repeat templates that are one value @group3", async () => {
     <p name="pc">$c</p>
     <p name="pPs">$Ps</p>
     `,
-        });
+            });
 
-        await dragPoint({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            x: 2,
-            y: 3,
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pc", "pPs"])).eqls({
-            pc: "3",
-            pPs: "(1, 3), (2, 3), (3, 3)",
-        });
-    });
+            await dragPoint({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                x: 2,
+                y: 3,
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["pc", "pPs"]),
+            ).eqls({
+                pc: "3",
+                pPs: "(1, 3), (2, 3), (3, 3)",
+            });
+        },
+    );
 
     it("random components after the repeat draw the same values whatever its template", async () => {
         function doenetML(template: string) {
@@ -310,7 +332,7 @@ describe("Repeat templates that are one value @group3", async () => {
         }
     });
 
-    it("drags are kept through a reload", async () => {
+    it("drags are kept through a reload", { tags: ["internal"] }, async () => {
         const doenetML = `
     <numberList name="ns">1 2 3</numberList>
     <graph name="g">
@@ -361,9 +383,12 @@ describe("Repeat templates that are one value @group3", async () => {
         ).eqls(written);
     });
 
-    it("a repeat that shrinks and grows again keeps what was dragged", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a repeat that shrinks and grows again keeps what was dragged",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="3" />
     <graph name="g">
       <repeatForSequence from="1" to="$n" indexName="i" name="Ps">
@@ -373,34 +398,39 @@ describe("Repeat templates that are one value @group3", async () => {
     <p name="pPs">$Ps</p>
     <p name="pys"><repeat for="$Ps" valueName="ev">$ev.y</repeat></p>
     `,
-        });
+            });
 
-        await dragPoint({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 2,
-            x: 3,
-            y: 5,
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pPs"])).eqls({
-            pPs: "(1, 1), (2, 1), (3, 5)",
-        });
+            await dragPoint({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 2,
+                x: 3,
+                y: 5,
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["pPs"])).eqls({
+                pPs: "(1, 1), (2, 1), (3, 5)",
+            });
 
-        const n = await resolvePathToNodeIdx("n");
-        await updateMathInputValue({ latex: "2", componentIdx: n, core });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pPs", "pys"])).eqls({
-            pPs: "(1, 1), (2, 1)",
-            pys: "1, 1",
-        });
-        expect(
-            await pointsDrawnIn(core, resolvePathToNodeIdx, "g"),
-        ).toHaveLength(2);
+            const n = await resolvePathToNodeIdx("n");
+            await updateMathInputValue({ latex: "2", componentIdx: n, core });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["pPs", "pys"]),
+            ).eqls({
+                pPs: "(1, 1), (2, 1)",
+                pys: "1, 1",
+            });
+            expect(
+                await pointsDrawnIn(core, resolvePathToNodeIdx, "g"),
+            ).toHaveLength(2);
 
-        await updateMathInputValue({ latex: "4", componentIdx: n, core });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pPs", "pys"])).eqls({
-            pPs: "(1, 1), (2, 1), (3, 5), (4, 1)",
-            pys: "1, 1, 5, 1",
-        });
-    });
+            await updateMathInputValue({ latex: "4", componentIdx: n, core });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["pPs", "pys"]),
+            ).eqls({
+                pPs: "(1, 1), (2, 1), (3, 5), (4, 1)",
+                pys: "1, 1, 5, 1",
+            });
+        },
+    );
 });

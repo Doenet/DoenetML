@@ -301,9 +301,12 @@ describe("The style of an entry of a list @group4", async () => {
         ).eqls({ e1: 3, e2: 2 });
     });
 
-    it("a list form takes a style it has from where it sits only for an entry whose source sets none", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `${styleDefinitions}
+    it(
+        "a list form takes a style it has from where it sits only for an entry whose source sets none",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `${styleDefinitions}
     <section name="s">
       <number styleNumber="3">4</number>
       <number>1</number>
@@ -319,69 +322,77 @@ describe("The style of an entry of a list @group4", async () => {
     <collect componentType="number" from="$s" name="d"/>
     <p name="pd" styleNumber="4"><number extend="$d[1]"/><number extend="$d[2]"/></p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        // these are list forms, whose style comes from their `<p>`
-        for (const [name, componentType] of [
-            ["c", "_collectList"],
-            ["srt", "_sortList"],
-            ["sh", "_shuffleList"],
-        ]) {
-            const component = stateVariables[await resolvePathToNodeIdx(name)];
-            expect(component.componentType, name).eq(componentType);
-            expect(component.stateValues.styleNumber, name).eq(2);
-        }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            // these are list forms, whose style comes from their `<p>`
+            for (const [name, componentType] of [
+                ["c", "_collectList"],
+                ["srt", "_sortList"],
+                ["sh", "_shuffleList"],
+            ]) {
+                const component =
+                    stateVariables[await resolvePathToNodeIdx(name)];
+                expect(component.componentType, name).eq(componentType);
+                expect(component.stateValues.styleNumber, name).eq(2);
+            }
 
-        const green4 = ["4", "green"];
-        const red1 = ["1", "red"];
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pc")).eqls([
-            green4,
-            red1,
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pcs")).eqls([
-            green4,
-            red1,
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "ps")).eqls([
-            red1,
-            ["2", "green"],
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pss")).eqls([
-            red1,
-            ["2", "green"],
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "psh")).eqls([
-            ["2", "green"],
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pref")).eqls([
-            green4,
-            red1,
-            red1,
-            ["2", "green"],
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pext")).eqls([
-            green4,
-            red1,
-        ]);
-        // `$c.styleNumber` was each entry's (D41); a property after a
-        // collect is its own (D59), and a collect has no `styleNumber`, so
-        // it names nothing (`doenet-w0200`)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pprop")].stateValues
-                .text,
-        ).eq("3 2 ＿");
-        // an entry neither the list nor its source sets a style for takes
-        // the style of where the component made from it is
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pd")).eqls([
-            green4,
-            ["1", "blue"],
-        ]);
-    });
+            const green4 = ["4", "green"];
+            const red1 = ["1", "red"];
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pc")).eqls([
+                green4,
+                red1,
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pcs")).eqls([
+                green4,
+                red1,
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "ps")).eqls([
+                red1,
+                ["2", "green"],
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pss")).eqls([
+                red1,
+                ["2", "green"],
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "psh")).eqls([
+                ["2", "green"],
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pref")).eqls([
+                green4,
+                red1,
+                red1,
+                ["2", "green"],
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pext")).eqls([
+                green4,
+                red1,
+            ]);
+            // `$c.styleNumber` was each entry's (D41); a property after a
+            // collect is its own (D59), and a collect has no `styleNumber`, so
+            // it names nothing (`doenet-w0200`)
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pprop")].stateValues
+                    .text,
+            ).eq("3 2 ＿");
+            // an entry neither the list nor its source sets a style for takes
+            // the style of where the component made from it is
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pd")).eqls([
+                green4,
+                ["1", "blue"],
+            ]);
+        },
+    );
 
-    it("an authored list draws each entry in its own style, or the list's", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `${styleDefinitions}
+    it(
+        "an authored list draws each entry in its own style, or the list's",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `${styleDefinitions}
     <p name="pml"><mathList styleNumber="2" name="ml"><math styleNumber="3">x</math> y</mathList></p>
     <p name="pml0"><mathList name="ml0"><math styleNumber="3">x</math> y</mathList></p>
     <p name="pnl"><numberList styleNumber="$n" name="nl"><number styleNumber="3">5</number><number>6</number></numberList></p>
@@ -390,46 +401,50 @@ describe("The style of an entry of a list @group4", async () => {
     <p name="pprop">$ml[1].styleNumber $ml[2].styleNumber $ml.styleNumber</p>
     <mathInput name="n" prefill="2" />
     `,
-        });
+            });
 
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pml")).eqls([
-            ["x", "green"],
-            ["y", "red"],
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pml0")).eqls([
-            ["x", "green"],
-            ["y", "black"],
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pnl")).eqls([
-            ["5", "green"],
-            ["6", "red"],
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pref")).eqls([
-            ["x", "green"],
-            ["y", "red"],
-            ["5", "green"],
-            ["6", "red"],
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pext")).eqls([
-            ["x", "green"],
-            ["y", "red"],
-            ["y", "black"],
-        ]);
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pprop")].stateValues
-                .text,
-        ).eq("3 2 2");
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pml")).eqls([
+                ["x", "green"],
+                ["y", "red"],
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pml0")).eqls([
+                ["x", "green"],
+                ["y", "black"],
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pnl")).eqls([
+                ["5", "green"],
+                ["6", "red"],
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pref")).eqls([
+                ["x", "green"],
+                ["y", "red"],
+                ["5", "green"],
+                ["6", "red"],
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pext")).eqls([
+                ["x", "green"],
+                ["y", "red"],
+                ["y", "black"],
+            ]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pprop")].stateValues
+                    .text,
+            ).eq("3 2 2");
 
-        // the list's style follows a change, and still fills in only
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        expect(await drawnIn(core, resolvePathToNodeIdx, "pnl")).eqls([
-            ["5", "green"],
-            ["6", "blue"],
-        ]);
-    });
+            // the list's style follows a change, and still fills in only
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            expect(await drawnIn(core, resolvePathToNodeIdx, "pnl")).eqls([
+                ["5", "green"],
+                ["6", "blue"],
+            ]);
+        },
+    );
 });

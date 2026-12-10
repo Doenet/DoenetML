@@ -487,9 +487,12 @@ describe("MatchesPattern tag tests @group3", async () => {
         }
     });
 
-    it("match quadratic pattern, combine matches for flexibility", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "match quadratic pattern, combine matches for flexibility",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p>Pattern 1: <math name="pattern1">()x^2+()x+()</math></p>
   <p>Pattern 2: <math name="pattern2">()x^2+()</math></p>
   <p>Expression: <mathInput name="expr" /></p>
@@ -527,147 +530,160 @@ describe("MatchesPattern tag tests @group3", async () => {
     </conditionalContent>
   </p>
   `,
-        });
-
-        // The conditionalContent showing each set of matches. Its case holds
-        // several components, so no index names one of them (D72); reach them
-        // through the case shown.
-        let matchNames = {
-            base: "bm",
-            requireNumeric: "rnm",
-            excludeX: "exm",
-        };
-
-        let desiredResults = {
-            "": {
-                base: false,
-                requireNumeric: false,
-                excludeX: false,
-            },
-            "x^2": {
-                base: ["1", "0", "0"],
-                requireNumeric: ["1", "0", "0"],
-                excludeX: ["1", "0", "0"],
-            },
-            "x^2+x": {
-                base: ["1", "1", "0"],
-                requireNumeric: ["1", "1", "0"],
-                excludeX: ["1", "1", "0"],
-            },
-            "x^2+x+1": {
-                base: ["1", "1", "1"],
-                requireNumeric: ["1", "1", "1"],
-                excludeX: ["1", "1", "1"],
-            },
-            "3x^2-5x+\\pi": {
-                base: ["3", "-5", "\\pi"],
-                requireNumeric: ["3", "-5", "\\pi"],
-                excludeX: ["3", "-5", "\\pi"],
-            },
-            "ax^2+bx+c": {
-                base: ["a", "b", "c"],
-                requireNumeric: false,
-                excludeX: ["a", "b", "c"],
-            },
-            "ax^2+c": {
-                base: ["a", "0", "c"],
-                requireNumeric: false,
-                excludeX: ["a", "0", "c"],
-            },
-            "xx^2+c": {
-                base: ["x", "0", "c"],
-                requireNumeric: false,
-                excludeX: false,
-            },
-            "xx^2+bx+c": {
-                base: ["x", "b", "c"],
-                requireNumeric: false,
-                excludeX: false,
-            },
-            "3/2x^2+5/7x+2/3": {
-                base: ["\\frac{3}{2}", "\\frac{5}{7}", "\\frac{2}{3}"],
-                requireNumeric: [
-                    "\\frac{3}{2}",
-                    "\\frac{5}{7}",
-                    "\\frac{2}{3}",
-                ],
-                excludeX: ["\\frac{3}{2}", "\\frac{5}{7}", "\\frac{2}{3}"],
-            },
-            "3/2x^2+2/3": {
-                base: ["\\frac{3}{2}", "0", "\\frac{2}{3}"],
-                requireNumeric: ["\\frac{3}{2}", "0", "\\frac{2}{3}"],
-                excludeX: ["\\frac{3}{2}", "0", "\\frac{2}{3}"],
-            },
-        };
-
-        for (let expr in desiredResults) {
-            await updateMathInputValue({
-                latex: expr,
-                componentIdx: await resolvePathToNodeIdx("expr"),
-                core,
             });
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
 
-            let dResults = desiredResults[expr];
+            // The conditionalContent showing each set of matches. Its case holds
+            // several components, so no index names one of them (D72); reach them
+            // through the case shown.
+            let matchNames = {
+                base: "bm",
+                requireNumeric: "rnm",
+                excludeX: "exm",
+            };
 
-            async function matchAt(ccName: string, position: number) {
-                return stateVariables[
-                    childOfInstanceAt(
-                        core,
-                        await instanceOf(core, resolvePathToNodeIdx, ccName),
-                        position,
-                    )
-                ];
-            }
+            let desiredResults = {
+                "": {
+                    base: false,
+                    requireNumeric: false,
+                    excludeX: false,
+                },
+                "x^2": {
+                    base: ["1", "0", "0"],
+                    requireNumeric: ["1", "0", "0"],
+                    excludeX: ["1", "0", "0"],
+                },
+                "x^2+x": {
+                    base: ["1", "1", "0"],
+                    requireNumeric: ["1", "1", "0"],
+                    excludeX: ["1", "1", "0"],
+                },
+                "x^2+x+1": {
+                    base: ["1", "1", "1"],
+                    requireNumeric: ["1", "1", "1"],
+                    excludeX: ["1", "1", "1"],
+                },
+                "3x^2-5x+\\pi": {
+                    base: ["3", "-5", "\\pi"],
+                    requireNumeric: ["3", "-5", "\\pi"],
+                    excludeX: ["3", "-5", "\\pi"],
+                },
+                "ax^2+bx+c": {
+                    base: ["a", "b", "c"],
+                    requireNumeric: false,
+                    excludeX: ["a", "b", "c"],
+                },
+                "ax^2+c": {
+                    base: ["a", "0", "c"],
+                    requireNumeric: false,
+                    excludeX: ["a", "0", "c"],
+                },
+                "xx^2+c": {
+                    base: ["x", "0", "c"],
+                    requireNumeric: false,
+                    excludeX: false,
+                },
+                "xx^2+bx+c": {
+                    base: ["x", "b", "c"],
+                    requireNumeric: false,
+                    excludeX: false,
+                },
+                "3/2x^2+5/7x+2/3": {
+                    base: ["\\frac{3}{2}", "\\frac{5}{7}", "\\frac{2}{3}"],
+                    requireNumeric: [
+                        "\\frac{3}{2}",
+                        "\\frac{5}{7}",
+                        "\\frac{2}{3}",
+                    ],
+                    excludeX: ["\\frac{3}{2}", "\\frac{5}{7}", "\\frac{2}{3}"],
+                },
+                "3/2x^2+2/3": {
+                    base: ["\\frac{3}{2}", "0", "\\frac{2}{3}"],
+                    requireNumeric: ["\\frac{3}{2}", "0", "\\frac{2}{3}"],
+                    excludeX: ["\\frac{3}{2}", "0", "\\frac{2}{3}"],
+                },
+            };
 
-            for (let name in dResults) {
-                let res = dResults[name];
-                if (res) {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(`${name}`)]
-                            .stateValues.value,
-                    ).to.be.true;
-                    let match1 = await matchAt(matchNames[name], 1);
+            for (let expr in desiredResults) {
+                await updateMathInputValue({
+                    latex: expr,
+                    componentIdx: await resolvePathToNodeIdx("expr"),
+                    core,
+                });
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-                    if (match1.componentType === "copy") {
-                        match1 =
+                let dResults = desiredResults[expr];
+
+                async function matchAt(ccName: string, position: number) {
+                    return stateVariables[
+                        childOfInstanceAt(
+                            core,
+                            await instanceOf(
+                                core,
+                                resolvePathToNodeIdx,
+                                ccName,
+                            ),
+                            position,
+                        )
+                    ];
+                }
+
+                for (let name in dResults) {
+                    let res = dResults[name];
+                    if (res) {
+                        expect(
                             stateVariables[
-                                match1.replacements![0].componentIdx
-                            ];
-                    }
-                    expect(cleanLatex(match1.stateValues.latex)).eq(res[0]);
-                    let match2 = await matchAt(matchNames[name], 2);
+                                await resolvePathToNodeIdx(`${name}`)
+                            ].stateValues.value,
+                        ).to.be.true;
+                        let match1 = await matchAt(matchNames[name], 1);
 
-                    if (match2.componentType === "copy") {
-                        match2 =
+                        if (match1.componentType === "copy") {
+                            match1 =
+                                stateVariables[
+                                    match1.replacements![0].componentIdx
+                                ];
+                        }
+                        expect(cleanLatex(match1.stateValues.latex)).eq(res[0]);
+                        let match2 = await matchAt(matchNames[name], 2);
+
+                        if (match2.componentType === "copy") {
+                            match2 =
+                                stateVariables[
+                                    match2.replacements![0].componentIdx
+                                ];
+                        }
+                        expect(cleanLatex(match2.stateValues.latex)).eq(res[1]);
+                        let match3 = await matchAt(matchNames[name], 3);
+                        if (match3.componentType === "copy") {
+                            match3 =
+                                stateVariables[
+                                    match3.replacements![0].componentIdx
+                                ];
+                        }
+                        expect(cleanLatex(match3.stateValues.latex)).eq(res[2]);
+                    } else {
+                        expect(
                             stateVariables[
-                                match2.replacements![0].componentIdx
-                            ];
+                                await resolvePathToNodeIdx(`${name}`)
+                            ].stateValues.value,
+                        ).to.be.false;
+                        expect(await matchAt(matchNames[name], 1)).eq(
+                            undefined,
+                        );
+                        expect(await matchAt(matchNames[name], 2)).eq(
+                            undefined,
+                        );
+                        expect(await matchAt(matchNames[name], 3)).eq(
+                            undefined,
+                        );
                     }
-                    expect(cleanLatex(match2.stateValues.latex)).eq(res[1]);
-                    let match3 = await matchAt(matchNames[name], 3);
-                    if (match3.componentType === "copy") {
-                        match3 =
-                            stateVariables[
-                                match3.replacements![0].componentIdx
-                            ];
-                    }
-                    expect(cleanLatex(match3.stateValues.latex)).eq(res[2]);
-                } else {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(`${name}`)]
-                            .stateValues.value,
-                    ).to.be.false;
-                    expect(await matchAt(matchNames[name], 1)).eq(undefined);
-                    expect(await matchAt(matchNames[name], 2)).eq(undefined);
-                    expect(await matchAt(matchNames[name], 3)).eq(undefined);
                 }
             }
-        }
-    });
+        },
+    );
 
     it("handle case with no pattern specified", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

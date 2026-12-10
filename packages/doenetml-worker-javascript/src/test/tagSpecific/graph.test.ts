@@ -65,38 +65,45 @@ async function checkGraphLimitsAndScales(
 }
 
 describe("Graph tag tests @group2", async () => {
-    it("functions adapted to curves in graph", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "functions adapted to curves in graph",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <function>x^2</function>
       <function variables="t" styleNumber="2"><label>g</label>t^3</function>
     </graph>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let curve1Name =
-            stateVariables[await resolvePathToNodeIdx("g")].activeChildren[0]
-                .componentIdx;
-        let curve2Name =
-            stateVariables[await resolvePathToNodeIdx("g")].activeChildren[1]
-                .componentIdx;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let curve1Name =
+                stateVariables[await resolvePathToNodeIdx("g")]
+                    .activeChildren[0].componentIdx;
+            let curve2Name =
+                stateVariables[await resolvePathToNodeIdx("g")]
+                    .activeChildren[1].componentIdx;
 
-        let f1 = stateVariables[curve1Name].stateValues.fs[0];
-        let f2 = stateVariables[curve2Name].stateValues.fs[0];
+            let f1 = stateVariables[curve1Name].stateValues.fs[0];
+            let f2 = stateVariables[curve2Name].stateValues.fs[0];
 
-        expect(f1(-2)).eq(4);
-        expect(f1(3)).eq(9);
-        expect(f2(-2)).eq(-8);
-        expect(f2(3)).eq(27);
-        expect(stateVariables[curve1Name].componentType).eq("curve");
-        expect(stateVariables[curve2Name].componentType).eq("curve");
-        expect(stateVariables[curve1Name].stateValues.label).eq("");
-        expect(stateVariables[curve2Name].stateValues.label).eq("g");
-        expect(stateVariables[curve1Name].stateValues.styleNumber).eq(1);
-        expect(stateVariables[curve2Name].stateValues.styleNumber).eq(2);
-    });
+            expect(f1(-2)).eq(4);
+            expect(f1(3)).eq(9);
+            expect(f2(-2)).eq(-8);
+            expect(f2(3)).eq(27);
+            expect(stateVariables[curve1Name].componentType).eq("curve");
+            expect(stateVariables[curve2Name].componentType).eq("curve");
+            expect(stateVariables[curve1Name].stateValues.label).eq("");
+            expect(stateVariables[curve2Name].stateValues.label).eq("g");
+            expect(stateVariables[curve1Name].stateValues.styleNumber).eq(1);
+            expect(stateVariables[curve2Name].stateValues.styleNumber).eq(2);
+        },
+    );
 
     it("labels and positioning", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -842,7 +849,7 @@ describe("Graph tag tests @group2", async () => {
         );
     });
 
-    it("show grid", async () => {
+    it("show grid", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 
@@ -963,9 +970,12 @@ describe("Graph tag tests @group2", async () => {
         ).eq("none");
     });
 
-    it("graphicalDescendantsForControls is renderer-agnostic", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "graphicalDescendantsForControls is renderer-agnostic",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph name="gDefault" addControls>
   <point>(3,4)</point>
 </graph>
@@ -983,40 +993,47 @@ describe("Graph tag tests @group2", async () => {
   <point>(1,2)</point>
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const defaultControls =
-            stateVariables[await resolvePathToNodeIdx("gDefault")].stateValues
-                .graphicalDescendantsForControls;
-        const prefigureControls =
-            stateVariables[await resolvePathToNodeIdx("gPrefigure")].stateValues
-                .graphicalDescendantsForControls;
-        const filteredControls =
-            stateVariables[await resolvePathToNodeIdx("gFiltered")].stateValues
-                .graphicalDescendantsForControls;
-        const noneControls =
-            stateVariables[await resolvePathToNodeIdx("gNone")].stateValues
-                .graphicalDescendantsForControls;
+            const defaultControls =
+                stateVariables[await resolvePathToNodeIdx("gDefault")]
+                    .stateValues.graphicalDescendantsForControls;
+            const prefigureControls =
+                stateVariables[await resolvePathToNodeIdx("gPrefigure")]
+                    .stateValues.graphicalDescendantsForControls;
+            const filteredControls =
+                stateVariables[await resolvePathToNodeIdx("gFiltered")]
+                    .stateValues.graphicalDescendantsForControls;
+            const noneControls =
+                stateVariables[await resolvePathToNodeIdx("gNone")].stateValues
+                    .graphicalDescendantsForControls;
 
-        expect(defaultControls).to.have.length(1);
-        expect(prefigureControls).to.have.length(1);
+            expect(defaultControls).to.have.length(1);
+            expect(prefigureControls).to.have.length(1);
 
-        expect(defaultControls[0].x).eq(3);
-        expect(defaultControls[0].y).eq(4);
-        expect(defaultControls[0].controlType).eq("point");
-        expect(prefigureControls[0].x).eq(3);
-        expect(prefigureControls[0].y).eq(4);
-        expect(prefigureControls[0].controlType).eq("point");
+            expect(defaultControls[0].x).eq(3);
+            expect(defaultControls[0].y).eq(4);
+            expect(defaultControls[0].controlType).eq("point");
+            expect(prefigureControls[0].x).eq(3);
+            expect(prefigureControls[0].y).eq(4);
+            expect(prefigureControls[0].controlType).eq("point");
 
-        expect(filteredControls).to.have.length(0);
-        expect(noneControls).to.have.length(0);
-    });
+            expect(filteredControls).to.have.length(0);
+            expect(noneControls).to.have.length(0);
+        },
+    );
 
-    it("graphicalDescendantsForControls classifies shapes and normalizes modes", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "graphicalDescendantsForControls classifies shapes and normalizes modes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph name="g" addControls>
   <triangle vertices="(0,0) (3,0) (0,3)" addControls="center" />
   <polygon vertices="(5,0) (6,0) (6,1)" addControls="center" />
@@ -1029,44 +1046,51 @@ describe("Graph tag tests @group2", async () => {
   <vector tail="(0,0)" addControls="headandtail" tailDraggable="false">(2,3)</vector>
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const controls: GraphControlsClassificationTestItem[] =
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .graphicalDescendantsForControls;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const controls: GraphControlsClassificationTestItem[] =
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .graphicalDescendantsForControls;
 
-        expect(controls).to.have.length(4);
+            expect(controls).to.have.length(4);
 
-        const triangleControls = controls.filter(
-            (item) => item.controlType === "triangle",
-        );
-        const polygonControls = controls.filter(
-            (item) => item.controlType === "polygon",
-        );
-        const rectangleControls = controls.filter(
-            (item) => item.controlType === "rectangle",
-        );
-        const vectorControls = controls.filter(
-            (item) => item.controlType === "vector",
-        );
+            const triangleControls = controls.filter(
+                (item) => item.controlType === "triangle",
+            );
+            const polygonControls = controls.filter(
+                (item) => item.controlType === "polygon",
+            );
+            const rectangleControls = controls.filter(
+                (item) => item.controlType === "rectangle",
+            );
+            const vectorControls = controls.filter(
+                (item) => item.controlType === "vector",
+            );
 
-        expect(triangleControls).to.have.length(1);
-        expect(triangleControls[0].triangleNumber).eq(1);
+            expect(triangleControls).to.have.length(1);
+            expect(triangleControls[0].triangleNumber).eq(1);
 
-        expect(polygonControls).to.have.length(1);
-        expect(polygonControls[0].polygonNumber).eq(1);
+            expect(polygonControls).to.have.length(1);
+            expect(polygonControls[0].polygonNumber).eq(1);
 
-        expect(rectangleControls).to.have.length(1);
-        expect(rectangleControls[0].addControls).eq("widthandheight");
+            expect(rectangleControls).to.have.length(1);
+            expect(rectangleControls[0].addControls).eq("widthandheight");
 
-        expect(vectorControls).to.have.length(1);
-        expect(vectorControls[0].addControls).eq("headonly");
-    });
+            expect(vectorControls).to.have.length(1);
+            expect(vectorControls[0].addControls).eq("headonly");
+        },
+    );
 
-    it("graphicalDescendantsForControls includes controlOrder with defaults and clamps", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "graphicalDescendantsForControls includes controlOrder with defaults and clamps",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph name="g" addControls>
   <point name="P2" labelIsName controlOrder="2">(1,1)</point>
   <vector
@@ -1081,48 +1105,61 @@ describe("Graph tag tests @group2", async () => {
   <point name="PNeg" labelIsName controlOrder="-5">(4,4)</point>
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const controls: { controlOrder: number }[] =
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .graphicalDescendantsForControls;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const controls: { controlOrder: number }[] =
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .graphicalDescendantsForControls;
 
-        expect(controls).to.have.length(4);
-        expect(controls.map((item) => item.controlOrder)).eqls([2, 1, 0, 0]);
-        expect(
-            controls.every((item) => Number.isInteger(item.controlOrder)),
-        ).eq(true);
-    });
+            expect(controls).to.have.length(4);
+            expect(controls.map((item) => item.controlOrder)).eqls([
+                2, 1, 0, 0,
+            ]);
+            expect(
+                controls.every((item) => Number.isInteger(item.controlOrder)),
+            ).eq(true);
+        },
+    );
 
-    it("graphicalDescendantsForControls includes avoidScientificNotation from descendants", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "graphicalDescendantsForControls includes avoidScientificNotation from descendants",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph name="g" addControls="inputsOnly">
   <point name="A" addControls="xOnly">(0.000000000007, 1)</point>
   <point name="B" addControls="xOnly" avoidScientificNotation>(0.000000000007, 1)</point>
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const controls: {
-            controlType: string;
-            avoidScientificNotation: boolean;
-        }[] =
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .graphicalDescendantsForControls;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const controls: {
+                controlType: string;
+                avoidScientificNotation: boolean;
+            }[] =
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .graphicalDescendantsForControls;
 
-        const pointControls = controls.filter(
-            (item) => item.controlType === "point",
-        );
+            const pointControls = controls.filter(
+                (item) => item.controlType === "point",
+            );
 
-        expect(pointControls).to.have.length(2);
-        expect(pointControls[0].avoidScientificNotation).eq(false);
-        expect(pointControls[1].avoidScientificNotation).eq(true);
-    });
+            expect(pointControls).to.have.length(2);
+            expect(pointControls[0].avoidScientificNotation).eq(false);
+            expect(pointControls[1].avoidScientificNotation).eq(true);
+        },
+    );
 
-    it("fixed grids", async () => {
+    it("fixed grids", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 
@@ -1285,29 +1322,111 @@ describe("Graph tag tests @group2", async () => {
         ).eqls([((3 * Math.PI) / 5) * 2, ((1.5 * Math.E) / 6) * 3]);
     });
 
-    it("an unusable grid value warns instead of crashing", async () => {
-        // `grid` takes two positive numbers, separated as any list is
-        // (Doenet/DoenetML#2492). Everything here is a way of getting that
-        // wrong, including values whose pieces `me.fromText` cannot parse at
-        // all (`(1`), which used to throw out of the state variable and take
-        // down the whole document, and an empty entry (`1,,2`).
-        const unusableValues = [
-            "(1, 2)",
-            "(1,2) (3,4)",
-            "(1 2",
-            "1,,2",
-            "0 1",
-            "1 -2",
-            "foo bar",
-            "1",
-            "",
-        ];
+    it(
+        "an unusable grid value warns instead of crashing",
+        { tags: ["internal"] },
+        async () => {
+            // `grid` takes two positive numbers, separated as any list is
+            // (Doenet/DoenetML#2492). Everything here is a way of getting that
+            // wrong, including values whose pieces `me.fromText` cannot parse at
+            // all (`(1`), which used to throw out of the state variable and take
+            // down the whole document, and an empty entry (`1,,2`).
+            const unusableValues = [
+                "(1, 2)",
+                "(1,2) (3,4)",
+                "(1 2",
+                "1,,2",
+                "0 1",
+                "1 -2",
+                "foo bar",
+                "1",
+                "",
+            ];
 
-        for (const gridValue of unusableValues) {
+            for (const gridValue of unusableValues) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<graph name="g" grid="${gridValue}" />`,
+                });
+
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                        .grid,
+                    `grid="${gridValue}"`,
+                ).eq("none");
+
+                const diagnostics = getDiagnosticsByType(core);
+                expect(diagnostics.errors.length, `grid="${gridValue}"`).eq(0);
+                // Brackets that don't balance (`(1 2`) also give their own
+                // warning, `doenet-i0058`, which says why the value was read as
+                // it was.
+                const gridWarnings = diagnostics.warnings.filter(
+                    (w) => w.code !== "doenet-i0058",
+                );
+                expect(
+                    diagnostics.warnings.length - gridWarnings.length,
+                    `grid="${gridValue}"`,
+                ).eq(gridValue === "(1 2" ? 1 : 0);
+                expect(gridWarnings.length, `grid="${gridValue}"`).eq(1);
+                expect(gridWarnings[0].code, `grid="${gridValue}"`).eq(
+                    "doenet-w0119",
+                );
+                expect(gridWarnings[0].message, `grid="${gridValue}"`).contain(
+                    `cannot interpret grid="${gridValue}"`,
+                );
+            }
+        },
+    );
+
+    it(
+        "a usable grid value warns about nothing",
+        { tags: ["internal"] },
+        async () => {
+            // The value each of these resolves to is what the definition produced
+            // before it was refactored into a single product loop.
+            const usableValues: [string, string | number[]][] = [
+                ["none", "none"],
+                ["medium", "medium"],
+                ["dense", "dense"],
+                ["true", "medium"],
+                ["false", "none"],
+                ["MEDIUM", "medium"],
+                ["1 pi/2", [1, Math.PI / 2]],
+                ["  2   3  ", [2, 3]],
+                ["2/3 3/4", [2 / 3, 3 / 4]],
+                ["1, 2", [1, 2]],
+                ["pi / 2, 1", [Math.PI / 2, 1]],
+            ];
+
+            for (const [gridValue, expectedGrid] of usableValues) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<graph name="g" grid="${gridValue}" />`,
+                });
+
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                        .grid,
+                    `grid="${gridValue}"`,
+                ).eqls(expectedGrid);
+
+                expect(
+                    getDiagnosticsByType(core).warnings.length,
+                    `grid="${gridValue}"`,
+                ).eq(0);
+            }
+
+            // A bare `grid` carries no value of its own, so it never reaches the
+            // pieces the definition splits apart. It is still `medium`.
             const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<graph name="g" grid="${gridValue}" />`,
+                doenetML: `<graph name="g" grid />`,
             });
-
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
@@ -1315,96 +1434,29 @@ describe("Graph tag tests @group2", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("g")].stateValues
                     .grid,
-                `grid="${gridValue}"`,
-            ).eq("none");
+            ).eq("medium");
+            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+        },
+    );
 
-            const diagnostics = getDiagnosticsByType(core);
-            expect(diagnostics.errors.length, `grid="${gridValue}"`).eq(0);
-            // Brackets that don't balance (`(1 2`) also give their own
-            // warning, `doenet-i0058`, which says why the value was read as
-            // it was.
-            const gridWarnings = diagnostics.warnings.filter(
-                (w) => w.code !== "doenet-i0058",
-            );
-            expect(
-                diagnostics.warnings.length - gridWarnings.length,
-                `grid="${gridValue}"`,
-            ).eq(gridValue === "(1 2" ? 1 : 0);
-            expect(gridWarnings.length, `grid="${gridValue}"`).eq(1);
-            expect(gridWarnings[0].code, `grid="${gridValue}"`).eq(
-                "doenet-w0119",
-            );
-            expect(gridWarnings[0].message, `grid="${gridValue}"`).contain(
-                `cannot interpret grid="${gridValue}"`,
-            );
-        }
-    });
-
-    it("a usable grid value warns about nothing", async () => {
-        // The value each of these resolves to is what the definition produced
-        // before it was refactored into a single product loop.
-        const usableValues: [string, string | number[]][] = [
-            ["none", "none"],
-            ["medium", "medium"],
-            ["dense", "dense"],
-            ["true", "medium"],
-            ["false", "none"],
-            ["MEDIUM", "medium"],
-            ["1 pi/2", [1, Math.PI / 2]],
-            ["  2   3  ", [2, 3]],
-            ["2/3 3/4", [2 / 3, 3 / 4]],
-            ["1, 2", [1, 2]],
-            ["pi / 2, 1", [Math.PI / 2, 1]],
-        ];
-
-        for (const [gridValue, expectedGrid] of usableValues) {
+    it(
+        "a grid value from a reference is an info, not a warning",
+        { tags: ["internal"] },
+        async () => {
+            // An unusable value coming from a reference is normally an input the
+            // reader has not filled in yet, so it must not warn on load — only a
+            // value the author spelled out in full does. A reference is also how a
+            // graph gets a grid the reader chooses, so an unusable one is not even
+            // reliably a mistake: `$ti` below is unusable until the reader types
+            // `dense` into it. So it is an info, there while the value is
+            // unusable and gone when it is not (DIAG-2).
+            const gridInfos = () =>
+                getDiagnosticsByType(core)
+                    .infos.filter((d: any) => d.code === "doenet-w0119")
+                    .map((d: any) => d.position?.start.line)
+                    .sort();
             const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<graph name="g" grid="${gridValue}" />`,
-            });
-
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                    .grid,
-                `grid="${gridValue}"`,
-            ).eqls(expectedGrid);
-
-            expect(
-                getDiagnosticsByType(core).warnings.length,
-                `grid="${gridValue}"`,
-            ).eq(0);
-        }
-
-        // A bare `grid` carries no value of its own, so it never reaches the
-        // pieces the definition splits apart. It is still `medium`.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<graph name="g" grid />`,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
-        ).eq("medium");
-        expect(getDiagnosticsByType(core).warnings.length).eq(0);
-    });
-
-    it("a grid value from a reference is an info, not a warning", async () => {
-        // An unusable value coming from a reference is normally an input the
-        // reader has not filled in yet, so it must not warn on load — only a
-        // value the author spelled out in full does. A reference is also how a
-        // graph gets a grid the reader chooses, so an unusable one is not even
-        // reliably a mistake: `$ti` below is unusable until the reader types
-        // `dense` into it. So it is an info, there while the value is
-        // unusable and gone when it is not (DIAG-2).
-        const gridInfos = () =>
-            getDiagnosticsByType(core)
-                .infos.filter((d: any) => d.code === "doenet-w0119")
-                .map((d: any) => d.position?.start.line)
-                .sort();
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+                doenetML: `
     <mathInput name="gx" />
     <mathInput name="gy" />
     <graph name="g" grid="$gx $gy" />
@@ -1412,103 +1464,122 @@ describe("Graph tag tests @group2", async () => {
     <textInput name="ti" />
     <graph name="g3" grid="$ti" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
-        ).eq("none");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].stateValues.grid,
-        ).eq("none");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].stateValues.grid,
-        ).eq("none");
-        expect(getDiagnosticsByType(core).warnings.length).eq(0);
-        expect(gridInfos()).eqls([4, 5, 7]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .grid,
+            ).eq("none");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].stateValues
+                    .grid,
+            ).eq("none");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].stateValues
+                    .grid,
+            ).eq("none");
+            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(gridInfos()).eqls([4, 5, 7]);
 
-        // Filling the inputs in still produces the grid it always did.
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("gx"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "1.5",
-            componentIdx: await resolvePathToNodeIdx("gy"),
-            core,
-        });
+            // Filling the inputs in still produces the grid it always did.
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("gx"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "1.5",
+                componentIdx: await resolvePathToNodeIdx("gy"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
-        ).eqls([3, 1.5]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2")].stateValues.grid,
-        ).eqls([6, 4.5]);
-        expect(getDiagnosticsByType(core).warnings.length).eq(0);
-        expect(gridInfos()).eqls([7]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .grid,
+            ).eqls([3, 1.5]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2")].stateValues
+                    .grid,
+            ).eqls([6, 4.5]);
+            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(gridInfos()).eqls([7]);
 
-        // A reader who types a value the graph cannot use gets no grid and
-        // still no warning, only an info: the mistake is not the author's to
-        // fix.
-        await updateMathInputValue({
-            latex: "-1",
-            componentIdx: await resolvePathToNodeIdx("gx"),
-            core,
-        });
+            // A reader who types a value the graph cannot use gets no grid and
+            // still no warning, only an info: the mistake is not the author's to
+            // fix.
+            await updateMathInputValue({
+                latex: "-1",
+                componentIdx: await resolvePathToNodeIdx("gx"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
-        ).eq("none");
-        expect(getDiagnosticsByType(core).warnings.length).eq(0);
-        expect(gridInfos()).eqls([4, 5, 7]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .grid,
+            ).eq("none");
+            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(gridInfos()).eqls([4, 5, 7]);
 
-        // A single reference is the one way an author gets a reader-chosen
-        // `none`/`medium`/`dense`, so it must not be reported as unusable just
-        // because it cannot be split into two spacings.
-        await updateTextInputValue({
-            text: "dense",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
+            // A single reference is the one way an author gets a reader-chosen
+            // `none`/`medium`/`dense`, so it must not be reported as unusable just
+            // because it cannot be split into two spacings.
+            await updateTextInputValue({
+                text: "dense",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g3")].stateValues.grid,
-        ).eq("dense");
-        expect(getDiagnosticsByType(core).warnings.length).eq(0);
-        expect(gridInfos()).eqls([4, 5]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g3")].stateValues
+                    .grid,
+            ).eq("dense");
+            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(gridInfos()).eqls([4, 5]);
+        },
+    );
 
-    it("a grid the attribute cannot hold is not quoted back at the author", async () => {
-        // A `<point>` is not something a text attribute can hold, so it never
-        // reaches the grid definition: it is dropped from the attribute's
-        // children and from its value alike, leaving an empty value behind.
-        // Core already reports the attribute's format; quoting the remnant of
-        // the dropped child back as if the author had typed it would be a
-        // second warning saying something that was never written.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<point name="p" /><graph name="g" grid="$p" />`,
-        });
+    it(
+        "a grid the attribute cannot hold is not quoted back at the author",
+        { tags: ["internal"] },
+        async () => {
+            // A `<point>` is not something a text attribute can hold, so it never
+            // reaches the grid definition: it is dropped from the attribute's
+            // children and from its value alike, leaving an empty value behind.
+            // Core already reports the attribute's format; quoting the remnant of
+            // the dropped child back as if the author had typed it would be a
+            // second warning saying something that was never written.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<point name="p" /><graph name="g" grid="$p" />`,
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
-        ).eq("none");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .grid,
+            ).eq("none");
 
-        const warnings = getDiagnosticsByType(core).warnings;
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0106");
-        expect(warnings[0].message).contain(
-            "Invalid format for attribute grid of `<graph>`",
-        );
-    });
+            const warnings = getDiagnosticsByType(core).warnings;
+            expect(warnings.length).eq(1);
+            expect(warnings[0].code).eq("doenet-w0106");
+            expect(warnings[0].message).contain(
+                "Invalid format for attribute grid of `<graph>`",
+            );
+        },
+    );
 
     it(
         "a graph's grid is kept by a copy of what holds it, and is not a property, so `$g.grid` is an error (D45, DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        { tags: [...principle("DIAG-1"), "changed:D75", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1552,7 +1623,7 @@ describe("Graph tag tests @group2", async () => {
     // check for bug in placeholder adapter
     it(
         "graph with label as submitted response, createComponentOfType specified (ANS-2, D88)",
-        { tags: [...principle("ANS-2"), "changed:D88"] },
+        { tags: [...principle("ANS-2"), "changed:D88", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2326,7 +2397,7 @@ describe("Graph tag tests @group2", async () => {
         expect(diagnosticsByType.accessibility[0].position.end.column).eq(7);
     });
 
-    it("with description", async () => {
+    it("with description", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><graph name="graph">

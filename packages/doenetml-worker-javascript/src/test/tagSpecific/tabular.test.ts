@@ -184,9 +184,12 @@ describe("Tabular tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("c3")].stateValues.number,
         ).eqls(NaN);
     });
-    it("<col> sets column widths, which reach the renderer as columnSpecs", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "<col> sets column widths, which reach the renderer as columnSpecs",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <tabular name="t">
   <col width="25%" topBorder="major" />
   <col width="15%" />
@@ -197,70 +200,88 @@ describe("Tabular tag tests @group3", async () => {
   </row>
 </tabular>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const tabular = stateVariables[await resolvePathToNodeIdx("t")];
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const tabular = stateVariables[await resolvePathToNodeIdx("t")];
 
-        expect(tabular.stateValues.numColumns).eq(3);
-        // Padded out to one entry per column, so the renderer's `<colgroup>`
-        // lines up with the cells even though only two columns were declared.
-        expect(tabular.stateValues.columnSpecs).eqls([
-            {
-                width: { size: 25, isAbsolute: false },
-                hAlign: null,
-                topBorder: "major",
-                endBorder: null,
-            },
-            {
-                width: { size: 15, isAbsolute: false },
-                hAlign: null,
-                topBorder: null,
-                endBorder: null,
-            },
-            {
-                width: null,
-                hAlign: null,
-                topBorder: null,
-                endBorder: null,
-            },
-        ]);
-    });
+            expect(tabular.stateValues.numColumns).eq(3);
+            // Padded out to one entry per column, so the renderer's `<colgroup>`
+            // lines up with the cells even though only two columns were declared.
+            expect(tabular.stateValues.columnSpecs).eqls([
+                {
+                    width: { size: 25, isAbsolute: false },
+                    hAlign: null,
+                    topBorder: "major",
+                    endBorder: null,
+                },
+                {
+                    width: { size: 15, isAbsolute: false },
+                    hAlign: null,
+                    topBorder: null,
+                    endBorder: null,
+                },
+                {
+                    width: null,
+                    hAlign: null,
+                    topBorder: null,
+                    endBorder: null,
+                },
+            ]);
+        },
+    );
 
-    it("more <col> than the rows use still count toward numColumns", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "more <col> than the rows use still count toward numColumns",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <tabular name="t">
   <col /><col /><col /><col /><col />
   <row><cell>a</cell><cell>b</cell></row>
 </tabular>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const tabular = stateVariables[await resolvePathToNodeIdx("t")];
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const tabular = stateVariables[await resolvePathToNodeIdx("t")];
 
-        // The rows reach only two columns, but five were declared, and a
-        // declared column is a column of the table.
-        expect(tabular.stateValues.numColumns).eq(5);
-        expect(tabular.stateValues.columnSpecs.length).eq(5);
-    });
+            // The rows reach only two columns, but five were declared, and a
+            // declared column is a column of the table.
+            expect(tabular.stateValues.numColumns).eq(5);
+            expect(tabular.stateValues.columnSpecs.length).eq(5);
+        },
+    );
 
-    it("a tabular with no <col> children reports no columnSpecs", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a tabular with no <col> children reports no columnSpecs",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <tabular name="t">
   <row><cell>A</cell><cell>B</cell></row>
 </tabular>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t")].stateValues
-                .columnSpecs,
-        ).eqls([]);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t")].stateValues
+                    .columnSpecs,
+            ).eqls([]);
+        },
+    );
 
     it("a cell takes hAlign and endBorder from its <col>", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -340,9 +361,12 @@ describe("Tabular tag tests @group3", async () => {
         ).eq("start");
     });
 
-    it("a preceding colSpan shifts which <col> a cell belongs to", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a preceding colSpan shifts which <col> a cell belongs to",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <tabular name="t">
   <col />
   <col />
@@ -353,28 +377,32 @@ describe("Tabular tag tests @group3", async () => {
   </row>
 </tabular>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("wide")].stateValues
-                .columnIndex,
-        ).eq(0);
-        // Not column 1 — the `colSpan="2"` before it covers columns 0 and 1.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("after")].stateValues
-                .columnIndex,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("after")].stateValues
-                .hAlign,
-        ).eq("end");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t")].stateValues
-                .numColumns,
-        ).eq(3);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("wide")].stateValues
+                    .columnIndex,
+            ).eq(0);
+            // Not column 1 — the `colSpan="2"` before it covers columns 0 and 1.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("after")].stateValues
+                    .columnIndex,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("after")].stateValues
+                    .hAlign,
+            ).eq("end");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t")].stateValues
+                    .numColumns,
+            ).eq(3);
+        },
+    );
 
     it("a spanning cell aligns with its first column and borders with its last", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -412,9 +440,12 @@ describe("Tabular tag tests @group3", async () => {
         ).eq("none");
     });
 
-    it("a degenerate or runaway colSpan still moves the cell on by a sane amount", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a degenerate or runaway colSpan still moves the cell on by a sane amount",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <tabular name="t">
   <col hAlign="center" />
   <row>
@@ -426,31 +457,35 @@ describe("Tabular tag tests @group3", async () => {
   </row>
 </tabular>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const columnIndexOf = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .columnIndex;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const columnIndexOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .columnIndex;
 
-        // Zero, negative and unparseable spans each occupy one column rather
-        // than collapsing the cells after them onto the same index.
-        expect(await columnIndexOf("zero")).eq(0);
-        expect(await columnIndexOf("negative")).eq(1);
-        expect(await columnIndexOf("unparseable")).eq(2);
-        expect(await columnIndexOf("runaway")).eq(3);
-        // The runaway span is clamped to the 1000 HTML itself clamps a
-        // `colspan` to, so `columnSpecs` stays a list the renderer can draw.
-        expect(await columnIndexOf("last")).eq(1003);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t")].stateValues
-                .numColumns,
-        ).eq(1004);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t")].stateValues
-                .columnSpecs.length,
-        ).eq(1004);
-    });
+            // Zero, negative and unparseable spans each occupy one column rather
+            // than collapsing the cells after them onto the same index.
+            expect(await columnIndexOf("zero")).eq(0);
+            expect(await columnIndexOf("negative")).eq(1);
+            expect(await columnIndexOf("unparseable")).eq(2);
+            expect(await columnIndexOf("runaway")).eq(3);
+            // The runaway span is clamped to the 1000 HTML itself clamps a
+            // `colspan` to, so `columnSpecs` stays a list the renderer can draw.
+            expect(await columnIndexOf("last")).eq(1003);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t")].stateValues
+                    .numColumns,
+            ).eq(1004);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t")].stateValues
+                    .columnSpecs.length,
+            ).eq(1004);
+        },
+    );
 
     it("a runaway colSpan takes its endBorder from the last column it really covers", async () => {
         // The row advances its column cursor by the clamped span, so the

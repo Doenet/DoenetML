@@ -1091,7 +1091,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in a math in a paragraph: the math is made with a blank, the error after it (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="p">a <math name="m">$typo + 1</math> b</p>`;
             const { errors, warnings, childTypes, sv } = await load(doenetML);
@@ -1108,7 +1108,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in a math list, a property its tag doesn't have: the list is made with a blank entry (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<math name="x">1</math><p name="p"><mathList name="l">1 $x.bogus 3</mathList></p>`;
             const { errors, childTypes, sv } = await load(doenetML);
@@ -1123,7 +1123,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in a line in a graph, and a point's coordinate: made with a blank, the errors below the board (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<graph name="g"><line name="l">$typo</line><point name="P">($typo2, 1)</point><point name="Q">(2,3)</point></graph>`;
             const { errors, childTypes, sv } = await load(doenetML);
@@ -1158,7 +1158,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in a condition of an answer: the answer keeps its input and its other awards, the error after it (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<answer name="a"><mathInput name="mi"/><award><when>$mi = $typo</when></award><award credit="0.5"><when>$mi = 2</when></award></answer>`;
             const { core, resolvePathToNodeIdx, errors, childTypes, sv } =
@@ -1190,7 +1190,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "as an award's content, or a response to consider: the answer is made, the award gives no credit (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             for (const doenetML of [
                 `<p name="p"><answer name="a"><mathInput name="mi"/><award>$typo</award><award credit="0.5">2</award></answer></p>`,
@@ -1233,7 +1233,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "directly in a paragraph, or a tag made from it there: the error in its place (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<math name="x">1</math><p name="p">[$typo]</p><p name="q">[<math extend="$x.bogus"/>]</p><function name="f">t</function><p name="r">[$$f.bogus(2)]</p>`;
             const { errors, childTypes, sv } = await load(doenetML);
@@ -1256,7 +1256,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in an attribute: the tag is made, the error after it (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="p"><point name="P" styleNumber="$typo">(1,2)</point></p><graph name="g"><point name="Q" styleNumber="$typo2">(3,4)</point></graph>`;
             const { errors, childTypes, sv } = await load(doenetML);
@@ -1319,7 +1319,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in a repeat: shown with each iteration, reported once (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="p"><repeat for="1 2" valueName="v"><math>$typo + $v</math></repeat></p>`;
             const { errors, childTypes, sv } = await load(doenetML);
@@ -1337,7 +1337,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in a list made by a repeat: shown once, after the list (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="p"><mathList name="l"><repeat for="1 2" valueName="v"><math>$typo + $v</math></repeat></mathList></p>`;
             const { errors, childTypes, sv } = await load(doenetML);
@@ -1363,7 +1363,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in a paragraph in a feedback, a cell, an answer: they are kept, the error after the outermost (DIAG-1, DIAG-5)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             // An error made at load is handed up past a paragraph, and the
             // first tag above it that can't show it would be made the error
@@ -1401,7 +1401,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
 
     it(
         "in a paragraph in a feedback in a repeat: the error with each iteration, after the feedback (DIAG-5, DIAG-7)",
-        { tags },
+        { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="q">q</p><repeat name="r" for="1 2" valueName="v"><feedback><p>$v $typo</p></feedback></repeat>`;
             const { errors, childTypes } = await load(doenetML);

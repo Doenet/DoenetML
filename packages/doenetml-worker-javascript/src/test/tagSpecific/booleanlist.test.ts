@@ -43,7 +43,7 @@ describe("BooleanList tag tests @group3", async () => {
         }
     }
 
-    it("booleanList from string", async () => {
+    it("booleanList from string", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><booleanList name="bl1">false true </booleanList></p>
@@ -60,9 +60,12 @@ describe("BooleanList tag tests @group3", async () => {
         });
     });
 
-    it("booleanList with boolean children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "booleanList with boolean children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><booleanList name="bl1">
       <boolean>false</boolean>
       <boolean>not false</boolean>
@@ -72,49 +75,54 @@ describe("BooleanList tag tests @group3", async () => {
       <boolean>false</boolean><boolean>not false</boolean>
     </booleanList></p>
     `,
-        });
+            });
 
-        let text = "false, true";
-        let booleans = [false, true];
+            let text = "false, true";
+            let booleans = [false, true];
 
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl1",
-            pName: "p1",
-            text,
-            booleans,
-        });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl1",
+                pName: "p1",
+                text,
+                booleans,
+            });
 
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl2",
-            pName: "p2",
-            text,
-            booleans,
-        });
-    });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl2",
+                pName: "p2",
+                text,
+                booleans,
+            });
+        },
+    );
 
-    it("booleanList with boolean and string children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "booleanList with boolean and string children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><booleanList name="bl1">
      false true
       <boolean>not false</boolean> true <boolean>not true</boolean>
     </booleanList></p>
     `,
-        });
+            });
 
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl1",
-            pName: "p",
-            text: "false, true, true, true, false",
-            booleans: [false, true, true, true, false],
-        });
-    });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl1",
+                pName: "p",
+                text: "false, true, true, true, false",
+                booleans: [false, true, true, true, false],
+            });
+        },
+    );
 
     async function test_nested_and_inverse(
         core: PublicDoenetMLCore,
@@ -269,9 +277,12 @@ describe("BooleanList tag tests @group3", async () => {
         });
     }
 
-    it("booleanList with booleanList children, test inverse", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "booleanList with booleanList children, test inverse",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><booleanList name="bl1">
       <boolean>true</boolean>
       <booleanList name="bl2">true false</booleanList>
@@ -296,14 +307,18 @@ describe("BooleanList tag tests @group3", async () => {
     <booleanInput name="mi9">$bl1[9]</booleanInput>
 
     `,
-        });
+            });
 
-        await test_nested_and_inverse(core, resolvePathToNodeIdx);
-    });
+            await test_nested_and_inverse(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("booleanList with booleanList children and sugar, test inverse", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "booleanList with booleanList children and sugar, test inverse",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><booleanList name="bl1">
       true
       <booleanList name="bl2">true false</booleanList>  
@@ -327,12 +342,13 @@ describe("BooleanList tag tests @group3", async () => {
     <booleanInput name="mi8">$bl1[8]</booleanInput>
     <booleanInput name="mi9">$bl1[9]</booleanInput>
     `,
-        });
+            });
 
-        await test_nested_and_inverse(core, resolvePathToNodeIdx);
-    });
+            await test_nested_and_inverse(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("booleanList with maximum number", async () => {
+    it("booleanList with maximum number", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><booleanList name="bl1" maxNumber="7">
@@ -380,9 +396,12 @@ describe("BooleanList tag tests @group3", async () => {
     });
 
     // For now, at least, giving up the feature where you can overwrite maximum number and make it larger
-    it.skip("copy booleanList and overwrite maximum number", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "copy booleanList and overwrite maximum number",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><booleanList name="bl1">true true false false true</booleanList></p>
     <p name="p2"><booleanList extend="$bl1" maxNumber="3" name="bl2" /></p>
     <p name="p3"><booleanList extend="$bl2" maxNumber="" name="bl3" /></p>
@@ -391,61 +410,62 @@ describe("BooleanList tag tests @group3", async () => {
     <p name="p5"><booleanList extend="$bl4" maxNumber="4" name="bl5" /></p>
     <p name="p6"><booleanList extend="$bl5" maxNumber="" name="bl6" /></p>
         `,
-        });
+            });
 
-        let list = [true, true, false, false, true];
+            let list = [true, true, false, false, true];
 
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl1",
-            booleans: list,
-            pName: "p1",
-            text: list.join(", "),
-        });
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl2",
-            booleans: list.slice(0, 3),
-            pName: "p2",
-            text: list.slice(0, 3).join(", "),
-        });
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl3",
-            booleans: list,
-            pName: "p3",
-            text: list.join(", "),
-        });
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl4",
-            booleans: list.slice(0, 3),
-            pName: "p4",
-            text: list.slice(0, 3).join(", "),
-        });
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl5",
-            booleans: list.slice(0, 4),
-            pName: "p5",
-            text: list.slice(0, 4).join(", "),
-        });
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl6",
-            booleans: list,
-            pName: "p6",
-            text: list.join(", "),
-        });
-    });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl1",
+                booleans: list,
+                pName: "p1",
+                text: list.join(", "),
+            });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl2",
+                booleans: list.slice(0, 3),
+                pName: "p2",
+                text: list.slice(0, 3).join(", "),
+            });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl3",
+                booleans: list,
+                pName: "p3",
+                text: list.join(", "),
+            });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl4",
+                booleans: list.slice(0, 3),
+                pName: "p4",
+                text: list.slice(0, 3).join(", "),
+            });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl5",
+                booleans: list.slice(0, 4),
+                pName: "p5",
+                text: list.slice(0, 4).join(", "),
+            });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl6",
+                booleans: list,
+                pName: "p6",
+                text: list.join(", "),
+            });
+        },
+    );
 
-    it("dynamic maximum number", async () => {
+    it("dynamic maximum number", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     
@@ -516,9 +536,12 @@ describe("BooleanList tag tests @group3", async () => {
         await check_items(maxNum);
     });
 
-    it("booleanList within booleanLists, a hidden child keeps its value but is not shown", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "booleanList within booleanLists, a hidden child keeps its value but is not shown",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><booleanList hide="true" name="bl1">true true false</booleanList></p>
 
     <p name="p2"><booleanList name="bl2">
@@ -531,29 +554,30 @@ describe("BooleanList tag tests @group3", async () => {
     <p name="p3"><booleanList extend="$bl2" name="bl3" maxNumber="6" /></p>
 
     `,
-        });
+            });
 
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl2",
-            booleans: [false, true, true, false, true, true, true, false],
-            pName: "p2",
-            // the hidden child is not drawn, but keeps its place (D29)
-            // a reference to the hidden list is hidden with it (D9,
-            // D66 decision 1); the `extend` with `hide="false"` is shown
-            text: "false, true, true, false",
-        });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl2",
+                booleans: [false, true, true, false, true, true, true, false],
+                pName: "p2",
+                // the hidden child is not drawn, but keeps its place (D29)
+                // a reference to the hidden list is hidden with it (D9,
+                // D66 decision 1); the `extend` with `hide="false"` is shown
+                text: "false, true, true, false",
+            });
 
-        await test_booleanList({
-            core,
-            resolvePathToNodeIdx,
-            name: "bl3",
-            booleans: [false, true, true, false, true, true],
-            pName: "p3",
-            text: "false, true",
-        });
-    });
+            await test_booleanList({
+                core,
+                resolvePathToNodeIdx,
+                name: "bl3",
+                booleans: [false, true, true, false, true, true],
+                pName: "p3",
+                text: "false, true",
+            });
+        },
+    );
 
     it("booleanList does not force composite replacement, even in boolean", async () => {
         // A reference past the end of a list is a blank (`$nothing`, which

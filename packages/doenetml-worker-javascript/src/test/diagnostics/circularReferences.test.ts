@@ -234,43 +234,50 @@ describe("Circular references through children and extend @group2", async () => 
         expect(rest).eq("rest");
     });
 
-    it("a long chain of references is not a cycle", async () => {
-        const length = 60;
-        let doenetML = `<number name="n1">1</number>`;
-        for (let i = 2; i <= length; i++) {
-            doenetML += `<number name="n${i}">$n${i - 1}+1</number>`;
-        }
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+    it(
+        "a long chain of references is not a cycle",
+        { tags: ["internal"] },
+        async () => {
+            const length = 60;
+            let doenetML = `<number name="n1">1</number>`;
+            for (let i = 2; i <= length; i++) {
+                doenetML += `<number name="n${i}">$n${i - 1}+1</number>`;
+            }
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        // The memos cover only the load; they are dropped once it is done
-        // (and regrow for whatever a later evaluation sets up). The blocker
-        // order is rebuilt then, keeping positions only for the items of the
-        // few blockers still outstanding.
-        const dependencies = core.core.dependencies;
-        expect(dependencies.circularCheckMarks.size).eq(0);
-        const outstanding = new Set<string>();
-        for (const [type, entries] of dependencies.resolveBlockers
-            .neededToResolve) {
-            for (const [code, blockers] of entries) {
-                outstanding.add(`${type}:${code}`);
-                for (const blockerType in blockers) {
-                    for (const blockerCode of blockers[blockerType]) {
-                        outstanding.add(`${blockerType}:${blockerCode}`);
+            // The memos cover only the load; they are dropped once it is done
+            // (and regrow for whatever a later evaluation sets up). The blocker
+            // order is rebuilt then, keeping positions only for the items of the
+            // few blockers still outstanding.
+            const dependencies = core.core.dependencies;
+            expect(dependencies.circularCheckMarks.size).eq(0);
+            const outstanding = new Set<string>();
+            for (const [type, entries] of dependencies.resolveBlockers
+                .neededToResolve) {
+                for (const [code, blockers] of entries) {
+                    outstanding.add(`${type}:${code}`);
+                    for (const blockerType in blockers) {
+                        for (const blockerCode of blockers[blockerType]) {
+                            outstanding.add(`${blockerType}:${blockerCode}`);
+                        }
                     }
                 }
             }
-        }
-        expect(outstanding.size).toBeLessThan(10);
-        expect(dependencies.blockerOrder.size).eq(outstanding.size);
+            expect(outstanding.size).toBeLessThan(10);
+            expect(dependencies.blockerOrder.size).eq(outstanding.size);
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx(`n${length}`)].stateValues
-                .value,
-        ).eq(length);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx(`n${length}`)]
+                    .stateValues.value,
+            ).eq(length);
+        },
+    );
 
     it("a reference reached along two paths is not a cycle", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2323,74 +2330,93 @@ describe("State-variable cycle check driven directly @group2", async () => {
         };
     }
 
-    it("an edge to a variable with no dependencies is not searched", async () => {
-        const { addEdgeAndCheck } = await handlerWithFourNumbers();
-        expect(addEdgeAndCheck("a", "b")).toBe(false);
-        expect(addEdgeAndCheck("b", "c")).toBe(false);
-        // c now depends on nothing, but b does, so this one is searched
-        expect(addEdgeAndCheck("d", "b")).toBe(true);
-    });
+    it(
+        "an edge to a variable with no dependencies is not searched",
+        { tags: ["internal"] },
+        async () => {
+            const { addEdgeAndCheck } = await handlerWithFourNumbers();
+            expect(addEdgeAndCheck("a", "b")).toBe(false);
+            expect(addEdgeAndCheck("b", "c")).toBe(false);
+            // c now depends on nothing, but b does, so this one is searched
+            expect(addEdgeAndCheck("d", "b")).toBe(true);
+        },
+    );
 
     // A dependency on several variables is searched if any one of its
     // edges can close a cycle, wherever that edge comes among them.
-    it("a dependency on several variables is searched if any edge can close a cycle", async () => {
-        const { addEdgeAndCheck, addDependencyAndCheck } =
-            await handlerWithFourNumbers();
-        addEdgeAndCheck("b", "c");
-        // `w` of every number and `v` of `c` and `d` depend on nothing
-        expect(
-            addDependencyAndCheck("a", [
-                ["c", ["v", "w"]],
-                ["d", ["v"]],
-            ]),
-        ).toBe(false);
-        // only the second target can close a cycle
-        expect(
-            addDependencyAndCheck("d", [
-                ["c", ["v"]],
-                ["b", ["v"]],
-            ]),
-        ).toBe(true);
-        // only the second variable of the target can close a cycle
-        expect(addDependencyAndCheck("a", [["d", ["w", "v"]]])).toBe(true);
-        // only the first target can close a cycle
-        expect(
-            addDependencyAndCheck("a", [
-                ["b", ["v"]],
-                ["c", ["v"]],
-            ]),
-        ).toBe(true);
-    });
+    it(
+        "a dependency on several variables is searched if any edge can close a cycle",
+        { tags: ["internal"] },
+        async () => {
+            const { addEdgeAndCheck, addDependencyAndCheck } =
+                await handlerWithFourNumbers();
+            addEdgeAndCheck("b", "c");
+            // `w` of every number and `v` of `c` and `d` depend on nothing
+            expect(
+                addDependencyAndCheck("a", [
+                    ["c", ["v", "w"]],
+                    ["d", ["v"]],
+                ]),
+            ).toBe(false);
+            // only the second target can close a cycle
+            expect(
+                addDependencyAndCheck("d", [
+                    ["c", ["v"]],
+                    ["b", ["v"]],
+                ]),
+            ).toBe(true);
+            // only the second variable of the target can close a cycle
+            expect(addDependencyAndCheck("a", [["d", ["w", "v"]]])).toBe(true);
+            // only the first target can close a cycle
+            expect(
+                addDependencyAndCheck("a", [
+                    ["b", ["v"]],
+                    ["c", ["v"]],
+                ]),
+            ).toBe(true);
+        },
+    );
 
-    it("a cycle closed by a later edge of a dependency is found", async () => {
-        const { addEdgeAndCheck, addDependencyAndCheck } =
-            await handlerWithFourNumbers();
-        addEdgeAndCheck("a", "d");
-        expect(() =>
-            addDependencyAndCheck("d", [
-                ["b", ["v"]],
-                ["c", ["w", "v"]],
-                ["a", ["w", "v"]],
-            ]),
-        ).toThrow(circularError);
-    });
+    it(
+        "a cycle closed by a later edge of a dependency is found",
+        { tags: ["internal"] },
+        async () => {
+            const { addEdgeAndCheck, addDependencyAndCheck } =
+                await handlerWithFourNumbers();
+            addEdgeAndCheck("a", "d");
+            expect(() =>
+                addDependencyAndCheck("d", [
+                    ["b", ["v"]],
+                    ["c", ["w", "v"]],
+                    ["a", ["w", "v"]],
+                ]),
+            ).toThrow(circularError);
+        },
+    );
 
-    it("a variable depending on itself is always searched", async () => {
-        const { dependencies, idx, addEdgeAndCheck } =
-            await handlerWithFourNumbers();
-        // Even before the dependency is recorded below `a`, when `a` still
-        // depends on nothing.
-        expect(
-            dependencies.edgeCanCloseCycle(
-                { upstreamComponentIdx: idx.a, upstreamVariableNames: ["v"] },
-                idx.a,
-                "v",
-            ),
-        ).toBe(true);
-        expect(() => addEdgeAndCheck("a", "a")).toThrow(
-            `${circularError}: <number> (line 1).`,
-        );
-    });
+    it(
+        "a variable depending on itself is always searched",
+        { tags: ["internal"] },
+        async () => {
+            const { dependencies, idx, addEdgeAndCheck } =
+                await handlerWithFourNumbers();
+            // Even before the dependency is recorded below `a`, when `a` still
+            // depends on nothing.
+            expect(
+                dependencies.edgeCanCloseCycle(
+                    {
+                        upstreamComponentIdx: idx.a,
+                        upstreamVariableNames: ["v"],
+                    },
+                    idx.a,
+                    "v",
+                ),
+            ).toBe(true);
+            expect(() => addEdgeAndCheck("a", "a")).toThrow(
+                `${circularError}: <number> (line 1).`,
+            );
+        },
+    );
 
     // The skip relies on the edge that later leads out of the skipped
     // variable: its reset reaches back through the skipped edge, and its
@@ -2399,133 +2425,143 @@ describe("State-variable cycle check driven directly @group2", async () => {
     // variables, added the way `Dependency` adds them and removed with no
     // reset at all: an added edge must be reported exactly when it closes a
     // cycle, and a search from anywhere must pass while there is none.
-    it("agrees with a brute-force search over random edges", async () => {
-        const { dependencies, idx } = await handlerWithFourNumbers();
-        const nodes: [number, string][] = [];
-        for (const name of ["a", "b", "c", "d"]) {
-            for (let k = 0; k < 10; k++) {
-                nodes.push([idx[name], `x${k}`]);
+    it(
+        "agrees with a brute-force search over random edges",
+        { tags: ["internal"] },
+        async () => {
+            const { dependencies, idx } = await handlerWithFourNumbers();
+            const nodes: [number, string][] = [];
+            for (const name of ["a", "b", "c", "d"]) {
+                for (let k = 0; k < 10; k++) {
+                    nodes.push([idx[name], `x${k}`]);
+                }
             }
-        }
-        const key = ([c, v]: [number, string]) => `${c}|${v}`;
-        const edges = new Map<string, any>();
+            const key = ([c, v]: [number, string]) => `${c}|${v}`;
+            const edges = new Map<string, any>();
 
-        const reaches = (from: string, to: string) => {
-            const seen = new Set<string>();
-            const stack = [from];
-            while (stack.length > 0) {
-                const node = stack.pop()!;
-                if (node === to) {
-                    return true;
+            const reaches = (from: string, to: string) => {
+                const seen = new Set<string>();
+                const stack = [from];
+                while (stack.length > 0) {
+                    const node = stack.pop()!;
+                    if (node === to) {
+                        return true;
+                    }
+                    if (seen.has(node)) {
+                        continue;
+                    }
+                    seen.add(node);
+                    for (const [edgeKey] of edges) {
+                        const [a, b] = edgeKey.split(">");
+                        if (a === node) {
+                            stack.push(b);
+                        }
+                    }
                 }
-                if (seen.has(node)) {
-                    continue;
+                return false;
+            };
+
+            const addEdge = (from: [number, string], to: [number, string]) => {
+                const dep = {
+                    dependencyName: `${key(from)}>${key(to)}`,
+                    dependencyHandler: dependencies,
+                    upstreamComponentIdx: from[0],
+                    upstreamVariableNames: [from[1]],
+                    downstreamComponentIndices: [to[0]],
+                    mappedDownstreamVariableNamesByComponent: [[to[1]]],
+                };
+                const down = (dependencies.downstreamDependencies[from[0]] ??=
+                    {});
+                (down[from[1]] ??= {})[dep.dependencyName] = dep;
+                const up = (dependencies.upstreamDependencies[to[0]] ??= {});
+                up[to[1]] = (up[to[1]] ?? []).concat(dep);
+                edges.set(dep.dependencyName, dep);
+                if (dependencies.edgeCanCloseCycle(dep, to[0], to[1])) {
+                    dependencies.resetCircularCheckPassed(from[0], from[1]);
+                } else {
+                    dependencies.markLeafPassed(to[0], to[1]);
                 }
-                seen.add(node);
-                for (const [edgeKey] of edges) {
-                    const [a, b] = edgeKey.split(">");
-                    if (a === node) {
-                        stack.push(b);
+                Dependency.prototype.checkForCircular.call(dep);
+            };
+
+            const removeEdge = (name: string) => {
+                const dep = edges.get(name);
+                edges.delete(name);
+                const from = dep.upstreamComponentIdx;
+                const fromVar = dep.upstreamVariableNames[0];
+                const to = dep.downstreamComponentIndices[0];
+                const toVar =
+                    dep.mappedDownstreamVariableNamesByComponent[0][0];
+                delete dependencies.downstreamDependencies[from][fromVar][name];
+                dependencies.upstreamDependencies[to][toVar] =
+                    dependencies.upstreamDependencies[to][toVar].filter(
+                        (d: any) => d !== dep,
+                    );
+            };
+
+            let seed = 2132;
+            const random = () => {
+                seed = (seed * 1103515245 + 12345) % 2 ** 31;
+                return seed / 2 ** 31;
+            };
+            const pick = () => nodes[Math.floor(random() * nodes.length)];
+
+            let cyclesFound = 0;
+            for (let step = 0; step < 3000; step++) {
+                const r = random();
+                // About as many removals as additions, which keeps the graph
+                // sparse enough that many targets depend on nothing.
+                if (edges.size > 0 && r < 0.4) {
+                    const names = [...edges.keys()];
+                    removeEdge(names[Math.floor(random() * names.length)]);
+                } else if (r < 0.55) {
+                    const node = pick();
+                    expect(() =>
+                        dependencies.checkForCircularDependency({
+                            componentIdx: node[0],
+                            varName: node[1],
+                        }),
+                    ).not.toThrow();
+                } else {
+                    const from = pick();
+                    const to = pick();
+                    const name = `${key(from)}>${key(to)}`;
+                    if (edges.has(name)) {
+                        continue;
+                    }
+                    const closesCycle =
+                        key(from) === key(to) || reaches(key(to), key(from));
+                    let threw = false;
+                    try {
+                        addEdge(from, to);
+                    } catch (e) {
+                        threw = true;
+                    }
+                    expect(threw, `adding ${name}`).toBe(closesCycle);
+                    if (threw) {
+                        // A cycle ends the document; take the edge back out and
+                        // start the memos afresh to go on.
+                        cyclesFound++;
+                        removeEdge(name);
+                        dependencies.circularCheckMarks.clear();
                     }
                 }
             }
-            return false;
-        };
+            expect(cyclesFound).toBeGreaterThan(10);
+        },
+    );
 
-        const addEdge = (from: [number, string], to: [number, string]) => {
-            const dep = {
-                dependencyName: `${key(from)}>${key(to)}`,
-                dependencyHandler: dependencies,
-                upstreamComponentIdx: from[0],
-                upstreamVariableNames: [from[1]],
-                downstreamComponentIndices: [to[0]],
-                mappedDownstreamVariableNamesByComponent: [[to[1]]],
-            };
-            const down = (dependencies.downstreamDependencies[from[0]] ??= {});
-            (down[from[1]] ??= {})[dep.dependencyName] = dep;
-            const up = (dependencies.upstreamDependencies[to[0]] ??= {});
-            up[to[1]] = (up[to[1]] ?? []).concat(dep);
-            edges.set(dep.dependencyName, dep);
-            if (dependencies.edgeCanCloseCycle(dep, to[0], to[1])) {
-                dependencies.resetCircularCheckPassed(from[0], from[1]);
-            } else {
-                dependencies.markLeafPassed(to[0], to[1]);
-            }
-            Dependency.prototype.checkForCircular.call(dep);
-        };
-
-        const removeEdge = (name: string) => {
-            const dep = edges.get(name);
-            edges.delete(name);
-            const from = dep.upstreamComponentIdx;
-            const fromVar = dep.upstreamVariableNames[0];
-            const to = dep.downstreamComponentIndices[0];
-            const toVar = dep.mappedDownstreamVariableNamesByComponent[0][0];
-            delete dependencies.downstreamDependencies[from][fromVar][name];
-            dependencies.upstreamDependencies[to][toVar] =
-                dependencies.upstreamDependencies[to][toVar].filter(
-                    (d: any) => d !== dep,
-                );
-        };
-
-        let seed = 2132;
-        const random = () => {
-            seed = (seed * 1103515245 + 12345) % 2 ** 31;
-            return seed / 2 ** 31;
-        };
-        const pick = () => nodes[Math.floor(random() * nodes.length)];
-
-        let cyclesFound = 0;
-        for (let step = 0; step < 3000; step++) {
-            const r = random();
-            // About as many removals as additions, which keeps the graph
-            // sparse enough that many targets depend on nothing.
-            if (edges.size > 0 && r < 0.4) {
-                const names = [...edges.keys()];
-                removeEdge(names[Math.floor(random() * names.length)]);
-            } else if (r < 0.55) {
-                const node = pick();
-                expect(() =>
-                    dependencies.checkForCircularDependency({
-                        componentIdx: node[0],
-                        varName: node[1],
-                    }),
-                ).not.toThrow();
-            } else {
-                const from = pick();
-                const to = pick();
-                const name = `${key(from)}>${key(to)}`;
-                if (edges.has(name)) {
-                    continue;
-                }
-                const closesCycle =
-                    key(from) === key(to) || reaches(key(to), key(from));
-                let threw = false;
-                try {
-                    addEdge(from, to);
-                } catch (e) {
-                    threw = true;
-                }
-                expect(threw, `adding ${name}`).toBe(closesCycle);
-                if (threw) {
-                    // A cycle ends the document; take the edge back out and
-                    // start the memos afresh to go on.
-                    cyclesFound++;
-                    removeEdge(name);
-                    dependencies.circularCheckMarks.clear();
-                }
-            }
-        }
-        expect(cyclesFound).toBeGreaterThan(10);
-    });
-
-    it("a cycle closed through a variable that had no dependencies is found", async () => {
-        const { addEdgeAndCheck, check } = await handlerWithFourNumbers();
-        addEdgeAndCheck("a", "b");
-        check("a"); // memoizes a and b as passed
-        addEdgeAndCheck("b", "c"); // skipped: c depends on nothing
-        expect(() => addEdgeAndCheck("c", "a")).toThrow(circularError);
-    });
+    it(
+        "a cycle closed through a variable that had no dependencies is found",
+        { tags: ["internal"] },
+        async () => {
+            const { addEdgeAndCheck, check } = await handlerWithFourNumbers();
+            addEdgeAndCheck("a", "b");
+            check("a"); // memoizes a and b as passed
+            addEdgeAndCheck("b", "c"); // skipped: c depends on nothing
+            expect(() => addEdgeAndCheck("c", "a")).toThrow(circularError);
+        },
+    );
 
     // The handler tests above add edges themselves; this one checks what
     // `Dependency` leaves behind over a real load. Each edge it skips must
@@ -2560,50 +2596,62 @@ describe("State-variable cycle check driven directly @group2", async () => {
         expect(found[0].unmarkedBelow).toEqual([]);
     });
 
-    it("reports the path that closes a cycle, once", async () => {
-        const { addEdge, check } = await handlerWithFourNumbers();
-        addEdge("d", "a");
-        addEdge("a", "b");
-        addEdge("b", "c");
-        expect(() => check("d")).not.toThrow();
+    it(
+        "reports the path that closes a cycle, once",
+        { tags: ["internal"] },
+        async () => {
+            const { addEdge, check } = await handlerWithFourNumbers();
+            addEdge("d", "a");
+            addEdge("a", "b");
+            addEdge("b", "c");
+            expect(() => check("d")).not.toThrow();
 
-        addEdge("c", "a");
-        // The path runs from the variable searched to the one that closed
-        // the cycle: c, a, b.
-        expect(() => check("c")).toThrow(
-            `${circularError}: <number> (line 3), <number> (line 1), <number> (line 2).`,
-        );
-        // The variables on that path keep their memo, so the cycle is not
-        // reported again, by a search at the same variable or from above it.
-        expect(() => check("c")).not.toThrow();
-        expect(() => check("d")).not.toThrow();
-    });
+            addEdge("c", "a");
+            // The path runs from the variable searched to the one that closed
+            // the cycle: c, a, b.
+            expect(() => check("c")).toThrow(
+                `${circularError}: <number> (line 3), <number> (line 1), <number> (line 2).`,
+            );
+            // The variables on that path keep their memo, so the cycle is not
+            // reported again, by a search at the same variable or from above it.
+            expect(() => check("c")).not.toThrow();
+            expect(() => check("d")).not.toThrow();
+        },
+    );
 
-    it("a reset below a cycle re-arms the report up to the top", async () => {
-        const { dependencies, idx, addEdge, check } =
-            await handlerWithFourNumbers();
-        addEdge("d", "a");
-        addEdge("a", "b");
-        addEdge("b", "c");
-        addEdge("c", "a");
-        expect(() => check("c")).toThrow(circularError);
-        expect(() => check("d")).not.toThrow();
+    it(
+        "a reset below a cycle re-arms the report up to the top",
+        { tags: ["internal"] },
+        async () => {
+            const { dependencies, idx, addEdge, check } =
+                await handlerWithFourNumbers();
+            addEdge("d", "a");
+            addEdge("a", "b");
+            addEdge("b", "c");
+            addEdge("c", "a");
+            expect(() => check("c")).toThrow(circularError);
+            expect(() => check("d")).not.toThrow();
 
-        // What a dependency change below c does: drop c's memo and every
-        // memo upstream of it, d's included.
-        dependencies.resetCircularCheckPassed(idx.c, "v");
-        expect(() => check("d")).toThrow(
-            `${circularError}: <number> (line 4), <number> (line 1), <number> (line 2), <number> (line 3).`,
-        );
-    });
+            // What a dependency change below c does: drop c's memo and every
+            // memo upstream of it, d's included.
+            dependencies.resetCircularCheckPassed(idx.c, "v");
+            expect(() => check("d")).toThrow(
+                `${circularError}: <number> (line 4), <number> (line 1), <number> (line 2), <number> (line 3).`,
+            );
+        },
+    );
 
-    it("a variable that depends on itself", async () => {
-        const { addEdge, check } = await handlerWithFourNumbers();
-        addEdge("a", "a");
-        expect(() => check("a")).toThrow(
-            `${circularError}: <number> (line 1).`,
-        );
-    });
+    it(
+        "a variable that depends on itself",
+        { tags: ["internal"] },
+        async () => {
+            const { addEdge, check } = await handlerWithFourNumbers();
+            addEdge("a", "a");
+            expect(() => check("a")).toThrow(
+                `${circularError}: <number> (line 1).`,
+            );
+        },
+    );
 });
 
 /**
@@ -2659,110 +2707,12 @@ describe("Circular references created after load @group2", async () => {
         expect(later.errMsg).toBe(stopped[0]);
     }
 
-    it("a dependency re-pointed into a cycle stops the document", async () => {
-        const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
-<mathInput name="i" prefill="1"/>
-<number name="n">
-  <conditionalContent condition="$i=1">1</conditionalContent>
-  <conditionalContent condition="$i=2">$n.hide+1</conditionalContent>
-</number>`);
-        const iIdx = await resolvePathToNodeIdx("i");
-
-        await core.requestAction({
-            componentIdx: iIdx,
-            actionName: "updateRawValue",
-            args: { rawRendererValue: "2" },
-        });
-        const result = await core.requestAction({
-            componentIdx: iIdx,
-            actionName: "updateValue",
-            args: {},
-        });
-        expect(result.success).toBe(false);
-        expect(result.errMsg).toContain(circularError);
-
-        await expectDocumentStopped({
-            core,
-            stopped,
-            laterAction: {
-                componentIdx: iIdx,
-                actionName: "updateRawValue",
-                args: { rawRendererValue: "1" },
-            },
-        });
-    });
-
-    it("a number reading its own value switched on stops the document", async () => {
-        const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
-<booleanInput name="b"/>
-<conditionalContent condition="$b"><number name="t" convertBoolean>$t.hide</number></conditionalContent>`);
-        const bIdx = await resolvePathToNodeIdx("b");
-
-        const result = await core.requestAction({
-            componentIdx: bIdx,
-            actionName: "updateBoolean",
-            args: { boolean: true },
-        });
-        expect(result.success).toBe(false);
-        expect(result.errMsg).toContain(circularError);
-
-        await expectDocumentStopped({
-            core,
-            stopped,
-            laterAction: {
-                componentIdx: bIdx,
-                actionName: "updateBoolean",
-                args: { boolean: false },
-            },
-        });
-    });
-
-    // `returnAllStateVariables` is reached outside the queue: `DocViewer`
-    // installs it as a `window` function on every page. Evaluating `n` after
-    // the stop is the recursion that ran the worker out of memory, so without
-    // the check this test kills the vitest worker.
-    it("a state dump of a stopped document is refused without evaluating", async () => {
-        const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
-<mathInput name="i" prefill="1"/>
-<number name="n">
-  <conditionalContent condition="$i=1">1</conditionalContent>
-  <conditionalContent condition="$i=2">$n.hide+1</conditionalContent>
-</number>`);
-        const iIdx = await resolvePathToNodeIdx("i");
-
-        // a running document dumps its state as before
-        await expect(
-            core.returnAllStateVariables(false, true),
-        ).resolves.toBeTruthy();
-
-        await core.requestAction({
-            componentIdx: iIdx,
-            actionName: "updateRawValue",
-            args: { rawRendererValue: "2" },
-        });
-        await core.requestAction({
-            componentIdx: iIdx,
-            actionName: "updateValue",
-            args: {},
-        });
-        expect(stopped).toHaveLength(1);
-
-        await expect(core.returnAllStateVariables(false, true)).rejects.toThrow(
-            stopped[0],
-        );
-    });
-
-    it("a stopped document evaluates nothing from outside the queue", async () => {
-        // The input's keystroke schedules the debounced save, which fires
-        // after the stop. Building the save evaluates `n`, which recursed
-        // until the worker ran out of memory (vitest reports the worker
-        // exiting unexpectedly). Terminating sends the visibility recorded
-        // below as an event, which the stopped queue rejects; a terminate
-        // that throws reads to the viewer as a wedged core.
-        vi.useFakeTimers();
-        try {
+    it(
+        "a dependency re-pointed into a cycle stops the document",
+        { tags: ["internal"] },
+        async () => {
             const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
-<p name="p"><mathInput name="i" prefill="1"/></p>
+<mathInput name="i" prefill="1"/>
 <number name="n">
   <conditionalContent condition="$i=1">1</conditionalContent>
   <conditionalContent condition="$i=2">$n.hide+1</conditionalContent>
@@ -2770,10 +2720,80 @@ describe("Circular references created after load @group2", async () => {
             const iIdx = await resolvePathToNodeIdx("i");
 
             await core.requestAction({
-                componentIdx: await resolvePathToNodeIdx("p"),
-                actionName: "recordVisibilityChange",
-                args: { isVisible: true },
+                componentIdx: iIdx,
+                actionName: "updateRawValue",
+                args: { rawRendererValue: "2" },
             });
+            const result = await core.requestAction({
+                componentIdx: iIdx,
+                actionName: "updateValue",
+                args: {},
+            });
+            expect(result.success).toBe(false);
+            expect(result.errMsg).toContain(circularError);
+
+            await expectDocumentStopped({
+                core,
+                stopped,
+                laterAction: {
+                    componentIdx: iIdx,
+                    actionName: "updateRawValue",
+                    args: { rawRendererValue: "1" },
+                },
+            });
+        },
+    );
+
+    it(
+        "a number reading its own value switched on stops the document",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
+<booleanInput name="b"/>
+<conditionalContent condition="$b"><number name="t" convertBoolean>$t.hide</number></conditionalContent>`);
+            const bIdx = await resolvePathToNodeIdx("b");
+
+            const result = await core.requestAction({
+                componentIdx: bIdx,
+                actionName: "updateBoolean",
+                args: { boolean: true },
+            });
+            expect(result.success).toBe(false);
+            expect(result.errMsg).toContain(circularError);
+
+            await expectDocumentStopped({
+                core,
+                stopped,
+                laterAction: {
+                    componentIdx: bIdx,
+                    actionName: "updateBoolean",
+                    args: { boolean: false },
+                },
+            });
+        },
+    );
+
+    // `returnAllStateVariables` is reached outside the queue: `DocViewer`
+    // installs it as a `window` function on every page. Evaluating `n` after
+    // the stop is the recursion that ran the worker out of memory, so without
+    // the check this test kills the vitest worker.
+    it(
+        "a state dump of a stopped document is refused without evaluating",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
+<mathInput name="i" prefill="1"/>
+<number name="n">
+  <conditionalContent condition="$i=1">1</conditionalContent>
+  <conditionalContent condition="$i=2">$n.hide+1</conditionalContent>
+</number>`);
+            const iIdx = await resolvePathToNodeIdx("i");
+
+            // a running document dumps its state as before
+            await expect(
+                core.returnAllStateVariables(false, true),
+            ).resolves.toBeTruthy();
+
             await core.requestAction({
                 componentIdx: iIdx,
                 actionName: "updateRawValue",
@@ -2786,196 +2806,264 @@ describe("Circular references created after load @group2", async () => {
             });
             expect(stopped).toHaveLength(1);
 
-            await vi.advanceTimersByTimeAsync(5000);
-            await core.saveImmediately();
-            await core.terminate();
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+            await expect(
+                core.returnAllStateVariables(false, true),
+            ).rejects.toThrow(stopped[0]);
+        },
+    );
 
-    it("a save built before the stop is still delivered on terminate", async () => {
-        // The second keystroke's save is built while the 60-second throttle
-        // holds it back. The stop skips building any new save, but the held
-        // one evaluates nothing to deliver, and `terminate` sends it.
-        vi.useFakeTimers();
-        try {
-            const {
-                core,
-                resolvePathToNodeIdx,
-                stopped,
-                lastStateReport,
-                pendingReports,
-            } = await loadAndWatch(`
-<mathInput name="i" prefill="1"/>
+    it(
+        "a stopped document evaluates nothing from outside the queue",
+        { tags: ["internal"] },
+        async () => {
+            // The input's keystroke schedules the debounced save, which fires
+            // after the stop. Building the save evaluates `n`, which recursed
+            // until the worker ran out of memory (vitest reports the worker
+            // exiting unexpectedly). Terminating sends the visibility recorded
+            // below as an event, which the stopped queue rejects; a terminate
+            // that throws reads to the viewer as a wedged core.
+            vi.useFakeTimers();
+            try {
+                const { core, resolvePathToNodeIdx, stopped } =
+                    await loadAndWatch(`
+<p name="p"><mathInput name="i" prefill="1"/></p>
 <number name="n">
   <conditionalContent condition="$i=1">1</conditionalContent>
   <conditionalContent condition="$i=2">$n.hide+1</conditionalContent>
 </number>`);
-            const iIdx = await resolvePathToNodeIdx("i");
-            async function enter(value: string) {
+                const iIdx = await resolvePathToNodeIdx("i");
+
+                await core.requestAction({
+                    componentIdx: await resolvePathToNodeIdx("p"),
+                    actionName: "recordVisibilityChange",
+                    args: { isVisible: true },
+                });
                 await core.requestAction({
                     componentIdx: iIdx,
                     actionName: "updateRawValue",
-                    args: { rawRendererValue: value },
+                    args: { rawRendererValue: "2" },
                 });
                 await core.requestAction({
                     componentIdx: iIdx,
                     actionName: "updateValue",
                     args: {},
                 });
+                expect(stopped).toHaveLength(1);
+
+                await vi.advanceTimersByTimeAsync(5000);
+                await core.saveImmediately();
+                await core.terminate();
+            } finally {
+                vi.useRealTimers();
             }
+        },
+    );
 
-            await enter("3");
-            await vi.advanceTimersByTimeAsync(1500);
-            await enter("5");
-            await vi.advanceTimersByTimeAsync(1500);
-            const held = pendingReports.at(-1)?.state;
-            expect(held).toBeDefined();
-            expect(lastStateReport.payload).not.toEqual(held);
+    it(
+        "a save built before the stop is still delivered on terminate",
+        { tags: ["internal"] },
+        async () => {
+            // The second keystroke's save is built while the 60-second throttle
+            // holds it back. The stop skips building any new save, but the held
+            // one evaluates nothing to deliver, and `terminate` sends it.
+            vi.useFakeTimers();
+            try {
+                const {
+                    core,
+                    resolvePathToNodeIdx,
+                    stopped,
+                    lastStateReport,
+                    pendingReports,
+                } = await loadAndWatch(`
+<mathInput name="i" prefill="1"/>
+<number name="n">
+  <conditionalContent condition="$i=1">1</conditionalContent>
+  <conditionalContent condition="$i=2">$n.hide+1</conditionalContent>
+</number>`);
+                const iIdx = await resolvePathToNodeIdx("i");
+                async function enter(value: string) {
+                    await core.requestAction({
+                        componentIdx: iIdx,
+                        actionName: "updateRawValue",
+                        args: { rawRendererValue: value },
+                    });
+                    await core.requestAction({
+                        componentIdx: iIdx,
+                        actionName: "updateValue",
+                        args: {},
+                    });
+                }
 
-            await enter("2");
-            expect(stopped).toHaveLength(1);
+                await enter("3");
+                await vi.advanceTimersByTimeAsync(1500);
+                await enter("5");
+                await vi.advanceTimersByTimeAsync(1500);
+                const held = pendingReports.at(-1)?.state;
+                expect(held).toBeDefined();
+                expect(lastStateReport.payload).not.toEqual(held);
 
-            await core.terminate();
-            expect(lastStateReport.payload).toEqual(held);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+                await enter("2");
+                expect(stopped).toHaveLength(1);
 
-    it("an event queued behind the stopping update is dropped quietly", async () => {
-        // The first update queues its "selected" event when it finishes, by
-        // which time the second update is ahead of it in the queue. The
-        // second raises the cycle, and the stop rejects the queued event,
-        // which nobody awaits.
-        const unhandled: unknown[] = [];
-        const onUnhandled = (reason: unknown) => unhandled.push(reason);
-        process.on("unhandledRejection", onUnhandled);
-        try {
-            const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
+                await core.terminate();
+                expect(lastStateReport.payload).toEqual(held);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
+
+    it(
+        "an event queued behind the stopping update is dropped quietly",
+        { tags: ["internal"] },
+        async () => {
+            // The first update queues its "selected" event when it finishes, by
+            // which time the second update is ahead of it in the queue. The
+            // second raises the cycle, and the stop rejects the queued event,
+            // which nobody awaits.
+            const unhandled: unknown[] = [];
+            const onUnhandled = (reason: unknown) => unhandled.push(reason);
+            process.on("unhandledRejection", onUnhandled);
+            try {
+                const { core, resolvePathToNodeIdx, stopped } =
+                    await loadAndWatch(`
 <booleanInput name="b1"/>
 <booleanInput name="b"/>
 <conditionalContent condition="$b"><number name="t" convertBoolean>$t.hide</number></conditionalContent>`);
-            const b1Idx = await resolvePathToNodeIdx("b1");
-            const bIdx = await resolvePathToNodeIdx("b");
+                const b1Idx = await resolvePathToNodeIdx("b1");
+                const bIdx = await resolvePathToNodeIdx("b");
 
-            const first = core.requestAction({
-                componentIdx: b1Idx,
-                actionName: "updateBoolean",
-                args: { boolean: true },
-            });
-            const second = core.requestAction({
-                componentIdx: bIdx,
-                actionName: "updateBoolean",
-                args: { boolean: true },
-            });
-            expect((await first).success).not.toBe(false);
-            expect((await second).success).toBe(false);
-            expect(stopped).toHaveLength(1);
+                const first = core.requestAction({
+                    componentIdx: b1Idx,
+                    actionName: "updateBoolean",
+                    args: { boolean: true },
+                });
+                const second = core.requestAction({
+                    componentIdx: bIdx,
+                    actionName: "updateBoolean",
+                    args: { boolean: true },
+                });
+                expect((await first).success).not.toBe(false);
+                expect((await second).success).toBe(false);
+                expect(stopped).toHaveLength(1);
 
-            await new Promise((resolve) => setTimeout(resolve, 50));
-            expect(unhandled).toEqual([]);
-        } finally {
-            process.off("unhandledRejection", onUnhandled);
-        }
-    });
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                expect(unhandled).toEqual([]);
+            } finally {
+                process.off("unhandledRejection", onUnhandled);
+            }
+        },
+    );
 
-    it("hiding a stopped document sends its visibility quietly", async () => {
-        // The browser tab is hidden after the stop: the core suspends
-        // visibility measuring, which sends the visibility recorded below as
-        // an event that the stopped queue rejects. Nobody awaits it.
-        const unhandled: unknown[] = [];
-        const onUnhandled = (reason: unknown) => unhandled.push(reason);
-        process.on("unhandledRejection", onUnhandled);
-        vi.useFakeTimers();
-        try {
-            const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
+    it(
+        "hiding a stopped document sends its visibility quietly",
+        { tags: ["internal"] },
+        async () => {
+            // The browser tab is hidden after the stop: the core suspends
+            // visibility measuring, which sends the visibility recorded below as
+            // an event that the stopped queue rejects. Nobody awaits it.
+            const unhandled: unknown[] = [];
+            const onUnhandled = (reason: unknown) => unhandled.push(reason);
+            process.on("unhandledRejection", onUnhandled);
+            vi.useFakeTimers();
+            try {
+                const { core, resolvePathToNodeIdx, stopped } =
+                    await loadAndWatch(`
 <p name="p"><mathInput name="i" prefill="1"/></p>
 <number name="n">
   <conditionalContent condition="$i=1">1</conditionalContent>
   <conditionalContent condition="$i=2">$n.hide+1</conditionalContent>
 </number>`);
-            const iIdx = await resolvePathToNodeIdx("i");
+                const iIdx = await resolvePathToNodeIdx("i");
 
-            await core.requestAction({
-                componentIdx: await resolvePathToNodeIdx("p"),
-                actionName: "recordVisibilityChange",
-                args: { isVisible: true },
-            });
-            await vi.advanceTimersByTimeAsync(5000);
-            await core.requestAction({
-                componentIdx: iIdx,
-                actionName: "updateRawValue",
-                args: { rawRendererValue: "2" },
-            });
-            await core.requestAction({
-                componentIdx: iIdx,
-                actionName: "updateValue",
-                args: {},
-            });
-            expect(stopped).toHaveLength(1);
+                await core.requestAction({
+                    componentIdx: await resolvePathToNodeIdx("p"),
+                    actionName: "recordVisibilityChange",
+                    args: { isVisible: true },
+                });
+                await vi.advanceTimersByTimeAsync(5000);
+                await core.requestAction({
+                    componentIdx: iIdx,
+                    actionName: "updateRawValue",
+                    args: { rawRendererValue: "2" },
+                });
+                await core.requestAction({
+                    componentIdx: iIdx,
+                    actionName: "updateValue",
+                    args: {},
+                });
+                expect(stopped).toHaveLength(1);
 
-            core.handleVisibilityChange(false);
-            await vi.advanceTimersByTimeAsync(100);
-        } finally {
-            vi.useRealTimers();
-        }
-        try {
-            await new Promise((resolve) => setTimeout(resolve, 50));
-            expect(unhandled).toEqual([]);
-        } finally {
-            process.off("unhandledRejection", onUnhandled);
-        }
-    });
+                core.handleVisibilityChange(false);
+                await vi.advanceTimersByTimeAsync(100);
+            } finally {
+                vi.useRealTimers();
+            }
+            try {
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                expect(unhandled).toEqual([]);
+            } finally {
+                process.off("unhandledRejection", onUnhandled);
+            }
+        },
+    );
 
-    it("hiding a running document logs a failed visibility suspend", async () => {
-        // The rejection the stop produces is dropped (above); any other
-        // failure of the unawaited suspend is logged, not left unhandled.
-        const unhandled: unknown[] = [];
-        const onUnhandled = (reason: unknown) => unhandled.push(reason);
-        process.on("unhandledRejection", onUnhandled);
-        const logged: unknown[][] = [];
-        const errorSpy = vi
-            .spyOn(console, "error")
-            .mockImplementation((...args) => {
-                logged.push(args);
-            });
-        try {
-            const { core } = await loadAndWatch(`<p>hello</p>`);
-            const failure = new Error("suspend failed");
-            (core.core as any).visibilityTracker.suspendVisibilityMeasuring =
-                async () => {
+    it(
+        "hiding a running document logs a failed visibility suspend",
+        { tags: ["internal"] },
+        async () => {
+            // The rejection the stop produces is dropped (above); any other
+            // failure of the unawaited suspend is logged, not left unhandled.
+            const unhandled: unknown[] = [];
+            const onUnhandled = (reason: unknown) => unhandled.push(reason);
+            process.on("unhandledRejection", onUnhandled);
+            const logged: unknown[][] = [];
+            const errorSpy = vi
+                .spyOn(console, "error")
+                .mockImplementation((...args) => {
+                    logged.push(args);
+                });
+            try {
+                const { core } = await loadAndWatch(`<p>hello</p>`);
+                const failure = new Error("suspend failed");
+                (
+                    core.core as any
+                ).visibilityTracker.suspendVisibilityMeasuring = async () => {
                     throw failure;
                 };
 
-            core.handleVisibilityChange(false);
-            await new Promise((resolve) => setTimeout(resolve, 50));
+                core.handleVisibilityChange(false);
+                await new Promise((resolve) => setTimeout(resolve, 50));
 
-            expect(unhandled).toEqual([]);
-            expect(logged).toEqual([
-                ["Error in visibility suspend on hide:", failure],
-            ]);
-        } finally {
-            errorSpy.mockRestore();
-            process.off("unhandledRejection", onUnhandled);
-        }
-    });
+                expect(unhandled).toEqual([]);
+                expect(logged).toEqual([
+                    ["Error in visibility suspend on hide:", failure],
+                ]);
+            } finally {
+                errorSpy.mockRestore();
+                process.off("unhandledRejection", onUnhandled);
+            }
+        },
+    );
 
-    it("the same switch with no cycle leaves the document running", async () => {
-        const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
+    it(
+        "the same switch with no cycle leaves the document running",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, stopped } = await loadAndWatch(`
 <booleanInput name="b"/>
 <conditionalContent condition="$b"><text name="t">hello</text></conditionalContent>`);
-        const bIdx = await resolvePathToNodeIdx("b");
+            const bIdx = await resolvePathToNodeIdx("b");
 
-        const result = await core.requestAction({
-            componentIdx: bIdx,
-            actionName: "updateBoolean",
-            args: { boolean: true },
-        });
-        expect(result.success).not.toBe(false);
-        expect(stopped).toHaveLength(0);
-    });
+            const result = await core.requestAction({
+                componentIdx: bIdx,
+                actionName: "updateBoolean",
+                args: { boolean: true },
+            });
+            expect(result.success).not.toBe(false);
+            expect(stopped).toHaveLength(0);
+        },
+    );
 });
 
 /**
@@ -3200,84 +3288,92 @@ describe("Composites whose replacements never settle @group2", async () => {
         }
     }
 
-    it("are reported as circular and stopped, and the rest of the document loads", async () => {
-        await withLoopingCopy(async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<graph><point name="S"><label><p name="q">hi [$S]</p></label></point>
+    it(
+        "are reported as circular and stopped, and the rest of the document loads",
+        { tags: ["internal"] },
+        async () => {
+            await withLoopingCopy(async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<graph><point name="S"><label><p name="q">hi [$S]</p></label></point>
 <point name="S2" copy="$S"/></graph>
 <p name="after">after</p>`,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const texts: string[] = [];
-            for (const path of ["S.q", "S2.q", "after"]) {
-                texts.push(
-                    stateVariables[await resolvePathToNodeIdx(path)].stateValues
-                        .text,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
-            }
-            expect(texts).eqls(["hi []", "hi []", "after"]);
+                const texts: string[] = [];
+                for (const path of ["S.q", "S2.q", "after"]) {
+                    texts.push(
+                        stateVariables[await resolvePathToNodeIdx(path)]
+                            .stateValues.text,
+                    );
+                }
+                expect(texts).eqls(["hi []", "hi []", "after"]);
 
-            // The copy of `$S` inside `S2`, which kept being remade.
-            const stopped = Object.values(core.core!._components)
-                .filter((c: any) => c?.isInErrorState)
-                .map((c: any) => [c.componentType, c.position?.start.line]);
-            expect(stopped).eqls([["_copy", 1]]);
+                // The copy of `$S` inside `S2`, which kept being remade.
+                const stopped = Object.values(core.core!._components)
+                    .filter((c: any) => c?.isInErrorState)
+                    .map((c: any) => [c.componentType, c.position?.start.line]);
+                expect(stopped).eqls([["_copy", 1]]);
 
-            // Reported with the same code, at the same place, as `$S` in `S`
-            // is, so the two records are one.
-            expect(
-                getDiagnosticsByType(core).errors.map((e) => [
-                    e.code,
-                    e.message,
-                    e.position?.start.line,
-                ]),
-            ).eqls([["doenet-e0005", "Circular dependency detected.", 1]]);
-        });
-    });
+                // Reported with the same code, at the same place, as `$S` in `S`
+                // is, so the two records are one.
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => [
+                        e.code,
+                        e.message,
+                        e.position?.start.line,
+                    ]),
+                ).eqls([["doenet-e0005", "Circular dependency detected.", 1]]);
+            });
+        },
+    );
 
     // `S3` copies `S2`, so its copy is remade on every pass too, but only
     // because the copy inside `S2` is; it queues nothing that comes back to
     // it. It should be left running, and not reported as circular.
-    it("leaves out a composite that is only downstream of the loop", async () => {
-        await withLoopingCopy(async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<graph><point name="S"><label><p name="q">hi [$S]</p></label></point>
+    it(
+        "leaves out a composite that is only downstream of the loop",
+        { tags: ["internal"] },
+        async () => {
+            await withLoopingCopy(async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<graph><point name="S"><label><p name="q">hi [$S]</p></label></point>
 <point name="S2" copy="$S"/>
 <point name="S3" copy="$S2"/></graph>`,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("S3.q")].stateValues
-                    .text,
-            ).eq("hi []");
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("S3.q")]
+                        .stateValues.text,
+                ).eq("hi []");
 
-            // Only the copies of `$S` inside `S2` and inside `S3`, which
-            // keep remaking themselves, not the copy that makes `S3`.
-            const stopped = Object.values(core.core!._components)
-                .filter((c: any) => c?.isInErrorState)
-                .map((c: any) => [c.componentType, c.position?.start.line]);
-            expect(stopped).eqls([
-                ["_copy", 1],
-                ["_copy", 1],
-            ]);
-            expect(
-                getDiagnosticsByType(core).errors.map((e) => [
-                    e.code,
-                    e.position?.start.line,
-                ]),
-            ).eqls([["doenet-e0005", 1]]);
-        });
-    });
+                // Only the copies of `$S` inside `S2` and inside `S3`, which
+                // keep remaking themselves, not the copy that makes `S3`.
+                const stopped = Object.values(core.core!._components)
+                    .filter((c: any) => c?.isInErrorState)
+                    .map((c: any) => [c.componentType, c.position?.start.line]);
+                expect(stopped).eqls([
+                    ["_copy", 1],
+                    ["_copy", 1],
+                ]);
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => [
+                        e.code,
+                        e.position?.start.line,
+                    ]),
+                ).eqls([["doenet-e0005", 1]]);
+            });
+        },
+    );
 });
 
 describe("Composites that queue each other in turn @group2", async () => {
-    it("are both reported and stopped", async () => {
+    it("are both reported and stopped", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `<mathInput name="mi" prefill="1"/>
 <conditionalContent name="a" condition="$mi > 1"><p>big</p></conditionalContent>
@@ -3333,121 +3429,136 @@ describe("Composites that queue each other in turn @group2", async () => {
 });
 
 describe("A composite that queues itself on every pass @group2", async () => {
-    it("is reported as circular at its own position and stopped, and the document keeps working", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<mathInput name="mi" prefill="1"/>
+    it(
+        "is reported as circular at its own position and stopped, and the document keeps working",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<mathInput name="mi" prefill="1"/>
 <conditionalContent name="cc" condition="$mi > 1"><p>big</p></conditionalContent>
 <p name="echo">$mi</p>`,
-        });
-        const miIdx = await resolvePathToNodeIdx("mi");
-        const ccIdx = await resolvePathToNodeIdx("cc");
-        const echoIdx = await resolvePathToNodeIdx("echo");
-
-        const ConditionalContent = (
-            await import("../../components/ConditionalContent")
-        ).default;
-        const original = ConditionalContent.calculateReplacementChanges;
-        let nCalls = 0;
-        const spy = vi
-            .spyOn(ConditionalContent, "calculateReplacementChanges")
-            .mockImplementation(async function (this: any, args: any) {
-                nCalls++;
-                // Ask to be updated again, without end.
-                core.core!.updateInfo.compositesToUpdateReplacements.add(
-                    args.component.componentIdx,
-                );
-                return original.call(this, args);
             });
-        try {
+            const miIdx = await resolvePathToNodeIdx("mi");
+            const ccIdx = await resolvePathToNodeIdx("cc");
+            const echoIdx = await resolvePathToNodeIdx("echo");
+
+            const ConditionalContent = (
+                await import("../../components/ConditionalContent")
+            ).default;
+            const original = ConditionalContent.calculateReplacementChanges;
+            let nCalls = 0;
+            const spy = vi
+                .spyOn(ConditionalContent, "calculateReplacementChanges")
+                .mockImplementation(async function (this: any, args: any) {
+                    nCalls++;
+                    // Ask to be updated again, without end.
+                    core.core!.updateInfo.compositesToUpdateReplacements.add(
+                        args.component.componentIdx,
+                    );
+                    return original.call(this, args);
+                });
+            try {
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: miIdx,
+                    core,
+                });
+            } finally {
+                spy.mockRestore();
+            }
+
+            // Stopped after 100 passes, not made to run without end.
+            expect(nCalls).greaterThan(100);
+            expect(nCalls).lessThan(200);
+            expect(core.core!._components[ccIdx].isInErrorState).eq(true);
+            expect(
+                getDiagnosticsByType(core).errors.map((e) => [
+                    e.code,
+                    e.message,
+                    e.position?.start.line,
+                ]),
+            ).eqls([
+                [
+                    "doenet-e0005",
+                    "Circular dependency detected involving `<conditionalContent>` component.",
+                    2,
+                ],
+            ]);
+            // caught after load, which the end-of-load assertion reports (DIAG-7)
+            expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
+                "doenet-e0005",
+            ]);
+
+            // The rest of the document still responds.
             await updateMathInputValue({
-                latex: "2",
+                latex: "3",
                 componentIdx: miIdx,
                 core,
             });
-        } finally {
-            spy.mockRestore();
-        }
-
-        // Stopped after 100 passes, not made to run without end.
-        expect(nCalls).greaterThan(100);
-        expect(nCalls).lessThan(200);
-        expect(core.core!._components[ccIdx].isInErrorState).eq(true);
-        expect(
-            getDiagnosticsByType(core).errors.map((e) => [
-                e.code,
-                e.message,
-                e.position?.start.line,
-            ]),
-        ).eqls([
-            [
-                "doenet-e0005",
-                "Circular dependency detected involving `<conditionalContent>` component.",
-                2,
-            ],
-        ]);
-        // caught after load, which the end-of-load assertion reports (DIAG-7)
-        expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
-            "doenet-e0005",
-        ]);
-
-        // The rest of the document still responds.
-        await updateMathInputValue({ latex: "3", componentIdx: miIdx, core });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[echoIdx].stateValues.text).eq("3");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[echoIdx].stateValues.text).eq("3");
+        },
+    );
 });
 
 describe("Composites in a loop that none can be singled out of @group2", async () => {
-    it("stop the update with an error that names them", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<mathInput name="mi" prefill="1"/>
+    it(
+        "stop the update with an error that names them",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<mathInput name="mi" prefill="1"/>
 <conditionalContent name="cc" condition="$mi > 1"><p>big</p></conditionalContent>`,
-        });
-        const miIdx = await resolvePathToNodeIdx("mi");
-
-        const ConditionalContent = (
-            await import("../../components/ConditionalContent")
-        ).default;
-        const original = ConditionalContent.calculateReplacementChanges;
-        const queueSpy = vi
-            .spyOn(ConditionalContent, "calculateReplacementChanges")
-            .mockImplementation(async function (this: any, args: any) {
-                core.core!.updateInfo.compositesToUpdateReplacements.add(
-                    args.component.componentIdx,
-                );
-                return original.call(this, args);
             });
-        // As if no composite had been queued in every recent pass, which is
-        // what happens when the components looping are not composites.
-        const loopingSpy = vi
-            .spyOn(core.core!.essentialValueWriter, "loopingComposites")
-            .mockReturnValue([]);
-        // The update that hits the loop is stopped, and the error is
-        // logged rather than returned to the action.
-        const errorSpy = vi
-            .spyOn(console, "error")
-            .mockImplementation(() => {});
-        let nLoopingCalls: number;
-        let logged: string[];
-        try {
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: miIdx,
-                core,
-            }).catch(() => {});
-        } finally {
-            nLoopingCalls = loopingSpy.mock.calls.length;
-            logged = errorSpy.mock.calls.map((args) => String(args[0]));
-            queueSpy.mockRestore();
-            loopingSpy.mockRestore();
-            errorSpy.mockRestore();
-        }
+            const miIdx = await resolvePathToNodeIdx("mi");
 
-        expect(nLoopingCalls).eq(1);
-        expect(logged).toContain(
-            "Error: Seem to have an infinite loop while calculating replacement changes. Circular dependency involving these components: <conditionalContent> (line 2).",
-        );
-    });
+            const ConditionalContent = (
+                await import("../../components/ConditionalContent")
+            ).default;
+            const original = ConditionalContent.calculateReplacementChanges;
+            const queueSpy = vi
+                .spyOn(ConditionalContent, "calculateReplacementChanges")
+                .mockImplementation(async function (this: any, args: any) {
+                    core.core!.updateInfo.compositesToUpdateReplacements.add(
+                        args.component.componentIdx,
+                    );
+                    return original.call(this, args);
+                });
+            // As if no composite had been queued in every recent pass, which is
+            // what happens when the components looping are not composites.
+            const loopingSpy = vi
+                .spyOn(core.core!.essentialValueWriter, "loopingComposites")
+                .mockReturnValue([]);
+            // The update that hits the loop is stopped, and the error is
+            // logged rather than returned to the action.
+            const errorSpy = vi
+                .spyOn(console, "error")
+                .mockImplementation(() => {});
+            let nLoopingCalls: number;
+            let logged: string[];
+            try {
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: miIdx,
+                    core,
+                }).catch(() => {});
+            } finally {
+                nLoopingCalls = loopingSpy.mock.calls.length;
+                logged = errorSpy.mock.calls.map((args) => String(args[0]));
+                queueSpy.mockRestore();
+                loopingSpy.mockRestore();
+                errorSpy.mockRestore();
+            }
+
+            expect(nLoopingCalls).eq(1);
+            expect(logged).toContain(
+                "Error: Seem to have an infinite loop while calculating replacement changes. Circular dependency involving these components: <conditionalContent> (line 2).",
+            );
+        },
+    );
 });
 
 /**

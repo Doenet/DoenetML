@@ -499,8 +499,11 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
-    it("<tally>: categories keep the values' type, after a reload too", async () => {
-        const doenetML = `
+    it(
+        "<tally>: categories keep the values' type, after a reload too",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <tally name="t1">1 10 2 1</tally>
 <p name="p1">$t1.categories</p>
 <p name="q1"><sort>$t1.categories</sort></p>
@@ -513,47 +516,49 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
 <tally name="t5" type="text">b a</tally>
 <p name="p5">$t5.categories</p>
 `;
-        const expected = {
-            p1: ["1, 2, 10", "mathList"],
-            p2: ["1/2, x", "mathList"],
-            p3: ["1, x", "mathList"],
-            p4: ["1, 2", "numberList"],
-            p5: ["a, b", "textList"],
-        };
-        for (const asLists of [true, false]) {
-            let initialState: string | undefined = undefined;
-            for (const pass of ["first", "reloaded"]) {
-                setListFormsEnabled(asLists);
-                try {
-                    const { core, resolvePathToNodeIdx, scoreState } =
-                        await createTestCore({ doenetML, initialState });
-                    const stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    for (const [name, [text, type]] of Object.entries(
-                        expected,
-                    )) {
-                        const p =
-                            stateVariables[await resolvePathToNodeIdx(name)];
-                        const label = `${name}, asLists ${asLists}, ${pass}`;
-                        expect(p.stateValues.text, label).eq(text);
-                        const child = p.activeChildren[0];
+            const expected = {
+                p1: ["1, 2, 10", "mathList"],
+                p2: ["1/2, x", "mathList"],
+                p3: ["1, x", "mathList"],
+                p4: ["1, 2", "numberList"],
+                p5: ["a, b", "textList"],
+            };
+            for (const asLists of [true, false]) {
+                let initialState: string | undefined = undefined;
+                for (const pass of ["first", "reloaded"]) {
+                    setListFormsEnabled(asLists);
+                    try {
+                        const { core, resolvePathToNodeIdx, scoreState } =
+                            await createTestCore({ doenetML, initialState });
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        for (const [name, [text, type]] of Object.entries(
+                            expected,
+                        )) {
+                            const p =
+                                stateVariables[
+                                    await resolvePathToNodeIdx(name)
+                                ];
+                            const label = `${name}, asLists ${asLists}, ${pass}`;
+                            expect(p.stateValues.text, label).eq(text);
+                            const child = p.activeChildren[0];
+                            expect(
+                                stateVariables[child.componentIdx]
+                                    .componentType,
+                                label,
+                            ).eq(type);
+                        }
                         expect(
-                            stateVariables[child.componentIdx].componentType,
-                            label,
-                        ).eq(type);
+                            stateVariables[await resolvePathToNodeIdx("q1")]
+                                .stateValues.text,
+                        ).eq("1, 2, 10");
+                        await core.saveImmediately();
+                        initialState = scoreState.state;
+                    } finally {
+                        setListFormsEnabled(true);
                     }
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("q1")]
-                            .stateValues.text,
-                    ).eq("1, 2, 10");
-                    await core.saveImmediately();
-                    initialState = scoreState.state;
-                } finally {
-                    setListFormsEnabled(true);
                 }
             }
-        }
-    });
+        },
+    );
 });

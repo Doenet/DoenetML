@@ -921,9 +921,12 @@ describe("Booleans and numbers kept apart @group2", () => {
     );
 
     // D67 decision 1 (#2656 item 2)
-    it("convertBoolean counts every boolean in its expression", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "convertBoolean counts every boolean in its expression",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="bi" prefill="true"><label>b</label></booleanInput>
     <boolean name="b">$bi</boolean>
     <number name="n">2</number>
@@ -941,82 +944,83 @@ describe("Booleans and numbers kept apart @group2", () => {
     <number name="n12" convertBoolean>$b + True</number>
     <p name="p">$n6 $n7</p>
     `,
-        });
-        const values = async () => {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const result: Record<string, any> = {};
-            for (const name of [
-                "n1",
-                "n2",
-                "n3",
-                "n4",
-                "n5",
-                "n6",
-                "n7",
-                "n8",
-                "n9",
-                "n10",
-                "n11",
-                "n12",
-            ]) {
-                const stateValues =
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .stateValues;
-                result[name] = stateValues.valueMissing
-                    ? "＿"
-                    : stateValues.value;
-            }
-            result.p =
-                stateVariables[
-                    await resolvePathToNodeIdx("p")
-                ].stateValues.text;
-            return result;
-        };
+            });
+            const values = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result: Record<string, any> = {};
+                for (const name of [
+                    "n1",
+                    "n2",
+                    "n3",
+                    "n4",
+                    "n5",
+                    "n6",
+                    "n7",
+                    "n8",
+                    "n9",
+                    "n10",
+                    "n11",
+                    "n12",
+                ]) {
+                    const stateValues =
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues;
+                    result[name] = stateValues.valueMissing
+                        ? "＿"
+                        : stateValues.value;
+                }
+                result.p =
+                    stateVariables[
+                        await resolvePathToNodeIdx("p")
+                    ].stateValues.text;
+                return result;
+            };
 
-        expect(await values()).eqls({
-            n1: 2,
-            n2: 2,
-            n3: 2,
-            n4: 0,
-            n5: 1,
-            n6: "＿",
-            n7: "＿",
-            n8: 2,
-            n9: 2,
-            n10: 2,
-            // letters written apart are a product of unknowns, not the word
-            n11: NaN,
-            n12: 2,
-            p: "＿ ＿",
-        });
+            expect(await values()).eqls({
+                n1: 2,
+                n2: 2,
+                n3: 2,
+                n4: 0,
+                n5: 1,
+                n6: "＿",
+                n7: "＿",
+                n8: 2,
+                n9: 2,
+                n10: 2,
+                // letters written apart are a product of unknowns, not the word
+                n11: NaN,
+                n12: 2,
+                p: "＿ ＿",
+            });
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        expect(await values()).eqls({
-            n1: 1,
-            n2: 1,
-            n3: 0,
-            n4: 0,
-            n5: 0,
-            n6: "＿",
-            n7: "＿",
-            n8: 1,
-            n9: 2,
-            n10: 2,
-            n11: NaN,
-            n12: 1,
-            p: "＿ ＿",
-        });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            expect(await values()).eqls({
+                n1: 1,
+                n2: 1,
+                n3: 0,
+                n4: 0,
+                n5: 0,
+                n6: "＿",
+                n7: "＿",
+                n8: 1,
+                n9: 2,
+                n10: 2,
+                n11: NaN,
+                n12: 1,
+                p: "＿ ＿",
+            });
 
-        // the author asked for the conversion, so none is a mix
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
-    });
+            // the author asked for the conversion, so none is a mix
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
+        },
+    );
 
     it(
         "a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VAL-5, D88)",

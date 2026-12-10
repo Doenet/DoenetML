@@ -3426,7 +3426,7 @@ describe("MathInput tag tests @group2", async () => {
         expect(mi2Text).eq("0.0000000007000000000");
     });
 
-    it("display digits", async () => {
+    it("display digits", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <text>a</text>
@@ -4234,7 +4234,7 @@ describe("MathInput tag tests @group2", async () => {
         ).eqls(["*", 6.05, ["^", "e", ["*", 0.0000073, "y"]]]);
     });
 
-    it("display decimals", async () => {
+    it("display decimals", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>a: <mathInput name="a" displayDecimals="2" prefill="sin(2x)"/></p>
@@ -4765,7 +4765,7 @@ describe("MathInput tag tests @group2", async () => {
         ).eqls(["*", 6.04752934, ["^", "e", ["*", 0.0000073, "y"]]]);
     });
 
-    it("display small as zero", async () => {
+    it("display small as zero", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <text>a</text>
@@ -5638,9 +5638,12 @@ describe("MathInput tag tests @group2", async () => {
         ).eq("0");
     });
 
-    it("display digits, change from downstream", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "display digits, change from downstream",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>a: <mathInput name="a" displayDigits="5" prefill="3"/></p>
 
     <p>b: <math name="b" displayDigits="10">5</math></p>
@@ -5650,132 +5653,139 @@ describe("MathInput tag tests @group2", async () => {
       <point name="p">($a, $b2)</point>
     </graph>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.value
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .valueForDisplay.tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[0]
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues
-                .valueForDisplay.tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues
-                .valueForDisplay.tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[1]
-                .tree,
-        ).eq(5);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .value.tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[0].tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[1].tree,
+            ).eq(5);
 
-        await updateMathInputValue({
-            latex: "2.4295639461593",
-            componentIdx: await resolvePathToNodeIdx("a"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "9.3935596792746",
-            componentIdx: await resolvePathToNodeIdx("b2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValue({
+                latex: "2.4295639461593",
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "9.3935596792746",
+                componentIdx: await resolvePathToNodeIdx("b2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.value
-                .tree,
-        ).eq(2.4295639461593);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .valueForDisplay.tree,
-        ).eq(2.4296);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[0]
-                .tree,
-        ).eq(2.4295639461593);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value
-                .tree,
-        ).eq(9.3935596792746);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues
-                .valueForDisplay.tree,
-        ).eq(9.393559679);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value
-                .tree,
-        ).eq(9.3935596792746);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues
-                .valueForDisplay.tree,
-        ).eq(9.39);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[1]
-                .tree,
-        ).eq(9.3935596792746);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .value.tree,
+            ).eq(2.4295639461593);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(2.4296);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[0].tree,
+            ).eq(2.4295639461593);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value.tree,
+            ).eq(9.3935596792746);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(9.393559679);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value.tree,
+            ).eq(9.3935596792746);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(9.39);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[1].tree,
+            ).eq(9.3935596792746);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            x: 7.936497798143,
-            y: 2.142218345836,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                x: 7.936497798143,
+                y: 2.142218345836,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.value
-                .tree,
-        ).eq(7.936497798143);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .valueForDisplay.tree,
-        ).eq(7.9365);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[0]
-                .tree,
-        ).eq(7.936497798143);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value
-                .tree,
-        ).eq(2.142218345836);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues
-                .valueForDisplay.tree,
-        ).eq(2.142218346);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value
-                .tree,
-        ).eq(2.142218345836);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues
-                .valueForDisplay.tree,
-        ).eq(2.14);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[1]
-                .tree,
-        ).eq(2.142218345836);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .value.tree,
+            ).eq(7.936497798143);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(7.9365);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[0].tree,
+            ).eq(7.936497798143);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value.tree,
+            ).eq(2.142218345836);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(2.142218346);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value.tree,
+            ).eq(2.142218345836);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(2.14);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[1].tree,
+            ).eq(2.142218345836);
+        },
+    );
 
-    it("display decimals, change from downstream", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "display decimals, change from downstream",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>a: <mathInput name="a" displayDecimals="4" prefill="3"/></p>
 
     <p>b: <math name="b" displayDigits="10">5</math></p>
@@ -5785,129 +5795,133 @@ describe("MathInput tag tests @group2", async () => {
       <point name="p">($a, $b2)</point>
     </graph>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.value
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .valueForDisplay.tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[0]
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues
-                .valueForDisplay.tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues
-                .valueForDisplay.tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[1]
-                .tree,
-        ).eq(5);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .value.tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[0].tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[1].tree,
+            ).eq(5);
 
-        await updateMathInputValue({
-            latex: "2.4295639461593",
-            componentIdx: await resolvePathToNodeIdx("a"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "9.3935596792746",
-            componentIdx: await resolvePathToNodeIdx("b2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValue({
+                latex: "2.4295639461593",
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "9.3935596792746",
+                componentIdx: await resolvePathToNodeIdx("b2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.value
-                .tree,
-        ).eq(2.4295639461593);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .valueForDisplay.tree,
-        ).eq(2.4296);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[0]
-                .tree,
-        ).eq(2.4295639461593);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value
-                .tree,
-        ).eq(9.3935596792746);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues
-                .valueForDisplay.tree,
-        ).eq(9.393559679);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value
-                .tree,
-        ).eq(9.3935596792746);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues
-                .valueForDisplay.tree,
-        ).eq(9.39);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[1]
-                .tree,
-        ).eq(9.3935596792746);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .value.tree,
+            ).eq(2.4295639461593);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(2.4296);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[0].tree,
+            ).eq(2.4295639461593);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value.tree,
+            ).eq(9.3935596792746);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(9.393559679);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value.tree,
+            ).eq(9.3935596792746);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(9.39);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[1].tree,
+            ).eq(9.3935596792746);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            x: 7.936497798143,
-            y: 2.142218345836,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                x: 7.936497798143,
+                y: 2.142218345836,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.value
-                .tree,
-        ).eq(7.936497798143);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .valueForDisplay.tree,
-        ).eq(7.9365);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[0]
-                .tree,
-        ).eq(7.936497798143);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value
-                .tree,
-        ).eq(2.142218345836);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues
-                .valueForDisplay.tree,
-        ).eq(2.142218346);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value
-                .tree,
-        ).eq(2.142218345836);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues
-                .valueForDisplay.tree,
-        ).eq(2.14);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs[1]
-                .tree,
-        ).eq(2.142218345836);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .value.tree,
+            ).eq(7.936497798143);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(7.9365);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[0].tree,
+            ).eq(7.936497798143);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value.tree,
+            ).eq(2.142218345836);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(2.142218346);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value.tree,
+            ).eq(2.142218345836);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(2.14);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .xs[1].tree,
+            ).eq(2.142218345836);
+        },
+    );
 
     it("substitute unicode", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -8754,7 +8768,7 @@ describe("MathInput tag tests @group2", async () => {
         ).eqls(["tuple", 1, 7]);
     });
 
-    it("mathInput with number child", async () => {
+    it("mathInput with number child", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><mathInput name="mi" ><number /></mathInput></p>
@@ -9041,579 +9055,593 @@ describe("MathInput tag tests @group2", async () => {
         ).eqls(2 / 3);
     });
 
-    it("mathInput with number child, do not hide NaN", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathInput with number child, do not hide NaN",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><mathInput name="mi" hideNaN="false"><number /></mathInput></p>
   <p>Value: <math extend="$mi.value" name="mv" /></p>
   <p>Immediate Value: <math extend="$mi.immediateValue" name="miv" /></p>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("NaN");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(NaN);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(NaN);
 
-        // type a number
+            // type a number
 
-        await updateMathInputImmediateValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputImmediateValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("5");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("5");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(5);
 
-        // update value (e.g., hit enter)
+            // update value (e.g., hit enter)
 
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("5");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("5");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(5);
 
-        // type pi
+            // type pi
 
-        await updateMathInputImmediateValue({
-            latex: "\\pi",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputImmediateValue({
+                latex: "\\pi",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls("pi");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("\\pi");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls("pi");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls("pi");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("\\pi");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls("pi");
 
-        // update value (e.g., hit enter)
+            // update value (e.g., hit enter)
 
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(3.141592654);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(3.141592654);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("3.141592654");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(3.141592654);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(3.141592654);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("3.141592654");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(Math.PI);
 
-        // type x
-        await updateMathInputImmediateValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // type x
+            await updateMathInputImmediateValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(3.141592654);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(3.141592654);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls("x");
 
-        // update value (e.g., hit enter)
+            // update value (e.g., hit enter)
 
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("NaN");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(NaN);
 
-        // type 2/3
+            // type 2/3
 
-        await updateMathInputImmediateValue({
-            latex: "2/3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputImmediateValue({
+                latex: "2/3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(["/", 2, 3]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("2/3");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(["/", 2, 3]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(["/", 2, 3]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("2/3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(["/", 2, 3]);
 
-        // update value (e.g., hit enter)
+            // update value (e.g., hit enter)
 
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(2 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(0.6666666667);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(2 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(0.6666666667);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("0.6666666667");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(2 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(2 / 3);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(2 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(0.6666666667);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(2 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(0.6666666667);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("0.6666666667");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(2 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(2 / 3);
+        },
+    );
 
-    it("mathInput with number child, value on NaN", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathInput with number child, value on NaN",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><mathInput name="mi"><number valueOnNaN='0' /></mathInput></p>
   <p>Value: <math extend="$mi.value" name="mv" /></p>
   <p>Immediate Value: <math extend="$mi.immediateValue" name="miv" /></p>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("0");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(0);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("0");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(0);
 
-        // type a number
+            // type a number
 
-        await updateMathInputImmediateValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputImmediateValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("5");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("5");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(5);
 
-        // update value (e.g., hit enter)
+            // update value (e.g., hit enter)
 
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("5");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("5");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(5);
 
-        // type pi
+            // type pi
 
-        await updateMathInputImmediateValue({
-            latex: "\\pi",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputImmediateValue({
+                latex: "\\pi",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls("pi");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("\\pi");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls("pi");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls("pi");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("\\pi");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls("pi");
 
-        // update value (e.g., hit enter)
+            // update value (e.g., hit enter)
 
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(3.141592654);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(3.141592654);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("3.141592654");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(3.141592654);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(3.141592654);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("3.141592654");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(Math.PI);
 
-        // type x
-        await updateMathInputImmediateValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // type x
+            await updateMathInputImmediateValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(3.141592654);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(Math.PI);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(3.141592654);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(Math.PI);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls("x");
 
-        // update value (e.g., hit enter)
+            // update value (e.g., hit enter)
 
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("0");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("0");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(0);
 
-        // type 2/3
+            // type 2/3
 
-        await updateMathInputImmediateValue({
-            latex: "2/3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputImmediateValue({
+                latex: "2/3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(["/", 2, 3]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("2/3");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(["/", 2, 3]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(["/", 2, 3]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("2/3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(["/", 2, 3]);
 
-        // update value (e.g., hit enter)
+            // update value (e.g., hit enter)
 
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues.value
-                .tree,
-        ).eqls(2 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(0.6666666667);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues.value
-                .tree,
-        ).eqls(2 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("miv")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(0.6666666667);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .rawRendererValue,
-        ).eqls("0.6666666667");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eqls(2 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .immediateValue.tree,
-        ).eqls(2 / 3);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .value.tree,
+            ).eqls(2 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(0.6666666667);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .value.tree,
+            ).eqls(2 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("miv")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(0.6666666667);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .rawRendererValue,
+            ).eqls("0.6666666667");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eqls(2 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .immediateValue.tree,
+            ).eqls(2 / 3);
+        },
+    );
 
     it("mathInput with number child, force positive integer", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -10571,7 +10599,7 @@ describe("MathInput tag tests @group2", async () => {
         ).eqls(["apply", "sqrt", 4]);
     });
 
-    it("valueChanged", async () => {
+    it("valueChanged", { tags: ["internal"] }, async () => {
         let doenetML = `
     <p><mathInput name="mi1" /> <math extend="$mi1" name="mi1a" /> <boolean extend="$mi1.valueChanged" name="mi1changed" /> <math extend="$mi1.immediateValue" name="mi1iva" /> <boolean extend="$mi1.immediateValueChanged" name="mi1ivchanged" /></p>
     <p><mathInput name="mi2" prefill="x" /> <math extend="$mi2" name="mi2a" /> <boolean extend="$mi2.valueChanged" name="mi2changed" /> <math extend="$mi2.immediateValue" name="mi2iva" /> <boolean extend="$mi2.immediateValueChanged" name="mi2ivchanged" /></p>
@@ -11731,61 +11759,65 @@ describe("MathInput tag tests @group2", async () => {
         ).eq(6);
     });
 
-    it("a fixed point follows the mathInputs it reads, but a drag does not change them", async () => {
-        // Typing into the inputs moves the point; dragging the point is
-        // refused, so it never rewrites what was typed.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a fixed point follows the mathInputs it reads, but a drag does not change them",
+        { tags: ["internal"] },
+        async () => {
+            // Typing into the inputs moves the point; dragging the point is
+            // refused, so it never rewrites what was typed.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="userX" prefill="1" />
     <mathInput name="userY" prefill="2" />
     <graph>
     <point name="B" fixed>($userX, $userY)</point>
     </graph>
     `,
-        });
+            });
 
-        async function check_items(x: number, y: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("userX")].stateValues
-                    .value.tree,
-            ).eq(x);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("userY")].stateValues
-                    .value.tree,
-            ).eq(y);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("B")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([x, y]);
-        }
+            async function check_items(x: number, y: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("userX")]
+                        .stateValues.value.tree,
+                ).eq(x);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("userY")]
+                        .stateValues.value.tree,
+                ).eq(y);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("B")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([x, y]);
+            }
 
-        await check_items(1, 2);
+            await check_items(1, 2);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("userX"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "-4",
-            componentIdx: await resolvePathToNodeIdx("userY"),
-            core,
-        });
-        await check_items(3, -4);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("userX"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "-4",
+                componentIdx: await resolvePathToNodeIdx("userY"),
+                core,
+            });
+            await check_items(3, -4);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("B"),
-            x: 7,
-            y: 8,
-            core,
-        });
-        await check_items(3, -4);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("B"),
+                x: 7,
+                y: 8,
+                core,
+            });
+            await check_items(3, -4);
+        },
+    );
 
     it("mathInput specifying point -- product, make invertible", async () => {
         // x-coordinate of a point is product of mathInputs
@@ -11871,7 +11903,7 @@ describe("MathInput tag tests @group2", async () => {
         ).eq(6);
     });
 
-    it("vector and matrix components", async () => {
+    it("vector and matrix components", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Value: <mathInput name="mi" /></p>
@@ -12366,7 +12398,7 @@ describe("MathInput tag tests @group2", async () => {
         expect(diagnosticsByType.accessibility[1].position.end.line).eq(6);
     });
 
-    it("with description", async () => {
+    it("with description", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><mathInput name="mi">
@@ -12497,40 +12529,47 @@ describe("MathInput tag tests @group2", async () => {
         ).eq(false);
     });
 
-    it("invalid additionalFunctionNames entries emit a warning positioned on that attribute", async () => {
-        // MathQuill's `autoOperatorNames` validator throws on any
-        // per-entry token shorter than 2 chars or containing anything
-        // outside letters/pipes/dashes. The `effectiveFunctionNames`
-        // state variable filters those tokens via the shared helper
-        // and emits a per-attribute `warning` diagnostic so the
-        // editor's squiggle covers just the offending attribute.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<mathInput name="mi" additionalFunctionNames="erf e f1" />`,
-        });
+    it(
+        "invalid additionalFunctionNames entries emit a warning positioned on that attribute",
+        { tags: ["internal"] },
+        async () => {
+            // MathQuill's `autoOperatorNames` validator throws on any
+            // per-entry token shorter than 2 chars or containing anything
+            // outside letters/pipes/dashes. The `effectiveFunctionNames`
+            // state variable filters those tokens via the shared helper
+            // and emits a per-attribute `warning` diagnostic so the
+            // editor's squiggle covers just the offending attribute.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<mathInput name="mi" additionalFunctionNames="erf e f1" />`,
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const effective =
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .effectiveFunctionNames;
-        expect(effective).toContain("erf");
-        expect(effective).not.toContain("e");
-        expect(effective).not.toContain("f1");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const effective =
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .effectiveFunctionNames;
+            expect(effective).toContain("erf");
+            expect(effective).not.toContain("e");
+            expect(effective).not.toContain("f1");
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(1);
-        const warning = diagnosticsByType.warnings[0];
-        expect(warning.message).toContain("additionalFunctionNames");
-        expect(warning.message).toContain("'e'");
-        expect(warning.message).toContain("'f1'");
-        // Position spans the `additionalFunctionNames="..."` attribute,
-        // not the entire `<mathInput ... />` element.
-        const attrStart = `<mathInput name="mi" `.length;
-        expect(warning.position.start.column).eq(attrStart + 1);
-        expect(warning.position.end.column).eq(
-            attrStart + `additionalFunctionNames="erf e f1"`.length + 1,
-        );
-    });
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.errors.length).eq(0);
+            expect(diagnosticsByType.warnings.length).eq(1);
+            const warning = diagnosticsByType.warnings[0];
+            expect(warning.message).toContain("additionalFunctionNames");
+            expect(warning.message).toContain("'e'");
+            expect(warning.message).toContain("'f1'");
+            // Position spans the `additionalFunctionNames="..."` attribute,
+            // not the entire `<mathInput ... />` element.
+            const attrStart = `<mathInput name="mi" `.length;
+            expect(warning.position.start.column).eq(attrStart + 1);
+            expect(warning.position.end.column).eq(
+                attrStart + `additionalFunctionNames="erf e f1"`.length + 1,
+            );
+        },
+    );
 
     it("invalid resetFunctionNames entries emit a warning positioned on that attribute", async () => {
         let { core } = await createTestCore({

@@ -166,9 +166,12 @@ describe("Feedback tag tests @group1", async () => {
         await check_items(hidden1, hidden2, currentResponse, submittedResponse);
     }
 
-    it("feedback from answer value or credit", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "feedback from answer value or credit",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><answer name="ans">x+y</answer></p>
     <feedback name="ffc" condition="$ans.creditAchieved = 1">
         <p name="pfc">You got full credit!</p>
@@ -180,14 +183,18 @@ describe("Feedback tag tests @group1", async () => {
         <p name="pba">That's a bad answer.</p>
     </feedback>
   `,
-        });
+            });
 
-        await test_three_feedbacks(core, resolvePathToNodeIdx, true);
-    });
+            await test_three_feedbacks(core, resolvePathToNodeIdx, true);
+        },
+    );
 
-    it("feedback from answer value or credit, set showFeedback=false", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "feedback from answer value or credit, set showFeedback=false",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><answer name="ans">x+y</answer></p>
     <feedback name="ffc" condition="$ans.creditAchieved = 1">
         <p name="pfc">You got full credit!</p>
@@ -199,13 +206,14 @@ describe("Feedback tag tests @group1", async () => {
         <p name="pba">That's a bad answer.</p>
     </feedback>
   `,
-            flags: { showFeedback: false },
-        });
+                flags: { showFeedback: false },
+            });
 
-        await test_three_feedbacks(core, resolvePathToNodeIdx, false);
-    });
+            await test_three_feedbacks(core, resolvePathToNodeIdx, false);
+        },
+    );
 
-    it("feedback from award", async () => {
+    it("feedback from award", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><answer name="ans">
@@ -930,105 +938,113 @@ describe("Feedback tag tests @group1", async () => {
         await check_items(submittedChoice1, submittedChoice2);
     });
 
-    it("feedback for any incorrect response", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "feedback for any incorrect response",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><answer type="text" name="ans">hello there</answer></p>
   <feedback name="f" condition="$(ans.creditAchieved) != 1 and $(ans.responseHasBeenSubmitted) ">
     <p name="p">Your response <em>$ans.submittedResponse</em> is incorrect.</p>
   </feedback>
   `,
-        });
+            });
 
-        async function check_items(response?: string) {
-            const stateVariables = await core.returnAllStateVariables(
+            async function check_items(response?: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                let credit = response === "hello there" ? 1 : 0;
+                let hidden =
+                    response === undefined || response === "hello there";
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.creditAchieved,
+                ).eq(credit);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                        .hidden,
+                ).eq(hidden);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .hidden,
+                ).eq(hidden);
+
+                if (!hidden) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("p")]
+                            .stateValues.text,
+                    ).eq(`Your response ${response} is incorrect.`);
+                }
+            }
+
+            let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-
-            let credit = response === "hello there" ? 1 : 0;
-            let hidden = response === undefined || response === "hello there";
-
-            expect(
+            let tiIdx =
                 stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .creditAchieved,
-            ).eq(credit);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                    .hidden,
-            ).eq(hidden);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .hidden,
-            ).eq(hidden);
+                    .inputChildren[0].componentIdx;
 
-            if (!hidden) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                        .text,
-                ).eq(`Your response ${response} is incorrect.`);
-            }
-        }
+            await check_items();
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let tiIdx =
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .inputChildren[0].componentIdx;
+            // Submit incorrect answer
+            let response = "wrong";
+            await updateTextInputValue({
+                text: response,
+                componentIdx: tiIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            await check_items(response);
 
-        await check_items();
+            // Submit correct answer
+            response = "hello there";
+            await updateTextInputValue({
+                text: response,
+                componentIdx: tiIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            await check_items(response);
 
-        // Submit incorrect answer
-        let response = "wrong";
-        await updateTextInputValue({
-            text: response,
-            componentIdx: tiIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        await check_items(response);
+            // Submit blank answer
+            response = "";
+            await updateTextInputValue({
+                text: response,
+                componentIdx: tiIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            await check_items(response);
 
-        // Submit correct answer
-        response = "hello there";
-        await updateTextInputValue({
-            text: response,
-            componentIdx: tiIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        await check_items(response);
-
-        // Submit blank answer
-        response = "";
-        await updateTextInputValue({
-            text: response,
-            componentIdx: tiIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        await check_items(response);
-
-        // Submit another incorrect answer
-        response = "bye";
-        await updateTextInputValue({
-            text: response,
-            componentIdx: tiIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        await check_items(response);
-    });
+            // Submit another incorrect answer
+            response = "bye";
+            await updateTextInputValue({
+                text: response,
+                componentIdx: tiIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            await check_items(response);
+        },
+    );
 
     async function test_feedback_defined_in_awards(
         core: PublicDoenetMLCore,
@@ -1611,12 +1627,15 @@ describe("Feedback tag tests @group1", async () => {
         );
     });
 
-    it("feedback defined in a choice with negative credit is shown when submitted", async () => {
-        // A negative credit counts as 0, so submitting that choice is recorded
-        // like any other wrong choice and shows its own feedback, rather than
-        // leaving the previous submission's feedback in place.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "feedback defined in a choice with negative credit is shown when submitted",
+        { tags: ["internal"] },
+        async () => {
+            // A negative credit counts as 0, so submitting that choice is recorded
+            // like any other wrong choice and shows its own feedback, rather than
+            // leaving the previous submission's feedback in place.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <answer name="ans">
       <choiceInput name="ci">
       <choice feedbackText="meow" credit="0.5">cat</choice>
@@ -1626,34 +1645,35 @@ describe("Feedback tag tests @group1", async () => {
 
     <feedback extend="$ans.feedback1" name="f1" />
   `,
-        });
-
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        const ciIdx = await resolvePathToNodeIdx("ci");
-        const f1Idx = await resolvePathToNodeIdx("f1");
-
-        for (const [index, text] of [
-            [1, "meow"],
-            [2, "grr"],
-        ] as const) {
-            await updateSelectedIndices({
-                componentIdx: ciIdx,
-                selectedIndices: [index],
-                core,
             });
-            await submitAnswer({ componentIdx: ansIdx, core });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(stateVariables[ciIdx].stateValues.submittedIndices).eqls([
-                index,
-            ]);
-            expect(stateVariables[f1Idx].stateValues.feedbackText).eq(text);
-            expect(stateVariables[f1Idx].stateValues.hide).eq(false);
-        }
-    });
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const ciIdx = await resolvePathToNodeIdx("ci");
+            const f1Idx = await resolvePathToNodeIdx("f1");
+
+            for (const [index, text] of [
+                [1, "meow"],
+                [2, "grr"],
+            ] as const) {
+                await updateSelectedIndices({
+                    componentIdx: ciIdx,
+                    selectedIndices: [index],
+                    core,
+                });
+                await submitAnswer({ componentIdx: ansIdx, core });
+
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(stateVariables[ciIdx].stateValues.submittedIndices).eqls(
+                    [index],
+                );
+                expect(stateVariables[f1Idx].stateValues.feedbackText).eq(text);
+                expect(stateVariables[f1Idx].stateValues.hide).eq(false);
+            }
+        },
+    );
 
     it("feedback updated with target", async () => {
         let doenetML = `
@@ -2450,7 +2470,7 @@ describe("Feedback tag tests @group1", async () => {
         ).eq(false);
     });
 
-    it("feedback from numSubmissions", async () => {
+    it("feedback from numSubmissions", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><answer name="ans">x</answer></p>
@@ -2538,7 +2558,7 @@ describe("Feedback tag tests @group1", async () => {
             .map((child: any) => stateVariables[child.componentIdx]);
     }
 
-    it("feedback inside shuffle", async () => {
+    it("feedback inside shuffle", { tags: ["internal"] }, async () => {
         // A shuffle renders shadow copies of its children, which have no
         // prop variable. Such a copy used to crash the whole document.
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2569,9 +2589,12 @@ describe("Feedback tag tests @group1", async () => {
         expect(textToHidden).eqls({ shown: false, hidden: true });
     });
 
-    it("feedback on an answer inside a shuffled problem", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "feedback on an answer inside a shuffled problem",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <div name="d">
     <shuffle>
       <problem>
@@ -2585,54 +2608,55 @@ describe("Feedback tag tests @group1", async () => {
     </shuffle>
   </div>
   `,
-        });
-
-        async function getRendered() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const problems = componentChildren(
-                stateVariables[await resolvePathToNodeIdx("d")],
-                stateVariables,
-            );
-            expect(problems.map((prob) => prob.componentType)).eqls([
-                "problem",
-                "problem",
-            ]);
-            return problems.map((prob) => {
-                const children = componentChildren(prob, stateVariables);
-                const answer = children.find(
-                    (comp) => comp.componentType === "answer",
-                )!;
-                const feedback = children.find(
-                    (comp) => comp.componentType === "feedback",
-                )!;
-                return {
-                    answerIdx: answer.componentIdx,
-                    text: componentChildren(feedback, stateVariables)[0]
-                        .stateValues.text,
-                    hidden: feedback.stateValues.hidden,
-                };
             });
-        }
 
-        let rendered = await getRendered();
-        expect(rendered.map((r) => r.hidden)).eqls([true, true]);
+            async function getRendered() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const problems = componentChildren(
+                    stateVariables[await resolvePathToNodeIdx("d")],
+                    stateVariables,
+                );
+                expect(problems.map((prob) => prob.componentType)).eqls([
+                    "problem",
+                    "problem",
+                ]);
+                return problems.map((prob) => {
+                    const children = componentChildren(prob, stateVariables);
+                    const answer = children.find(
+                        (comp) => comp.componentType === "answer",
+                    )!;
+                    const feedback = children.find(
+                        (comp) => comp.componentType === "feedback",
+                    )!;
+                    return {
+                        answerIdx: answer.componentIdx,
+                        text: componentChildren(feedback, stateVariables)[0]
+                            .stateValues.text,
+                        hidden: feedback.stateValues.hidden,
+                    };
+                });
+            }
 
-        // Submit the first rendered problem's answer; only its feedback shows
-        await submitAnswer({ componentIdx: rendered[0].answerIdx, core });
-        rendered = await getRendered();
-        expect(rendered.map((r) => r.hidden)).eqls([false, true]);
+            let rendered = await getRendered();
+            expect(rendered.map((r) => r.hidden)).eqls([true, true]);
 
-        await submitAnswer({ componentIdx: rendered[1].answerIdx, core });
-        rendered = await getRendered();
-        expect(rendered.map((r) => r.hidden)).eqls([false, false]);
-        expect(rendered.map((r) => r.text).sort()).eqls([
-            "submitted 1",
-            "submitted 2",
-        ]);
-    });
+            // Submit the first rendered problem's answer; only its feedback shows
+            await submitAnswer({ componentIdx: rendered[0].answerIdx, core });
+            rendered = await getRendered();
+            expect(rendered.map((r) => r.hidden)).eqls([false, true]);
+
+            await submitAnswer({ componentIdx: rendered[1].answerIdx, core });
+            rendered = await getRendered();
+            expect(rendered.map((r) => r.hidden)).eqls([false, false]);
+            expect(rendered.map((r) => r.text).sort()).eqls([
+                "submitted 1",
+                "submitted 2",
+            ]);
+        },
+    );
 
     it("feedback copied with extend", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2668,12 +2692,15 @@ describe("Feedback tag tests @group1", async () => {
         await check_hidden(false);
     });
 
-    it("copies of an award's feedback hide when the award has none", async () => {
-        // A copy of `$award.feedback` is not itself a prop shadow, so it
-        // must inherit the hiding from its source rather than showing an
-        // empty feedback.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copies of an award's feedback hide when the award has none",
+        { tags: ["internal"] },
+        async () => {
+            // A copy of `$award.feedback` is not itself a prop shadow, so it
+            // must inherit the hiding from its source rather than showing an
+            // empty feedback.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><answer name="ans">
     <mathInput name="mi" />
     <award name="award1" feedbackText="good"><math>x</math></award>
@@ -2685,61 +2712,65 @@ describe("Feedback tag tests @group1", async () => {
   <p name="p">$f1</p>
   <div name="d"><shuffle><feedback extend="$f1" /><p>A</p></shuffle></div>
   `,
-        });
+            });
 
-        async function check_hidden(hidden: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const copies = [
-                ...["f1", "f2", "f3"].map(
-                    async (name) =>
-                        stateVariables[await resolvePathToNodeIdx(name)],
-                ),
-                ...["p", "d"].map(async (name) =>
-                    componentChildren(
-                        stateVariables[await resolvePathToNodeIdx(name)],
-                        stateVariables,
-                    ).find((comp) => comp.componentType === "feedback"),
-                ),
-            ];
-            for (const comp of await Promise.all(copies)) {
-                expect(comp.stateValues.hidden).eq(hidden);
+            async function check_hidden(hidden: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const copies = [
+                    ...["f1", "f2", "f3"].map(
+                        async (name) =>
+                            stateVariables[await resolvePathToNodeIdx(name)],
+                    ),
+                    ...["p", "d"].map(async (name) =>
+                        componentChildren(
+                            stateVariables[await resolvePathToNodeIdx(name)],
+                            stateVariables,
+                        ).find((comp) => comp.componentType === "feedback"),
+                    ),
+                ];
+                for (const comp of await Promise.all(copies)) {
+                    expect(comp.stateValues.hidden).eq(hidden);
+                }
             }
-        }
 
-        await check_hidden(true);
+            await check_hidden(true);
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        await check_hidden(false);
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            await check_hidden(false);
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        await check_hidden(true);
-    });
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            await check_hidden(true);
+        },
+    );
 
-    it("a shuffled copy of an award's feedback stays as the award's feedback changes", async () => {
-        // When the award gains or loses its feedback, the source feedback is
-        // rebuilt under the same component index, which deletes its shuffled
-        // copy. The shuffle recreates just that copy, in its place.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a shuffled copy of an award's feedback stays as the award's feedback changes",
+        { tags: ["internal"] },
+        async () => {
+            // When the award gains or loses its feedback, the source feedback is
+            // rebuilt under the same component index, which deletes its shuffled
+            // copy. The shuffle recreates just that copy, in its place.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><answer name="ans">
     <mathInput name="mi" />
     <award name="award1" feedbackText="good"><math>x</math></award>
@@ -2750,77 +2781,78 @@ describe("Feedback tag tests @group1", async () => {
     <group><feedback extend="$award1.feedback" /></group>
   </shuffle></div>
   `,
-        });
+            });
 
-        async function getRendered() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return componentChildren(
-                stateVariables[await resolvePathToNodeIdx("d")],
-                stateVariables,
-            ).map((comp) => ({
-                componentIdx: comp.componentIdx,
-                componentType: comp.componentType,
-                hidden: comp.stateValues.hidden,
-                feedbackText: comp.stateValues.feedbackText,
-            }));
-        }
-
-        async function check_feedbacks(feedbackText: string | null) {
-            const rendered = await getRendered();
-            expect(rendered.map((comp) => comp.componentType).sort()).eqls([
-                "feedback",
-                "feedback",
-                "p",
-            ]);
-            for (const comp of rendered) {
-                if (comp.componentType === "feedback") {
-                    expect(comp.hidden).eq(feedbackText === null);
-                    expect(comp.feedbackText).eq(feedbackText);
-                }
+            async function getRendered() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return componentChildren(
+                    stateVariables[await resolvePathToNodeIdx("d")],
+                    stateVariables,
+                ).map((comp) => ({
+                    componentIdx: comp.componentIdx,
+                    componentType: comp.componentType,
+                    hidden: comp.stateValues.hidden,
+                    feedbackText: comp.stateValues.feedbackText,
+                }));
             }
-            return rendered;
-        }
 
-        const initialOrder = (await check_feedbacks(null)).map(
-            (comp) => comp.componentType,
-        );
-        const pIdx = (await getRendered()).find(
-            (comp) => comp.componentType === "p",
-        )!.componentIdx;
+            async function check_feedbacks(feedbackText: string | null) {
+                const rendered = await getRendered();
+                expect(rendered.map((comp) => comp.componentType).sort()).eqls([
+                    "feedback",
+                    "feedback",
+                    "p",
+                ]);
+                for (const comp of rendered) {
+                    if (comp.componentType === "feedback") {
+                        expect(comp.hidden).eq(feedbackText === null);
+                        expect(comp.feedbackText).eq(feedbackText);
+                    }
+                }
+                return rendered;
+            }
 
-        async function submit(latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans"),
-                core,
-            });
-        }
-
-        for (const [latex, feedbackText] of [
-            ["x", "good"],
-            ["y", null],
-            ["x", "good"],
-        ] as const) {
-            await submit(latex);
-            const rendered = await check_feedbacks(feedbackText);
-
-            // The shuffled order is kept, and the `<p>` was not recreated
-            expect(rendered.map((comp) => comp.componentType)).eqls(
-                initialOrder,
+            const initialOrder = (await check_feedbacks(null)).map(
+                (comp) => comp.componentType,
             );
-            expect(
-                rendered.find((comp) => comp.componentType === "p")!
-                    .componentIdx,
-            ).eq(pIdx);
-        }
-    });
+            const pIdx = (await getRendered()).find(
+                (comp) => comp.componentType === "p",
+            )!.componentIdx;
+
+            async function submit(latex: string) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans"),
+                    core,
+                });
+            }
+
+            for (const [latex, feedbackText] of [
+                ["x", "good"],
+                ["y", null],
+                ["x", "good"],
+            ] as const) {
+                await submit(latex);
+                const rendered = await check_feedbacks(feedbackText);
+
+                // The shuffled order is kept, and the `<p>` was not recreated
+                expect(rendered.map((comp) => comp.componentType)).eqls(
+                    initialOrder,
+                );
+                expect(
+                    rendered.find((comp) => comp.componentType === "p")!
+                        .componentIdx,
+                ).eq(pIdx);
+            }
+        },
+    );
 
     it("a copy of an award's feedback keeps its source's hiding", async () => {
         // A `copy` does not follow its source, so it keeps the hiding its
@@ -2868,12 +2900,15 @@ describe("Feedback tag tests @group1", async () => {
         await check_hidden(false);
     });
 
-    it("an index into a shuffle follows its items after a copy is recreated", async () => {
-        // The recreated copy takes the place of the deleted one among the
-        // shuffle's indices, so `$sh[n]` still refers to the nth item shown.
-        // Variant 4 shuffles both feedbacks ahead of the paragraphs.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an index into a shuffle follows its items after a copy is recreated",
+        { tags: ["internal"] },
+        async () => {
+            // The recreated copy takes the place of the deleted one among the
+            // shuffle's indices, so `$sh[n]` still refers to the nth item shown.
+            // Variant 4 shuffles both feedbacks ahead of the paragraphs.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><answer name="ans">
     <mathInput name="mi" />
     <award name="award1" feedbackText="good"><math>x</math></award>
@@ -2889,53 +2924,54 @@ describe("Feedback tag tests @group1", async () => {
   <div name="r">$sh[1] $sh[2] $sh[3] $sh[4] $sh[5]</div>
   <div name="r2">$sh2[1] $sh2[2] $sh2[3] $sh2[4] $sh2[5]</div>
   `,
-            requestedVariantIndex: 4,
-        });
+                requestedVariantIndex: 4,
+            });
 
-        async function check_indices(feedbackText: string | null) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const describeItems = async (name: string) =>
-                componentChildren(
-                    stateVariables[await resolvePathToNodeIdx(name)],
-                    stateVariables,
-                ).map((comp) =>
-                    comp.componentType === "feedback"
-                        ? comp.stateValues.hidden
-                            ? "hidden"
-                            : comp.stateValues.feedbackText
-                        : comp.stateValues.text,
+            async function check_indices(feedbackText: string | null) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
+                const describeItems = async (name: string) =>
+                    componentChildren(
+                        stateVariables[await resolvePathToNodeIdx(name)],
+                        stateVariables,
+                    ).map((comp) =>
+                        comp.componentType === "feedback"
+                            ? comp.stateValues.hidden
+                                ? "hidden"
+                                : comp.stateValues.feedbackText
+                            : comp.stateValues.text,
+                    );
 
-            const shown = await describeItems("d");
-            expect(shown.slice(0, 2)).eqls([
-                feedbackText ?? "hidden",
-                feedbackText ?? "hidden",
-            ]);
-            expect(shown.slice(2).sort()).eqls(["A", "B", "C"]);
-            for (const name of ["d2", "r", "r2"]) {
-                expect(await describeItems(name)).eqls(shown);
+                const shown = await describeItems("d");
+                expect(shown.slice(0, 2)).eqls([
+                    feedbackText ?? "hidden",
+                    feedbackText ?? "hidden",
+                ]);
+                expect(shown.slice(2).sort()).eqls(["A", "B", "C"]);
+                for (const name of ["d2", "r", "r2"]) {
+                    expect(await describeItems(name)).eqls(shown);
+                }
             }
-        }
 
-        await check_indices(null);
+            await check_indices(null);
 
-        for (const [latex, feedbackText] of [
-            ["x", "good"],
-            ["y", null],
-        ] as const) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans"),
-                core,
-            });
-            await check_indices(feedbackText);
-        }
-    });
+            for (const [latex, feedbackText] of [
+                ["x", "good"],
+                ["y", null],
+            ] as const) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans"),
+                    core,
+                });
+                await check_indices(feedbackText);
+            }
+        },
+    );
 });

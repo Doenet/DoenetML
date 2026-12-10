@@ -3905,41 +3905,51 @@ describe("Ray Tag Tests @group1", function () {
         await test_items("dark");
     });
 
-    it("a symbolic endpoint leaves the numerical endpoint NaN, not null", async () => {
-        // `numericalEndpoint` and `numericalThroughpoint` are `forRenderer`.
-        // `Number(null)` is `0`, so while the engine answered `null` an
-        // endpoint with no numeric value was drawn at the origin rather than
-        // not drawn.
-        //
-        // `r2` is the leg that measures the guard rather than the engine:
-        // `sqrt(-4)` has a value and it is a math.js `Complex`, so
-        // `evaluate_to_constant()` does not answer `NaN` and only
-        // `evaluateToNumber` folds it. A `Complex` reaches the renderer
-        // prototype-stripped, which is not the `number` this array declares.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a symbolic endpoint leaves the numerical endpoint NaN, not null",
+        { tags: ["internal"] },
+        async () => {
+            // `numericalEndpoint` and `numericalThroughpoint` are `forRenderer`.
+            // `Number(null)` is `0`, so while the engine answered `null` an
+            // endpoint with no numeric value was drawn at the origin rather than
+            // not drawn.
+            //
+            // `r2` is the leg that measures the guard rather than the engine:
+            // `sqrt(-4)` has a value and it is a math.js `Complex`, so
+            // `evaluate_to_constant()` does not answer `NaN` and only
+            // `evaluateToNumber` folds it. A `Complex` reaches the renderer
+            // prototype-stripped, which is not the `number` this array declares.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <ray name="r" endpoint="(q,b)" through="(3,4)" />
     <ray name="r2" endpoint="(sqrt(-4),1)" through="(3,4)" />
   </graph>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const ray = stateVariables[await resolvePathToNodeIdx("r")];
-        expect(ray.stateValues.numericalEndpoint).eqls([NaN, NaN]);
-        expect(ray.stateValues.numericalThroughpoint).eqls([3, 4]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const ray = stateVariables[await resolvePathToNodeIdx("r")];
+            expect(ray.stateValues.numericalEndpoint).eqls([NaN, NaN]);
+            expect(ray.stateValues.numericalThroughpoint).eqls([3, 4]);
 
-        const ray2 = stateVariables[await resolvePathToNodeIdx("r2")];
-        expect(ray2.stateValues.numericalEndpoint).eqls([NaN, 1]);
-        expect(ray2.stateValues.numericalThroughpoint).eqls([3, 4]);
-    });
+            const ray2 = stateVariables[await resolvePathToNodeIdx("r2")];
+            expect(ray2.stateValues.numericalEndpoint).eqls([NaN, 1]);
+            expect(ray2.stateValues.numericalThroughpoint).eqls([3, 4]);
+        },
+    );
 
-    it("a ray from or through a missing point is missing, and is made again once the point is there", async () => {
-        // (`$nothing` named nothing here, which is now the error in its
-        // place, D75: an index from a value past the end names nothing now.)
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a ray from or through a missing point is missing, and is made again once the point is there",
+        { tags: ["internal"] },
+        async () => {
+            // (`$nothing` named nothing here, which is now the error in its
+            // place, D75: an index from a value past the end names nothing now.)
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <pointList name="pl">(1,2) (3,4)</pointList><number name="five">5</number>
 <mathInput name="i" prefill="3"/>
 <graph>
@@ -3950,38 +3960,42 @@ describe("Ray Tag Tests @group1", function () {
   <ray name="r5" endpoint="(0,0)" through="(1,2)"/>
 </graph>
 `,
-        });
-        async function missing() {
+            });
+            async function missing() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result: Record<string, boolean> = {};
+                for (const name of ["r1", "r2", "r3", "r4", "r5"]) {
+                    result[name] =
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.valueMissing;
+                }
+                return result;
+            }
+            expect(await missing()).eqls({
+                r1: true,
+                r2: true,
+                r3: true,
+                r4: true,
+                r5: false,
+            });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect((await missing()).r3).eq(false);
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const result: Record<string, boolean> = {};
-            for (const name of ["r1", "r2", "r3", "r4", "r5"]) {
-                result[name] =
-                    stateVariables[
-                        await resolvePathToNodeIdx(name)
-                    ].stateValues.valueMissing;
-            }
-            return result;
-        }
-        expect(await missing()).eqls({
-            r1: true,
-            r2: true,
-            r3: true,
-            r4: true,
-            r5: false,
-        });
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect((await missing()).r3).eq(false);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("r3")].stateValues
-                .numericalThroughpoint,
-        ).eqls([3, 4]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("r3")].stateValues
+                    .numericalThroughpoint,
+            ).eqls([3, 4]);
+        },
+    );
 });

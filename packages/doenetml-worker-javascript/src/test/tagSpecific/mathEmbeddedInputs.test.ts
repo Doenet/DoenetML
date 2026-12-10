@@ -195,9 +195,12 @@ describe("Inputs embedded in displayed math @group1", async () => {
         expect(stateVariables[unchosenIdx].stateValues.latex).eq("x = 1");
     });
 
-    it("only an inline choice input is embedded", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "only an inline choice input is embedded",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <m name="inline">x = <choiceInput inline name="ciInline">
       <choice>1</choice><choice>2</choice>
     </choiceInput></m>
@@ -205,19 +208,23 @@ describe("Inputs embedded in displayed math @group1", async () => {
       <choice>1</choice><choice>2</choice>
     </choiceInput></m>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("inline")].stateValues
-                .embeddedInputComponentIndices,
-        ).eqls([await resolvePathToNodeIdx("ciInline")]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("block")].stateValues
-                .embeddedInputComponentIndices,
-        ).eqls([]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("inline")].stateValues
+                    .embeddedInputComponentIndices,
+            ).eqls([await resolvePathToNodeIdx("ciInline")]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("block")].stateValues
+                    .embeddedInputComponentIndices,
+            ).eqls([]);
+        },
+    );
 
     it("an input shaped wrongly for an expression warns and is flattened", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -564,23 +571,30 @@ describe("Inputs embedded in displayed math @group1", async () => {
         expect(warnings.filter((w) => w.code === "doenet-a0003")).eqls([]);
     });
 
-    it("a row typesets itself only outside an aligned display", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a row typesets itself only outside an aligned display",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <md name="md"><mrow name="inMd">x</mrow></md>
     <p><mrow name="alone">y</mrow></p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("inMd")].stateValues
-                .typesetByParent,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("alone")].stateValues
-                .typesetByParent,
-        ).eq(false);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("inMd")].stateValues
+                    .typesetByParent,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("alone")].stateValues
+                    .typesetByParent,
+            ).eq(false);
+        },
+    );
 });

@@ -1132,7 +1132,7 @@ async function test_answer_multiple_inputs({
 }
 
 describe("Answer tag tests @group4", async () => {
-    it("answer sugar from one string", async () => {
+    it("answer sugar from one string", { tags: ["internal"] }, async () => {
         const doenetML = `<answer name="answer1">x+y</answer>`;
 
         await test_math_answer({
@@ -1144,7 +1144,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer sugar from one macro", async () => {
+    it("answer sugar from one macro", { tags: ["internal"] }, async () => {
         const doenetML = `
     <math name="xy" hide>x+y</math>
     <answer name="answer1">$xy</answer>`;
@@ -1158,7 +1158,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer sugar from one math", async () => {
+    it("answer sugar from one math", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><math>x+y</math></answer>
   `;
@@ -1171,7 +1171,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer sugar from one m", async () => {
+    it("answer sugar from one m", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><m>x+y</m></answer>
   `;
@@ -1184,21 +1184,25 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer sugar from one macro of an m", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from one macro of an m",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <m name="xy" hide>x+y</m>
     <answer name="answer1">$xy</answer>`;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from one me", async () => {
+    it("answer sugar from one me", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><me>x+y</me></answer>
   `;
@@ -1211,110 +1215,138 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer sugar from one macro of an me", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from one macro of an me",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <me name="xy" hide>x+y</me>
     <answer name="answer1">$xy</answer>`;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from macros and string", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from macros and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><math name="x">x</math><math name="y">y</math></setup>
     <answer name="answer1"><math>$x+$y</math></answer>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from maths and string", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from maths and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1"><math>x</math>+<math>y</math></answer>
   `;
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from math, macro, and string", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from math, macro, and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><math name="y">y</math></setup>
     <answer name="answer1"><math>x</math>+$y</answer>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from one string, set to text", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from one string, set to text",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
         <answer name="answer1" type="text">hello there</answer>
         `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from one string, set to text, expanded", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from one string, set to text, expanded",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="text" expanded>hello there</answer>
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from one macro, set to text", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from one macro, set to text",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <text name='h'>hello there</text>
     <answer name="answer1" type="text">$h</answer>
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from one text", async () => {
+    it("answer sugar from one text", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><text>hello there</text></answer>
   `;
@@ -1329,155 +1361,193 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer sugar from text with copySource", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from text with copySource",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <text name='h'>hello there</text>
     <answer name="answer1"><text extend="$h" /></answer>
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from macro and string, set to text", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from macro and string, set to text",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><text name="h">hello</text></setup>
     <answer name="answer1" type="text">$h there</answer>
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from text and string", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from text and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1"><text>hello</text> there</answer>
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from macros and string, does not ignore blank string, set to text", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from macros and string, does not ignore blank string, set to text",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><text name="h">hello</text><text name="t">there</text></setup>
     <answer name="answer1" type="text">$h $t</answer>
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from macro, text, and string, does not ignore blank string", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from macro, text, and string, does not ignore blank string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><text name="h">hello</text></setup>
     <answer name="answer1">$h <text>there</text></answer>
   `;
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
     // test for bug where submitted response was not initially text
     // when had only one copy of referring to all submitted responses
-    it("answer sugar from one string, set to text, copy all responses", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from one string, set to text, copy all responses",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="text">hello there</answer>
     Submitted responses: <text extend="$answer1.submittedResponses" name="sr1" />
   `;
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({ doenetML });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let textInputName =
-            stateVariables[await resolvePathToNodeIdx("answer1")].stateValues
-                .inputChildren[0].componentIdx;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let textInputName =
+                stateVariables[await resolvePathToNodeIdx("answer1")]
+                    .stateValues.inputChildren[0].componentIdx;
 
-        await updateTextInputValue({
-            text: " hello there ",
-            componentIdx: textInputName,
-            core,
-        });
+            await updateTextInputValue({
+                text: " hello there ",
+                componentIdx: textInputName,
+                core,
+            });
 
-        // submit
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("answer1"),
-            core,
-        });
+            // submit
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("answer1"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sr1")].stateValues.value,
-        ).eq(" hello there ");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sr1")].stateValues
+                    .value,
+            ).eq(" hello there ");
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from one string, set to boolean", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from one string, set to boolean",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="boolean">true</answer>
   `;
 
-        await test_boolean_answer({
-            doenetML,
-            answers: [
-                { boolean: true, credit: 1 },
-                { boolean: false, credit: 0 },
-            ],
-        });
-    });
+            await test_boolean_answer({
+                doenetML,
+                answers: [
+                    { boolean: true, credit: 1 },
+                    { boolean: false, credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from one string, set to boolean 2", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from one string, set to boolean 2",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="boolean">not false</answer>
   `;
 
-        await test_boolean_answer({
-            doenetML,
-            answers: [
-                { boolean: true, credit: 1 },
-                { boolean: false, credit: 0 },
-            ],
-        });
-    });
+            await test_boolean_answer({
+                doenetML,
+                answers: [
+                    { boolean: true, credit: 1 },
+                    { boolean: false, credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from one boolean", async () => {
+    it("answer sugar from one boolean", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><boolean>true</boolean></answer>
   `;
@@ -1491,166 +1561,210 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer sugar from macro and string, set to boolean", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from macro and string, set to boolean",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <boolean hide name="b">false</boolean>
     <answer name="answer1" type="boolean">not $b</answer>
   `;
 
-        await test_boolean_answer({
-            doenetML,
-            answers: [
-                { boolean: true, credit: 1 },
-                { boolean: false, credit: 0 },
-            ],
-        });
-    });
+            await test_boolean_answer({
+                doenetML,
+                answers: [
+                    { boolean: true, credit: 1 },
+                    { boolean: false, credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from boolean and string", async () => {
-        const doenetML = `
+    it(
+        "answer sugar from boolean and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1">not <boolean>false</boolean></answer>
   `;
 
-        await test_boolean_answer({
-            doenetML,
-            answers: [
-                { boolean: true, credit: 1 },
-                { boolean: false, credit: 0 },
-            ],
-        });
-    });
+            await test_boolean_answer({
+                doenetML,
+                answers: [
+                    { boolean: true, credit: 1 },
+                    { boolean: false, credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("warning for sugar with invalid type", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "warning for sugar with invalid type",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><answer type="bad" name="answer1"><shortDescription>bad type</shortDescription>x</answer></p>
   `,
-        });
+            });
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(1);
-
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "Invalid type for answer: bad",
-        );
-        // at the `type` attribute (D67 decision 5)
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(14);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(2);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(24);
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let mathInputIdx =
-            stateVariables[await resolvePathToNodeIdx("answer1")].stateValues
-                .inputChildren[0].componentIdx;
-
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("answer1"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("answer1")].stateValues
-                .creditAchieved,
-        ).eq(1);
-    });
-
-    it("warning for award depending on submitted response", async () => {
-        const doenetMLs = [
-            `
-    <answer name="ans">
-        <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
-        <award><when>$ans</when></award>
-    </answer>`,
-            `
-    <answer name="ans">
-        <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
-        <award><when>$ans.submittedResponse=5</when></award>
-    </answer>`,
-            `
-    <answer name="ans">
-        <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
-        <award><when>$ans.submittedResponses=5</when></award>
-    </answer>`,
-        ];
-
-        async function check_award_based_on_submitted_response(
-            core: PublicDoenetMLCore,
-            resolvePathToNodeIdx: ResolvePathToNodeIdx,
-            eventually_correct = true,
-        ) {
-            let diagnosticsByType = getDiagnosticsByType(core);
+            const diagnosticsByType = getDiagnosticsByType(core);
 
             expect(diagnosticsByType.errors.length).eq(0);
             expect(diagnosticsByType.warnings.length).eq(1);
 
             expect(diagnosticsByType.warnings[0].message).contain(
-                "An award for this answer is based on the answer tag's own submitted response",
+                "Invalid type for answer: bad",
             );
+            // at the `type` attribute (D67 decision 5)
             expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
-            expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
-            expect(diagnosticsByType.warnings[0].position.end.line).eq(5);
-            expect(diagnosticsByType.warnings[0].position.end.column).eq(14);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(14);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(2);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(24);
 
             let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
             let mathInputIdx =
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .inputChildren[0].componentIdx;
+                stateVariables[await resolvePathToNodeIdx("answer1")]
+                    .stateValues.inputChildren[0].componentIdx;
 
-            // have to submit the correct answer twice before it is marked correct
             await updateMathInputValue({
-                latex: "5",
+                latex: "x",
                 componentIdx: mathInputIdx,
                 core,
             });
             await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans"),
+                componentIdx: await resolvePathToNodeIdx("answer1"),
                 core,
             });
             stateVariables = await core.returnAllStateVariables(false, true);
-
-            // answer is not correct because the submitted response was initially blank
             expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .creditAchieved,
-            ).eq(0);
-            // justSubmitted becomes false at the criteria (based on submitted response)
-            // change when the answer is submitted
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .justSubmitted,
-            ).eq(false);
+                stateVariables[await resolvePathToNodeIdx("answer1")]
+                    .stateValues.creditAchieved,
+            ).eq(1);
+        },
+    );
 
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans"),
-                core,
-            });
-            stateVariables = await core.returnAllStateVariables(false, true);
+    it(
+        "warning for award depending on submitted response",
+        { tags: ["internal"] },
+        async () => {
+            const doenetMLs = [
+                `
+    <answer name="ans">
+        <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
+        <award><when>$ans</when></award>
+    </answer>`,
+                `
+    <answer name="ans">
+        <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
+        <award><when>$ans.submittedResponse=5</when></award>
+    </answer>`,
+                `
+    <answer name="ans">
+        <mathInput><shortDescription>Enter answer</shortDescription></mathInput>
+        <award><when>$ans.submittedResponses=5</when></award>
+    </answer>`,
+            ];
 
-            // if `eventually correct` is set to `true`, then
-            // the second time, the answer is marked correct and justSubmitted stays true
-            // because the submitted response starts off correct and doesn't change
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .creditAchieved,
-            ).eq(eventually_correct ? 1 : 0);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .justSubmitted,
-            ).eq(true);
-        }
+            async function check_award_based_on_submitted_response(
+                core: PublicDoenetMLCore,
+                resolvePathToNodeIdx: ResolvePathToNodeIdx,
+                eventually_correct = true,
+            ) {
+                let diagnosticsByType = getDiagnosticsByType(core);
 
-        for (let doenetML of doenetMLs) {
+                expect(diagnosticsByType.errors.length).eq(0);
+                expect(diagnosticsByType.warnings.length).eq(1);
+
+                expect(diagnosticsByType.warnings[0].message).contain(
+                    "An award for this answer is based on the answer tag's own submitted response",
+                );
+                expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
+                expect(diagnosticsByType.warnings[0].position.start.column).eq(
+                    5,
+                );
+                expect(diagnosticsByType.warnings[0].position.end.line).eq(5);
+                expect(diagnosticsByType.warnings[0].position.end.column).eq(
+                    14,
+                );
+
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                let mathInputIdx =
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.inputChildren[0].componentIdx;
+
+                // have to submit the correct answer twice before it is marked correct
+                await updateMathInputValue({
+                    latex: "5",
+                    componentIdx: mathInputIdx,
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans"),
+                    core,
+                });
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                // answer is not correct because the submitted response was initially blank
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.creditAchieved,
+                ).eq(0);
+                // justSubmitted becomes false at the criteria (based on submitted response)
+                // change when the answer is submitted
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.justSubmitted,
+                ).eq(false);
+
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans"),
+                    core,
+                });
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                // if `eventually correct` is set to `true`, then
+                // the second time, the answer is marked correct and justSubmitted stays true
+                // because the submitted response starts off correct and doesn't change
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.creditAchieved,
+                ).eq(eventually_correct ? 1 : 0);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.justSubmitted,
+                ).eq(true);
+            }
+
+            for (let doenetML of doenetMLs) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                await check_award_based_on_submitted_response(
+                    core,
+                    resolvePathToNodeIdx,
+                );
+            }
+
+            // a field of the record, reached by the input's name (D84)
+            let doenetML = `
+    <answer name="ans">
+        <mathInput name="mi"><shortDescription>Enter answer</shortDescription></mathInput>
+        <award><when>$ans.submittedResponses.mi=5</when></award>
+    </answer>`;
+
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML,
             });
@@ -1658,23 +1772,8 @@ describe("Answer tag tests @group4", async () => {
                 core,
                 resolvePathToNodeIdx,
             );
-        }
-
-        // a field of the record, reached by the input's name (D84)
-        let doenetML = `
-    <answer name="ans">
-        <mathInput name="mi"><shortDescription>Enter answer</shortDescription></mathInput>
-        <award><when>$ans.submittedResponses.mi=5</when></award>
-    </answer>`;
-
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-        await check_award_based_on_submitted_response(
-            core,
-            resolvePathToNodeIdx,
-        );
-    });
+        },
+    );
 
     // The answer reads every value written in its awards to find its
     // responses, so an award reading them is a cycle, found at load
@@ -1703,7 +1802,7 @@ describe("Answer tag tests @group4", async () => {
         }
     });
 
-    it("answer award with math", async () => {
+    it("answer award with math", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><award><math>x+y</math></award></answer>
   `;
@@ -1717,7 +1816,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer award with sugared string", async () => {
+    it("answer award with sugared string", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><award>x+y</award></answer>
   `;
@@ -1731,7 +1830,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer award with sugared macro", async () => {
+    it("answer award with sugared macro", { tags: ["internal"] }, async () => {
         const doenetML = `
     <math name="xy" hide>x+y</math>
     <answer name="answer1"><award>$xy</award></answer>
@@ -1746,38 +1845,49 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer award with sugared macros and string", async () => {
-        const doenetML = `
+    it(
+        "answer award with sugared macros and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><math name="x">x</math><math name="y">y</math></setup>
     <answer name="answer1"><award>$x+$y</award></answer>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer award with sugared macro, math, and string", async () => {
-        const doenetML = `
+    it(
+        "answer award with sugared macro, math, and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><math name="x">x</math></setup>
     <answer name="answer1"><award>$x+<math>y</math></award></answer>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer award with math, initially unresolved", async () => {
-        const doenetML = `
+    it(
+        "answer award with math, initially unresolved",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1"><award><math>x+y-3+$n</math></award></answer>
 
 
@@ -1790,16 +1900,17 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from mathList", async () => {
+    it("answer sugar from mathList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1" matchPartial><mathList>x+y z</mathList></answer>
 
@@ -1818,7 +1929,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer award with mathList", async () => {
+    it("answer award with mathList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1" matchPartial><award><mathList>x+y z</mathList></award></answer>
 
@@ -1837,7 +1948,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from mathList", async () => {
+    it("answer from mathList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <mathInput name="mi1" /> <mathInput name="mi2" />
     <answer matchPartial name="answer1"><award><when>
@@ -1867,8 +1978,11 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from mathList, no response indicated", async () => {
-        const doenetML = `
+    it(
+        "answer from mathList, no response indicated",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <mathInput name="mi1" /> <mathInput name="mi2" />
     <answer matchPartial name="answer1"><award><when>
       <mathList>$mi1 $mi2</mathList> = <mathList>x+y z</mathList>
@@ -1876,27 +1990,28 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answers: [
-                { values: ["x+y", "z"], credit: 1 },
-                { values: ["x", "z"], credit: 0.5 },
-                { values: ["x", ""], credit: 0 },
-                { values: ["z", ""], credit: 0.5 },
-                { values: ["", "z"], credit: 0.5 },
-                { values: ["", "x"], credit: 0 },
-                { values: ["", "x+y"], credit: 0.5 },
-                { values: ["x+y", ""], credit: 0.5 },
-                { values: ["z", "x+y"], credit: 0.5 },
-            ],
-            inputs: [
-                { type: "math", name: "mi1" },
-                { type: "math", name: "mi2" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answers: [
+                    { values: ["x+y", "z"], credit: 1 },
+                    { values: ["x", "z"], credit: 0.5 },
+                    { values: ["x", ""], credit: 0 },
+                    { values: ["z", ""], credit: 0.5 },
+                    { values: ["", "z"], credit: 0.5 },
+                    { values: ["", "x"], credit: 0 },
+                    { values: ["", "x+y"], credit: 0.5 },
+                    { values: ["x+y", ""], credit: 0.5 },
+                    { values: ["z", "x+y"], credit: 0.5 },
+                ],
+                inputs: [
+                    { type: "math", name: "mi1" },
+                    { type: "math", name: "mi2" },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from numberList", async () => {
+    it("answer sugar from numberList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1" matchPartial><numberList>1 2</numberList></answer>
 
@@ -1914,7 +2029,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer award with numberList", async () => {
+    it("answer award with numberList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1" matchPartial><award><numberList>1 2</numberList></award></answer>
 
@@ -1932,7 +2047,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from numberList", async () => {
+    it("answer from numberList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <mathInput name="mi1" /> <mathInput name="mi2" />
     <answer matchPartial name="answer1"><award><when>
@@ -1962,8 +2077,11 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from numberList, no response indicated", async () => {
-        const doenetML = `
+    it(
+        "answer from numberList, no response indicated",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <mathInput name="mi1" /> <mathInput name="mi2" />
     <answer matchPartial name="answer1"><award><when>
       <numberList>$mi1 $mi2</numberList> = <numberList>1 2</numberList>
@@ -1971,27 +2089,28 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answers: [
-                { values: ["1", "2"], credit: 1 },
-                { values: ["3", "2"], credit: 0.5 },
-                { values: ["3", ""], credit: 0 },
-                { values: ["2", ""], credit: 0.5 },
-                { values: ["", "2"], credit: 0.5 },
-                { values: ["", "3"], credit: 0 },
-                { values: ["", "1"], credit: 0.5 },
-                { values: ["1", ""], credit: 0.5 },
-                { values: ["2", "1"], credit: 0.5 },
-            ],
-            inputs: [
-                { type: "math", name: "mi1" },
-                { type: "math", name: "mi2" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answers: [
+                    { values: ["1", "2"], credit: 1 },
+                    { values: ["3", "2"], credit: 0.5 },
+                    { values: ["3", ""], credit: 0 },
+                    { values: ["2", ""], credit: 0.5 },
+                    { values: ["", "2"], credit: 0.5 },
+                    { values: ["", "3"], credit: 0 },
+                    { values: ["", "1"], credit: 0.5 },
+                    { values: ["1", ""], credit: 0.5 },
+                    { values: ["2", "1"], credit: 0.5 },
+                ],
+                inputs: [
+                    { type: "math", name: "mi1" },
+                    { type: "math", name: "mi2" },
+                ],
+            });
+        },
+    );
 
-    it("answer award with text", async () => {
+    it("answer award with text", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><award><text>  hello there </text></award></answer>
 
@@ -2007,90 +2126,113 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer set to text, award with text", async () => {
-        const doenetML = `
+    it(
+        "answer set to text, award with text",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="text"><award><text>  hello there </text></award></answer>
 
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer set to text, award with sugared string", async () => {
-        const doenetML = `
+    it(
+        "answer set to text, award with sugared string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="text"><award>  hello there </award></answer>
 
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer set to text, award with sugared macro and string", async () => {
-        const doenetML = `
+    it(
+        "answer set to text, award with sugared macro and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><text name="h">hello</text></setup>
     <answer name="answer1" type="text"><award>$h there</award></answer>
 
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer award with text and string", async () => {
-        const doenetML = `
+    it(
+        "answer award with text and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1"><award><text>hello</text> there</award></answer>
 
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer award with text, macro, and string, does not ignore blank string", async () => {
-        const doenetML = `
+    it(
+        "answer award with text, macro, and string, does not ignore blank string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup><text name="h">hello</text></setup>
     <answer name="answer1"><award>$h <text>there</text></award></answer>
 
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer award with text, initially unresolved", async () => {
-        const doenetML = `
+    it(
+        "answer award with text, initially unresolved",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1"><award><text>$n</text></award></answer>
 
     <text extend="$n3" name="n2"/>
@@ -2103,17 +2245,18 @@ describe("Answer tag tests @group4", async () => {
     <text name="text4">there</text>
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "hellothere", credit: 0 },
-                { text: "hello  there", credit: 1 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "hellothere", credit: 0 },
+                    { text: "hello  there", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer sugar from textList", async () => {
+    it("answer sugar from textList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1" matchPartial><textList>  hello there </textList></answer>
 
@@ -2130,7 +2273,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer award with textList", async () => {
+    it("answer award with textList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><award matchPartial><textList>  hello there </textList></award></answer>
 
@@ -2147,7 +2290,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from textList", async () => {
+    it("answer from textList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <textInput name="ti1" /> <textInput name="ti2" />
     <answer name="answer1"><award matchPartial><when>
@@ -2172,8 +2315,11 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from textList, no response indicated", async () => {
-        const doenetML = `
+    it(
+        "answer from textList, no response indicated",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <textInput name="ti1" /> <textInput name="ti2" />
     <answer name="answer1"><award matchPartial><when>
       <textList>$ti1 $ti2</textList>=<textList>  hello there </textList>
@@ -2181,22 +2327,23 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answers: [
-                { values: [" hello  ", " there "], credit: 1 },
-                { values: ["hello", "then"], credit: 0.5 },
-                { values: ["hello,there", ""], credit: 0 },
-                { values: ["there", ""], credit: 0.5 },
-            ],
-            inputs: [
-                { type: "text", name: "ti1" },
-                { type: "text", name: "ti2" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answers: [
+                    { values: [" hello  ", " there "], credit: 1 },
+                    { values: ["hello", "then"], credit: 0.5 },
+                    { values: ["hello,there", ""], credit: 0 },
+                    { values: ["there", ""], credit: 0.5 },
+                ],
+                inputs: [
+                    { type: "text", name: "ti1" },
+                    { type: "text", name: "ti2" },
+                ],
+            });
+        },
+    );
 
-    it("answer award with boolean", async () => {
+    it("answer award with boolean", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><award><boolean>true</boolean></award></answer>
   `;
@@ -2210,65 +2357,81 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer set to boolean, award with boolean", async () => {
-        const doenetML = `
+    it(
+        "answer set to boolean, award with boolean",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="boolean"><award><boolean>true</boolean></award></answer>
   `;
 
-        await test_boolean_answer({
-            doenetML,
-            answers: [
-                { boolean: true, credit: 1 },
-                { boolean: false, credit: 0 },
-            ],
-        });
-    });
+            await test_boolean_answer({
+                doenetML,
+                answers: [
+                    { boolean: true, credit: 1 },
+                    { boolean: false, credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer set to boolean, award with sugared macro and string", async () => {
-        const doenetML = `
+    it(
+        "answer set to boolean, award with sugared macro and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <boolean hide name="b">false</boolean>
     <answer name="answer1" type="boolean"><award>not $b</award></answer>
   `;
 
-        await test_boolean_answer({
-            doenetML,
-            answers: [
-                { boolean: true, credit: 1 },
-                { boolean: false, credit: 0 },
-            ],
-        });
-    });
+            await test_boolean_answer({
+                doenetML,
+                answers: [
+                    { boolean: true, credit: 1 },
+                    { boolean: false, credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer set to boolean, award with sugared string", async () => {
-        const doenetML = `
+    it(
+        "answer set to boolean, award with sugared string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="boolean"><award>not false</award></answer>
   `;
 
-        await test_boolean_answer({
-            doenetML,
-            answers: [
-                { boolean: true, credit: 1 },
-                { boolean: false, credit: 0 },
-            ],
-        });
-    });
+            await test_boolean_answer({
+                doenetML,
+                answers: [
+                    { boolean: true, credit: 1 },
+                    { boolean: false, credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer award with sugared boolean and string", async () => {
-        const doenetML = `
+    it(
+        "answer award with sugared boolean and string",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <boolean hide name="b">false</boolean>
     <answer name="answer1" type="boolean"><award>not <boolean>false</boolean></award></answer>
   `;
 
-        await test_boolean_answer({
-            doenetML,
-            answers: [
-                { boolean: true, credit: 1 },
-                { boolean: false, credit: 0 },
-            ],
-        });
-    });
+            await test_boolean_answer({
+                doenetML,
+                answers: [
+                    { boolean: true, credit: 1 },
+                    { boolean: false, credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer from booleanList", async () => {
+    it("answer from booleanList", { tags: ["internal"] }, async () => {
         const doenetML = `
     <booleanInput name="bi1" /> <booleanInput name="bi2" />
     <answer name="answer1"><award matchPartial matchByExactPositions><when>
@@ -2293,8 +2456,11 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from booleanList, no response indicated", async () => {
-        const doenetML = `
+    it(
+        "answer from booleanList, no response indicated",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <booleanInput name="bi1" /> <booleanInput name="bi2" />
     <answer name="answer1"><award matchPartial matchByExactPositions><when>
       <booleanList>$bi1 $bi2</booleanList>=<booleanList>  false true </booleanList>
@@ -2302,22 +2468,23 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answers: [
-                { values: ["false", "true"], credit: 1 },
-                { values: ["false", "false"], credit: 0.5 },
-                { values: ["true", "false"], credit: 0 },
-                { values: ["true", "true"], credit: 0.5 },
-            ],
-            inputs: [
-                { type: "boolean", name: "bi1" },
-                { type: "boolean", name: "bi2" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answers: [
+                    { values: ["false", "true"], credit: 1 },
+                    { values: ["false", "false"], credit: 0.5 },
+                    { values: ["true", "false"], credit: 0 },
+                    { values: ["true", "true"], credit: 0.5 },
+                ],
+                inputs: [
+                    { type: "boolean", name: "bi1" },
+                    { type: "boolean", name: "bi2" },
+                ],
+            });
+        },
+    );
 
-    it("answer with multiple booleans", async () => {
+    it("answer with multiple booleans", { tags: ["internal"] }, async () => {
         const doenetML = `
 
     <booleanInput name="bi1" /> <booleanInput name="bi2" />
@@ -2343,7 +2510,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer multiple shortcut awards", async () => {
+    it("answer multiple shortcut awards", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><award><math>x+y</math></award><award credit="0.5"><math>x</math></award></answer>
   `;
@@ -2358,8 +2525,11 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer multiple shortcut awards, initially unresolved", async () => {
-        const doenetML = `
+    it(
+        "answer multiple shortcut awards, initially unresolved",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1"><award><math>$rightAnswer</math></award><award credit="0.5"><math>x-3+$n</math></award></answer>
 
     <math name="rightAnswer">x+y-3+$n</math>
@@ -2371,17 +2541,18 @@ describe("Answer tag tests @group4", async () => {
     <number name="num3">1</number>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x+y", credit: 1 },
-                { latex: "x", credit: 0.5 },
-                { latex: "y", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x+y", credit: 1 },
+                    { latex: "x", credit: 0.5 },
+                    { latex: "y", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer multiple text awards", async () => {
+    it("answer multiple text awards", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="answer1"><award><text>hello there</text></award><award credit="0.5"><text>bye</text></award></answer>
 
@@ -2397,39 +2568,47 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer multiple awards, set to text", async () => {
-        const doenetML = `
+    it(
+        "answer multiple awards, set to text",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="text"><award><text>hello there</text></award><award credit="0.5"><text>bye</text></award></answer>
 
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "bye", credit: 0.5 },
-                { text: "y", credit: 0 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "bye", credit: 0.5 },
+                    { text: "y", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer multiple string awards, set to text", async () => {
-        const doenetML = `
+    it(
+        "answer multiple string awards, set to text",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="answer1" type="text"><award>hello there</award><award credit="0.5">bye</award></answer>
 
   `;
 
-        await test_text_answer({
-            doenetML,
-            answers: [
-                { text: " hello there ", credit: 1 },
-                { text: "bye", credit: 0.5 },
-                { text: "y", credit: 0 },
-            ],
-        });
-    });
+            await test_text_answer({
+                doenetML,
+                answers: [
+                    { text: " hello there ", credit: 1 },
+                    { text: "bye", credit: 0.5 },
+                    { text: "y", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("full answer tag", async () => {
+    it("full answer tag", { tags: ["internal"] }, async () => {
         const doenetML = `
   Enter values that sum to <m>3x</m>: <mathInput name="mi1"/> <mathInput name="mi2"/>
   <answer name="answer1">
@@ -2452,8 +2631,11 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("full answer tag, two inputs inside answer, shorter form", async () => {
-        const doenetML = `
+    it(
+        "full answer tag, two inputs inside answer, shorter form",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   Enter values that sum to <m>3x</m>:
   <answer name="answer1">
     <mathInput name="mi1"/> <mathInput name="mi2"/>
@@ -2462,19 +2644,23 @@ describe("Answer tag tests @group4", async () => {
   </answer>
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answers: [
-                { values: ["x+y", "2x-y"], credit: 1 },
-                { values: ["x", "3-x"], credit: 0.5 },
-                { values: ["y", "3-x"], credit: 0 },
-            ],
-            inputs: [{ type: "math" }, { type: "math" }],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answers: [
+                    { values: ["x+y", "2x-y"], credit: 1 },
+                    { values: ["x", "3-x"], credit: 0.5 },
+                    { values: ["y", "3-x"], credit: 0 },
+                ],
+                inputs: [{ type: "math" }, { type: "math" }],
+            });
+        },
+    );
 
-    it("full answer tag, copied in awards, shorter form", async () => {
-        const doenetML = `
+    it(
+        "full answer tag, copied in awards, shorter form",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <setup>
     <award name="aw1" referencesAreResponses="$mi1 $mi2"><when>$mi1+$mi2 = 3x</when></award>
     <award name="aw2" credit="0.5"><when>$mi1+$mi2 = 3</when></award>
@@ -2487,21 +2673,22 @@ Enter values that sum to <m>3x</m>:
 </answer>
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answers: [
-                { values: ["x+y", "2x-y"], credit: 1 },
-                { values: ["x", "3-x"], credit: 0.5 },
-                { values: ["y", "3-x"], credit: 0 },
-            ],
-            inputs: [
-                { type: "math", name: "mi1" },
-                { type: "math", name: "mi2" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answers: [
+                    { values: ["x+y", "2x-y"], credit: 1 },
+                    { values: ["x", "3-x"], credit: 0.5 },
+                    { values: ["y", "3-x"], credit: 0 },
+                ],
+                inputs: [
+                    { type: "math", name: "mi1" },
+                    { type: "math", name: "mi2" },
+                ],
+            });
+        },
+    );
 
-    it("full answer tag, text inputs", async () => {
+    it("full answer tag, text inputs", { tags: ["internal"] }, async () => {
         const doenetML = `
   >Enter rain and snow in either order: <textInput name="ti1"/> <textInput name="ti2"/>
   <answer name="answer1">
@@ -2530,7 +2717,7 @@ Enter values that sum to <m>3x</m>:
         });
     });
 
-    it("answer inequalities", async () => {
+    it("answer inequalities", { tags: ["internal"] }, async () => {
         const doenetML = `
 Enter enter number larger than 5 or less than 2: 
 <answer name="answer1">
@@ -2551,7 +2738,7 @@ Enter enter number larger than 5 or less than 2:
         });
     });
 
-    it("answer extended inequalities", async () => {
+    it("answer extended inequalities", { tags: ["internal"] }, async () => {
         // Number between -1 and 1, inclusive
         let doenetML = `
 <answer name="answer1">
@@ -2616,7 +2803,7 @@ Enter enter number larger than 5 or less than 2:
         });
     });
 
-    it("compound logic", async () => {
+    it("compound logic", { tags: ["internal"] }, async () => {
         const doenetML = `
 Enter enter number larger than 5 or less than 2: 
   <mathInput name="mi1"/> <mathInput name="mi2"/> <mathInput name="mi3"/>
@@ -2654,7 +2841,7 @@ Enter enter number larger than 5 or less than 2:
         });
     });
 
-    it("answer inside repeat", async () => {
+    it("answer inside repeat", { tags: ["internal"] }, async () => {
         const doenetML = `
     <repeat name="r" for="1 2 3" valueName="n">
         <p>Enter <m>x^$n</m>: <answer name="answer1"><award><math>x^$n</math></award></answer></p>
@@ -2689,7 +2876,7 @@ Enter enter number larger than 5 or less than 2:
         });
     });
 
-    it("answer with shuffled choiceInput", async () => {
+    it("answer with shuffled choiceInput", { tags: ["internal"] }, async () => {
         const doenetML = `
 The animal is a <answer name="answer1">
 <choiceInput shuffleOrder>
@@ -2710,8 +2897,11 @@ The animal is a <answer name="answer1">
         });
     });
 
-    it("answer with shuffled sugared choices", async () => {
-        const doenetML = `
+    it(
+        "answer with shuffled sugared choices",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1" shuffleOrder>
     <choice credit="0.5">cat</choice>
     <choice credit="1">dog</choice>
@@ -2719,18 +2909,22 @@ The animal is a <answer name="answer1" shuffleOrder>
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["cat"], credit: 0.5 },
-            ],
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["cat"], credit: 0.5 },
+                ],
+            });
+        },
+    );
 
-    it("answer with shuffled sugared choices, preserve last choice", async () => {
-        const doenetML = `
+    it(
+        "answer with shuffled sugared choices, preserve last choice",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1" shuffleOrder preserveLastChoice>
     <choice credit="0.5">cat</choice>
     <choice credit="1">dog</choice>
@@ -2738,21 +2932,25 @@ The animal is a <answer name="answer1" shuffleOrder preserveLastChoice>
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["cat"], credit: 0.5 },
-            ],
-            indexByName: {
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["cat"], credit: 0.5 },
+                ],
+                indexByName: {
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with shuffled sugared choices, preserveLastChoice='false' does not preserve last choice", async () => {
-        const doenetML = `
+    it(
+        "answer with shuffled sugared choices, preserveLastChoice='false' does not preserve last choice",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1" shuffleOrder preserveLastChoice="false">
     <choice credit="0.5">cat</choice>
     <choice credit="1">dog</choice>
@@ -2763,20 +2961,30 @@ The animal is a <answer name="answer1" shuffleOrder preserveLastChoice="false">
 </answer>
   `;
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({ doenetML });
-        const answerIdx = await resolvePathToNodeIdx("answer1");
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const answerIdx = await resolvePathToNodeIdx("answer1");
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const choiceInputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const choiceInputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        expect(
-            stateVariables[choiceInputIdx].stateValues.choiceTexts[5],
-        ).not.eq("none of the above");
-    });
+            expect(
+                stateVariables[choiceInputIdx].stateValues.choiceTexts[5],
+            ).not.eq("none of the above");
+        },
+    );
 
-    it("answer with choiceInput, fixed order", async () => {
-        const doenetML = `
+    it(
+        "answer with choiceInput, fixed order",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
 <choiceInput>
     <choice credit="0.5">cat</choice>
@@ -2786,23 +2994,27 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["cat"], credit: 0.5 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["cat"], credit: 0.5 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with sugared choices, fixed order", async () => {
-        const doenetML = `
+    it(
+        "answer with sugared choices, fixed order",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
     <choice credit="0.5">cat</choice>
     <choice credit="1">dog</choice>
@@ -2810,23 +3022,27 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["cat"], credit: 0.5 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["cat"], credit: 0.5 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with sugared choices, fixed order specified with attribute", async () => {
-        const doenetML = `
+    it(
+        "answer with sugared choices, fixed order specified with attribute",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1" shuffleOrder="false">
     <choice credit="0.5">cat</choice>
     <choice credit="1">dog</choice>
@@ -2834,23 +3050,27 @@ The animal is a <answer name="answer1" shuffleOrder="false">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["cat"], credit: 0.5 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["cat"], credit: 0.5 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with select-multiple choiceInput, fixed order", async () => {
-        const doenetML = `
+    it(
+        "answer with select-multiple choiceInput, fixed order",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
 <choiceInput selectMultiple>
     <choice credit="1">cat</choice>
@@ -2860,25 +3080,29 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 0 },
-                { choices: ["dog", "cat"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["monkey", "cat", "dog"], credit: 0 },
-                { choices: ["monkey", "dog"], credit: 0 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 0 },
+                    { choices: ["dog", "cat"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["monkey", "cat", "dog"], credit: 0 },
+                    { choices: ["monkey", "dog"], credit: 0 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with select-multiple choiceInput, fixed order, match partial", async () => {
-        const doenetML = `
+    it(
+        "answer with select-multiple choiceInput, fixed order, match partial",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
 <choiceInput selectMultiple matchPartial>
     <choice credit="1">cat</choice>
@@ -2888,22 +3112,23 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 0.5 },
-                { choices: ["dog", "cat"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["monkey", "cat", "dog"], credit: 2 / 3 },
-                { choices: ["monkey", "dog"], credit: 1 / 3 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 0.5 },
+                    { choices: ["dog", "cat"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["monkey", "cat", "dog"], credit: 2 / 3 },
+                    { choices: ["monkey", "dog"], credit: 1 / 3 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
     it("award and choice credit state variables are capped to 0 to 1", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3110,8 +3335,11 @@ The animal is a <answer name="answer1">
         ).eq(1);
     });
 
-    it("answer with choiceInput, choice credit outside 0 to 1 is capped", async () => {
-        const doenetML = `
+    it(
+        "answer with choiceInput, choice credit outside 0 to 1 is capped",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
 <choiceInput>
     <choice credit="2">cat</choice>
@@ -3121,23 +3349,27 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["cat"], credit: 1 },
-                { choices: ["dog"], credit: 0 },
-                { choices: ["monkey"], credit: 0 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["cat"], credit: 1 },
+                    { choices: ["dog"], credit: 0 },
+                    { choices: ["monkey"], credit: 0 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with select-multiple choiceInput, choice credit above 1 counts as correct", async () => {
-        const doenetML = `
+    it(
+        "answer with select-multiple choiceInput, choice credit above 1 counts as correct",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
 <choiceInput selectMultiple>
     <choice credit="2">cat</choice>
@@ -3147,23 +3379,27 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 0 },
-                { choices: ["dog", "cat"], credit: 1 },
-                { choices: ["monkey", "cat", "dog"], credit: 0 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 0 },
+                    { choices: ["dog", "cat"], credit: 1 },
+                    { choices: ["monkey", "cat", "dog"], credit: 0 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with select-multiple sugared choices, fixed order", async () => {
-        const doenetML = `
+    it(
+        "answer with select-multiple sugared choices, fixed order",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1" selectMultiple matchPartial>
     <choice credit="1">cat</choice>
     <choice credit="1">dog</choice>
@@ -3171,25 +3407,29 @@ The animal is a <answer name="answer1" selectMultiple matchPartial>
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 0.5 },
-                { choices: ["dog", "cat"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["monkey", "cat", "dog"], credit: 2 / 3 },
-                { choices: ["monkey", "dog"], credit: 1 / 3 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 0.5 },
+                    { choices: ["dog", "cat"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["monkey", "cat", "dog"], credit: 2 / 3 },
+                    { choices: ["monkey", "dog"], credit: 1 / 3 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with select-multiple choiceInput, fixed order, match partial in answer", async () => {
-        const doenetML = `
+    it(
+        "answer with select-multiple choiceInput, fixed order, match partial in answer",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1" matchPartial>
 <choiceInput selectMultiple>
     <choice credit="1">cat</choice>
@@ -3199,25 +3439,29 @@ The animal is a <answer name="answer1" matchPartial>
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 0.5 },
-                { choices: ["dog", "cat"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["monkey", "cat", "dog"], credit: 2 / 3 },
-                { choices: ["monkey", "dog"], credit: 1 / 3 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 0.5 },
+                    { choices: ["dog", "cat"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["monkey", "cat", "dog"], credit: 2 / 3 },
+                    { choices: ["monkey", "dog"], credit: 1 / 3 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
+        },
+    );
 
-    it("answer with choiceInput, no bug when submit first", async () => {
-        const doenetML = `
+    it(
+        "answer with choiceInput, no bug when submit first",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
 <choiceInput>
     <choice credit="0.5">cat</choice>
@@ -3227,24 +3471,28 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["cat"], credit: 0.5 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-            submitFirst: true,
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["cat"], credit: 0.5 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+                submitFirst: true,
+            });
+        },
+    );
 
-    it("answer with variable number of choices", async () => {
-        const doenetML = `
+    it(
+        "answer with variable number of choices",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <p>Num: <mathInput name="num" prefill="3"/></p>
 
     <answer name="answer1">
@@ -3256,58 +3504,62 @@ The animal is a <answer name="answer1">
     </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["Get 1"], credit: 1 },
-                { choices: ["Get 0"], credit: 0 },
-                { choices: ["Get 0.5"], credit: 0.5 },
-                {
-                    choices: ["Get 1"],
-                    credit: 1,
-                    preAction: {
-                        name: "num",
-                        value: "4",
-                        recomputeIndices: true,
-                        type: "math",
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["Get 1"], credit: 1 },
+                    { choices: ["Get 0"], credit: 0 },
+                    { choices: ["Get 0.5"], credit: 0.5 },
+                    {
+                        choices: ["Get 1"],
+                        credit: 1,
+                        preAction: {
+                            name: "num",
+                            value: "4",
+                            recomputeIndices: true,
+                            type: "math",
+                        },
                     },
-                },
-                { choices: ["Get 0"], credit: 0 },
-                { choices: ["Get 0.333"], credit: 1 / 3 },
-                { choices: ["Get 0.667"], credit: 2 / 3 },
-                {
-                    choices: ["Get 1"],
-                    credit: 1,
-                    preAction: {
-                        name: "num",
-                        value: "3",
-                        recomputeIndices: true,
-                        type: "math",
+                    { choices: ["Get 0"], credit: 0 },
+                    { choices: ["Get 0.333"], credit: 1 / 3 },
+                    { choices: ["Get 0.667"], credit: 2 / 3 },
+                    {
+                        choices: ["Get 1"],
+                        credit: 1,
+                        preAction: {
+                            name: "num",
+                            value: "3",
+                            recomputeIndices: true,
+                            type: "math",
+                        },
                     },
-                },
-                { choices: ["Get 0"], credit: 0 },
-                { choices: ["Get 0.5"], credit: 0.5 },
-                {
-                    choices: ["Get 1"],
-                    credit: 1,
-                    preAction: {
-                        name: "num",
-                        value: "6",
-                        recomputeIndices: true,
-                        type: "math",
+                    { choices: ["Get 0"], credit: 0 },
+                    { choices: ["Get 0.5"], credit: 0.5 },
+                    {
+                        choices: ["Get 1"],
+                        credit: 1,
+                        preAction: {
+                            name: "num",
+                            value: "6",
+                            recomputeIndices: true,
+                            type: "math",
+                        },
                     },
-                },
-                { choices: ["Get 0"], credit: 0 },
-                { choices: ["Get 0.2"], credit: 0.2 },
-                { choices: ["Get 0.4"], credit: 0.4 },
-                { choices: ["Get 0.6"], credit: 0.6 },
-                { choices: ["Get 0.8"], credit: 0.8 },
-            ],
-        });
-    });
+                    { choices: ["Get 0"], credit: 0 },
+                    { choices: ["Get 0.2"], credit: 0.2 },
+                    { choices: ["Get 0.4"], credit: 0.4 },
+                    { choices: ["Get 0.6"], credit: 0.6 },
+                    { choices: ["Get 0.8"], credit: 0.8 },
+                ],
+            });
+        },
+    );
 
-    it("answer with user-defined choice and credit", async () => {
-        const doenetML = `
+    it(
+        "answer with user-defined choice and credit",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
       <p>Credit for cat: <mathInput name="catCredit" prefill="0.3" /> </p>
       <p>Last option: <textInput prefill="bird" name="last" /></p>
       <answer name="answer1">
@@ -3320,60 +3572,64 @@ The animal is a <answer name="answer1">
       </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["cat"], credit: 0.3 },
-                {
-                    choices: ["dog"],
-                    credit: 1,
-                    preAction: {
-                        name: "catCredit",
-                        value: "0.4",
-                        recomputeIndices: true,
-                        type: "math",
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["cat"], credit: 0.3 },
+                    {
+                        choices: ["dog"],
+                        credit: 1,
+                        preAction: {
+                            name: "catCredit",
+                            value: "0.4",
+                            recomputeIndices: true,
+                            type: "math",
+                        },
                     },
-                },
-                { choices: ["bird"], credit: 0 },
-                {
-                    choices: ["cat"],
-                    credit: 0.4,
-                    preAction: {
-                        name: "last",
-                        value: "mouse",
-                        recomputeIndices: true,
-                        type: "text",
+                    { choices: ["bird"], credit: 0 },
+                    {
+                        choices: ["cat"],
+                        credit: 0.4,
+                        preAction: {
+                            name: "last",
+                            value: "mouse",
+                            recomputeIndices: true,
+                            type: "text",
+                        },
                     },
-                },
-                { choices: ["mouse"], credit: 0 },
-                {
-                    choices: ["cat"],
-                    credit: 0.2,
-                    preAction: {
-                        name: "catCredit",
-                        value: "0.2",
-                        recomputeIndices: true,
-                        type: "math",
+                    { choices: ["mouse"], credit: 0 },
+                    {
+                        choices: ["cat"],
+                        credit: 0.2,
+                        preAction: {
+                            name: "catCredit",
+                            value: "0.2",
+                            recomputeIndices: true,
+                            type: "math",
+                        },
                     },
-                },
-                { choices: ["monkey"], credit: 0 },
-                {
-                    choices: ["rabbit"],
-                    credit: 0,
-                    preAction: {
-                        name: "last",
-                        value: "rabbit",
-                        recomputeIndices: true,
-                        type: "text",
+                    { choices: ["monkey"], credit: 0 },
+                    {
+                        choices: ["rabbit"],
+                        credit: 0,
+                        preAction: {
+                            name: "last",
+                            value: "rabbit",
+                            recomputeIndices: true,
+                            type: "text",
+                        },
                     },
-                },
-            ],
-        });
-    });
+                ],
+            });
+        },
+    );
 
-    it("answer with choices sugars choiceInput even with label", async () => {
-        const doenetML = `
+    it(
+        "answer with choices sugars choiceInput even with label",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
     <label>Which animal is a canine?</label>
     <choice credit="0.5">cat</choice>
@@ -3382,40 +3638,47 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["cat"], credit: 0.5 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["cat"], credit: 0.5 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        const stateVariables = await core.returnAllStateVariables();
-        const answerIdx = await resolvePathToNodeIdx("answer1");
-        const choiceInputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
+            const stateVariables = await core.returnAllStateVariables();
+            const answerIdx = await resolvePathToNodeIdx("answer1");
+            const choiceInputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        expect(stateVariables[choiceInputIdx].componentType).eq("choiceInput");
-        expect(stateVariables[choiceInputIdx].stateValues.label).eq(
-            "Which animal is a canine?",
-        );
-        expect(stateVariables[answerIdx].stateValues.label).eq(
-            "Which animal is a canine?",
-        );
-    });
+            expect(stateVariables[choiceInputIdx].componentType).eq(
+                "choiceInput",
+            );
+            expect(stateVariables[choiceInputIdx].stateValues.label).eq(
+                "Which animal is a canine?",
+            );
+            expect(stateVariables[answerIdx].stateValues.label).eq(
+                "Which animal is a canine?",
+            );
+        },
+    );
 
-    it("answer with choices sugars choiceInput even with short description", async () => {
-        const doenetML = `
+    it(
+        "answer with choices sugars choiceInput even with short description",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 The animal is a <answer name="answer1">
     <shortDescription>Which animal is a canine?</shortDescription>
     <choice credit="0.5">cat</choice>
@@ -3424,36 +3687,40 @@ The animal is a <answer name="answer1">
 </answer>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["dog"], credit: 1 },
-                { choices: ["monkey"], credit: 0 },
-                { choices: ["cat"], credit: 0.5 },
-            ],
-            indexByName: {
-                cat: 1,
-                dog: 2,
-                monkey: 3,
-            },
-        });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["dog"], credit: 1 },
+                    { choices: ["monkey"], credit: 0 },
+                    { choices: ["cat"], credit: 0.5 },
+                ],
+                indexByName: {
+                    cat: 1,
+                    dog: 2,
+                    monkey: 3,
+                },
+            });
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        const stateVariables = await core.returnAllStateVariables();
-        const answerIdx = await resolvePathToNodeIdx("answer1");
-        const choiceInputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
+            const stateVariables = await core.returnAllStateVariables();
+            const answerIdx = await resolvePathToNodeIdx("answer1");
+            const choiceInputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        expect(stateVariables[choiceInputIdx].componentType).eq("choiceInput");
-        expect(stateVariables[choiceInputIdx].stateValues.shortDescription).eq(
-            "Which animal is a canine?",
-        );
-    });
+            expect(stateVariables[choiceInputIdx].componentType).eq(
+                "choiceInput",
+            );
+            expect(
+                stateVariables[choiceInputIdx].stateValues.shortDescription,
+            ).eq("Which animal is a canine?");
+        },
+    );
 
-    it("answer, any letter", async () => {
+    it("answer, any letter", { tags: ["internal"] }, async () => {
         const doenetML = `
 Enter any letter:
   <answer name='userx'>
@@ -3479,8 +3746,11 @@ Enter any letter:
         });
     });
 
-    it("answer element of user defined set", async () => {
-        const doenetML = `
+    it(
+        "answer element of user defined set",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <p>Enter a set <mathInput name="set" prefill="{1,2,3}" /></p>
   <p>Enter an element of that set: 
   <answer name="answer1">
@@ -3492,40 +3762,41 @@ Enter any letter:
   </p>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "2", credit: 1 },
-                { latex: "c", credit: 0 },
-                {
-                    latex: "c",
-                    credit: 1,
-                    preAction: {
-                        name: "set",
-                        value: "\\{a,b,c,d,e,f,g\\}",
-                        type: "math",
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "2", credit: 1 },
+                    { latex: "c", credit: 0 },
+                    {
+                        latex: "c",
+                        credit: 1,
+                        preAction: {
+                            name: "set",
+                            value: "\\{a,b,c,d,e,f,g\\}",
+                            type: "math",
+                        },
                     },
-                },
-                { latex: "g", credit: 1 },
-                { latex: "2", credit: 0 },
-                {
-                    latex: "2",
-                    credit: 0,
-                    preAction: {
-                        name: "set",
-                        value: "\\{(x+y)/2, e^{x^2+y}, (1,2,3) \\}",
-                        type: "math",
+                    { latex: "g", credit: 1 },
+                    { latex: "2", credit: 0 },
+                    {
+                        latex: "2",
+                        credit: 0,
+                        preAction: {
+                            name: "set",
+                            value: "\\{(x+y)/2, e^{x^2+y}, (1,2,3) \\}",
+                            type: "math",
+                        },
                     },
-                },
-                { latex: "(1,2,3)", credit: 1 },
-                { latex: "e^{x^2+y}", credit: 1 },
-                { latex: "e^{x^2}", credit: 0 },
-                { latex: "x+2y-x/2-3y/2", credit: 1 },
-            ],
-        });
-    });
+                    { latex: "(1,2,3)", credit: 1 },
+                    { latex: "e^{x^2+y}", credit: 1 },
+                    { latex: "e^{x^2}", credit: 0 },
+                    { latex: "x+2y-x/2-3y/2", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("answer based on math and text", async () => {
+    it("answer based on math and text", { tags: ["internal"] }, async () => {
         const doenetML = `
 <p>Enter a number larger than one <mathInput name="mi"/></p>
 <p>Say hello: <textInput name="ti"/></p>
@@ -3556,8 +3827,11 @@ Enter any letter:
         });
     });
 
-    it("answer based on math and text, match partial in answer", async () => {
-        const doenetML = `
+    it(
+        "answer based on math and text, match partial in answer",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <p>Enter a number larger than one <mathInput name="mi"/></p>
 <p>Say hello: <textInput name="ti"/></p>
 
@@ -3571,21 +3845,22 @@ Enter any letter:
 
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answerName: "a",
-            answers: [
-                { values: ["2", ""], credit: 0.5 },
-                { values: ["2", "hello"], credit: 1 },
-                { values: ["0", "hello"], credit: 0.5 },
-                { values: ["0", "bye"], credit: 0 },
-            ],
-            inputs: [
-                { type: "math", name: "mi" },
-                { type: "text", name: "ti" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answerName: "a",
+                answers: [
+                    { values: ["2", ""], credit: 0.5 },
+                    { values: ["2", "hello"], credit: 1 },
+                    { values: ["0", "hello"], credit: 0.5 },
+                    { values: ["0", "bye"], credit: 0 },
+                ],
+                inputs: [
+                    { type: "math", name: "mi" },
+                    { type: "text", name: "ti" },
+                ],
+            });
+        },
+    );
 
     it.skip("answer based on point, nonstandard case for isResponse", async () => {
         const doenetML = `
@@ -3639,7 +3914,7 @@ Enter any letter:
         });
     });
 
-    it("answer with unicode", async () => {
+    it("answer with unicode", { tags: ["internal"] }, async () => {
         const doenetML = `<answer name="answer1">x+2pi+3gamma+4mu+5xi+6eta</answer>`;
 
         await test_math_answer({
@@ -3652,7 +3927,7 @@ Enter any letter:
         });
     });
 
-    it("mark references as responses", async () => {
+    it("mark references as responses", { tags: ["internal"] }, async () => {
         const doenetML = `
         <p>Enter minimum: <mathInput name="min" /></p>
         <p>Enter value larger than $min: <mathInput name="val" /></p>
@@ -3690,7 +3965,7 @@ Enter any letter:
         });
     });
 
-    it("consider as responses", async () => {
+    it("consider as responses", { tags: ["internal"] }, async () => {
         const doenetML = `
         <p>Enter two 2D points, where second to upward and to the right of the first:
          <mathInput name="P" /> <mathInput name="Q" /></p>
@@ -3716,7 +3991,7 @@ Enter any letter:
         });
     });
 
-    it("isResponse is not copied", async () => {
+    it("isResponse is not copied", { tags: ["internal"] }, async () => {
         const doenetML = `
         <mathInput name="mi" />
         <answer name="ans">
@@ -3743,8 +4018,11 @@ Enter any letter:
         });
     });
 
-    it("isResponse from referencesAreResponses is not copied", async () => {
-        const doenetML = `
+    it(
+        "isResponse from referencesAreResponses is not copied",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
         <mathInput name="mi" />
         <answer name="ans">
           <award referencesAreResponses="$mi">
@@ -3759,17 +4037,18 @@ Enter any letter:
         </answer>
         `;
 
-        await test_math_answer({
-            doenetML,
-            mathInputName: "mi",
-            answerName: "ans",
-            answers: [
-                { latex: "x", credit: 1 },
-                { latex: "y", credit: 0.9 },
-                { latex: "z", credit: 0.8 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                mathInputName: "mi",
+                answerName: "ans",
+                answers: [
+                    { latex: "x", credit: 1 },
+                    { latex: "y", credit: 0.9 },
+                    { latex: "z", credit: 0.8 },
+                ],
+            });
+        },
+    );
 
     // An index that is itself a reference — `$mis[$k]` rather than `$mis[1]` —
     // is two separate components where the author wrote the same thing twice,
@@ -3988,8 +4267,11 @@ Enter any letter:
         }
     });
 
-    it("isResponse from referencesAreResponses is not recursively copied", async () => {
-        const doenetML = `
+    it(
+        "isResponse from referencesAreResponses is not recursively copied",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
         <mathInput name="mi" />
         <answer name="ans">
           <award referencesAreResponses="$mi">
@@ -4004,17 +4286,18 @@ Enter any letter:
         </answer>
         `;
 
-        await test_math_answer({
-            doenetML,
-            mathInputName: "mi",
-            answerName: "ans",
-            answers: [
-                { latex: "x", credit: 1 },
-                { latex: "y", credit: 0.9 },
-                { latex: "z", credit: 0.8 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                mathInputName: "mi",
+                answerName: "ans",
+                answers: [
+                    { latex: "x", credit: 1 },
+                    { latex: "y", credit: 0.9 },
+                    { latex: "z", credit: 0.8 },
+                ],
+            });
+        },
+    );
 
     // An award made by `copy`, or reached through an `extend` of the answer
     // or section holding it, records the references its
@@ -4133,39 +4416,47 @@ Enter any letter:
             <mathInput name="mi" />
             <point name="P">(1,2)</point>`;
 
-        it("a value reference to an input", async () => {
-            await checkAgainstWrittenOut({
-                setup: definitions,
-                when: "$n = 3 and $mi = x and $P = (1,2)",
-                refs: "$mi",
-                expected: {
-                    atLoad: {
-                        credit: 1,
-                        numResponses: 1,
-                        submitted: ["x"],
-                        types: ["math"],
+        it(
+            "a value reference to an input",
+            { tags: ["internal"] },
+            async () => {
+                await checkAgainstWrittenOut({
+                    setup: definitions,
+                    when: "$n = 3 and $mi = x and $P = (1,2)",
+                    refs: "$mi",
+                    expected: {
+                        atLoad: {
+                            credit: 1,
+                            numResponses: 1,
+                            submitted: ["x"],
+                            types: ["math"],
+                        },
                     },
-                },
-            });
-        });
+                });
+            },
+        );
 
-        it("a value reference to a number", async () => {
-            await checkAgainstWrittenOut({
-                setup: definitions,
-                when: "$n = 3 and $mi = x and $P = (1,2)",
-                refs: "$n",
-                expected: {
-                    atLoad: {
-                        credit: 1,
-                        numResponses: 1,
-                        submitted: [3],
-                        types: ["number"],
+        it(
+            "a value reference to a number",
+            { tags: ["internal"] },
+            async () => {
+                await checkAgainstWrittenOut({
+                    setup: definitions,
+                    when: "$n = 3 and $mi = x and $P = (1,2)",
+                    refs: "$n",
+                    expected: {
+                        atLoad: {
+                            credit: 1,
+                            numResponses: 1,
+                            submitted: [3],
+                            types: ["number"],
+                        },
                     },
-                },
-            });
-        });
+                });
+            },
+        );
 
-        it("a number read inside a math", async () => {
+        it("a number read inside a math", { tags: ["internal"] }, async () => {
             await checkAgainstWrittenOut({
                 setup: definitions,
                 when: "<math>$n</math> = 3 and $mi = x",
@@ -4181,28 +4472,32 @@ Enter any letter:
             });
         });
 
-        it("a whole point read through its adapter", async () => {
-            for (const when of [
-                "$n = 3 and $mi = x and $P = (1,2)",
-                "<math>$P</math> = (1,2)",
-            ]) {
-                await checkAgainstWrittenOut({
-                    setup: definitions,
-                    when,
-                    refs: "$P",
-                    expected: {
-                        atLoad: {
-                            credit: 1,
-                            numResponses: 1,
-                            submitted: [["vector", 1, 2]],
-                            types: ["point"],
+        it(
+            "a whole point read through its adapter",
+            { tags: ["internal"] },
+            async () => {
+                for (const when of [
+                    "$n = 3 and $mi = x and $P = (1,2)",
+                    "<math>$P</math> = (1,2)",
+                ]) {
+                    await checkAgainstWrittenOut({
+                        setup: definitions,
+                        when,
+                        refs: "$P",
+                        expected: {
+                            atLoad: {
+                                credit: 1,
+                                numResponses: 1,
+                                submitted: [["vector", 1, 2]],
+                                types: ["point"],
+                            },
                         },
-                    },
-                });
-            }
-        });
+                    });
+                }
+            },
+        );
 
-        it("a copy made at build time", async () => {
+        it("a copy made at build time", { tags: ["internal"] }, async () => {
             await checkAgainstWrittenOut({
                 setup: definitions,
                 when: `<math extend="$mi" simplify /> = x`,
@@ -4218,19 +4513,37 @@ Enter any letter:
             });
         });
 
-        it("copies made at run time, before and after one is remade", async () => {
-            // What each reference names is known only as the document runs,
-            // so the response's type isn't decided (TYPE-3): a reference to
-            // the answer's responses would be an error at load.
-            const runTimeDefinitions = `
+        it(
+            "copies made at run time, before and after one is remade",
+            { tags: ["internal"] },
+            async () => {
+                // What each reference names is known only as the document runs,
+                // so the response's type isn't decided (TYPE-3): a reference to
+                // the answer's responses would be an error at load.
+                const runTimeDefinitions = `
             <mathInput name="i" prefill="1" />
             <repeatForSequence name="r" length="3" valueName="v"><point name="q">($v,2)</point></repeatForSequence>
             <select name="s"><option><point>(1,2)</point></option></select>`;
-            for (const ref of ["$r[1].q.x", "$s.x"]) {
+                for (const ref of ["$r[1].q.x", "$s.x"]) {
+                    await checkAgainstWrittenOut({
+                        setup: runTimeDefinitions,
+                        when: `${ref} = 1`,
+                        refs: ref,
+                        expected: {
+                            atLoad: {
+                                credit: 1,
+                                numResponses: 1,
+                                submitted: [1],
+                                types: undefined,
+                            },
+                        },
+                    });
+                }
                 await checkAgainstWrittenOut({
                     setup: runTimeDefinitions,
-                    when: `${ref} = 1`,
-                    refs: ref,
+                    when: "$r[$i].q.x = 1",
+                    refs: "$r[$i].q.x",
+                    update: { name: "i", latex: "2" },
                     expected: {
                         atLoad: {
                             credit: 1,
@@ -4238,30 +4551,16 @@ Enter any letter:
                             submitted: [1],
                             types: undefined,
                         },
+                        afterUpdate: {
+                            credit: 0,
+                            numResponses: 1,
+                            submitted: [2],
+                            types: undefined,
+                        },
                     },
                 });
-            }
-            await checkAgainstWrittenOut({
-                setup: runTimeDefinitions,
-                when: "$r[$i].q.x = 1",
-                refs: "$r[$i].q.x",
-                update: { name: "i", latex: "2" },
-                expected: {
-                    atLoad: {
-                        credit: 1,
-                        numResponses: 1,
-                        submitted: [1],
-                        types: undefined,
-                    },
-                    afterUpdate: {
-                        credit: 0,
-                        numResponses: 1,
-                        submitted: [2],
-                        types: undefined,
-                    },
-                },
-            });
-        });
+            },
+        );
 
         // #2538 item 1: a path through a `<group>`, and the math a `<select>`
         // holds, are marked as the reference names them, in an award written
@@ -4269,83 +4568,98 @@ Enter any letter:
         // of the answer or section holding it, whether or not the source
         // award's references are potential responses. `$n` is in
         // each comparison and not named, so it is not recorded.
-        it("a path through a group, and the math of a select", async () => {
-            const setup = `
+        it(
+            "a path through a group, and the math of a select",
+            { tags: ["internal"] },
+            async () => {
+                const setup = `
             <number name="n">3</number>
             <group name="g"><text>a</text><point name="gp">(1,2)</point></group>
             <group name="g2" extend="$g" />
             <select name="s"><option><math>x</math></option></select>`;
-            // A path the document resolves when it loads (`$g.gp.x`) is
-            // typed then; one through an extend (`$g2.gp.x`), or the math a
-            // `<select>` picks, is known only as the document runs, so the
-            // response's type isn't decided (TYPE-3).
-            const math = (submitted: any, decided: boolean) => ({
-                atLoad: {
-                    credit: 1,
-                    numResponses: 1,
-                    submitted: [submitted],
-                    types: decided ? ["math"] : undefined,
-                },
-            });
-            for (const a1HasInput of [true, false]) {
-                for (const [when, refs, expected] of [
-                    ["$g.gp.x = 1 and $n = 3", "$g.gp.x", math(1, true)],
-                    ["$g2.gp.x = 1 and $n = 3", "$g2.gp.x", math(1, false)],
-                    [
-                        "<math>$g.gp.x + 1</math> = 2 and $n = 3",
-                        "$g.gp.x",
-                        math(1, true),
-                    ],
-                    ["$s = x and $n = 3", "$s", math("x", false)],
-                    ["<math>$s</math> = x and $n = 3", "$s", math("x", false)],
-                    [
-                        "<math>$s + 1</math> = x + 1 and $n = 3",
-                        "$s",
-                        math("x", false),
-                    ],
-                ] as const) {
-                    await checkAgainstWrittenOut({
-                        a1HasInput,
-                        setup,
-                        when,
-                        refs,
-                        expected,
-                    });
+                // A path the document resolves when it loads (`$g.gp.x`) is
+                // typed then; one through an extend (`$g2.gp.x`), or the math a
+                // `<select>` picks, is known only as the document runs, so the
+                // response's type isn't decided (TYPE-3).
+                const math = (submitted: any, decided: boolean) => ({
+                    atLoad: {
+                        credit: 1,
+                        numResponses: 1,
+                        submitted: [submitted],
+                        types: decided ? ["math"] : undefined,
+                    },
+                });
+                for (const a1HasInput of [true, false]) {
+                    for (const [when, refs, expected] of [
+                        ["$g.gp.x = 1 and $n = 3", "$g.gp.x", math(1, true)],
+                        ["$g2.gp.x = 1 and $n = 3", "$g2.gp.x", math(1, false)],
+                        [
+                            "<math>$g.gp.x + 1</math> = 2 and $n = 3",
+                            "$g.gp.x",
+                            math(1, true),
+                        ],
+                        ["$s = x and $n = 3", "$s", math("x", false)],
+                        [
+                            "<math>$s</math> = x and $n = 3",
+                            "$s",
+                            math("x", false),
+                        ],
+                        [
+                            "<math>$s + 1</math> = x + 1 and $n = 3",
+                            "$s",
+                            math("x", false),
+                        ],
+                    ] as const) {
+                        await checkAgainstWrittenOut({
+                            a1HasInput,
+                            setup,
+                            when,
+                            refs,
+                            expected,
+                        });
+                    }
                 }
-            }
-        });
+            },
+        );
 
-        it("only the named reference, when the source award's references are potential responses", async () => {
-            // `a1` has no input, so its references are potential responses.
-            await checkAgainstWrittenOut({
-                a1HasInput: false,
-                setup: `
+        it(
+            "only the named reference, when the source award's references are potential responses",
+            { tags: ["internal"] },
+            async () => {
+                // `a1` has no input, so its references are potential responses.
+                await checkAgainstWrittenOut({
+                    a1HasInput: false,
+                    setup: `
             <numberList name="l">4 5 6</numberList>
             <mathInput name="i" prefill="1" />
             <mathInput name="m" />`,
-                when: "$l[$i] = $m",
-                refs: "$l[$i]",
-                update: { name: "i", latex: "2" },
-                expected: {
-                    atLoad: {
-                        credit: 0,
-                        numResponses: 1,
-                        submitted: [4],
-                        types: ["number"],
+                    when: "$l[$i] = $m",
+                    refs: "$l[$i]",
+                    update: { name: "i", latex: "2" },
+                    expected: {
+                        atLoad: {
+                            credit: 0,
+                            numResponses: 1,
+                            submitted: [4],
+                            types: ["number"],
+                        },
+                        afterUpdate: {
+                            credit: 0,
+                            numResponses: 1,
+                            submitted: [5],
+                            types: ["number"],
+                        },
                     },
-                    afterUpdate: {
-                        credit: 0,
-                        numResponses: 1,
-                        submitted: [5],
-                        types: ["number"],
-                    },
-                },
-            });
-        });
+                });
+            },
+        );
     });
 
-    it("all composites are responses if no responses indicated", async () => {
-        const doenetML = `
+    it(
+        "all composites are responses if no responses indicated",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
         <p>Enter minimum: <mathInput name="min" /></p>
         <p>Enter value larger than $min: <mathInput name="val" /></p>
         
@@ -4354,19 +4668,20 @@ Enter any letter:
         </answer>
         `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answerName: "a",
-            answers: [
-                { values: ["", "2"], credit: 0 },
-                { values: ["3", "2"], credit: 1 },
-            ],
-            inputs: [
-                { type: "math", name: "val" },
-                { type: "math", name: "min" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answerName: "a",
+                answers: [
+                    { values: ["", "2"], credit: 0 },
+                    { values: ["3", "2"], credit: 1 },
+                ],
+                inputs: [
+                    { type: "math", name: "val" },
+                    { type: "math", name: "min" },
+                ],
+            });
+        },
+    );
 
     it("choiceInput credit from boolean", async () => {
         let options = ["meow", "woof", "squeak", "blub"];
@@ -4622,7 +4937,7 @@ Enter any letter:
         },
     );
 
-    it("award credit from boolean", async () => {
+    it("award credit from boolean", { tags: ["internal"] }, async () => {
         let options = ["meow", "woof", "squeak", "blub"];
         for (let ind = 1; ind <= 4; ind++) {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4697,7 +5012,7 @@ Enter any letter:
         }
     });
 
-    it("number of awards credited", async () => {
+    it("number of awards credited", { tags: ["internal"] }, async () => {
         const doenetML = `
         <p>Number of awards credited: <mathInput name="nAwards" prefill="1" /></p>
         <p>Credit for combined award: <mathInput name="creditForCombined" prefill="1" /></p>
@@ -4830,7 +5145,7 @@ Enter any letter:
         });
     });
 
-    it("number of awards credited 2", async () => {
+    it("number of awards credited 2", { tags: ["internal"] }, async () => {
         const doenetML = `
         <mathInput name="mi1" />
         <mathInput name="mi2" />
@@ -4966,10 +5281,13 @@ Enter any letter:
         });
     });
 
-    it("award credits adding up to 1 give full credit despite round-off", async () => {
-        // Six additions of 1/6 come to 0.9999999999999999 in floating point.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "award credits adding up to 1 give full credit despite round-off",
+        { tags: ["internal"] },
+        async () => {
+            // Six additions of 1/6 come to 0.9999999999999999 in floating point.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <booleanInput name="bi1" /> <booleanInput name="bi2" />
         <booleanInput name="bi3" /> <booleanInput name="bi4" />
         <booleanInput name="bi5" /> <booleanInput name="bi6" />
@@ -4982,44 +5300,54 @@ Enter any letter:
           <award credit="1/6"><when>$bi6</when></award>
         </answer>
   `,
-        });
-        const answerIdx = await resolvePathToNodeIdx("a");
+            });
+            const answerIdx = await resolvePathToNodeIdx("a");
 
-        for (let i = 1; i <= 5; i++) {
+            for (let i = 1; i <= 5; i++) {
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx(`bi${i}`),
+                    core,
+                });
+            }
+            await submitAnswer({ componentIdx: answerIdx, core });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[answerIdx].stateValues.creditAchieved,
+            ).closeTo(5 / 6, 1e-14);
+            expect(stateVariables[answerIdx].stateValues.hasBeenCorrect).eq(
+                false,
+            );
+            expect(
+                stateVariables[answerIdx].stateValues.numIncorrectSubmissions,
+            ).eq(1);
+
             await updateBooleanInputValue({
                 boolean: true,
-                componentIdx: await resolvePathToNodeIdx(`bi${i}`),
+                componentIdx: await resolvePathToNodeIdx("bi6"),
                 core,
             });
-        }
-        await submitAnswer({ componentIdx: answerIdx, core });
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).closeTo(
-            5 / 6,
-            1e-14,
-        );
-        expect(stateVariables[answerIdx].stateValues.hasBeenCorrect).eq(false);
-        expect(
-            stateVariables[answerIdx].stateValues.numIncorrectSubmissions,
-        ).eq(1);
+            await submitAnswer({ componentIdx: answerIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
+            expect(stateVariables[answerIdx].stateValues.hasBeenCorrect).eq(
+                true,
+            );
+            // The full-credit submission is not counted as incorrect.
+            expect(
+                stateVariables[answerIdx].stateValues.numIncorrectSubmissions,
+            ).eq(1);
+        },
+    );
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi6"),
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
-        expect(stateVariables[answerIdx].stateValues.hasBeenCorrect).eq(true);
-        // The full-credit submission is not counted as incorrect.
-        expect(
-            stateVariables[answerIdx].stateValues.numIncorrectSubmissions,
-        ).eq(1);
-    });
-
-    it("number of awards credited, zero credits are triggered", async () => {
-        const doenetML = `
+    it(
+        "number of awards credited, zero credits are triggered",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
         <mathInput name="mi1" />
         <mathInput name="mi2" />
         <mathInput name="mi3" />
@@ -5042,61 +5370,69 @@ Enter any letter:
           </answer>
   `;
 
-        await test_answer_multiple_inputs({
-            doenetML,
-            answerName: "a",
-            answers: [
-                {
-                    values: ["", "", ""],
-                    credit: 0,
-                    awardsUsed: ["NothingRight"],
-                },
-                {
-                    values: ["z", "", ""],
-                    credit: 0,
-                    awardsUsed: ["NothingRight", "zWrongSpot"],
-                },
-                {
-                    values: ["z", "y", ""],
-                    credit: 1 / 3,
-                    awardsUsed: ["right", "zWrongSpot"],
-                },
-                {
-                    values: ["z", "y", "x"],
-                    credit: 1 / 3,
-                    awardsUsed: ["right", "xWrongSpot", "zWrongSpot"],
-                },
-                {
-                    values: ["y", "y", "x"],
-                    credit: 1 / 3,
-                    awardsUsed: ["right", "xWrongSpot", "yWrongSpot"],
-                },
-                {
-                    values: ["y", "z", "x"],
-                    credit: 0,
-                    awardsUsed: ["NothingRight", "xWrongSpot", "yWrongSpot"],
-                },
-                {
-                    values: ["y", "y", "z"],
-                    credit: 2 / 3,
-                    awardsUsed: ["right", "yWrongSpot"],
-                },
-                {
-                    values: ["x", "y", "z"],
-                    credit: 1,
-                    awardsUsed: ["right"],
-                },
-            ],
-            inputs: [
-                { type: "math", name: "mi1" },
-                { type: "math", name: "mi2" },
-                { type: "math", name: "mi3" },
-            ],
-        });
-    });
+            await test_answer_multiple_inputs({
+                doenetML,
+                answerName: "a",
+                answers: [
+                    {
+                        values: ["", "", ""],
+                        credit: 0,
+                        awardsUsed: ["NothingRight"],
+                    },
+                    {
+                        values: ["z", "", ""],
+                        credit: 0,
+                        awardsUsed: ["NothingRight", "zWrongSpot"],
+                    },
+                    {
+                        values: ["z", "y", ""],
+                        credit: 1 / 3,
+                        awardsUsed: ["right", "zWrongSpot"],
+                    },
+                    {
+                        values: ["z", "y", "x"],
+                        credit: 1 / 3,
+                        awardsUsed: ["right", "xWrongSpot", "zWrongSpot"],
+                    },
+                    {
+                        values: ["y", "y", "x"],
+                        credit: 1 / 3,
+                        awardsUsed: ["right", "xWrongSpot", "yWrongSpot"],
+                    },
+                    {
+                        values: ["y", "z", "x"],
+                        credit: 0,
+                        awardsUsed: [
+                            "NothingRight",
+                            "xWrongSpot",
+                            "yWrongSpot",
+                        ],
+                    },
+                    {
+                        values: ["y", "y", "z"],
+                        credit: 2 / 3,
+                        awardsUsed: ["right", "yWrongSpot"],
+                    },
+                    {
+                        values: ["x", "y", "z"],
+                        credit: 1,
+                        awardsUsed: ["right"],
+                    },
+                ],
+                inputs: [
+                    { type: "math", name: "mi1" },
+                    { type: "math", name: "mi2" },
+                    { type: "math", name: "mi3" },
+                ],
+            });
+        },
+    );
 
-    it("answer with choiceInput inside invalid child logic", async () => {
-        const doenetML = `
+    it(
+        "answer with choiceInput inside invalid child logic",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <problem>
     <sideBySide>
     
@@ -5117,25 +5453,26 @@ Enter any letter:
   </problem>
   `;
 
-        await test_choice_answer({
-            doenetML,
-            answers: [
-                { choices: ["4"], credit: 1 },
-                { choices: ["3"], credit: 0 },
-            ],
-            indexByName: {
-                1: 1,
-                2: 2,
-                3: 3,
-                4: 4,
-                5: 5,
-            },
-            choiceInputName: "choice1",
-            skipInitialCheck: true, // avoid dealing with case where start with math expressions for current responses
-        });
-    });
+            await test_choice_answer({
+                doenetML,
+                answers: [
+                    { choices: ["4"], credit: 1 },
+                    { choices: ["3"], credit: 0 },
+                ],
+                indexByName: {
+                    1: 1,
+                    2: 2,
+                    3: 3,
+                    4: 4,
+                    5: 5,
+                },
+                choiceInputName: "choice1",
+                skipInitialCheck: true, // avoid dealing with case where start with math expressions for current responses
+            });
+        },
+    );
 
-    it("maximum number of attempts", async () => {
+    it("maximum number of attempts", { tags: ["internal"] }, async () => {
         const doenetML = `<answer name="answer1" maxNumAttempts="2">x</answer>`;
 
         await test_math_answer({
@@ -5159,50 +5496,58 @@ Enter any letter:
         });
     });
 
-    it("numAttemptsLeft does not go negative when maxNumAttempts is reduced", async () => {
-        const doenetML = `
+    it(
+        "numAttemptsLeft does not go negative when maxNumAttempts is reduced",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <p>Attempt limit: <mathInput name="limit" prefill="3" /></p>
     <answer name="answer1" maxNumAttempts="$limit">x</answer>
   `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        const answerIdx = await resolvePathToNodeIdx("answer1");
-        const limitIdx = await resolvePathToNodeIdx("limit");
+            const answerIdx = await resolvePathToNodeIdx("answer1");
+            const limitIdx = await resolvePathToNodeIdx("limit");
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const mathInputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
-        expect(stateVariables[answerIdx].stateValues.numAttemptsLeft).eq(3);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const mathInputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
+            expect(stateVariables[answerIdx].stateValues.numAttemptsLeft).eq(3);
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
-        await updateMathInputValue({
-            latex: "z",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
+            await updateMathInputValue({
+                latex: "z",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.numSubmissions).eq(2);
-        expect(stateVariables[answerIdx].stateValues.numAttemptsLeft).eq(1);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.numSubmissions).eq(2);
+            expect(stateVariables[answerIdx].stateValues.numAttemptsLeft).eq(1);
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: limitIdx,
-            core,
-        });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: limitIdx,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.numAttemptsLeft).eq(0);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.numAttemptsLeft).eq(0);
+        },
+    );
 
     describe("host's maxNumAttempts flag", () => {
         /**
@@ -5256,113 +5601,145 @@ Enter any letter:
             };
         }
 
-        it("caps an answer with no maxNumAttempts", async () => {
-            const result = await submitResponses({
-                doenetML: `<answer name="answer1">x</answer>`,
-                flags: { maxNumAttempts: 2 },
-                responses: ["y", "z", "x"],
-            });
-            expect(result.initialNumAttemptsLeft).eq(2);
-            // The third submission is refused.
-            expect(result.numSubmissions).eq(2);
-            expect(result.numAttemptsLeft).eq(0);
-            expect(result.disabled).eq(true);
-            expect(result.inputDisabled).eq(true);
-            // The public limit reports the cap.
-            expect(result.maxNumAttempts).eq(2);
-        });
-
-        it("the author's smaller maxNumAttempts wins over the flag", async () => {
-            const result = await submitResponses({
-                doenetML: `<answer name="answer1" maxNumAttempts="1">x</answer>`,
-                flags: { maxNumAttempts: 2 },
-                responses: ["y", "x"],
-            });
-            expect(result.initialNumAttemptsLeft).eq(1);
-            expect(result.numSubmissions).eq(1);
-            expect(result.numAttemptsLeft).eq(0);
-            expect(result.disabled).eq(true);
-        });
-
-        it("a larger flag does not raise the author's maxNumAttempts", async () => {
-            const result = await submitResponses({
-                doenetML: `<answer name="answer1" maxNumAttempts="3">x</answer>`,
-                flags: { maxNumAttempts: 5 },
-                responses: ["a", "b", "c", "x"],
-            });
-            expect(result.initialNumAttemptsLeft).eq(3);
-            expect(result.numSubmissions).eq(3);
-            expect(result.numAttemptsLeft).eq(0);
-            expect(result.disabled).eq(true);
-        });
-
-        for (const flagValue of [null, Infinity, undefined, "", "abc"]) {
-            it(`flag ${typeof flagValue === "string" ? `"${flagValue}"` : String(flagValue)} means no cap`, async () => {
+        it(
+            "caps an answer with no maxNumAttempts",
+            { tags: ["internal"] },
+            async () => {
                 const result = await submitResponses({
                     doenetML: `<answer name="answer1">x</answer>`,
-                    flags: { maxNumAttempts: flagValue },
-                    responses: ["a", "b", "c", "d"],
+                    flags: { maxNumAttempts: 2 },
+                    responses: ["y", "z", "x"],
                 });
-                expect(result.numSubmissions).eq(4);
-                expect(result.numAttemptsLeft).eq(Infinity);
-                expect(result.disabled).eq(false);
-            });
+                expect(result.initialNumAttemptsLeft).eq(2);
+                // The third submission is refused.
+                expect(result.numSubmissions).eq(2);
+                expect(result.numAttemptsLeft).eq(0);
+                expect(result.disabled).eq(true);
+                expect(result.inputDisabled).eq(true);
+                // The public limit reports the cap.
+                expect(result.maxNumAttempts).eq(2);
+            },
+        );
+
+        it(
+            "the author's smaller maxNumAttempts wins over the flag",
+            { tags: ["internal"] },
+            async () => {
+                const result = await submitResponses({
+                    doenetML: `<answer name="answer1" maxNumAttempts="1">x</answer>`,
+                    flags: { maxNumAttempts: 2 },
+                    responses: ["y", "x"],
+                });
+                expect(result.initialNumAttemptsLeft).eq(1);
+                expect(result.numSubmissions).eq(1);
+                expect(result.numAttemptsLeft).eq(0);
+                expect(result.disabled).eq(true);
+            },
+        );
+
+        it(
+            "a larger flag does not raise the author's maxNumAttempts",
+            { tags: ["internal"] },
+            async () => {
+                const result = await submitResponses({
+                    doenetML: `<answer name="answer1" maxNumAttempts="3">x</answer>`,
+                    flags: { maxNumAttempts: 5 },
+                    responses: ["a", "b", "c", "x"],
+                });
+                expect(result.initialNumAttemptsLeft).eq(3);
+                expect(result.numSubmissions).eq(3);
+                expect(result.numAttemptsLeft).eq(0);
+                expect(result.disabled).eq(true);
+            },
+        );
+
+        for (const flagValue of [null, Infinity, undefined, "", "abc"]) {
+            it(
+                `flag ${typeof flagValue === "string" ? `"${flagValue}"` : String(flagValue)} means no cap`,
+                { tags: ["internal"] },
+                async () => {
+                    const result = await submitResponses({
+                        doenetML: `<answer name="answer1">x</answer>`,
+                        flags: { maxNumAttempts: flagValue },
+                        responses: ["a", "b", "c", "d"],
+                    });
+                    expect(result.numSubmissions).eq(4);
+                    expect(result.numAttemptsLeft).eq(Infinity);
+                    expect(result.disabled).eq(false);
+                },
+            );
         }
 
-        it("a numeric string flag is a cap; a fraction rounds down", async () => {
-            const fromString = await submitResponses({
-                doenetML: `<answer name="answer1">x</answer>`,
-                flags: { maxNumAttempts: "1" },
-                responses: ["a", "b"],
-            });
-            expect(fromString.numSubmissions).eq(1);
-            expect(fromString.disabled).eq(true);
+        it(
+            "a numeric string flag is a cap; a fraction rounds down",
+            { tags: ["internal"] },
+            async () => {
+                const fromString = await submitResponses({
+                    doenetML: `<answer name="answer1">x</answer>`,
+                    flags: { maxNumAttempts: "1" },
+                    responses: ["a", "b"],
+                });
+                expect(fromString.numSubmissions).eq(1);
+                expect(fromString.disabled).eq(true);
 
-            const fraction = await submitResponses({
-                doenetML: `<answer name="answer1">x</answer>`,
-                flags: { maxNumAttempts: 1.7 },
-                responses: ["a", "b"],
-            });
-            expect(fraction.initialNumAttemptsLeft).eq(1);
-            expect(fraction.numSubmissions).eq(1);
-        });
+                const fraction = await submitResponses({
+                    doenetML: `<answer name="answer1">x</answer>`,
+                    flags: { maxNumAttempts: 1.7 },
+                    responses: ["a", "b"],
+                });
+                expect(fraction.initialNumAttemptsLeft).eq(1);
+                expect(fraction.numSubmissions).eq(1);
+            },
+        );
 
-        it("a flag of 0 allows no submissions", async () => {
-            const result = await submitResponses({
-                doenetML: `<answer name="answer1">x</answer>`,
-                flags: { maxNumAttempts: 0 },
-                responses: ["x"],
-            });
-            expect(result.initialNumAttemptsLeft).eq(0);
-            expect(result.numSubmissions).eq(0);
-            expect(result.disabled).eq(true);
-        });
+        it(
+            "a flag of 0 allows no submissions",
+            { tags: ["internal"] },
+            async () => {
+                const result = await submitResponses({
+                    doenetML: `<answer name="answer1">x</answer>`,
+                    flags: { maxNumAttempts: 0 },
+                    responses: ["x"],
+                });
+                expect(result.initialNumAttemptsLeft).eq(0);
+                expect(result.numSubmissions).eq(0);
+                expect(result.disabled).eq(true);
+            },
+        );
 
-        it("a flag of -Infinity allows no submissions", async () => {
-            const result = await submitResponses({
-                doenetML: `<answer name="answer1">x</answer>`,
-                flags: { maxNumAttempts: -Infinity },
-                responses: ["x"],
-            });
-            expect(result.maxNumAttempts).eq(0);
-            expect(result.numSubmissions).eq(0);
-            expect(result.disabled).eq(true);
-        });
+        it(
+            "a flag of -Infinity allows no submissions",
+            { tags: ["internal"] },
+            async () => {
+                const result = await submitResponses({
+                    doenetML: `<answer name="answer1">x</answer>`,
+                    flags: { maxNumAttempts: -Infinity },
+                    responses: ["x"],
+                });
+                expect(result.maxNumAttempts).eq(0);
+                expect(result.numSubmissions).eq(0);
+                expect(result.disabled).eq(true);
+            },
+        );
 
-        it("caps an answer whose maxNumAttempts is not a number", async () => {
-            // `maxNumAttempts="x"` sets no limit of its own (the value is
-            // NaN), so the flag's cap applies.
-            const result = await submitResponses({
-                doenetML: `<answer name="answer1" maxNumAttempts="x">x</answer>`,
-                flags: { maxNumAttempts: 2 },
-                responses: ["a", "b", "c"],
-            });
-            expect(result.initialNumAttemptsLeft).eq(2);
-            expect(result.numSubmissions).eq(2);
-            expect(result.numAttemptsLeft).eq(0);
-            expect(result.disabled).eq(true);
-            expect(result.maxNumAttempts).eq(2);
-        });
+        it(
+            "caps an answer whose maxNumAttempts is not a number",
+            { tags: ["internal"] },
+            async () => {
+                // `maxNumAttempts="x"` sets no limit of its own (the value is
+                // NaN), so the flag's cap applies.
+                const result = await submitResponses({
+                    doenetML: `<answer name="answer1" maxNumAttempts="x">x</answer>`,
+                    flags: { maxNumAttempts: 2 },
+                    responses: ["a", "b", "c"],
+                });
+                expect(result.initialNumAttemptsLeft).eq(2);
+                expect(result.numSubmissions).eq(2);
+                expect(result.numAttemptsLeft).eq(0);
+                expect(result.disabled).eq(true);
+                expect(result.maxNumAttempts).eq(2);
+            },
+        );
 
         // Before the flag, `maxNumAttempts` was the attribute's own state
         // variable and could be changed by the document; it still can.
@@ -5518,30 +5895,34 @@ Enter any letter:
             expect(sv.numAttemptsLeft).eq(1);
         });
 
-        it("the cap still holds after reloading saved state", async () => {
-            const doenetML = `<answer name="answer1">x</answer>`;
-            const first = await submitResponses({
-                doenetML,
-                flags: { maxNumAttempts: 2 },
-                responses: ["y"],
-            });
-            expect(first.numAttemptsLeft).eq(1);
-            await first.core.saveImmediately();
+        it(
+            "the cap still holds after reloading saved state",
+            { tags: ["internal"] },
+            async () => {
+                const doenetML = `<answer name="answer1">x</answer>`;
+                const first = await submitResponses({
+                    doenetML,
+                    flags: { maxNumAttempts: 2 },
+                    responses: ["y"],
+                });
+                expect(first.numAttemptsLeft).eq(1);
+                await first.core.saveImmediately();
 
-            const reloaded = await submitResponses({
-                doenetML,
-                flags: { maxNumAttempts: 2 },
-                responses: ["z", "x"],
-                initialState: first.scoreState.state,
-            });
-            expect(reloaded.initialNumAttemptsLeft).eq(1);
-            expect(reloaded.numSubmissions).eq(2);
-            expect(reloaded.numAttemptsLeft).eq(0);
-            expect(reloaded.disabled).eq(true);
-        });
+                const reloaded = await submitResponses({
+                    doenetML,
+                    flags: { maxNumAttempts: 2 },
+                    responses: ["z", "x"],
+                    initialState: first.scoreState.state,
+                });
+                expect(reloaded.initialNumAttemptsLeft).eq(1);
+                expect(reloaded.numSubmissions).eq(2);
+                expect(reloaded.numAttemptsLeft).eq(0);
+                expect(reloaded.disabled).eq(true);
+            },
+        );
     });
 
-    it("disable after correct", async () => {
+    it("disable after correct", { tags: ["internal"] }, async () => {
         const doenetML = `<answer name="answer1" disableAfterCorrect>x</answer>`;
 
         await test_math_answer({
@@ -5565,7 +5946,7 @@ Enter any letter:
         });
     });
 
-    it("award based on choice text", async () => {
+    it("award based on choice text", { tags: ["internal"] }, async () => {
         const doenetML = `
   <answer name="answer1">
     <choiceInput name="ci">
@@ -5593,122 +5974,149 @@ Enter any letter:
         });
     });
 
-    it("error expressions are not matched", async () => {
-        await test_math_answer({
-            doenetML: `<answer name="answer1">x^</answer>`,
-            answers: [
-                { latex: "", credit: 0 },
-                { latex: "x^", credit: 0 },
-                { latex: "x^2", credit: 0 },
-            ],
-        });
+    it(
+        "error expressions are not matched",
+        { tags: ["internal"] },
+        async () => {
+            await test_math_answer({
+                doenetML: `<answer name="answer1">x^</answer>`,
+                answers: [
+                    { latex: "", credit: 0 },
+                    { latex: "x^", credit: 0 },
+                    { latex: "x^2", credit: 0 },
+                ],
+            });
 
-        await test_math_answer({
-            doenetML: `<answer name="answer1" symbolicEquality>x^</answer>`,
-            answers: [
-                { latex: "", credit: 0 },
-                { latex: "x^", credit: 0 },
-                { latex: "x^2", credit: 0 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML: `<answer name="answer1" symbolicEquality>x^</answer>`,
+                answers: [
+                    { latex: "", credit: 0 },
+                    { latex: "x^", credit: 0 },
+                    { latex: "x^2", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer-level symbolicEquality propagates to an explicit award", async () => {
-        // symbolicEquality is set on the <answer>, not on the <award>.
-        // The award's symbolicEquality falls back to the answer's value,
-        // so a numerically-equal but syntactically-different response
-        // (commuted terms, or the factored form) is rejected. Without the
-        // fall-back, the default numerical checker would give full credit
-        // to all three responses below.
-        await test_math_answer({
-            doenetML: `
+    it(
+        "answer-level symbolicEquality propagates to an explicit award",
+        { tags: ["internal"] },
+        async () => {
+            // symbolicEquality is set on the <answer>, not on the <award>.
+            // The award's symbolicEquality falls back to the answer's value,
+            // so a numerically-equal but syntactically-different response
+            // (commuted terms, or the factored form) is rejected. Without the
+            // fall-back, the default numerical checker would give full credit
+            // to all three responses below.
+            await test_math_answer({
+                doenetML: `
 <answer name="answer1" symbolicEquality>
     <award>x^2 + 2x + 1</award>
 </answer>
   `,
-            answers: [
-                { latex: "x^2+2x+1", credit: 1 },
-                { latex: "1+2x+x^2", credit: 0 },
-                { latex: "(x+1)^2", credit: 0 },
-            ],
-        });
-    });
+                answers: [
+                    { latex: "x^2+2x+1", credit: 1 },
+                    { latex: "1+2x+x^2", credit: 0 },
+                    { latex: "(x+1)^2", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("answer-level allowedErrorInNumbers propagates to an explicit award", async () => {
-        // allowedErrorInNumbers is set on the <answer>, not on the <award>.
-        // The default tolerance is 0 (exact match), so 100.5 earns credit
-        // only because the award inherits the answer's 1% tolerance; 102 is
-        // outside that tolerance and earns nothing.
-        await test_math_answer({
-            doenetML: `
+    it(
+        "answer-level allowedErrorInNumbers propagates to an explicit award",
+        { tags: ["internal"] },
+        async () => {
+            // allowedErrorInNumbers is set on the <answer>, not on the <award>.
+            // The default tolerance is 0 (exact match), so 100.5 earns credit
+            // only because the award inherits the answer's 1% tolerance; 102 is
+            // outside that tolerance and earns nothing.
+            await test_math_answer({
+                doenetML: `
 <answer name="answer1" allowedErrorInNumbers="0.01">
     <award>100</award>
 </answer>
   `,
-            answers: [
-                { latex: "100", credit: 1 },
-                { latex: "100.5", credit: 1 },
-                { latex: "102", credit: 0 },
-            ],
-        });
-    });
+                answers: [
+                    { latex: "100", credit: 1 },
+                    { latex: "100.5", credit: 1 },
+                    { latex: "102", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("default is to split symbols, sugared answer", async () => {
-        const doenetML = `
+    it(
+        "default is to split symbols, sugared answer",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <answer name="answer1">xyz</answer>
   `;
-        await test_math_answer({
-            doenetML,
-            answers: [
-                {
-                    latex: "xyza",
-                    credit: 0,
-                },
-                { latex: "xyz", credit: 1 },
-                { latex: "x y z", credit: 1 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    {
+                        latex: "xyza",
+                        credit: 0,
+                    },
+                    { latex: "xyz", credit: 1 },
+                    { latex: "x y z", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("default is to split symbols, shortcut award, sugared math", async () => {
-        const doenetML = `
+    it(
+        "default is to split symbols, shortcut award, sugared math",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <answer name="answer1"><award>xyz</award></answer>
   `;
-        await test_math_answer({
-            doenetML,
-            answers: [
-                {
-                    latex: "xyza",
-                    credit: 0,
-                },
-                { latex: "xyz", credit: 1 },
-                { latex: "x y z", credit: 1 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    {
+                        latex: "xyza",
+                        credit: 0,
+                    },
+                    { latex: "xyz", credit: 1 },
+                    { latex: "x y z", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("default is to split symbols, explicit mathInput and math", async () => {
-        const doenetML = `
+    it(
+        "default is to split symbols, explicit mathInput and math",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <answer name="answer1">
     <mathInput name="mi" />
     <award><math>xyz</math></award>
 </answer>
   `;
-        await test_math_answer({
-            doenetML,
-            answers: [
-                {
-                    latex: "xyza",
-                    credit: 0,
-                },
-                { latex: "xyz", credit: 1 },
-                { latex: "x y z", credit: 1 },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    {
+                        latex: "xyza",
+                        credit: 0,
+                    },
+                    { latex: "xyz", credit: 1 },
+                    { latex: "x y z", credit: 1 },
+                ],
+            });
+        },
+    );
 
-    it("with split symbols, specified directly on mathInput and math", async () => {
-        const doenetML = `
+    it(
+        "with split symbols, specified directly on mathInput and math",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <p>split symbols: <booleanInput name="split" /></p>
 <p>Answer: <math name="ans" splitSymbols="$split">xyz</math></p>
 <answer name="answer1">
@@ -5716,153 +6124,166 @@ Enter any letter:
     <award>$ans</award>
 </answer>
   `;
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "xyz", credit: 1, overrideResponse: "xyz" },
-                { latex: "x y z", credit: 0 },
-                {
-                    latex: "xyza",
-                    credit: 0,
-                    preAction: {
-                        type: "boolean",
-                        value: "true",
-                        name: "split",
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "xyz", credit: 1, overrideResponse: "xyz" },
+                    { latex: "x y z", credit: 0 },
+                    {
+                        latex: "xyza",
+                        credit: 0,
+                        preAction: {
+                            type: "boolean",
+                            value: "true",
+                            name: "split",
+                        },
                     },
-                },
-                { latex: "xyz", credit: 1 },
-                { latex: "x y z", credit: 1 },
-                {
-                    latex: "xyzb",
-                    credit: 0,
-                    preAction: {
-                        type: "boolean",
-                        value: "false",
-                        name: "split",
+                    { latex: "xyz", credit: 1 },
+                    { latex: "x y z", credit: 1 },
+                    {
+                        latex: "xyzb",
+                        credit: 0,
+                        preAction: {
+                            type: "boolean",
+                            value: "false",
+                            name: "split",
+                        },
+                        overrideResponse: "xyzb",
                     },
-                    overrideResponse: "xyzb",
-                },
-                { latex: "xyz", credit: 1, overrideResponse: "xyz" },
-                { latex: "x y z", credit: 0 },
-            ],
-        });
-    });
+                    { latex: "xyz", credit: 1, overrideResponse: "xyz" },
+                    { latex: "x y z", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("with split symbols, sugared answer", async () => {
-        const doenetML = `
+    it(
+        "with split symbols, sugared answer",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <p>split symbols: <booleanInput name="split" /></p>
 <answer splitSymbols="$split" name="answer1">xyz</answer>
   `;
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "xyz", credit: 1, overrideResponse: "xyz" },
-                { latex: "x y z", credit: 0 },
-                {
-                    latex: "xyza",
-                    credit: 0,
-                    preAction: {
-                        type: "boolean",
-                        value: "true",
-                        name: "split",
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "xyz", credit: 1, overrideResponse: "xyz" },
+                    { latex: "x y z", credit: 0 },
+                    {
+                        latex: "xyza",
+                        credit: 0,
+                        preAction: {
+                            type: "boolean",
+                            value: "true",
+                            name: "split",
+                        },
                     },
-                },
-                { latex: "xyz", credit: 1 },
-                { latex: "x y z", credit: 1 },
-                {
-                    latex: "xyzb",
-                    credit: 0,
-                    preAction: {
-                        type: "boolean",
-                        value: "false",
-                        name: "split",
+                    { latex: "xyz", credit: 1 },
+                    { latex: "x y z", credit: 1 },
+                    {
+                        latex: "xyzb",
+                        credit: 0,
+                        preAction: {
+                            type: "boolean",
+                            value: "false",
+                            name: "split",
+                        },
+                        overrideResponse: "xyzb",
                     },
-                    overrideResponse: "xyzb",
-                },
-                { latex: "xyz", credit: 1, overrideResponse: "xyz" },
-                { latex: "x y z", credit: 0 },
-            ],
-        });
-    });
+                    { latex: "xyz", credit: 1, overrideResponse: "xyz" },
+                    { latex: "x y z", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("with split symbols, shortcut award, sugared math", async () => {
-        const doenetML = `
+    it(
+        "with split symbols, shortcut award, sugared math",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <p>split symbols: <booleanInput name="split" /></p>
   <answer splitSymbols="$split" name="answer1">
     <award>xyz</award>
   </answer>
   `;
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "xyz", credit: 1, overrideResponse: "xyz" },
-                { latex: "x y z", credit: 0 },
-                {
-                    latex: "xyza",
-                    credit: 0,
-                    preAction: {
-                        type: "boolean",
-                        value: "true",
-                        name: "split",
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "xyz", credit: 1, overrideResponse: "xyz" },
+                    { latex: "x y z", credit: 0 },
+                    {
+                        latex: "xyza",
+                        credit: 0,
+                        preAction: {
+                            type: "boolean",
+                            value: "true",
+                            name: "split",
+                        },
                     },
-                },
-                { latex: "xyz", credit: 1 },
-                { latex: "x y z", credit: 1 },
-                {
-                    latex: "xyzb",
-                    credit: 0,
-                    preAction: {
-                        type: "boolean",
-                        value: "false",
-                        name: "split",
+                    { latex: "xyz", credit: 1 },
+                    { latex: "x y z", credit: 1 },
+                    {
+                        latex: "xyzb",
+                        credit: 0,
+                        preAction: {
+                            type: "boolean",
+                            value: "false",
+                            name: "split",
+                        },
+                        overrideResponse: "xyzb",
                     },
-                    overrideResponse: "xyzb",
-                },
-                { latex: "xyz", credit: 1, overrideResponse: "xyz" },
-                { latex: "x y z", credit: 0 },
-            ],
-        });
-    });
+                    { latex: "xyz", credit: 1, overrideResponse: "xyz" },
+                    { latex: "x y z", credit: 0 },
+                ],
+            });
+        },
+    );
 
-    it("with split symbols, explicit mathInput and math, but inferred split symbols", async () => {
-        const doenetML = `
+    it(
+        "with split symbols, explicit mathInput and math, but inferred split symbols",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <p>split symbols: <booleanInput name="split" /></p>
   <answer splitSymbols="$split" name="answer1">
     <mathInput name="mi" />
     <award><math name="ans">xyz</math></award>
   </answer>
   `;
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "xyz", credit: 1, overrideResponse: "xyz" },
-                { latex: "x y z", credit: 0 },
-                {
-                    latex: "xyza",
-                    credit: 0,
-                    preAction: {
-                        type: "boolean",
-                        value: "true",
-                        name: "split",
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "xyz", credit: 1, overrideResponse: "xyz" },
+                    { latex: "x y z", credit: 0 },
+                    {
+                        latex: "xyza",
+                        credit: 0,
+                        preAction: {
+                            type: "boolean",
+                            value: "true",
+                            name: "split",
+                        },
                     },
-                },
-                { latex: "xyz", credit: 1 },
-                { latex: "x y z", credit: 1 },
-                {
-                    latex: "xyzb",
-                    credit: 0,
-                    preAction: {
-                        type: "boolean",
-                        value: "false",
-                        name: "split",
+                    { latex: "xyz", credit: 1 },
+                    { latex: "x y z", credit: 1 },
+                    {
+                        latex: "xyzb",
+                        credit: 0,
+                        preAction: {
+                            type: "boolean",
+                            value: "false",
+                            name: "split",
+                        },
+                        overrideResponse: "xyzb",
                     },
-                    overrideResponse: "xyzb",
-                },
-                { latex: "xyz", credit: 1, overrideResponse: "xyz" },
-                { latex: "x y z", credit: 0 },
-            ],
-        });
-    });
+                    { latex: "xyz", credit: 1, overrideResponse: "xyz" },
+                    { latex: "x y z", credit: 0 },
+                ],
+            });
+        },
+    );
 
     it("justSubmitted with expression containing NaN", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5895,7 +6316,7 @@ Enter any letter:
         ).eq(0);
     });
 
-    it("copy justSubmitted attribute", async () => {
+    it("copy justSubmitted attribute", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <answer name="ans">
@@ -6216,28 +6637,35 @@ Enter any letter:
         ).eq("x");
     });
 
-    it("answer award with sugared string, copy award and overwrite properties", async () => {
-        const doenetML = `
+    it(
+        "answer award with sugared string, copy award and overwrite properties",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <answer name="an">
     <award name="aw">1.1</award>
     <award copy="$aw" name="aw2" credit="0.5" allowedErrorInNumbers="0.001" />
 </answer>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answerName: "an",
-            answers: [
-                { latex: "", credit: 0, awardsUsed: [] },
-                { latex: "1.1", credit: 1, awardsUsed: ["aw"] },
-                { latex: "1.11", credit: 0, awardsUsed: [] },
-                { latex: "1.101", credit: 0.5, awardsUsed: ["aw2"] },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answerName: "an",
+                answers: [
+                    { latex: "", credit: 0, awardsUsed: [] },
+                    { latex: "1.1", credit: 1, awardsUsed: ["aw"] },
+                    { latex: "1.11", credit: 0, awardsUsed: [] },
+                    { latex: "1.101", credit: 0.5, awardsUsed: ["aw2"] },
+                ],
+            });
+        },
+    );
 
-    it("answer award with full award, copy award and overwrite properties", async () => {
-        const doenetML = `
+    it(
+        "answer award with full award, copy award and overwrite properties",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <answer name="an">
     <mathInput name="mi" />
     <award name="aw"><when>$mi=1.1</when></award>
@@ -6245,19 +6673,20 @@ Enter any letter:
 </answer>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answerName: "an",
-            answers: [
-                { latex: "", credit: 0, awardsUsed: [] },
-                { latex: "1.1", credit: 1, awardsUsed: ["aw"] },
-                { latex: "1.11", credit: 0, awardsUsed: [] },
-                { latex: "1.101", credit: 0.5, awardsUsed: ["aw2"] },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answerName: "an",
+                answers: [
+                    { latex: "", credit: 0, awardsUsed: [] },
+                    { latex: "1.1", credit: 1, awardsUsed: ["aw"] },
+                    { latex: "1.11", credit: 0, awardsUsed: [] },
+                    { latex: "1.101", credit: 0.5, awardsUsed: ["aw2"] },
+                ],
+            });
+        },
+    );
 
-    it("copied answer mirrors original", async () => {
+    it("copied answer mirrors original", { tags: ["internal"] }, async () => {
         const doenetML = `
   <answer name="ans1">x+y</answer>
   <answer extend="$ans1" name="ans2" />
@@ -6487,7 +6916,7 @@ Enter any letter:
         ).eqls(["x"]);
     });
 
-    it("copy answer with no link", async () => {
+    it("copy answer with no link", { tags: ["internal"] }, async () => {
         const doenetML = `
   <answer name="ans1">x+y</answer>
   <answer copy="$ans1" name="ans2" />
@@ -6893,247 +7322,293 @@ Enter any letter:
         ).eqls(["x"]);
     });
 
-    it("credit achieved not calculated before submit", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "credit achieved not calculated before submit",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <answer name="ans">
     <award name="aw1">x^2-2x+3</award>
     <award name="aw2" credit="0.5" numSignErrorsMatched="1">x^2-2x+3</award>
   </answer>
 
   `,
-        });
+            });
 
-        function check_have_getter(
-            stateVarObj: Record<string, any>,
-            have_getter = true,
-        ) {
+            function check_have_getter(
+                stateVarObj: Record<string, any>,
+                have_getter = true,
+            ) {
+                expect(
+                    Boolean(
+                        //@ts-ignore
+                        Object.getOwnPropertyDescriptor(stateVarObj, "value")
+                            .get || stateVarObj.immutable,
+                    ),
+                ).eq(have_getter);
+            }
+
+            let components: Record<string, any> = core.core!.components || {};
+
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const mathInputIdx =
+                components[ansIdx].stateValues.inputChildren[0].componentIdx;
+
+            expect(components[ansIdx].stateValues.justSubmitted).eq(false);
+            expect(components[ansIdx].stateValues.creditAchieved).eq(0);
             expect(
-                Boolean(
-                    //@ts-ignore
-                    Object.getOwnPropertyDescriptor(stateVarObj, "value").get ||
-                    stateVarObj.immutable,
+                (await components[ansIdx].stateValues.currentResponses).map(
+                    (x: Expression) => x.tree,
                 ),
-            ).eq(have_getter);
-        }
+            ).eqls(["\uff3f"]);
+            expect(
+                await components[ansIdx].stateValues.submittedResponses,
+            ).eqls([]);
 
-        let components: Record<string, any> = core.core!.components || {};
+            const award1Idx = await resolvePathToNodeIdx("aw1");
+            const award2Idx = await resolvePathToNodeIdx("aw2");
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        const mathInputIdx =
-            components[ansIdx].stateValues.inputChildren[0].componentIdx;
+            expect(await components[award1Idx].stateValues.creditAchieved).eq(
+                0,
+            );
+            expect(
+                await components[award1Idx].stateValues.fractionSatisfied,
+            ).eq(0);
+            expect(await components[award2Idx].stateValues.creditAchieved).eq(
+                0,
+            );
+            expect(
+                await components[award2Idx].stateValues.fractionSatisfied,
+            ).eq(0);
 
-        expect(components[ansIdx].stateValues.justSubmitted).eq(false);
-        expect(components[ansIdx].stateValues.creditAchieved).eq(0);
-        expect(
-            (await components[ansIdx].stateValues.currentResponses).map(
-                (x: Expression) => x.tree,
-            ),
-        ).eqls(["\uff3f"]);
-        expect(await components[ansIdx].stateValues.submittedResponses).eqls(
-            [],
-        );
+            //check that have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
 
-        const award1Idx = await resolvePathToNodeIdx("aw1");
-        const award2Idx = await resolvePathToNodeIdx("aw2");
+            check_have_getter(
+                components[award1Idx].state.creditAchievedIfSubmit,
+            );
+            check_have_getter(
+                components[award1Idx].state.fractionSatisfiedIfSubmit,
+            );
+            check_have_getter(
+                components[award2Idx].state.creditAchievedIfSubmit,
+            );
+            check_have_getter(
+                components[award2Idx].state.fractionSatisfiedIfSubmit,
+            );
+            check_have_getter(components[ansIdx].state.creditAchievedIfSubmit);
 
-        expect(await components[award1Idx].stateValues.creditAchieved).eq(0);
-        expect(await components[award1Idx].stateValues.fractionSatisfied).eq(0);
-        expect(await components[award2Idx].stateValues.creditAchieved).eq(0);
-        expect(await components[award2Idx].stateValues.fractionSatisfied).eq(0);
+            // type correct answer
+            await updateMathInputValue({
+                latex: "x^2-2x+3",
+                componentIdx: mathInputIdx,
+                core,
+            });
 
-        //check that have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
+            expect(components[ansIdx].stateValues.justSubmitted).eq(false);
+            expect(components[ansIdx].stateValues.creditAchieved).eq(0);
+            expect(
+                (await components[ansIdx].stateValues.currentResponses).map(
+                    (x: Expression) => cleanLatex(x.toLatex()),
+                ),
+            ).eqls(["x^{2}-2x+3"]);
+            expect(
+                await components[ansIdx].stateValues.submittedResponses,
+            ).eqls([]);
+            expect(await components[award1Idx].stateValues.creditAchieved).eq(
+                0,
+            );
+            expect(
+                await components[award1Idx].stateValues.fractionSatisfied,
+            ).eq(0);
+            expect(await components[award2Idx].stateValues.creditAchieved).eq(
+                0,
+            );
+            expect(
+                await components[award2Idx].stateValues.fractionSatisfied,
+            ).eq(0);
 
-        check_have_getter(components[award1Idx].state.creditAchievedIfSubmit);
-        check_have_getter(
-            components[award1Idx].state.fractionSatisfiedIfSubmit,
-        );
-        check_have_getter(components[award2Idx].state.creditAchievedIfSubmit);
-        check_have_getter(
-            components[award2Idx].state.fractionSatisfiedIfSubmit,
-        );
-        check_have_getter(components[ansIdx].state.creditAchievedIfSubmit);
+            //check that still have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
 
-        // type correct answer
-        await updateMathInputValue({
-            latex: "x^2-2x+3",
-            componentIdx: mathInputIdx,
-            core,
-        });
+            check_have_getter(
+                components[award1Idx].state.creditAchievedIfSubmit,
+            );
+            check_have_getter(
+                components[award1Idx].state.fractionSatisfiedIfSubmit,
+            );
+            check_have_getter(
+                components[award2Idx].state.creditAchievedIfSubmit,
+            );
+            check_have_getter(
+                components[award2Idx].state.fractionSatisfiedIfSubmit,
+            );
+            check_have_getter(components[ansIdx].state.creditAchievedIfSubmit);
 
-        expect(components[ansIdx].stateValues.justSubmitted).eq(false);
-        expect(components[ansIdx].stateValues.creditAchieved).eq(0);
-        expect(
-            (await components[ansIdx].stateValues.currentResponses).map(
-                (x: Expression) => cleanLatex(x.toLatex()),
-            ),
-        ).eqls(["x^{2}-2x+3"]);
-        expect(await components[ansIdx].stateValues.submittedResponses).eqls(
-            [],
-        );
-        expect(await components[award1Idx].stateValues.creditAchieved).eq(0);
-        expect(await components[award1Idx].stateValues.fractionSatisfied).eq(0);
-        expect(await components[award2Idx].stateValues.creditAchieved).eq(0);
-        expect(await components[award2Idx].stateValues.fractionSatisfied).eq(0);
+            //  submit
 
-        //check that still have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
 
-        check_have_getter(components[award1Idx].state.creditAchievedIfSubmit);
-        check_have_getter(
-            components[award1Idx].state.fractionSatisfiedIfSubmit,
-        );
-        check_have_getter(components[award2Idx].state.creditAchievedIfSubmit);
-        check_have_getter(
-            components[award2Idx].state.fractionSatisfiedIfSubmit,
-        );
-        check_have_getter(components[ansIdx].state.creditAchievedIfSubmit);
+            expect(components[ansIdx].stateValues.justSubmitted).eq(true);
+            expect(components[ansIdx].stateValues.creditAchieved).eq(1);
+            expect(
+                (await components[ansIdx].stateValues.currentResponses).map(
+                    (x: Expression) => cleanLatex(x.toLatex()),
+                ),
+            ).eqls(["x^{2}-2x+3"]);
+            expect(
+                (await components[ansIdx].stateValues.submittedResponses).map(
+                    (x: Expression) => cleanLatex(x.toLatex()),
+                ),
+            ).eqls(["x^{2}-2x+3"]);
 
-        //  submit
+            // check that no longer have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
+            check_have_getter(
+                components[award1Idx].state.creditAchievedIfSubmit,
+                false,
+            );
+            check_have_getter(
+                components[award1Idx].state.fractionSatisfiedIfSubmit,
+                false,
+            );
+            check_have_getter(
+                components[award2Idx].state.creditAchievedIfSubmit,
+                false,
+            );
+            check_have_getter(
+                components[award2Idx].state.fractionSatisfiedIfSubmit,
+                false,
+            );
+            check_have_getter(
+                components[ansIdx].state.creditAchievedIfSubmit,
+                false,
+            );
 
-        expect(components[ansIdx].stateValues.justSubmitted).eq(true);
-        expect(components[ansIdx].stateValues.creditAchieved).eq(1);
-        expect(
-            (await components[ansIdx].stateValues.currentResponses).map(
-                (x: Expression) => cleanLatex(x.toLatex()),
-            ),
-        ).eqls(["x^{2}-2x+3"]);
-        expect(
-            (await components[ansIdx].stateValues.submittedResponses).map(
-                (x: Expression) => cleanLatex(x.toLatex()),
-            ),
-        ).eqls(["x^{2}-2x+3"]);
+            expect(components[award1Idx].stateValues.creditAchievedIfSubmit).eq(
+                1,
+            );
+            expect(
+                components[award1Idx].stateValues.fractionSatisfiedIfSubmit,
+            ).eq(1);
+            expect(components[award2Idx].stateValues.creditAchievedIfSubmit).eq(
+                0.5,
+            );
+            expect(
+                components[award2Idx].stateValues.fractionSatisfiedIfSubmit,
+            ).eq(1);
+            expect(components[ansIdx].stateValues.creditAchievedIfSubmit).eq(1);
 
-        // check that no longer have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
+            // type partially correct answer
+            await updateMathInputValue({
+                latex: "x^2-2x-3",
+                componentIdx: mathInputIdx,
+                core,
+            });
 
-        check_have_getter(
-            components[award1Idx].state.creditAchievedIfSubmit,
-            false,
-        );
-        check_have_getter(
-            components[award1Idx].state.fractionSatisfiedIfSubmit,
-            false,
-        );
-        check_have_getter(
-            components[award2Idx].state.creditAchievedIfSubmit,
-            false,
-        );
-        check_have_getter(
-            components[award2Idx].state.fractionSatisfiedIfSubmit,
-            false,
-        );
-        check_have_getter(
-            components[ansIdx].state.creditAchievedIfSubmit,
-            false,
-        );
+            expect(components[ansIdx].stateValues.justSubmitted).eq(false);
+            expect(components[ansIdx].stateValues.creditAchieved).eq(1);
+            expect(
+                (await components[ansIdx].stateValues.currentResponses).map(
+                    (x: Expression) => cleanLatex(x.toLatex()),
+                ),
+            ).eqls(["x^{2}-2x-3"]);
+            expect(
+                (await components[ansIdx].stateValues.submittedResponses).map(
+                    (x: Expression) => cleanLatex(x.toLatex()),
+                ),
+            ).eqls(["x^{2}-2x+3"]);
+            expect(await components[award1Idx].stateValues.creditAchieved).eq(
+                1,
+            );
+            expect(
+                await components[award1Idx].stateValues.fractionSatisfied,
+            ).eq(1);
+            expect(await components[award2Idx].stateValues.creditAchieved).eq(
+                0.5,
+            );
+            expect(
+                await components[award2Idx].stateValues.fractionSatisfied,
+            ).eq(1);
 
-        expect(components[award1Idx].stateValues.creditAchievedIfSubmit).eq(1);
-        expect(components[award1Idx].stateValues.fractionSatisfiedIfSubmit).eq(
-            1,
-        );
-        expect(components[award2Idx].stateValues.creditAchievedIfSubmit).eq(
-            0.5,
-        );
-        expect(components[award2Idx].stateValues.fractionSatisfiedIfSubmit).eq(
-            1,
-        );
-        expect(components[ansIdx].stateValues.creditAchievedIfSubmit).eq(1);
+            //check that still have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
 
-        // type partially correct answer
-        await updateMathInputValue({
-            latex: "x^2-2x-3",
-            componentIdx: mathInputIdx,
-            core,
-        });
+            check_have_getter(
+                components[award1Idx].state.creditAchievedIfSubmit,
+            );
+            check_have_getter(
+                components[award1Idx].state.fractionSatisfiedIfSubmit,
+            );
+            check_have_getter(
+                components[award2Idx].state.creditAchievedIfSubmit,
+            );
+            check_have_getter(
+                components[award2Idx].state.fractionSatisfiedIfSubmit,
+            );
+            check_have_getter(components[ansIdx].state.creditAchievedIfSubmit);
 
-        expect(components[ansIdx].stateValues.justSubmitted).eq(false);
-        expect(components[ansIdx].stateValues.creditAchieved).eq(1);
-        expect(
-            (await components[ansIdx].stateValues.currentResponses).map(
-                (x: Expression) => cleanLatex(x.toLatex()),
-            ),
-        ).eqls(["x^{2}-2x-3"]);
-        expect(
-            (await components[ansIdx].stateValues.submittedResponses).map(
-                (x: Expression) => cleanLatex(x.toLatex()),
-            ),
-        ).eqls(["x^{2}-2x+3"]);
-        expect(await components[award1Idx].stateValues.creditAchieved).eq(1);
-        expect(await components[award1Idx].stateValues.fractionSatisfied).eq(1);
-        expect(await components[award2Idx].stateValues.creditAchieved).eq(0.5);
-        expect(await components[award2Idx].stateValues.fractionSatisfied).eq(1);
+            // submit
 
-        //check that still have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
 
-        check_have_getter(components[award1Idx].state.creditAchievedIfSubmit);
-        check_have_getter(
-            components[award1Idx].state.fractionSatisfiedIfSubmit,
-        );
-        check_have_getter(components[award2Idx].state.creditAchievedIfSubmit);
-        check_have_getter(
-            components[award2Idx].state.fractionSatisfiedIfSubmit,
-        );
-        check_have_getter(components[ansIdx].state.creditAchievedIfSubmit);
+            expect(components[ansIdx].stateValues.justSubmitted).eq(true);
+            expect(components[ansIdx].stateValues.creditAchieved).eq(0.5);
+            expect(
+                (await components[ansIdx].stateValues.currentResponses).map(
+                    (x: Expression) => cleanLatex(x.toLatex()),
+                ),
+            ).eqls(["x^{2}-2x-3"]);
+            expect(
+                (await components[ansIdx].stateValues.submittedResponses).map(
+                    (x: Expression) => cleanLatex(x.toLatex()),
+                ),
+            ).eqls(["x^{2}-2x-3"]);
 
-        // submit
+            // check that no longer have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
+            check_have_getter(
+                components[award1Idx].state.creditAchievedIfSubmit,
+                false,
+            );
+            check_have_getter(
+                components[award1Idx].state.fractionSatisfiedIfSubmit,
+                false,
+            );
+            check_have_getter(
+                components[award2Idx].state.creditAchievedIfSubmit,
+                false,
+            );
+            check_have_getter(
+                components[award2Idx].state.fractionSatisfiedIfSubmit,
+                false,
+            );
+            check_have_getter(
+                components[ansIdx].state.creditAchievedIfSubmit,
+                false,
+            );
 
-        expect(components[ansIdx].stateValues.justSubmitted).eq(true);
-        expect(components[ansIdx].stateValues.creditAchieved).eq(0.5);
-        expect(
-            (await components[ansIdx].stateValues.currentResponses).map(
-                (x: Expression) => cleanLatex(x.toLatex()),
-            ),
-        ).eqls(["x^{2}-2x-3"]);
-        expect(
-            (await components[ansIdx].stateValues.submittedResponses).map(
-                (x: Expression) => cleanLatex(x.toLatex()),
-            ),
-        ).eqls(["x^{2}-2x-3"]);
-
-        // check that no longer have getters for creditAchievedIfSubmit/fractionSatisfiedIfSubmit
-
-        check_have_getter(
-            components[award1Idx].state.creditAchievedIfSubmit,
-            false,
-        );
-        check_have_getter(
-            components[award1Idx].state.fractionSatisfiedIfSubmit,
-            false,
-        );
-        check_have_getter(
-            components[award2Idx].state.creditAchievedIfSubmit,
-            false,
-        );
-        check_have_getter(
-            components[award2Idx].state.fractionSatisfiedIfSubmit,
-            false,
-        );
-        check_have_getter(
-            components[ansIdx].state.creditAchievedIfSubmit,
-            false,
-        );
-
-        expect(components[award1Idx].stateValues.creditAchievedIfSubmit).eq(0);
-        expect(components[award1Idx].stateValues.fractionSatisfiedIfSubmit).eq(
-            0,
-        );
-        expect(components[award2Idx].stateValues.creditAchievedIfSubmit).eq(
-            0.5,
-        );
-        expect(components[award2Idx].stateValues.fractionSatisfiedIfSubmit).eq(
-            1,
-        );
-        expect(components[ansIdx].stateValues.creditAchievedIfSubmit).eq(0.5);
-    });
+            expect(components[award1Idx].stateValues.creditAchievedIfSubmit).eq(
+                0,
+            );
+            expect(
+                components[award1Idx].stateValues.fractionSatisfiedIfSubmit,
+            ).eq(0);
+            expect(components[award2Idx].stateValues.creditAchievedIfSubmit).eq(
+                0.5,
+            );
+            expect(
+                components[award2Idx].stateValues.fractionSatisfiedIfSubmit,
+            ).eq(1);
+            expect(components[ansIdx].stateValues.creditAchievedIfSubmit).eq(
+                0.5,
+            );
+        },
+    );
 
     it("short award and full award combined", async () => {
         const doenetML = `
@@ -7189,7 +7664,7 @@ Enter any letter:
         });
     });
 
-    it("derivative works without award", async () => {
+    it("derivative works without award", { tags: ["internal"] }, async () => {
         const doenetML = `
 What is the derivative of <function name="f">x^2</function>?
 <answer name="answer1"><derivative>$f</derivative></answer>
@@ -7203,7 +7678,7 @@ What is the derivative of <function name="f">x^2</function>?
         });
     });
 
-    it("case-insensitive match, math", async () => {
+    it("case-insensitive match, math", { tags: ["internal"] }, async () => {
         await test_math_answer({
             doenetML: `<answer name="defSugar">x+Y</answer>`,
             answers: [
@@ -7262,7 +7737,7 @@ What is the derivative of <function name="f">x^2</function>?
         });
     });
 
-    it("case-insensitive match, text", async () => {
+    it("case-insensitive match, text", { tags: ["internal"] }, async () => {
         await test_text_answer({
             doenetML: `<answer type="text" name="defSugar">Hello there!</answer>`,
             answers: [
@@ -7321,7 +7796,7 @@ What is the derivative of <function name="f">x^2</function>?
         });
     });
 
-    it("match blanks", async () => {
+    it("match blanks", { tags: ["internal"] }, async () => {
         await test_math_answer({
             doenetML: `<answer name="defSugar">_6^14C</answer>`,
             answers: [
@@ -7521,7 +7996,7 @@ What is the derivative of <function name="f">x^2</function>?
         ).eq(true);
     });
 
-    it("parse scientific notation", async () => {
+    it("parse scientific notation", { tags: ["internal"] }, async () => {
         await test_math_answer({
             doenetML: `<answer name="ans">4E3</answer>`,
             answers: [
@@ -7595,58 +8070,65 @@ What is the derivative of <function name="f">x^2</function>?
         });
     });
 
-    it("submitted response from matrixInput", async () => {
-        const doenetML = `
+    it(
+        "submitted response from matrixInput",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <answer name="ans">
     <matrixInput name="mi" numColumns="2" numRows="2" showSizeControls="false" />
     <award><matrix><row>a b</row><row>c d</row></matrix></award>
   </answer>
   `;
 
-        let fromLatex = latexToMathFactory();
-        await test_matrix_answer({
-            doenetML,
-            answerName: "ans",
-            originalEffectiveResponse: fromLatex(
-                "\\begin{matrix}{}&{}\\\\{}&{}\\end{matrix}",
-            ).tree,
-            answers: [
-                {
-                    entries: [{ latex: "x", rowInd: 0, colInd: 0 }],
-                    credit: 0,
-                    overrideResponse: fromLatex(
-                        "\\begin{matrix}x&{}\\\\{}&{}\\end{matrix}",
-                    ).tree,
-                },
-                {
-                    entries: [
-                        { latex: "y", rowInd: 0, colInd: 1 },
-                        { latex: "z", rowInd: 1, colInd: 0 },
-                        { latex: "0", rowInd: 1, colInd: 1 },
-                    ],
-                    credit: 0,
-                    overrideResponse: fromLatex(
-                        "\\begin{matrix}x&y\\\\z&0\\end{matrix}",
-                    ).tree,
-                },
-                {
-                    entries: [
-                        { latex: "a", rowInd: 0, colInd: 0 },
-                        { latex: "b", rowInd: 0, colInd: 1 },
-                        { latex: "c", rowInd: 1, colInd: 0 },
-                        { latex: "d", rowInd: 1, colInd: 1 },
-                    ],
-                    credit: 1,
-                    overrideResponse: fromLatex(
-                        "\\begin{matrix}a&b\\\\c&d\\end{matrix}",
-                    ).tree,
-                },
-            ],
-        });
-    });
+            let fromLatex = latexToMathFactory();
+            await test_matrix_answer({
+                doenetML,
+                answerName: "ans",
+                originalEffectiveResponse: fromLatex(
+                    "\\begin{matrix}{}&{}\\\\{}&{}\\end{matrix}",
+                ).tree,
+                answers: [
+                    {
+                        entries: [{ latex: "x", rowInd: 0, colInd: 0 }],
+                        credit: 0,
+                        overrideResponse: fromLatex(
+                            "\\begin{matrix}x&{}\\\\{}&{}\\end{matrix}",
+                        ).tree,
+                    },
+                    {
+                        entries: [
+                            { latex: "y", rowInd: 0, colInd: 1 },
+                            { latex: "z", rowInd: 1, colInd: 0 },
+                            { latex: "0", rowInd: 1, colInd: 1 },
+                        ],
+                        credit: 0,
+                        overrideResponse: fromLatex(
+                            "\\begin{matrix}x&y\\\\z&0\\end{matrix}",
+                        ).tree,
+                    },
+                    {
+                        entries: [
+                            { latex: "a", rowInd: 0, colInd: 0 },
+                            { latex: "b", rowInd: 0, colInd: 1 },
+                            { latex: "c", rowInd: 1, colInd: 0 },
+                            { latex: "d", rowInd: 1, colInd: 1 },
+                        ],
+                        credit: 1,
+                        overrideResponse: fromLatex(
+                            "\\begin{matrix}a&b\\\\c&d\\end{matrix}",
+                        ).tree,
+                    },
+                ],
+            });
+        },
+    );
 
-    it("a function defined by formula uses formula for a response", async () => {
-        const doenetML = `
+    it(
+        "a function defined by formula uses formula for a response",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <p>Type the function <m>f(x) = <function name="correctFunction">x^2</function></m></p>
 <p><m>f(x) = </m><mathInput name="userFormula"/>
 <function hide name="userFunction">$userFormula</function>
@@ -7659,17 +8141,18 @@ What is the derivative of <function name="f">x^2</function>?
     </award>
 </answer>`;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x^2", credit: 1 },
-                { latex: "3x^2", credit: 0 },
-            ],
-            mathInputName: "userFormula",
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x^2", credit: 1 },
+                    { latex: "3x^2", credit: 0 },
+                ],
+                mathInputName: "userFormula",
+            });
+        },
+    );
 
-    it("hand-graded answers", async () => {
+    it("hand-graded answers", { tags: ["internal"] }, async () => {
         await test_math_answer({
             doenetML: `<answer handGraded name="a" />`,
             answers: [
@@ -8116,8 +8599,11 @@ What is the derivative of <function name="f">x^2</function>?
         expect(stateVariables[0].stateValues.showCorrectness).eq(false);
     });
 
-    it("display digits for credit achieved", async () => {
-        const doenetML = `
+    it(
+        "display digits for credit achieved",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <p><answer name="default">
     <mathInput name="miDefault" />
     <award>x</award>
@@ -8135,44 +8621,48 @@ What is the derivative of <function name="f">x^2</function>?
   </p>
 `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("miDefault"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("miLong"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("miDefault"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("miLong"),
+                core,
+            });
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("default"),
-            core,
-        });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("default"),
+                core,
+            });
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("long"),
-            core,
-        });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("long"),
+                core,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("default_credit")]
-                .stateValues.valueForDisplay,
-        ).eq(0.333);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("long_credit")]
-                .stateValues.valueForDisplay,
-        ).eq(0.33333333);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("default_credit")]
+                    .stateValues.valueForDisplay,
+            ).eq(0.333);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("long_credit")]
+                    .stateValues.valueForDisplay,
+            ).eq(0.33333333);
+        },
+    );
 
-    it("display digits for responses", async () => {
+    it("display digits for responses", { tags: ["internal"] }, async () => {
         const doenetML = `
   <p><answer name="default">
     <mathInput name="miDefault" />
@@ -8256,8 +8746,11 @@ What is the derivative of <function name="f">x^2</function>?
         ).eq(1.23);
     });
 
-    it("display digits for responses, turn math to number", async () => {
-        const doenetML = `
+    it(
+        "display digits for responses, turn math to number",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <p><answer name="default">
     <mathInput name="miDefault" />
     1.23456789
@@ -8276,69 +8769,73 @@ What is the derivative of <function name="f">x^2</function>?
   </p>
 `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        await updateMathInputValue({
-            latex: "1.23456789",
-            componentIdx: await resolvePathToNodeIdx("miDefault"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "1.23456789",
-            componentIdx: await resolvePathToNodeIdx("miShort"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "1.23456789",
+                componentIdx: await resolvePathToNodeIdx("miDefault"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "1.23456789",
+                componentIdx: await resolvePathToNodeIdx("miShort"),
+                core,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("default_cr")].stateValues
-                .valueForDisplay,
-        ).eq(1.23456789);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("default_sr")].stateValues
-                .valueForDisplay,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("short_cr")].stateValues
-                .valueForDisplay,
-        ).eq(1.23);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("short_sr")].stateValues
-                .valueForDisplay,
-        ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("default_cr")]
+                    .stateValues.valueForDisplay,
+            ).eq(1.23456789);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("default_sr")]
+                    .stateValues.valueForDisplay,
+            ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("short_cr")]
+                    .stateValues.valueForDisplay,
+            ).eq(1.23);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("short_sr")]
+                    .stateValues.valueForDisplay,
+            ).eqls(NaN);
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("default"),
-            core,
-        });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("default"),
+                core,
+            });
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("short"),
-            core,
-        });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("short"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("default_cr")].stateValues
-                .valueForDisplay,
-        ).eq(1.23456789);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("default_sr")].stateValues
-                .valueForDisplay,
-        ).eq(1.23456789);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("short_cr")].stateValues
-                .valueForDisplay,
-        ).eq(1.23);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("short_sr")].stateValues
-                .valueForDisplay,
-        ).eq(1.23);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("default_cr")]
+                    .stateValues.valueForDisplay,
+            ).eq(1.23456789);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("default_sr")]
+                    .stateValues.valueForDisplay,
+            ).eq(1.23456789);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("short_cr")]
+                    .stateValues.valueForDisplay,
+            ).eq(1.23);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("short_sr")]
+                    .stateValues.valueForDisplay,
+            ).eq(1.23);
+        },
+    );
 
     it("conditional text used as correct answer", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -8490,8 +8987,11 @@ What is the derivative of <function name="f">x^2</function>?
         ).eq(0);
     });
 
-    it("conditional math used as correct answer", async () => {
-        const doenetML = `
+    it(
+        "conditional math used as correct answer",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <p>Require <choiceInput inline="true" name="c"><choice>positive</choice><choice>negative</choice></choiceInput>.</p>
 
   <p>Condition on <m>x</m>:
@@ -8513,35 +9013,36 @@ What is the derivative of <function name="f">x^2</function>?
   </p>
   `;
 
-        await test_math_answer({
-            doenetML,
-            answerName: "a",
-            answers: [
-                { latex: "x > 0", credit: 0 },
-                { latex: "x < 0", credit: 0 },
-                {
-                    latex: "x < 0",
-                    credit: 1,
-                    preAction: {
-                        name: "c",
-                        type: "choice",
-                        value: "2",
+            await test_math_answer({
+                doenetML,
+                answerName: "a",
+                answers: [
+                    { latex: "x > 0", credit: 0 },
+                    { latex: "x < 0", credit: 0 },
+                    {
+                        latex: "x < 0",
+                        credit: 1,
+                        preAction: {
+                            name: "c",
+                            type: "choice",
+                            value: "2",
+                        },
                     },
-                },
-                { latex: "x > 0", credit: 0 },
-                {
-                    latex: "x > 0",
-                    credit: 1,
-                    preAction: {
-                        name: "c",
-                        type: "choice",
-                        value: "1",
+                    { latex: "x > 0", credit: 0 },
+                    {
+                        latex: "x > 0",
+                        credit: 1,
+                        preAction: {
+                            name: "c",
+                            type: "choice",
+                            value: "1",
+                        },
                     },
-                },
-                { latex: "x < 0", credit: 0 },
-            ],
-        });
-    });
+                    { latex: "x < 0", credit: 0 },
+                ],
+            });
+        },
+    );
 
     it("bugfix: answer with select in award", async () => {
         const doenetML = `
@@ -8575,7 +9076,7 @@ What is the derivative of <function name="f">x^2</function>?
         ).eq(1);
     });
 
-    it("credit by attempt", async () => {
+    it("credit by attempt", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="ans" creditByAttempt="1 0.8 0.7">x</answer>
   `;
@@ -8787,103 +9288,131 @@ What is the derivative of <function name="f">x^2</function>?
         expect(stateVariables[answerIdx].stateValues.nextCreditFactor).eq(0.7);
     });
 
-    it("credit by attempt, disable after correct", async () => {
-        const doenetML = `
+    it(
+        "credit by attempt, disable after correct",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="ans" disableAfterCorrect creditByAttempt="1 0.8 0.7">x</answer>
   `;
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({ doenetML });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const answerIdx = await resolvePathToNodeIdx("ans");
-        const mathInputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
+            const answerIdx = await resolvePathToNodeIdx("ans");
+            const mathInputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        // submit incorrect answer
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
+            // submit incorrect answer
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(0);
-        expect(stateVariables[answerIdx].stateValues.numSubmissions).eq(1);
-        expect(
-            stateVariables[answerIdx].stateValues.numIncorrectSubmissions,
-        ).eq(1);
-        expect(
-            stateVariables[answerIdx].stateValues
-                .numPreviousIncorrectSubmissions,
-        ).eq(0);
-        expect(stateVariables[answerIdx].stateValues.creditFactorUsed).eq(1);
-        expect(stateVariables[answerIdx].stateValues.nextCreditFactor).eq(0.8);
-        expect(stateVariables[answerIdx].stateValues.disabled).eq(false);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(0);
+            expect(stateVariables[answerIdx].stateValues.numSubmissions).eq(1);
+            expect(
+                stateVariables[answerIdx].stateValues.numIncorrectSubmissions,
+            ).eq(1);
+            expect(
+                stateVariables[answerIdx].stateValues
+                    .numPreviousIncorrectSubmissions,
+            ).eq(0);
+            expect(stateVariables[answerIdx].stateValues.creditFactorUsed).eq(
+                1,
+            );
+            expect(stateVariables[answerIdx].stateValues.nextCreditFactor).eq(
+                0.8,
+            );
+            expect(stateVariables[answerIdx].stateValues.disabled).eq(false);
 
-        // credit for correct answer is reduced
-        // answer is still disabled
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
+            // credit for correct answer is reduced
+            // answer is still disabled
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(0.8);
-        expect(stateVariables[answerIdx].stateValues.numSubmissions).eq(2);
-        expect(
-            stateVariables[answerIdx].stateValues.numIncorrectSubmissions,
-        ).eq(1);
-        expect(
-            stateVariables[answerIdx].stateValues
-                .numPreviousIncorrectSubmissions,
-        ).eq(1);
-        expect(stateVariables[answerIdx].stateValues.creditFactorUsed).eq(0.8);
-        expect(stateVariables[answerIdx].stateValues.nextCreditFactor).eq(0.8);
-        expect(stateVariables[answerIdx].stateValues.disabled).eq(true);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(
+                0.8,
+            );
+            expect(stateVariables[answerIdx].stateValues.numSubmissions).eq(2);
+            expect(
+                stateVariables[answerIdx].stateValues.numIncorrectSubmissions,
+            ).eq(1);
+            expect(
+                stateVariables[answerIdx].stateValues
+                    .numPreviousIncorrectSubmissions,
+            ).eq(1);
+            expect(stateVariables[answerIdx].stateValues.creditFactorUsed).eq(
+                0.8,
+            );
+            expect(stateVariables[answerIdx].stateValues.nextCreditFactor).eq(
+                0.8,
+            );
+            expect(stateVariables[answerIdx].stateValues.disabled).eq(true);
+        },
+    );
 
-    it("disable wrong choices disables a choice with non-numeric credit", async () => {
-        // A non-numeric credit counts as 0, so the choice is a wrong one.
-        const doenetML = `
+    it(
+        "disable wrong choices disables a choice with non-numeric credit",
+        { tags: ["internal"] },
+        async () => {
+            // A non-numeric credit counts as 0, so the choice is a wrong one.
+            const doenetML = `
     <answer name="ans" disableWrongChoices>
         <choice credit="abc">A</choice>
         <choice credit="1">B</choice>
     </answer>
   `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const answerIdx = await resolvePathToNodeIdx("ans");
-        const choiceInputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
-        const choiceIndices = stateVariables[choiceInputIdx].activeChildren.map(
-            (child) => child.componentIdx,
-        );
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const answerIdx = await resolvePathToNodeIdx("ans");
+            const choiceInputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const choiceIndices = stateVariables[
+                choiceInputIdx
+            ].activeChildren.map((child) => child.componentIdx);
 
-        await updateSelectedIndices({
-            componentIdx: choiceInputIdx,
-            selectedIndices: [1],
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
+            await updateSelectedIndices({
+                componentIdx: choiceInputIdx,
+                selectedIndices: [1],
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(0);
-        expect(
-            choiceIndices.map(
-                (idx) => stateVariables[idx].stateValues.disabled,
-            ),
-        ).eqls([true, false]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(0);
+            expect(
+                choiceIndices.map(
+                    (idx) => stateVariables[idx].stateValues.disabled,
+                ),
+            ).eqls([true, false]);
+        },
+    );
 
-    it("disable wrong choices", async () => {
+    it("disable wrong choices", { tags: ["internal"] }, async () => {
         const doenetML = `
     <answer name="ans" disableWrongChoices>
         <choice>A</choice>
@@ -8984,9 +9513,12 @@ What is the derivative of <function name="f">x^2</function>?
         ).eqls([true, false, true]);
     });
 
-    it("answer label is applied to sugared input and retained by answer", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "answer label is applied to sugared input and retained by answer",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <answer name="ans1">
         <label>Enter x:</label>
         <award>x</award>
@@ -9000,65 +9532,76 @@ What is the derivative of <function name="f">x^2</function>?
     <p name="pans2">ans2 label: $ans2.label</p>
     <p name="penterZ">enterZ label: $enterZ.label</p>
      `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
-                .label,
-        ).eq("Enter x:");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
-                .label,
-        ).eq("Enter \\(y\\):");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("enterZ")].stateValues
-                .label,
-        ).eq("enter z");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
+                    .label,
+            ).eq("Enter x:");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
+                    .label,
+            ).eq("Enter \\(y\\):");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("enterZ")].stateValues
+                    .label,
+            ).eq("enter z");
 
-        const mathInput1Idx =
-            stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
-                .inputChildren[0].componentIdx;
-        const mathInput2Idx =
-            stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
-                .inputChildren[0].componentIdx;
-        const mathInput3Idx =
-            stateVariables[await resolvePathToNodeIdx("enterZ")].stateValues
-                .inputChildren[0].componentIdx;
+            const mathInput1Idx =
+                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
+                    .inputChildren[0].componentIdx;
+            const mathInput2Idx =
+                stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
+                    .inputChildren[0].componentIdx;
+            const mathInput3Idx =
+                stateVariables[await resolvePathToNodeIdx("enterZ")].stateValues
+                    .inputChildren[0].componentIdx;
 
-        expect(stateVariables[mathInput1Idx].stateValues.label).eq("Enter x:");
-        expect(stateVariables[mathInput1Idx].stateValues.labelHasLatex).eq(
-            false,
-        );
-        expect(stateVariables[mathInput2Idx].stateValues.label).eq(
-            "Enter \\(y\\):",
-        );
-        expect(stateVariables[mathInput2Idx].stateValues.labelHasLatex).eq(
-            true,
-        );
-        expect(stateVariables[mathInput3Idx].stateValues.label).eq("enter z");
-        expect(stateVariables[mathInput3Idx].stateValues.labelHasLatex).eq(
-            false,
-        );
+            expect(stateVariables[mathInput1Idx].stateValues.label).eq(
+                "Enter x:",
+            );
+            expect(stateVariables[mathInput1Idx].stateValues.labelHasLatex).eq(
+                false,
+            );
+            expect(stateVariables[mathInput2Idx].stateValues.label).eq(
+                "Enter \\(y\\):",
+            );
+            expect(stateVariables[mathInput2Idx].stateValues.labelHasLatex).eq(
+                true,
+            );
+            expect(stateVariables[mathInput3Idx].stateValues.label).eq(
+                "enter z",
+            );
+            expect(stateVariables[mathInput3Idx].stateValues.labelHasLatex).eq(
+                false,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pans1")].stateValues
-                .text,
-        ).eq("ans1 label: Enter x:");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pans2")].stateValues
-                .text,
-        ).eq("ans2 label: Enter y:");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("penterZ")].stateValues
-                .text,
-        ).eq("enterZ label: enter z");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pans1")].stateValues
+                    .text,
+            ).eq("ans1 label: Enter x:");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pans2")].stateValues
+                    .text,
+            ).eq("ans2 label: Enter y:");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("penterZ")]
+                    .stateValues.text,
+            ).eq("enterZ label: enter z");
+        },
+    );
 
-    it("answer label is applied to its one explicit input (D66 decision 2)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "answer label is applied to its one explicit input (D66 decision 2)",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <answer name="ans1">
         <mathInput name="mi1" />
         <label>Enter x:</label>
@@ -9074,58 +9617,64 @@ What is the derivative of <function name="f">x^2</function>?
     <p name="pans2">ans2 label: $ans2.label</p>
     <p name="penterZ">enterZ label: $enterZ.label</p>
      `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
-                .label,
-        ).eq("Enter x:");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
-                .label,
-        ).eq("Enter \\(y\\):");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("enterZ")].stateValues
-                .label,
-        ).eq("enter z");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
+                    .label,
+            ).eq("Enter x:");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
+                    .label,
+            ).eq("Enter \\(y\\):");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("enterZ")].stateValues
+                    .label,
+            ).eq("enter z");
 
-        const mathInput1Idx = await resolvePathToNodeIdx("mi1");
-        const mathInput2Idx = await resolvePathToNodeIdx("mi2");
-        const mathInput3Idx = await resolvePathToNodeIdx("mi3");
+            const mathInput1Idx = await resolvePathToNodeIdx("mi1");
+            const mathInput2Idx = await resolvePathToNodeIdx("mi2");
+            const mathInput3Idx = await resolvePathToNodeIdx("mi3");
 
-        // A `<label>` of the answer labels its one input written out, which
-        // has no label of its own (#1674). A label from `labelIsName` is
-        // not a `<label>`, so it doesn't.
-        expect(stateVariables[mathInput1Idx].stateValues.label).eq("Enter x:");
-        expect(stateVariables[mathInput1Idx].stateValues.labelHasLatex).eq(
-            false,
-        );
-        expect(stateVariables[mathInput2Idx].stateValues.label).eq(
-            "Enter \\(y\\):",
-        );
-        expect(stateVariables[mathInput2Idx].stateValues.labelHasLatex).eq(
-            true,
-        );
-        expect(stateVariables[mathInput3Idx].stateValues.label).eq("");
-        expect(stateVariables[mathInput3Idx].stateValues.labelHasLatex).eq(
-            false,
-        );
+            // A `<label>` of the answer labels its one input written out, which
+            // has no label of its own (#1674). A label from `labelIsName` is
+            // not a `<label>`, so it doesn't.
+            expect(stateVariables[mathInput1Idx].stateValues.label).eq(
+                "Enter x:",
+            );
+            expect(stateVariables[mathInput1Idx].stateValues.labelHasLatex).eq(
+                false,
+            );
+            expect(stateVariables[mathInput2Idx].stateValues.label).eq(
+                "Enter \\(y\\):",
+            );
+            expect(stateVariables[mathInput2Idx].stateValues.labelHasLatex).eq(
+                true,
+            );
+            expect(stateVariables[mathInput3Idx].stateValues.label).eq("");
+            expect(stateVariables[mathInput3Idx].stateValues.labelHasLatex).eq(
+                false,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pans1")].stateValues
-                .text,
-        ).eq("ans1 label: Enter x:");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pans2")].stateValues
-                .text,
-        ).eq("ans2 label: Enter y:");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("penterZ")].stateValues
-                .text,
-        ).eq("enterZ label: enter z");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pans1")].stateValues
+                    .text,
+            ).eq("ans1 label: Enter x:");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pans2")].stateValues
+                    .text,
+            ).eq("ans2 label: Enter y:");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("penterZ")]
+                    .stateValues.text,
+            ).eq("enterZ label: enter z");
+        },
+    );
 
     it("accessibility diagnostics if no short description or label when generates input", async () => {
         let { core } = await createTestCore({
@@ -9214,41 +9763,48 @@ What is the derivative of <function name="f">x^2</function>?
         expect(diagnosticsByType.accessibility[8].position.end.line).eq(16);
     });
 
-    it("regression: input accessibility diagnostic climbs to displayable ancestor", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "regression: input accessibility diagnostic climbs to displayable ancestor",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
                 <p name="container">
                     <answer name="ans">x</answer>
                 </p>
             `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const answerIdx = await resolvePathToNodeIdx("ans");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const answerIdx = await resolvePathToNodeIdx("ans");
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(0);
-        expect(diagnosticsByType.accessibility.length).eq(1);
-        expect(diagnosticsByType.accessibility[0].level).eq(1);
-        expect(diagnosticsByType.accessibility[0].message).contain(
-            `an \`<answer>\` creating an input must have a short description or a label`,
-        );
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.errors.length).eq(0);
+            expect(diagnosticsByType.warnings.length).eq(0);
+            expect(diagnosticsByType.accessibility.length).eq(1);
+            expect(diagnosticsByType.accessibility[0].level).eq(1);
+            expect(diagnosticsByType.accessibility[0].message).contain(
+                `an \`<answer>\` creating an input must have a short description or a label`,
+            );
 
-        const renderedError = Object.values(stateVariables).find(
-            (component: any) =>
-                component.componentType === "_error" &&
-                component.stateValues?.message?.includes(
-                    `an \`<answer>\` creating an input must have a short description or a label`,
-                ),
-        );
-        expect(renderedError).eq(undefined);
+            const renderedError = Object.values(stateVariables).find(
+                (component: any) =>
+                    component.componentType === "_error" &&
+                    component.stateValues?.message?.includes(
+                        `an \`<answer>\` creating an input must have a short description or a label`,
+                    ),
+            );
+            expect(renderedError).eq(undefined);
 
-        const answerChildComponentTypes = stateVariables[
-            answerIdx
-        ].activeChildren.map((child: any) => child.componentType);
-        expect(answerChildComponentTypes.includes("_error")).eq(false);
-    });
+            const answerChildComponentTypes = stateVariables[
+                answerIdx
+            ].activeChildren.map((child: any) => child.componentType);
+            expect(answerChildComponentTypes.includes("_error")).eq(false);
+        },
+    );
 
     it("with no inputs, a label is optional", async () => {
         let { core } = await createTestCore({
@@ -9302,9 +9858,12 @@ What is the derivative of <function name="f">x^2</function>?
         ).eq(1);
     });
 
-    it("description, not label, added to sugared input", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "description, not label, added to sugared input",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><answer name="ans">
         <award>x</award>
         <label>Hi</label>
@@ -9314,34 +9873,41 @@ What is the derivative of <function name="f">x^2</function>?
     </answer></p>
 
      `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].activeChildren
-                .length,
-        ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].activeChildren
+                    .length,
+            ).eq(3);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("ans")
-            ].activeChildren.map((x) => x.componentType),
-        ).eqls(["mathInput", "label", "award"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("ans")
+                ].activeChildren.map((x) => x.componentType),
+            ).eqls(["mathInput", "label", "award"]);
 
-        const mathInputIdx =
-            stateVariables[await resolvePathToNodeIdx("ans")].activeChildren[0]
-                .componentIdx;
+            const mathInputIdx =
+                stateVariables[await resolvePathToNodeIdx("ans")]
+                    .activeChildren[0].componentIdx;
 
-        expect(stateVariables[mathInputIdx].activeChildren.length).eq(1);
-        expect(stateVariables[mathInputIdx].activeChildren[0].componentType).eq(
-            "description",
-        );
-    });
+            expect(stateVariables[mathInputIdx].activeChildren.length).eq(1);
+            expect(
+                stateVariables[mathInputIdx].activeChildren[0].componentType,
+            ).eq("description");
+        },
+    );
 
-    it("answer sugar is OK reordering children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "answer sugar is OK reordering children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><answer name="ans">
         <label>Hi</label>
         <award><when>true</when></award>
@@ -9351,21 +9917,25 @@ What is the derivative of <function name="f">x^2</function>?
     </answer></p>
 
      `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].activeChildren
-                .length,
-        ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].activeChildren
+                    .length,
+            ).eq(3);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("ans")
-            ].activeChildren.map((child) => child.componentType),
-        ).eqls(["description", "label", "award"]);
-    });
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("ans")
+                ].activeChildren.map((child) => child.componentType),
+            ).eqls(["description", "label", "award"]);
+        },
+    );
 
     it(
         "exposes the resolved correctness settings, not the raw attribute values (DIAG-1)",
@@ -9409,8 +9979,11 @@ What is the derivative of <function name="f">x^2</function>?
         },
     );
 
-    it("color correctness set on sugared inputs", async () => {
-        const doenetML = `
+    it(
+        "color correctness set on sugared inputs",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="ans1">x</answer>
     <answer name="ans2" colorCorrectness="false">x</answer>
     <answer name="ans3" colorCorrectness="true">x</answer>
@@ -9429,119 +10002,126 @@ What is the derivative of <function name="f">x^2</function>?
 
 
   `;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const answer1Idx = await resolvePathToNodeIdx("ans1");
-        const answer2Idx = await resolvePathToNodeIdx("ans2");
-        const answer3Idx = await resolvePathToNodeIdx("ans3");
-        const answer4Idx = await resolvePathToNodeIdx("ans4");
-        const answer5Idx = await resolvePathToNodeIdx("ans5");
-        const answer6Idx = await resolvePathToNodeIdx("ans6");
-        const answer7Idx = await resolvePathToNodeIdx("ans7");
-        const answer8Idx = await resolvePathToNodeIdx("ans8");
-        const answer9Idx = await resolvePathToNodeIdx("ans9");
+            const answer1Idx = await resolvePathToNodeIdx("ans1");
+            const answer2Idx = await resolvePathToNodeIdx("ans2");
+            const answer3Idx = await resolvePathToNodeIdx("ans3");
+            const answer4Idx = await resolvePathToNodeIdx("ans4");
+            const answer5Idx = await resolvePathToNodeIdx("ans5");
+            const answer6Idx = await resolvePathToNodeIdx("ans6");
+            const answer7Idx = await resolvePathToNodeIdx("ans7");
+            const answer8Idx = await resolvePathToNodeIdx("ans8");
+            const answer9Idx = await resolvePathToNodeIdx("ans9");
 
-        const mathInput1Idx =
-            stateVariables[answer1Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput2Idx =
-            stateVariables[answer2Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput3Idx =
-            stateVariables[answer3Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput4Idx =
-            stateVariables[answer4Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput5Idx =
-            stateVariables[answer5Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput6Idx =
-            stateVariables[answer6Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput7Idx =
-            stateVariables[answer7Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput8Idx =
-            stateVariables[answer8Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput9Idx =
-            stateVariables[answer9Idx].stateValues.inputChildren[0]
-                .componentIdx;
+            const mathInput1Idx =
+                stateVariables[answer1Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput2Idx =
+                stateVariables[answer2Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput3Idx =
+                stateVariables[answer3Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput4Idx =
+                stateVariables[answer4Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput5Idx =
+                stateVariables[answer5Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput6Idx =
+                stateVariables[answer6Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput7Idx =
+                stateVariables[answer7Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput8Idx =
+                stateVariables[answer8Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput9Idx =
+                stateVariables[answer9Idx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        expect(stateVariables[answer1Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[answer2Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer3Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[answer4Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer5Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer6Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[answer7Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[answer8Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer9Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[mathInput1Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[mathInput2Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput3Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[mathInput4Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput5Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput6Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[mathInput7Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[mathInput8Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput9Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
+            expect(stateVariables[answer1Idx].stateValues.colorCorrectness).eq(
+                true,
+            );
+            expect(stateVariables[answer2Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer3Idx].stateValues.colorCorrectness).eq(
+                true,
+            );
+            expect(stateVariables[answer4Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer5Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer6Idx].stateValues.colorCorrectness).eq(
+                true,
+            );
+            expect(stateVariables[answer7Idx].stateValues.colorCorrectness).eq(
+                true,
+            );
+            expect(stateVariables[answer8Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer9Idx].stateValues.colorCorrectness).eq(
+                true,
+            );
+            expect(
+                stateVariables[mathInput1Idx].stateValues.colorCorrectness,
+            ).eq(true);
+            expect(
+                stateVariables[mathInput2Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput3Idx].stateValues.colorCorrectness,
+            ).eq(true);
+            expect(
+                stateVariables[mathInput4Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput5Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput6Idx].stateValues.colorCorrectness,
+            ).eq(true);
+            expect(
+                stateVariables[mathInput7Idx].stateValues.colorCorrectness,
+            ).eq(true);
+            expect(
+                stateVariables[mathInput8Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput9Idx].stateValues.colorCorrectness,
+            ).eq(true);
 
-        // check document
-        expect(stateVariables[0].stateValues.colorCorrectness).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("div")].stateValues
-                .colorCorrectness,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("span")].stateValues
-                .colorCorrectness,
-        ).eq(true);
-    });
+            // check document
+            expect(stateVariables[0].stateValues.colorCorrectness).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("div")].stateValues
+                    .colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("span")].stateValues
+                    .colorCorrectness,
+            ).eq(true);
+        },
+    );
 
-    it("color correctness set on sugared inputs, influenced by document", async () => {
-        const doenetML = `
+    it(
+        "color correctness set on sugared inputs, influenced by document",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <document colorCorrectness="false">
         <answer name="ans1">x</answer>
         <answer name="ans2" colorCorrectness="false">x</answer>
@@ -9555,85 +10135,92 @@ What is the derivative of <function name="f">x^2</function>?
     </document>
 
   `;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const answer1Idx = await resolvePathToNodeIdx("ans1");
-        const answer2Idx = await resolvePathToNodeIdx("ans2");
-        const answer3Idx = await resolvePathToNodeIdx("ans3");
-        const answer4Idx = await resolvePathToNodeIdx("ans4");
-        const answer5Idx = await resolvePathToNodeIdx("ans5");
-        const answer6Idx = await resolvePathToNodeIdx("ans6");
+            const answer1Idx = await resolvePathToNodeIdx("ans1");
+            const answer2Idx = await resolvePathToNodeIdx("ans2");
+            const answer3Idx = await resolvePathToNodeIdx("ans3");
+            const answer4Idx = await resolvePathToNodeIdx("ans4");
+            const answer5Idx = await resolvePathToNodeIdx("ans5");
+            const answer6Idx = await resolvePathToNodeIdx("ans6");
 
-        const mathInput1Idx =
-            stateVariables[answer1Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput2Idx =
-            stateVariables[answer2Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput3Idx =
-            stateVariables[answer3Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput4Idx =
-            stateVariables[answer4Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput5Idx =
-            stateVariables[answer5Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput6Idx =
-            stateVariables[answer6Idx].stateValues.inputChildren[0]
-                .componentIdx;
+            const mathInput1Idx =
+                stateVariables[answer1Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput2Idx =
+                stateVariables[answer2Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput3Idx =
+                stateVariables[answer3Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput4Idx =
+                stateVariables[answer4Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput5Idx =
+                stateVariables[answer5Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput6Idx =
+                stateVariables[answer6Idx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        expect(stateVariables[answer1Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer2Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer3Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[answer4Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[answer5Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer6Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[mathInput1Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput2Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput3Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[mathInput4Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
-        expect(stateVariables[mathInput5Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput6Idx].stateValues.colorCorrectness).eq(
-            true,
-        );
+            expect(stateVariables[answer1Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer2Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer3Idx].stateValues.colorCorrectness).eq(
+                true,
+            );
+            expect(stateVariables[answer4Idx].stateValues.colorCorrectness).eq(
+                true,
+            );
+            expect(stateVariables[answer5Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer6Idx].stateValues.colorCorrectness).eq(
+                true,
+            );
+            expect(
+                stateVariables[mathInput1Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput2Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput3Idx].stateValues.colorCorrectness,
+            ).eq(true);
+            expect(
+                stateVariables[mathInput4Idx].stateValues.colorCorrectness,
+            ).eq(true);
+            expect(
+                stateVariables[mathInput5Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput6Idx].stateValues.colorCorrectness,
+            ).eq(true);
 
-        // check document
-        expect(stateVariables[0].stateValues.colorCorrectness).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec")].stateValues
-                .colorCorrectness,
-        ).eq(true);
-    });
+            // check document
+            expect(stateVariables[0].stateValues.colorCorrectness).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec")].stateValues
+                    .colorCorrectness,
+            ).eq(true);
+        },
+    );
 
-    it("color correctness turned off when show correctness is false", async () => {
-        const doenetML = `
+    it(
+        "color correctness turned off when show correctness is false",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="ans1" showCorrectness="false">x</answer>
     <answer name="ans2" showCorrectness="false" colorCorrectness="false">x</answer>
     <answer name="ans3" showCorrectness="false" colorCorrectness="true">x</answer>
@@ -9645,82 +10232,86 @@ What is the derivative of <function name="f">x^2</function>?
     </section>
 
   `;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const answer1Idx = await resolvePathToNodeIdx("ans1");
-        const answer2Idx = await resolvePathToNodeIdx("ans2");
-        const answer3Idx = await resolvePathToNodeIdx("ans3");
-        const answer4Idx = await resolvePathToNodeIdx("ans4");
-        const answer5Idx = await resolvePathToNodeIdx("ans5");
-        const answer6Idx = await resolvePathToNodeIdx("ans6");
+            const answer1Idx = await resolvePathToNodeIdx("ans1");
+            const answer2Idx = await resolvePathToNodeIdx("ans2");
+            const answer3Idx = await resolvePathToNodeIdx("ans3");
+            const answer4Idx = await resolvePathToNodeIdx("ans4");
+            const answer5Idx = await resolvePathToNodeIdx("ans5");
+            const answer6Idx = await resolvePathToNodeIdx("ans6");
 
-        const mathInput1Idx =
-            stateVariables[answer1Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput2Idx =
-            stateVariables[answer2Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput3Idx =
-            stateVariables[answer3Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput4Idx =
-            stateVariables[answer4Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput5Idx =
-            stateVariables[answer5Idx].stateValues.inputChildren[0]
-                .componentIdx;
-        const mathInput6Idx =
-            stateVariables[answer6Idx].stateValues.inputChildren[0]
-                .componentIdx;
+            const mathInput1Idx =
+                stateVariables[answer1Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput2Idx =
+                stateVariables[answer2Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput3Idx =
+                stateVariables[answer3Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput4Idx =
+                stateVariables[answer4Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput5Idx =
+                stateVariables[answer5Idx].stateValues.inputChildren[0]
+                    .componentIdx;
+            const mathInput6Idx =
+                stateVariables[answer6Idx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        expect(stateVariables[answer1Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer2Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer3Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer4Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer5Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[answer6Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput1Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput2Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput3Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput4Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput5Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
-        expect(stateVariables[mathInput6Idx].stateValues.colorCorrectness).eq(
-            false,
-        );
+            expect(stateVariables[answer1Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer2Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer3Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer4Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer5Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(stateVariables[answer6Idx].stateValues.colorCorrectness).eq(
+                false,
+            );
+            expect(
+                stateVariables[mathInput1Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput2Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput3Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput4Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput5Idx].stateValues.colorCorrectness,
+            ).eq(false);
+            expect(
+                stateVariables[mathInput6Idx].stateValues.colorCorrectness,
+            ).eq(false);
 
-        // check document
-        expect(stateVariables[0].stateValues.colorCorrectness).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec")].stateValues
-                .colorCorrectness,
-        ).eq(false);
-    });
+            // check document
+            expect(stateVariables[0].stateValues.colorCorrectness).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec")].stateValues
+                    .colorCorrectness,
+            ).eq(false);
+        },
+    );
 
     it("correctness state variables propagated when forAnswer set on input", async () => {
         // The state variables colorCorrectness, showCorrectness, justSubmitted, creditAchieved
@@ -10528,75 +11119,89 @@ What is the derivative of <function name="f">x^2</function>?
         expect(stateVariables[mathInput2Idx].stateValues.creditAchieved).eq(0);
     });
 
-    it("focused state variable: implicit math input", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "focused state variable: implicit math input",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <answer name="ans">x+y</answer>
     <boolean extend="$ans.focused" name="f" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        expect(stateVariables[ansIdx].stateValues.focused).eq(false);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            expect(stateVariables[ansIdx].stateValues.focused).eq(false);
 
-        // Get the implicit mathInput child
-        const implicitMathInputIdx =
-            stateVariables[ansIdx].activeChildren[0].componentIdx;
+            // Get the implicit mathInput child
+            const implicitMathInputIdx =
+                stateVariables[ansIdx].activeChildren[0].componentIdx;
 
-        // Focus the implicit input
-        await focusChanged({
-            focused: true,
-            componentIdx: implicitMathInputIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.focused).eq(true);
+            // Focus the implicit input
+            await focusChanged({
+                focused: true,
+                componentIdx: implicitMathInputIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.focused).eq(true);
 
-        // Blur the implicit input
-        await focusChanged({
-            focused: false,
-            componentIdx: implicitMathInputIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.focused).eq(false);
-    });
+            // Blur the implicit input
+            await focusChanged({
+                focused: false,
+                componentIdx: implicitMathInputIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.focused).eq(false);
+        },
+    );
 
-    it("focused state variable: implicit text input", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "focused state variable: implicit text input",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <answer name="ans" type="text">hello</answer>
     <boolean extend="$ans.focused" name="f" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        expect(stateVariables[ansIdx].stateValues.focused).eq(false);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            expect(stateVariables[ansIdx].stateValues.focused).eq(false);
 
-        // Get the implicit textInput child
-        const implicitTextInputIdx =
-            stateVariables[ansIdx].activeChildren[0].componentIdx;
+            // Get the implicit textInput child
+            const implicitTextInputIdx =
+                stateVariables[ansIdx].activeChildren[0].componentIdx;
 
-        // Focus the implicit input
-        await focusChanged({
-            focused: true,
-            componentIdx: implicitTextInputIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.focused).eq(true);
+            // Focus the implicit input
+            await focusChanged({
+                focused: true,
+                componentIdx: implicitTextInputIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.focused).eq(true);
 
-        // Blur the implicit input
-        await focusChanged({
-            focused: false,
-            componentIdx: implicitTextInputIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.focused).eq(false);
-    });
+            // Blur the implicit input
+            await focusChanged({
+                focused: false,
+                componentIdx: implicitTextInputIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.focused).eq(false);
+        },
+    );
 
     it("focused state variable: explicit inputs via forAnswer", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -10648,43 +11253,50 @@ What is the derivative of <function name="f">x^2</function>?
         expect(stateVariables[ansIdx].stateValues.focused).eq(false);
     });
 
-    it("focused state variable: implicit choice input", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "focused state variable: implicit choice input",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <answer name="ans">
       <choice>cat</choice>
       <choice>dog</choice>
     </answer>
     <boolean extend="$ans.focused" name="f" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        expect(stateVariables[ansIdx].stateValues.focused).eq(false);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            expect(stateVariables[ansIdx].stateValues.focused).eq(false);
 
-        // Get the implicit choiceInput child
-        const implicitChoiceInputIdx =
-            stateVariables[ansIdx].activeChildren[0].componentIdx;
+            // Get the implicit choiceInput child
+            const implicitChoiceInputIdx =
+                stateVariables[ansIdx].activeChildren[0].componentIdx;
 
-        // Focus the implicit input
-        await focusChanged({
-            focused: true,
-            componentIdx: implicitChoiceInputIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.focused).eq(true);
+            // Focus the implicit input
+            await focusChanged({
+                focused: true,
+                componentIdx: implicitChoiceInputIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.focused).eq(true);
 
-        // Blur the implicit input
-        await focusChanged({
-            focused: false,
-            componentIdx: implicitChoiceInputIdx,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.focused).eq(false);
-    });
+            // Blur the implicit input
+            await focusChanged({
+                focused: false,
+                componentIdx: implicitChoiceInputIdx,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.focused).eq(false);
+        },
+    );
 
     it("focused state variable: answer with no inputs", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -11121,8 +11733,11 @@ describe("An answer's submitted responses through a reload @group4", async () =>
         return { before, after, resolvePathToNodeIdx, typesOf };
     }
 
-    it("a math response is read as a math by expressions outside the answer", async () => {
-        const doenetML = `
+    it(
+        "a math response is read as a math by expressions outside the answer",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = x</when></award>
@@ -11132,31 +11747,36 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     <math name="m">$ans.submittedResponse + 1</math>
     `;
 
-        const { before, after, resolvePathToNodeIdx } = await submitAndReload({
-            doenetML,
-            async inputs(core, resolvePathToNodeIdx) {
-                await updateMathInputValue({
-                    latex: "z",
-                    componentIdx: await resolvePathToNodeIdx("mi"),
-                    core,
+            const { before, after, resolvePathToNodeIdx } =
+                await submitAndReload({
+                    doenetML,
+                    async inputs(core, resolvePathToNodeIdx) {
+                        await updateMathInputValue({
+                            latex: "z",
+                            componentIdx: await resolvePathToNodeIdx("mi"),
+                            core,
+                        });
+                    },
                 });
-            },
-        });
 
-        for (const sv of [before, after]) {
-            const stateValues = async (name: string) =>
-                sv[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await stateValues("fb")).hide).eq(false);
-            expect((await stateValues("b")).value).eq(true);
-            expect((await stateValues("m")).value.tree).eqls(["+", "z", 1]);
-            expect((await stateValues("ans")).submittedResponses[0].tree).eq(
-                "z",
-            );
-        }
-    });
+            for (const sv of [before, after]) {
+                const stateValues = async (name: string) =>
+                    sv[await resolvePathToNodeIdx(name)].stateValues;
+                expect((await stateValues("fb")).hide).eq(false);
+                expect((await stateValues("b")).value).eq(true);
+                expect((await stateValues("m")).value.tree).eqls(["+", "z", 1]);
+                expect(
+                    (await stateValues("ans")).submittedResponses[0].tree,
+                ).eq("z");
+            }
+        },
+    );
 
-    it("responses of each type come back as they were submitted", async () => {
-        const doenetML = `
+    it(
+        "responses of each type come back as they were submitted",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <answer name="ans">
         <mathInput name="mi" />
         <textInput name="ti" />
@@ -11169,44 +11789,54 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     </answer>
     `;
 
-        const { before, after, resolvePathToNodeIdx, typesOf } =
-            await submitAndReload({
-                doenetML,
-                async inputs(core, resolvePathToNodeIdx) {
-                    await updateMathInputValue({
-                        latex: "3",
-                        componentIdx: await resolvePathToNodeIdx("mi"),
-                        core,
-                    });
-                    await updateTextInputValue({
-                        text: "hello",
-                        componentIdx: await resolvePathToNodeIdx("ti"),
-                        core,
-                    });
-                    await updateBooleanInputValue({
-                        boolean: true,
-                        componentIdx: await resolvePathToNodeIdx("bi"),
-                        core,
-                    });
-                },
-            });
+            const { before, after, resolvePathToNodeIdx, typesOf } =
+                await submitAndReload({
+                    doenetML,
+                    async inputs(core, resolvePathToNodeIdx) {
+                        await updateMathInputValue({
+                            latex: "3",
+                            componentIdx: await resolvePathToNodeIdx("mi"),
+                            core,
+                        });
+                        await updateTextInputValue({
+                            text: "hello",
+                            componentIdx: await resolvePathToNodeIdx("ti"),
+                            core,
+                        });
+                        await updateBooleanInputValue({
+                            boolean: true,
+                            componentIdx: await resolvePathToNodeIdx("bi"),
+                            core,
+                        });
+                    },
+                });
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        for (const types of await typesOf("ans")) {
-            expect(types).eqls(["math", "text", "boolean", "number", "point"]);
-        }
-        for (const sv of [before, after]) {
-            const { submittedResponses } = sv[ansIdx].stateValues;
-            expect(submittedResponses[0].tree).eq(3);
-            expect(submittedResponses[1]).eq("hello");
-            expect(submittedResponses[2]).eq(true);
-            expect(submittedResponses[3]).eq(6);
-            expect(submittedResponses[4].tree).eqls(["vector", 3, 2]);
-        }
-    });
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            for (const types of await typesOf("ans")) {
+                expect(types).eqls([
+                    "math",
+                    "text",
+                    "boolean",
+                    "number",
+                    "point",
+                ]);
+            }
+            for (const sv of [before, after]) {
+                const { submittedResponses } = sv[ansIdx].stateValues;
+                expect(submittedResponses[0].tree).eq(3);
+                expect(submittedResponses[1]).eq("hello");
+                expect(submittedResponses[2]).eq(true);
+                expect(submittedResponses[3]).eq(6);
+                expect(submittedResponses[4].tree).eqls(["vector", 3, 2]);
+            }
+        },
+    );
 
-    it("a label, a subset, a matrix and an angle response keep their kinds of value", async () => {
-        const doenetML = `
+    it(
+        "a label, a subset, a matrix and an angle response keep their kinds of value",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <label name="L">hello</label>
     <subsetOfRealsInput name="S" />
     <matrix name="M"><row>1 2</row></matrix>
@@ -11217,40 +11847,49 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     </answer>
     `;
 
-        const { before, after, resolvePathToNodeIdx, typesOf } =
-            await submitAndReload({
-                doenetML,
-                async inputs(core, resolvePathToNodeIdx) {
-                    await core.requestAction({
-                        componentIdx: await resolvePathToNodeIdx("S"),
-                        actionName: "setToR",
-                        args: {},
-                    });
-                },
-            });
+            const { before, after, resolvePathToNodeIdx, typesOf } =
+                await submitAndReload({
+                    doenetML,
+                    async inputs(core, resolvePathToNodeIdx) {
+                        await core.requestAction({
+                            componentIdx: await resolvePathToNodeIdx("S"),
+                            actionName: "setToR",
+                            args: {},
+                        });
+                    },
+                });
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        for (const types of await typesOf("ans")) {
-            expect(types).eqls(["label", "subsetOfReals", "matrix", "angle"]);
-        }
-        for (const sv of [before, after]) {
-            const { submittedResponses } = sv[ansIdx].stateValues;
-            expect(submittedResponses[0]).eq("hello");
-            expect(submittedResponses[1]).not.toBeInstanceOf(me.class);
-            expect(submittedResponses[1].toString()).eq("ℝ");
-            expect(submittedResponses[2].tree).eqls([
-                "matrix",
-                ["tuple", 1, 2],
-                ["tuple", ["tuple", 1, 2]],
-            ]);
-            expect(submittedResponses[3].tree).eqls(["/", "pi", 3]);
-        }
-    });
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            for (const types of await typesOf("ans")) {
+                expect(types).eqls([
+                    "label",
+                    "subsetOfReals",
+                    "matrix",
+                    "angle",
+                ]);
+            }
+            for (const sv of [before, after]) {
+                const { submittedResponses } = sv[ansIdx].stateValues;
+                expect(submittedResponses[0]).eq("hello");
+                expect(submittedResponses[1]).not.toBeInstanceOf(me.class);
+                expect(submittedResponses[1].toString()).eq("ℝ");
+                expect(submittedResponses[2].tree).eqls([
+                    "matrix",
+                    ["tuple", 1, 2],
+                    ["tuple", ["tuple", 1, 2]],
+                ]);
+                expect(submittedResponses[3].tree).eqls(["/", "pi", 3]);
+            }
+        },
+    );
 
-    it("a subsetOfReals written or extended as a response is recorded as its subset", async () => {
-        // A `$sor` is a value reference presenting as a math, and is
-        // recorded as the math (D13)
-        const doenetML = `
+    it(
+        "a subsetOfReals written or extended as a response is recorded as its subset",
+        { tags: ["internal"] },
+        async () => {
+            // A `$sor` is a value reference presenting as a math, and is
+            // recorded as the math (D13)
+            const doenetML = `
     <subsetOfReals name="sor">(0,1)</subsetOfReals>
     <answer name="ans">
         <considerAsResponses>
@@ -11265,49 +11904,53 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     </answer>
     `;
 
-        const { before, after, resolvePathToNodeIdx, typesOf } =
-            await submitAndReload({
-                doenetML,
-                async inputs(core, resolvePathToNodeIdx) {
-                    await submitAnswer({
-                        componentIdx: await resolvePathToNodeIdx("ans2"),
-                        core,
-                    });
-                },
-            });
+            const { before, after, resolvePathToNodeIdx, typesOf } =
+                await submitAndReload({
+                    doenetML,
+                    async inputs(core, resolvePathToNodeIdx) {
+                        await submitAnswer({
+                            componentIdx: await resolvePathToNodeIdx("ans2"),
+                            core,
+                        });
+                    },
+                });
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        const ans2Idx = await resolvePathToNodeIdx("ans2");
-        for (const types of await typesOf("ans")) {
-            expect(types).eqls(["subsetOfReals", "subsetOfReals", "math"]);
-        }
-        for (const types of await typesOf("ans2")) {
-            expect(types).eqls(["subsetOfReals"]);
-        }
-        for (const sv of [before, after]) {
-            const { submittedResponses } = sv[ansIdx].stateValues;
-            expect(submittedResponses[0]).not.toBeInstanceOf(me.class);
-            expect(submittedResponses[0].toString()).eq("(2,3) U {2}");
-            expect(submittedResponses[1]).not.toBeInstanceOf(me.class);
-            expect(submittedResponses[1].toString()).eq("(0,1)");
-            expect(submittedResponses[2].tree).eqls([
-                "interval",
-                ["tuple", 0, 1],
-                ["tuple", false, false],
-            ]);
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const ans2Idx = await resolvePathToNodeIdx("ans2");
+            for (const types of await typesOf("ans")) {
+                expect(types).eqls(["subsetOfReals", "subsetOfReals", "math"]);
+            }
+            for (const types of await typesOf("ans2")) {
+                expect(types).eqls(["subsetOfReals"]);
+            }
+            for (const sv of [before, after]) {
+                const { submittedResponses } = sv[ansIdx].stateValues;
+                expect(submittedResponses[0]).not.toBeInstanceOf(me.class);
+                expect(submittedResponses[0].toString()).eq("(2,3) U {2}");
+                expect(submittedResponses[1]).not.toBeInstanceOf(me.class);
+                expect(submittedResponses[1].toString()).eq("(0,1)");
+                expect(submittedResponses[2].tree).eqls([
+                    "interval",
+                    ["tuple", 0, 1],
+                    ["tuple", false, false],
+                ]);
 
-            expect(sv[ans2Idx].stateValues.creditAchieved).eq(1);
-            expect(
-                sv[ans2Idx].stateValues.submittedResponses[0],
-            ).not.toBeInstanceOf(me.class);
-            expect(sv[ans2Idx].stateValues.submittedResponses[0].toString()).eq(
-                "(0,1)",
-            );
-        }
-    });
+                expect(sv[ans2Idx].stateValues.creditAchieved).eq(1);
+                expect(
+                    sv[ans2Idx].stateValues.submittedResponses[0],
+                ).not.toBeInstanceOf(me.class);
+                expect(
+                    sv[ans2Idx].stateValues.submittedResponses[0].toString(),
+                ).eq("(0,1)");
+            }
+        },
+    );
 
-    it("a submitted angle response is read as that angle through a reference", async () => {
-        const doenetML = `
+    it(
+        "a submitted angle response is read as that angle through a reference",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <angle name="A">pi/3</angle>
     <answer name="ans">
         <considerAsResponses>$A</considerAsResponses>
@@ -11320,24 +11963,41 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     <feedback name="fb" condition="$ans.submittedResponse = pi/3">matched</feedback>
     `;
 
-        const { before, after, resolvePathToNodeIdx } = await submitAndReload({
-            doenetML,
-            async inputs() {},
-        });
+            const { before, after, resolvePathToNodeIdx } =
+                await submitAndReload({
+                    doenetML,
+                    async inputs() {},
+                });
 
-        for (const sv of [before, after]) {
-            const stateValues = async (name: string) =>
-                sv[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await stateValues("m")).value.tree).eqls(["/", "pi", 3]);
-            expect((await stateValues("m2")).value.tree).eqls(["/", "pi", 3]);
-            expect((await stateValues("A2")).radians.tree).eqls(["/", "pi", 3]);
-            expect((await stateValues("b")).value).eq(true);
-            expect((await stateValues("fb")).hide).eq(false);
-        }
-    });
+            for (const sv of [before, after]) {
+                const stateValues = async (name: string) =>
+                    sv[await resolvePathToNodeIdx(name)].stateValues;
+                expect((await stateValues("m")).value.tree).eqls([
+                    "/",
+                    "pi",
+                    3,
+                ]);
+                expect((await stateValues("m2")).value.tree).eqls([
+                    "/",
+                    "pi",
+                    3,
+                ]);
+                expect((await stateValues("A2")).radians.tree).eqls([
+                    "/",
+                    "pi",
+                    3,
+                ]);
+                expect((await stateValues("b")).value).eq(true);
+                expect((await stateValues("fb")).hide).eq(false);
+            }
+        },
+    );
 
-    it("an angle extending a submitted angle response draws it unless its attributes, points or lines give the angle", async () => {
-        const doenetML = `
+    it(
+        "an angle extending a submitted angle response draws it unless its attributes, points or lines give the angle",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <mathInput name="mi" />
     <angle name="A" radians="$mi" />
     <answer name="ans">
@@ -11356,70 +12016,81 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     </graph>
     `;
 
-        // A2's third point for each response. A3's first point is (1,1),
-        // and A7's first arm lies along l2, so their third points are A2's
-        // rotated by π/4. A blank or symbolic response gives no third point.
-        for (const { latex, radians, third } of [
-            {
-                latex: "\\pi/3",
-                radians: ["/", "pi", 3],
-                third: [Math.cos(Math.PI / 3), Math.sin(Math.PI / 3)],
-            },
-            { latex: "", radians: "\uff3f", third: null },
-            { latex: "x", radians: "x", third: null },
-        ]) {
-            const { before, after, resolvePathToNodeIdx } =
-                await submitAndReload({
-                    doenetML,
-                    async inputs(core, resolvePathToNodeIdx) {
-                        await updateMathInputValue({
-                            latex,
-                            componentIdx: await resolvePathToNodeIdx("mi"),
-                            core,
-                        });
-                    },
-                });
+            // A2's third point for each response. A3's first point is (1,1),
+            // and A7's first arm lies along l2, so their third points are A2's
+            // rotated by π/4. A blank or symbolic response gives no third point.
+            for (const { latex, radians, third } of [
+                {
+                    latex: "\\pi/3",
+                    radians: ["/", "pi", 3],
+                    third: [Math.cos(Math.PI / 3), Math.sin(Math.PI / 3)],
+                },
+                { latex: "", radians: "\uff3f", third: null },
+                { latex: "x", radians: "x", third: null },
+            ]) {
+                const { before, after, resolvePathToNodeIdx } =
+                    await submitAndReload({
+                        doenetML,
+                        async inputs(core, resolvePathToNodeIdx) {
+                            await updateMathInputValue({
+                                latex,
+                                componentIdx: await resolvePathToNodeIdx("mi"),
+                                core,
+                            });
+                        },
+                    });
 
-            for (const sv of [before, after]) {
-                const stateValues = async (name: string) =>
-                    sv[await resolvePathToNodeIdx(name)].stateValues;
+                for (const sv of [before, after]) {
+                    const stateValues = async (name: string) =>
+                        sv[await resolvePathToNodeIdx(name)].stateValues;
 
-                for (const [name, offset] of [
-                    ["A2", 0],
-                    ["A3", Math.PI / 4],
-                    ["A7", Math.PI / 4],
-                ] as const) {
-                    const { radians: r, points } = await stateValues(name);
-                    expect(r.tree).eqls(radians);
-                    if (third) {
-                        const [x, y] = points[2].map((c: any) =>
-                            c.evaluate_to_constant(),
-                        );
-                        const [c, s] = [Math.cos(offset), Math.sin(offset)];
-                        expect(x).closeTo(c * third[0] - s * third[1], 1e-12);
-                        expect(y).closeTo(s * third[0] + c * third[1], 1e-12);
-                    } else {
-                        expect(points[2].map((c: any) => c.tree)).eqls([
-                            "\uff3f",
-                            "\uff3f",
-                        ]);
+                    for (const [name, offset] of [
+                        ["A2", 0],
+                        ["A3", Math.PI / 4],
+                        ["A7", Math.PI / 4],
+                    ] as const) {
+                        const { radians: r, points } = await stateValues(name);
+                        expect(r.tree).eqls(radians);
+                        if (third) {
+                            const [x, y] = points[2].map((c: any) =>
+                                c.evaluate_to_constant(),
+                            );
+                            const [c, s] = [Math.cos(offset), Math.sin(offset)];
+                            expect(x).closeTo(
+                                c * third[0] - s * third[1],
+                                1e-12,
+                            );
+                            expect(y).closeTo(
+                                s * third[0] + c * third[1],
+                                1e-12,
+                            );
+                        } else {
+                            expect(points[2].map((c: any) => c.tree)).eqls([
+                                "\uff3f",
+                                "\uff3f",
+                            ]);
+                        }
                     }
-                }
 
-                expect((await stateValues("A4")).radians.tree).eqls([
-                    "/",
-                    "pi",
-                    6,
-                ]);
-                expect(
-                    (await stateValues("A5")).radians.evaluate_to_constant(),
-                ).closeTo((3 * Math.PI) / 4, 1e-12);
-                expect(
-                    (await stateValues("A6")).radians.evaluate_to_constant(),
-                ).closeTo(Math.PI / 4, 1e-12);
+                    expect((await stateValues("A4")).radians.tree).eqls([
+                        "/",
+                        "pi",
+                        6,
+                    ]);
+                    expect(
+                        (
+                            await stateValues("A5")
+                        ).radians.evaluate_to_constant(),
+                    ).closeTo((3 * Math.PI) / 4, 1e-12);
+                    expect(
+                        (
+                            await stateValues("A6")
+                        ).radians.evaluate_to_constant(),
+                    ).closeTo(Math.PI / 4, 1e-12);
+                }
             }
-        }
-    });
+        },
+    );
 
     it("a copy of an angle extending a submitted angle response keeps the response for when its points drop below three", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

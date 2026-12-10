@@ -386,112 +386,149 @@ describe("Specifying single variant tests @group1", async () => {
         }
     }
 
-    it("document with no variant control", async () => {
+    it("document with no variant control", { tags: ["internal"] }, async () => {
         await run_select_from_sequence_test({});
     });
 
-    it("document with variant control specifying seeds", async () => {
-        await run_select_from_sequence_test({
-            specifiedNumVariants: 5,
-            specifiedSeeds: ["50283", "25018", "52018", "2917392", "603962"],
-        });
-    });
+    it(
+        "document with variant control specifying seeds",
+        { tags: ["internal"] },
+        async () => {
+            await run_select_from_sequence_test({
+                specifiedNumVariants: 5,
+                specifiedSeeds: [
+                    "50283",
+                    "25018",
+                    "52018",
+                    "2917392",
+                    "603962",
+                ],
+            });
+        },
+    );
 
-    it("document with variant control specifying seeds and variant names", async () => {
-        await run_select_from_sequence_test({
-            specifiedNumVariants: 4,
-            specifiedSeeds: ["9026", "ab32", "0m3pf", "lm2hA"],
-            specifiedVariantNames: ["hi", "bye", "d", "1"],
-        });
-    });
+    it(
+        "document with variant control specifying seeds and variant names",
+        { tags: ["internal"] },
+        async () => {
+            await run_select_from_sequence_test({
+                specifiedNumVariants: 4,
+                specifiedSeeds: ["9026", "ab32", "0m3pf", "lm2hA"],
+                specifiedVariantNames: ["hi", "bye", "d", "1"],
+            });
+        },
+    );
 
-    it("document with variant control specifying only number of variants", async () => {
-        await run_select_from_sequence_test({
-            specifiedNumVariants: 3,
-        });
-    });
+    it(
+        "document with variant control specifying only number of variants",
+        { tags: ["internal"] },
+        async () => {
+            await run_select_from_sequence_test({
+                specifiedNumVariants: 3,
+            });
+        },
+    );
 
-    it("document with variant control specifying zero variants", async () => {
-        await run_select_from_sequence_test({
-            specifiedNumVariants: 0,
-        });
-    });
+    it(
+        "document with variant control specifying zero variants",
+        { tags: ["internal"] },
+        async () => {
+            await run_select_from_sequence_test({
+                specifiedNumVariants: 0,
+            });
+        },
+    );
 
-    it("document with variant control specifying fractional number of variants", async () => {
-        await run_select_from_sequence_test({
-            specifiedNumVariants: 3.5,
-        });
-    });
+    it(
+        "document with variant control specifying fractional number of variants",
+        { tags: ["internal"] },
+        async () => {
+            await run_select_from_sequence_test({
+                specifiedNumVariants: 3.5,
+            });
+        },
+    );
 
-    it("document with variant control specifying negative fractional number of variants", async () => {
-        await run_select_from_sequence_test({
-            specifiedNumVariants: -3.5,
-        });
-    });
+    it(
+        "document with variant control specifying negative fractional number of variants",
+        { tags: ["internal"] },
+        async () => {
+            await run_select_from_sequence_test({
+                specifiedNumVariants: -3.5,
+            });
+        },
+    );
 
-    it("document with variant control specifying too many variants", async () => {
-        await run_select_from_sequence_test({
-            specifiedNumVariants: 10000,
-        });
-    });
+    it(
+        "document with variant control specifying too many variants",
+        { tags: ["internal"] },
+        async () => {
+            await run_select_from_sequence_test({
+                specifiedNumVariants: 10000,
+            });
+        },
+    );
 
-    it("document with variant control specifying variantNames", async () => {
-        async function check_variant(variantIndex: number) {
-            let variantNames = [
-                "avocado",
-                "broccoli",
-                "carrot",
-                "dill",
-                "eggplant",
-            ];
-            let variantName = variantNames[variantIndex - 1];
-            let expectedX = variantName[0];
+    it(
+        "document with variant control specifying variantNames",
+        { tags: ["internal"] },
+        async () => {
+            async function check_variant(variantIndex: number) {
+                let variantNames = [
+                    "avocado",
+                    "broccoli",
+                    "carrot",
+                    "dill",
+                    "eggplant",
+                ];
+                let variantName = variantNames[variantIndex - 1];
+                let expectedX = variantName[0];
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            let x =
-                stateVariables[await resolvePathToNodeIdx("s.x")].stateValues
-                    .value.tree;
-            expect(x).eq(expectedX);
-            let xorig =
-                stateVariables[
+                let x =
+                    stateVariables[await resolvePathToNodeIdx("s.x")]
+                        .stateValues.value.tree;
+                expect(x).eq(expectedX);
+                let xorig =
                     stateVariables[
-                        stateVariables[await resolvePathToNodeIdx("s")]
-                            .replacements![0].componentIdx
-                    ].replacements![0].componentIdx
-                ].stateValues.value.tree;
-            expect(xorig).eq(expectedX);
-            let x2 =
-                stateVariables[await resolvePathToNodeIdx("x2")].stateValues
-                    .value.tree;
-            expect(x2).eq(expectedX);
-            let x3 =
-                stateVariables[await resolvePathToNodeIdx("x3")].stateValues
-                    .value.tree;
-            expect(x3).eq(expectedX);
+                        stateVariables[
+                            stateVariables[await resolvePathToNodeIdx("s")]
+                                .replacements![0].componentIdx
+                        ].replacements![0].componentIdx
+                    ].stateValues.value.tree;
+                expect(xorig).eq(expectedX);
+                let x2 =
+                    stateVariables[await resolvePathToNodeIdx("x2")].stateValues
+                        .value.tree;
+                expect(x2).eq(expectedX);
+                let x3 =
+                    stateVariables[await resolvePathToNodeIdx("x3")].stateValues
+                        .value.tree;
+                expect(x3).eq(expectedX);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.variantSeed,
-            ).eq(variantIndex.toString());
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.variantIndex,
-            ).eq(variantIndex);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.variantName,
-            ).eq(variantName);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants,
-            ).eqls(variantNames);
-        }
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.variantSeed,
+                ).eq(variantIndex.toString());
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.variantIndex,
+                ).eq(variantIndex);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.variantName,
+                ).eq(variantName);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants,
+                ).eqls(variantNames);
+            }
 
-        let createDoenetML = (extra: string) => `
+            let createDoenetML = (extra: string) => `
         ${extra}
         <variantControl numVariants="5" variantNames="avocado  broccoli   cArrot  dill Eggplant"/>
         <p>Selected variable:
@@ -507,50 +544,51 @@ describe("Specifying single variant tests @group1", async () => {
         <p>Selected variable repeated again: <math extend="$s" name="x3" /></p>
         `;
 
-        // specify first variant index
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: createDoenetML(`<text>hi</text>`),
-            requestedVariantIndex: 1,
-        });
-        await check_variant(1);
+            // specify first variant index
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: createDoenetML(`<text>hi</text>`),
+                requestedVariantIndex: 1,
+            });
+            await check_variant(1);
 
-        // specify third variant index
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: createDoenetML(`<text>bye</text>`),
-            requestedVariantIndex: 3,
-        }));
-        await check_variant(3);
+            // specify third variant index
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: createDoenetML(`<text>bye</text>`),
+                requestedVariantIndex: 3,
+            }));
+            await check_variant(3);
 
-        // specify large variant index
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: createDoenetML(`<text>big</text>`),
-            requestedVariantIndex: 20582310,
-        }));
-        await check_variant(5);
+            // specify large variant index
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: createDoenetML(`<text>big</text>`),
+                requestedVariantIndex: 20582310,
+            }));
+            await check_variant(5);
 
-        // specify negative variant index
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: createDoenetML(``),
-            requestedVariantIndex: -20582308,
-        }));
-        await check_variant(2);
+            // specify negative variant index
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: createDoenetML(``),
+                requestedVariantIndex: -20582308,
+            }));
+            await check_variant(2);
 
-        // invalid variant index gives index 1
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: createDoenetML(``),
-            requestedVariantIndex: -NaN,
-        }));
-        await check_variant(1);
+            // invalid variant index gives index 1
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: createDoenetML(``),
+                requestedVariantIndex: -NaN,
+            }));
+            await check_variant(1);
 
-        // round non-integer variant index
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: createDoenetML(``),
-            requestedVariantIndex: 4.5,
-        }));
-        await check_variant(5);
-    });
+            // round non-integer variant index
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: createDoenetML(``),
+                requestedVariantIndex: 4.5,
+            }));
+            await check_variant(5);
+        },
+    );
 
-    it("nested selects", async () => {
+    it("nested selects", { tags: ["internal"] }, async () => {
         let doenetML = `
     <variantControl numVariants="100" uniqueVariants="false" />
 
@@ -809,7 +847,7 @@ describe("Specifying single variant tests @group1", async () => {
         }
     }
 
-    it("selected problems", async () => {
+    it("selected problems", { tags: ["internal"] }, async () => {
         const doenetML = `
         <variantControl numVariants="100"/>
     
@@ -840,8 +878,11 @@ describe("Specifying single variant tests @group1", async () => {
         await test_selected_problems(doenetML);
     });
 
-    it("selected problems, one outside select", async () => {
-        const doenetML = `
+    it(
+        "selected problems, one outside select",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
         <variantControl numVariants="100"/>
     
         <problem name="problem1"><title>A number problem</title>
@@ -870,11 +911,15 @@ describe("Specifying single variant tests @group1", async () => {
         <problem extend="$s[2].problem" name="problem3" />
         `;
 
-        await test_selected_problems(doenetML);
-    });
+            await test_selected_problems(doenetML);
+        },
+    );
 
-    it("selected problems, one without variant control", async () => {
-        const doenetML = `
+    it(
+        "selected problems, one without variant control",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
         <variantControl numVariants="100"/>
     
         <setup>
@@ -901,10 +946,11 @@ describe("Specifying single variant tests @group1", async () => {
         <problem extend="$s[3].problem" name="problem3" />
         `;
 
-        await test_selected_problems(doenetML, true);
-    });
+            await test_selected_problems(doenetML, true);
+        },
+    );
 
-    it("select and sample random numbers", async () => {
+    it("select and sample random numbers", { tags: ["internal"] }, async () => {
         const doenetML = `
         <variantControl numVariants="100"/>
         <p><selectRandomNumbers name="s1" /></p>
@@ -960,7 +1006,7 @@ describe("Specifying single variant tests @group1", async () => {
         }
     });
 
-    it("choiceInputs", async () => {
+    it("choiceInputs", { tags: ["internal"] }, async () => {
         let doenetML = `
     <variantControl numVariants="100"/>
     <p><choiceInput shuffleOrder name="c1">
@@ -1348,8 +1394,11 @@ describe("Specifying single variant tests @group1", async () => {
         }
     });
 
-    it("document inherits variants from single problem", async () => {
-        let doenetML = `
+    it(
+        "document inherits variants from single problem",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
         <problem>
           <variantControl numVariants="2" variantNames="apple orange" />
           <setup>
@@ -1364,121 +1413,134 @@ describe("Specifying single variant tests @group1", async () => {
         </problem>
         `;
 
-        // get both options and then they repeat
-        for (let ind = 1; ind <= 3; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
+            // get both options and then they repeat
+            for (let ind = 1; ind <= 3; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
 
-            let fruit = ["apple", "orange"][(ind - 1) % 2];
+                let fruit = ["apple", "orange"][(ind - 1) % 2];
 
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            let textinputIdx =
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .inputChildren[0].componentIdx;
+                let textinputIdx =
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.inputChildren[0].componentIdx;
 
-            expect(
-                stateVariables[
-                    await pickChild(core, resolvePathToNodeIdx, "fruit")
-                ].stateValues.value,
-            ).eq(fruit);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants,
-            ).eqls(["apple", "orange"]);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.variantName,
-            ).eq(fruit);
+                expect(
+                    stateVariables[
+                        await pickChild(core, resolvePathToNodeIdx, "fruit")
+                    ].stateValues.value,
+                ).eq(fruit);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants,
+                ).eqls(["apple", "orange"]);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.variantName,
+                ).eq(fruit);
 
-            await updateTextInputValue({
-                text: fruit,
-                componentIdx: textinputIdx,
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans"),
-                core,
-            });
+                await updateTextInputValue({
+                    text: fruit,
+                    componentIdx: textinputIdx,
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans"),
+                    core,
+                });
 
-            stateVariables = await core.returnAllStateVariables(false, true);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .creditAchieved,
-            ).eq(1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .submittedResponses,
-            ).eqls([fruit]);
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.creditAchieved,
+                ).eq(1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.submittedResponses,
+                ).eqls([fruit]);
 
-            await updateTextInputValue({
-                text: `${fruit}s`,
-                componentIdx: textinputIdx,
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans"),
-                core,
-            });
+                await updateTextInputValue({
+                    text: `${fruit}s`,
+                    componentIdx: textinputIdx,
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans"),
+                    core,
+                });
 
-            stateVariables = await core.returnAllStateVariables(false, true);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .creditAchieved,
-            ).eq(0);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .submittedResponses,
-            ).eqls([fruit + "s"]);
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.creditAchieved,
+                ).eq(0);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.submittedResponses,
+                ).eqls([fruit + "s"]);
 
-            await updateTextInputValue({
-                text: fruit,
-                componentIdx: textinputIdx,
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans"),
-                core,
-            });
+                await updateTextInputValue({
+                    text: fruit,
+                    componentIdx: textinputIdx,
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans"),
+                    core,
+                });
 
-            stateVariables = await core.returnAllStateVariables(false, true);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .creditAchieved,
-            ).eq(1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                    .submittedResponses,
-            ).eqls([fruit]);
-        }
-    });
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.creditAchieved,
+                ).eq(1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues.submittedResponses,
+                ).eqls([fruit]);
+            }
+        },
+    );
 
-    it("adding non-random component does not change what is selected in a variant", async () => {
-        // TODO: this doesn't work when we turn off uniqueVariants.  Fix so that it works in that case as well.
-        //     const variantControl = `
-        // <variantControl uniqueVariants="false" />
-        //     `;
+    it(
+        "adding non-random component does not change what is selected in a variant",
+        { tags: ["internal"] },
+        async () => {
+            // TODO: this doesn't work when we turn off uniqueVariants.  Fix so that it works in that case as well.
+            //     const variantControl = `
+            // <variantControl uniqueVariants="false" />
+            //     `;
 
-        const variantControl = "";
+            const variantControl = "";
 
-        let randomPiece1 = `
+            let randomPiece1 = `
       <selectFromSequence length="1000" name="n" />
     `;
 
-        let randomPiece2 = `
+            let randomPiece2 = `
       <select name="a">a b c d e f g h i j k l m n o p q r s t u v w x y z</select>
     `;
 
-        let randomPiece3 = `
+            let randomPiece3 = `
       <lorem generateWords="3" name="w" />
     `;
 
-        let randomPiece4 = `
+            let randomPiece4 = `
       <section>
         <variantControl />
 
@@ -1487,211 +1549,215 @@ describe("Specifying single variant tests @group1", async () => {
       </section>
     `;
 
-        let nonRandom1 = `
+            let nonRandom1 = `
       <solution>Hello</solution>
     `;
 
-        let nonRandom2 = `
+            let nonRandom2 = `
       <group>
         <p>one</p>
         <p>two</p>
       </group>
     `;
 
-        let nonRandom3 = `
+            let nonRandom3 = `
       <repeat for="1 2 3 4" valueName="v" indexName="i" name='ps'>
         <p>$i, $v</p>
       </repeat>
     `;
 
-        let nonRandom4 = `
+            let nonRandom4 = `
        <section>
          <title>New section</title>
          <p>content</p>
         </section>
     `;
 
-        let doenetML1 = variantControl + randomPiece1 + randomPiece2;
+            let doenetML1 = variantControl + randomPiece1 + randomPiece2;
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: doenetML1,
-            requestedVariantIndex: 1,
-        });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: doenetML1,
+                requestedVariantIndex: 1,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let n = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "n[1]",
-            )
-        ).stateValues.value;
-        let a =
-            stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
-                .stateValues.value.tree;
-
-        let doenetML2 =
-            variantControl +
-            randomPiece1 +
-            nonRandom1 +
-            randomPiece2 +
-            nonRandom2 +
-            nonRandom3 +
-            nonRandom4;
-
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: doenetML2,
-            requestedVariantIndex: 1,
-        }));
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            (
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let n = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "n[1]",
                 )
-            ).stateValues.value,
-        ).eq(n);
-        expect(
-            stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
-                .stateValues.value.tree,
-        ).eq(a);
+            ).stateValues.value;
+            let a =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
+                    .stateValues.value.tree;
 
-        let doenetML3 =
-            variantControl +
-            randomPiece1 +
-            randomPiece2 +
-            randomPiece3 +
-            randomPiece4;
+            let doenetML2 =
+                variantControl +
+                randomPiece1 +
+                nonRandom1 +
+                randomPiece2 +
+                nonRandom2 +
+                nonRandom3 +
+                nonRandom4;
 
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: doenetML3,
-            requestedVariantIndex: 1,
-        }));
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: doenetML2,
+                requestedVariantIndex: 1,
+            }));
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        let n2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "n[1]",
-            )
-        ).stateValues.value;
-        expect(n2).not.eq(n);
-        n = n2;
-        a =
-            stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
-                .stateValues.value.tree;
-        let w1 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "w[1]",
-            )
-        ).stateValues.value;
-        let w2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "w[2]",
-            )
-        ).stateValues.value;
-        let w3 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "w[3]",
-            )
-        ).stateValues.value;
-        let m = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "m[1]",
-            )
-        ).stateValues.value;
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value,
+            ).eq(n);
+            expect(
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
+                    .stateValues.value.tree,
+            ).eq(a);
 
-        let doenetML4 =
-            variantControl +
-            randomPiece1 +
-            nonRandom1 +
-            randomPiece2 +
-            nonRandom2 +
-            randomPiece3 +
-            nonRandom3 +
-            randomPiece4 +
-            nonRandom4;
+            let doenetML3 =
+                variantControl +
+                randomPiece1 +
+                randomPiece2 +
+                randomPiece3 +
+                randomPiece4;
 
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: doenetML4,
-            requestedVariantIndex: 1,
-        }));
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: doenetML3,
+                requestedVariantIndex: 1,
+            }));
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            (
+            stateVariables = await core.returnAllStateVariables(false, true);
+            let n2 = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "n[1]",
                 )
-            ).stateValues.value,
-        ).eq(n);
-        expect(
-            stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
-                .stateValues.value.tree,
-        ).eq(a);
-        expect(
-            (
+            ).stateValues.value;
+            expect(n2).not.eq(n);
+            n = n2;
+            a =
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
+                    .stateValues.value.tree;
+            let w1 = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "w[1]",
                 )
-            ).stateValues.value,
-        ).eq(w1);
-        expect(
-            (
+            ).stateValues.value;
+            let w2 = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "w[2]",
                 )
-            ).stateValues.value,
-        ).eq(w2);
-        expect(
-            (
+            ).stateValues.value;
+            let w3 = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "w[3]",
                 )
-            ).stateValues.value,
-        ).eq(w3);
-        expect(
-            (
+            ).stateValues.value;
+            let m = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "m[1]",
                 )
-            ).stateValues.value,
-        ).eq(m);
-    });
+            ).stateValues.value;
+
+            let doenetML4 =
+                variantControl +
+                randomPiece1 +
+                nonRandom1 +
+                randomPiece2 +
+                nonRandom2 +
+                randomPiece3 +
+                nonRandom3 +
+                randomPiece4 +
+                nonRandom4;
+
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: doenetML4,
+                requestedVariantIndex: 1,
+            }));
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value,
+            ).eq(n);
+            expect(
+                stateVariables[await pickChild(core, resolvePathToNodeIdx, "a")]
+                    .stateValues.value.tree,
+            ).eq(a);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "w[1]",
+                    )
+                ).stateValues.value,
+            ).eq(w1);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "w[2]",
+                    )
+                ).stateValues.value,
+            ).eq(w2);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "w[3]",
+                    )
+                ).stateValues.value,
+            ).eq(w3);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "m[1]",
+                    )
+                ).stateValues.value,
+            ).eq(m);
+        },
+    );
 
     async function test_variants_include_exclude({
         createDoenetML,
@@ -2239,156 +2305,179 @@ describe("Specifying single variant tests @group1", async () => {
         });
     });
 
-    it("a repeat inside an item of a shuffle keeps its values when loaded again with the variant it generated", async () => {
-        // A host loads a saved page again by passing back, as
-        // `requestedVariant`, the variant the page generated. The shuffle
-        // must record the variant of the repeat it hands that variant back
-        // to, not that of its copy of the repeat it shows, whose seed is not
-        // the one the repeat drew (Doenet/DoenetML#2346). With a repeat in
-        // each item, it must also record its items' variants in the order it
-        // hands them back (Doenet/DoenetML#2352).
-        const repeats = [
-            `<repeatForSequence from="1" to="2"><selectFromSequence from="1" to="1000"/></repeatForSequence>`,
-            `<repeat for="1 2"><selectFromSequence from="1" to="1000"/></repeat>`,
-            `<repeatForSequence from="1" to="2"><group><selectFromSequence from="1" to="1000"/></group></repeatForSequence>`,
-        ];
+    it(
+        "a repeat inside an item of a shuffle keeps its values when loaded again with the variant it generated",
+        { tags: ["internal"] },
+        async () => {
+            // A host loads a saved page again by passing back, as
+            // `requestedVariant`, the variant the page generated. The shuffle
+            // must record the variant of the repeat it hands that variant back
+            // to, not that of its copy of the repeat it shows, whose seed is not
+            // the one the repeat drew (Doenet/DoenetML#2346). With a repeat in
+            // each item, it must also record its items' variants in the order it
+            // hands them back (Doenet/DoenetML#2352).
+            const repeats = [
+                `<repeatForSequence from="1" to="2"><selectFromSequence from="1" to="1000"/></repeatForSequence>`,
+                `<repeat for="1 2"><selectFromSequence from="1" to="1000"/></repeat>`,
+                `<repeatForSequence from="1" to="2"><group><selectFromSequence from="1" to="1000"/></group></repeatForSequence>`,
+            ];
 
-        for (const repeat of repeats) {
-            for (const container of ["shuffle", "group"]) {
-                for (const otherItem of ["x", repeat]) {
-                    const doenetML = `<${container}><p>${repeat}</p><p>${otherItem}</p></${container}>`;
+            for (const repeat of repeats) {
+                for (const container of ["shuffle", "group"]) {
+                    for (const otherItem of ["x", repeat]) {
+                        const doenetML = `<${container}><p>${repeat}</p><p>${otherItem}</p></${container}>`;
+                        for (
+                            let variantIndex = 1;
+                            variantIndex <= 3;
+                            variantIndex++
+                        ) {
+                            const first = await selectedValues(
+                                (
+                                    await createTestCore({
+                                        doenetML,
+                                        requestedVariantIndex: variantIndex,
+                                    })
+                                ).core,
+                            );
+
+                            // The iterations of one or two repeats, and, for a
+                            // shuffle, its copies.
+                            const numValues = otherItem === "x" ? 2 : 4;
+                            expect(first.values.length).eq(
+                                container === "shuffle"
+                                    ? 2 * numValues
+                                    : numValues,
+                            );
+
+                            // Load again with the generated variant, and then again
+                            // with the variant generated by that load.
+                            let generatedVariantInfo =
+                                first.generatedVariantInfo;
+                            for (let reload = 1; reload <= 2; reload++) {
+                                const again = await selectedValues(
+                                    (
+                                        await createTestCore({
+                                            doenetML,
+                                            requestedVariant:
+                                                generatedVariantInfo,
+                                        })
+                                    ).core,
+                                );
+                                expect(again.values).eqls(first.values);
+                                generatedVariantInfo =
+                                    again.generatedVariantInfo;
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    );
+
+    it(
+        "an iteration added to a repeat after it is loaded again with the variant it generated draws the values it drew before",
+        { tags: ["internal"] },
+        async () => {
+            // The repeat gets back the seed it drew, so an iteration added later
+            // draws the seed it drew on the first load, also in an item of a
+            // shuffle (Doenet/DoenetML#2346).
+            const repeats = [
+                `<repeatForSequence from="1" to="$mi"><selectFromSequence from="1" to="1000"/></repeatForSequence>`,
+                `<repeat for="$seq" valueName="v"><selectFromSequence from="1" to="1000"/></repeat>`,
+            ];
+
+            for (const repeat of repeats) {
+                for (const container of ["group", "shuffle"]) {
+                    const doenetML = `<mathInput name="mi" prefill="2"/><sequence name="seq" to="$mi" hide/><${container}><p>${repeat}</p><p>x</p></${container}>`;
                     for (
                         let variantIndex = 1;
                         variantIndex <= 3;
                         variantIndex++
                     ) {
-                        const first = await selectedValues(
-                            (
-                                await createTestCore({
-                                    doenetML,
-                                    requestedVariantIndex: variantIndex,
-                                })
-                            ).core,
+                        const {
+                            core: firstCore,
+                            resolvePathToNodeIdx: firstResolve,
+                        } = await createTestCore({
+                            doenetML,
+                            requestedVariantIndex: variantIndex,
+                        });
+                        const first = await selectedValues(firstCore);
+                        await updateMathInputValue({
+                            latex: "3",
+                            componentIdx: await firstResolve("mi"),
+                            core: firstCore,
+                        });
+                        const firstGrown = (await selectedValues(firstCore))
+                            .values;
+                        // For a shuffle, its copies too.
+                        expect(firstGrown.length).eq(
+                            container === "shuffle" ? 6 : 3,
                         );
 
-                        // The iterations of one or two repeats, and, for a
-                        // shuffle, its copies.
-                        const numValues = otherItem === "x" ? 2 : 4;
-                        expect(first.values.length).eq(
-                            container === "shuffle" ? 2 * numValues : numValues,
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({
+                                doenetML,
+                                requestedVariant: first.generatedVariantInfo,
+                            });
+                        expect((await selectedValues(core)).values).eqls(
+                            first.values,
                         );
-
-                        // Load again with the generated variant, and then again
-                        // with the variant generated by that load.
-                        let generatedVariantInfo = first.generatedVariantInfo;
-                        for (let reload = 1; reload <= 2; reload++) {
-                            const again = await selectedValues(
-                                (
-                                    await createTestCore({
-                                        doenetML,
-                                        requestedVariant: generatedVariantInfo,
-                                    })
-                                ).core,
-                            );
-                            expect(again.values).eqls(first.values);
-                            generatedVariantInfo = again.generatedVariantInfo;
-                        }
+                        await updateMathInputValue({
+                            latex: "3",
+                            componentIdx: await resolvePathToNodeIdx("mi"),
+                            core,
+                        });
+                        expect((await selectedValues(core)).values).eqls(
+                            firstGrown,
+                        );
                     }
                 }
             }
-        }
-    });
+        },
+    );
 
-    it("an iteration added to a repeat after it is loaded again with the variant it generated draws the values it drew before", async () => {
-        // The repeat gets back the seed it drew, so an iteration added later
-        // draws the seed it drew on the first load, also in an item of a
-        // shuffle (Doenet/DoenetML#2346).
-        const repeats = [
-            `<repeatForSequence from="1" to="$mi"><selectFromSequence from="1" to="1000"/></repeatForSequence>`,
-            `<repeat for="$seq" valueName="v"><selectFromSequence from="1" to="1000"/></repeat>`,
-        ];
-
-        for (const repeat of repeats) {
-            for (const container of ["group", "shuffle"]) {
-                const doenetML = `<mathInput name="mi" prefill="2"/><sequence name="seq" to="$mi" hide/><${container}><p>${repeat}</p><p>x</p></${container}>`;
-                for (let variantIndex = 1; variantIndex <= 3; variantIndex++) {
-                    const {
-                        core: firstCore,
-                        resolvePathToNodeIdx: firstResolve,
-                    } = await createTestCore({
-                        doenetML,
-                        requestedVariantIndex: variantIndex,
-                    });
-                    const first = await selectedValues(firstCore);
-                    await updateMathInputValue({
-                        latex: "3",
-                        componentIdx: await firstResolve("mi"),
-                        core: firstCore,
-                    });
-                    const firstGrown = (await selectedValues(firstCore)).values;
-                    // For a shuffle, its copies too.
-                    expect(firstGrown.length).eq(
-                        container === "shuffle" ? 6 : 3,
-                    );
-
-                    const { core, resolvePathToNodeIdx } = await createTestCore(
-                        {
-                            doenetML,
-                            requestedVariant: first.generatedVariantInfo,
-                        },
-                    );
-                    expect((await selectedValues(core)).values).eqls(
-                        first.values,
-                    );
-                    await updateMathInputValue({
-                        latex: "3",
-                        componentIdx: await resolvePathToNodeIdx("mi"),
-                        core,
-                    });
-                    expect((await selectedValues(core)).values).eqls(
-                        firstGrown,
-                    );
-                }
-            }
-        }
-    });
-
-    it("a repeat that recreates its iterations after it is loaded again with the variant it generated draws the values it drew before", async () => {
-        // When the repeat recreates its iterations (here, because the
-        // components it iterates over are replaced), they draw new values from
-        // the repeat's seed, the same ones they drew when recreated on the
-        // first load.
-        const doenetML = `<booleanInput name="b"/>
+    it(
+        "a repeat that recreates its iterations after it is loaded again with the variant it generated draws the values it drew before",
+        { tags: ["internal"] },
+        async () => {
+            // When the repeat recreates its iterations (here, because the
+            // components it iterates over are replaced), they draw new values from
+            // the repeat's seed, the same ones they drew when recreated on the
+            // first load.
+            const doenetML = `<booleanInput name="b"/>
         <conditionalContent name="cc"><case condition="$b"><numberList>3 4</numberList></case><else><numberList>1 2</numberList></else></conditionalContent>
         <group><p><repeat for="$cc"><selectFromSequence from="1" to="1000"/></repeat></p></group>`;
 
-        for (let variantIndex = 1; variantIndex <= 3; variantIndex++) {
-            const { core: firstCore, resolvePathToNodeIdx: firstResolve } =
-                await createTestCore({
-                    doenetML,
-                    requestedVariantIndex: variantIndex,
+            for (let variantIndex = 1; variantIndex <= 3; variantIndex++) {
+                const { core: firstCore, resolvePathToNodeIdx: firstResolve } =
+                    await createTestCore({
+                        doenetML,
+                        requestedVariantIndex: variantIndex,
+                    });
+                const first = await selectedValues(firstCore);
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await firstResolve("b"),
+                    core: firstCore,
                 });
-            const first = await selectedValues(firstCore);
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await firstResolve("b"),
-                core: firstCore,
-            });
-            const firstRecreated = (await selectedValues(firstCore)).values;
-            expect(firstRecreated.length).eq(2);
-            expect(firstRecreated).not.eqls(first.values);
+                const firstRecreated = (await selectedValues(firstCore)).values;
+                expect(firstRecreated.length).eq(2);
+                expect(firstRecreated).not.eqls(first.values);
 
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariant: first.generatedVariantInfo,
-            });
-            expect((await selectedValues(core)).values).eqls(first.values);
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("b"),
-                core,
-            });
-            expect((await selectedValues(core)).values).eqls(firstRecreated);
-        }
-    });
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariant: first.generatedVariantInfo,
+                });
+                expect((await selectedValues(core)).values).eqls(first.values);
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx("b"),
+                    core,
+                });
+                expect((await selectedValues(core)).values).eqls(
+                    firstRecreated,
+                );
+            }
+        },
+    );
 });

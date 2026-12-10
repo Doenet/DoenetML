@@ -29,6 +29,7 @@ vi.mock("hyperformula");
  */
 describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     "Value references @group2",
+    { tags: ["internal"] },
     () => {
         /** The live `_ref` components, in index order. */
         function valueRefs(core: any) {

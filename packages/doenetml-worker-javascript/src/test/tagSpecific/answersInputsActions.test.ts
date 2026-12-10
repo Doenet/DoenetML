@@ -99,6 +99,7 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
         ],
     ])(
         "an award in %s is the answer's award, and grades",
+        { tags: ["internal"] },
         async (_, content, value, numAwards) => {
             const result = await submit({
                 doenetML: `<answer name="a">${content}</answer>`,
@@ -111,47 +112,63 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
         },
     );
 
-    it("a setup beside an award is not wrapped in an award of its own", async () => {
-        const result = await submit({
-            doenetML: `<answer name="a"><setup><number name="n">1</number></setup><award>$n</award></answer>`,
-            value: "1",
-        });
-        expect(result.credit).toBe(1);
-        expect(result.numAwards).toBe(1);
-    });
+    it(
+        "a setup beside an award is not wrapped in an award of its own",
+        { tags: ["internal"] },
+        async () => {
+            const result = await submit({
+                doenetML: `<answer name="a"><setup><number name="n">1</number></setup><award>$n</award></answer>`,
+                value: "1",
+            });
+            expect(result.credit).toBe(1);
+            expect(result.numAwards).toBe(1);
+        },
+    );
 
-    it("content written on both sides of a setup is wrapped as one", async () => {
-        const result = await submit({
-            doenetML: `<answer name="a">x <setup><math name="m">y</math></setup> + $m</answer>`,
-            value: "x+y",
-        });
-        expect(result.credit).toBe(1);
-        expect(result.numAwards).toBe(1);
-        expect(result.inputTypes).toEqual(["mathInput"]);
-        expect(coded(result.core, /doenet-w0107/)).toEqual([]);
-    });
+    it(
+        "content written on both sides of a setup is wrapped as one",
+        { tags: ["internal"] },
+        async () => {
+            const result = await submit({
+                doenetML: `<answer name="a">x <setup><math name="m">y</math></setup> + $m</answer>`,
+                value: "x+y",
+            });
+            expect(result.credit).toBe(1);
+            expect(result.numAwards).toBe(1);
+            expect(result.inputTypes).toEqual(["mathInput"]);
+            expect(coded(result.core, /doenet-w0107/)).toEqual([]);
+        },
+    );
 
-    it("an award in a composite reads its text as the answer's type", async () => {
-        const result = await submit({
-            doenetML: `<answer name="a"><textInput/><group><award>hello</award></group></answer>`,
-            value: "hello",
-            kind: "text",
-        });
-        expect(result.credit).toBe(1);
-    });
+    it(
+        "an award in a composite reads its text as the answer's type",
+        { tags: ["internal"] },
+        async () => {
+            const result = await submit({
+                doenetML: `<answer name="a"><textInput/><group><award>hello</award></group></answer>`,
+                value: "hello",
+                kind: "text",
+            });
+            expect(result.credit).toBe(1);
+        },
+    );
 
-    it("an answer whose awards are in a composite and that has no input records its references", async () => {
-        const result = await submit({
-            doenetML: `<mathInput name="mi" prefill="2"/>
+    it(
+        "an answer whose awards are in a composite and that has no input records its references",
+        { tags: ["internal"] },
+        async () => {
+            const result = await submit({
+                doenetML: `<mathInput name="mi" prefill="2"/>
             <answer name="a"><group><award><when>$mi = 2</when></award></group></answer>`,
-        });
-        const { stateVariables, resolvePathToNodeIdx } = result;
-        expect(result.credit).toBe(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .submittedResponses.length,
-        ).toBe(1);
-    });
+            });
+            const { stateVariables, resolvePathToNodeIdx } = result;
+            expect(result.credit).toBe(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .submittedResponses.length,
+            ).toBe(1);
+        },
+    );
 });
 
 describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
@@ -396,16 +413,23 @@ describe("An answer's label labels its one input (#1674, D66 decision 2) @group4
             "choiceInput",
             "<choiceInput name='in'><choice credit='1'>A</choice><choice>B</choice></choiceInput>",
         ],
-    ])("a written %s takes the answer's label", async (_, content) => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<answer name="a"><label>the label</label>${content}</answer>`,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const input = stateVariables[await resolvePathToNodeIdx("in")];
-        expect(input.stateValues.label).toBe("the label");
-        expect(input.stateValues.labelFromParent).toBe(true);
-        expect(coded(core, /doenet-w0209/)).toEqual([]);
-    });
+    ])(
+        "a written %s takes the answer's label",
+        { tags: ["internal"] },
+        async (_, content) => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<answer name="a"><label>the label</label>${content}</answer>`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const input = stateVariables[await resolvePathToNodeIdx("in")];
+            expect(input.stateValues.label).toBe("the label");
+            expect(input.stateValues.labelFromParent).toBe(true);
+            expect(coded(core, /doenet-w0209/)).toEqual([]);
+        },
+    );
 
     it("an input with a label of its own keeps it, with a warning", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -521,23 +545,30 @@ describe("A callAction's target that names a property (#1565, NAME-2) @group4", 
         ]);
     });
 
-    it("no warning for a name after a component made by extend or copy, which may name what it has from its source", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<p name="p0"><point name="Q">(1,2)</point></p>
+    it(
+        "no warning for a name after a component made by extend or copy, which may name what it has from its source",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<p name="p0"><point name="Q">(1,2)</point></p>
             <p name="p1" extend="$p0"/>
             <section name="s"><p name="p2" copy="$p0"/></section>
             <callAction name="ca1" target="$p1.Q" actionName="movePoint" />
             <callAction name="ca2" target="$s.p2.Q" actionName="movePoint" />`,
-        });
-        expect(coded(core, /doenet-w0211/)).toEqual([]);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["ca1", "ca2"]) {
-            const target =
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .targetComponentIdx;
-            expect(stateVariables[target].componentType).toBe("point");
-        }
-    });
+            });
+            expect(coded(core, /doenet-w0211/)).toEqual([]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["ca1", "ca2"]) {
+                const target =
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .targetComponentIdx;
+                expect(stateVariables[target].componentType).toBe("point");
+            }
+        },
+    );
 
     it("the warning is not repeated when the action is called", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

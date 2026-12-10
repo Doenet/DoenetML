@@ -2368,7 +2368,7 @@ ${source}
             }
         }
 
-        it("selection not fixed", async () => {
+        it("selection not fixed", { tags: ["internal"] }, async () => {
             await checkDrags({
                 doenetML: dotPlotDoenetML(
                     `<selectRandomNumbers name="v" numToSelect="2" fixed="false"/>`,
@@ -2377,7 +2377,7 @@ ${source}
             });
         });
 
-        it("sample not fixed", async () => {
+        it("sample not fixed", { tags: ["internal"] }, async () => {
             await checkDrags({
                 doenetML: dotPlotDoenetML(
                     `<sampleRandomNumbers name="v" numSamples="2" fixed="false"/>`,
@@ -2386,7 +2386,7 @@ ${source}
             });
         });
 
-        it("selection fixed by default", async () => {
+        it("selection fixed by default", { tags: ["internal"] }, async () => {
             await checkDrags({
                 doenetML: dotPlotDoenetML(
                     `<selectRandomNumbers name="v" numToSelect="2"/>`,

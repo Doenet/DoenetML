@@ -106,9 +106,12 @@ describe("Counting operator tag tests @group4", async () => {
             });
         });
 
-        it("the result is an ordinary list", async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "the result is an ordinary list",
+            { tags: ["internal"] },
+            async () => {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <numberList name="which">1 4 1 2 2 2 4</numberList>
     <tally name="t" categories="1 2 3 4">$which</tally>
     <p name="pSecond">$t[2]</p>
@@ -116,38 +119,39 @@ describe("Counting operator tag tests @group4", async () => {
     <numberList name="asNumbers">$t</numberList>
     <p name="pMax"><max>$t</max></p>
     `,
-            });
+                });
 
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pSecond",
-                text: "3",
-            });
-            // Every value is counted exactly once, so the counts sum to the
-            // size of the sample.
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pSum",
-                text: "7",
-            });
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pMax",
-                text: "3",
-            });
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pSecond",
+                    text: "3",
+                });
+                // Every value is counted exactly once, so the counts sum to the
+                // size of the sample.
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pSum",
+                    text: "7",
+                });
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pMax",
+                    text: "3",
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("asNumbers")]
-                    .stateValues.numbers,
-            ).eqls([2, 3, 0, 2]);
-        });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("asNumbers")]
+                        .stateValues.numbers,
+                ).eqls([2, 3, 0, 2]);
+            },
+        );
 
         it("counts booleans, ordered false before true", async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1233,37 +1237,42 @@ describe("Counting operator tag tests @group4", async () => {
     });
 
     describe("malformed numbers and boundary bins", async () => {
-        it("a number beside a text is an error at load, so no list of them is compared as text (D45 decision 6)", async () => {
-            // `<number>x</number>` is numeric by type but `NaN` by value.
-            // Beside a `<text>`, it once survived as the text `NaN` in a list
-            // compared as text. Numbers and texts by tag are now an error at
-            // load, as in a `<sort>`, so the tally is that error.
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a number beside a text is an error at load, so no list of them is compared as text (D45 decision 6)",
+            { tags: ["internal"] },
+            async () => {
+                // `<number>x</number>` is numeric by type but `NaN` by value.
+                // Beside a `<text>`, it once survived as the text `NaN` in a list
+                // compared as text. Numbers and texts by tag are now an error at
+                // load, as in a `<sort>`, so the tally is that error.
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <p name="p"><tally type="text"><number>x</number><text>fig</text><text>fig</text></tally></p>
     `,
-            });
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const p = stateVariables[await resolvePathToNodeIdx("p")];
-            expect(
-                stateVariables[p.activeChildren[0].componentIdx].componentType,
-            ).eq("_error");
-            expect(
-                getDiagnosticsByType(core).errors.map((e) => [
-                    e.code,
-                    e.message,
-                ]),
-            ).eqls([
-                [
-                    "doenet-e0076",
-                    "`<tally>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<tally>` of its own.",
-                ],
-            ]);
-        });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const p = stateVariables[await resolvePathToNodeIdx("p")];
+                expect(
+                    stateVariables[p.activeChildren[0].componentIdx]
+                        .componentType,
+                ).eq("_error");
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => [
+                        e.code,
+                        e.message,
+                    ]),
+                ).eqls([
+                    [
+                        "doenet-e0076",
+                        "`<tally>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<tally>` of its own.",
+                    ],
+                ]);
+            },
+        );
 
         it("a declared category spelled NaN does not catch a malformed number", async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1338,32 +1347,44 @@ describe("Counting operator tag tests @group4", async () => {
     });
 
     describe("counts are numbers", async () => {
-        it("tally declares the number renderer with no children", async () => {
-            // An operator has to declare the renderer its counts will need
-            // before it has any, or an empty list that later fills in would
-            // render nothing.
-            let { core } = await createTestCore({
-                doenetML: `
+        it(
+            "tally declares the number renderer with no children",
+            { tags: ["internal"] },
+            async () => {
+                // An operator has to declare the renderer its counts will need
+                // before it has any, or an empty list that later fills in would
+                // render nothing.
+                let { core } = await createTestCore({
+                    doenetML: `
     <textList name="tl" />
     <tally type="text">$tl</tally>
     `,
-            });
+                });
 
-            expect(core.core!.rendererTypesInDocument).toContain("number");
-            expect(core.core!.rendererTypesInDocument).not.toContain("math");
-        });
+                expect(core.core!.rendererTypesInDocument).toContain("number");
+                expect(core.core!.rendererTypesInDocument).not.toContain(
+                    "math",
+                );
+            },
+        );
 
-        it("binCounts declares the number renderer with no children", async () => {
-            let { core } = await createTestCore({
-                doenetML: `
+        it(
+            "binCounts declares the number renderer with no children",
+            { tags: ["internal"] },
+            async () => {
+                let { core } = await createTestCore({
+                    doenetML: `
     <numberList name="nl" />
     <binCounts bins="0 1 2">$nl</binCounts>
     `,
-            });
+                });
 
-            expect(core.core!.rendererTypesInDocument).toContain("number");
-            expect(core.core!.rendererTypesInDocument).not.toContain("math");
-        });
+                expect(core.core!.rendererTypesInDocument).toContain("number");
+                expect(core.core!.rendererTypesInDocument).not.toContain(
+                    "math",
+                );
+            },
+        );
 
         it("a count indexes a list, so it is usable as a path index", async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({

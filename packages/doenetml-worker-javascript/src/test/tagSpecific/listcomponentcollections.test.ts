@@ -319,9 +319,12 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
     });
 
-    it("collected values are shown as their sources show them", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "collected values are shown as their sources show them",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
       <styleDefinition styleNumber="2" lineColor="red" textColor="red" />
     </setup>
@@ -338,40 +341,41 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pt"><collect componentType="text" from="$s" /></p>
     <p name="pm2"><collect componentType="math" from="$s" displayDigits="5" /></p>
     `,
-        });
+            });
 
-        expect(await drawn(core, resolvePathToNodeIdx, "pm")).eqls([
-            {
-                rendererType: "math",
-                shown: "3.1",
-                textColor: "black",
-                renderMode: "inline",
-            },
-            {
-                rendererType: "math",
-                shown: "2.72",
-                textColor: "red",
-                renderMode: "inline",
-            },
-            {
-                rendererType: "math",
-                shown: "y",
-                textColor: "black",
-                renderMode: "display",
-            },
-        ]);
-        expect(await drawn(core, resolvePathToNodeIdx, "pn")).eqls([
-            { rendererType: "number", shown: "1.2", textColor: "black" },
-        ]);
-        expect(await drawn(core, resolvePathToNodeIdx, "pt")).eqls([
-            { rendererType: "text", shown: "fig", textColor: "red" },
-        ]);
-        expect(
-            (await drawn(core, resolvePathToNodeIdx, "pm2")).map(
-                (x: any) => x.shown,
-            ),
-        ).eqls(["3.1416", "2.7183", "y"]);
-    });
+            expect(await drawn(core, resolvePathToNodeIdx, "pm")).eqls([
+                {
+                    rendererType: "math",
+                    shown: "3.1",
+                    textColor: "black",
+                    renderMode: "inline",
+                },
+                {
+                    rendererType: "math",
+                    shown: "2.72",
+                    textColor: "red",
+                    renderMode: "inline",
+                },
+                {
+                    rendererType: "math",
+                    shown: "y",
+                    textColor: "black",
+                    renderMode: "display",
+                },
+            ]);
+            expect(await drawn(core, resolvePathToNodeIdx, "pn")).eqls([
+                { rendererType: "number", shown: "1.2", textColor: "black" },
+            ]);
+            expect(await drawn(core, resolvePathToNodeIdx, "pt")).eqls([
+                { rendererType: "text", shown: "fig", textColor: "red" },
+            ]);
+            expect(
+                (await drawn(core, resolvePathToNodeIdx, "pm2")).map(
+                    (x: any) => x.shown,
+                ),
+            ).eqls(["3.1416", "2.7183", "y"]);
+        },
+    );
 
     it("a value written to a collected value goes to its source", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -433,9 +437,12 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         ).eq(false);
     });
 
-    it("collect from a hidden section and of hidden values", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "collect from a hidden section and of hidden values",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     <section name="s" hide>
       <number>1</number>
@@ -444,31 +451,32 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p"><collect componentType="number" from="$s" name="c" /></p>
     <p name="pHidden"><collect componentType="number" from="$s" hide="$h" /></p>
     `,
-        });
+            });
 
-        const shown = async (name: string) =>
-            (await drawn(core, resolvePathToNodeIdx, name)).map(
-                (x: any) => x.shown,
-            );
-        expect(await shown("p")).eqls(["1", "2"]);
-        expect(await shown("pHidden")).eqls(["1", "2"]);
+            const shown = async (name: string) =>
+                (await drawn(core, resolvePathToNodeIdx, name)).map(
+                    (x: any) => x.shown,
+                );
+            expect(await shown("p")).eqls(["1", "2"]);
+            expect(await shown("pHidden")).eqls(["1", "2"]);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await shown("p")).eqls(["1"]);
-        expect(await shown("pHidden")).eqls([]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await shown("p")).eqls(["1"]);
+            expect(await shown("pHidden")).eqls([]);
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await shown("p")).eqls(["1", "2"]);
-        expect(await shown("pHidden")).eqls(["1", "2"]);
-    });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await shown("p")).eqls(["1", "2"]);
+            expect(await shown("pHidden")).eqls(["1", "2"]);
+        },
+    );
 
     it("a collected text in a graph is drawn at its source's anchor", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -767,9 +775,12 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
     });
 
-    it("a sort or shuffle of a list form hides the entries it hides", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a sort or shuffle of a list form hides the entries it hides",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
       <styleDefinition styleNumber="2" textColor="red" />
     </setup>
@@ -792,37 +803,38 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p5">[<sort>$cShown</sort>]</p>
     <p name="p6">[<sort>$cInHidden</sort>]</p>
     `,
-        });
+            });
 
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p1: "[1, 2]",
-            p2: "[2, 1]",
-            p3: "[5, 6]",
-            p4: "[4, 8]",
-            // `hide="false"` on the collect does not show the hidden entry
-            p5: "[1, 2]",
-            p6: "[1, 2]",
-        });
-        expect(await drawn(core, resolvePathToNodeIdx, "p1")).eqls([
-            { rendererType: "number", shown: "1", textColor: "red" },
-            { rendererType: "number", shown: "2", textColor: "black" },
-        ]);
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p1: "[1, 2]",
+                p2: "[2, 1]",
+                p3: "[5, 6]",
+                p4: "[4, 8]",
+                // `hide="false"` on the collect does not show the hidden entry
+                p5: "[1, 2]",
+                p6: "[1, 2]",
+            });
+            expect(await drawn(core, resolvePathToNodeIdx, "p1")).eqls([
+                { rendererType: "number", shown: "1", textColor: "red" },
+                { rendererType: "number", shown: "2", textColor: "black" },
+            ]);
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p1: "[1, 2, 3]",
-            p2: "[2, 3, 1]",
-            p3: "[5, 6, 7]",
-            p4: "[4, 8, 9]",
-            p5: "[1, 2, 3]",
-            p6: "[1, 2, 3]",
-        });
-        await expectRenderedText(core, resolvePathToNodeIdx, ["p1", "p3"]);
-    });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p1: "[1, 2, 3]",
+                p2: "[2, 3, 1]",
+                p3: "[5, 6, 7]",
+                p4: "[4, 8, 9]",
+                p5: "[1, 2, 3]",
+                p6: "[1, 2, 3]",
+            });
+            await expectRenderedText(core, resolvePathToNodeIdx, ["p1", "p3"]);
+        },
+    );
 
     it("a reference to a hidden collect, or to a hidden entry, is hidden", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -887,9 +899,12 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
     });
 
-    it("an entry read by itself is shown as its source, or as the list sets", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry read by itself is shown as its source, or as the list sets",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
       <styleDefinition styleNumber="3" textColor="green" />
     </setup>
@@ -911,47 +926,57 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p5"><math extend="$cm[1]" /></p>
     <p name="p6"><collect componentType="number" from="$s2" /></p>
     `,
-        });
+            });
 
-        const green4 = {
-            rendererType: "number",
-            shown: "4",
-            textColor: "green",
-        };
-        const black1 = {
-            rendererType: "number",
-            shown: "1",
-            textColor: "black",
-        };
-        const displayX = {
-            rendererType: "math",
-            shown: "x",
-            textColor: "green",
-            renderMode: "display",
-        };
-        expect(await drawn(core, resolvePathToNodeIdx, "p1")).eqls([green4]);
-        expect(await drawn(core, resolvePathToNodeIdx, "p2")).eqls([green4]);
-        expect(await drawn(core, resolvePathToNodeIdx, "p3")).eqls([
-            black1,
-            green4,
-        ]);
-        // A drawn reference to an entry is drawn in its source's style.
-        expect(
-            (await drawn(core, resolvePathToNodeIdx, "p4")).map(
-                ({ shown, textColor }: any) => ({ shown, textColor }),
-            ),
-        ).eqls([{ shown: "x", textColor: "green" }]);
-        expect(await drawn(core, resolvePathToNodeIdx, "p5")).eqls([displayX]);
-        // the inner collect's `hide="false"` does not show the hidden 9 (D29)
-        expect(await drawn(core, resolvePathToNodeIdx, "p6")).eqls([
-            black1,
-            green4,
-        ]);
-    });
+            const green4 = {
+                rendererType: "number",
+                shown: "4",
+                textColor: "green",
+            };
+            const black1 = {
+                rendererType: "number",
+                shown: "1",
+                textColor: "black",
+            };
+            const displayX = {
+                rendererType: "math",
+                shown: "x",
+                textColor: "green",
+                renderMode: "display",
+            };
+            expect(await drawn(core, resolvePathToNodeIdx, "p1")).eqls([
+                green4,
+            ]);
+            expect(await drawn(core, resolvePathToNodeIdx, "p2")).eqls([
+                green4,
+            ]);
+            expect(await drawn(core, resolvePathToNodeIdx, "p3")).eqls([
+                black1,
+                green4,
+            ]);
+            // A drawn reference to an entry is drawn in its source's style.
+            expect(
+                (await drawn(core, resolvePathToNodeIdx, "p4")).map(
+                    ({ shown, textColor }: any) => ({ shown, textColor }),
+                ),
+            ).eqls([{ shown: "x", textColor: "green" }]);
+            expect(await drawn(core, resolvePathToNodeIdx, "p5")).eqls([
+                displayX,
+            ]);
+            // the inner collect's `hide="false"` does not show the hidden 9 (D29)
+            expect(await drawn(core, resolvePathToNodeIdx, "p6")).eqls([
+                black1,
+                green4,
+            ]);
+        },
+    );
 
-    it("a copy of a collect, sort or shuffle reads the same sources", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a copy of a collect, sort or shuffle reads the same sources",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
       <styleDefinition styleNumber="3" textColor="green" />
     </setup>
@@ -975,69 +1000,73 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <repeatForSequence copy="$r" name="r2" />
     <mathInput name="w" bindValueTo="$cc[3]" />
     `,
-        });
+            });
 
-        const number = (shown: string, textColor = "black") => ({
-            rendererType: "number",
-            shown,
-            textColor,
-        });
-        async function expectDrawn(entries: Record<string, any[]>) {
-            for (const [name, expected] of Object.entries(entries)) {
-                expect(
-                    await drawn(core, resolvePathToNodeIdx, name),
-                    name,
-                ).eqls(expected);
+            const number = (shown: string, textColor = "black") => ({
+                rendererType: "number",
+                shown,
+                textColor,
+            });
+            async function expectDrawn(entries: Record<string, any[]>) {
+                for (const [name, expected] of Object.entries(entries)) {
+                    expect(
+                        await drawn(core, resolvePathToNodeIdx, name),
+                        name,
+                    ).eqls(expected);
+                }
             }
-        }
 
-        // A copy shows each value as its source shows itself.
-        await expectDrawn({
-            pcc: [number("3"), number("4", "green"), number("7")],
-            pcm: [
-                {
-                    rendererType: "math",
-                    shown: "1.2",
-                    textColor: "black",
-                    renderMode: "display",
-                },
-            ],
-            psc: [number("2", "green"), number("7"), number("9")],
-            pshc: [number("5", "green")],
-            "r2[1].q": [number("3"), number("4", "green"), number("7")],
-        });
+            // A copy shows each value as its source shows itself.
+            await expectDrawn({
+                pcc: [number("3"), number("4", "green"), number("7")],
+                pcm: [
+                    {
+                        rendererType: "math",
+                        shown: "1.2",
+                        textColor: "black",
+                        renderMode: "display",
+                    },
+                ],
+                psc: [number("2", "green"), number("7"), number("9")],
+                pshc: [number("5", "green")],
+                "r2[1].q": [number("3"), number("4", "green"), number("7")],
+            });
 
-        // It follows the sources as they change.
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await expectDrawn({
-            pcc: [number("4", "green"), number("1")],
-            psc: [number("1"), number("2", "green")],
-            "r2[1].q": [number("4", "green"), number("1")],
-        });
+            // It follows the sources as they change.
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await expectDrawn({
+                pcc: [number("4", "green"), number("1")],
+                psc: [number("1"), number("2", "green")],
+                "r2[1].q": [number("4", "green"), number("1")],
+            });
 
-        // A value written to it goes to the source.
-        await updateMathInputValue({
-            latex: "8",
-            componentIdx: await resolvePathToNodeIdx("w"),
-            core,
-        });
-        await expectDrawn({
-            pc: [number("4", "green"), number("8")],
-            pcc: [number("4", "green"), number("8")],
-        });
-    });
+            // A value written to it goes to the source.
+            await updateMathInputValue({
+                latex: "8",
+                componentIdx: await resolvePathToNodeIdx("w"),
+                core,
+            });
+            await expectDrawn({
+                pc: [number("4", "green"), number("8")],
+                pcc: [number("4", "green"), number("8")],
+            });
+        },
+    );
 
-    it("a copy of an extend that holds a list form reads the same sources", async () => {
-        const doenetML = `
+    it(
+        "a copy of an extend that holds a list form reads the same sources",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup>
       <styleDefinition styleNumber="3" textColor="green" />
     </setup>
@@ -1055,61 +1084,66 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <section copy="$sce" name="scec" />
     <mathInput name="w" bindValueTo="$pec.srt[1]" />
     `;
-        const first = await createTestCore({ doenetML });
-        const { core, resolvePathToNodeIdx } = first;
+            const first = await createTestCore({ doenetML });
+            const { core, resolvePathToNodeIdx } = first;
 
-        const number = (shown: string, textColor = "black") => ({
-            rendererType: "number",
-            shown,
-            textColor,
-        });
-        async function expectDrawn(
-            core: PublicDoenetMLCore,
-            resolvePathToNodeIdx: ResolvePathToNodeIdx,
-            entries: Record<string, any[]>,
-        ) {
-            for (const [name, expected] of Object.entries(entries)) {
-                expect(
-                    await drawn(core, resolvePathToNodeIdx, name),
-                    name,
-                ).eqls(expected);
+            const number = (shown: string, textColor = "black") => ({
+                rendererType: "number",
+                shown,
+                textColor,
+            });
+            async function expectDrawn(
+                core: PublicDoenetMLCore,
+                resolvePathToNodeIdx: ResolvePathToNodeIdx,
+                entries: Record<string, any[]>,
+            ) {
+                for (const [name, expected] of Object.entries(entries)) {
+                    expect(
+                        await drawn(core, resolvePathToNodeIdx, name),
+                        name,
+                    ).eqls(expected);
+                }
             }
-        }
 
-        // A copy shows each value as its source shows itself. (A collect
-        // in an extend shows its values, so a copy of it does too.)
-        await expectDrawn(core, resolvePathToNodeIdx, {
-            pec: [number("2", "green"), number("7")],
-            "scec.q": [number("4", "green"), number("7")],
-        });
+            // A copy shows each value as its source shows itself. (A collect
+            // in an extend shows its values, so a copy of it does too.)
+            await expectDrawn(core, resolvePathToNodeIdx, {
+                pec: [number("2", "green"), number("7")],
+                "scec.q": [number("4", "green"), number("7")],
+            });
 
-        // It follows the sources, and a value written to it goes to the
-        // source (`$mi`).
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("w"),
-            core,
-        });
-        const afterWrite = {
-            p: [number("2", "green"), number("5")],
-            pec: [number("2", "green"), number("5")],
-            "scec.q": [number("4", "green"), number("5")],
-        };
-        await expectDrawn(core, resolvePathToNodeIdx, afterWrite);
+            // It follows the sources, and a value written to it goes to the
+            // source (`$mi`).
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("w"),
+                core,
+            });
+            const afterWrite = {
+                p: [number("2", "green"), number("5")],
+                pec: [number("2", "green"), number("5")],
+                "scec.q": [number("4", "green"), number("5")],
+            };
+            await expectDrawn(core, resolvePathToNodeIdx, afterWrite);
 
-        // And it is the same after a reload.
-        await core.saveImmediately();
-        const second = await createTestCore({
-            doenetML,
-            initialState: first.scoreState.state as string,
-        });
-        await expectDrawn(second.core, second.resolvePathToNodeIdx, afterWrite);
-    });
+            // And it is the same after a reload.
+            await core.saveImmediately();
+            const second = await createTestCore({
+                doenetML,
+                initialState: first.scoreState.state as string,
+            });
+            await expectDrawn(
+                second.core,
+                second.resolvePathToNodeIdx,
+                afterWrite,
+            );
+        },
+    );
 
     it("a sort or shuffle of a type built on a value type keeps the type", async () => {
         // An interval is an object (D46), so its sort names what to compare.
@@ -1422,9 +1456,12 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
     }
 
-    it("collected points are drawn and dragged as their sources", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "collected points are drawn and dragged as their sources",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g1">
       <point name="A" labelIsName styleNumber="2">(1,2)</point>
       <point name="B">(3,4)</point>
@@ -1439,55 +1476,59 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pv">$poly.vertices</p>
     <p name="pA">$A $B $D $E</p>
     `,
-        });
+            });
 
-        const drawn = async () =>
-            (await graphicalDrawnIn(core, resolvePathToNodeIdx, "g2")).map(
-                ({ componentIdx, ...rest }: any) => rest,
-            );
-        const point = (coords: number[], rest = {}) => ({
-            coords,
-            label: "",
-            color: "#1f5dff",
-            draggable: true,
-            fixed: false,
-            ...rest,
-        });
-        expect(await drawn()).eqls([
-            point([1, 2], { label: "A", color: "#D4042D" }),
-            point([3, 4]),
-            point([7, 8], { fixed: true }),
-            point([9, 10], { draggable: false }),
-        ]);
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p: "(1, 2), (3, 4), (7, 8), (9, 10)",
-            p2: "(3, 4) 5 1, 3, 5, 7, 9",
-            pv: "(1, 2), (3, 4), (5, 6), (7, 8), (9, 10)",
-        });
+            const drawn = async () =>
+                (await graphicalDrawnIn(core, resolvePathToNodeIdx, "g2")).map(
+                    ({ componentIdx, ...rest }: any) => rest,
+                );
+            const point = (coords: number[], rest = {}) => ({
+                coords,
+                label: "",
+                color: "#1f5dff",
+                draggable: true,
+                fixed: false,
+                ...rest,
+            });
+            expect(await drawn()).eqls([
+                point([1, 2], { label: "A", color: "#D4042D" }),
+                point([3, 4]),
+                point([7, 8], { fixed: true }),
+                point([9, 10], { draggable: false }),
+            ]);
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p: "(1, 2), (3, 4), (7, 8), (9, 10)",
+                p2: "(3, 4) 5 1, 3, 5, 7, 9",
+                pv: "(1, 2), (3, 4), (5, 6), (7, 8), (9, 10)",
+            });
 
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "movePoint", {
-            x: -1,
-            y: -2,
-        });
-        // a fixed point and one that is not draggable stay where they are
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 2, "movePoint", {
-            x: -3,
-            y: -4,
-        });
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 3, "movePoint", {
-            x: -5,
-            y: -6,
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p: "(-1, -2), (3, 4), (7, 8), (9, 10)",
-            pA: "(-1, -2) (3, 4) (7, 8) (9, 10)",
-        });
-        expect((await drawn())[0].coords).eqls([-1, -2]);
-    });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "movePoint", {
+                x: -1,
+                y: -2,
+            });
+            // a fixed point and one that is not draggable stay where they are
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 2, "movePoint", {
+                x: -3,
+                y: -4,
+            });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 3, "movePoint", {
+                x: -5,
+                y: -6,
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p: "(-1, -2), (3, 4), (7, 8), (9, 10)",
+                pA: "(-1, -2) (3, 4) (7, 8) (9, 10)",
+            });
+            expect((await drawn())[0].coords).eqls([-1, -2]);
+        },
+    );
 
-    it("collected vectors are drawn and dragged as their sources", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "collected vectors are drawn and dragged as their sources",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g1">
       <vector name="u" tail="(1,1)" head="(3,4)" />
       <vector name="v" styleNumber="3">(2,0)</vector>
@@ -1497,56 +1538,60 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pu">$u.tail $u.head | $v.tail $v.head</p>
     <p name="p2">$c[1].tail $c[1].head</p>
     `,
-        });
+            });
 
-        const endpoints = async () =>
-            (await graphicalDrawnIn(core, resolvePathToNodeIdx, "g2")).map(
-                (x: any) => [x.coords, x.color],
-            );
-        expect(await endpoints()).eqls([
-            [
+            const endpoints = async () =>
+                (await graphicalDrawnIn(core, resolvePathToNodeIdx, "g2")).map(
+                    (x: any) => [x.coords, x.color],
+                );
+            expect(await endpoints()).eqls([
                 [
-                    [1, 1],
-                    [3, 4],
+                    [
+                        [1, 1],
+                        [3, 4],
+                    ],
+                    "#1f5dff",
                 ],
-                "#1f5dff",
-            ],
-            [
                 [
-                    [0, 0],
-                    [2, 0],
+                    [
+                        [0, 0],
+                        [2, 0],
+                    ],
+                    "#a6510c",
                 ],
-                "#a6510c",
-            ],
-        ]);
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p: "(2, 3), (2, 0)",
-            p2: "(1, 1) (3, 4)",
-        });
+            ]);
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p: "(2, 3), (2, 0)",
+                p2: "(1, 1) (3, 4)",
+            });
 
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "moveVector", {
-            headcoords: [5, 5],
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pu: "(1, 1) (5, 5) | (0, 0) (2, 0)",
-        });
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "moveVector", {
-            tailcoords: [0, 0],
-        });
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 1, "moveVector", {
-            tailcoords: [1, 1],
-            headcoords: [4, 2],
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p: "(5, 5), (3, 1)",
-            pu: "(0, 0) (5, 5) | (1, 1) (4, 2)",
-            p2: "(0, 0) (5, 5)",
-        });
-    });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "moveVector", {
+                headcoords: [5, 5],
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pu: "(1, 1) (5, 5) | (0, 0) (2, 0)",
+            });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "moveVector", {
+                tailcoords: [0, 0],
+            });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 1, "moveVector", {
+                tailcoords: [1, 1],
+                headcoords: [4, 2],
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p: "(5, 5), (3, 1)",
+                pu: "(0, 0) (5, 5) | (1, 1) (4, 2)",
+                p2: "(0, 0) (5, 5)",
+            });
+        },
+    );
 
-    it("a collected or sorted vector read by itself has its tail, and a drag of it goes to the source", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a collected or sorted vector read by itself has its tail, and a drag of it goes to the source",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g1">
       <vector name="u" tail="(1,1)" head="(3,4)" />
       <vectorList name="vl"><vector name="w" tail="(2,0)">(1,1)</vector></vectorList>
@@ -1559,70 +1604,71 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pu">$u.tail $u.head | $w.tail $w.head</p>
     <p name="pe">$ve.tail $ve.head</p>
     `,
-        });
+            });
 
-        const endpoints = async (graph: string) =>
-            (await graphicalDrawnIn(core, resolvePathToNodeIdx, graph)).map(
-                (x: any) => x.coords,
-            );
-        expect(await endpoints("g2")).eqls([
-            [
-                [1, 1],
-                [3, 4],
-            ],
-            [
-                [2, 0],
-                [3, 1],
-            ],
-            [
-                [1, 1],
-                [3, 4],
-            ],
-        ]);
-        expect(await endpoints("g3")).eqls([
-            [
-                [1, 1],
-                [3, 4],
-            ],
-        ]);
+            const endpoints = async (graph: string) =>
+                (await graphicalDrawnIn(core, resolvePathToNodeIdx, graph)).map(
+                    (x: any) => x.coords,
+                );
+            expect(await endpoints("g2")).eqls([
+                [
+                    [1, 1],
+                    [3, 4],
+                ],
+                [
+                    [2, 0],
+                    [3, 1],
+                ],
+                [
+                    [1, 1],
+                    [3, 4],
+                ],
+            ]);
+            expect(await endpoints("g3")).eqls([
+                [
+                    [1, 1],
+                    [3, 4],
+                ],
+            ]);
 
-        // the tail, the head, and both, of a collected `<vector>`, of a
-        // collected entry of a vector list, and of a sorted `<vector>`
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "moveVector", {
-            tailcoords: [5, 5],
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pu: "(5, 5) (3, 4) | (2, 0) (3, 1)",
-        });
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "moveVector", {
-            headcoords: [6, 6],
-        });
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 1, "moveVector", {
-            tailcoords: [0, 0],
-            headcoords: [1, 0],
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pu: "(5, 5) (6, 6) | (0, 0) (1, 0)",
-        });
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 2, "moveVector", {
-            tailcoords: [1, 1],
-            headcoords: [2, 2],
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pu: "(1, 1) (2, 2) | (0, 0) (1, 0)",
-        });
+            // the tail, the head, and both, of a collected `<vector>`, of a
+            // collected entry of a vector list, and of a sorted `<vector>`
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "moveVector", {
+                tailcoords: [5, 5],
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pu: "(5, 5) (3, 4) | (2, 0) (3, 1)",
+            });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "moveVector", {
+                headcoords: [6, 6],
+            });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 1, "moveVector", {
+                tailcoords: [0, 0],
+                headcoords: [1, 0],
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pu: "(5, 5) (6, 6) | (0, 0) (1, 0)",
+            });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 2, "moveVector", {
+                tailcoords: [1, 1],
+                headcoords: [2, 2],
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pu: "(1, 1) (2, 2) | (0, 0) (1, 0)",
+            });
 
-        // a tail written to the entry keeps the displacement
-        await updateMathInputValue({
-            latex: "(7,7)",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pu: "(7, 7) (8, 8) | (0, 0) (1, 0)",
-            pe: "(7, 7) (8, 8)",
-        });
-    });
+            // a tail written to the entry keeps the displacement
+            await updateMathInputValue({
+                latex: "(7,7)",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pu: "(7, 7) (8, 8) | (0, 0) (1, 0)",
+                pe: "(7, 7) (8, 8)",
+            });
+        },
+    );
 
     it("a copy= of a collected, sorted or shuffled point or vector is at its source's value, with its label", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1742,9 +1788,12 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
     });
 
-    it("sorted points and vectors are ordered by a coordinate and follow a drag", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sorted points and vectors are ordered by a coordinate and follow a drag",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g1">
       <point name="A">(3,1)</point>
       <point name="B">(1,5)</point>
@@ -1761,50 +1810,54 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pv2"><sort sortVectorsBy="tail">$u $v $w</sort></p>
     <p name="pv3"><sort sortByComponent="2">$u $v $w</sort></p>
     `,
-        });
+            });
 
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p: "(1, 5), (2, 3), (3, 1)",
-            p2: "(3, 1), (2, 3), (1, 5)",
-            p3: "(1, 5) 1",
-            pv: "(-1, 4), (1, 2), (3, 0)",
-            pv2: "(3, 0), (-1, 4), (1, 2)",
-            pv3: "(3, 0), (1, 2), (-1, 4)",
-        });
-        expect(
-            (await graphicalDrawnIn(core, resolvePathToNodeIdx, "g2")).map(
-                (x: any) => [x.coords, x.label],
-            ),
-        ).eqls([
-            [[1, 5], ""],
-            [[2, 3], "C"],
-            [[3, 1], ""],
-        ]);
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p: "(1, 5), (2, 3), (3, 1)",
+                p2: "(3, 1), (2, 3), (1, 5)",
+                p3: "(1, 5) 1",
+                pv: "(-1, 4), (1, 2), (3, 0)",
+                pv2: "(3, 0), (-1, 4), (1, 2)",
+                pv3: "(3, 0), (1, 2), (-1, 4)",
+            });
+            expect(
+                (await graphicalDrawnIn(core, resolvePathToNodeIdx, "g2")).map(
+                    (x: any) => [x.coords, x.label],
+                ),
+            ).eqls([
+                [[1, 5], ""],
+                [[2, 3], "C"],
+                [[3, 1], ""],
+            ]);
 
-        // dragging the first moves B, which is sorted again
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "movePoint", {
-            x: 4,
-            y: 0,
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p: "(2, 3), (3, 1), (4, 0)",
-            p2: "(4, 0), (3, 1), (2, 3)",
-            p3: "(2, 3) 0",
-        });
-        expect(
-            (await graphicalDrawnIn(core, resolvePathToNodeIdx, "g2")).map(
-                (x: any) => x.coords,
-            ),
-        ).eqls([
-            [2, 3],
-            [3, 1],
-            [4, 0],
-        ]);
-    });
+            // dragging the first moves B, which is sorted again
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "movePoint", {
+                x: 4,
+                y: 0,
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p: "(2, 3), (3, 1), (4, 0)",
+                p2: "(4, 0), (3, 1), (2, 3)",
+                p3: "(2, 3) 0",
+            });
+            expect(
+                (await graphicalDrawnIn(core, resolvePathToNodeIdx, "g2")).map(
+                    (x: any) => x.coords,
+                ),
+            ).eqls([
+                [2, 3],
+                [3, 1],
+                [4, 0],
+            ]);
+        },
+    );
 
-    it("an entry read by itself takes its source's label, fixed and draggable", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry read by itself takes its source's label, fixed and draggable",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <point name="A" labelIsName fixed>(1,2)</point>
       <point name="B" draggable="false">(3,4)</point>
@@ -1821,107 +1874,115 @@ describe("Collect, sort and shuffle of values @group4", async () => {
       <point extend="$c[3]" name="R" labelIsName />
     </graph>
     `,
-        });
+            });
 
-        const point = (coords: number[], rest = {}) => ({
-            coords,
-            label: "",
-            color: "#1f5dff",
-            draggable: true,
-            fixed: false,
-            ...rest,
-        });
-        const drawn = async (graph: string) =>
-            (await graphicalDrawnIn(core, resolvePathToNodeIdx, graph)).map(
-                ({ componentIdx, color, ...rest }: any) => rest,
+            const point = (coords: number[], rest = {}) => ({
+                coords,
+                label: "",
+                color: "#1f5dff",
+                draggable: true,
+                fixed: false,
+                ...rest,
+            });
+            const drawn = async (graph: string) =>
+                (await graphicalDrawnIn(core, resolvePathToNodeIdx, graph)).map(
+                    ({ componentIdx, color, ...rest }: any) => rest,
+                );
+            const strip = ({ color, ...rest }: any) => rest;
+            expect(await drawn("g2")).eqls(
+                [
+                    point([1, 2], { label: "A", fixed: true }),
+                    point([3, 4], { draggable: false }),
+                    point([5, 6], { label: "C" }),
+                    point([3, 4], { draggable: false }),
+                    point([1, 2], { label: "A", fixed: true }),
+                    // an extend's own attributes and label win
+                    point([1, 2], { label: "Q" }),
+                    point([5, 6], { label: "R" }),
+                ].map(strip),
             );
-        const strip = ({ color, ...rest }: any) => rest;
-        expect(await drawn("g2")).eqls(
-            [
-                point([1, 2], { label: "A", fixed: true }),
-                point([3, 4], { draggable: false }),
-                point([5, 6], { label: "C" }),
-                point([3, 4], { draggable: false }),
-                point([1, 2], { label: "A", fixed: true }),
-                // an extend's own attributes and label win
-                point([1, 2], { label: "Q" }),
-                point([5, 6], { label: "R" }),
-            ].map(strip),
-        );
 
-        // the label follows its source's
-        await updateTextInputValue({
-            text: "D",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        expect((await drawn("g2")).map((x: any) => x.label)).eqls([
-            "A",
-            "",
-            "D",
-            "",
-            "A",
-            "Q",
-            "R",
-        ]);
+            // the label follows its source's
+            await updateTextInputValue({
+                text: "D",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            expect((await drawn("g2")).map((x: any) => x.label)).eqls([
+                "A",
+                "",
+                "D",
+                "",
+                "A",
+                "Q",
+                "R",
+            ]);
 
-        // a fixed or undraggable entry is not moved; another is, to its source
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "movePoint", {
-            x: -1,
-            y: -2,
-        });
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 1, "movePoint", {
-            x: -3,
-            y: -4,
-        });
-        await dragDrawn(core, resolvePathToNodeIdx, "g2", 2, "movePoint", {
-            x: 0,
-            y: 7,
-        });
-        expect((await drawn("g2")).map((x: any) => x.coords)).eqls([
-            [1, 2],
-            [3, 4],
-            [0, 7],
-            [0, 7],
-            [1, 2],
-            [1, 2],
-            [0, 7],
-        ]);
-        // C is now sorted first, and `$s[1]` takes its label and draggable
-        expect((await drawn("g2"))[3]).eqls(
-            strip(point([0, 7], { label: "D" })),
-        );
-    });
+            // a fixed or undraggable entry is not moved; another is, to its source
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 0, "movePoint", {
+                x: -1,
+                y: -2,
+            });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 1, "movePoint", {
+                x: -3,
+                y: -4,
+            });
+            await dragDrawn(core, resolvePathToNodeIdx, "g2", 2, "movePoint", {
+                x: 0,
+                y: 7,
+            });
+            expect((await drawn("g2")).map((x: any) => x.coords)).eqls([
+                [1, 2],
+                [3, 4],
+                [0, 7],
+                [0, 7],
+                [1, 2],
+                [1, 2],
+                [0, 7],
+            ]);
+            // C is now sorted first, and `$s[1]` takes its label and draggable
+            expect((await drawn("g2"))[3]).eqls(
+                strip(point([0, 7], { label: "D" })),
+            );
+        },
+    );
 
-    it("a shuffled entry read by itself takes its source's LaTeX label and fixed", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a shuffled entry read by itself takes its source's LaTeX label and fixed",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <shuffle name="sh"><point fixed>(1,2)<label><m>x^2</m></label></point></shuffle>
     <graph name="g">$sh[1] <point extend="$sh[1]" /></graph>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        const drawn = (
-            await graphicalDrawnIn(core, resolvePathToNodeIdx, "g")
-        ).map(({ componentIdx, label, fixed }: any) => ({
-            label,
-            labelHasLatex:
-                rendererState[componentIdx].stateValues.labelHasLatex,
-            fixed,
-        }));
-        const expected = {
-            label: "\\(x^2\\)",
-            labelHasLatex: true,
-            fixed: true,
-        };
-        expect(drawn).eqls([expected, expected]);
-    });
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const drawn = (
+                await graphicalDrawnIn(core, resolvePathToNodeIdx, "g")
+            ).map(({ componentIdx, label, fixed }: any) => ({
+                label,
+                labelHasLatex:
+                    rendererState[componentIdx].stateValues.labelHasLatex,
+                fixed,
+            }));
+            const expected = {
+                label: "\\(x^2\\)",
+                labelHasLatex: true,
+                fixed: true,
+            };
+            expect(drawn).eqls([expected, expected]);
+        },
+    );
 
-    it("an entry read by itself takes its graph's fixed and its source's fixLocation", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry read by itself takes its graph's fixed and its source's fixLocation",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <point name="B">(3,4)</point>
       <point name="F" fixLocation>(5,6)</point>
@@ -1949,109 +2010,113 @@ describe("Collect, sort and shuffle of values @group4", async () => {
       <point name="UF2" copy="$plF[2]" />
     </graph>
     `,
-        });
+            });
 
-        const fixedOf = async (name: string) => {
-            const stateValues = await stateValuesOf(
-                core,
-                resolvePathToNodeIdx,
-                name,
-            );
-            return {
-                fixed: stateValues.fixed,
-                fixLocation: stateValues.fixLocation,
+            const fixedOf = async (name: string) => {
+                const stateValues = await stateValuesOf(
+                    core,
+                    resolvePathToNodeIdx,
+                    name,
+                );
+                return {
+                    fixed: stateValues.fixed,
+                    fixLocation: stateValues.fixLocation,
+                };
             };
-        };
-        // in a fixed graph, as `$B` there would be, linked or not
-        for (const name of ["E1", "W1", "L2", "U1"]) {
-            expect(await fixedOf(name), name).eqls({
-                fixed: true,
+            // in a fixed graph, as `$B` there would be, linked or not
+            for (const name of ["E1", "W1", "L2", "U1"]) {
+                expect(await fixedOf(name), name).eqls({
+                    fixed: true,
+                    fixLocation: false,
+                });
+            }
+            expect(
+                (await graphicalDrawnIn(core, resolvePathToNodeIdx, "gf")).map(
+                    (x: any) => x.fixed,
+                ),
+            ).eqls([true, true, true, true, true]);
+            // the source's fixLocation, linked or not, for a point or a vector
+            for (const name of ["E2", "U2", "L1", "W2"]) {
+                expect(await fixedOf(name), name).eqls({
+                    fixed: false,
+                    fixLocation: true,
+                });
+            }
+            // an unlinked copy of an entry of a list with fixLocation has it,
+            // whether the entry is the list's own or a child's
+            for (const name of ["UF1", "UF2"]) {
+                expect(await fixedOf(name), name).eqls({
+                    fixed: false,
+                    fixLocation: true,
+                });
+            }
+            expect(await fixedOf("E3")).eqls({
+                fixed: false,
                 fixLocation: false,
             });
-        }
-        expect(
-            (await graphicalDrawnIn(core, resolvePathToNodeIdx, "gf")).map(
-                (x: any) => x.fixed,
-            ),
-        ).eqls([true, true, true, true, true]);
-        // the source's fixLocation, linked or not, for a point or a vector
-        for (const name of ["E2", "U2", "L1", "W2"]) {
-            expect(await fixedOf(name), name).eqls({
-                fixed: false,
-                fixLocation: true,
-            });
-        }
-        // an unlinked copy of an entry of a list with fixLocation has it,
-        // whether the entry is the list's own or a child's
-        for (const name of ["UF1", "UF2"]) {
-            expect(await fixedOf(name), name).eqls({
-                fixed: false,
-                fixLocation: true,
-            });
-        }
-        expect(await fixedOf("E3")).eqls({ fixed: false, fixLocation: false });
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        expect(
-            rendererState[await resolvePathToNodeIdx("E2")].stateValues
-                .fixLocation,
-        ).eq(true);
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            expect(
+                rendererState[await resolvePathToNodeIdx("E2")].stateValues
+                    .fixLocation,
+            ).eq(true);
 
-        // the fixed entries and the one with fixLocation are not moved, nor
-        // are their sources (a drag of a fixed one used to move its source)
-        const coordsOf = async (name: string) =>
-            (await stateValuesOf(core, resolvePathToNodeIdx, name)).xs.map(
-                (x: any) => x.tree,
-            );
-        const vectorOf = async (name: string) => {
-            const stateValues = await stateValuesOf(
+            // the fixed entries and the one with fixLocation are not moved, nor
+            // are their sources (a drag of a fixed one used to move its source)
+            const coordsOf = async (name: string) =>
+                (await stateValuesOf(core, resolvePathToNodeIdx, name)).xs.map(
+                    (x: any) => x.tree,
+                );
+            const vectorOf = async (name: string) => {
+                const stateValues = await stateValuesOf(
+                    core,
+                    resolvePathToNodeIdx,
+                    name,
+                );
+                return [stateValues.head, stateValues.tail].map((coords: any) =>
+                    coords.map((x: any) => x.tree),
+                );
+            };
+            for (const [name, x] of [
+                ["E1", -1],
+                ["E2", -2],
+                ["L2", -4],
+            ] as const) {
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    x,
+                    y: 0,
+                    core,
+                });
+            }
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("W1"),
+                headcoords: [9, 9],
+                tailcoords: [-9, -9],
                 core,
-                resolvePathToNodeIdx,
-                name,
-            );
-            return [stateValues.head, stateValues.tail].map((coords: any) =>
-                coords.map((x: any) => x.tree),
-            );
-        };
-        for (const [name, x] of [
-            ["E1", -1],
-            ["E2", -2],
-            ["L2", -4],
-        ] as const) {
+            });
+            expect(await coordsOf("B")).eqls([3, 4]);
+            expect(await coordsOf("F")).eqls([5, 6]);
+            expect(
+                (
+                    await stateValuesOf(core, resolvePathToNodeIdx, "pl")
+                ).points[1].map((x: any) => x.tree),
+            ).eqls([9, 10]);
+            expect(await vectorOf("v")).eqls([
+                [1, 2],
+                [0, 0],
+            ]);
+
+            // the other is moved, to its source
             await movePoint({
-                componentIdx: await resolvePathToNodeIdx(name),
-                x,
+                componentIdx: await resolvePathToNodeIdx("E3"),
+                x: -3,
                 y: 0,
                 core,
             });
-        }
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("W1"),
-            headcoords: [9, 9],
-            tailcoords: [-9, -9],
-            core,
-        });
-        expect(await coordsOf("B")).eqls([3, 4]);
-        expect(await coordsOf("F")).eqls([5, 6]);
-        expect(
-            (
-                await stateValuesOf(core, resolvePathToNodeIdx, "pl")
-            ).points[1].map((x: any) => x.tree),
-        ).eqls([9, 10]);
-        expect(await vectorOf("v")).eqls([
-            [1, 2],
-            [0, 0],
-        ]);
-
-        // the other is moved, to its source
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("E3"),
-            x: -3,
-            y: 0,
-            core,
-        });
-        expect(await coordsOf("B")).eqls([-3, 0]);
-    });
+            expect(await coordsOf("B")).eqls([-3, 0]);
+        },
+    );
 
     it("an unlinked copy of a component made from an entry takes what is written on the entry's source", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

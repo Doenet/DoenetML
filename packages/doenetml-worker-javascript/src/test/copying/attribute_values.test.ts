@@ -30,6 +30,7 @@ vi.mock("hyperformula");
  */
 describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     "Attribute values @group1",
+    { tags: ["internal"] },
     () => {
         it("an attribute written on an extend beats the one it would take from the referent", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({

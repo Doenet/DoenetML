@@ -6,7 +6,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("ref tag tests @group4", async () => {
-    it("reference to internal component", async () => {
+    it("reference to internal component", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <p name="p">A paragraph<p>
@@ -37,7 +37,7 @@ describe("ref tag tests @group4", async () => {
         ).eq("");
     });
 
-    it("reference to external doenetml", async () => {
+    it("reference to external doenetml", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <ref to="doenet:abc" name="ref">link</ref>
@@ -67,57 +67,73 @@ describe("ref tag tests @group4", async () => {
         ).eq("link");
     });
 
-    it("reference to external doenetml with hash", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reference to external doenetml with hash",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <ref to="doenet:abc#p" name="ref">link</ref>
   
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues.url,
-        ).eq("doenet:abc#p");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .url,
+            ).eq("doenet:abc#p");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues
-                .activityId,
-        ).eq("abc");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .activityId,
+            ).eq("abc");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues
-                .activityUrlPostfix,
-        ).eq("#p");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .activityUrlPostfix,
+            ).eq("#p");
+        },
+    );
 
-    it("reference to external doenetml with parameters", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reference to external doenetml with parameters",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <ref to="doenet:abc?cid=def" name="ref">link</ref>
   
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues.url,
-        ).eq("doenet:abc?cid=def");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .url,
+            ).eq("doenet:abc?cid=def");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues
-                .activityId,
-        ).eq("abc");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .activityId,
+            ).eq("abc");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues
-                .activityUrlPostfix,
-        ).eq("?cid=def");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .activityUrlPostfix,
+            ).eq("?cid=def");
+        },
+    );
 
-    it("reference to url", async () => {
+    it("reference to url", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <ref to="https://doenet.org" name="ref">link</ref>
@@ -147,35 +163,43 @@ describe("ref tag tests @group4", async () => {
         ).eq("link");
     });
 
-    it("reference to url with no link text", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reference to url with no link text",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <ref to="https://doenet.org" name="ref"></ref>
   
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues.url,
-        ).eq("https://doenet.org");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .url,
+            ).eq("https://doenet.org");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues
-                .activityId,
-        ).eq("");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .activityId,
+            ).eq("");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues
-                .activityUrlPostfix,
-        ).eq("");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .activityUrlPostfix,
+            ).eq("");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ref")].stateValues
-                .linkText,
-        ).eq("https://doenet.org");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ref")].stateValues
+                    .linkText,
+            ).eq("https://doenet.org");
+        },
+    );
 
     it("referencing refs", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

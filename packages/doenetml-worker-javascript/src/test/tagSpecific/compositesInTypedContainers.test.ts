@@ -71,7 +71,7 @@ describe("Content-transparent composites inside typed containers @group2", () =>
         ).eq("1 + 2 * 3");
     });
 
-    it("<group> inside <numberList>", async () => {
+    it("<group> inside <numberList>", { tags: ["internal"] }, async () => {
         expect(
             await numbersOf(
                 `<numberList name="nl"><group><number>1</number><number>2</number></group> 5</numberList>`,
@@ -128,7 +128,7 @@ describe("Content-transparent composites inside typed containers @group2", () =>
         ).eq("1");
     });
 
-    it("<shuffle> inside <numberList>", async () => {
+    it("<shuffle> inside <numberList>", { tags: ["internal"] }, async () => {
         // Order is by definition unpredictable; what the schema mark asserts is
         // that all three numbers reach the `<numberList>`.
         expect(
@@ -141,7 +141,7 @@ describe("Content-transparent composites inside typed containers @group2", () =>
         ).eqls([1, 2, 3]);
     });
 
-    it("<sort> inside <numberList>", async () => {
+    it("<sort> inside <numberList>", { tags: ["internal"] }, async () => {
         expect(
             await numbersOf(
                 `<numberList name="nl"><sort>3 1 2</sort></numberList>`,
@@ -176,14 +176,18 @@ describe("Content-transparent composites inside typed containers @group2", () =>
         ).eq("1 + 2");
     });
 
-    it("<setup> contributes nothing inside <numberList>", async () => {
-        expect(
-            await numbersOf(
-                `<numberList name="nl"><setup><number name="q">3</number></setup>1 2</numberList>`,
-                "nl",
-            ),
-        ).eqls([1, 2]);
-    });
+    it(
+        "<setup> contributes nothing inside <numberList>",
+        { tags: ["internal"] },
+        async () => {
+            expect(
+                await numbersOf(
+                    `<numberList name="nl"><setup><number name="q">3</number></setup>1 2</numberList>`,
+                    "nl",
+                ),
+            ).eqls([1, 2]);
+        },
+    );
 });
 
 /**
@@ -209,7 +213,7 @@ describe("Composites with a fixed replacement type @group2", () => {
             );
     }
 
-    it("<split> expands to text", async () => {
+    it("<split> expands to text", { tags: ["internal"] }, async () => {
         expect(
             await childComponentTypes(
                 `<p name="p"><split>a b</split></p>`,
@@ -218,7 +222,7 @@ describe("Composites with a fixed replacement type @group2", () => {
         ).eqls(["text", "text", "text"]);
     });
 
-    it("<intersection> expands to point", async () => {
+    it("<intersection> expands to point", { tags: ["internal"] }, async () => {
         expect(
             await childComponentTypes(
                 `<graph name="g"><line name="l1">y=x</line><line name="l2">y=-x</line><intersection>$l1 $l2</intersection></graph>`,

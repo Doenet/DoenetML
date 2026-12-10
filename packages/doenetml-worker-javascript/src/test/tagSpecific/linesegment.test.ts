@@ -2172,9 +2172,12 @@ describe("LineSegment tag tests @group1", async () => {
         expect(x).closeTo(20 * y, 1e-10);
     });
 
-    it("copy propIndex of endpoints, array notation", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy propIndex of endpoints, array notation",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <lineSegment name="l" endpoints="(2,-3) (3,4)" />
     </graph>
@@ -2187,90 +2190,91 @@ describe("LineSegment tag tests @group1", async () => {
 
 
     `,
-        });
+            });
 
-        let t1x = 2,
-            t1y = -3;
-        let t2x = 3,
-            t2y = 4;
+            let t1x = 2,
+                t1y = -3;
+            let t2x = 3,
+                t2y = 4;
 
-        async function check_items(n: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function check_items(n: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            if (n === 1) {
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("Ps[1]")
-                    ].stateValues.xs.map((v: Expression) => v.tree),
-                ).eqls([t1x, t1y]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                        .value.tree,
-                ).eq(t2x);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                        .value.tree,
-                ).eq(t2x);
-            } else if (n === 2) {
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("Ps[1]")
-                    ].stateValues.xs.map((v: Expression) => v.tree),
-                ).eqls([t2x, t2y]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                        .value.tree,
-                ).eq(t2y);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                        .value.tree,
-                ).eq(t2y);
-            } else {
-                // an index that names nothing gives one blank entry (D40)
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
-                        .entriesMissing,
-                ).eqls([true]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                        .value.tree,
-                ).eq("\uff3f");
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("xa")].stateValues
-                        .value.tree,
-                ).eq("\uff3f");
+                if (n === 1) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("Ps[1]")
+                        ].stateValues.xs.map((v: Expression) => v.tree),
+                    ).eqls([t1x, t1y]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("x")]
+                            .stateValues.value.tree,
+                    ).eq(t2x);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("xa")]
+                            .stateValues.value.tree,
+                    ).eq(t2x);
+                } else if (n === 2) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("Ps[1]")
+                        ].stateValues.xs.map((v: Expression) => v.tree),
+                    ).eqls([t2x, t2y]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("x")]
+                            .stateValues.value.tree,
+                    ).eq(t2y);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("xa")]
+                            .stateValues.value.tree,
+                    ).eq(t2y);
+                } else {
+                    // an index that names nothing gives one blank entry (D40)
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("Ps")]
+                            .stateValues.entriesMissing,
+                    ).eqls([true]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("x")]
+                            .stateValues.value.tree,
+                    ).eq("\uff3f");
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("xa")]
+                            .stateValues.value.tree,
+                    ).eq("\uff3f");
+                }
+                expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
+                    undefined,
+                );
             }
-            expect(stateVariables[await resolvePathToNodeIdx("Ps[2]")]).eq(
-                undefined,
-            );
-        }
 
-        await check_items(NaN);
+            await check_items(NaN);
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(1);
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(1);
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(2);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(2);
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(3);
-    });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(3);
+        },
+    );
 
     it("label positioning", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5255,9 +5259,12 @@ describe("LineSegment slope/length/midpoint/midpointOffset attribute tests @grou
         ).closeTo(0, 1e-10);
     });
 
-    it("3D slope parameterization uses the x-y plane and preserves higher coordinates", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "3D slope parameterization uses the x-y plane and preserves higher coordinates",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="P">(1,2,3)</point>
 <point name="T">(2,3,4)</point>
 <graph name="g">
@@ -5265,36 +5272,37 @@ describe("LineSegment slope/length/midpoint/midpointOffset attribute tests @grou
   <lineSegment name="caseC" midpoint="$T" slope="1" length="2" />
 </graph>
 `,
-        });
+            });
 
-        const caseBIdx = await resolvePathToNodeIdx("caseB");
-        const caseCIdx = await resolvePathToNodeIdx("caseC");
-        const sv = await core.returnAllStateVariables(false, true);
-        const planarDelta = Math.sqrt(2);
+            const caseBIdx = await resolvePathToNodeIdx("caseB");
+            const caseCIdx = await resolvePathToNodeIdx("caseC");
+            const sv = await core.returnAllStateVariables(false, true);
+            const planarDelta = Math.sqrt(2);
 
-        expect(sv[caseBIdx].stateValues.numDimensions).eq(3);
-        expect(sv[caseBIdx].stateValues.basedOnSlopeOrMidpoint).eq(true);
-        expect(sv[caseBIdx].stateValues.slope).eqls(NaN);
-        expect(
-            sv[caseBIdx].stateValues.endpoints[1][0].evaluate_to_constant(),
-        ).closeTo(1 + planarDelta, 1e-10);
-        expect(
-            sv[caseBIdx].stateValues.endpoints[1][1].evaluate_to_constant(),
-        ).closeTo(2 + planarDelta, 1e-10);
-        expect(
-            sv[caseBIdx].stateValues.endpoints[1][2].evaluate_to_constant(),
-        ).closeTo(3, 1e-10);
+            expect(sv[caseBIdx].stateValues.numDimensions).eq(3);
+            expect(sv[caseBIdx].stateValues.basedOnSlopeOrMidpoint).eq(true);
+            expect(sv[caseBIdx].stateValues.slope).eqls(NaN);
+            expect(
+                sv[caseBIdx].stateValues.endpoints[1][0].evaluate_to_constant(),
+            ).closeTo(1 + planarDelta, 1e-10);
+            expect(
+                sv[caseBIdx].stateValues.endpoints[1][1].evaluate_to_constant(),
+            ).closeTo(2 + planarDelta, 1e-10);
+            expect(
+                sv[caseBIdx].stateValues.endpoints[1][2].evaluate_to_constant(),
+            ).closeTo(3, 1e-10);
 
-        expect(sv[caseCIdx].stateValues.numDimensions).eq(3);
-        expect(sv[caseCIdx].stateValues.basedOnSlopeOrMidpoint).eq(true);
-        expect(sv[caseCIdx].stateValues.slope).eqls(NaN);
-        expect(
-            sv[caseCIdx].stateValues.endpoints[0][2].evaluate_to_constant(),
-        ).closeTo(4, 1e-10);
-        expect(
-            sv[caseCIdx].stateValues.endpoints[1][2].evaluate_to_constant(),
-        ).closeTo(4, 1e-10);
-    });
+            expect(sv[caseCIdx].stateValues.numDimensions).eq(3);
+            expect(sv[caseCIdx].stateValues.basedOnSlopeOrMidpoint).eq(true);
+            expect(sv[caseCIdx].stateValues.slope).eqls(NaN);
+            expect(
+                sv[caseCIdx].stateValues.endpoints[0][2].evaluate_to_constant(),
+            ).closeTo(4, 1e-10);
+            expect(
+                sv[caseCIdx].stateValues.endpoints[1][2].evaluate_to_constant(),
+            ).closeTo(4, 1e-10);
+        },
+    );
 
     it("moving the midpoint in 3D updates the segment in every dimension", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5479,49 +5487,52 @@ describe("LineSegment slope/length/midpoint/midpointOffset attribute tests @grou
         ).eqls([-4, -4, 6]);
     });
 
-    it("Case A (1 endpoint + 1 midpoint) works in 3D", async () => {
-        // The midpoint parameterization is dimension-agnostic:
-        // ep2 = 2*midpoint - ep1 in every coordinate (default midpointOffset=0).
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Case A (1 endpoint + 1 midpoint) works in 3D",
+        { tags: ["internal"] },
+        async () => {
+            // The midpoint parameterization is dimension-agnostic:
+            // ep2 = 2*midpoint - ep1 in every coordinate (default midpointOffset=0).
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="P">(1,2,3)</point>
 <point name="T">(4,5,6)</point>
 <graph name="g">
   <lineSegment name="l" endpoints="$P" midpoint="$T" />
 </graph>
 `,
-        });
+            });
 
-        const lIdx = await resolvePathToNodeIdx("l");
-        const sv = await core.returnAllStateVariables(false, true);
+            const lIdx = await resolvePathToNodeIdx("l");
+            const sv = await core.returnAllStateVariables(false, true);
 
-        expect(sv[lIdx].stateValues.numDimensions).eq(3);
-        expect(sv[lIdx].stateValues.basedOnSlopeOrMidpoint).eq(true);
-        // ep1 = P = (1,2,3), ep2 = 2*(4,5,6) - (1,2,3) = (7,8,9)
-        expect(
-            sv[lIdx].stateValues.endpoints[0][0].evaluate_to_constant(),
-        ).closeTo(1, 1e-10);
-        expect(
-            sv[lIdx].stateValues.endpoints[0][1].evaluate_to_constant(),
-        ).closeTo(2, 1e-10);
-        expect(
-            sv[lIdx].stateValues.endpoints[0][2].evaluate_to_constant(),
-        ).closeTo(3, 1e-10);
-        expect(
-            sv[lIdx].stateValues.endpoints[1][0].evaluate_to_constant(),
-        ).closeTo(7, 1e-10);
-        expect(
-            sv[lIdx].stateValues.endpoints[1][1].evaluate_to_constant(),
-        ).closeTo(8, 1e-10);
-        expect(
-            sv[lIdx].stateValues.endpoints[1][2].evaluate_to_constant(),
-        ).closeTo(9, 1e-10);
-        // midpoint property = (4,5,6)
-        expect(sv[lIdx].stateValues.midpoint[2].evaluate_to_constant()).closeTo(
-            6,
-            1e-10,
-        );
-    });
+            expect(sv[lIdx].stateValues.numDimensions).eq(3);
+            expect(sv[lIdx].stateValues.basedOnSlopeOrMidpoint).eq(true);
+            // ep1 = P = (1,2,3), ep2 = 2*(4,5,6) - (1,2,3) = (7,8,9)
+            expect(
+                sv[lIdx].stateValues.endpoints[0][0].evaluate_to_constant(),
+            ).closeTo(1, 1e-10);
+            expect(
+                sv[lIdx].stateValues.endpoints[0][1].evaluate_to_constant(),
+            ).closeTo(2, 1e-10);
+            expect(
+                sv[lIdx].stateValues.endpoints[0][2].evaluate_to_constant(),
+            ).closeTo(3, 1e-10);
+            expect(
+                sv[lIdx].stateValues.endpoints[1][0].evaluate_to_constant(),
+            ).closeTo(7, 1e-10);
+            expect(
+                sv[lIdx].stateValues.endpoints[1][1].evaluate_to_constant(),
+            ).closeTo(8, 1e-10);
+            expect(
+                sv[lIdx].stateValues.endpoints[1][2].evaluate_to_constant(),
+            ).closeTo(9, 1e-10);
+            // midpoint property = (4,5,6)
+            expect(
+                sv[lIdx].stateValues.midpoint[2].evaluate_to_constant(),
+            ).closeTo(6, 1e-10);
+        },
+    );
 });
 
 describe("LineSegment info diagnostics @group5", async () => {

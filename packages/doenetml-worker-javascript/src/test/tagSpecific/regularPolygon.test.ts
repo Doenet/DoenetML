@@ -1536,9 +1536,12 @@ describe("Regular Polygon  tag tests @group4", async () => {
         await check_items(vertices, draggable, verticesDraggable);
     });
 
-    it("two vertices, first vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "two vertices, first vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1547,60 +1550,70 @@ describe("Regular Polygon  tag tests @group4", async () => {
     <regularPolygon numSides="5" vertices="$P $Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([0, 4]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[1].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([6, 5]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 4]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[1].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([6, 5]);
 
-        // move pentagon
-        let numericalVertices =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalVertices;
+            // move pentagon
+            let numericalVertices =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalVertices;
 
-        let dx = -7;
-        let dy = -5;
+            let dx = -7;
+            let dy = -5;
 
-        let pointCoords = numericalVertices.map((v) => [v[0] + dx, v[1] + dy]);
+            let pointCoords = numericalVertices.map((v) => [
+                v[0] + dx,
+                v[1] + dy,
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([-6, 0]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[1].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([0, 1]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([-6, 0]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[1].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 1]);
+        },
+    );
 
-    it("two vertices, second vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "two vertices, second vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1609,60 +1622,70 @@ describe("Regular Polygon  tag tests @group4", async () => {
     <regularPolygon numSides="5" vertices="$Q $P" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([6, 5]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[1].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([0, 4]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([6, 5]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[1].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 4]);
 
-        // move pentagon
-        let numericalVertices =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalVertices;
+            // move pentagon
+            let numericalVertices =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalVertices;
 
-        let dx = -7;
-        let dy = -5;
+            let dx = -7;
+            let dy = -5;
 
-        let pointCoords = numericalVertices.map((v) => [v[0] + dx, v[1] + dy]);
+            let pointCoords = numericalVertices.map((v) => [
+                v[0] + dx,
+                v[1] + dy,
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13 + 0, // to convert -0 to 0
-            ),
-        ).eqls([0, 1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[1].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13 + 0, // to convert -0 to 0
-            ),
-        ).eqls([-6, 0]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13 + 0, // to convert -0 to 0
+                ),
+            ).eqls([0, 1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[1].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13 + 0, // to convert -0 to 0
+                ),
+            ).eqls([-6, 0]);
+        },
+    );
 
-    it("center and vertex, vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "center and vertex, vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1671,57 +1694,71 @@ describe("Regular Polygon  tag tests @group4", async () => {
     <regularPolygon numSides="5" vertices="$P" center="$Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([0, 4]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.center.map((v) => Math.round(v.tree * 1e13) / 1e13),
-        ).eqls([6, 5]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 4]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.center.map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([6, 5]);
 
-        // move pentagon
+            // move pentagon
 
-        let numericalVertices =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalVertices;
+            let numericalVertices =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalVertices;
 
-        let dx = -7;
-        let dy = -5;
+            let dx = -7;
+            let dy = -5;
 
-        let pointCoords = numericalVertices.map((v) => [v[0] + dx, v[1] + dy]);
+            let pointCoords = numericalVertices.map((v) => [
+                v[0] + dx,
+                v[1] + dy,
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([-6, 0]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.center.map((v) => Math.round(v.tree * 1e13) / 1e13),
-        ).eqls([0, 1]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([-6, 0]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.center.map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 1]);
+        },
+    );
 
-    it("center and vertex, center constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "center and vertex, center constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)</point>
     <point name="Q">(6,5)
@@ -1730,51 +1767,62 @@ describe("Regular Polygon  tag tests @group4", async () => {
     <regularPolygon numSides="5" vertices="$P" center="$Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([1, 3]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.center.map((v) => Math.round(v.tree * 1e13) / 1e13),
-        ).eqls([6, 6]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([1, 3]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.center.map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([6, 6]);
 
-        // move pentagon
+            // move pentagon
 
-        let numericalVertices =
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numericalVertices;
+            let numericalVertices =
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numericalVertices;
 
-        let dx = -7;
-        let dy = -5 + 1e-10;
+            let dx = -7;
+            let dy = -5 + 1e-10;
 
-        let pointCoords = numericalVertices.map((v) => [v[0] + dx, v[1] + dy]);
+            let pointCoords = numericalVertices.map((v) => [
+                v[0] + dx,
+                v[1] + dy,
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map(
-                (v) => Math.round(v.tree * 1e13) / 1e13,
-            ),
-        ).eqls([-5, -1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.center.map((v) => Math.round(v.tree * 1e13) / 1e13),
-        ).eqls([0, 2]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([-5, -1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.center.map(
+                    (v) => Math.round(v.tree * 1e13) / 1e13,
+                ),
+            ).eqls([0, 2]);
+        },
+    );
 });

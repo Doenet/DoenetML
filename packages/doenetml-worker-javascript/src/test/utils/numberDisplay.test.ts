@@ -80,43 +80,47 @@ describe("numberDisplay utility @group4", () => {
         expect(attrs.padZeros.type).eq("unresolved");
     });
 
-    it("adds shadow attributes from source public SV descriptions", () => {
-        const attributes: Record<string, any> = {
-            displayDigits: { component: { componentIdx: 1 } },
-        };
+    it(
+        "adds shadow attributes from source public SV descriptions",
+        { tags: ["internal"] },
+        () => {
+            const attributes: Record<string, any> = {
+                displayDigits: { component: { componentIdx: 1 } },
+            };
 
-        const n = addShadowNumberDisplayAttributes({
-            nComponents: 100,
-            stateIdInfo: { prefix: "s_", num: 1 },
-            source: { componentType: "numberList", componentIdx: 50 },
-            compositeIdx: 60,
-            attributes,
-            componentInfoObjects: {
-                publicStateVariableInfo: {
-                    numberList: {
-                        stateVariableDescriptions: {
-                            displayDigits: {
-                                createComponentOfType: "integer",
-                            },
-                            displayDecimals: {
-                                createComponentOfType: "integer",
-                            },
-                            padZeros: { createComponentOfType: "boolean" },
-                            avoidScientificNotation: {
-                                createComponentOfType: "boolean",
+            const n = addShadowNumberDisplayAttributes({
+                nComponents: 100,
+                stateIdInfo: { prefix: "s_", num: 1 },
+                source: { componentType: "numberList", componentIdx: 50 },
+                compositeIdx: 60,
+                attributes,
+                componentInfoObjects: {
+                    publicStateVariableInfo: {
+                        numberList: {
+                            stateVariableDescriptions: {
+                                displayDigits: {
+                                    createComponentOfType: "integer",
+                                },
+                                displayDecimals: {
+                                    createComponentOfType: "integer",
+                                },
+                                padZeros: { createComponentOfType: "boolean" },
+                                avoidScientificNotation: {
+                                    createComponentOfType: "boolean",
+                                },
                             },
                         },
                     },
                 },
-            },
-        });
+            });
 
-        expect(n).eq(102);
-        expect(attributes.displayDigits).toBeDefined();
-        expect(attributes.displayDecimals).toBeUndefined();
-        expect(attributes.padZeros.component.componentIdx).eq(100);
-        expect(attributes.avoidScientificNotation.component.componentIdx).eq(
-            101,
-        );
-    });
+            expect(n).eq(102);
+            expect(attributes.displayDigits).toBeDefined();
+            expect(attributes.displayDecimals).toBeUndefined();
+            expect(attributes.padZeros.component.componentIdx).eq(100);
+            expect(
+                attributes.avoidScientificNotation.component.componentIdx,
+            ).eq(101);
+        },
+    );
 });

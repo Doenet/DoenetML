@@ -73,149 +73,205 @@ const makeAncestors = (...types: { type: string; transparent?: boolean }[]) =>
     }));
 
 describe("getSelfReferentialFallbackPropName @group4", () => {
-    it("returns 'value' for point inside label context (coords inherits math)", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "label" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside label context (coords inherits math)",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "label" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("returns 'value' for point inside text context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "text" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside text context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "text" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("returns 'value' for point inside math context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "math" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside math context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "math" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("returns 'value' for point inside m context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "m" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside m context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "m" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("returns 'value' for point inside md context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "md" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside md context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "md" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("walks through transparent composites (group) to find context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors(
-                    { type: "group", transparent: true },
-                    { type: "label" },
-                ),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "walks through transparent composites (group) to find context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors(
+                        { type: "group", transparent: true },
+                        { type: "label" },
+                    ),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("treats mrow (subtype of m) as a recognized context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "mrow" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "treats mrow (subtype of m) as a recognized context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "mrow" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("stops at non-transparent ancestor before reaching label", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors(
-                    { type: "point" },
-                    { type: "label" },
-                ),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).toBeUndefined();
-    });
+    it(
+        "stops at non-transparent ancestor before reaching label",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors(
+                        { type: "point" },
+                        { type: "label" },
+                    ),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).toBeUndefined();
+        },
+    );
 
-    it("returns 'value' for point inside boolean context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "boolean" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside boolean context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "boolean" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("returns 'value' for point inside mathList context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "mathList" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside mathList context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "mathList" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("returns 'value' for point inside textList context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "textList" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside textList context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "textList" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("returns 'value' for point inside booleanList context", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "booleanList" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).eq("value");
-    });
+    it(
+        "returns 'value' for point inside booleanList context",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "booleanList" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).eq("value");
+        },
+    );
 
-    it("returns undefined when no recognized context ancestor is found", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "point" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "point",
-            }),
-        ).toBeUndefined();
-    });
+    it(
+        "returns undefined when no recognized context ancestor is found",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "point" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "point",
+                }),
+            ).toBeUndefined();
+        },
+    );
 
-    it("returns undefined when source has no value state variable", () => {
-        expect(
-            getSelfReferentialFallbackPropName({
-                componentAncestors: makeAncestors({ type: "label" }),
-                componentInfoObjects,
-                replacementSourceComponentType: "noValue",
-            }),
-        ).toBeUndefined();
-    });
+    it(
+        "returns undefined when source has no value state variable",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                getSelfReferentialFallbackPropName({
+                    componentAncestors: makeAncestors({ type: "label" }),
+                    componentInfoObjects,
+                    replacementSourceComponentType: "noValue",
+                }),
+            ).toBeUndefined();
+        },
+    );
 });

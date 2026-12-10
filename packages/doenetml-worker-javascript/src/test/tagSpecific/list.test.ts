@@ -51,28 +51,37 @@ describe("list tag tests @group3", async () => {
         return records.map((record) => record.code);
     }
 
-    it("text alone is a math list, written as <list>", async () => {
-        const { core, resolvePathToNodeIdx, textOf, component, diagnostics } =
-            await load(`
+    it(
+        "text alone is a math list, written as <list>",
+        { tags: ["internal"] },
+        async () => {
+            const {
+                core,
+                resolvePathToNodeIdx,
+                textOf,
+                component,
+                diagnostics,
+            } = await load(`
     <p name="p"><list name="l">1, x+1, 2z</list></p>
     <p name="p2">$l[2] $l.numItems</p>
     `);
-        expect(await textOf("p")).eq("1, x + 1, 2 z");
-        expect(await textOf("p2")).eq("x + 1 3");
-        const l = await component("l");
-        expect(l.componentType).eq("mathList");
-        expect(
-            (core as any).core._components[await resolvePathToNodeIdx("l")]
-                .doenetAttributes.writtenAs,
-        ).eq("list");
-        expect(l.stateValues.maths.map((math: any) => math.tree)).eqls([
-            1,
-            ["+", "x", 1],
-            ["*", 2, "z"],
-        ]);
-        expect(diagnostics.errors).eqls([]);
-        expect(diagnostics.warnings).eqls([]);
-    });
+            expect(await textOf("p")).eq("1, x + 1, 2 z");
+            expect(await textOf("p2")).eq("x + 1 3");
+            const l = await component("l");
+            expect(l.componentType).eq("mathList");
+            expect(
+                (core as any).core._components[await resolvePathToNodeIdx("l")]
+                    .doenetAttributes.writtenAs,
+            ).eq("list");
+            expect(l.stateValues.maths.map((math: any) => math.tree)).eqls([
+                1,
+                ["+", "x", 1],
+                ["*", 2, "z"],
+            ]);
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        },
+    );
 
     it("type says the entry type, each a typed list", async () => {
         const { textOf, component } = await load(`
@@ -376,17 +385,23 @@ describe("list tag tests @group3", async () => {
         );
     });
 
-    it("children in an extend of a list of values are entries after its source's (D71 item 8)", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "children in an extend of a list of values are entries after its source's (D71 item 8)",
+        { tags: ["internal"] },
+        async () => {
+            const { component, diagnostics } = await load(`
     <list name="a">1, 2</list>
     <list name="l" extend="$a"><math>3</math></list>
     `);
-        expect((await component("l")).componentType).eq("mathList");
-        expect(diagnostics.errors).eqls([]);
-        expect(
-            (await component("l")).stateValues.maths.map((m: any) => m.tree),
-        ).eqls([1, 2, 3]);
-    });
+            expect((await component("l")).componentType).eq("mathList");
+            expect(diagnostics.errors).eqls([]);
+            expect(
+                (await component("l")).stateValues.maths.map(
+                    (m: any) => m.tree,
+                ),
+            ).eqls([1, 2, 3]);
+        },
+    );
 
     it("a list made from what a branch shows (D74's amendment), and e0071 suggesting it", async () => {
         const { core, resolvePathToNodeIdx, textOf, diagnostics } = await load(`
@@ -531,22 +546,28 @@ describe("list tag tests @group3", async () => {
         ]);
     });
 
-    it("a tupleList is a math list of tuples, which checks its brackets", async () => {
-        const { textOf, component, diagnostics } = await load(`
+    it(
+        "a tupleList is a math list of tuples, which checks its brackets",
+        { tags: ["internal"] },
+        async () => {
+            const { textOf, component, diagnostics } = await load(`
     <p name="p1"><tupleList name="t1">(1,2) (3,4)</tupleList></p>
     <p name="p2"><tupleList name="t2">(1,2), (3,4)</tupleList></p>
     <p name="p3"><tupleList name="t3">(1,2 (3,4)</tupleList></p>
     `);
-        expect(await textOf("p1")).eq("(1, 2), (3, 4)");
-        expect(await textOf("p2")).eq("(1, 2), (3, 4)");
-        expect(
-            (await component("t1")).stateValues.maths.map((m: any) => m.tree),
-        ).eqls([
-            ["tuple", 1, 2],
-            ["tuple", 3, 4],
-        ]);
-        expect(codes(diagnostics.warnings)).eqls(["doenet-i0058"]);
-    });
+            expect(await textOf("p1")).eq("(1, 2), (3, 4)");
+            expect(await textOf("p2")).eq("(1, 2), (3, 4)");
+            expect(
+                (await component("t1")).stateValues.maths.map(
+                    (m: any) => m.tree,
+                ),
+            ).eqls([
+                ["tuple", 1, 2],
+                ["tuple", 3, 4],
+            ]);
+            expect(codes(diagnostics.warnings)).eqls(["doenet-i0058"]);
+        },
+    );
 
     // A math is one value; several values are a list (option D). Each math
     // child of a list is one entry, never merged into several.

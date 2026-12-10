@@ -23,9 +23,12 @@ describe("Document tag tests @group4", async () => {
         ).eq(1);
     });
 
-    it("document credit when have problem with nothing", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "document credit when have problem with nothing",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <number extend="$_document1.creditAchieved" name="docCa" />
   <p><answer name="ans">x</answer></p>
   <problem>
@@ -33,40 +36,47 @@ describe("Document tag tests @group4", async () => {
   </problem>
 
   `,
-        });
+            });
 
-        // The problem has nothing to weigh, so it is not one of the
-        // document's scored parts: the answer is the only one.
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(0);
+            // The problem has nothing to weigh, so it is not one of the
+            // document's scored parts: the answer is the only one.
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(0);
 
-        let mathInputIdx =
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .inputChildren[0].componentIdx;
+            let mathInputIdx =
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .inputChildren[0].componentIdx;
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(1);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(1);
+        },
+    );
 
-    it("get document credit even when have composites as a siblings", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "get document credit even when have composites as a siblings",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <number extend="$_document1.creditAchieved" name="docCa" />
   <setup>
     <math name="m1">x</math>
@@ -77,38 +87,45 @@ describe("Document tag tests @group4", async () => {
   <p><answer name="ans"><award>$m2</award></answer></p>
 
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(0);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(0);
 
-        let mathInputIdx =
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .inputChildren[0].componentIdx;
+            let mathInputIdx =
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .inputChildren[0].componentIdx;
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(1);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(1);
+        },
+    );
 
-    it(`component credit achieved, don't skip weight 0`, async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        `component credit achieved, don't skip weight 0`,
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <number extend="$_document1.creditAchieved" name="docCa" />
   <p>x: <answer name="x">x</answer></p>
   <p>a: <answer name="a" weight="0">a</answer></p>
@@ -123,175 +140,186 @@ describe("Document tag tests @group4", async () => {
   </problem>
 
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")].stateValues
-                .componentCreditAchieved,
-        ).eqls([0, 0, 0, 0, 0]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues.componentCreditAchieved,
+            ).eqls([0, 0, 0, 0, 0]);
 
-        let mathInputXIdx =
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                .inputChildren[0].componentIdx;
-        let mathInputYIdx =
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues
-                .inputChildren[0].componentIdx;
-        let mathInputZIdx =
-            stateVariables[await resolvePathToNodeIdx("z")].stateValues
-                .inputChildren[0].componentIdx;
-        let mathInputAIdx =
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .inputChildren[0].componentIdx;
-        let mathInputBIdx =
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues
-                .inputChildren[0].componentIdx;
+            let mathInputXIdx =
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .inputChildren[0].componentIdx;
+            let mathInputYIdx =
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .inputChildren[0].componentIdx;
+            let mathInputZIdx =
+                stateVariables[await resolvePathToNodeIdx("z")].stateValues
+                    .inputChildren[0].componentIdx;
+            let mathInputAIdx =
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .inputChildren[0].componentIdx;
+            let mathInputBIdx =
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .inputChildren[0].componentIdx;
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: mathInputXIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: mathInputXIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(1 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")].stateValues
-                .componentCreditAchieved,
-        ).eqls([1, 0, 0, 0, 0]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(1 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues.componentCreditAchieved,
+            ).eqls([1, 0, 0, 0, 0]);
 
-        await updateMathInputValue({
-            latex: "a",
-            componentIdx: mathInputAIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("a"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "a",
+                componentIdx: mathInputAIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(1 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")].stateValues
-                .componentCreditAchieved,
-        ).eqls([1, 1, 0, 0, 0]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(1 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues.componentCreditAchieved,
+            ).eqls([1, 1, 0, 0, 0]);
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: mathInputYIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("y"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: mathInputYIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("y"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(2 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")].stateValues
-                .componentCreditAchieved,
-        ).eqls([1, 1, 1, 0, 0]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(2 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues.componentCreditAchieved,
+            ).eqls([1, 1, 1, 0, 0]);
 
-        await updateMathInputValue({
-            latex: "b",
-            componentIdx: mathInputBIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "b",
+                componentIdx: mathInputBIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(2 / 3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")].stateValues
-                .componentCreditAchieved,
-        ).eqls([1, 1, 1, 1, 0]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(2 / 3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues.componentCreditAchieved,
+            ).eqls([1, 1, 1, 1, 0]);
 
-        await updateMathInputValue({
-            latex: "z",
-            componentIdx: mathInputZIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("z"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "z",
+                componentIdx: mathInputZIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("z"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("z")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")].stateValues
-                .componentCreditAchieved,
-        ).eqls([1, 1, 1, 1, 1]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("z")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("docCa")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .stateValues.componentCreditAchieved,
+            ).eqls([1, 1, 1, 1, 1]);
+        },
+    );
 
-    it("explicit document tag, ignore outer blank strings", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "explicit document tag, ignore outer blank strings",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
   <document>a</document>
 
 
 
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(Object.keys(stateVariables).length).eq(1);
+            expect(Object.keys(stateVariables).length).eq(1);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")]
-                .activeChildren,
-        ).eqls(["a"]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .activeChildren,
+            ).eqls(["a"]);
+        },
+    );
 
     // Regression for #1147 (half 2): the implicit `<document>` previously
     // declared a `description` child group and a `description` state
@@ -511,57 +539,61 @@ describe("Document tag tests @group4", async () => {
     // component is: the attribute is ignored, and the rest of the document
     // renders (DIAG-5). It failed to load (#2614 item 1). So does a repeated
     // attribute (`doenet-e0003`), the first one written being kept.
-    it("an attribute a document doesn't have is an error at the attribute, and the document loads", async () => {
-        for (const [doenetML, code, marked] of [
-            [
-                `<document foo="bar"><p name="p">hi</p></document>`,
-                "doenet-e0004",
-                `foo="bar"`,
-            ],
-            [
-                `<document uniqueVariants="false"><p name="p">hi</p></document>`,
-                "doenet-e0004",
-                `uniqueVariants="false"`,
-            ],
-            [
-                `<document name="d" foo="bar"><p name="p">hi</p></document>`,
-                "doenet-e0004",
-                `foo="bar"`,
-            ],
-            [
-                // in another case, not a repeat of `name` (D51)
-                `<document name="d" NAME="e"><p name="p">hi</p></document>`,
-                "doenet-e0004",
-                `NAME="e"`,
-            ],
-        ] as const) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-                doenetML,
-            ).eq("hi");
-            expect(stateVariables[core.core!.documentIdx].componentType).eq(
-                "document",
-            );
-            const { errors, warnings } = getDiagnosticsByType(core);
-            expect(warnings, doenetML).eqls([]);
-            expect(
-                errors.map((error: any) => error.code),
-                doenetML,
-            ).eqls([code]);
-            const { start, end } = errors[0].position;
-            expect(doenetML.slice(start.offset, end.offset), doenetML).eq(
-                marked,
-            );
-        }
-    });
+    it(
+        "an attribute a document doesn't have is an error at the attribute, and the document loads",
+        { tags: ["internal"] },
+        async () => {
+            for (const [doenetML, code, marked] of [
+                [
+                    `<document foo="bar"><p name="p">hi</p></document>`,
+                    "doenet-e0004",
+                    `foo="bar"`,
+                ],
+                [
+                    `<document uniqueVariants="false"><p name="p">hi</p></document>`,
+                    "doenet-e0004",
+                    `uniqueVariants="false"`,
+                ],
+                [
+                    `<document name="d" foo="bar"><p name="p">hi</p></document>`,
+                    "doenet-e0004",
+                    `foo="bar"`,
+                ],
+                [
+                    // in another case, not a repeat of `name` (D51)
+                    `<document name="d" NAME="e"><p name="p">hi</p></document>`,
+                    "doenet-e0004",
+                    `NAME="e"`,
+                ],
+            ] as const) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                    doenetML,
+                ).eq("hi");
+                expect(stateVariables[core.core!.documentIdx].componentType).eq(
+                    "document",
+                );
+                const { errors, warnings } = getDiagnosticsByType(core);
+                expect(warnings, doenetML).eqls([]);
+                expect(
+                    errors.map((error: any) => error.code),
+                    doenetML,
+                ).eqls([code]);
+                const { start, end } = errors[0].position;
+                expect(doenetML.slice(start.offset, end.offset), doenetML).eq(
+                    marked,
+                );
+            }
+        },
+    );
 
     describe("creditAchievedIfSubmit when nothing is scored", () => {
         // `creditAchievedIfSubmit` is the credit a submission would record. It
@@ -591,92 +623,103 @@ describe("Document tag tests @group4", async () => {
             ).eqls({ creditAchieved: 1, creditAchievedIfSubmit: 1 });
         });
 
-        it("a document whose answers all have weight 0", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a document whose answers all have weight 0",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
   <p><answer name="ans1" weight="0">x</answer></p>
   <p><answer name="ans2" weight="0">y</answer></p>
   `,
-            });
-            const docIdx = await resolvePathToNodeIdx("_document1");
+                });
+                const docIdx = await resolvePathToNodeIdx("_document1");
 
-            expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 1,
-                creditAchievedIfSubmit: 1,
-            });
+                expect(await creditsOf(core, docIdx)).eqls({
+                    creditAchieved: 1,
+                    creditAchievedIfSubmit: 1,
+                });
 
-            // A correct response that is not yet submitted changes nothing:
-            // the weights are still all 0.
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            await updateMathInputValue({
-                latex: "x",
-                componentIdx:
-                    stateVariables[await resolvePathToNodeIdx("ans1")]
-                        .stateValues.inputChildren[0].componentIdx,
-                core,
-            });
+                // A correct response that is not yet submitted changes nothing:
+                // the weights are still all 0.
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                await updateMathInputValue({
+                    latex: "x",
+                    componentIdx:
+                        stateVariables[await resolvePathToNodeIdx("ans1")]
+                            .stateValues.inputChildren[0].componentIdx,
+                    core,
+                });
 
-            expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 1,
-                creditAchievedIfSubmit: 1,
-            });
-        });
+                expect(await creditsOf(core, docIdx)).eqls({
+                    creditAchieved: 1,
+                    creditAchievedIfSubmit: 1,
+                });
+            },
+        );
 
-        it("an empty problem beside a correct answer", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "an empty problem beside a correct answer",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
   <problem name="prob"><p>hi</p></problem>
   <answer name="ans">x</answer>
   `,
-            });
-            const docIdx = await resolvePathToNodeIdx("_document1");
-            const probIdx = await resolvePathToNodeIdx("prob");
-            const ansIdx = await resolvePathToNodeIdx("ans");
+                });
+                const docIdx = await resolvePathToNodeIdx("_document1");
+                const probIdx = await resolvePathToNodeIdx("prob");
+                const ansIdx = await resolvePathToNodeIdx("ans");
 
-            // The empty problem has full credit of its own in both, but it has
-            // nothing to weigh, so the document is scored on the answer alone.
-            expect(await creditsOf(core, probIdx)).eqls({
-                creditAchieved: 1,
-                creditAchievedIfSubmit: 1,
-            });
-            expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 0,
-                creditAchievedIfSubmit: 0,
-            });
+                // The empty problem has full credit of its own in both, but it has
+                // nothing to weigh, so the document is scored on the answer alone.
+                expect(await creditsOf(core, probIdx)).eqls({
+                    creditAchieved: 1,
+                    creditAchievedIfSubmit: 1,
+                });
+                expect(await creditsOf(core, docIdx)).eqls({
+                    creditAchieved: 0,
+                    creditAchievedIfSubmit: 0,
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            await updateMathInputValue({
-                latex: "x",
-                componentIdx:
-                    stateVariables[ansIdx].stateValues.inputChildren[0]
-                        .componentIdx,
-                core,
-            });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                await updateMathInputValue({
+                    latex: "x",
+                    componentIdx:
+                        stateVariables[ansIdx].stateValues.inputChildren[0]
+                            .componentIdx,
+                    core,
+                });
 
-            // Before submitting, the document's `creditAchievedIfSubmit` is
-            // what `creditAchieved` will be once the answer is submitted.
-            expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 0,
-                creditAchievedIfSubmit: 1,
-            });
+                // Before submitting, the document's `creditAchievedIfSubmit` is
+                // what `creditAchieved` will be once the answer is submitted.
+                expect(await creditsOf(core, docIdx)).eqls({
+                    creditAchieved: 0,
+                    creditAchievedIfSubmit: 1,
+                });
 
-            await submitAnswer({ componentIdx: ansIdx, core });
+                await submitAnswer({ componentIdx: ansIdx, core });
 
-            expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 1,
-                creditAchievedIfSubmit: 1,
-            });
-        });
+                expect(await creditsOf(core, docIdx)).eqls({
+                    creditAchieved: 1,
+                    creditAchievedIfSubmit: 1,
+                });
+            },
+        );
 
-        it("aggregating sections with no answers, or only weight-0 answers", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "aggregating sections with no answers, or only weight-0 answers",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
   <section name="empty" aggregateScores><p>No answers.</p></section>
   <section name="zero" aggregateScores>
     <p><answer weight="0">x</answer></p>
@@ -686,61 +729,65 @@ describe("Document tag tests @group4", async () => {
     <p><answer name="ans">y</answer></p>
   </section>
   `,
-            });
+                });
 
-            for (const name of ["empty", "zero", "inner"]) {
-                expect(
-                    await creditsOf(core, await resolvePathToNodeIdx(name)),
-                    name,
-                ).eqls({ creditAchieved: 1, creditAchievedIfSubmit: 1 });
-            }
+                for (const name of ["empty", "zero", "inner"]) {
+                    expect(
+                        await creditsOf(core, await resolvePathToNodeIdx(name)),
+                        name,
+                    ).eqls({ creditAchieved: 1, creditAchievedIfSubmit: 1 });
+                }
 
-            // Each has full credit of its own, but none carries weight in the
-            // container around it: `outer` is scored on `ans` alone, and so is
-            // the document, since `empty` and `zero` weigh nothing beside
-            // `outer`.
-            const outerIdx = await resolvePathToNodeIdx("outer");
-            const docIdx = await resolvePathToNodeIdx("_document1");
-            expect(await creditsOf(core, outerIdx)).eqls({
-                creditAchieved: 0,
-                creditAchievedIfSubmit: 0,
-            });
-            expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 0,
-                creditAchievedIfSubmit: 0,
-            });
+                // Each has full credit of its own, but none carries weight in the
+                // container around it: `outer` is scored on `ans` alone, and so is
+                // the document, since `empty` and `zero` weigh nothing beside
+                // `outer`.
+                const outerIdx = await resolvePathToNodeIdx("outer");
+                const docIdx = await resolvePathToNodeIdx("_document1");
+                expect(await creditsOf(core, outerIdx)).eqls({
+                    creditAchieved: 0,
+                    creditAchievedIfSubmit: 0,
+                });
+                expect(await creditsOf(core, docIdx)).eqls({
+                    creditAchieved: 0,
+                    creditAchievedIfSubmit: 0,
+                });
 
-            const ansIdx = await resolvePathToNodeIdx("ans");
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            await updateMathInputValue({
-                latex: "y",
-                componentIdx:
-                    stateVariables[ansIdx].stateValues.inputChildren[0]
-                        .componentIdx,
-                core,
-            });
-            expect(await creditsOf(core, outerIdx)).eqls({
-                creditAchieved: 0,
-                creditAchievedIfSubmit: 1,
-            });
+                const ansIdx = await resolvePathToNodeIdx("ans");
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                await updateMathInputValue({
+                    latex: "y",
+                    componentIdx:
+                        stateVariables[ansIdx].stateValues.inputChildren[0]
+                            .componentIdx,
+                    core,
+                });
+                expect(await creditsOf(core, outerIdx)).eqls({
+                    creditAchieved: 0,
+                    creditAchievedIfSubmit: 1,
+                });
 
-            await submitAnswer({ componentIdx: ansIdx, core });
-            expect(await creditsOf(core, outerIdx)).eqls({
-                creditAchieved: 1,
-                creditAchievedIfSubmit: 1,
-            });
-            expect(await creditsOf(core, docIdx)).eqls({
-                creditAchieved: 1,
-                creditAchievedIfSubmit: 1,
-            });
-        });
+                await submitAnswer({ componentIdx: ansIdx, core });
+                expect(await creditsOf(core, outerIdx)).eqls({
+                    creditAchieved: 1,
+                    creditAchievedIfSubmit: 1,
+                });
+                expect(await creditsOf(core, docIdx)).eqls({
+                    creditAchieved: 1,
+                    creditAchievedIfSubmit: 1,
+                });
+            },
+        );
 
-        it("a part with nothing to weigh, nested or not, in the document's items", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a part with nothing to weigh, nested or not, in the document's items",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
   <p><answer name="a1">x</answer></p>
   <problem name="empty"><p>No answers.</p></problem>
   <problem name="nestedEmpty">
@@ -751,48 +798,49 @@ describe("Document tag tests @group4", async () => {
   </problem>
   <problem name="weighted"><p><answer name="a2">y</answer></p></problem>
   `,
-            });
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const doc =
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .stateValues;
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const doc =
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .stateValues;
 
-            // A problem with no answers, even one holding only an empty
-            // section, is not one of the document's items; a problem holding
-            // only weight-0 answers, even through a section, is one, with
-            // weight 0. Items are numbered without the parts left out.
-            expect(
-                doc.scoredDescendants.map(
-                    (descendant: any) => descendant.componentIdx,
-                ),
-            ).eqls([
-                await resolvePathToNodeIdx("a1"),
-                await resolvePathToNodeIdx("nestedZero"),
-                await resolvePathToNodeIdx("weighted"),
-            ]);
-            expect(
-                doc.scoredDescendants.map(
-                    (descendant: any) => descendant.stateValues.weight,
-                ),
-            ).eqls([1, 0, 1]);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nestedEmpty")]
-                    .stateValues.scoredDescendants,
-            ).eqls([]);
-            expect(doc.numScoredDescendants).eq(3);
-            expect(doc.componentCreditAchieved).eqls([0, 1, 0]);
-            expect(doc.componentNumberByAnswerName).eqls({
-                [await resolvePathToNodeIdx("a1")]: 1,
-                [await resolvePathToNodeIdx("a0")]: 2,
-                [await resolvePathToNodeIdx("a2")]: 3,
-            });
-            expect(doc.creditAchieved).eq(0);
-            expect(doc.creditAchievedIfSubmit).eq(0);
-        });
+                // A problem with no answers, even one holding only an empty
+                // section, is not one of the document's items; a problem holding
+                // only weight-0 answers, even through a section, is one, with
+                // weight 0. Items are numbered without the parts left out.
+                expect(
+                    doc.scoredDescendants.map(
+                        (descendant: any) => descendant.componentIdx,
+                    ),
+                ).eqls([
+                    await resolvePathToNodeIdx("a1"),
+                    await resolvePathToNodeIdx("nestedZero"),
+                    await resolvePathToNodeIdx("weighted"),
+                ]);
+                expect(
+                    doc.scoredDescendants.map(
+                        (descendant: any) => descendant.stateValues.weight,
+                    ),
+                ).eqls([1, 0, 1]);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nestedEmpty")]
+                        .stateValues.scoredDescendants,
+                ).eqls([]);
+                expect(doc.numScoredDescendants).eq(3);
+                expect(doc.componentCreditAchieved).eqls([0, 1, 0]);
+                expect(doc.componentNumberByAnswerName).eqls({
+                    [await resolvePathToNodeIdx("a1")]: 1,
+                    [await resolvePathToNodeIdx("a0")]: 2,
+                    [await resolvePathToNodeIdx("a2")]: 3,
+                });
+                expect(doc.creditAchieved).eq(0);
+                expect(doc.creditAchievedIfSubmit).eq(0);
+            },
+        );
     });
 
     // The principle: a scored section with no answers in it, or with only

@@ -15,7 +15,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("odeSystem Tag Tests @group4", async () => {
-    it("1D linear system", async () => {
+    it("1D linear system", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <p>a = <mathInput name="a" prefill="1"/></p>
@@ -142,9 +142,12 @@ describe("odeSystem Tag Tests @group4", async () => {
         await check_items();
     });
 
-    it("effect of max iterations, chunksize", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "effect of max iterations, chunksize",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p>tol = <mathInput name="tol" parseScientificNotation prefill="1E-6"/></p>
   <p>T = <mathInput name="T" prefill="10"/></p>
   <p>maxIter = <mathInput name="maxIter" prefill="1000"/></p>
@@ -155,128 +158,129 @@ describe("odeSystem Tag Tests @group4", async () => {
 
   <p><m name="m1">f($T) = $$(ode.numericalSolution)($T)</m></p>
   `,
-        });
+            });
 
-        let tol = 1e-6;
-        let T = 10;
-        let maxIter = 1000;
-        let chunkSize = 10;
+            let tol = 1e-6;
+            let T = 10;
+            let maxIter = 1000;
+            let chunkSize = 10;
 
-        async function check_items({
-            solverSuccess,
-        }: {
-            solverSuccess: boolean;
-        }) {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("T")].stateValues
-                    .value.tree,
-            ).eqls(T);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("tol")].stateValues
-                    .value.tree,
-            ).eqls(tol);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("maxIter")]
-                    .stateValues.value.tree,
-            ).eqls(maxIter);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("chunkSize")]
-                    .stateValues.value.tree,
-            ).eqls(chunkSize);
+            async function check_items({
+                solverSuccess,
+            }: {
+                solverSuccess: boolean;
+            }) {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("T")].stateValues
+                        .value.tree,
+                ).eqls(T);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("tol")]
+                        .stateValues.value.tree,
+                ).eqls(tol);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("maxIter")]
+                        .stateValues.value.tree,
+                ).eqls(maxIter);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("chunkSize")]
+                        .stateValues.value.tree,
+                ).eqls(chunkSize);
 
-            let solutionF = createFunctionFromDefinition(
-                stateVariables[await resolvePathToNodeIdx("ode")].stateValues
-                    .numericalSolutionFDefinitions[0],
-            );
-            let f_T_copied = Number(
-                stateVariables[
-                    await resolvePathToNodeIdx("m1")
-                ].stateValues.text.split("=")[1],
-            );
+                let solutionF = createFunctionFromDefinition(
+                    stateVariables[await resolvePathToNodeIdx("ode")]
+                        .stateValues.numericalSolutionFDefinitions[0],
+                );
+                let f_T_copied = Number(
+                    stateVariables[
+                        await resolvePathToNodeIdx("m1")
+                    ].stateValues.text.split("=")[1],
+                );
 
-            if (!solverSuccess) {
-                // Ensure numerical solution at t=T is NaN
-                expect(solutionF(T)).eqls(NaN);
-                expect(f_T_copied).eqls(NaN);
-            } else {
-                // Ensure numerical solution for range [0,T] follows expected solution
-                const expectedF = (x) => Math.exp(x);
-                for (let x = 0; x <= T; x += 1) {
-                    expect(solutionF(x)).closeTo(
-                        expectedF(x),
-                        tol * Math.max(1, Math.abs(expectedF(x))),
+                if (!solverSuccess) {
+                    // Ensure numerical solution at t=T is NaN
+                    expect(solutionF(T)).eqls(NaN);
+                    expect(f_T_copied).eqls(NaN);
+                } else {
+                    // Ensure numerical solution for range [0,T] follows expected solution
+                    const expectedF = (x) => Math.exp(x);
+                    for (let x = 0; x <= T; x += 1) {
+                        expect(solutionF(x)).closeTo(
+                            expectedF(x),
+                            tol * Math.max(1, Math.abs(expectedF(x))),
+                        );
+                    }
+                    expect(f_T_copied).closeTo(
+                        expectedF(T),
+                        tol * Math.max(1, Math.abs(expectedF(T))),
                     );
                 }
-                expect(f_T_copied).closeTo(
-                    expectedF(T),
-                    tol * Math.max(1, Math.abs(expectedF(T))),
-                );
             }
-        }
 
-        await check_items({ solverSuccess: true });
+            await check_items({ solverSuccess: true });
 
-        // Solver algorithm runs past max iterations before it can
-        // solve f(20) within required threshold
-        T = 20;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("T"),
-            latex: `${T}`,
-            core,
-        });
-        await check_items({ solverSuccess: false });
+            // Solver algorithm runs past max iterations before it can
+            // solve f(20) within required threshold
+            T = 20;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("T"),
+                latex: `${T}`,
+                core,
+            });
+            await check_items({ solverSuccess: false });
 
-        // increase max iterations, now f(20) works
-        maxIter = 2000;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("maxIter"),
-            latex: `${maxIter}`,
-            core,
-        });
-        await check_items({ solverSuccess: true });
+            // increase max iterations, now f(20) works
+            maxIter = 2000;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("maxIter"),
+                latex: `${maxIter}`,
+                core,
+            });
+            await check_items({ solverSuccess: true });
 
-        // Can't make it if decrease tolerance
-        tol = 1e-8;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("tol"),
-            latex: `1E-8`,
-            core,
-        });
-        await check_items({ solverSuccess: false });
+            // Can't make it if decrease tolerance
+            tol = 1e-8;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("tol"),
+                latex: `1E-8`,
+                core,
+            });
+            await check_items({ solverSuccess: false });
 
-        // increase max iterations further
-        maxIter = 5000;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("maxIter"),
-            latex: `${maxIter}`,
-            core,
-        });
-        await check_items({ solverSuccess: true });
+            // increase max iterations further
+            maxIter = 5000;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("maxIter"),
+                latex: `${maxIter}`,
+                core,
+            });
+            await check_items({ solverSuccess: true });
 
-        // decrease max iterations back down to original, fails
-        maxIter = 1000;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("maxIter"),
-            latex: `${maxIter}`,
-            core,
-        });
-        await check_items({ solverSuccess: false });
+            // decrease max iterations back down to original, fails
+            maxIter = 1000;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("maxIter"),
+                latex: `${maxIter}`,
+                core,
+            });
+            await check_items({ solverSuccess: false });
 
-        // decrease chunksize
-        chunkSize = 1;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("chunkSize"),
-            latex: `${chunkSize}`,
-            core,
-        });
-        await check_items({ solverSuccess: true });
-    });
+            // decrease chunksize
+            chunkSize = 1;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("chunkSize"),
+                latex: `${chunkSize}`,
+                core,
+            });
+            await check_items({ solverSuccess: true });
+        },
+    );
 
-    it("change variables 1D", async () => {
+    it("change variables 1D", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <p>independent variable = <mathInput name="iVar" prefill="t"/></p>
@@ -439,7 +443,7 @@ describe("odeSystem Tag Tests @group4", async () => {
         await check_items();
     });
 
-    it("display digits", async () => {
+    it("display digits", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <p>display digits = <mathInput name="digits" prefill="10"/></p>
@@ -485,9 +489,12 @@ describe("odeSystem Tag Tests @group4", async () => {
         await check_items({ a, ic });
     });
 
-    it("initial independent variable value", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "initial independent variable value",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p>initial t = <mathInput name="t0" prefill="0"/></p>
   <p>final t = <mathInput name="tf" prefill="10"/></p>
   
@@ -501,73 +508,74 @@ describe("odeSystem Tag Tests @group4", async () => {
   <p>We end with
   <m name="m2">x($tf) = $$(ode.numericalSolution)($tf)</m></p>
 `,
-        });
+            });
 
-        let t0 = 0;
-        let tf = 10;
+            let t0 = 0;
+            let tf = 10;
 
-        async function check_items() {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ode")].stateValues
-                    .latex,
-            ).eqls(`\\frac{dx}{dt} &=  x\\notag\\\\x(${t0}) &= 1\\notag`);
+            async function check_items() {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ode")]
+                        .stateValues.latex,
+                ).eqls(`\\frac{dx}{dt} &=  x\\notag\\\\x(${t0}) &= 1\\notag`);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ode")].stateValues
-                    .initialIndependentVariableValue.tree,
-            ).eqls(t0);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ode")]
+                        .stateValues.initialIndependentVariableValue.tree,
+                ).eqls(t0);
 
-            let startPieces = stateVariables[
-                await resolvePathToNodeIdx("m1")
-            ].stateValues.latex
-                .split("=")
-                .map((v) => v.trim());
-            expect(startPieces.length).eqls(2);
-            expect(startPieces[0]).eqls(`x( ${t0} )`);
+                let startPieces = stateVariables[
+                    await resolvePathToNodeIdx("m1")
+                ].stateValues.latex
+                    .split("=")
+                    .map((v) => v.trim());
+                expect(startPieces.length).eqls(2);
+                expect(startPieces[0]).eqls(`x( ${t0} )`);
 
-            let finalPieces = stateVariables[
-                await resolvePathToNodeIdx("m2")
-            ].stateValues.latex
-                .split("=")
-                .map((v) => v.trim());
-            expect(finalPieces.length).eqls(2);
-            expect(finalPieces[0]).eqls(`x( ${tf} )`);
-            expect(Number(finalPieces[1])).closeTo(
-                Math.exp(tf - t0),
-                1e-6 * Math.exp(tf - t0),
-            );
-        }
+                let finalPieces = stateVariables[
+                    await resolvePathToNodeIdx("m2")
+                ].stateValues.latex
+                    .split("=")
+                    .map((v) => v.trim());
+                expect(finalPieces.length).eqls(2);
+                expect(finalPieces[0]).eqls(`x( ${tf} )`);
+                expect(Number(finalPieces[1])).closeTo(
+                    Math.exp(tf - t0),
+                    1e-6 * Math.exp(tf - t0),
+                );
+            }
 
-        await check_items();
+            await check_items();
 
-        // Change initial time
-        t0 = -5;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("t0"),
-            latex: `${t0}`,
-            core,
-        });
-        await check_items();
+            // Change initial time
+            t0 = -5;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("t0"),
+                latex: `${t0}`,
+                core,
+            });
+            await check_items();
 
-        // Change initial and final time
-        t0 = 11;
-        tf = 12;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("t0"),
-            latex: `${t0}`,
-            core,
-        });
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("tf"),
-            latex: `${tf}`,
-            core,
-        });
-        await check_items();
-    });
+            // Change initial and final time
+            t0 = 11;
+            tf = 12;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("t0"),
+                latex: `${t0}`,
+                core,
+            });
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("tf"),
+                latex: `${tf}`,
+                core,
+            });
+            await check_items();
+        },
+    );
 
     it("display initial conditions", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -607,7 +615,7 @@ describe("odeSystem Tag Tests @group4", async () => {
         ).eqls(`\\frac{dx}{dt} &=  x\\notag\\\\x(0) &= 1\\notag`);
     });
 
-    it("2D linear system", async () => {
+    it("2D linear system", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p>initial condition 1 = <mathInput name="ic1" prefill="1"/></p>

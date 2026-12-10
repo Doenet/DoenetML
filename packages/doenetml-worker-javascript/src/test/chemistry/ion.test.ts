@@ -822,7 +822,7 @@ describe("Ion tests @group2", async () => {
         ).eq("Silicon");
     });
 
-    it("answer ion symbols", async () => {
+    it("answer ion symbols", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p>Enter symbol for common ion of <atom name="Cl" symbol="Cl" />.  

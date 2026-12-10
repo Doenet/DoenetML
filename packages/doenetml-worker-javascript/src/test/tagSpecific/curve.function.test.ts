@@ -37,7 +37,7 @@ describe("Function curve tag tests @group3", async () => {
         }
     }
 
-    it("a function of x", async () => {
+    it("a function of x", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -55,7 +55,7 @@ describe("Function curve tag tests @group3", async () => {
         });
     });
 
-    it("sugar a function of x", async () => {
+    it("sugar a function of x", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -73,9 +73,12 @@ describe("Function curve tag tests @group3", async () => {
         });
     });
 
-    it("sugar a function of x, with strings and macros", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sugar a function of x, with strings and macros",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c">
         x^$a-x
@@ -83,16 +86,17 @@ describe("Function curve tag tests @group3", async () => {
     </graph>
     <number name="a">3</number>
     `,
-        });
+            });
 
-        await test_function({
-            core,
-            resolvePathToNodeIdx,
-            f: (x) => x ** 3 - x,
-        });
-    });
+            await test_function({
+                core,
+                resolvePathToNodeIdx,
+                f: (x) => x ** 3 - x,
+            });
+        },
+    );
 
-    it("sugar a function of r", async () => {
+    it("sugar a function of r", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -110,9 +114,12 @@ describe("Function curve tag tests @group3", async () => {
         });
     });
 
-    it("sugar a function of r, with strings and macros", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sugar a function of r, with strings and macros",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c" variable="r">
         r^$b-r
@@ -120,16 +127,17 @@ describe("Function curve tag tests @group3", async () => {
     </graph>
     <math name="b">3</math>
     `,
-        });
+            });
 
-        await test_function({
-            core,
-            resolvePathToNodeIdx,
-            f: (x) => x ** 3 - x,
-        });
-    });
+            await test_function({
+                core,
+                resolvePathToNodeIdx,
+                f: (x) => x ** 3 - x,
+            });
+        },
+    );
 
-    it("a function of a", async () => {
+    it("a function of a", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -147,9 +155,12 @@ describe("Function curve tag tests @group3", async () => {
         });
     });
 
-    it("a function with variable parameter", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a function with variable parameter",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <mathInput prefill="1" name="a" />
     <curve name="c">
@@ -157,43 +168,49 @@ describe("Function curve tag tests @group3", async () => {
     </curve>
     </graph>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c")].stateValues
-                .curveType,
-        ).eq("function");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c")].stateValues
-                .flipFunction,
-        ).eq(false);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                    .curveType,
+            ).eq("function");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                    .flipFunction,
+            ).eq(false);
 
-        let c_fun =
-            stateVariables[await resolvePathToNodeIdx("c")].stateValues.fs[0];
+            let c_fun =
+                stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                    .fs[0];
 
-        let f = (x, a) => x ** 3 - x * a;
-        let a = 1;
+            let f = (x, a) => x ** 3 - x * a;
+            let a = 1;
 
-        for (let x = -5; x <= 5; x += 2) {
-            expect(c_fun(x)).closeTo(f(x, a), 1e-12);
-        }
+            for (let x = -5; x <= 5; x += 2) {
+                expect(c_fun(x)).closeTo(f(x, a), 1e-12);
+            }
 
-        a = -2;
-        await updateMathInputValue({
-            latex: `${a}`,
-            componentIdx: await resolvePathToNodeIdx("a"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        c_fun =
-            stateVariables[await resolvePathToNodeIdx("c")].stateValues.fs[0];
-        for (let x = -5; x <= 5; x += 2) {
-            expect(c_fun(x)).closeTo(f(x, a), 1e-12);
-        }
-    });
+            a = -2;
+            await updateMathInputValue({
+                latex: `${a}`,
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            c_fun =
+                stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                    .fs[0];
+            for (let x = -5; x <= 5; x += 2) {
+                expect(c_fun(x)).closeTo(f(x, a), 1e-12);
+            }
+        },
+    );
 
-    it("a function manually flipped", async () => {
+    it("a function manually flipped", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -952,7 +969,7 @@ describe("Function curve tag tests @group3", async () => {
         expect(x).closeTo(f(-20), 1e-10);
     });
 
-    it("function with label as math", async () => {
+    it("function with label as math", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>

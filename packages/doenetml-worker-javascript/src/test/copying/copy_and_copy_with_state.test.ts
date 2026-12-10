@@ -1472,12 +1472,15 @@ ${repeat}
             });
         }
 
-    it("children written in a copy are read as on the tag written on its own", async () => {
-        // Each child is read as it would be on a `<vector>`, `<sum>`, ...
-        // written on its own (#2395), where it was ignored with an "invalid
-        // children" warning, and `<substitute copy>` given a child loads.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "children written in a copy are read as on the tag written on its own",
+        { tags: ["internal"] },
+        async () => {
+            // Each child is read as it would be on a `<vector>`, `<sum>`, ...
+            // written on its own (#2395), where it was ignored with an "invalid
+            // children" warning, and `<substitute copy>` given a child loads.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <vector name="v">(1,2)</vector>
     <vector name="vc" copy="$v">(3,4)</vector>
     <line name="l">y=x</line>
@@ -1497,48 +1500,52 @@ ${repeat}
     <substitute name="sub" match="x" replacement="y">x+1</substitute>
     <substitute name="subc" copy="$sub">x+2</substitute>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        // The component, not its `stateValues`, is awaited, so that the
-        // Rust core's lazy `stateValues` is not read as a promise.
-        const component = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)];
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            // The component, not its `stateValues`, is awaited, so that the
+            // Rust core's lazy `stateValues` is not read as a promise.
+            const component = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)];
 
-        expect(
-            (await component("vc")).stateValues.displacement.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([3, 4]);
-        expect((await component("lc")).stateValues.equation.tree).eqls([
-            "=",
-            "y",
-            ["*", 2, "x"],
-        ]);
-        expect((await component("ac")).stateValues.radians.tree).eqls([
-            "/",
-            "pi",
-            3,
-        ]);
-        // the child is the sum's content, in place of the source's (D78
-        // decision 2): it was added to it, `6`
-        expect((await component("sc")).stateValues.value.tree).eq(3);
-        expect((await component("sic")).stateValues.sortedIndices).eqls([
-            2, 3, 1,
-        ]);
-        expect((await component("mic")).stateValues.value.tree).eq("y");
-        expect((await component("tic")).stateValues.value).eq("y");
-        expect((await component("bic")).stateValues.value).eq(true);
-        // the child replaces the source's, as a substitute reads one
-        // (REF-4a, #2546)
-        expect((await component("subc")).stateValues.value.tree).eqls([
-            "+",
-            "y",
-            2,
-        ]);
+            expect(
+                (await component("vc")).stateValues.displacement.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([3, 4]);
+            expect((await component("lc")).stateValues.equation.tree).eqls([
+                "=",
+                "y",
+                ["*", 2, "x"],
+            ]);
+            expect((await component("ac")).stateValues.radians.tree).eqls([
+                "/",
+                "pi",
+                3,
+            ]);
+            // the child is the sum's content, in place of the source's (D78
+            // decision 2): it was added to it, `6`
+            expect((await component("sc")).stateValues.value.tree).eq(3);
+            expect((await component("sic")).stateValues.sortedIndices).eqls([
+                2, 3, 1,
+            ]);
+            expect((await component("mic")).stateValues.value.tree).eq("y");
+            expect((await component("tic")).stateValues.value).eq("y");
+            expect((await component("bic")).stateValues.value).eq(true);
+            // the child replaces the source's, as a substitute reads one
+            // (REF-4a, #2546)
+            expect((await component("subc")).stateValues.value.tree).eqls([
+                "+",
+                "y",
+                2,
+            ]);
 
-        const { errors, warnings } = getDiagnosticsByType(core);
-        expect([...errors, ...warnings]).eqls([]);
-    });
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect([...errors, ...warnings]).eqls([]);
+        },
+    );
 
     it("a child of an input copy binds its value, as `bindValueTo` does", async () => {
         // On an input written on its own, a child is what the input's value

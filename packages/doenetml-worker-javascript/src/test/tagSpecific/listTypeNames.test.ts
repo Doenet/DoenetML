@@ -45,8 +45,11 @@ describe("the type a <list> names (D83) @group3", async () => {
         return codes([...diagnostics.errors, ...diagnostics.warnings]);
     }
 
-    it("integer, number and math items convert across the value types math and number, with no error", async () => {
-        const { component, textOf, diagnostics } = await load(`
+    it(
+        "integer, number and math items convert across the value types math and number, with no error",
+        { tags: ["internal"] },
+        async () => {
+            const { component, textOf, diagnostics } = await load(`
     <p name="pm"><list name="m" type="math"><number>2.5</number> <integer>3</integer> <math>x+1</math> 1/2</list></p>
     <p name="pn"><list name="n" type="number"><math>1/4</math> <integer>3</integer> <number>2</number> 1/3</list></p>
     <p name="pt"><list name="t" type="text"><text>a</text> b</list></p>
@@ -54,33 +57,38 @@ describe("the type a <list> names (D83) @group3", async () => {
     <p name="pm2">$m[1] $m[2]</p>
     <p name="pn2">$n[1] $n[4]</p>
     `);
-        expect(problems(diagnostics)).eqls([]);
-        expect((await component("m")).componentType).eq("mathList");
-        expect((await component("n")).componentType).eq("numberList");
-        expect((await component("t")).componentType).eq("textList");
-        expect((await component("b")).componentType).eq("booleanList");
-        expect(await textOf("pm")).eq("2.5, 3, x + 1, 1/2");
-        // a `<math>` in a number list holds its numerical value, and text is
-        // read as numbers
-        expect((await component("n")).stateValues.numbers).eqls([
-            0.25,
-            3,
-            2,
-            1 / 3,
-        ]);
-        expect(await textOf("pt")).eq("a, b");
-        expect(await textOf("pb")).eq("true, false");
-    });
+            expect(problems(diagnostics)).eqls([]);
+            expect((await component("m")).componentType).eq("mathList");
+            expect((await component("n")).componentType).eq("numberList");
+            expect((await component("t")).componentType).eq("textList");
+            expect((await component("b")).componentType).eq("booleanList");
+            expect(await textOf("pm")).eq("2.5, 3, x + 1, 1/2");
+            // a `<math>` in a number list holds its numerical value, and text is
+            // read as numbers
+            expect((await component("n")).stateValues.numbers).eqls([
+                0.25,
+                3,
+                2,
+                1 / 3,
+            ]);
+            expect(await textOf("pt")).eq("a, b");
+            expect(await textOf("pb")).eq("true, false");
+        },
+    );
 
-    it("a math in a number list with no numerical value is NaN, still no error", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "a math in a number list with no numerical value is NaN, still no error",
+        { tags: ["internal"] },
+        async () => {
+            const { component, diagnostics } = await load(`
     <list name="n" type="number"><math>x</math> 2</list>
     `);
-        expect(problems(diagnostics)).eqls([]);
-        const numbers = (await component("n")).stateValues.numbers;
-        expect(numbers[0]).toBeNaN();
-        expect(numbers[1]).eq(2);
-    });
+            expect(problems(diagnostics)).eqls([]);
+            const numbers = (await component("n")).stateValues.numbers;
+            expect(numbers[0]).toBeNaN();
+            expect(numbers[1]).eq(2);
+        },
+    );
 
     it("text and boolean are types of their own: a math in them is e0076", async () => {
         const { component, diagnostics } = await load(`

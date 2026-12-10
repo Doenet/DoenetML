@@ -181,8 +181,11 @@ describe("A comma in an authored math @group3", async () => {
     // takes what is typed into it (D85 item 5), a list target's `newValue`
     // is built as a list (D85 item 1), and a math target's (`$P.xs` too,
     // one tuple) is one math, where a top-level comma is the error
-    it("newValue for a list target keeps its commas", async () => {
-        const { core, sv, codes } = await load(`
+    it(
+        "newValue for a list target keeps its commas",
+        { tags: ["internal"] },
+        async () => {
+            const { core, sv, codes } = await load(`
 <mathInput list name="mi"/>
 <updateValue name="u" target="$mi" newValue="4, 5"/>
 <point name="P"/>
@@ -190,22 +193,23 @@ describe("A comma in an authored math @group3", async () => {
 <mathList name="l">3</mathList>
 <updateValue name="w" target="$l" newValue="1, 2"/>
 `);
-        expect(codes()).eqls([]);
-        for (const name of ["u", "v", "w"]) {
-            await core.requestAction({
-                componentIdx: (await sv(name)).componentIdx,
-                actionName: "updateValue",
-                args: {},
-            });
-        }
-        expect((await sv("mi")).stateValues.numItems).eq(2);
-        expect((await sv("P")).stateValues.xs.map((x: any) => x.tree)).eqls([
-            1, 2,
-        ]);
-        expect((await sv("l")).stateValues.maths.map((x: any) => x.tree)).eqls([
-            1, 2,
-        ]);
-    });
+            expect(codes()).eqls([]);
+            for (const name of ["u", "v", "w"]) {
+                await core.requestAction({
+                    componentIdx: (await sv(name)).componentIdx,
+                    actionName: "updateValue",
+                    args: {},
+                });
+            }
+            expect((await sv("mi")).stateValues.numItems).eq(2);
+            expect((await sv("P")).stateValues.xs.map((x: any) => x.tree)).eqls(
+                [1, 2],
+            );
+            expect(
+                (await sv("l")).stateValues.maths.map((x: any) => x.tree),
+            ).eqls([1, 2]);
+        },
+    );
 
     // A wrapper standing for one `<mathInput list>` (COLL-3, D54), and its
     // `value`, is the input: `newValue` is what is typed into it (D85 item
@@ -480,36 +484,44 @@ describe("A comma in an authored math @group3", async () => {
 
     // A `<math>` is one value, so an answer reading one in error gets a
     // plain input, also through a bare reference to one shown as the error
-    it("a bare reference in an answer to a math or number shown as the error gets a plain input", async () => {
-        const { sv, codes } = await load(`
+    it(
+        "a bare reference in an answer to a math or number shown as the error gets a plain input",
+        { tags: ["internal"] },
+        async () => {
+            const { sv, codes } = await load(`
 <math name="m">1, 2</math>
 <number name="n">1, 2</number>
 <answer name="a1">$m</answer>
 <answer name="a2"><award>$n</award></answer>
 `);
-        expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
-        for (const name of ["a1", "a2"]) {
-            const answer = await sv(name);
-            expect(answer.stateValues.inputChildren.length, name).eq(1);
-        }
-    });
+            expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
+            for (const name of ["a1", "a2"]) {
+                const answer = await sv(name);
+                expect(answer.stateValues.inputChildren.length, name).eq(1);
+            }
+        },
+    );
 
     // A reference to a point or vector shown as the error is missing
     // (DIAG-5, VAL-5): typed as a `<point>`, it would be one at the origin,
     // drawn in a graph
-    it("a bare reference to a point or vector shown as the error is a blank, not drawn", async () => {
-        const { sv, codes } = await load(`
+    it(
+        "a bare reference to a point or vector shown as the error is a blank, not drawn",
+        { tags: ["internal"] },
+        async () => {
+            const { sv, codes } = await load(`
 <p><point name="P">1, 2</point> <vector name="v">1, 2</vector></p>
 <p name="q">$P</p>
 <graph name="g">$P $v</graph>
 `);
-        expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
-        expect((await sv("q")).stateValues.text).eq("＿");
-        const graph = await sv("g");
-        const children = graph.activeChildren.map(
-            (child: any) => child.componentType,
-        );
-        expect(children).not.toContain("point");
-        expect(children).not.toContain("vector");
-    });
+            expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
+            expect((await sv("q")).stateValues.text).eq("＿");
+            const graph = await sv("g");
+            const children = graph.activeChildren.map(
+                (child: any) => child.componentType,
+            );
+            expect(children).not.toContain("point");
+            expect(children).not.toContain("vector");
+        },
+    );
 });

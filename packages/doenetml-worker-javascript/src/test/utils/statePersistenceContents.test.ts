@@ -144,38 +144,54 @@ describe("what a rebuild cannot recompute is still saved @group4", () => {
         return stateVariables[await resolve(name)].stateValues.sampledValues;
     }
 
-    it("a date-seeded sampler draws the same numbers after a reload", async () => {
-        const first = await createTestCore({ doenetML: DOC });
-        const drawn = await drawsOf(
-            first.core,
-            first.resolvePathToNodeIdx,
-            "sampled",
-        );
-        expect(drawn.length).eq(3);
+    it(
+        "a date-seeded sampler draws the same numbers after a reload",
+        { tags: ["internal"] },
+        async () => {
+            const first = await createTestCore({ doenetML: DOC });
+            const drawn = await drawsOf(
+                first.core,
+                first.resolvePathToNodeIdx,
+                "sampled",
+            );
+            expect(drawn.length).eq(3);
 
-        // The reader touches something else entirely: the sampler's values are
-        // not theirs, which is exactly why the filter would drop them.
-        await updateTextInputValue({
-            text: "worked",
-            componentIdx: await first.resolvePathToNodeIdx("ti"),
-            core: first.core,
-        });
-        await first.core.saveImmediately();
+            // The reader touches something else entirely: the sampler's values are
+            // not theirs, which is exactly why the filter would drop them.
+            await updateTextInputValue({
+                text: "worked",
+                componentIdx: await first.resolvePathToNodeIdx("ti"),
+                core: first.core,
+            });
+            await first.core.saveImmediately();
 
-        const second = await createTestCore({
-            doenetML: DOC,
-            initialState: first.scoreState.state as string,
-        });
-        expect(
-            await drawsOf(second.core, second.resolvePathToNodeIdx, "selected"),
-            "the variant-seeded selection did not reproduce, so the sampler comparison below proves nothing",
-        ).eqls(
-            await drawsOf(first.core, first.resolvePathToNodeIdx, "selected"),
-        );
-        expect(
-            await drawsOf(second.core, second.resolvePathToNodeIdx, "sampled"),
-        ).eqls(drawn);
-    });
+            const second = await createTestCore({
+                doenetML: DOC,
+                initialState: first.scoreState.state as string,
+            });
+            expect(
+                await drawsOf(
+                    second.core,
+                    second.resolvePathToNodeIdx,
+                    "selected",
+                ),
+                "the variant-seeded selection did not reproduce, so the sampler comparison below proves nothing",
+            ).eqls(
+                await drawsOf(
+                    first.core,
+                    first.resolvePathToNodeIdx,
+                    "selected",
+                ),
+            );
+            expect(
+                await drawsOf(
+                    second.core,
+                    second.resolvePathToNodeIdx,
+                    "sampled",
+                ),
+            ).eqls(drawn);
+        },
+    );
 
     it("but a selection the variant determines still costs nothing", async () => {
         // The counterweight: `<selectRandomNumbers>` draws from the variant's
@@ -389,6 +405,7 @@ describe("an update that deletes a component it wrote to is still saved whole @g
         ["as a list", LIST_DOC],
     ])(
         "reloads a `<sort>` %s showing what the reader was looking at",
+        { tags: ["internal"] },
         async (_, doc) => {
             const first = await createTestCore({ doenetML: doc });
             await updateMathInputValue({

@@ -838,7 +838,7 @@ describe("Text tag tests @group2", async () => {
         ).eqls(["Hello", "there", "now"]);
     });
 
-    it("numListItems and list", async () => {
+    it("numListItems and list", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><text name="t">Hello there, friend!</text>!</p>

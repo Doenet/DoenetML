@@ -100,44 +100,51 @@ describe("a composite reports its own failure rather than losing it @group4", ()
 <p name="vals"><repeatForSequence name="s" from="1" to="3" valueName="v"><group><number>$v</number></group> </repeatForSequence></p>
 <p name="after">after</p>`;
 
-    it("reports a failure registering replacements while building", async () => {
-        failRegistrationFor = "repeatForSequence";
-        let core, resolvePathToNodeIdx;
-        try {
-            ({ core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: buildDoenetML,
-            }));
-        } finally {
-            failRegistrationFor = null;
-        }
+    it(
+        "reports a failure registering replacements while building",
+        { tags: ["internal"] },
+        async () => {
+            failRegistrationFor = "repeatForSequence";
+            let core, resolvePathToNodeIdx;
+            try {
+                ({ core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: buildDoenetML,
+                }));
+            } finally {
+                failRegistrationFor = null;
+            }
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // The document built, and everything around the composite is there.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("before")].stateValues
-                .text,
-        ).eq("before");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("after")].stateValues
-                .text,
-        ).eq("after");
+            // The document built, and everything around the composite is there.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("before")].stateValues
+                    .text,
+            ).eq("before");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("after")].stateValues
+                    .text,
+            ).eq("after");
 
-        // The composite shows the message in place of the numbers it would
-        // have produced.
-        const replacements =
-            stateVariables[await resolvePathToNodeIdx("s")].replacements!;
-        expect(replacements.length).eq(1);
-        expect(stateVariables[replacements[0].componentIdx].componentType).eq(
-            "_error",
-        );
+            // The composite shows the message in place of the numbers it would
+            // have produced.
+            const replacements =
+                stateVariables[await resolvePathToNodeIdx("s")].replacements!;
+            expect(replacements.length).eq(1);
+            expect(
+                stateVariables[replacements[0].componentIdx].componentType,
+            ).eq("_error");
 
-        expect(
-            getDiagnosticsByType(core).errors.filter((error) =>
-                error.message.includes(INJECTED),
-            ).length,
-        ).eq(1);
-    });
+            expect(
+                getDiagnosticsByType(core).errors.filter((error) =>
+                    error.message.includes(INJECTED),
+                ).length,
+            ).eq(1);
+        },
+    );
 
     it("control: the same document builds with nothing injected", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

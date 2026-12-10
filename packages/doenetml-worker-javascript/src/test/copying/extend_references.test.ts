@@ -1621,9 +1621,12 @@ describe("Extend and references tests @group2", async () => {
         expect(stateVariables[c7sGrandChildIndices[2]].stateValues.value).eq(3);
     }
 
-    it("references retains original names, even with group", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "references retains original names, even with group",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <document name="doc">
       <p name="p1">values: <group name="grp"><number name="n1">1</number> <number name="n2">2</number></group> <number name="n3">3</number></p>
       
@@ -1638,14 +1641,18 @@ describe("Extend and references tests @group2", async () => {
 
     </document>
     `,
-        });
+            });
 
-        await test_copy_group_with_numbers(core, resolvePathToNodeIdx);
-    });
+            await test_copy_group_with_numbers(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("references retains original names, even with group, wrapped in nested groups and copied with variable index", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "references retains original names, even with group, wrapped in nested groups and copied with variable index",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="n" prefill="1" />
   <repeatForSequence name="outergrp" length="2" valueName="v">
     <group name="g">
@@ -1664,167 +1671,180 @@ describe("Extend and references tests @group2", async () => {
 
 
     `,
-        });
+            });
 
-        // An index never selects a child of a group (D27), so the groups
-        // `thegrp` is chosen from by a variable index are the iterations of a
-        // repeat, each wrapping a group `g`.
+            // An index never selects a child of a group (D27), so the groups
+            // `thegrp` is chosen from by a variable index are the iterations of a
+            // repeat, each wrapping a group `g`.
 
-        async function test_group(
-            resolvePathToNodeIdx: ResolvePathToNodeIdx,
-            name_prefix: string,
-            n1: number,
-            n2: number,
-            n3: number,
-        ) {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function test_group(
+                resolvePathToNodeIdx: ResolvePathToNodeIdx,
+                name_prefix: string,
+                n1: number,
+                n2: number,
+                n3: number,
+            ) {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name_prefix}.n1`)]
-                    .stateValues.value,
-            ).eq(n1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name_prefix}.n2`)]
-                    .stateValues.value,
-            ).eq(n2);
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name_prefix}.n3`)]
-                    .stateValues.value,
-            ).eq(n3);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.p2.n1`)
-                ].stateValues.value,
-            ).eq(n1);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.p2.n2`)
-                ].stateValues.value,
-            ).eq(n2);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.p2.n3`)
-                ].stateValues.value,
-            ).eq(n3);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.p2a.n1`)
-                ].stateValues.value,
-            ).eq(n1);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.p2a.n2`)
-                ].stateValues.value,
-            ).eq(n2);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.p2a.n3`)
-                ].stateValues.value,
-            ).eq(n3);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.section1.p2.n1`)
-                ].stateValues.value,
-            ).eq(n1);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.section1.p2.n2`)
-                ].stateValues.value,
-            ).eq(n2);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.section1.p2.n3`)
-                ].stateValues.value,
-            ).eq(n3);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.s1a.p2.n1`)
-                ].stateValues.value,
-            ).eq(n1);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.s1a.p2.n2`)
-                ].stateValues.value,
-            ).eq(n2);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.s1a.p2.n3`)
-                ].stateValues.value,
-            ).eq(n3);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.n1`)
+                    ].stateValues.value,
+                ).eq(n1);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.n2`)
+                    ].stateValues.value,
+                ).eq(n2);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.n3`)
+                    ].stateValues.value,
+                ).eq(n3);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p2.n1`)
+                    ].stateValues.value,
+                ).eq(n1);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p2.n2`)
+                    ].stateValues.value,
+                ).eq(n2);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p2.n3`)
+                    ].stateValues.value,
+                ).eq(n3);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p2a.n1`)
+                    ].stateValues.value,
+                ).eq(n1);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p2a.n2`)
+                    ].stateValues.value,
+                ).eq(n2);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p2a.n3`)
+                    ].stateValues.value,
+                ).eq(n3);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(
+                            `${name_prefix}.section1.p2.n1`,
+                        )
+                    ].stateValues.value,
+                ).eq(n1);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(
+                            `${name_prefix}.section1.p2.n2`,
+                        )
+                    ].stateValues.value,
+                ).eq(n2);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(
+                            `${name_prefix}.section1.p2.n3`,
+                        )
+                    ].stateValues.value,
+                ).eq(n3);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.s1a.p2.n1`)
+                    ].stateValues.value,
+                ).eq(n1);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.s1a.p2.n2`)
+                    ].stateValues.value,
+                ).eq(n2);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.s1a.p2.n3`)
+                    ].stateValues.value,
+                ).eq(n3);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name_prefix}.p1`)]
-                    .stateValues.text,
-            ).eq(`values: ${n1} ${n2} ${n3}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name_prefix}.p2`)]
-                    .stateValues.text,
-            ).eq(`values: ${n1} ${n2} ${n3}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`${name_prefix}.p2a`)]
-                    .stateValues.text,
-            ).eq(`values: ${n1} ${n2} ${n3}`);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.s1a.p2`)
-                ].stateValues.text,
-            ).eq(`values: ${n1} ${n2} ${n3}`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p1`)
+                    ].stateValues.text,
+                ).eq(`values: ${n1} ${n2} ${n3}`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p2`)
+                    ].stateValues.text,
+                ).eq(`values: ${n1} ${n2} ${n3}`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.p2a`)
+                    ].stateValues.text,
+                ).eq(`values: ${n1} ${n2} ${n3}`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.s1a.p2`)
+                    ].stateValues.text,
+                ).eq(`values: ${n1} ${n2} ${n3}`);
 
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.section1`)
-                ].activeChildren.map((x) => x.componentIdx),
-            ).eqls([await resolvePathToNodeIdx(`${name_prefix}.p2`)]);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx(`${name_prefix}.s1a`)
-                ].activeChildren.map((x) => x.componentIdx),
-            ).eqls([await resolvePathToNodeIdx(`${name_prefix}.s1a.p2`)]);
-        }
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.section1`)
+                    ].activeChildren.map((x) => x.componentIdx),
+                ).eqls([await resolvePathToNodeIdx(`${name_prefix}.p2`)]);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`${name_prefix}.s1a`)
+                    ].activeChildren.map((x) => x.componentIdx),
+                ).eqls([await resolvePathToNodeIdx(`${name_prefix}.s1a.p2`)]);
+            }
 
-        // check the first iteration
+            // check the first iteration
 
-        await test_group(resolvePathToNodeIdx, "outergrp[1].g", 1, 2, 3);
+            await test_group(resolvePathToNodeIdx, "outergrp[1].g", 1, 2, 3);
 
-        // check the second iteration
+            // check the second iteration
 
-        await test_group(resolvePathToNodeIdx, "outergrp[2].g", 4, 5, 6);
+            await test_group(resolvePathToNodeIdx, "outergrp[2].g", 4, 5, 6);
 
-        // check thegrp
-        await test_group(resolvePathToNodeIdx, "thegrp.g", 1, 2, 3);
+            // check thegrp
+            await test_group(resolvePathToNodeIdx, "thegrp.g", 1, 2, 3);
 
-        // Change index for thegrp
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            // Change index for thegrp
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        await test_group(resolvePathToNodeIdx, "thegrp.g", 4, 5, 6);
+            await test_group(resolvePathToNodeIdx, "thegrp.g", 4, 5, 6);
 
-        // Change to invalid index for thegrp
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            // Change to invalid index for thegrp
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        let stateVariable = await core.returnAllStateVariables(false, true);
+            let stateVariable = await core.returnAllStateVariables(false, true);
 
-        expect(stateVariable["thegrp"]).eq(undefined);
+            expect(stateVariable["thegrp"]).eq(undefined);
 
-        // Change back to index 1 for thegrp
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            // Change back to index 1 for thegrp
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        await test_group(resolvePathToNodeIdx, "thegrp.g", 1, 2, 3);
-    });
+            await test_group(resolvePathToNodeIdx, "thegrp.g", 1, 2, 3);
+        },
+    );
 
     it("copy group of groups retains name", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2314,7 +2334,7 @@ describe("Extend and references tests @group2", async () => {
         await check_items({ x1, y1, x2, y2, propIndex, sourceIndex });
     }
 
-    it("copy propIndex and index", async () => {
+    it("copy propIndex and index", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>m: <mathInput name="m" /></p>
@@ -2340,9 +2360,12 @@ describe("Extend and references tests @group2", async () => {
         await test_copy_prop_component_index(core, resolvePathToNodeIdx, true);
     });
 
-    it("fixed and fixLocation are propagated from shadow source, even with prop", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fixed and fixLocation are propagated from shadow source, even with prop",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <point fixed fixLocation name="P" />
 
     <p name="p1">$P$P.x<point extend="$P" name="P2" /><math extend="$P.x" name="Px" /></p>
@@ -2350,45 +2373,53 @@ describe("Extend and references tests @group2", async () => {
     <p name="p3">$P.fixLocation $P2.fixLocation $Px.fixLocation</p>
 
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const Pref =
-            stateVariables[await resolvePathToNodeIdx("p1")].activeChildren[0]
-                .componentIdx;
-        const Pxref =
-            stateVariables[await resolvePathToNodeIdx("p1")].activeChildren[1]
-                .componentIdx;
+            const Pref =
+                stateVariables[await resolvePathToNodeIdx("p1")]
+                    .activeChildren[0].componentIdx;
+            const Pxref =
+                stateVariables[await resolvePathToNodeIdx("p1")]
+                    .activeChildren[1].componentIdx;
 
-        expect(stateVariables[Pref].stateValues.fixed).eq(true);
-        expect(stateVariables[Pref].stateValues.fixLocation).eq(true);
-        // `$P.x` in a paragraph is a drawn value reference, which has no
-        // `fixed` of its own: a write through it goes to `P`, which is fixed
-        expect(stateVariables[Pxref].componentType).eq("_ref");
-        expect(stateVariables[Pxref].stateValues.fixed).eq(undefined);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P2")].stateValues.fixed,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P2")].stateValues
-                .fixLocation,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Px")].stateValues.fixed,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Px")].stateValues
-                .fixLocation,
-        ).eq(true);
+            expect(stateVariables[Pref].stateValues.fixed).eq(true);
+            expect(stateVariables[Pref].stateValues.fixLocation).eq(true);
+            // `$P.x` in a paragraph is a drawn value reference, which has no
+            // `fixed` of its own: a write through it goes to `P`, which is fixed
+            expect(stateVariables[Pxref].componentType).eq("_ref");
+            expect(stateVariables[Pxref].stateValues.fixed).eq(undefined);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P2")].stateValues
+                    .fixed,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P2")].stateValues
+                    .fixLocation,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("Px")].stateValues
+                    .fixed,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("Px")].stateValues
+                    .fixLocation,
+            ).eq(true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("true true true");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).eq("true true true");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("true true true");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
+                    .text,
+            ).eq("true true true");
+        },
+    );
 
     it("extending repetitively", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2897,7 +2928,7 @@ describe("Extend and references tests @group2", async () => {
         });
     }
 
-    it("references to parent", async () => {
+    it("references to parent", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="mi" prefill="p" />
@@ -3257,7 +3288,7 @@ describe("Extend and references tests @group2", async () => {
 
     it(
         "a tag whose extend names nothing is the error, children and all (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"] },
         async () => {
             // A tag whose reference names nothing whatever the document does is
             // the error at load, in its place, without its children (D75); a
@@ -3293,7 +3324,7 @@ describe("Extend and references tests @group2", async () => {
         },
     );
 
-    it("add children with extend", async () => {
+    it("add children with extend", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="g1">
@@ -3443,9 +3474,12 @@ describe("Extend and references tests @group2", async () => {
         ).eqls(["vector", 8, 7]);
     });
 
-    it("add children to group with extend", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "add children to group with extend",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <group name="g1"><point name="P1">(1,2)</point></group>
 
     <group name="g1a" extend="$g1"><vector name="v1">(4,5)</vector></group>
@@ -3455,137 +3489,141 @@ describe("Extend and references tests @group2", async () => {
     <math name="v1displacement" extend="$v1" />
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1")].replacements!
-                .length,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1")].replacements![0]
-                .componentIdx,
-        ).eq(await resolvePathToNodeIdx("P1"));
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs.map(
-                (x) => x.tree,
-            ),
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1a")].replacements!
-                .length,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1a")].replacements![0]
-                .componentIdx,
-        ).eq(await resolvePathToNodeIdx("g1a.P1"));
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1a")].replacements![1]
-                .componentIdx,
-        ).eq(await resolvePathToNodeIdx("g1a.v1"));
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("g1a.P1")
-            ].stateValues.xs.map((x) => x.tree),
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("g1a.v1")
-            ].stateValues.displacement.map((x) => x.tree),
-        ).eqls([4, 5]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1coords")].stateValues
-                .value.tree,
-        ).eqls(["vector", 1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1acoords")].stateValues
-                .value.tree,
-        ).eqls(["vector", 1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v1displacement")]
-                .stateValues.value.tree,
-        ).eqls(["vector", 4, 5]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1")].replacements!
+                    .length,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1")]
+                    .replacements![0].componentIdx,
+            ).eq(await resolvePathToNodeIdx("P1"));
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P1")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1a")].replacements!
+                    .length,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1a")]
+                    .replacements![0].componentIdx,
+            ).eq(await resolvePathToNodeIdx("g1a.P1"));
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1a")]
+                    .replacements![1].componentIdx,
+            ).eq(await resolvePathToNodeIdx("g1a.v1"));
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("g1a.P1")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("g1a.v1")
+                ].stateValues.displacement.map((x) => x.tree),
+            ).eqls([4, 5]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1coords")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1acoords")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v1displacement")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 4, 5]);
 
-        // move points
+            // move points
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: 3,
-            y: 5,
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v1"),
-            headcoords: [8, 7],
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: 3,
+                y: 5,
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v1"),
+                headcoords: [8, 7],
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs.map(
-                (x) => x.tree,
-            ),
-        ).eqls([3, 5]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("g1a.P1")
-            ].stateValues.xs.map((x) => x.tree),
-        ).eqls([3, 5]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("v1")
-            ].stateValues.displacement.map((x) => x.tree),
-        ).eqls([8, 7]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1coords")].stateValues
-                .value.tree,
-        ).eqls(["vector", 3, 5]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1acoords")].stateValues
-                .value.tree,
-        ).eqls(["vector", 3, 5]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v1displacement")]
-                .stateValues.value.tree,
-        ).eqls(["vector", 8, 7]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P1")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([3, 5]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("g1a.P1")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([3, 5]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("v1")
+                ].stateValues.displacement.map((x) => x.tree),
+            ).eqls([8, 7]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1coords")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 3, 5]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1acoords")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 3, 5]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v1displacement")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 8, 7]);
 
-        // move shadowed points
+            // move shadowed points
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g1a.P1"),
-            x: 2,
-            y: 1,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs.map(
-                (x) => x.tree,
-            ),
-        ).eqls([2, 1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("g1a.P1")
-            ].stateValues.xs.map((x) => x.tree),
-        ).eqls([2, 1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("v1")
-            ].stateValues.displacement.map((x) => x.tree),
-        ).eqls([8, 7]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1coords")].stateValues
-                .value.tree,
-        ).eqls(["vector", 2, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1acoords")].stateValues
-                .value.tree,
-        ).eqls(["vector", 2, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v1displacement")]
-                .stateValues.value.tree,
-        ).eqls(["vector", 8, 7]);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g1a.P1"),
+                x: 2,
+                y: 1,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P1")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([2, 1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("g1a.P1")
+                ].stateValues.xs.map((x) => x.tree),
+            ).eqls([2, 1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("v1")
+                ].stateValues.displacement.map((x) => x.tree),
+            ).eqls([8, 7]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1coords")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 2, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1acoords")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 2, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v1displacement")]
+                    .stateValues.value.tree,
+            ).eqls(["vector", 8, 7]);
+        },
+    );
 
     it("children added to group with extend are correctly shadowed when shadowing containing group", async () => {
         // Verify the bug has been fixed where $grp2.v was not properly shadowing $grp1.v
@@ -4308,9 +4346,12 @@ describe("Extend and references tests @group2", async () => {
         await check_items({ P, v, vH, c0 });
     });
 
-    it("add children with extend, recreated replacements include added children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "add children with extend, recreated replacements include added children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="1" />
 
     <conditionalContent name="cc">
@@ -4335,129 +4376,133 @@ describe("Extend and references tests @group2", async () => {
     <point extend="$g2.P" name="Pb" />
     <point extend="$g2.Q" name="Qa" />
     `,
-        });
+            });
 
-        async function check_items(P: number[], Q: number[]) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("cc.g1")]
-                    .activeChildren.length,
-            ).eq(1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("cc.g1")]
-                    .activeChildren[0].componentIdx,
-            ).eq(await resolvePathToNodeIdx("cc.g1.P"));
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("cc.g1.P")
-                ].stateValues.xs.map((x) => x.tree),
-            ).eqls(P);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("g2")].activeChildren
-                    .length,
-            ).eq(2);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("g2")]
-                    .activeChildren[0].componentIdx,
-            ).eq(await resolvePathToNodeIdx("g2.P"));
-            expect(
-                stateVariables[await resolvePathToNodeIdx("g2")]
-                    .activeChildren[1].componentIdx,
-            ).eq(await resolvePathToNodeIdx("g2.Q"));
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("g2.P")
-                ].stateValues.xs.map((x) => x.tree),
-            ).eqls(P);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("g2.Q")
-                ].stateValues.xs.map((x) => x.tree),
-            ).eqls(Q);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("Pa")
-                ].stateValues.xs.map((x) => x.tree),
-            ).eqls(P);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("Pb")
-                ].stateValues.xs.map((x) => x.tree),
-            ).eqls(P);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("Qa")
-                ].stateValues.xs.map((x) => x.tree),
-            ).eqls(Q);
-        }
+            async function check_items(P: number[], Q: number[]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("cc.g1")]
+                        .activeChildren.length,
+                ).eq(1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("cc.g1")]
+                        .activeChildren[0].componentIdx,
+                ).eq(await resolvePathToNodeIdx("cc.g1.P"));
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("cc.g1.P")
+                    ].stateValues.xs.map((x) => x.tree),
+                ).eqls(P);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g2")]
+                        .activeChildren.length,
+                ).eq(2);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g2")]
+                        .activeChildren[0].componentIdx,
+                ).eq(await resolvePathToNodeIdx("g2.P"));
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g2")]
+                        .activeChildren[1].componentIdx,
+                ).eq(await resolvePathToNodeIdx("g2.Q"));
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("g2.P")
+                    ].stateValues.xs.map((x) => x.tree),
+                ).eqls(P);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("g2.Q")
+                    ].stateValues.xs.map((x) => x.tree),
+                ).eqls(Q);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("Pa")
+                    ].stateValues.xs.map((x) => x.tree),
+                ).eqls(P);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("Pb")
+                    ].stateValues.xs.map((x) => x.tree),
+                ).eqls(P);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("Qa")
+                    ].stateValues.xs.map((x) => x.tree),
+                ).eqls(Q);
+            }
 
-        let P = [5, 6],
+            let P = [5, 6],
+                Q = [7, 8];
+
+            await check_items(P, Q);
+
+            // move points
+
+            P = [10, 9];
+            Q = [8, 4];
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("cc.g1.P"),
+                x: P[0],
+                y: P[1],
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g2.Q"),
+                x: Q[0],
+                y: Q[1],
+                core,
+            });
+
+            await check_items(P, Q);
+
+            // switch to second option from conditional content
+            P = [3, 4];
             Q = [7, 8];
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check_items(P, Q);
 
-        await check_items(P, Q);
+            // move new points
+            P = [6, 1];
+            Q = [9, 3];
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("cc.g1.P"),
+                x: P[0],
+                y: P[1],
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g2.Q"),
+                x: Q[0],
+                y: Q[1],
+                core,
+            });
+            await check_items(P, Q);
 
-        // move points
+            // switch back to first option from conditional content
+            P = [5, 6];
+            Q = [7, 8];
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+        },
+    );
 
-        P = [10, 9];
-        Q = [8, 4];
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("cc.g1.P"),
-            x: P[0],
-            y: P[1],
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g2.Q"),
-            x: Q[0],
-            y: Q[1],
-            core,
-        });
-
-        await check_items(P, Q);
-
-        // switch to second option from conditional content
-        P = [3, 4];
-        Q = [7, 8];
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check_items(P, Q);
-
-        // move new points
-        P = [6, 1];
-        Q = [9, 3];
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("cc.g1.P"),
-            x: P[0],
-            y: P[1],
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g2.Q"),
-            x: Q[0],
-            y: Q[1],
-            core,
-        });
-        await check_items(P, Q);
-
-        // switch back to first option from conditional content
-        P = [5, 6];
-        Q = [7, 8];
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-    });
-
-    it("add children to extend with prop and propIndex", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "add children to extend with prop and propIndex",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="ind" prefill="1" />
 
     <graph>
@@ -4472,121 +4517,122 @@ describe("Extend and references tests @group2", async () => {
 
 
     `,
-        });
+            });
 
-        async function check_items(ind: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function check_items(ind: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            if (ind === 1) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("Pa")].stateValues
-                        .coords.tree,
-                ).eqls(["vector", 1, 2]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l")].stateValues
-                        .value,
-                ).eq("\\(V_ 1\\)");
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("P")
-                    ].stateValues.xs.map((x) => x.tree),
-                ).eqls([1, 2]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                        .label,
-                ).eq("\\(V_ 1\\)");
-            } else if (ind === 2) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("Pa")].stateValues
-                        .coords.tree,
-                ).eqls(["vector", 5, 2]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l")].stateValues
-                        .value,
-                ).eq("\\(V_ 2\\)");
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("P")
-                    ].stateValues.xs.map((x) => x.tree),
-                ).eqls([5, 2]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                        .label,
-                ).eq("\\(V_ 2\\)");
-            } else if (ind === 3) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("Pa")].stateValues
-                        .coords.tree,
-                ).eqls(["vector", 5, 8]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l")].stateValues
-                        .value,
-                ).eq("\\(V_ 3\\)");
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("P")
-                    ].stateValues.xs.map((x) => x.tree),
-                ).eqls([5, 8]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                        .label,
-                ).eq("\\(V_ 3\\)");
-            } else {
-                // The index names nothing, so `P` is missing, without its
-                // own label (D37).
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                        .valueMissing,
-                ).eq(true);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("Pa")].stateValues
-                        .coords.tree,
-                ).eqls(["vector", 0, 0]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l")].stateValues
-                        .value,
-                ).eq("");
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("P")
-                    ].stateValues.xs.map((x) => x.tree),
-                ).eqls([0, 0]);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                        .label,
-                ).eq("");
+                if (ind === 1) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("Pa")]
+                            .stateValues.coords.tree,
+                    ).eqls(["vector", 1, 2]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("l")]
+                            .stateValues.value,
+                    ).eq("\\(V_ 1\\)");
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("P")
+                        ].stateValues.xs.map((x) => x.tree),
+                    ).eqls([1, 2]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("P")]
+                            .stateValues.label,
+                    ).eq("\\(V_ 1\\)");
+                } else if (ind === 2) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("Pa")]
+                            .stateValues.coords.tree,
+                    ).eqls(["vector", 5, 2]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("l")]
+                            .stateValues.value,
+                    ).eq("\\(V_ 2\\)");
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("P")
+                        ].stateValues.xs.map((x) => x.tree),
+                    ).eqls([5, 2]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("P")]
+                            .stateValues.label,
+                    ).eq("\\(V_ 2\\)");
+                } else if (ind === 3) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("Pa")]
+                            .stateValues.coords.tree,
+                    ).eqls(["vector", 5, 8]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("l")]
+                            .stateValues.value,
+                    ).eq("\\(V_ 3\\)");
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("P")
+                        ].stateValues.xs.map((x) => x.tree),
+                    ).eqls([5, 8]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("P")]
+                            .stateValues.label,
+                    ).eq("\\(V_ 3\\)");
+                } else {
+                    // The index names nothing, so `P` is missing, without its
+                    // own label (D37).
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("P")]
+                            .stateValues.valueMissing,
+                    ).eq(true);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("Pa")]
+                            .stateValues.coords.tree,
+                    ).eqls(["vector", 0, 0]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("l")]
+                            .stateValues.value,
+                    ).eq("");
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx("P")
+                        ].stateValues.xs.map((x) => x.tree),
+                    ).eqls([0, 0]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("P")]
+                            .stateValues.label,
+                    ).eq("");
+                }
             }
-        }
 
-        await check_items(1);
+            await check_items(1);
 
-        // change to vertex 2
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("ind"),
-            core,
-        });
-        await check_items(2);
+            // change to vertex 2
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("ind"),
+                core,
+            });
+            await check_items(2);
 
-        // invalid vertex
-        await updateMathInputValue({
-            latex: "",
-            componentIdx: await resolvePathToNodeIdx("ind"),
-            core,
-        });
-        await check_items(0);
+            // invalid vertex
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: await resolvePathToNodeIdx("ind"),
+                core,
+            });
+            await check_items(0);
 
-        // change to vertex 3
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("ind"),
-            core,
-        });
-        await check_items(3);
-    });
+            // change to vertex 3
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("ind"),
+                core,
+            });
+            await check_items(3);
+        },
+    );
 
     it(
         "dot and array notation (DIAG-1)",
@@ -6011,7 +6057,7 @@ describe("Extend and references tests @group2", async () => {
         ).eq("Prop x from group: ＿");
     });
 
-    it("implicitProp from an input", async () => {
+    it("implicitProp from an input", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput prefill="x+x" name="mi" />
@@ -6067,9 +6113,12 @@ describe("Extend and references tests @group2", async () => {
         ]);
     });
 
-    it("implicitProp with same componentType depend on attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "implicitProp with same componentType depend on attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <math name="m" simplify><math name="msub">x</math>+x</math>
     <math extend="$m" name="m1" />
     <math name="m2" extend="$m" simplify="false" />
@@ -6082,70 +6131,81 @@ describe("Extend and references tests @group2", async () => {
     <p name="pmSubImplicit2">$m2.msub</p>
 
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value
-                .tree,
-        ).eqls(["+", "x", "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value.tree,
+            ).eqls(["+", "x", "x"]);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("msub1")].stateValues
-                .value.tree,
-        ).eqls("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("msub2")].stateValues
-                .value.tree,
-        ).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("msub1")].stateValues
+                    .value.tree,
+            ).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("msub2")].stateValues
+                    .value.tree,
+            ).eqls("x");
 
-        const mImplicit =
-            stateVariables[await resolvePathToNodeIdx("pmImplicit")]
-                .activeChildren[0].componentIdx;
-        const mSubImplicit1 =
-            stateVariables[await resolvePathToNodeIdx("pmSubImplicit1")]
-                .activeChildren[0].componentIdx;
-        const mSubImplicit2 =
-            stateVariables[await resolvePathToNodeIdx("pmSubImplicit2")]
-                .activeChildren[0].componentIdx;
-        expect(stateVariables[mImplicit].stateValues.value.tree).eqls([
-            "*",
-            2,
-            "x",
-        ]);
-        expect(stateVariables[mSubImplicit1].stateValues.value.tree).eqls("x");
-        expect(stateVariables[mSubImplicit2].stateValues.value.tree).eqls("x");
+            const mImplicit =
+                stateVariables[await resolvePathToNodeIdx("pmImplicit")]
+                    .activeChildren[0].componentIdx;
+            const mSubImplicit1 =
+                stateVariables[await resolvePathToNodeIdx("pmSubImplicit1")]
+                    .activeChildren[0].componentIdx;
+            const mSubImplicit2 =
+                stateVariables[await resolvePathToNodeIdx("pmSubImplicit2")]
+                    .activeChildren[0].componentIdx;
+            expect(stateVariables[mImplicit].stateValues.value.tree).eqls([
+                "*",
+                2,
+                "x",
+            ]);
+            expect(stateVariables[mSubImplicit1].stateValues.value.tree).eqls(
+                "x",
+            );
+            expect(stateVariables[mSubImplicit2].stateValues.value.tree).eqls(
+                "x",
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].activeChildren
-                .length,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].activeChildren
-                .length,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("msub1")].activeChildren
-                .length,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("msub2")].activeChildren
-                .length,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].activeChildren
+                    .length,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].activeChildren
+                    .length,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("msub1")]
+                    .activeChildren.length,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("msub2")]
+                    .activeChildren.length,
+            ).eq(1);
 
-        expect(stateVariables[mImplicit].activeChildren.length).eq(0);
-        expect(stateVariables[mSubImplicit1].activeChildren.length).eq(0);
-        expect(stateVariables[mSubImplicit2].activeChildren.length).eq(0);
-    });
+            expect(stateVariables[mImplicit].activeChildren.length).eq(0);
+            expect(stateVariables[mSubImplicit1].activeChildren.length).eq(0);
+            expect(stateVariables[mSubImplicit2].activeChildren.length).eq(0);
+        },
+    );
 
-    it("references of composites ignore implicitProp", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "references of composites ignore implicitProp",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <group name="g">
       <mathInput prefill="x" />
       <mathInput prefill="y" />
@@ -6158,31 +6218,38 @@ describe("Extend and references tests @group2", async () => {
     <p name="pRef2">$g</p>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let [refmi1Name, refmi2Name] = stateVariables[
-            await resolvePathToNodeIdx("pRef")
-        ].activeChildren.map((x) => x.componentIdx);
-        let [refmi1Name2, refmi2Name2] = stateVariables[
-            await resolvePathToNodeIdx("pRef2")
-        ].activeChildren
-            .filter((x) => x.componentIdx != null)
-            .map((x) => x.componentIdx);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let [refmi1Name, refmi2Name] = stateVariables[
+                await resolvePathToNodeIdx("pRef")
+            ].activeChildren.map((x) => x.componentIdx);
+            let [refmi1Name2, refmi2Name2] = stateVariables[
+                await resolvePathToNodeIdx("pRef2")
+            ].activeChildren
+                .filter((x) => x.componentIdx != null)
+                .map((x) => x.componentIdx);
 
-        expect(stateVariables[refmi1Name].componentType).eq("mathInput");
-        expect(stateVariables[refmi2Name].componentType).eq("mathInput");
-        expect(stateVariables[refmi1Name].stateValues.value.tree).eq("x");
-        expect(stateVariables[refmi2Name].stateValues.value.tree).eq("y");
-        expect(stateVariables[refmi1Name2].componentType).eq("mathInput");
-        expect(stateVariables[refmi2Name2].componentType).eq("mathInput");
-        expect(stateVariables[refmi1Name2].stateValues.value.tree).eq("x");
-        expect(stateVariables[refmi2Name2].stateValues.value.tree).eq("y");
-    });
+            expect(stateVariables[refmi1Name].componentType).eq("mathInput");
+            expect(stateVariables[refmi2Name].componentType).eq("mathInput");
+            expect(stateVariables[refmi1Name].stateValues.value.tree).eq("x");
+            expect(stateVariables[refmi2Name].stateValues.value.tree).eq("y");
+            expect(stateVariables[refmi1Name2].componentType).eq("mathInput");
+            expect(stateVariables[refmi2Name2].componentType).eq("mathInput");
+            expect(stateVariables[refmi1Name2].stateValues.value.tree).eq("x");
+            expect(stateVariables[refmi2Name2].stateValues.value.tree).eq("y");
+        },
+    );
 
-    it("copies of composites with subnames do not ignore implicitProp", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copies of composites with subnames do not ignore implicitProp",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <repeat name="repeat" for="x y" valueName="v">
       <mathInput name="mi" prefill="$v" />
     </repeat>
@@ -6194,37 +6261,49 @@ describe("Extend and references tests @group2", async () => {
     <p name="pRefSubname">$repeat[1].mi$repeat[2].mi</p>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let [refmi1Name, refmi2Name] = stateVariables[
-            await resolvePathToNodeIdx("pRef")
-        ].activeChildren.map((x) => x.componentIdx);
-        let [refIndmi1Name, refIndmi2Name] = stateVariables[
-            await resolvePathToNodeIdx("pRefInd")
-        ].activeChildren.map((x) => x.componentIdx);
-        let [refSubnamem1Name, refSubnamem2Name] = stateVariables[
-            await resolvePathToNodeIdx("pRefSubname")
-        ].activeChildren.map((x) => x.componentIdx);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let [refmi1Name, refmi2Name] = stateVariables[
+                await resolvePathToNodeIdx("pRef")
+            ].activeChildren.map((x) => x.componentIdx);
+            let [refIndmi1Name, refIndmi2Name] = stateVariables[
+                await resolvePathToNodeIdx("pRefInd")
+            ].activeChildren.map((x) => x.componentIdx);
+            let [refSubnamem1Name, refSubnamem2Name] = stateVariables[
+                await resolvePathToNodeIdx("pRefSubname")
+            ].activeChildren.map((x) => x.componentIdx);
 
-        expect(stateVariables[refmi1Name].componentType).eq("mathInput");
-        expect(stateVariables[refmi2Name].componentType).eq("mathInput");
-        expect(stateVariables[refIndmi1Name].componentType).eq("mathInput");
-        expect(stateVariables[refIndmi2Name].componentType).eq("mathInput");
-        // `$repeat[1].mi` in a paragraph is a value reference drawn as a math
-        expect(typeAsPresented(core, stateVariables, refSubnamem1Name)).eq(
-            "math",
-        );
-        expect(typeAsPresented(core, stateVariables, refSubnamem2Name)).eq(
-            "math",
-        );
-        expect(stateVariables[refmi1Name].stateValues.value.tree).eq("x");
-        expect(stateVariables[refmi2Name].stateValues.value.tree).eq("y");
-        expect(stateVariables[refIndmi1Name].stateValues.value.tree).eq("x");
-        expect(stateVariables[refIndmi2Name].stateValues.value.tree).eq("y");
-        expect(stateVariables[refSubnamem1Name].stateValues.value.tree).eq("x");
-        expect(stateVariables[refSubnamem2Name].stateValues.value.tree).eq("y");
-    });
+            expect(stateVariables[refmi1Name].componentType).eq("mathInput");
+            expect(stateVariables[refmi2Name].componentType).eq("mathInput");
+            expect(stateVariables[refIndmi1Name].componentType).eq("mathInput");
+            expect(stateVariables[refIndmi2Name].componentType).eq("mathInput");
+            // `$repeat[1].mi` in a paragraph is a value reference drawn as a math
+            expect(typeAsPresented(core, stateVariables, refSubnamem1Name)).eq(
+                "math",
+            );
+            expect(typeAsPresented(core, stateVariables, refSubnamem2Name)).eq(
+                "math",
+            );
+            expect(stateVariables[refmi1Name].stateValues.value.tree).eq("x");
+            expect(stateVariables[refmi2Name].stateValues.value.tree).eq("y");
+            expect(stateVariables[refIndmi1Name].stateValues.value.tree).eq(
+                "x",
+            );
+            expect(stateVariables[refIndmi2Name].stateValues.value.tree).eq(
+                "y",
+            );
+            expect(stateVariables[refSubnamem1Name].stateValues.value.tree).eq(
+                "x",
+            );
+            expect(stateVariables[refSubnamem2Name].stateValues.value.tree).eq(
+                "y",
+            );
+        },
+    );
 
     it("asList when copy array prop", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6337,47 +6416,61 @@ describe("Extend and references tests @group2", async () => {
         ).eq("Copy: yes, no, maybe");
     });
 
-    it("correctly wrap replacement changes when verifying to force component type", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "correctly wrap replacement changes when verifying to force component type",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <answer name="ans">47</answer>
         <number extend="$ans.submittedResponse" name="num" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const tiIdx =
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .inputChildren[0].componentIdx;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const tiIdx =
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .inputChildren[0].componentIdx;
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("num")].stateValues.value,
-        ).eqls(NaN);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("num")].stateValues
+                    .value,
+            ).eqls(NaN);
 
-        await updateMathInputValue({ latex: "4", componentIdx: tiIdx, core });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("num")].stateValues.value,
-        ).eq(4);
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: tiIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("num")].stateValues
+                    .value,
+            ).eq(4);
 
-        await updateMathInputValue({
-            latex: "47",
-            componentIdx: tiIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("num")].stateValues.value,
-        ).eq(47);
-    });
+            await updateMathInputValue({
+                latex: "47",
+                componentIdx: tiIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("num")].stateValues
+                    .value,
+            ).eq(47);
+        },
+    );
 
     it("recursive extends", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6440,31 +6533,38 @@ describe("Extend and references tests @group2", async () => {
         ).eq("hello");
     });
 
-    it("reference name with hypen using parens", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reference name with hypen using parens",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <math name="the-base">x</math>
     <p name="p">$(the-base)</p>
     <math name="m2">$(the-base)+y</math>
     <math name="m3" copy="$(the-base)">$(the-base) y</math>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let m1 =
-            stateVariables[await resolvePathToNodeIdx("p")].activeChildren[0]
-                .componentIdx;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let m1 =
+                stateVariables[await resolvePathToNodeIdx("p")]
+                    .activeChildren[0].componentIdx;
 
-        expect(stateVariables[m1].stateValues.value.tree).eqls("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value
-                .tree,
-        ).eqls(["+", "x", "y"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3")].stateValues.value
-                .tree,
-        ).eqls(["*", "x", "y"]);
-    });
+            expect(stateVariables[m1].stateValues.value.tree).eqls("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value.tree,
+            ).eqls(["+", "x", "y"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3")].stateValues
+                    .value.tree,
+            ).eqls(["*", "x", "y"]);
+        },
+    );
 
     it("handle extending or copying with invalid component type", async () => {
         // A tag that is not a component type is the same error written with
@@ -6520,9 +6620,12 @@ describe("Extend and references tests @group2", async () => {
         ).eq("_error");
     });
 
-    it("reference inside composite adds to index resolution but not names", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reference inside composite adds to index resolution but not names",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><text name="t">hi</text></p>
 
     <section name="sec1">
@@ -6546,61 +6649,67 @@ describe("Extend and references tests @group2", async () => {
         <p>Nor by an index into the group: $sec2.g[1].t.</p>$sec2.g[1]
     </section>
     `,
-        });
+            });
 
-        // The group holds one component, the reference, so an index after
-        // it passes to what the reference made, a `<p>`, which takes no
-        // index (NAME-2): it does not reach the `<p>`'s names.
-        expect(
-            getDiagnosticsByType(core).warnings.map((w) => [
-                w.code,
-                w.args?.reference,
-            ]),
-        ).eqls([
-            ["doenet-w0180", "$sec2.g[1]"],
-            ["doenet-w0180", "$sec2.g[1].t"],
-        ]);
+            // The group holds one component, the reference, so an index after
+            // it passes to what the reference made, a `<p>`, which takes no
+            // index (NAME-2): it does not reach the `<p>`'s names.
+            expect(
+                getDiagnosticsByType(core).warnings.map((w) => [
+                    w.code,
+                    w.args?.reference,
+                ]),
+            ).eqls([
+                ["doenet-w0180", "$sec2.g[1]"],
+                ["doenet-w0180", "$sec2.g[1].t"],
+            ]);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("sec1")]
-                    .activeChildren[1].componentIdx
-            ].stateValues.text,
-        ).eq("hi");
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("sec1")]
+                        .activeChildren[1].componentIdx
+                ].stateValues.text,
+            ).eq("hi");
 
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("sec2")]
-                    .activeChildren[1].componentIdx
-            ].stateValues.text,
-        ).eq("hi");
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("sec3")]
-                    .activeChildren[1].componentIdx
-            ].stateValues.text,
-        ).eq("Reference $p does not add ability to reference names: (＿, ＿).");
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("sec4")]
-                    .activeChildren[1].componentIdx
-            ].stateValues.text,
-        ).eq("Nor can one reference by names from the group: (＿, ＿).");
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("sec5")]
-                    .activeChildren[1].componentIdx
-            ].stateValues.text,
-        ).eq("Nor by an index into the group: ＿.");
-        expect(
-            stateVariables[
-                stateVariables[await resolvePathToNodeIdx("sec5")]
-                    .activeChildren[2].componentIdx
-            ].componentType,
-        ).eq("_missing");
-    });
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("sec2")]
+                        .activeChildren[1].componentIdx
+                ].stateValues.text,
+            ).eq("hi");
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("sec3")]
+                        .activeChildren[1].componentIdx
+                ].stateValues.text,
+            ).eq(
+                "Reference $p does not add ability to reference names: (＿, ＿).",
+            );
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("sec4")]
+                        .activeChildren[1].componentIdx
+                ].stateValues.text,
+            ).eq("Nor can one reference by names from the group: (＿, ＿).");
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("sec5")]
+                        .activeChildren[1].componentIdx
+                ].stateValues.text,
+            ).eq("Nor by an index into the group: ＿.");
+            expect(
+                stateVariables[
+                    stateVariables[await resolvePathToNodeIdx("sec5")]
+                        .activeChildren[2].componentIdx
+                ].componentType,
+            ).eq("_missing");
+        },
+    );
 
     it("dynamically change index resolutions with reference inside composite", async () => {
         // Note: cypress test of same name in `renderCommas.cy.js` tests the DOM
@@ -7919,9 +8028,12 @@ describe("Extend and references tests @group2", async () => {
             ).eqls([1, 2, 5]);
         });
 
-        it("an attribute searches the component's written descendants, then the component, ahead of a same-named sibling", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "an attribute searches the component's written descendants, then the component, ahead of a same-named sibling",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="orig"><title>o</title></section>
 <group name="G">
     <section name="h" hide="$h"><boolean name="h">true</boolean></section>
@@ -7932,45 +8044,49 @@ describe("Extend and references tests @group2", async () => {
     <section name="b" copy="$orig" hide="$b.hb"><boolean name="hb">false</boolean></section>
 </group>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            // A same-named descendant comes first, on an ordinary element and on a copy
-            for (const index of [1, 2]) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[
-                        await sectionOfG(core, resolvePathToNodeIdx, index)
-                    ].stateValues.hidden,
-                    `section ${index}`,
-                ).eq(true);
-            }
-            // Then the component itself, ahead of a same-named sibling
-            for (const [index, hidden] of [
-                [3, true],
-                [4, false],
-                [5, true],
-                [6, false],
-            ] as [number, boolean][]) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[
-                        await sectionOfG(core, resolvePathToNodeIdx, index)
-                    ].stateValues.hidden,
-                    `section ${index}`,
-                ).eq(hidden);
-            }
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                // A same-named descendant comes first, on an ordinary element and on a copy
+                for (const index of [1, 2]) {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[
+                            await sectionOfG(core, resolvePathToNodeIdx, index)
+                        ].stateValues.hidden,
+                        `section ${index}`,
+                    ).eq(true);
+                }
+                // Then the component itself, ahead of a same-named sibling
+                for (const [index, hidden] of [
+                    [3, true],
+                    [4, false],
+                    [5, true],
+                    [6, false],
+                ] as [number, boolean][]) {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[
+                            await sectionOfG(core, resolvePathToNodeIdx, index)
+                        ].stateValues.hidden,
+                        `section ${index}`,
+                    ).eq(hidden);
+                }
+            },
+        );
 
-        it("a child searches its component's written descendants, then the component, ahead of a same-named sibling", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a child searches its component's written descendants, then the component, ahead of a same-named sibling",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="orig"><title>o</title></section>
 <group name="G">
     <section name="k"><text name="k">inner</text><p name="q">$k</p></section>
@@ -7981,34 +8097,35 @@ describe("Extend and references tests @group2", async () => {
     <section name="n" copy="$orig"><text name="v">second</text><p name="q">$n.v</p></section>
 </group>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            for (const [index, text] of [
-                [1, "inner"],
-                [2, "inner"],
-                [3, "first"],
-                [4, "second"],
-                [5, "first"],
-                [6, "second"],
-            ] as [number, string][]) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                const section = await sectionOfG(
-                    core,
-                    resolvePathToNodeIdx,
-                    index,
-                );
-                const q = stateVariables[section].activeChildren.find(
-                    (child: any) => child.componentType === "p",
-                ).componentIdx;
-                expect(
-                    stateVariables[q].stateValues.text,
-                    `section ${index}`,
-                ).eq(text);
-            }
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                for (const [index, text] of [
+                    [1, "inner"],
+                    [2, "inner"],
+                    [3, "first"],
+                    [4, "second"],
+                    [5, "first"],
+                    [6, "second"],
+                ] as [number, string][]) {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const section = await sectionOfG(
+                        core,
+                        resolvePathToNodeIdx,
+                        index,
+                    );
+                    const q = stateVariables[section].activeChildren.find(
+                        (child: any) => child.componentType === "p",
+                    ).componentIdx;
+                    expect(
+                        stateVariables[q].stateValues.text,
+                        `section ${index}`,
+                    ).eq(text);
+                }
+            },
+        );
     });
 });

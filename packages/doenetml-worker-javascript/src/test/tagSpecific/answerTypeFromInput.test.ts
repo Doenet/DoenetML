@@ -125,70 +125,11 @@ describe("An answer's type comes from its input (D55) @group4", () => {
         expect(credit).eq(0);
     });
 
-    it("with no input, one award's typed content decides every award's type", async () => {
-        const doenetML = `<answer name="a"><award><text>hello</text></award><award credit="0.5">hi</award></answer>`;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-        const answerIdx = await resolvePathToNodeIdx("a");
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const inputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
-        expect(stateVariables[inputIdx].componentType).eq("textInput");
-
-        await updateTextInputValue({
-            text: "hi",
-            componentIdx: inputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(0.5);
-
-        await updateTextInputValue({
-            text: "hello",
-            componentIdx: inputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
-        expect(coded(core, "warnings")).eqls([]);
-    });
-
-    it("with no input, a reference's type decides, and picks the input added", async () => {
-        for (const [doenetML, inputType, value, kind] of [
-            [
-                `<text name="t">hello</text><answer name="a">$t</answer>`,
-                "textInput",
-                "hello",
-                "text",
-            ],
-            [
-                `<text name="t">hello</text><answer name="a"><award>$t</award></answer>`,
-                "textInput",
-                "hello",
-                "text",
-            ],
-            [
-                `<boolean name="b">true</boolean><answer name="a">$b</answer>`,
-                "booleanInput",
-                true,
-                "boolean",
-            ],
-            [
-                `<textInput name="ti" prefill="hello"/><answer name="a">$ti</answer>`,
-                "textInput",
-                "hello",
-                "text",
-            ],
-            [
-                `<math name="m">x+1</math><answer name="a">$m</answer>`,
-                "mathInput",
-                "x+1",
-                "math",
-            ],
-        ] as const) {
+    it(
+        "with no input, one award's typed content decides every award's type",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<answer name="a"><award><text>hello</text></award><award credit="0.5">hi</award></answer>`;
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML,
             });
@@ -200,90 +141,181 @@ describe("An answer's type comes from its input (D55) @group4", () => {
             const inputIdx =
                 stateVariables[answerIdx].stateValues.inputChildren[0]
                     .componentIdx;
-            expect(stateVariables[inputIdx].componentType, doenetML).eq(
-                inputType,
-            );
-            if (kind === "text") {
-                await updateTextInputValue({
-                    text: value as string,
-                    componentIdx: inputIdx,
-                    core,
-                });
-            } else if (kind === "boolean") {
-                await updateBooleanInputValue({
-                    boolean: value as boolean,
-                    componentIdx: inputIdx,
-                    core,
-                });
-            } else {
-                await updateMathInputValue({
-                    latex: value as string,
-                    componentIdx: inputIdx,
-                    core,
-                });
-            }
-            await submitAnswer({ componentIdx: answerIdx, core });
-            stateVariables = await core.returnAllStateVariables(false, true);
-            expect(
-                stateVariables[answerIdx].stateValues.creditAchieved,
-                doenetML,
-            ).eq(1);
-            expect(coded(core, "warnings"), doenetML).eqls([]);
-        }
-    });
+            expect(stateVariables[inputIdx].componentType).eq("textInput");
 
-    it("type is needed only when nothing else decides, and one that agrees is allowed", async () => {
-        for (const doenetML of [
-            `<answer name="a" type="text"><textInput name="in"/>hello there</answer>`,
-            `<answer name="a" type="text">hello there</answer>`,
-            `<answer name="a"><text>hello there</text></answer>`,
-            `<answer name="a"><textInput name="in"/><award><text>hello there</text></award></answer>`,
-        ]) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            const answerIdx = await resolvePathToNodeIdx("a");
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const inputIdx =
-                stateVariables[answerIdx].stateValues.inputChildren[0]
-                    .componentIdx;
             await updateTextInputValue({
-                text: "hello there",
+                text: "hi",
                 componentIdx: inputIdx,
                 core,
             });
             await submitAnswer({ componentIdx: answerIdx, core });
             stateVariables = await core.returnAllStateVariables(false, true);
-            expect(
-                stateVariables[answerIdx].stateValues.creditAchieved,
-                doenetML,
-            ).eq(1);
-            expect(coded(core, "errors"), doenetML).eqls([]);
-            expect(coded(core, "warnings"), doenetML).eqls([]);
-        }
-    });
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(
+                0.5,
+            );
 
-    it("plain text with nothing to decide its type is still a math", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<answer name="a">x+1</answer>`,
-        });
-        const answerIdx = await resolvePathToNodeIdx("a");
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const inputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
-        expect(stateVariables[inputIdx].componentType).eq("mathInput");
-        await updateMathInputValue({
-            latex: "1+x",
-            componentIdx: inputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
-    });
+            await updateTextInputValue({
+                text: "hello",
+                componentIdx: inputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
+            expect(coded(core, "warnings")).eqls([]);
+        },
+    );
+
+    it(
+        "with no input, a reference's type decides, and picks the input added",
+        { tags: ["internal"] },
+        async () => {
+            for (const [doenetML, inputType, value, kind] of [
+                [
+                    `<text name="t">hello</text><answer name="a">$t</answer>`,
+                    "textInput",
+                    "hello",
+                    "text",
+                ],
+                [
+                    `<text name="t">hello</text><answer name="a"><award>$t</award></answer>`,
+                    "textInput",
+                    "hello",
+                    "text",
+                ],
+                [
+                    `<boolean name="b">true</boolean><answer name="a">$b</answer>`,
+                    "booleanInput",
+                    true,
+                    "boolean",
+                ],
+                [
+                    `<textInput name="ti" prefill="hello"/><answer name="a">$ti</answer>`,
+                    "textInput",
+                    "hello",
+                    "text",
+                ],
+                [
+                    `<math name="m">x+1</math><answer name="a">$m</answer>`,
+                    "mathInput",
+                    "x+1",
+                    "math",
+                ],
+            ] as const) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const answerIdx = await resolvePathToNodeIdx("a");
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const inputIdx =
+                    stateVariables[answerIdx].stateValues.inputChildren[0]
+                        .componentIdx;
+                expect(stateVariables[inputIdx].componentType, doenetML).eq(
+                    inputType,
+                );
+                if (kind === "text") {
+                    await updateTextInputValue({
+                        text: value as string,
+                        componentIdx: inputIdx,
+                        core,
+                    });
+                } else if (kind === "boolean") {
+                    await updateBooleanInputValue({
+                        boolean: value as boolean,
+                        componentIdx: inputIdx,
+                        core,
+                    });
+                } else {
+                    await updateMathInputValue({
+                        latex: value as string,
+                        componentIdx: inputIdx,
+                        core,
+                    });
+                }
+                await submitAnswer({ componentIdx: answerIdx, core });
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[answerIdx].stateValues.creditAchieved,
+                    doenetML,
+                ).eq(1);
+                expect(coded(core, "warnings"), doenetML).eqls([]);
+            }
+        },
+    );
+
+    it(
+        "type is needed only when nothing else decides, and one that agrees is allowed",
+        { tags: ["internal"] },
+        async () => {
+            for (const doenetML of [
+                `<answer name="a" type="text"><textInput name="in"/>hello there</answer>`,
+                `<answer name="a" type="text">hello there</answer>`,
+                `<answer name="a"><text>hello there</text></answer>`,
+                `<answer name="a"><textInput name="in"/><award><text>hello there</text></award></answer>`,
+            ]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const answerIdx = await resolvePathToNodeIdx("a");
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const inputIdx =
+                    stateVariables[answerIdx].stateValues.inputChildren[0]
+                        .componentIdx;
+                await updateTextInputValue({
+                    text: "hello there",
+                    componentIdx: inputIdx,
+                    core,
+                });
+                await submitAnswer({ componentIdx: answerIdx, core });
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[answerIdx].stateValues.creditAchieved,
+                    doenetML,
+                ).eq(1);
+                expect(coded(core, "errors"), doenetML).eqls([]);
+                expect(coded(core, "warnings"), doenetML).eqls([]);
+            }
+        },
+    );
+
+    it(
+        "plain text with nothing to decide its type is still a math",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<answer name="a">x+1</answer>`,
+            });
+            const answerIdx = await resolvePathToNodeIdx("a");
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const inputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
+            expect(stateVariables[inputIdx].componentType).eq("mathInput");
+            await updateMathInputValue({
+                latex: "1+x",
+                componentIdx: inputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
+        },
+    );
 
     it("a type that disagrees with the input is an error at load, and the input's type is used", async () => {
         const { credit, core } = await creditFor({
@@ -302,87 +334,100 @@ describe("An answer's type comes from its input (D55) @group4", () => {
         expect(error.position?.start.column).eq(18);
     });
 
-    it("a type in another case is read as its keyword, and one that names no type is still a warning", async () => {
-        for (const doenetML of [
-            `<answer name="a" type="Text"><textInput name="in"/>hello</answer>`,
-            `<answer name="a" type="TEXT">hello<textInput name="in"/></answer>`,
-        ]) {
-            const { credit, core } = await creditFor({
-                doenetML,
+    it(
+        "a type in another case is read as its keyword, and one that names no type is still a warning",
+        { tags: ["internal"] },
+        async () => {
+            for (const doenetML of [
+                `<answer name="a" type="Text"><textInput name="in"/>hello</answer>`,
+                `<answer name="a" type="TEXT">hello<textInput name="in"/></answer>`,
+            ]) {
+                const { credit, core } = await creditFor({
+                    doenetML,
+                    kind: "text",
+                    value: "hello",
+                });
+                expect(credit, doenetML).eq(1);
+                expect(coded(core, "warnings"), doenetML).eqls([]);
+                expect(coded(core, "errors"), doenetML).eqls([]);
+            }
+
+            // with no input, it picks the input added
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<answer name="a" type="TEXT">hello</answer>`,
+            });
+            const answerIdx = await resolvePathToNodeIdx("a");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const inputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
+            expect(stateVariables[inputIdx].componentType).eq("textInput");
+            expect(coded(core, "warnings")).eqls([]);
+
+            // the input decides, and the `type` that names no type is reported
+            const { credit, core: core2 } = await creditFor({
+                doenetML: `<answer name="a" type="bogus"><textInput name="in"/>hello</answer>`,
                 kind: "text",
                 value: "hello",
             });
-            expect(credit, doenetML).eq(1);
-            expect(coded(core, "warnings"), doenetML).eqls([]);
-            expect(coded(core, "errors"), doenetML).eqls([]);
-        }
+            expect(credit).eq(1);
+            expect(coded(core2, "warnings")).eqls([
+                "doenet-w0078: Invalid type for answer: bogus",
+            ]);
 
-        // with no input, it picks the input added
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<answer name="a" type="TEXT">hello</answer>`,
-        });
-        const answerIdx = await resolvePathToNodeIdx("a");
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const inputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
-        expect(stateVariables[inputIdx].componentType).eq("textInput");
-        expect(coded(core, "warnings")).eqls([]);
-
-        // the input decides, and the `type` that names no type is reported
-        const { credit, core: core2 } = await creditFor({
-            doenetML: `<answer name="a" type="bogus"><textInput name="in"/>hello</answer>`,
-            kind: "text",
-            value: "hello",
-        });
-        expect(credit).eq(1);
-        expect(coded(core2, "warnings")).eqls([
-            "doenet-w0078: Invalid type for answer: bogus",
-        ]);
-
-        // also when nothing is decided (more than one input)
-        const { core: core3 } = await createTestCore({
-            doenetML: `<answer name="a" type="Text"><textInput name="t1"/><textInput name="t2"/><award><when>$t1 = $t2</when></award></answer>`,
-        });
-        expect(coded(core3, "warnings")).eqls([]);
-    });
-
-    it("a type with spaces around it is read as its keyword", async () => {
-        // `type` trims, as its valid values do
-        const { credit, core, stateVariables, resolvePathToNodeIdx } =
-            await creditFor({
-                doenetML: `<answer name="a" type="text "><textInput name="in"/>hello</answer>`,
-                kind: "text",
-                value: "hello",
+            // also when nothing is decided (more than one input)
+            const { core: core3 } = await createTestCore({
+                doenetML: `<answer name="a" type="Text"><textInput name="t1"/><textInput name="t2"/><award><when>$t1 = $t2</when></award></answer>`,
             });
-        expect(credit).eq(1);
-        expect(coded(core, "warnings")).eqls([]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.type,
-        ).eq("text");
+            expect(coded(core3, "warnings")).eqls([]);
+        },
+    );
 
-        // with no input, it picks the input added
-        const { core: core2, resolvePathToNodeIdx: resolve2 } =
-            await createTestCore({
-                doenetML: `<answer name="a" type=" Text ">hello</answer>`,
+    it(
+        "a type with spaces around it is read as its keyword",
+        { tags: ["internal"] },
+        async () => {
+            // `type` trims, as its valid values do
+            const { credit, core, stateVariables, resolvePathToNodeIdx } =
+                await creditFor({
+                    doenetML: `<answer name="a" type="text "><textInput name="in"/>hello</answer>`,
+                    kind: "text",
+                    value: "hello",
+                });
+            expect(credit).eq(1);
+            expect(coded(core, "warnings")).eqls([]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .type,
+            ).eq("text");
+
+            // with no input, it picks the input added
+            const { core: core2, resolvePathToNodeIdx: resolve2 } =
+                await createTestCore({
+                    doenetML: `<answer name="a" type=" Text ">hello</answer>`,
+                });
+            const stateVariables2 = await core2.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(await inputTagOf(stateVariables2, await resolve2("a"))).eq(
+                "textInput",
+            );
+            expect(coded(core2, "warnings")).eqls([]);
+
+            // and one that disagrees with the input is still the error
+            const { core: core3 } = await createTestCore({
+                doenetML: `<answer name="a" type=" math"><textInput/>hello</answer>`,
             });
-        const stateVariables2 = await core2.returnAllStateVariables(
-            false,
-            true,
-        );
-        expect(await inputTagOf(stateVariables2, await resolve2("a"))).eq(
-            "textInput",
-        );
-        expect(coded(core2, "warnings")).eqls([]);
-
-        // and one that disagrees with the input is still the error
-        const { core: core3 } = await createTestCore({
-            doenetML: `<answer name="a" type=" math"><textInput/>hello</answer>`,
-        });
-        expect(coded(core3, "errors").map((e) => e.slice(0, 12))).eqls([
-            "doenet-e0092",
-        ]);
-        expect(coded(core3, "warnings")).eqls([]);
-    });
+            expect(coded(core3, "errors").map((e) => e.slice(0, 12))).eqls([
+                "doenet-e0092",
+            ]);
+            expect(coded(core3, "warnings")).eqls([]);
+        },
+    );
 
     it("a reference to an input written in the answer is content, not an input written inside", async () => {
         // `$ti` is wrapped in an award and compared with the input the
@@ -407,25 +452,37 @@ describe("An answer's type comes from its input (D55) @group4", () => {
         expect(credit).eq(1);
     });
 
-    it("a reference to a property of a subtype of text is a text", async () => {
-        // `$m.latex` reads a `<latex>`, which is a text
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<math name="m">x</math><answer name="a">$m.latex</answer>
+    it(
+        "a reference to a property of a subtype of text is a text",
+        { tags: ["internal"] },
+        async () => {
+            // `$m.latex` reads a `<latex>`, which is a text
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<math name="m">x</math><answer name="a">$m.latex</answer>
 <answer name="b"><mathInput/><award>$m.latex</award></answer>`,
-        });
-        const answerIdx = await resolvePathToNodeIdx("a");
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const inputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
-        expect(stateVariables[inputIdx].componentType).eq("textInput");
-        await updateTextInputValue({ text: "x", componentIdx: inputIdx, core });
-        await submitAnswer({ componentIdx: answerIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
-        expect(coded(core, "warnings")).eqls([
-            "doenet-w0205: `$m.latex` gives a `text`, which is compared with the answer's `<mathInput>`, which gives a `math`, so it can never earn credit. Compare a `math`, or use an input that gives a `text`.",
-        ]);
-    });
+            });
+            const answerIdx = await resolvePathToNodeIdx("a");
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const inputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
+            expect(stateVariables[inputIdx].componentType).eq("textInput");
+            await updateTextInputValue({
+                text: "x",
+                componentIdx: inputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
+            expect(coded(core, "warnings")).eqls([
+                "doenet-w0205: `$m.latex` gives a `text`, which is compared with the answer's `<mathInput>`, which gives a `math`, so it can never earn credit. Compare a `math`, or use an input that gives a `text`.",
+            ]);
+        },
+    );
 
     it("award content of another type than the input is a warning at load", async () => {
         const { credit, core } = await creditFor({
@@ -470,36 +527,43 @@ describe("An answer's type comes from its input (D55) @group4", () => {
         expect(coded(core2, "warnings")).eqls([]);
     });
 
-    it("only the content the answer's sugar wraps in an award is compared", async () => {
-        // The sugar wraps one run of content, up to the next award, input
-        // or `<considerAsResponses>` after it; what follows is an invalid
-        // child of the answer, compared with nothing.
-        const { core } = await createTestCore({
-            doenetML: `<answer name="a"><textInput/> <award><text>hello</text></award> <math>x</math></answer>`,
-        });
-        expect(coded(core, "warnings")).eqls([]);
+    it(
+        "only the content the answer's sugar wraps in an award is compared",
+        { tags: ["internal"] },
+        async () => {
+            // The sugar wraps one run of content, up to the next award, input
+            // or `<considerAsResponses>` after it; what follows is an invalid
+            // child of the answer, compared with nothing.
+            const { core } = await createTestCore({
+                doenetML: `<answer name="a"><textInput/> <award><text>hello</text></award> <math>x</math></answer>`,
+            });
+            expect(coded(core, "warnings")).eqls([]);
 
-        const { core: core2 } = await createTestCore({
-            doenetML: `<answer name="a"><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>`,
-        });
-        expect(coded(core2, "warnings")).eqls([
-            "doenet-w0205: This `<math>` is compared with the answer's `<textInput>`, which gives a `text`, so it can never earn credit. Write it as a `text`, or use an input of its type.",
-        ]);
+            const { core: core2 } = await createTestCore({
+                doenetML: `<answer name="a"><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>`,
+            });
+            expect(coded(core2, "warnings")).eqls([
+                "doenet-w0205: This `<math>` is compared with the answer's `<textInput>`, which gives a `text`, so it can never earn credit. Write it as a `text`, or use an input of its type.",
+            ]);
 
-        // and only it decides the type: the `<math>` left after the award
-        // is not compared
-        const { core: core3, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<answer name="a"><text>hello</text><award><text>hi</text></award><math>y</math></answer>`,
-        });
-        const stateVariables3 = await core3.returnAllStateVariables(
-            false,
-            true,
-        );
-        expect(
-            await inputTagOf(stateVariables3, await resolvePathToNodeIdx("a")),
-        ).eq("textInput");
-        expect(coded(core3, "warnings")).eqls([]);
-    });
+            // and only it decides the type: the `<math>` left after the award
+            // is not compared
+            const { core: core3, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<answer name="a"><text>hello</text><award><text>hi</text></award><math>y</math></answer>`,
+            });
+            const stateVariables3 = await core3.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                await inputTagOf(
+                    stateVariables3,
+                    await resolvePathToNodeIdx("a"),
+                ),
+            ).eq("textInput");
+            expect(coded(core3, "warnings")).eqls([]);
+        },
+    );
 
     it("an award with content and no when, in an answer with more than one input, is a warning", async () => {
         const { credit, core } = await creditFor({
@@ -599,50 +663,58 @@ describe("An answer's type comes from its input (D55) @group4", () => {
         ]);
     });
 
-    it("a reference to a when is its value, a boolean compared with the input", async () => {
-        const when = `<number name="n">1</number><when name="w">$n = 1</when>`;
+    it(
+        "a reference to a when is its value, a boolean compared with the input",
+        { tags: ["internal"] },
+        async () => {
+            const when = `<number name="n">1</number><when name="w">$n = 1</when>`;
 
-        // with no input, it decides a boolean, so a `<booleanInput>` is added
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `${when}<answer name="a">$w</answer>`,
-        });
-        const answerIdx = await resolvePathToNodeIdx("a");
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const inputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
-        expect(stateVariables[inputIdx].componentType).eq("booleanInput");
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: inputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: answerIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
-        expect(coded(core, "warnings")).eqls([]);
+            // with no input, it decides a boolean, so a `<booleanInput>` is added
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `${when}<answer name="a">$w</answer>`,
+            });
+            const answerIdx = await resolvePathToNodeIdx("a");
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const inputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
+            expect(stateVariables[inputIdx].componentType).eq("booleanInput");
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: inputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: answerIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(1);
+            expect(coded(core, "warnings")).eqls([]);
 
-        // beside a text input, it can never earn credit
-        const { credit, core: core2 } = await creditFor({
-            doenetML: `${when}<answer name="a"><textInput name="in"/><award>$w</award></answer>`,
-            kind: "text",
-            value: "true",
-        });
-        expect(credit).eq(0);
-        expect(coded(core2, "warnings")).eqls([
-            "doenet-w0205: `$w` gives a `boolean`, which is compared with the answer's `<textInput>`, which gives a `text`, so it can never earn credit. Compare a `text`, or use an input that gives a `boolean`.",
-        ]);
+            // beside a text input, it can never earn credit
+            const { credit, core: core2 } = await creditFor({
+                doenetML: `${when}<answer name="a"><textInput name="in"/><award>$w</award></answer>`,
+                kind: "text",
+                value: "true",
+            });
+            expect(credit).eq(0);
+            expect(coded(core2, "warnings")).eqls([
+                "doenet-w0205: `$w` gives a `boolean`, which is compared with the answer's `<textInput>`, which gives a `text`, so it can never earn credit. Compare a `text`, or use an input that gives a `boolean`.",
+            ]);
 
-        // with two inputs, it is compared with neither
-        const { credit: credit3, core: core3 } = await creditFor({
-            doenetML: `${when}<answer name="a"><mathInput name="in"/><mathInput/><award>$w</award></answer>`,
-            kind: "math",
-            value: "x",
-        });
-        expect(credit3).eq(0);
-        expect(coded(core3, "warnings")).eqls([
-            "doenet-w0206: This `<award>`'s content is compared with none of the answer's 2 inputs, so it can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`.",
-        ]);
-    });
+            // with two inputs, it is compared with neither
+            const { credit: credit3, core: core3 } = await creditFor({
+                doenetML: `${when}<answer name="a"><mathInput name="in"/><mathInput/><award>$w</award></answer>`,
+                kind: "math",
+                value: "x",
+            });
+            expect(credit3).eq(0);
+            expect(coded(core3, "warnings")).eqls([
+                "doenet-w0206: This `<award>`'s content is compared with none of the answer's 2 inputs, so it can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`.",
+            ]);
+        },
+    );
 
     it("a when comparing a text input is unchanged", async () => {
         const { credit, core } = await creditFor({
@@ -654,20 +726,28 @@ describe("An answer's type comes from its input (D55) @group4", () => {
         expect(coded(core, "warnings")).eqls([]);
     });
 
-    it("a choice answer and type=videoWatched are unchanged", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<answer name="a"><choice credit="1">yes</choice><choice>no</choice></answer>
+    it(
+        "a choice answer and type=videoWatched are unchanged",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<answer name="a"><choice credit="1">yes</choice><choice>no</choice></answer>
 <video name="v" youtube="tJ4ypc5L6uU" />
 <answer name="b" type="videoWatched" video="$v" />`,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const answerIdx = await resolvePathToNodeIdx("a");
-        const inputIdx =
-            stateVariables[answerIdx].stateValues.inputChildren[0].componentIdx;
-        expect(stateVariables[inputIdx].componentType).eq("choiceInput");
-        expect(coded(core, "errors")).eqls([]);
-        expect(coded(core, "warnings")).eqls([]);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const answerIdx = await resolvePathToNodeIdx("a");
+            const inputIdx =
+                stateVariables[answerIdx].stateValues.inputChildren[0]
+                    .componentIdx;
+            expect(stateVariables[inputIdx].componentType).eq("choiceInput");
+            expect(coded(core, "errors")).eqls([]);
+            expect(coded(core, "warnings")).eqls([]);
+        },
+    );
 
     it("an award copied into an answer with a text input is read as a text", async () => {
         const { credit, core } = await creditFor({
@@ -783,25 +863,29 @@ describe("An answer's type, after #2648 (#2657) @group4", () => {
         expect(doenetML.slice(start, end)).eqls(`type="banana"`);
     });
 
-    it("item 5: an award copied from outside the answer reads its text as the answer's type", async () => {
-        const { credit, core } = await answerCredit({
-            doenetML: `<award name="aw">hello</award>
+    it(
+        "item 5: an award copied from outside the answer reads its text as the answer's type",
+        { tags: ["internal"] },
+        async () => {
+            const { credit, core } = await answerCredit({
+                doenetML: `<award name="aw">hello</award>
             <answer name="a"><textInput/><award copy="$aw"/></answer>`,
-            kind: "text",
-            value: "hello",
-        });
-        expect(credit).eq(1);
-        expect(codedOf(core, /doenet-w020/)).eqls([]);
+                kind: "text",
+                value: "hello",
+            });
+            expect(credit).eq(1);
+            expect(codedOf(core, /doenet-w020/)).eqls([]);
 
-        // a math in a math answer is unchanged
-        const { credit: credit2 } = await answerCredit({
-            doenetML: `<award name="aw">x+x</award>
+            // a math in a math answer is unchanged
+            const { credit: credit2 } = await answerCredit({
+                doenetML: `<award name="aw">x+x</award>
             <answer name="a"><mathInput/><award copy="$aw"/></answer>`,
-            kind: "math",
-            value: "2x",
-        });
-        expect(credit2).eq(1);
-    });
+                kind: "math",
+                value: "2x",
+            });
+            expect(credit2).eq(1);
+        },
+    );
 
     it("item 6: an indexed reference to a repeat of whens is a condition", async () => {
         const { core } = await createTestCore({
@@ -842,27 +926,30 @@ describe("An answer's type, after #2648 (#2657) @group4", () => {
         ]);
     });
 
-    it("item 9: an answer copy with an award of its own uses its source's input", async () => {
-        const { credit, inputTypes } = await answerCredit({
-            doenetML: `<answer name="a1"><textInput/><award>hi</award></answer>
+    it(
+        "item 9: an answer copy with an award of its own uses its source's input",
+        { tags: ["internal"] },
+        async () => {
+            const { credit, inputTypes } = await answerCredit({
+                doenetML: `<answer name="a1"><textInput/><award>hi</award></answer>
             <answer name="a" copy="$a1"><award>yo</award></answer>`,
-            kind: "text",
-            value: "yo",
-        });
-        expect(inputTypes).eqls(["textInput"]);
-        expect(credit).eq(1);
+                kind: "text",
+                value: "yo",
+            });
+            expect(inputTypes).eqls(["textInput"]);
+            expect(credit).eq(1);
 
-        const { credit: credit2, inputTypes: inputTypes2 } = await answerCredit(
-            {
-                doenetML: `<answer name="a1"><award>1</award></answer>
+            const { credit: credit2, inputTypes: inputTypes2 } =
+                await answerCredit({
+                    doenetML: `<answer name="a1"><award>1</award></answer>
             <answer name="a" copy="$a1"><award>2</award></answer>`,
-                kind: "math",
-                value: "2",
-            },
-        );
-        expect(inputTypes2).eqls(["mathInput"]);
-        expect(credit2).eq(1);
-    });
+                    kind: "math",
+                    value: "2",
+                });
+            expect(inputTypes2).eqls(["mathInput"]);
+            expect(credit2).eq(1);
+        },
+    );
 
     it("item 10: a copy of a composite with no when, and a when inside a p, are not conditions", async () => {
         const { core } = await createTestCore({

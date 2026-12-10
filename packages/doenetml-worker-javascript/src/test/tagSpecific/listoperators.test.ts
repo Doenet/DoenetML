@@ -1270,12 +1270,15 @@ describe("List operator tag tests @group4", async () => {
             });
         });
 
-        it("a list of targets gives one index per target", async () => {
-            // The whole point of vectorizing `target`: mapping M draws onto
-            // their subpopulations takes one search operator, not M. The M
-            // results are still M `<math>` replacements.
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a list of targets gives one index per target",
+            { tags: ["internal"] },
+            async () => {
+                // The whole point of vectorizing `target`: mapping M draws onto
+                // their subpopulations takes one search operator, not M. The M
+                // results are still M `<math>` replacements.
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <numberList name="pop">30 45 12 60</numberList>
     <cumulativeSum name="cum">$pop</cumulativeSum>
     <numberList name="draws">1 30 31 88 147</numberList>
@@ -1285,41 +1288,42 @@ describe("List operator tag tests @group4", async () => {
     <p name="pSum"><sum>$which</sum></p>
     <numberList name="asNumbers">$which</numberList>
     `,
-            });
+                });
 
-            // individuals 1-30 are in subpopulation 1, 31-75 in 2,
-            // 76-87 in 3, 88-147 in 4
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pAll",
-                text: "1, 1, 2, 4, 4",
-            });
+                // individuals 1-30 are in subpopulation 1, 31-75 in 2,
+                // 76-87 in 3, 88-147 in 4
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pAll",
+                    text: "1, 1, 2, 4, 4",
+                });
 
-            // The result is a composite, so it indexes and aggregates like any
-            // other list.
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pThird",
-                text: "2",
-            });
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pSum",
-                text: "12",
-            });
+                // The result is a composite, so it indexes and aggregates like any
+                // other list.
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pThird",
+                    text: "2",
+                });
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pSum",
+                    text: "12",
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("asNumbers")]
-                    .stateValues.numbers,
-            ).eqls([1, 1, 2, 4, 4]);
-        });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("asNumbers")]
+                        .stateValues.numbers,
+                ).eqls([1, 1, 2, 4, 4]);
+            },
+        );
 
         it("a single target still reads as one index", async () => {
             // Returning a list made these composites, so the scalar reading —
@@ -1829,42 +1833,54 @@ describe("List operator tag tests @group4", async () => {
         // so an operator whose list is empty at that moment has to say what its
         // results will be rendered as before it has any.
 
-        it("cumulativeSum declares the math renderer with no children", async () => {
-            let { core } = await createTestCore({
-                doenetML: `
+        it(
+            "cumulativeSum declares the math renderer with no children",
+            { tags: ["internal"] },
+            async () => {
+                let { core } = await createTestCore({
+                    doenetML: `
     <numberList name="nl" />
     <cumulativeSum>$nl</cumulativeSum>
     `,
-            });
+                });
 
-            expect(core.core!.rendererTypesInDocument).toContain("math");
-        });
+                expect(core.core!.rendererTypesInDocument).toContain("math");
+            },
+        );
 
-        it("sortIndices declares the number renderer with no children", async () => {
-            let { core } = await createTestCore({
-                doenetML: `
+        it(
+            "sortIndices declares the number renderer with no children",
+            { tags: ["internal"] },
+            async () => {
+                let { core } = await createTestCore({
+                    doenetML: `
     <textList name="tl" />
     <sortIndices>$tl</sortIndices>
     `,
-            });
+                });
 
-            expect(core.core!.rendererTypesInDocument).toContain("number");
-        });
+                expect(core.core!.rendererTypesInDocument).toContain("number");
+            },
+        );
 
-        it("searchSorted declares the math renderer with no targets", async () => {
-            // An operator that searches for a list of targets starts with no
-            // replacements whenever that list is empty, so it too has to
-            // declare what its results will be rendered as. Nothing else here
-            // is a math, so the renderer can only have come from the operator.
-            let { core } = await createTestCore({
-                doenetML: `
+        it(
+            "searchSorted declares the math renderer with no targets",
+            { tags: ["internal"] },
+            async () => {
+                // An operator that searches for a list of targets starts with no
+                // replacements whenever that list is empty, so it too has to
+                // declare what its results will be rendered as. Nothing else here
+                // is a math, so the renderer can only have come from the operator.
+                let { core } = await createTestCore({
+                    doenetML: `
     <numberList name="cutoffs">10 20 30</numberList>
     <numberList name="none" />
     <searchSorted target="$none">$cutoffs</searchSorted>
     `,
-            });
+                });
 
-            expect(core.core!.rendererTypesInDocument).toContain("math");
-        });
+                expect(core.core!.rendererTypesInDocument).toContain("math");
+            },
+        );
     });
 });

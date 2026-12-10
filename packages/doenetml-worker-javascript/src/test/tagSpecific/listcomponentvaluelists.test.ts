@@ -261,9 +261,12 @@ describe("Value lists as list components @group4", async () => {
     // A math is one value, so a math whose value is a list is one entry,
     // alone or among other children (option D); a nested list contributes
     // its entries.
-    it("a nested list contributes its entries, and a list-valued math is one entry, alone or not", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a nested list contributes its entries, and a list-valued math is one entry, alone or not",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathList name="outer">a <mathList>b c</mathList> d</mathList>
     <numberList name="outerN">1 <numberList>2 3</numberList> 4</numberList>
     <!-- a math whose value is a list is computed (a written one is doenet-e0098) -->
@@ -279,50 +282,54 @@ describe("Value lists as list components @group4", async () => {
     <p name="counts"><count>$outer</count> <count>$alone</count> <count>$with</count> <count>$aloneN</count></p>
     <mathInput name="mi2" bindValueTo="$outer[2]" />
     `,
-        });
+            });
 
-        async function check(expected: Record<string, string>) {
+            async function check(expected: Record<string, string>) {
+                expect(
+                    await textsOf(core, resolvePathToNodeIdx, [
+                        "pouter",
+                        "pouterN",
+                        "palone",
+                        "pwith",
+                        "index",
+                        "counts",
+                    ]),
+                ).eqls(expected);
+            }
+
+            await check({
+                pouter: "a, b, c, d",
+                pouterN: "1, 2, 3, 4",
+                palone: "1, 2, 3",
+                pwith: "1, 2, 3, 4",
+                index: "c 3 1, 2, 3 4",
+                counts: "4 1 2 1",
+            });
+            // a list is not a number
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
             expect(
-                await textsOf(core, resolvePathToNodeIdx, [
-                    "pouter",
-                    "pouterN",
-                    "palone",
-                    "pwith",
-                    "index",
-                    "counts",
-                ]),
-            ).eqls(expected);
-        }
+                stateVariables[await resolvePathToNodeIdx("aloneN")].stateValues
+                    .numbers,
+            ).eqls([NaN]);
 
-        await check({
-            pouter: "a, b, c, d",
-            pouterN: "1, 2, 3, 4",
-            palone: "1, 2, 3",
-            pwith: "1, 2, 3, 4",
-            index: "c 3 1, 2, 3 4",
-            counts: "4 1 2 1",
-        });
-        // a list is not a number
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("aloneN")].stateValues
-                .numbers,
-        ).eqls([NaN]);
-
-        await updateMathInputValue({
-            latex: "e",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        await check({
-            pouter: "a, e, c, d",
-            pouterN: "1, 2, 3, 4",
-            palone: "1, 2, 3",
-            pwith: "1, 2, 3, 4",
-            index: "c 3 1, 2, 3 4",
-            counts: "4 1 2 1",
-        });
-    });
+            await updateMathInputValue({
+                latex: "e",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
+            await check({
+                pouter: "a, e, c, d",
+                pouterN: "1, 2, 3, 4",
+                palone: "1, 2, 3",
+                pwith: "1, 2, 3, 4",
+                index: "c 3 1, 2, 3 4",
+                counts: "4 1 2 1",
+            });
+        },
+    );
 
     it("a value written through an entry, before and after a reload", async () => {
         const doenetML = `
@@ -526,9 +533,12 @@ describe("Value lists as list components @group4", async () => {
         expect(types.filter((t) => t === "boolean")).toHaveLength(0);
     });
 
-    it("a reference to an array of values is one list, which takes writes", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference to an array of values is one list, which takes writes",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <point name="P" displayDigits="2">(1.23456, 2.34567)</point>
     <math name="m" functionSymbols="f g h" />
     <p name="pxs">$P.xs</p>
@@ -537,33 +547,43 @@ describe("Value lists as list components @group4", async () => {
     <p name="pl">$l</p>
     <mathInput name="mi" bindValueTo="$l[2]" />
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const childTypes = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].activeChildren.map(
-                (child: any) => child.componentType,
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-        expect(await childTypes("pxs")).eqls(["mathList"]);
-        expect(await childTypes("ptext")).eqls(["textList"]);
+            const childTypes = async (name: string) =>
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].activeChildren.map((child: any) => child.componentType);
+            expect(await childTypes("pxs")).eqls(["mathList"]);
+            expect(await childTypes("ptext")).eqls(["textList"]);
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["pxs", "ptext", "pl"]),
-            // (an array of texts of a math, where it was `$c.text` of a
-            // `<cumulativeSum>`, which names nothing since D59: a list's text is
-            // not a property of its own)
-        ).eqls({ pxs: "1.2, 2.3", ptext: "f, g, h", pl: "1.2, 2.3" });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "pxs",
+                    "ptext",
+                    "pl",
+                ]),
+                // (an array of texts of a math, where it was `$c.text` of a
+                // `<cumulativeSum>`, which names nothing since D59: a list's text is
+                // not a property of its own)
+            ).eqls({ pxs: "1.2, 2.3", ptext: "f, g, h", pl: "1.2, 2.3" });
 
-        await updateMathInputValue({
-            latex: "7",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pxs", "pl"])).eqls({
-            pxs: "1.2, 7",
-            pl: "1.2, 7",
-        });
-    });
+            await updateMathInputValue({
+                latex: "7",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["pxs", "pl"]),
+            ).eqls({
+                pxs: "1.2, 7",
+                pl: "1.2, 7",
+            });
+        },
+    );
 
     it("a copy of a list is its DoenetML pasted, whose references stay live", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -950,9 +970,12 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("the children of an extend of a list are reached in a group extend, a repeat, with maxNumber, and as their number changes", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "the children of an extend of a list are reached in a group extend, a repeat, with maxNumber, and as their number changes",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="x" />
     <mathInput name="k" prefill="2" />
     <group name="g"><mathList name="gl"><math name="h">$mi</math> 3</mathList></group>
@@ -972,74 +995,76 @@ describe("Value lists as list components @group4", async () => {
     <p name="refs">$l $l</p>
     <p name="rpRef">$rp</p>
     `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "p",
-                "rp[1].q",
-                "rp[2].q",
-                "rp[2].re.h",
-            ]),
-        ).eqls({
-            p: "x | x, 3 | x | x | 1 | 1, 5, 6",
-            "rp[1].q": "1 x",
-            "rp[2].q": "2 x",
-            "rp[2].re.h": "2 x",
-        });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "p",
+                    "rp[1].q",
+                    "rp[2].q",
+                    "rp[2].re.h",
+                ]),
+            ).eqls({
+                p: "x | x, 3 | x | x | 1 | 1, 5, 6",
+                "rp[1].q": "1 x",
+                "rp[2].q": "2 x",
+                "rp[2].re.h": "2 x",
+            });
 
-        // a reference to the list, or to a repeat holding lists, has no
-        // name to reach their children through, so they are made without
-        // them
-        const refs = core.core!._components[await resolvePathToNodeIdx("refs")];
-        for (const child of refs.activeChildren) {
-            if (typeof child === "object") {
-                expect(child.componentType).eq("mathList");
-                expect(child.definingChildren).eqls([]);
+            // a reference to the list, or to a repeat holding lists, has no
+            // name to reach their children through, so they are made without
+            // them
+            const refs =
+                core.core!._components[await resolvePathToNodeIdx("refs")];
+            for (const child of refs.activeChildren) {
+                if (typeof child === "object") {
+                    expect(child.componentType).eq("mathList");
+                    expect(child.definingChildren).eqls([]);
+                }
             }
-        }
-        const listsIn = (component: any): any[] =>
-            (component.activeChildren ?? []).flatMap((child: any) =>
-                typeof child !== "object"
-                    ? []
-                    : child.componentType === "mathList"
-                      ? [child]
-                      : listsIn(child),
+            const listsIn = (component: any): any[] =>
+                (component.activeChildren ?? []).flatMap((child: any) =>
+                    typeof child !== "object"
+                        ? []
+                        : child.componentType === "mathList"
+                          ? [child]
+                          : listsIn(child),
+                );
+            const rpRefLists = listsIn(
+                core.core!._components[await resolvePathToNodeIdx("rpRef")],
             );
-        const rpRefLists = listsIn(
-            core.core!._components[await resolvePathToNodeIdx("rpRef")],
-        );
-        expect(rpRefLists.length).eq(4);
-        for (const list of rpRefLists) {
-            expect(list.definingChildren).eqls([]);
-        }
+            expect(rpRefLists.length).eq(4);
+            for (const list of rpRefLists) {
+                expect(list.definingChildren).eqls([]);
+            }
 
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("k"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["p", "rp[2].q"]),
-        ).eqls({
-            p: "y | y, 3 | y | y | 1 | 1, 5, 6, 7, 8",
-            "rp[2].q": "2 y",
-        });
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("k"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p", "rp[2].q"]),
+            ).eqls({
+                p: "y | y, 3 | y | y | 1 | 1, 5, 6, 7, 8",
+                "rp[2].q": "2 y",
+            });
 
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("k"),
-            core,
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
-            p: "y | y, 3 | y | y | 1 | 1",
-        });
-    });
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("k"),
+                core,
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
+                p: "y | y, 3 | y | y | 1 | 1",
+            });
+        },
+    );
 
     it("the children of a list that extends another are reached through an extend of a component holding it", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

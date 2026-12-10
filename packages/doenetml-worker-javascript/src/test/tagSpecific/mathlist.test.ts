@@ -42,7 +42,7 @@ describe("MathList tag tests @group3", async () => {
         }
     }
 
-    it("mathList from string", async () => {
+    it("mathList from string", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><mathList name="ml1">a 1+1 </mathList></p>
@@ -59,7 +59,7 @@ describe("MathList tag tests @group3", async () => {
         });
     });
 
-    it("mathList with error in string", async () => {
+    it("mathList with error in string", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><mathList name="ml1">a @  1+1 </mathList></p>
@@ -108,7 +108,7 @@ describe("MathList tag tests @group3", async () => {
         );
     });
 
-    it("mathList with math children", async () => {
+    it("mathList with math children", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><mathList name="ml1">
@@ -144,28 +144,35 @@ describe("MathList tag tests @group3", async () => {
         });
     });
 
-    it("mathList with math and string children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathList with math and string children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><mathList name="ml1">
       <math>a</math> q <math>1+1</math>h
     </mathList></p>
     `,
-        });
+            });
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml1",
-            pName: "p",
-            text: "a, q, 1 + 1, h",
-            maths: ["a", "q", ["+", 1, 1], "h"],
-        });
-    });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml1",
+                pName: "p",
+                text: "a, q, 1 + 1, h",
+                maths: ["a", "q", ["+", 1, 1], "h"],
+            });
+        },
+    );
 
-    it("mathList with math and number children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathList with math and number children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><mathList name="ml1">
       <math>a</math>
       <number>1+1</number>
@@ -174,29 +181,30 @@ describe("MathList tag tests @group3", async () => {
       <math>a</math><number>1+1</number>
     </mathList></p>
     `,
-        });
+            });
 
-        let text = "a, 2";
-        let maths = ["a", 2];
+            let text = "a, 2";
+            let maths = ["a", 2];
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml1",
-            pName: "p1",
-            text,
-            maths,
-        });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml1",
+                pName: "p1",
+                text,
+                maths,
+            });
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml2",
-            pName: "p2",
-            text,
-            maths,
-        });
-    });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml2",
+                pName: "p2",
+                text,
+                maths,
+            });
+        },
+    );
 
     async function test_nested_and_inverse(
         core: PublicDoenetMLCore,
@@ -306,9 +314,12 @@ describe("MathList tag tests @group3", async () => {
         });
     }
 
-    it("mathList with mathList children, test inverse", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathList with mathList children, test inverse",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><mathList name="ml1">
       <math>a</math>
       <mathList name="ml2">q r</mathList>
@@ -333,14 +344,18 @@ describe("MathList tag tests @group3", async () => {
     <mathInput name="mi9">$ml1[9]</mathInput>
 
     `,
-        });
+            });
 
-        await test_nested_and_inverse(core, resolvePathToNodeIdx);
-    });
+            await test_nested_and_inverse(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("mathList with mathList children and sugar, test inverse", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathList with mathList children and sugar, test inverse",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><mathList name="ml1">
       a
       <mathList name="ml2">q r</mathList>  
@@ -364,14 +379,18 @@ describe("MathList tag tests @group3", async () => {
     <mathInput name="mi8">$ml1[8]</mathInput>
     <mathInput name="mi9">$ml1[9]</mathInput>
     `,
-        });
+            });
 
-        await test_nested_and_inverse(core, resolvePathToNodeIdx);
-    });
+            await test_nested_and_inverse(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it.skip("mathList with self references", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "mathList with self references",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathList name="ml1">
       <math>p</math>
       <mathList name="ml2">q r</mathList>
@@ -403,62 +422,65 @@ describe("MathList tag tests @group3", async () => {
     <mathInput name="mi12" bindValueTo="$(ml1.math12)" />
 
     `,
-        });
-
-        // encodes how the different maths are actually references
-        // of 5 unique values
-        let math_to_unique = [0, 1, 2, 2, 0, 3, 4, 1, 0, 0, 3, 4];
-
-        async function check_list(unique_values: string[]) {
-            let all_values = math_to_unique.map((i) => unique_values[i]);
-
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: "ml1",
-                text: all_values.join(", "),
             });
-        }
 
-        let unique_values = ["p", "q", "r", "s", "t"];
+            // encodes how the different maths are actually references
+            // of 5 unique values
+            let math_to_unique = [0, 1, 2, 2, 0, 3, 4, 1, 0, 0, 3, 4];
 
-        await check_list(unique_values);
+            async function check_list(unique_values: string[]) {
+                let all_values = math_to_unique.map((i) => unique_values[i]);
 
-        // successively enter the values "a" to "l" into the math inputs
-        // and test that all the components are updated
-        // based on the relationships in `math_to_unique`
-        let new_values = [
-            "a",
-            "b",
-            "c",
-            "d",
-            "e",
-            "f",
-            "g",
-            "h",
-            "i",
-            "j",
-            "k",
-            "l",
-        ];
-        for (let [mathInd, uniqueInd] of math_to_unique.entries()) {
-            // changing math `mathInd` actually corresponds to
-            // changing the unique value `uniqueInd`
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: "ml1",
+                    text: all_values.join(", "),
+                });
+            }
 
-            let val = new_values[mathInd];
-
-            await updateMathInputValue({
-                latex: val,
-                componentIdx: await resolvePathToNodeIdx(`mi${mathInd + 1}`),
-                core,
-            });
-            unique_values[uniqueInd] = val;
+            let unique_values = ["p", "q", "r", "s", "t"];
 
             await check_list(unique_values);
-        }
-    });
 
-    it("mathList with maximum number", async () => {
+            // successively enter the values "a" to "l" into the math inputs
+            // and test that all the components are updated
+            // based on the relationships in `math_to_unique`
+            let new_values = [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f",
+                "g",
+                "h",
+                "i",
+                "j",
+                "k",
+                "l",
+            ];
+            for (let [mathInd, uniqueInd] of math_to_unique.entries()) {
+                // changing math `mathInd` actually corresponds to
+                // changing the unique value `uniqueInd`
+
+                let val = new_values[mathInd];
+
+                await updateMathInputValue({
+                    latex: val,
+                    componentIdx: await resolvePathToNodeIdx(
+                        `mi${mathInd + 1}`,
+                    ),
+                    core,
+                });
+                unique_values[uniqueInd] = val;
+
+                await check_list(unique_values);
+            }
+        },
+    );
+
+    it("mathList with maximum number", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><mathList name="ml1" maxNumber="7">
@@ -506,9 +528,12 @@ describe("MathList tag tests @group3", async () => {
     });
 
     // For now, at least, giving up the feature where you can overwrite maximum number and make it larger
-    it.skip("copy mathList and overwrite maximum number", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "copy mathList and overwrite maximum number",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><mathList name="ml1">a b c d e</mathList></p>
     <p name="p2"><mathList extend="$ml1" name="ml2" maxNumber="3" /></p>
     <p name="p3"><mathList extend="$ml2" name="ml3" maxNumber="" /></p>
@@ -517,63 +542,67 @@ describe("MathList tag tests @group3", async () => {
     <p name="p5"><mathList extend="$ml4" name="ml5" maxNumber="4" /></p>
     <p name="p6"><mathList extend="$ml5" name="ml6" maxNumber="" /></p>
         `,
-        });
+            });
 
-        let list = ["a", "b", "c", "d", "e"];
+            let list = ["a", "b", "c", "d", "e"];
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml1",
-            maths: list,
-            pName: "p1",
-            text: list.join(", "),
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml2",
-            maths: list.slice(0, 3),
-            pName: "p2",
-            text: list.slice(0, 3).join(", "),
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml3",
-            maths: list,
-            pName: "p3",
-            text: list.join(", "),
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml4",
-            maths: list.slice(0, 3),
-            pName: "p4",
-            text: list.slice(0, 3).join(", "),
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml5",
-            maths: list.slice(0, 4),
-            pName: "p5",
-            text: list.slice(0, 4).join(", "),
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml6",
-            maths: list,
-            pName: "p6",
-            text: list.join(", "),
-        });
-    });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml1",
+                maths: list,
+                pName: "p1",
+                text: list.join(", "),
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml2",
+                maths: list.slice(0, 3),
+                pName: "p2",
+                text: list.slice(0, 3).join(", "),
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml3",
+                maths: list,
+                pName: "p3",
+                text: list.join(", "),
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml4",
+                maths: list.slice(0, 3),
+                pName: "p4",
+                text: list.slice(0, 3).join(", "),
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml5",
+                maths: list.slice(0, 4),
+                pName: "p5",
+                text: list.slice(0, 4).join(", "),
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml6",
+                maths: list,
+                pName: "p6",
+                text: list.join(", "),
+            });
+        },
+    );
 
-    it.skip("dynamic maximum number, overwrite maximum number", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "dynamic maximum number, overwrite maximum number",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     
     <p>Maximum number 1: <mathInput name="mn1" prefill="2" /></p>
     <p>Maximum number 2: <mathInput name="mn2" /></p>
@@ -586,92 +615,97 @@ describe("MathList tag tests @group3", async () => {
     <section name="sec2" extend="$sec" />
 
       `,
-        });
+            });
 
-        let list = ["x", "y", "z", "u", "v", "w"];
+            let list = ["x", "y", "z", "u", "v", "w"];
 
-        async function check_items(max1, max2) {
-            for (let pre of ["sec", "sec2"]) {
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}.ml1`,
-                    maths: list.slice(0, max1),
-                    pName: `${pre}.p1`,
-                    text: list.slice(0, max1).join(", "),
-                });
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}.ml2`,
-                    maths: list.slice(0, max2),
-                    pName: `${pre}.p2`,
-                    text: list.slice(0, max2).join(", "),
-                });
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}.ml3`,
-                    maths: list.slice(0, max2),
-                    pName: `${pre}.p3`,
-                    text: list.slice(0, max2).join(", "),
-                });
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}.ml4`,
-                    maths: list,
-                    pName: `${pre}.p4`,
-                    text: list.join(", "),
-                });
+            async function check_items(max1, max2) {
+                for (let pre of ["sec", "sec2"]) {
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}.ml1`,
+                        maths: list.slice(0, max1),
+                        pName: `${pre}.p1`,
+                        text: list.slice(0, max1).join(", "),
+                    });
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}.ml2`,
+                        maths: list.slice(0, max2),
+                        pName: `${pre}.p2`,
+                        text: list.slice(0, max2).join(", "),
+                    });
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}.ml3`,
+                        maths: list.slice(0, max2),
+                        pName: `${pre}.p3`,
+                        text: list.slice(0, max2).join(", "),
+                    });
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}.ml4`,
+                        maths: list,
+                        pName: `${pre}.p4`,
+                        text: list.join(", "),
+                    });
+                }
             }
-        }
 
-        let max1 = 2,
-            max2 = Infinity;
+            let max1 = 2,
+                max2 = Infinity;
 
-        await check_items(max1, max2);
+            await check_items(max1, max2);
 
-        max1 = Infinity;
-        const mn1Idx = await resolvePathToNodeIdx("mn1");
-        await updateMathInputValue({ latex: "", componentIdx: mn1Idx, core });
-        await check_items(max1, max2);
+            max1 = Infinity;
+            const mn1Idx = await resolvePathToNodeIdx("mn1");
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: mn1Idx,
+                core,
+            });
+            await check_items(max1, max2);
 
-        max2 = 3;
-        const mn2Idx = await resolvePathToNodeIdx("mn2");
-        await updateMathInputValue({
-            latex: max2.toString(),
-            componentIdx: mn2Idx,
-            core,
-        });
-        await check_items(max1, max2);
+            max2 = 3;
+            const mn2Idx = await resolvePathToNodeIdx("mn2");
+            await updateMathInputValue({
+                latex: max2.toString(),
+                componentIdx: mn2Idx,
+                core,
+            });
+            await check_items(max1, max2);
 
-        max1 = 4;
-        await updateMathInputValue({
-            latex: max1.toString(),
-            componentIdx: mn1Idx,
-            core,
-        });
-        await check_items(max1, max2);
+            max1 = 4;
+            await updateMathInputValue({
+                latex: max1.toString(),
+                componentIdx: mn1Idx,
+                core,
+            });
+            await check_items(max1, max2);
 
-        max1 = 1;
-        await updateMathInputValue({
-            latex: max1.toString(),
-            componentIdx: mn1Idx,
-            core,
-        });
-        await check_items(max1, max2);
+            max1 = 1;
+            await updateMathInputValue({
+                latex: max1.toString(),
+                componentIdx: mn1Idx,
+                core,
+            });
+            await check_items(max1, max2);
 
-        max2 = 10;
-        await updateMathInputValue({
-            latex: max2.toString(),
-            componentIdx: mn2Idx,
-            core,
-        });
-        await check_items(max1, max2);
-    });
+            max2 = 10;
+            await updateMathInputValue({
+                latex: max2.toString(),
+                componentIdx: mn2Idx,
+                core,
+            });
+            await check_items(max1, max2);
+        },
+    );
 
-    it("dynamic maximum number", async () => {
+    it("dynamic maximum number", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     
@@ -746,9 +780,12 @@ describe("MathList tag tests @group3", async () => {
     // amends D46.9). A `<math>` written with a comma outside brackets as a
     // child of a list is an error at load, suggesting the items be written
     // in the list; a tuple is one entry.
-    it("a math written with commas among other children is an error, and a tuple is one entry", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a math written with commas among other children is an error, and a tuple is one entry",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><mathList name="ml1">
       <math>a</math>
       <math name="m2">b,c,d</math>
@@ -762,25 +799,26 @@ describe("MathList tag tests @group3", async () => {
       <math>(x, y)</math>
     </mathList></p>
     `,
-        });
+            });
 
-        const errors = getDiagnosticsByType(core).errors;
-        expect(errors.map((e: any) => e.code)).eqls([
-            "doenet-e0098",
-            "doenet-e0098",
-        ]);
-        expect(errors[0].message).toContain("`<mathList>b,c,d</mathList>`");
-        expect(errors[1].message).toContain("`<mathList>e,f</mathList>`");
+            const errors = getDiagnosticsByType(core).errors;
+            expect(errors.map((e: any) => e.code)).eqls([
+                "doenet-e0098",
+                "doenet-e0098",
+            ]);
+            expect(errors[0].message).toContain("`<mathList>b,c,d</mathList>`");
+            expect(errors[1].message).toContain("`<mathList>e,f</mathList>`");
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml2",
-            maths: ["a", "g", ["tuple", "x", "y"]],
-            pName: "p2",
-            text: "a, g, (x, y)",
-        });
-    });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml2",
+                maths: ["a", "g", ["tuple", "x", "y"]],
+                pName: "p2",
+                text: "a, g, (x, y)",
+            });
+        },
+    );
 
     it("a math written with commas as the only child is an error", async () => {
         let { core } = await createTestCore({
@@ -796,11 +834,14 @@ describe("MathList tag tests @group3", async () => {
     });
 
     // a math whose value is a list is one entry (option D)
-    it("maxNumber, with a math whose value is a list as one entry", async () => {
-        // a math whose value is a list is computed: a written one would be
-        // `doenet-e0098` (D81)
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "maxNumber, with a math whose value is a list as one entry",
+        { tags: ["internal"] },
+        async () => {
+            // a math whose value is a list is computed: a written one would be
+            // `doenet-e0098` (D81)
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <convertSetToList name="m">{a,b,c,d,e}</convertSetToList>
     <p name="p1"><mathList maxNumber="3" name="ml">
       $m x y z
@@ -812,37 +853,45 @@ describe("MathList tag tests @group3", async () => {
     <p name="p4">$ml.numComponents</p>
 
     `,
-        });
+            });
 
-        let vals = ["a", "b", "c", "d", "e"];
+            let vals = ["a", "b", "c", "d", "e"];
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: `ml`,
-            maths: [["list", ...vals], "x", "y"],
-            pName: `p1`,
-            text: [...vals, "x", "y"].join(", "),
-        });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: `ml`,
+                maths: [["list", ...vals], "x", "y"],
+                pName: `p1`,
+                text: [...vals, "x", "y"].join(", "),
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const p2Idx = await resolvePathToNodeIdx("p2");
-        expect(stateVariables[p2Idx].stateValues.text).eq(
-            `Copied math: ${vals.join(", ")}`,
-        );
-        const p3Idx = await resolvePathToNodeIdx("p3");
-        expect(stateVariables[p3Idx].stateValues.text).eq(
-            `Copied mathList: ${[...vals, "x", "y"].join(", ")}`,
-        );
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p4")].stateValues.text,
-        ).eq("3");
-    });
+            const p2Idx = await resolvePathToNodeIdx("p2");
+            expect(stateVariables[p2Idx].stateValues.text).eq(
+                `Copied math: ${vals.join(", ")}`,
+            );
+            const p3Idx = await resolvePathToNodeIdx("p3");
+            expect(stateVariables[p3Idx].stateValues.text).eq(
+                `Copied mathList: ${[...vals, "x", "y"].join(", ")}`,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p4")].stateValues
+                    .text,
+            ).eq("3");
+        },
+    );
 
-    it("maxNumber, with lists among the children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "maxNumber, with lists among the children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <p name="p"><mathList maxNumber="$maxNum" name="ml">
       <math>1</math>
@@ -857,43 +906,47 @@ describe("MathList tag tests @group3", async () => {
 
     <p name="pCopy"><mathList extend="$ml" name="mlCopy" /></p>
     `,
-        });
-
-        let vals_merge = [...Array(20).keys()].map((x) => x + 1);
-
-        async function check_items(maxNum: number) {
-            let vals = vals_merge.slice(0, maxNum);
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: "ml",
-                maths: vals,
-                pName: "p",
-                text: vals.join(", "),
             });
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: "mlCopy",
-                maths: vals,
-                pName: "pCopy",
-                text: vals.join(", "),
-            });
-        }
 
-        for (const maxNum of [3, 6, 7, 13]) {
-            await updateMathInputValue({
-                latex: maxNum.toString(),
-                componentIdx: await resolvePathToNodeIdx("maxNum"),
-                core,
-            });
-            await check_items(maxNum);
-        }
-    });
+            let vals_merge = [...Array(20).keys()].map((x) => x + 1);
 
-    it("maxNumber with mathList or numberList child", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            async function check_items(maxNum: number) {
+                let vals = vals_merge.slice(0, maxNum);
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: "ml",
+                    maths: vals,
+                    pName: "p",
+                    text: vals.join(", "),
+                });
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: "mlCopy",
+                    maths: vals,
+                    pName: "pCopy",
+                    text: vals.join(", "),
+                });
+            }
+
+            for (const maxNum of [3, 6, 7, 13]) {
+                await updateMathInputValue({
+                    latex: maxNum.toString(),
+                    componentIdx: await resolvePathToNodeIdx("maxNum"),
+                    core,
+                });
+                await check_items(maxNum);
+            }
+        },
+    );
+
+    it(
+        "maxNumber with mathList or numberList child",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
   <mathInput prefill="2" name="maxN" />
 
@@ -905,55 +958,59 @@ describe("MathList tag tests @group3", async () => {
   <p name="pCopyMlMl"><mathList extend="$mlMl" name="mlMlCopy" /></p>
   <p name="pCopyMlNl"><mathList extend="$mlNl" name="mlNlCopy" /></p>
     `,
-        });
+            });
 
-        let names = [
-            ["ml", "pMl"],
-            ["mlMl", "pMlMl"],
-            ["mlNl", "pMlNl"],
-            ["mlCopy", "pCopyMl"],
-            ["mlMlCopy", "pCopyMlMl"],
-            ["mlNlCopy", "pCopyMlNl"],
-        ];
-        async function check_items(maxN: number) {
-            let maths = [1, 2, 3].slice(0, maxN);
-            let text = maths.join(", ");
+            let names = [
+                ["ml", "pMl"],
+                ["mlMl", "pMlMl"],
+                ["mlNl", "pMlNl"],
+                ["mlCopy", "pCopyMl"],
+                ["mlMlCopy", "pCopyMlMl"],
+                ["mlNlCopy", "pCopyMlNl"],
+            ];
+            async function check_items(maxN: number) {
+                let maths = [1, 2, 3].slice(0, maxN);
+                let text = maths.join(", ");
 
-            for (let [m, p] of names) {
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: m,
-                    maths,
-                    pName: p,
-                    text,
-                });
+                for (let [m, p] of names) {
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: m,
+                        maths,
+                        pName: p,
+                        text,
+                    });
+                }
             }
-        }
 
-        let maxN = 2;
-        await check_items(maxN);
+            let maxN = 2;
+            await check_items(maxN);
 
-        maxN = 4;
-        await updateMathInputValue({
-            latex: maxN.toString(),
-            componentIdx: await resolvePathToNodeIdx("maxN"),
-            core,
-        });
-        await check_items(maxN);
+            maxN = 4;
+            await updateMathInputValue({
+                latex: maxN.toString(),
+                componentIdx: await resolvePathToNodeIdx("maxN"),
+                core,
+            });
+            await check_items(maxN);
 
-        maxN = 1;
-        await updateMathInputValue({
-            latex: maxN.toString(),
-            componentIdx: await resolvePathToNodeIdx("maxN"),
-            core,
-        });
-        await check_items(maxN);
-    });
+            maxN = 1;
+            await updateMathInputValue({
+                latex: maxN.toString(),
+                componentIdx: await resolvePathToNodeIdx("maxN"),
+                core,
+            });
+            await check_items(maxN);
+        },
+    );
 
-    it("mathList within mathLists, a hidden child keeps its value but is not shown", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathList within mathLists, a hidden child keeps its value but is not shown",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><mathList hide="true" name="ml1">a b c</mathList></p>
 
     <p name="p2"><mathList name="ml2">
@@ -966,29 +1023,30 @@ describe("MathList tag tests @group3", async () => {
     <p name="p3"><mathList extend="$ml2" name="ml3" maxNumber="6" /></p>
 
     `,
-        });
+            });
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml2",
-            maths: ["x", "a", "b", "c", "y", "a", "b", "c"],
-            pName: "p2",
-            // the hidden child is not drawn, but keeps its place (D29)
-            // a reference to the hidden list is hidden with it (D9,
-            // D66 decision 1); the `extend` with `hide="false"` is shown
-            text: "x, a, b, c",
-        });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml2",
+                maths: ["x", "a", "b", "c", "y", "a", "b", "c"],
+                pName: "p2",
+                // the hidden child is not drawn, but keeps its place (D29)
+                // a reference to the hidden list is hidden with it (D9,
+                // D66 decision 1); the `extend` with `hide="false"` is shown
+                text: "x, a, b, c",
+            });
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml3",
-            maths: ["x", "a", "b", "c", "y", "a"],
-            pName: "p3",
-            text: "x, a",
-        });
-    });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml3",
+                maths: ["x", "a", "b", "c", "y", "a"],
+                pName: "p3",
+                text: "x, a",
+            });
+        },
+    );
 
     it("mathList does not force composite replacement, even in boolean", async () => {
         // A reference past the end of a list is a blank (`$nothing`, which
@@ -1016,7 +1074,7 @@ describe("MathList tag tests @group3", async () => {
         ).eq(true);
     });
 
-    it("functionSymbols", async () => {
+    it("functionSymbols", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pDefault"><mathList name="mlDefault">f(x) h(x) a(x)</mathList></p>
@@ -1065,7 +1123,7 @@ describe("MathList tag tests @group3", async () => {
         });
     });
 
-    it("referencesAreFunctionSymbols", async () => {
+    it("referencesAreFunctionSymbols", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
@@ -1122,7 +1180,7 @@ describe("MathList tag tests @group3", async () => {
         });
     });
 
-    it("splitSymbols", async () => {
+    it("splitSymbols", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pDefault"><mathList name="mlDefault">xy yz</mathList></p>
@@ -1180,9 +1238,12 @@ describe("MathList tag tests @group3", async () => {
         ).eq("1 * 10⁻¹², 300");
     });
 
-    it("mathList and rounding, from strings", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathList and rounding, from strings",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><mathList name="ml1" displayDigits="4">2345.1535268 3.52343 0.5 0.00000000000052523 0.000000000000000000006</mathList></p>
     <p name="p2"><mathList name="ml2" displayDigits="4" padZeros>2345.1535268 3.52343 0.5 0.00000000000052523 0.000000000000000000006</mathList></p>
     <p name="p3"><mathList name="ml3" displayDecimals="3">2345.1535268 3.52343 0.5 0.00000000000052523 0.000000000000000000006</mathList></p>
@@ -1210,91 +1271,103 @@ describe("MathList tag tests @group3", async () => {
     <section name="sec3" copy="$sec1" />
 
     `,
-        });
+            });
 
-        let vals = [
-            2345.1535268, 3.52343, 0.5, 0.00000000000052523,
-            0.000000000000000000006,
-        ];
-        let text1 = ["2345", "3.523", "0.5", "5.252 * 10⁻¹³", "0"].join(", ");
-        let text2 = ["2345", "3.523", "0.5000", "5.252 * 10⁻¹³", "0.000"].join(
-            ", ",
-        );
-        let text3 = ["2345.154", "3.523", "0.5", "0", "0"].join(", ");
-        let text4 = ["2345.154", "3.523", "0.500", "0.000", "0.000"].join(", ");
-        let text5 = [
-            "2345.1535",
-            "3.5234",
-            "0.5",
-            "5.25 * 10⁻¹³",
-            "6 * 10⁻²¹",
-        ].join(", ");
-        let text6 = [
-            "2345.1535",
-            "3.5234",
-            "0.5000",
-            "5.25 * 10⁻¹³",
-            "6.00 * 10⁻²¹",
-        ].join(", ");
+            let vals = [
+                2345.1535268, 3.52343, 0.5, 0.00000000000052523,
+                0.000000000000000000006,
+            ];
+            let text1 = ["2345", "3.523", "0.5", "5.252 * 10⁻¹³", "0"].join(
+                ", ",
+            );
+            let text2 = [
+                "2345",
+                "3.523",
+                "0.5000",
+                "5.252 * 10⁻¹³",
+                "0.000",
+            ].join(", ");
+            let text3 = ["2345.154", "3.523", "0.5", "0", "0"].join(", ");
+            let text4 = ["2345.154", "3.523", "0.500", "0.000", "0.000"].join(
+                ", ",
+            );
+            let text5 = [
+                "2345.1535",
+                "3.5234",
+                "0.5",
+                "5.25 * 10⁻¹³",
+                "6 * 10⁻²¹",
+            ].join(", ");
+            let text6 = [
+                "2345.1535",
+                "3.5234",
+                "0.5000",
+                "5.25 * 10⁻¹³",
+                "6.00 * 10⁻²¹",
+            ].join(", ");
 
-        for (const post of ["", "a", "b"]) {
-            const preOptions = post === "" ? [""] : ["", "sec2.", "sec3."];
-            for (const pre of preOptions) {
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml1${post}`,
-                    maths: vals,
-                    pName: `${pre}p1${post}`,
-                    text: text1,
-                });
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml2${post}`,
-                    maths: vals,
-                    pName: `${pre}p2${post}`,
-                    text: text2,
-                });
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml3${post}`,
-                    maths: vals,
-                    pName: `${pre}p3${post}`,
-                    text: text3,
-                });
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml4${post}`,
-                    maths: vals,
-                    pName: `${pre}p4${post}`,
-                    text: text4,
-                });
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml5${post}`,
-                    maths: vals,
-                    pName: `${pre}p5${post}`,
-                    text: text5,
-                });
-                await test_mathList({
-                    resolvePathToNodeIdx,
-                    core,
-                    name: `${pre}ml6${post}`,
-                    maths: vals,
-                    pName: `${pre}p6${post}`,
-                    text: text6,
-                });
+            for (const post of ["", "a", "b"]) {
+                const preOptions = post === "" ? [""] : ["", "sec2.", "sec3."];
+                for (const pre of preOptions) {
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml1${post}`,
+                        maths: vals,
+                        pName: `${pre}p1${post}`,
+                        text: text1,
+                    });
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml2${post}`,
+                        maths: vals,
+                        pName: `${pre}p2${post}`,
+                        text: text2,
+                    });
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml3${post}`,
+                        maths: vals,
+                        pName: `${pre}p3${post}`,
+                        text: text3,
+                    });
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml4${post}`,
+                        maths: vals,
+                        pName: `${pre}p4${post}`,
+                        text: text4,
+                    });
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml5${post}`,
+                        maths: vals,
+                        pName: `${pre}p5${post}`,
+                        text: text5,
+                    });
+                    await test_mathList({
+                        resolvePathToNodeIdx,
+                        core,
+                        name: `${pre}ml6${post}`,
+                        maths: vals,
+                        pName: `${pre}p6${post}`,
+                        text: text6,
+                    });
+                }
             }
-        }
-    });
+        },
+    );
 
-    it("mathList and rounding, children keep the display settings they set", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathList and rounding, children keep the display settings they set",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><mathList name="ml1">
       <math displayDigits="5">2345.1535268</math>
       <math displayDecimals="4">3.52343</math>
@@ -1381,150 +1454,163 @@ describe("MathList tag tests @group3", async () => {
       <number>0.000000000000000000006</number>
     </mathList></p>
     `,
-        });
-        let vals = [
-            2345.1535268, 3.52343, 5, 0.00000000000000052523,
-            0.000000000000000000006,
-        ];
-        // An authored child shows the display settings it sets; the list's
-        // settings fill in the ones it does not.
-        let text1 = ["2345.2", "3.5234", "5.0000", "5.25 * 10⁻¹⁶", "0"].join(
-            ", ",
-        );
-        let text2 = ["2345.2", "3.5234", "5.0000", "5.252 * 10⁻¹⁶", "0"].join(
-            ", ",
-        );
-        let text3 = [
-            "2345.2",
-            "3.5234",
-            "5.0000",
-            "5.252 * 10⁻¹⁶",
-            "0.000",
-        ].join(", ");
-        let text4 = ["2345.2", "3.5234", "5.0000", "0", "0"].join(", ");
-        let text5 = ["2345.2", "3.5234", "5.0000", "0.0000", "0.0000"].join(
-            ", ",
-        );
-        let text6 = [
-            "2345.2",
-            "3.5234",
-            "5.0000",
-            "5.252 * 10⁻¹⁶",
-            "6 * 10⁻²¹",
-        ].join(", ");
+            });
+            let vals = [
+                2345.1535268, 3.52343, 5, 0.00000000000000052523,
+                0.000000000000000000006,
+            ];
+            // An authored child shows the display settings it sets; the list's
+            // settings fill in the ones it does not.
+            let text1 = [
+                "2345.2",
+                "3.5234",
+                "5.0000",
+                "5.25 * 10⁻¹⁶",
+                "0",
+            ].join(", ");
+            let text2 = [
+                "2345.2",
+                "3.5234",
+                "5.0000",
+                "5.252 * 10⁻¹⁶",
+                "0",
+            ].join(", ");
+            let text3 = [
+                "2345.2",
+                "3.5234",
+                "5.0000",
+                "5.252 * 10⁻¹⁶",
+                "0.000",
+            ].join(", ");
+            let text4 = ["2345.2", "3.5234", "5.0000", "0", "0"].join(", ");
+            let text5 = ["2345.2", "3.5234", "5.0000", "0.0000", "0.0000"].join(
+                ", ",
+            );
+            let text6 = [
+                "2345.2",
+                "3.5234",
+                "5.0000",
+                "5.252 * 10⁻¹⁶",
+                "6 * 10⁻²¹",
+            ].join(", ");
 
-        for (let post of ["", "n"]) {
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: `ml1${post}`,
-                maths: vals,
-                pName: `p1${post}`,
-                text: text1,
-            });
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: `ml2${post}`,
-                maths: vals,
-                pName: `p2${post}`,
-                text: text2,
-            });
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: `ml3${post}`,
-                maths: vals,
-                pName: `p3${post}`,
-                text: text3,
-            });
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: `ml4${post}`,
-                maths: vals,
-                pName: `p4${post}`,
-                text: text4,
-            });
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: `ml5${post}`,
-                maths: vals,
-                pName: `p5${post}`,
-                text: text5,
-            });
-            await test_mathList({
-                resolvePathToNodeIdx,
-                core,
-                name: `ml6${post}`,
-                maths: vals,
-                pName: `p6${post}`,
-                text: text6,
-            });
-        }
-    });
+            for (let post of ["", "n"]) {
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: `ml1${post}`,
+                    maths: vals,
+                    pName: `p1${post}`,
+                    text: text1,
+                });
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: `ml2${post}`,
+                    maths: vals,
+                    pName: `p2${post}`,
+                    text: text2,
+                });
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: `ml3${post}`,
+                    maths: vals,
+                    pName: `p3${post}`,
+                    text: text3,
+                });
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: `ml4${post}`,
+                    maths: vals,
+                    pName: `p4${post}`,
+                    text: text4,
+                });
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: `ml5${post}`,
+                    maths: vals,
+                    pName: `p5${post}`,
+                    text: text5,
+                });
+                await test_mathList({
+                    resolvePathToNodeIdx,
+                    core,
+                    name: `ml6${post}`,
+                    maths: vals,
+                    pName: `p6${post}`,
+                    text: text6,
+                });
+            }
+        },
+    );
 
-    it("mathList and rounding, copy and override", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "mathList and rounding, copy and override",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><mathList name="ml">34.245023482352345 <math displayDigits="7">0.0023823402358234234</math></mathList></p>
     <p name="pDig6"><mathList name="mlDig6" extend="$ml" displayDigits="6" /></p>
     <p name="pDec6"><mathList name="mlDec6" extend="$ml" displayDecimals="6" /></p>
     <p name="pDig6a"><mathList name="mlDig6a" extend="$mlDec6" displayDigits="6" /></p>
     <p name="pDec6a"><mathList name="mlDec6a" extend="$mlDig6" displayDecimals="6" /></p>
     `,
-        });
+            });
 
-        let vals = [34.245023482352345, 0.0023823402358234234];
+            let vals = [34.245023482352345, 0.0023823402358234234];
 
-        // the authored child shows its own `displayDigits`, and an `extend`
-        // that sets display settings shows them
-        let text = ["34.25", "0.00238234"].join(", ");
-        let textDig6 = ["34.245", "0.00238234"].join(", ");
-        let textDec6 = ["34.245023", "0.002382"].join(", ");
+            // the authored child shows its own `displayDigits`, and an `extend`
+            // that sets display settings shows them
+            let text = ["34.25", "0.00238234"].join(", ");
+            let textDig6 = ["34.245", "0.00238234"].join(", ");
+            let textDec6 = ["34.245023", "0.002382"].join(", ");
 
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: `ml`,
-            maths: vals,
-            pName: `p`,
-            text: text,
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: `mlDig6`,
-            maths: vals,
-            pName: `pDig6`,
-            text: textDig6,
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: `mlDig6a`,
-            maths: vals,
-            pName: `pDig6a`,
-            text: textDig6,
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: `mlDec6`,
-            maths: vals,
-            pName: `pDec6`,
-            text: textDec6,
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: `mlDec6a`,
-            maths: vals,
-            pName: `pDec6a`,
-            text: textDec6,
-        });
-    });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: `ml`,
+                maths: vals,
+                pName: `p`,
+                text: text,
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: `mlDig6`,
+                maths: vals,
+                pName: `pDig6`,
+                text: textDig6,
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: `mlDig6a`,
+                maths: vals,
+                pName: `pDig6a`,
+                text: textDig6,
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: `mlDec6`,
+                maths: vals,
+                pName: `pDec6`,
+                text: textDec6,
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: `mlDec6a`,
+                maths: vals,
+                pName: `pDec6a`,
+                text: textDec6,
+            });
+        },
+    );
 
     it("mathList adapts to math and text", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1559,7 +1645,7 @@ describe("MathList tag tests @group3", async () => {
         ).eq("a, b, c");
     });
 
-    it("mathList adapts to numberList", async () => {
+    it("mathList adapts to numberList", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><mathList name="ml"><math>9</math> <math>8</math><math>7</math></mathList></p>
@@ -1645,9 +1731,12 @@ describe("MathList tag tests @group3", async () => {
         ).eq("＿ ＿");
     });
 
-    it("definition and inverse based on shadowed value from a mathList prop", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "definition and inverse based on shadowed value from a mathList prop",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <matchesPattern excludeMatches="a b" name="mp" />
 
@@ -1656,37 +1745,41 @@ describe("MathList tag tests @group3", async () => {
     <mathInput list name="mi">$mp.excludeMatches</mathInput>
 
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let x1 = "a",
-            x2 = "b";
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml",
-            maths: [x1, x2],
-            pName: "p",
-            text: `${x1}, ${x2}`,
-        });
+            let x1 = "a",
+                x2 = "b";
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml",
+                maths: [x1, x2],
+                pName: "p",
+                text: `${x1}, ${x2}`,
+            });
 
-        x1 = "c";
-        x2 = "d";
-        await updateMathInputValue({
-            latex: `${x1}, ${x2}`,
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await test_mathList({
-            resolvePathToNodeIdx,
-            core,
-            name: "ml",
-            maths: [x1, x2],
-            pName: "p",
-            text: `${x1}, ${x2}`,
-        });
-    });
+            x1 = "c";
+            x2 = "d";
+            await updateMathInputValue({
+                latex: `${x1}, ${x2}`,
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await test_mathList({
+                resolvePathToNodeIdx,
+                core,
+                name: "ml",
+                maths: [x1, x2],
+                pName: "p",
+                text: `${x1}, ${x2}`,
+            });
+        },
+    );
 
     it("compare unordered math lists", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1756,8 +1849,11 @@ describe("MathList tag tests @group3", async () => {
         ).eq("false, false, false");
     });
 
-    it("mathList from repeatForSequence, reload state", async () => {
-        const doenetML = `
+    it(
+        "mathList from repeatForSequence, reload state",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <p>n: <mathInput name="n">2</mathInput></p>
 <mathList name="ml">
     <repeatForSequence from="2" to="$n" valueName="v">
@@ -1769,54 +1865,59 @@ describe("MathList tag tests @group3", async () => {
 <mathInput name="mi2">$ml[2]</mathInput>
     `;
 
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        await updateMathInputValue({
-            latex: "2y",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "3z",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "2y",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "3z",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("ml")
-            ].stateValues.maths.map((x: any) => x.tree),
-        ).eqls([
-            ["*", 2, "y"],
-            ["*", 3, "z"],
-        ]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("ml")
+                ].stateValues.maths.map((x: any) => x.tree),
+            ).eqls([
+                ["*", 2, "y"],
+                ["*", 3, "z"],
+            ]);
 
-        await core.saveImmediately();
+            await core.saveImmediately();
 
-        const endingState = scoreState.state;
+            const endingState = scoreState.state;
 
-        // reload with saved state
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: endingState,
-        }));
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("ml")
-            ].stateValues.maths.map((x: any) => x.tree),
-        ).eqls([
-            ["*", 2, "y"],
-            ["*", 3, "z"],
-        ]);
-    });
+            // reload with saved state
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: endingState,
+            }));
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("ml")
+                ].stateValues.maths.map((x: any) => x.tree),
+            ).eqls([
+                ["*", 2, "y"],
+                ["*", 3, "z"],
+            ]);
+        },
+    );
 });

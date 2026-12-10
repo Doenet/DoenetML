@@ -6939,9 +6939,12 @@ describe("Point tag tests @group4", async () => {
         await check_items(Px, Py);
     });
 
-    it("point with matrix for coords correctly gives NaN numerical xs", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point with matrix for coords correctly gives NaN numerical xs",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="P"><matrix>
         <row>0 -1</row>
@@ -6950,14 +6953,18 @@ describe("Point tag tests @group4", async () => {
     </graph>
 
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                .numericalXs,
-        ).eqls([NaN]);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .numericalXs,
+            ).eqls([NaN]);
+        },
+    );
 
     it("handle complex point values in graph", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -7344,45 +7351,53 @@ describe("Point tag tests @group4", async () => {
         );
     });
 
-    it("self-reference as an <answer>'s award compares the point's coordinates", async () => {
-        // The award reads the point through its `coords` adapter, so the
-        // reference reads `a.coords` (a value reference, Doenet/DoenetML#2128)
-        // rather than copying the point into its own label: no cycle.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "self-reference as an <answer>'s award compares the point's coordinates",
+        { tags: ["internal"] },
+        async () => {
+            // The award reads the point through its `coords` adapter, so the
+            // reference reads `a.coords` (a value reference, Doenet/DoenetML#2128)
+            // rather than copying the point into its own label: no cycle.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="a">(2,3)
   <label><answer name="ans">$a</answer></label>
 </point>
 `,
-        });
+            });
 
-        const diagnostics = getDiagnosticsByType(core);
-        expect(diagnostics.errors.length).eq(0);
+            const diagnostics = getDiagnosticsByType(core);
+            expect(diagnostics.errors.length).eq(0);
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const mathInputIdx =
-            stateVariables[ansIdx].stateValues.inputChildren[0].componentIdx;
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const mathInputIdx =
+                stateVariables[ansIdx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        await updateMathInputValue({
-            latex: "(2,3)",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: ansIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(1);
+            await updateMathInputValue({
+                latex: "(2,3)",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: ansIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(1);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("a"),
-            x: 5,
-            y: -1,
-            core,
-        });
-        await submitAnswer({ componentIdx: ansIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(0);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                x: 5,
+                y: -1,
+                core,
+            });
+            await submitAnswer({ componentIdx: ansIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(0);
+        },
+    );
 
     // A constrained point whose position is essential used to be unloadable
     // once it had been dragged (#1939). Persistence strips the math-expression

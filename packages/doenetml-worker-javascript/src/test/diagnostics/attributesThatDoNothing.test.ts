@@ -32,36 +32,42 @@ async function load(doenetML: string) {
  * saying why (`doenet-w0217`).
  */
 describe("An attribute the mode written doesn't read @group4", () => {
-    it("is a warning at the attribute, naming the modes that read it", async () => {
-        const doenetML = `<sampleRandomNumbers name="s1" type="uniform" mean="3" variance="2" from="1" to="2"/>
+    it(
+        "is a warning at the attribute, naming the modes that read it",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<sampleRandomNumbers name="s1" type="uniform" mean="3" variance="2" from="1" to="2"/>
 <sampleRandomNumbers name="s2" type="gaussian" from="3" to="5" mean="1"/>
 <sampleRandomNumbers name="s3" mean="3"/>
 <selectRandomNumbers name="s4" type="discreteUniform" from="1" to="5" exclude="2" variance="3"/>`;
-        const { errors, warnings, infos, marked, stateOf } =
-            await load(doenetML);
-        expect(errors).eqls([]);
-        expect(infos).eqls([]);
-        expect(warnings.map((w) => w.code)).eqls(Array(6).fill("doenet-w0217"));
-        expect(marked(warnings)).eqls([
-            `mean="3"`,
-            `variance="2"`,
-            `from="3"`,
-            `to="5"`,
-            `mean="3"`,
-            `variance="3"`,
-        ]);
-        expect(warnings.map((w) => w.message)).eqls([
-            "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform`.",
-            "The `variance` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `uniform`.",
-            "The `from` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
-            "The `to` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
-            "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform` (the default).",
-            "The `variance` attribute is ignored: a `<selectRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `discreteUniform`.",
-        ]);
-        // the sample is made as written, the ignored attribute aside
-        const s1 = (await stateOf("s1")).stateValues.sampledValues[0];
-        expect(s1).within(1, 2);
-    });
+            const { errors, warnings, infos, marked, stateOf } =
+                await load(doenetML);
+            expect(errors).eqls([]);
+            expect(infos).eqls([]);
+            expect(warnings.map((w) => w.code)).eqls(
+                Array(6).fill("doenet-w0217"),
+            );
+            expect(marked(warnings)).eqls([
+                `mean="3"`,
+                `variance="2"`,
+                `from="3"`,
+                `to="5"`,
+                `mean="3"`,
+                `variance="3"`,
+            ]);
+            expect(warnings.map((w) => w.message)).eqls([
+                "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform`.",
+                "The `variance` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `uniform`.",
+                "The `from` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
+                "The `to` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
+                "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform` (the default).",
+                "The `variance` attribute is ignored: a `<selectRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `discreteUniform`.",
+            ]);
+            // the sample is made as written, the ignored attribute aside
+            const s1 = (await stateOf("s1")).stateValues.sampledValues[0];
+            expect(s1).within(1, 2);
+        },
+    );
 
     it("is not reported where the mode reads it, nor where the DoenetML doesn't give the mode", async () => {
         const { errors, warnings, infos } = await load(

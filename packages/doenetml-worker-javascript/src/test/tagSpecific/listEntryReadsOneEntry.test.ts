@@ -98,20 +98,27 @@ describe("An entry reading another entry of its own list @group4", async () => {
         });
     });
 
-    it("an entry past the end, among entries that are one each, is a blank", async () => {
-        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
-            `<numberList name="n">1 $n[1] $n[9]</numberList><p name="p">$n</p>`,
-            ["p"],
-        );
-        expect(errors).eqls([]);
-        expect(await texts()).eqls({ p: "1, 1, ＿" });
-        // missing, by the reference's own `valueMissing`
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                .entriesMissing,
-        ).eqls([false, false, true]);
-    });
+    it(
+        "an entry past the end, among entries that are one each, is a blank",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+                `<numberList name="n">1 $n[1] $n[9]</numberList><p name="p">$n</p>`,
+                ["p"],
+            );
+            expect(errors).eqls([]);
+            expect(await texts()).eqls({ p: "1, 1, ＿" });
+            // missing, by the reference's own `valueMissing`
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .entriesMissing,
+            ).eqls([false, false, true]);
+        },
+    );
 
     it("two lists, each reading an entry of the other", async () => {
         const { texts, errors } = await textsOf(
@@ -132,19 +139,26 @@ describe("An entry reading another entry of its own list @group4", async () => {
         expect(await texts()).eqls({ p: "3.1416, 4.1", q: "3.1416", r: "4.1" });
     });
 
-    it("an entry reading a fixed entry is fixed as its source is", async () => {
-        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
-            `<mathList name="L"><math fixed>1</math>$L[1] <math>2</math></mathList><p name="p">$L</p>`,
-            ["p"],
-        );
-        expect(errors).eqls([]);
-        expect(await texts()).eqls({ p: "1, 1, 2" });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("L")].stateValues
-                .entryFixed,
-        ).eqls([true, true, false]);
-    });
+    it(
+        "an entry reading a fixed entry is fixed as its source is",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+                `<mathList name="L"><math fixed>1</math>$L[1] <math>2</math></mathList><p name="p">$L</p>`,
+                ["p"],
+            );
+            expect(errors).eqls([]);
+            expect(await texts()).eqls({ p: "1, 1, 2" });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("L")].stateValues
+                    .entryFixed,
+            ).eqls([true, true, false]);
+        },
+    );
 
     it("an entry follows a change to the entry it reads", async () => {
         const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(

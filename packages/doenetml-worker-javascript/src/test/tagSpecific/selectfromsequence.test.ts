@@ -123,20 +123,24 @@ describe("SelectFromSequence tag tests @group4", async () => {
         }
     }
 
-    it("no parameters, select single number from 1 to 10", async () => {
-        const doenetML = `<selectFromSequence name="s"/>`;
-        const valid_values = [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]];
-        const componentName = "s";
+    it(
+        "no parameters, select single number from 1 to 10",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s"/>`;
+            const valid_values = [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]];
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 30,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 30,
+            });
+        },
+    );
 
-    it("select single number from 1 to 6", async () => {
+    it("select single number from 1 to 6", { tags: ["internal"] }, async () => {
         const doenetML = `<selectFromSequence name="s" to="6" />`;
         const valid_values = [[1, 2, 3, 4, 5, 6]];
         const componentName = "s";
@@ -149,46 +153,58 @@ describe("SelectFromSequence tag tests @group4", async () => {
         });
     });
 
-    it("select single number from -3 to 5", async () => {
-        const doenetML = `<selectFromSequence name="s" from="-3" to="5" />`;
-        const valid_values = [[-3, -2, -1, 0, 1, 2, 3, 4, 5]];
-        const componentName = "s";
+    it(
+        "select single number from -3 to 5",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" from="-3" to="5" />`;
+            const valid_values = [[-3, -2, -1, 0, 1, 2, 3, 4, 5]];
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 30,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 30,
+            });
+        },
+    );
 
-    it("select single number from -3 to 5, excluding 0", async () => {
-        const doenetML = `<selectFromSequence name="s" from="-3" to="5" exclude="0" />`;
-        const valid_values = [[-3, -2, -1, 1, 2, 3, 4, 5]];
-        const componentName = "s";
+    it(
+        "select single number from -3 to 5, excluding 0",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" from="-3" to="5" exclude="0" />`;
+            const valid_values = [[-3, -2, -1, 1, 2, 3, 4, 5]];
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 30,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 30,
+            });
+        },
+    );
 
-    it("select single odd number from -3 to 5", async () => {
-        const doenetML = `<selectFromSequence name="s" from="-3" to="5" step="2" />`;
-        const valid_values = [[-3, -1, 1, 3, 5]];
-        const componentName = "s";
+    it(
+        "select single odd number from -3 to 5",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" from="-3" to="5" step="2" />`;
+            const valid_values = [[-3, -1, 1, 3, 5]];
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 30,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 30,
+            });
+        },
+    );
 
-    it("select single letter from c to h", async () => {
+    it("select single letter from c to h", { tags: ["internal"] }, async () => {
         const doenetML = `<selectFromSequence type="letters" name="s" from="c" to="h" />`;
         const valid_values = [["c", "d", "e", "f", "g", "h"]];
         const componentName = "s";
@@ -201,44 +217,55 @@ describe("SelectFromSequence tag tests @group4", async () => {
         });
     });
 
-    it("select two even numbers from -4 to 4, excluding 0", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="-4" to="4" exclude="0" step="2" />`;
-        const valid_values = [
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-        ];
-        const componentName = "s";
+    it(
+        "select two even numbers from -4 to 4, excluding 0",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="-4" to="4" exclude="0" step="2" />`;
+            const valid_values = [
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+            ];
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 30,
-            num_to_select: 1,
-            must_be_distinct: true,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 30,
+                num_to_select: 1,
+                must_be_distinct: true,
+            });
+        },
+    );
 
-    it("select two even numbers from -4 to 2, excluding 0 and combinations", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="-4" to="2" exclude="0" step="2" excludeCombinations="(-4 -2) (-2 2) (2 -4)"/>`;
-        const valid_combinations = [
-            [-4, 2],
-            [-2, -4],
-            [2, -2],
-        ];
-        const componentName = "s";
+    it(
+        "select two even numbers from -4 to 2, excluding 0 and combinations",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="-4" to="2" exclude="0" step="2" excludeCombinations="(-4 -2) (-2 2) (2 -4)"/>`;
+            const valid_combinations = [
+                [-4, 2],
+                [-2, -4],
+                [2, -2],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select two even numbers from -4 to 2, excluding 0 and combinations, as copies", async () => {
-        const doenetML = `
+    it(
+        "select two even numbers from -4 to 2, excluding 0 and combinations, as copies",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <numberList name="ec">-4 -2</numberList>
     <number name="e1">-2</number>
     <number name="e2">2</number>
@@ -248,149 +275,170 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <mathList name="ec4">2 -4</mathList>
 
     <p><selectFromSequence name="s" numToSelect="2" from="-4" to="2" step="2" exclude="0" excludeCombinations="$ec ($e1 2) ($e2 $e3)" /></p>`;
-        const valid_combinations = [
-            [-4, 2],
-            [-2, -4],
-            [2, -2],
-        ];
-        const componentName = "s";
+            const valid_combinations = [
+                [-4, 2],
+                [-2, -4],
+                [2, -2],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select two even numbers from -4 to 2, excluding 0 and combinations, exclude extras", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="-4" to="2" exclude="0 3 4 5 6 7 8" step="2" excludeCombinations="(-4 -2) (-2 2) (2 -4)"/>`;
-        const valid_combinations = [
-            [-4, 2],
-            [-2, -4],
-            [2, -2],
-        ];
-        const componentName = "s";
+    it(
+        "select two even numbers from -4 to 2, excluding 0 and combinations, exclude extras",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="-4" to="2" exclude="0 3 4 5 6 7 8" step="2" excludeCombinations="(-4 -2) (-2 2) (2 -4)"/>`;
+            const valid_combinations = [
+                [-4, 2],
+                [-2, -4],
+                [2, -2],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select three numbers from 1 to 3, exclude combinations with two 1s", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="3" withReplacement from="1" to="3" excludeCombinations="(1 1 _) (1 _ 1) (_ 1 1)"/>`;
-        const valid_combinations = [
-            [1, 2, 2],
-            [1, 2, 3],
-            [1, 3, 2],
-            [1, 3, 3],
-            [2, 1, 2],
-            [2, 1, 3],
-            [3, 1, 2],
-            [3, 1, 3],
-            [2, 2, 1],
-            [2, 3, 1],
-            [3, 2, 1],
-            [3, 3, 1],
-            [2, 2, 2],
-            [2, 2, 3],
-            [2, 3, 2],
-            [3, 2, 2],
-            [3, 3, 2],
-            [3, 2, 3],
-            [2, 3, 3],
-            [3, 3, 3],
-        ];
-        const componentName = "s";
+    it(
+        "select three numbers from 1 to 3, exclude combinations with two 1s",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="3" withReplacement from="1" to="3" excludeCombinations="(1 1 _) (1 _ 1) (_ 1 1)"/>`;
+            const valid_combinations = [
+                [1, 2, 2],
+                [1, 2, 3],
+                [1, 3, 2],
+                [1, 3, 3],
+                [2, 1, 2],
+                [2, 1, 3],
+                [3, 1, 2],
+                [3, 1, 3],
+                [2, 2, 1],
+                [2, 3, 1],
+                [3, 2, 1],
+                [3, 3, 1],
+                [2, 2, 2],
+                [2, 2, 3],
+                [2, 3, 2],
+                [3, 2, 2],
+                [3, 3, 2],
+                [3, 2, 3],
+                [2, 3, 3],
+                [3, 3, 3],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 3,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 3,
+            });
+        },
+    );
 
-    it("select three numbers from 1 to 3, exclude combinations with two 1s, duplicate excludes", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="3" withReplacement from="1" to="3" excludeCombinations="(1 1 _) (1 _ 1) (_ 1 1) (3 1 1) (2 1 1) (1 1 1) (_ 1 1) (_ 1 1) (_ 1 1) (1 1 _) (1 _ 1) (1 1 _) (1 3 1) (1 2 1) (1 1 1)"/>`;
-        const valid_combinations = [
-            [1, 2, 2],
-            [1, 2, 3],
-            [1, 3, 2],
-            [1, 3, 3],
-            [2, 1, 2],
-            [2, 1, 3],
-            [3, 1, 2],
-            [3, 1, 3],
-            [2, 2, 1],
-            [2, 3, 1],
-            [3, 2, 1],
-            [3, 3, 1],
-            [2, 2, 2],
-            [2, 2, 3],
-            [2, 3, 2],
-            [3, 2, 2],
-            [3, 3, 2],
-            [3, 2, 3],
-            [2, 3, 3],
-            [3, 3, 3],
-        ];
-        const componentName = "s";
+    it(
+        "select three numbers from 1 to 3, exclude combinations with two 1s, duplicate excludes",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="3" withReplacement from="1" to="3" excludeCombinations="(1 1 _) (1 _ 1) (_ 1 1) (3 1 1) (2 1 1) (1 1 1) (_ 1 1) (_ 1 1) (_ 1 1) (1 1 _) (1 _ 1) (1 1 _) (1 3 1) (1 2 1) (1 1 1)"/>`;
+            const valid_combinations = [
+                [1, 2, 2],
+                [1, 2, 3],
+                [1, 3, 2],
+                [1, 3, 3],
+                [2, 1, 2],
+                [2, 1, 3],
+                [3, 1, 2],
+                [3, 1, 3],
+                [2, 2, 1],
+                [2, 3, 1],
+                [3, 2, 1],
+                [3, 3, 1],
+                [2, 2, 2],
+                [2, 2, 3],
+                [2, 3, 2],
+                [3, 2, 2],
+                [3, 3, 2],
+                [3, 2, 3],
+                [2, 3, 3],
+                [3, 3, 3],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 3,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 3,
+            });
+        },
+    );
 
-    it("select four numbers from 0 to 3, exclude positions of each number", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="4" withReplacement from="0" to="3"  excludeCombinations="(0 _ _ _) (_ 1 _ _) (_ _ 2 _) (_ _ _ 3)"/>`;
-        const valid_values = [
-            [1, 2, 3],
-            [0, 2, 3],
-            [0, 1, 3],
-            [0, 1, 2],
-        ];
+    it(
+        "select four numbers from 0 to 3, exclude positions of each number",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="4" withReplacement from="0" to="3"  excludeCombinations="(0 _ _ _) (_ 1 _ _) (_ _ 2 _) (_ _ _ 3)"/>`;
+            const valid_values = [
+                [1, 2, 3],
+                [0, 2, 3],
+                [0, 1, 3],
+                [0, 1, 2],
+            ];
 
-        const componentName = "s";
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 10,
-            num_to_select: 4,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 10,
+                num_to_select: 4,
+            });
+        },
+    );
 
-    it("select three numbers from 1 to 3, without replacement exclude positions of each number", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="3" from="1" to="3" excludeCombinations="(1 _ _) (_ 2 _) (_ _ 3)" />`;
-        const valid_values = [
-            [2, 3],
-            [1, 3],
-            [1, 2],
-        ];
+    it(
+        "select three numbers from 1 to 3, without replacement exclude positions of each number",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="3" from="1" to="3" excludeCombinations="(1 _ _) (_ 2 _) (_ _ 3)" />`;
+            const valid_values = [
+                [2, 3],
+                [1, 3],
+                [1, 2],
+            ];
 
-        const componentName = "s";
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 10,
-            must_be_distinct: true,
-            num_to_select: 3,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 10,
+                must_be_distinct: true,
+                num_to_select: 3,
+            });
+        },
+    );
 
     it("display error when select three numbers from 1 to 3, without replacement, exclude any place for 1", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -413,55 +461,66 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(diagnosticsByType.errors[0].position.end.column).eq(123);
     });
 
-    it("select 10 numbers from 1 to 10, without replacement, exclude positions of each number", async () => {
-        // make sure that exclude combinations does not enumerate all combinations excluded
-        // to count them
-        const doenetML = `<selectFromSequence name="s" numToSelect="10" from="1" to="10" excludeCombinations="(1 _ _ _ _ _ _ _ _ _) (_ 2 _ _ _ _ _ _ _ _) (_ _ 3 _ _ _ _ _ _ _) (_ _ _ 4 _ _ _ _ _ _) (_ _ _ _ 5 _ _ _ _ _) (_ _ _ _ _ 6 _ _ _ _) (_ _ _ _ _ _ 7 _ _ _) (_ _ _ _ _ _ _ 8 _ _) (_ _ _ _ _ _ _ _ 9 _) (_ _ _ _ _ _ _ _ _ 10)" />`;
-        let allNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    it(
+        "select 10 numbers from 1 to 10, without replacement, exclude positions of each number",
+        { tags: ["internal"] },
+        async () => {
+            // make sure that exclude combinations does not enumerate all combinations excluded
+            // to count them
+            const doenetML = `<selectFromSequence name="s" numToSelect="10" from="1" to="10" excludeCombinations="(1 _ _ _ _ _ _ _ _ _) (_ 2 _ _ _ _ _ _ _ _) (_ _ 3 _ _ _ _ _ _ _) (_ _ _ 4 _ _ _ _ _ _) (_ _ _ _ 5 _ _ _ _ _) (_ _ _ _ _ 6 _ _ _ _) (_ _ _ _ _ _ 7 _ _ _) (_ _ _ _ _ _ _ 8 _ _) (_ _ _ _ _ _ _ _ 9 _) (_ _ _ _ _ _ _ _ _ 10)" />`;
+            let allNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-        const valid_values: number[][] = [];
+            const valid_values: number[][] = [];
 
-        for (let j = 0; j < 10; j++) {
-            let validNs = [...allNumbers];
-            validNs.splice(j, 1);
-            valid_values.push(validNs);
-        }
+            for (let j = 0; j < 10; j++) {
+                let validNs = [...allNumbers];
+                validNs.splice(j, 1);
+                valid_values.push(validNs);
+            }
 
-        const componentName = "s";
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 5,
-            must_be_distinct: true,
-            num_to_select: 10,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 5,
+                must_be_distinct: true,
+                num_to_select: 10,
+            });
+        },
+    );
 
-    it("select five even numbers with replacement from -4 to 4, excluding 0", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="5" withReplacement from="-4" to="4" step="2" exclude="0" />`;
-        const valid_values = [
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-        ];
+    it(
+        "select five even numbers with replacement from -4 to 4, excluding 0",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="5" withReplacement from="-4" to="4" step="2" exclude="0" />`;
+            const valid_values = [
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+            ];
 
-        const componentName = "s";
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 10,
-            num_to_select: 5,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 10,
+                num_to_select: 5,
+            });
+        },
+    );
 
-    it("select five (number initially unresolved) even numbers with replacement from -4 to 4, excluding 0", async () => {
-        const doenetML = `
+    it(
+        "select five (number initially unresolved) even numbers with replacement from -4 to 4, excluding 0",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <selectFromSequence name="s" numToSelect="$n" withReplacement from="-4" to="4" step="2" exclude="0" />
     <number extend="$n3" name="n2" />
     <math extend="$num1" name="n" />
@@ -470,24 +529,25 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <number extend="$num3" name="n3" />
     <number name="num3">1</number>`;
 
-        const valid_values = [
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-            [-4, -2, 2, 4],
-        ];
+            const valid_values = [
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+                [-4, -2, 2, 4],
+            ];
 
-        const componentName = "s";
+            const componentName = "s";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 3,
-            num_to_select: 5,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 3,
+                num_to_select: 5,
+            });
+        },
+    );
 
     it("asList", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -564,7 +624,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(results.join(""));
     });
 
-    it("copies don't resample", async () => {
+    it("copies don't resample", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1">
@@ -687,9 +747,12 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(errors.map((e) => e.code)).eqls(Array(2).fill("doenet-e0070"));
     });
 
-    it("select doesn't resample in dynamic repeat", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "select doesn't resample in dynamic repeat",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     How many numbers do you want? <mathInput name="mi1" />
     <setup>
         <sequence name="seq" length="$mi1" />
@@ -706,239 +769,243 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <p extend="$p3" name="p5" />
     <p extend="$p4" name="p6" />
     `,
-        });
+            });
 
-        async function check_sampled_numbers(sampledNumbers: number[]) {
-            const stateVariables = await core.returnAllStateVariables(
+            async function check_sampled_numbers(sampledNumbers: number[]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p1"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p2"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p3"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p4"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p5"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p6"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+            }
+
+            let sampledNumbers: number[] = [];
+
+            // initially nothing
+            await check_sampled_numbers([]);
+
+            // sample one variable
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+
+            let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
+            sampledNumbers.push(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "repeat1[1].n[1]",
+                    )
+                ).stateValues.value,
+            );
+            await check_sampled_numbers(sampledNumbers);
 
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p1"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
+            // go back to nothing
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await check_sampled_numbers([]);
 
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p2"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
+            // get same number back
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await check_sampled_numbers(sampledNumbers);
 
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p3"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
+            // get two more samples
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
 
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p4"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
-
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p5"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
-
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p6"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
-        }
-
-        let sampledNumbers: number[] = [];
-
-        // initially nothing
-        await check_sampled_numbers([]);
-
-        // sample one variable
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        sampledNumbers.push(
-            (
+            stateVariables = await core.returnAllStateVariables(false, true);
+            let n1 = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "repeat1[1].n[1]",
                 )
-            ).stateValues.value,
-        );
-        await check_sampled_numbers(sampledNumbers);
+            ).stateValues.value;
+            let n2 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[2].n[1]",
+                )
+            ).stateValues.value;
+            let n3 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[3].n[1]",
+                )
+            ).stateValues.value;
+            expect(n1).eq(sampledNumbers[0]);
+            sampledNumbers.push(n2);
+            sampledNumbers.push(n3);
+            await check_sampled_numbers(sampledNumbers);
 
-        // go back to nothing
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers([]);
-
-        // get same number back
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers(sampledNumbers);
-
-        // get two more samples
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        let n1 = (
-            await componentOrListEntry(
+            // go back to nothing
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[1].n[1]",
-            )
-        ).stateValues.value;
-        let n2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[2].n[1]",
-            )
-        ).stateValues.value;
-        let n3 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[3].n[1]",
-            )
-        ).stateValues.value;
-        expect(n1).eq(sampledNumbers[0]);
-        sampledNumbers.push(n2);
-        sampledNumbers.push(n3);
-        await check_sampled_numbers(sampledNumbers);
+            });
+            await check_sampled_numbers([]);
 
-        // go back to nothing
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers([]);
-
-        // get first two numbers back
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers(sampledNumbers.slice(0, 2));
-
-        // get six total samples
-        await updateMathInputValue({
-            latex: "6",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        n1 = (
-            await componentOrListEntry(
+            // get first two numbers back
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[1].n[1]",
-            )
-        ).stateValues.value;
-        n2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[2].n[1]",
-            )
-        ).stateValues.value;
-        n3 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[3].n[1]",
-            )
-        ).stateValues.value;
-        let n4 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[4].n[1]",
-            )
-        ).stateValues.value;
-        let n5 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[5].n[1]",
-            )
-        ).stateValues.value;
-        let n6 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[6].n[1]",
-            )
-        ).stateValues.value;
-        expect(n1).eq(sampledNumbers[0]);
-        expect(n2).eq(sampledNumbers[1]);
-        expect(n3).eq(sampledNumbers[2]);
-        sampledNumbers.push(n4);
-        sampledNumbers.push(n5);
-        sampledNumbers.push(n6);
-        await check_sampled_numbers(sampledNumbers);
+            });
+            await check_sampled_numbers(sampledNumbers.slice(0, 2));
 
-        // go back to nothing
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers([]);
+            // get six total samples
+            await updateMathInputValue({
+                latex: "6",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
 
-        // get all six back
-        await updateMathInputValue({
-            latex: "6",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers(sampledNumbers);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            n1 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[1].n[1]",
+                )
+            ).stateValues.value;
+            n2 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[2].n[1]",
+                )
+            ).stateValues.value;
+            n3 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[3].n[1]",
+                )
+            ).stateValues.value;
+            let n4 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[4].n[1]",
+                )
+            ).stateValues.value;
+            let n5 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[5].n[1]",
+                )
+            ).stateValues.value;
+            let n6 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[6].n[1]",
+                )
+            ).stateValues.value;
+            expect(n1).eq(sampledNumbers[0]);
+            expect(n2).eq(sampledNumbers[1]);
+            expect(n3).eq(sampledNumbers[2]);
+            sampledNumbers.push(n4);
+            sampledNumbers.push(n5);
+            sampledNumbers.push(n6);
+            await check_sampled_numbers(sampledNumbers);
 
-    it("select single math", async () => {
+            // go back to nothing
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await check_sampled_numbers([]);
+
+            // get all six back
+            await updateMathInputValue({
+                latex: "6",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await check_sampled_numbers(sampledNumbers);
+        },
+    );
+
+    it("select single math", { tags: ["internal"] }, async () => {
         const doenetML = `<selectFromSequence type="math" from="x" step="y" length="3" name="s"/>`;
         const valid_values = [
             [me.fromText("x"), me.fromText("x+y"), me.fromText("x+2y")],
@@ -954,7 +1021,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         });
     });
 
-    it("select multiple maths", async () => {
+    it("select multiple maths", { tags: ["internal"] }, async () => {
         const doenetML = `<selectFromSequence type="math" from="x" step="y" length="3" numToSelect="3" name="s"/>`;
         const valid_values = [
             [me.fromText("x"), me.fromText("x+y"), me.fromText("x+2y")],
@@ -1009,70 +1076,85 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq(`${c}, ${d}`);
     });
 
-    it("select multiple numbers with excludeCombinations, handles round-off error", async () => {
-        // The count, (0.3 - 0.1) / 0.1 + 1, is 2.9999999999999996, which is 3
-        // within floating point, so the third number is `to`, 0.3, not
-        // 0.1 + 0.1*2, 0.30000000000000004, which is past it. Excluding 0.3
-        // works.
-        const doenetML = `<selectFromSequence from="0.1" to="0.3" step="0.1" numToSelect="2" excludeCombinations="(0.1 0.3) (0.2 0.3) (0.3 0.1)" name="s"/>`;
-        const valid_combinations = [
-            [0.1, 0.2],
-            [0.2, 0.1],
-            [0.3, 0.2],
-        ];
-        const componentName = "s";
+    it(
+        "select multiple numbers with excludeCombinations, handles round-off error",
+        { tags: ["internal"] },
+        async () => {
+            // The count, (0.3 - 0.1) / 0.1 + 1, is 2.9999999999999996, which is 3
+            // within floating point, so the third number is `to`, 0.3, not
+            // 0.1 + 0.1*2, 0.30000000000000004, which is past it. Excluding 0.3
+            // works.
+            const doenetML = `<selectFromSequence from="0.1" to="0.3" step="0.1" numToSelect="2" excludeCombinations="(0.1 0.3) (0.2 0.3) (0.3 0.1)" name="s"/>`;
+            const valid_combinations = [
+                [0.1, 0.2],
+                [0.2, 0.1],
+                [0.3, 0.2],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select multiple maths with excludeCombinations, handles round-off error", async () => {
-        // Third number selected will be 0.1*3, which isn't exactly 0.3 due to round off error.
-        // Even so, excluding 0.3 works successfully.
-        const doenetML = `<selectFromSequence type="math" from="0.1" to="0.3" step="0.1" numToSelect="2" excludeCombinations="(0.1 0.3) (0.2 0.3) (0.3 0.1)" name="s"/>`;
-        const valid_combinations = [
-            [me.fromAst(0.1), me.fromAst(0.2)],
-            [me.fromAst(0.2), me.fromAst(0.1)],
-            [me.fromAst(0.3), me.fromAst(0.2)],
-        ];
-        const componentName = "s";
+    it(
+        "select multiple maths with excludeCombinations, handles round-off error",
+        { tags: ["internal"] },
+        async () => {
+            // Third number selected will be 0.1*3, which isn't exactly 0.3 due to round off error.
+            // Even so, excluding 0.3 works successfully.
+            const doenetML = `<selectFromSequence type="math" from="0.1" to="0.3" step="0.1" numToSelect="2" excludeCombinations="(0.1 0.3) (0.2 0.3) (0.3 0.1)" name="s"/>`;
+            const valid_combinations = [
+                [me.fromAst(0.1), me.fromAst(0.2)],
+                [me.fromAst(0.2), me.fromAst(0.1)],
+                [me.fromAst(0.3), me.fromAst(0.2)],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-            is_math: true,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+                is_math: true,
+            });
+        },
+    );
 
-    it("select multiple maths with excludes and excludeCombinations", async () => {
-        const doenetML = `<selectFromSequence type="math" numToSelect="2" from="x" step="y" length="4" exclude="x+2y" excludeCombinations="(x x+y) (x+y x+3y) (x+3y x)" name="s"/>`;
-        const valid_combinations = [
-            [me.fromText("x"), me.fromText("x+3y")],
-            [me.fromText("x+y"), me.fromText("x")],
-            [me.fromText("x+3y"), me.fromText("x+y")],
-        ];
-        const componentName = "s";
+    it(
+        "select multiple maths with excludes and excludeCombinations",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence type="math" numToSelect="2" from="x" step="y" length="4" exclude="x+2y" excludeCombinations="(x x+y) (x+y x+3y) (x+3y x)" name="s"/>`;
+            const valid_combinations = [
+                [me.fromText("x"), me.fromText("x+3y")],
+                [me.fromText("x+y"), me.fromText("x")],
+                [me.fromText("x+3y"), me.fromText("x+y")],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-            is_math: true,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+                is_math: true,
+            });
+        },
+    );
 
-    it("select multiple maths with excludes and excludeCombinations, as copies", async () => {
-        const doenetML = `
+    it(
+        "select multiple maths with excludes and excludeCombinations, as copies",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <mathList name="ec">x x+y</mathList>
     <math name="e1">x+y</math>
     <math name="e2">x+3y</math>
@@ -1080,62 +1162,74 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <mathList name="ec2">x x+y</mathList>
     <mathList name="ec3">x+y x+3y</mathList>
     <selectFromSequence type="math" numToSelect="2" from="x" step="y" length="4" exclude="x+2y" excludeCombinations="$ec ($e1 x+3y) ($e2 $e3)" name="s"/>`;
-        const valid_combinations = [
-            [me.fromText("x"), me.fromText("x+3y")],
-            [me.fromText("x+y"), me.fromText("x")],
-            [me.fromText("x+3y"), me.fromText("x+y")],
-        ];
-        const componentName = "s";
+            const valid_combinations = [
+                [me.fromText("x"), me.fromText("x+3y")],
+                [me.fromText("x+y"), me.fromText("x")],
+                [me.fromText("x+3y"), me.fromText("x+y")],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-            is_math: true,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+                is_math: true,
+            });
+        },
+    );
 
-    it("select multiple maths with excludes and excludeCombinations, exclude extras", async () => {
-        const doenetML = `<selectFromSequence type="math" numToSelect="2" from="x" step="y" length="4" exclude="x+2y 2z q y" excludeCombinations="(x x+y) (x+y x+3y) (x+3y x)" name="s"/>`;
-        const valid_combinations = [
-            [me.fromText("x"), me.fromText("x+3y")],
-            [me.fromText("x+y"), me.fromText("x")],
-            [me.fromText("x+3y"), me.fromText("x+y")],
-        ];
-        const componentName = "s";
+    it(
+        "select multiple maths with excludes and excludeCombinations, exclude extras",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence type="math" numToSelect="2" from="x" step="y" length="4" exclude="x+2y 2z q y" excludeCombinations="(x x+y) (x+y x+3y) (x+3y x)" name="s"/>`;
+            const valid_combinations = [
+                [me.fromText("x"), me.fromText("x+3y")],
+                [me.fromText("x+y"), me.fromText("x")],
+                [me.fromText("x+3y"), me.fromText("x+y")],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-            is_math: true,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+                is_math: true,
+            });
+        },
+    );
 
-    it("select multiple letters with excludes and excludeCombinations", async () => {
-        const doenetML = `<selectFromSequence type="letters" numToSelect="2" from="m" step="3" length="4" exclude="p" excludeCombinations="(m v) (s m) (v s)" name="s"/>`;
-        const valid_combinations = [
-            ["m", "s"],
-            ["s", "v"],
-            ["v", "m"],
-        ];
-        const componentName = "s";
+    it(
+        "select multiple letters with excludes and excludeCombinations",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence type="letters" numToSelect="2" from="m" step="3" length="4" exclude="p" excludeCombinations="(m v) (s m) (v s)" name="s"/>`;
+            const valid_combinations = [
+                ["m", "s"],
+                ["s", "v"],
+                ["v", "m"],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select multiple letters with excludes and excludeCombinations, as copies", async () => {
-        const doenetML = `
+    it(
+        "select multiple letters with excludes and excludeCombinations, as copies",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <textList name="ec">m v</textList>
     <text name="e1">s</text>
     <text name="e2">v</text>
@@ -1143,41 +1237,46 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <textList name="ec2">m v</textList>
     <textList name="ec3">s m</textList>
     <selectFromSequence type="letters" numToSelect="2" from="m" step="3" length="4" exclude="p" excludeCombinations="$ec ($e1 m) ($e2 $e3)" name="s"/>`;
-        const valid_combinations = [
-            ["m", "s"],
-            ["s", "v"],
-            ["v", "m"],
-        ];
-        const componentName = "s";
+            const valid_combinations = [
+                ["m", "s"],
+                ["s", "v"],
+                ["v", "m"],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select multiple letters with excludes and excludeCombinations, exclude extras", async () => {
-        const doenetML = `<selectFromSequence type="letters" numToSelect="2" from="m" step="3" length="4" exclude="p q r z a" excludeCombinations="(m v) (s m) (v s)" name="s"/>`;
-        const valid_combinations = [
-            ["m", "s"],
-            ["s", "v"],
-            ["v", "m"],
-        ];
-        const componentName = "s";
+    it(
+        "select multiple letters with excludes and excludeCombinations, exclude extras",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence type="letters" numToSelect="2" from="m" step="3" length="4" exclude="p q r z a" excludeCombinations="(m v) (s m) (v s)" name="s"/>`;
+            const valid_combinations = [
+                ["m", "s"],
+                ["s", "v"],
+                ["v", "m"],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select numbers and sort", async () => {
+    it("select numbers and sort", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><selectFromSequence numToSelect="20" sort="increasing" withReplacement="true" from="-20" to="20" /></p>
@@ -1205,7 +1304,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(secondNumbers).eqls(originalNumbers);
     });
 
-    it("select letters and sort", async () => {
+    it("select letters and sort", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><selectFromSequence type="letters" numToSelect="20" sort="increasing" withReplacement="true" from="a" to="bz" /></p>
@@ -1728,9 +1827,12 @@ describe("SelectFromSequence tag tests @group4", async () => {
         ).eq("q");
     });
 
-    it("numToSelect from selectFromSequence", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "numToSelect from selectFromSequence",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>n1 = <selectFromSequence from="1" to="5" name="n1" /></p>
     <p>nums = <selectFromSequence name="nums1" from="1" to="10" numToSelect="$n1" /></p>
     <p name="p1">a1=$nums1[1], b1=$nums1[2], c1=$nums1[3], d1=$nums1[4], e1=$nums1[5]</p>
@@ -1751,112 +1853,121 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <p>nums = <selectFromSequence name="nums5" from="1" to="10" numToSelect="$n5" /></p>
     <p name="p5">a5=$nums5[1], b5=$nums5[2], c5=$nums5[3], d5=$nums5[4], e5=$nums5[5]</p>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let n1 = (
-            await componentOrListEntry(
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let n1 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "n1[1]",
+                )
+            ).stateValues.value;
+            let n2 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "n2[1]",
+                )
+            ).stateValues.value;
+            let n3 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "n3[1]",
+                )
+            ).stateValues.value;
+            let n4 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "n4[1]",
+                )
+            ).stateValues.value;
+            let n5 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "n5[1]",
+                )
+            ).stateValues.value;
+
+            let nums1 = entriesOrReplacements(
                 core,
                 stateVariables,
-                resolvePathToNodeIdx,
-                "n1[1]",
-            )
-        ).stateValues.value;
-        let n2 = (
-            await componentOrListEntry(
+                await resolvePathToNodeIdx("nums1"),
+            ).map((x) => x.stateValues.value);
+            let nums2 = entriesOrReplacements(
                 core,
                 stateVariables,
-                resolvePathToNodeIdx,
-                "n2[1]",
-            )
-        ).stateValues.value;
-        let n3 = (
-            await componentOrListEntry(
+                await resolvePathToNodeIdx("nums2"),
+            ).map((x) => x.stateValues.value);
+            let nums3 = entriesOrReplacements(
                 core,
                 stateVariables,
-                resolvePathToNodeIdx,
-                "n3[1]",
-            )
-        ).stateValues.value;
-        let n4 = (
-            await componentOrListEntry(
+                await resolvePathToNodeIdx("nums3"),
+            ).map((x) => x.stateValues.value);
+            let nums4 = entriesOrReplacements(
                 core,
                 stateVariables,
-                resolvePathToNodeIdx,
-                "n4[1]",
-            )
-        ).stateValues.value;
-        let n5 = (
-            await componentOrListEntry(
+                await resolvePathToNodeIdx("nums4"),
+            ).map((x) => x.stateValues.value);
+            let nums5 = entriesOrReplacements(
                 core,
                 stateVariables,
-                resolvePathToNodeIdx,
-                "n5[1]",
-            )
-        ).stateValues.value;
+                await resolvePathToNodeIdx("nums5"),
+            ).map((x) => x.stateValues.value);
 
-        let nums1 = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("nums1"),
-        ).map((x) => x.stateValues.value);
-        let nums2 = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("nums2"),
-        ).map((x) => x.stateValues.value);
-        let nums3 = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("nums3"),
-        ).map((x) => x.stateValues.value);
-        let nums4 = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("nums4"),
-        ).map((x) => x.stateValues.value);
-        let nums5 = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("nums5"),
-        ).map((x) => x.stateValues.value);
+            expect(nums1.length).eq(n1);
+            expect(nums2.length).eq(n2);
+            expect(nums3.length).eq(n3);
+            expect(nums4.length).eq(n4);
+            expect(nums5.length).eq(n5);
 
-        expect(nums1.length).eq(n1);
-        expect(nums2.length).eq(n2);
-        expect(nums3.length).eq(n3);
-        expect(nums4.length).eq(n4);
-        expect(nums5.length).eq(n5);
+            nums1.length = 5;
+            nums2.length = 5;
+            nums3.length = 5;
+            nums4.length = 5;
+            nums5.length = 5;
 
-        nums1.length = 5;
-        nums2.length = 5;
-        nums3.length = 5;
-        nums4.length = 5;
-        nums5.length = 5;
+            nums1.fill("＿", n1);
+            nums2.fill("＿", n2);
+            nums3.fill("＿", n3);
+            nums4.fill("＿", n4);
+            nums5.fill("＿", n5);
 
-        nums1.fill("＿", n1);
-        nums2.fill("＿", n2);
-        nums3.fill("＿", n3);
-        nums4.fill("＿", n4);
-        nums5.fill("＿", n5);
+            let l = ["a", "b", "c", "d", "e"];
 
-        let l = ["a", "b", "c", "d", "e"];
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq(nums1.map((v, i) => `${l[i]}1=${v}`).join(", "));
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(nums2.map((v, i) => `${l[i]}2=${v}`).join(", "));
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).eq(nums3.map((v, i) => `${l[i]}3=${v}`).join(", "));
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p4")].stateValues.text,
-        ).eq(nums4.map((v, i) => `${l[i]}4=${v}`).join(", "));
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p5")].stateValues.text,
-        ).eq(nums5.map((v, i) => `${l[i]}5=${v}`).join(", "));
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq(nums1.map((v, i) => `${l[i]}1=${v}`).join(", "));
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(nums2.map((v, i) => `${l[i]}2=${v}`).join(", "));
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
+                    .text,
+            ).eq(nums3.map((v, i) => `${l[i]}3=${v}`).join(", "));
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p4")].stateValues
+                    .text,
+            ).eq(nums4.map((v, i) => `${l[i]}4=${v}`).join(", "));
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p5")].stateValues
+                    .text,
+            ).eq(nums5.map((v, i) => `${l[i]}5=${v}`).join(", "));
+        },
+    );
 
     it("rounding", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2066,195 +2177,227 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(n === 1 || n === 3).eq(true);
     });
 
-    it("select two coprime numbers from 1 to 4", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="1" to="4" coprime />`;
-        const valid_combinations = [
-            [1, 2],
-            [1, 3],
-            [1, 4],
-            [2, 1],
-            [2, 3],
-            [3, 1],
-            [3, 2],
-            [3, 4],
-            [4, 1],
-            [4, 3],
-        ];
-        const componentName = "s";
+    it(
+        "select two coprime numbers from 1 to 4",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="1" to="4" coprime />`;
+            const valid_combinations = [
+                [1, 2],
+                [1, 3],
+                [1, 4],
+                [2, 1],
+                [2, 3],
+                [3, 1],
+                [3, 2],
+                [3, 4],
+                [4, 1],
+                [4, 3],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 20,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 20,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select two odd coprime numbers from 15 to 21, sort results", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="15" to="21" step="2" coprime sort="increasing" />`;
-        const valid_combinations = [
-            [15, 17],
-            [15, 19],
-            [17, 19],
-            [17, 21],
-            [19, 21],
-        ];
-        const componentName = "s";
+    it(
+        "select two odd coprime numbers from 15 to 21, sort results",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="15" to="21" step="2" coprime sort="increasing" />`;
+            const valid_combinations = [
+                [15, 17],
+                [15, 19],
+                [17, 19],
+                [17, 21],
+                [19, 21],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select two odd coprime numbers from 15 to 21, sort results, with negative step", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="21" to="15" step="-2" coprime sort="increasing" />`;
-        const valid_combinations = [
-            [15, 17],
-            [15, 19],
-            [17, 19],
-            [17, 21],
-            [19, 21],
-        ];
-        const componentName = "s";
+    it(
+        "select two odd coprime numbers from 15 to 21, sort results, with negative step",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="21" to="15" step="-2" coprime sort="increasing" />`;
+            const valid_combinations = [
+                [15, 17],
+                [15, 19],
+                [17, 19],
+                [17, 21],
+                [19, 21],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 10,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 10,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select two coprime numbers from 21 to 27, excluding 23 and 25, sort results", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="21" to="27" exclude="23 25" coprime sort="increasing" />`;
-        const valid_combinations = [
-            [21, 22],
-            [21, 26],
-            [22, 27],
-            [26, 27],
-        ];
-        const componentName = "s";
+    it(
+        "select two coprime numbers from 21 to 27, excluding 23 and 25, sort results",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="21" to="27" exclude="23 25" coprime sort="increasing" />`;
+            const valid_combinations = [
+                [21, 22],
+                [21, 26],
+                [22, 27],
+                [26, 27],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 8,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 8,
+                num_to_select: 2,
+            });
+        },
+    );
 
-    it("select four coprime numbers from 22 to 28, excluding 23 and 25, sort results", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="4" from="22" to="27" exclude="23 25" coprime sort="increasing" />`;
-        const valid_combinations = [
-            [22, 24, 26, 27],
-            [22, 24, 27, 28],
-            [22, 26, 27, 28],
-            [24, 26, 27, 28],
-        ];
-        const componentName = "s";
+    it(
+        "select four coprime numbers from 22 to 28, excluding 23 and 25, sort results",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="4" from="22" to="27" exclude="23 25" coprime sort="increasing" />`;
+            const valid_combinations = [
+                [22, 24, 26, 27],
+                [22, 24, 27, 28],
+                [22, 26, 27, 28],
+                [24, 26, 27, 28],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 8,
-            num_to_select: 4,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 8,
+                num_to_select: 4,
+            });
+        },
+    );
 
-    it("select three coprime numbers from 4 to 6, with replacement, sort results", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="3" from="4" to="6" coprime  withReplacement sort="increasing" />`;
-        const valid_combinations = [
-            [4, 5, 6],
-            [4, 4, 5],
-            [4, 5, 5],
-            [5, 5, 6],
-            [5, 6, 6],
-            [5, 6, 6],
-        ];
-        const componentName = "s";
+    it(
+        "select three coprime numbers from 4 to 6, with replacement, sort results",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="3" from="4" to="6" coprime  withReplacement sort="increasing" />`;
+            const valid_combinations = [
+                [4, 5, 6],
+                [4, 4, 5],
+                [4, 5, 5],
+                [5, 5, 6],
+                [5, 6, 6],
+                [5, 6, 6],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 12,
-            num_to_select: 3,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 12,
+                num_to_select: 3,
+            });
+        },
+    );
 
-    it("excludeCombinations overrides coprime", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="2" to="4" coprime excludeCombinations="(2 3) (3 4)" />`;
-        const valid_combinations = [
-            [2, 4],
-            [3, 2],
-            [4, 2],
-            [4, 3],
-        ];
-        const componentName = "s";
+    it(
+        "excludeCombinations overrides coprime",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="2" to="4" coprime excludeCombinations="(2 3) (3 4)" />`;
+            const valid_combinations = [
+                [2, 4],
+                [3, 2],
+                [4, 2],
+                [4, 3],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 20,
-            num_to_select: 2,
-        });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 20,
+                num_to_select: 2,
+            });
 
-        let { core } = await createTestCore({ doenetML });
+            let { core } = await createTestCore({ doenetML });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(1);
+            expect(diagnosticsByType.errors.length).eq(0);
+            expect(diagnosticsByType.warnings.length).eq(1);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "coprime ignored since excludeCombinations specified",
-        );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(1);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(1);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(1);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(106);
-    });
+            expect(diagnosticsByType.warnings[0].message).contain(
+                "coprime ignored since excludeCombinations specified",
+            );
+            expect(diagnosticsByType.warnings[0].position.start.line).eq(1);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(1);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(1);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(106);
+        },
+    );
 
-    it("coprime ignored when not selecting numbers", async () => {
-        const doenetML = `<selectFromSequence name="s" type="letters" numToSelect="2" from="a" to="b" coprime />`;
-        const valid_combinations = [
-            ["a", "b"],
-            ["b", "a"],
-        ];
-        const componentName = "s";
+    it(
+        "coprime ignored when not selecting numbers",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" type="letters" numToSelect="2" from="a" to="b" coprime />`;
+            const valid_combinations = [
+                ["a", "b"],
+                ["b", "a"],
+            ];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 2,
-            num_to_select: 2,
-        });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 2,
+                num_to_select: 2,
+            });
 
-        let { core } = await createTestCore({ doenetML });
+            let { core } = await createTestCore({ doenetML });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(1);
+            expect(diagnosticsByType.errors.length).eq(0);
+            expect(diagnosticsByType.warnings.length).eq(1);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "coprime ignored since not selecting numbers",
-        );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(1);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(1);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(1);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(87);
-    });
+            expect(diagnosticsByType.warnings[0].message).contain(
+                "coprime ignored since not selecting numbers",
+            );
+            expect(diagnosticsByType.warnings[0].position.start.line).eq(1);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(1);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(1);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(87);
+        },
+    );
 
     it("excludeCombinations gives error when not selecting integers", async () => {
         const errorMessage =
@@ -2298,19 +2441,23 @@ describe("SelectFromSequence tag tests @group4", async () => {
         }
     });
 
-    it("can select two coprime numbers when only option is 1", async () => {
-        const doenetML = `<selectFromSequence name="s" numToSelect="2" from="1" to="1" coprime withReplacement />`;
-        const valid_combinations = [[1, 1]];
-        const componentName = "s";
+    it(
+        "can select two coprime numbers when only option is 1",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectFromSequence name="s" numToSelect="2" from="1" to="1" coprime withReplacement />`;
+            const valid_combinations = [[1, 1]];
+            const componentName = "s";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_samples: 4,
-            num_to_select: 2,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_samples: 4,
+                num_to_select: 2,
+            });
+        },
+    );
 
     it("excludeCombinations gives error if one option that isn't 1", async () => {
         const errorMessage =
@@ -2350,8 +2497,11 @@ describe("SelectFromSequence tag tests @group4", async () => {
         }
     });
 
-    it("selectFromSequence, exclude with roundoff error on zero excluded value", async () => {
-        let doenetML = `
+    it(
+        "selectFromSequence, exclude with roundoff error on zero excluded value",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <p name="p">
       <selectFromSequence
         name="s"
@@ -2365,27 +2515,31 @@ describe("SelectFromSequence tag tests @group4", async () => {
     </p>
         `;
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const entries = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("s"),
-        );
-        expect(entries.length).eq(30);
-        for (let i = 1; i <= 30; i++) {
-            let value = entries[i - 1].stateValues.value;
+            const entries = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("s"),
+            );
+            expect(entries.length).eq(30);
+            for (let i = 1; i <= 30; i++) {
+                let value = entries[i - 1].stateValues.value;
 
-            // Should not select a value close to zero
-            expect(Math.abs(value)).greaterThan(0.5);
-        }
-    });
+                // Should not select a value close to zero
+                expect(Math.abs(value)).greaterThan(0.5);
+            }
+        },
+    );
 
-    it("sort with decreasing value", async () => {
+    it("sort with decreasing value", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><selectFromSequence name="s" numToSelect="10" sort="decreasing" from="1" to="10" /></p>
@@ -2416,7 +2570,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(secondNumbers).eqls(originalNumbers);
     });
 
-    it("sort with true value", async () => {
+    it("sort with true value", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><selectFromSequence name="s" numToSelect="10" sort="true" from="1" to="10" /></p>
@@ -2448,7 +2602,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(secondNumbers).eqls(originalNumbers);
     });
 
-    it("sort with false value", async () => {
+    it("sort with false value", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><selectFromSequence name="s" numToSelect="10" sort="false" from="1" to="10" /></p>
@@ -2478,66 +2632,82 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(secondNumbers).eqls(originalNumbers);
     });
 
-    it("sort with whitespace and uppercase false value", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sort with whitespace and uppercase false value",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><selectFromSequence name="s" numToSelect="10" sort="  FALSE  " from="1" to="10" /></p>
     <p extend="$p1" name="p2" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.sort,
-        ).eq("unsorted");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .sort,
+            ).eq("unsorted");
 
-        let originalNumbers = childrenAsPresented(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("p1"),
-        ).map((x) => x.stateValues.value);
-        let secondNumbers = childrenAsPresented(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("p2"),
-        ).map((x) => x.stateValues.value);
+            let originalNumbers = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p1"),
+            ).map((x) => x.stateValues.value);
+            let secondNumbers = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p2"),
+            ).map((x) => x.stateValues.value);
 
-        expect(secondNumbers).eqls(originalNumbers);
-    });
+            expect(secondNumbers).eqls(originalNumbers);
+        },
+    );
 
-    it("sort with no value should be sorted increasing", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sort with no value should be sorted increasing",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><selectFromSequence name="s" numToSelect="10" sort from="1" to="10" /></p>
     <p extend="$p1" name="p2" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues.sort,
-        ).eq("increasing");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .sort,
+            ).eq("increasing");
 
-        let originalNumbers = childrenAsPresented(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("p1"),
-        ).map((x) => x.stateValues.value);
-        let secondNumbers = childrenAsPresented(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("p2"),
-        ).map((x) => x.stateValues.value);
+            let originalNumbers = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p1"),
+            ).map((x) => x.stateValues.value);
+            let secondNumbers = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p2"),
+            ).map((x) => x.stateValues.value);
 
-        // sort should convert to "increasing"
-        expect([...originalNumbers].sort((a, b) => a - b)).eqls(
-            originalNumbers,
-        );
-        // sort with no value should produce consistent results
-        expect(secondNumbers).eqls(originalNumbers);
-    });
+            // sort should convert to "increasing"
+            expect([...originalNumbers].sort((a, b) => a - b)).eqls(
+                originalNumbers,
+            );
+            // sort with no value should produce consistent results
+            expect(secondNumbers).eqls(originalNumbers);
+        },
+    );
 
     it("a count within floating point of a whole number is that number", async () => {
         // `(1000.3 - 1000) / 0.1 + 1` is 3.99999999999954 in floating point:

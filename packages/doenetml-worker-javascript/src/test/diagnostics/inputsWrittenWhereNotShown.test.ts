@@ -680,100 +680,107 @@ describe("inputs written where they are not shown @group4", async () => {
         expect(await texts()).eqls(expected("5"));
     });
 
-    it("a reference brings an input to a tag reading its children as its value, of each input with one value (not a choiceInput); a tag showing its children shows it", async () => {
-        // `<text>$g</text>` is as `<text>$mi</text>` (REF-1a), for inputs
-        // whose value a `<text>`, `<number>` or `<math>` takes only through
-        // a value: a `<mathInput>`'s math in a `<text>`, a `<slider>`'s
-        // number, a `<textInput>`'s text, a `<booleanInput>`'s boolean
-        const inputs = {
-            mi: `<mathInput name="mi" prefill="7"/>`,
-            sl: `<slider name="sl" from="1" to="5" initialValue="3"/>`,
-            ti: `<textInput name="ti" prefill="2"/>`,
-            bi: `<booleanInput name="bi" prefill="true"/>`,
-        };
-        const tagsOf: Record<string, string[]> = {
-            mi: ["text"],
-            sl: ["text", "number", "math"],
-            ti: ["text", "number", "math"],
-            bi: ["text"],
-        };
-        const lines: string[] = [];
-        for (const [name, input] of Object.entries(inputs)) {
-            lines.push(`<group name="g${name}">${input}</group>`);
-            for (const tag of tagsOf[name]) {
-                lines.push(
-                    `<p><${tag} name="${tag}V${name}">$${name}</${tag}></p>`,
-                    `<p><${tag} name="${tag}G${name}">$g${name}</${tag}></p>`,
-                    `<p><${tag} name="${tag}E${name}"><group extend="$g${name}"/></${tag}></p>`,
-                );
+    it(
+        "a reference brings an input to a tag reading its children as its value, of each input with one value (not a choiceInput); a tag showing its children shows it",
+        { tags: ["internal"] },
+        async () => {
+            // `<text>$g</text>` is as `<text>$mi</text>` (REF-1a), for inputs
+            // whose value a `<text>`, `<number>` or `<math>` takes only through
+            // a value: a `<mathInput>`'s math in a `<text>`, a `<slider>`'s
+            // number, a `<textInput>`'s text, a `<booleanInput>`'s boolean
+            const inputs = {
+                mi: `<mathInput name="mi" prefill="7"/>`,
+                sl: `<slider name="sl" from="1" to="5" initialValue="3"/>`,
+                ti: `<textInput name="ti" prefill="2"/>`,
+                bi: `<booleanInput name="bi" prefill="true"/>`,
+            };
+            const tagsOf: Record<string, string[]> = {
+                mi: ["text"],
+                sl: ["text", "number", "math"],
+                ti: ["text", "number", "math"],
+                bi: ["text"],
+            };
+            const lines: string[] = [];
+            for (const [name, input] of Object.entries(inputs)) {
+                lines.push(`<group name="g${name}">${input}</group>`);
+                for (const tag of tagsOf[name]) {
+                    lines.push(
+                        `<p><${tag} name="${tag}V${name}">$${name}</${tag}></p>`,
+                        `<p><${tag} name="${tag}G${name}">$g${name}</${tag}></p>`,
+                        `<p><${tag} name="${tag}E${name}"><group extend="$g${name}"/></${tag}></p>`,
+                    );
+                }
             }
-        }
-        lines.push(`<p name="shown">$gmi</p>`);
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: lines.join("\n"),
-        });
-        const diagnostics = getDiagnosticsByType(core);
-        expect(diagnostics.errors).eqls([]);
-        expect(diagnostics.warnings).eqls([]);
-        expect(diagnostics.infos).eqls([]);
-        async function values() {
+            lines.push(`<p name="shown">$gmi</p>`);
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: lines.join("\n"),
+            });
+            const diagnostics = getDiagnosticsByType(core);
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+            expect(diagnostics.infos).eqls([]);
+            async function values() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result: Record<string, any[]> = {};
+                for (const name of Object.keys(inputs)) {
+                    for (const tag of tagsOf[name]) {
+                        result[`${tag} ${name}`] = [];
+                        for (const form of ["V", "G", "E"]) {
+                            const sv =
+                                stateVariables[
+                                    await resolvePathToNodeIdx(
+                                        `${tag}${form}${name}`,
+                                    )
+                                ].stateValues;
+                            result[`${tag} ${name}`].push(
+                                tag === "math" ? sv.text : sv.value,
+                            );
+                        }
+                    }
+                }
+                return result;
+            }
+            expect(await values()).eqls({
+                "text mi": ["7", "7", "7"],
+                "text sl": ["3", "3", "3"],
+                "number sl": [3, 3, 3],
+                "math sl": ["3", "3", "3"],
+                "text ti": ["2", "2", "2"],
+                "number ti": [2, 2, 2],
+                "math ti": ["2", "2", "2"],
+                "text bi": ["true", "true", "true"],
+            });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "4",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            const changed = await values();
+            expect(changed["text mi"]).eqls(["5", "5", "5"]);
+            expect(changed["number ti"]).eqls([4, 4, 4]);
+            expect(changed["text ti"]).eqls(["4", "4", "4"]);
+            // a `<p>` shows the input, linked (REF-1a)
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const result: Record<string, any[]> = {};
-            for (const name of Object.keys(inputs)) {
-                for (const tag of tagsOf[name]) {
-                    result[`${tag} ${name}`] = [];
-                    for (const form of ["V", "G", "E"]) {
-                        const sv =
-                            stateVariables[
-                                await resolvePathToNodeIdx(
-                                    `${tag}${form}${name}`,
-                                )
-                            ].stateValues;
-                        result[`${tag} ${name}`].push(
-                            tag === "math" ? sv.text : sv.value,
-                        );
-                    }
-                }
-            }
-            return result;
-        }
-        expect(await values()).eqls({
-            "text mi": ["7", "7", "7"],
-            "text sl": ["3", "3", "3"],
-            "number sl": [3, 3, 3],
-            "math sl": ["3", "3", "3"],
-            "text ti": ["2", "2", "2"],
-            "number ti": [2, 2, 2],
-            "math ti": ["2", "2", "2"],
-            "text bi": ["true", "true", "true"],
-        });
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "4",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        const changed = await values();
-        expect(changed["text mi"]).eqls(["5", "5", "5"]);
-        expect(changed["number ti"]).eqls([4, 4, 4]);
-        expect(changed["text ti"]).eqls(["4", "4", "4"]);
-        // a `<p>` shows the input, linked (REF-1a)
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const [shownIdx] = stateVariables[
-            await resolvePathToNodeIdx("shown")
-        ].activeChildren
-            .filter((child: any) => child.componentIdx !== undefined)
-            .map((child: any) => child.componentIdx);
-        expect(stateVariables[shownIdx].componentType).eq("mathInput");
-        expect(stateVariables[shownIdx].stateValues.value.tree).eq(5);
-    });
+            const [shownIdx] = stateVariables[
+                await resolvePathToNodeIdx("shown")
+            ].activeChildren
+                .filter((child: any) => child.componentIdx !== undefined)
+                .map((child: any) => child.componentIdx);
+            expect(stateVariables[shownIdx].componentType).eq("mathInput");
+            expect(stateVariables[shownIdx].stateValues.value.tree).eq(5);
+        },
+    );
 
     it("a copy or copyWithState of a group holding an input, where it is shown, is a new input: copy from the prefill, copyWithState from the source's state then; neither tied to the source", async () => {
         // CPY-1, D33: both paste a new, unlinked input; `copyWithState`

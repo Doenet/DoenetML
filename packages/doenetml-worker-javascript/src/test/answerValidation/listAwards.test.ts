@@ -354,173 +354,203 @@ describe("List awards @group2", async () => {
     ];
 
     for (const [name, doenetML, entered] of cases) {
-        it(`${name}: a list input, entry by entry`, async () => {
-            const { stateVariables, answers, inputOf, codes, enter } =
-                await load(doenetML);
-            expect(stateVariables[inputOf(answers[0])].componentType).eq(
-                "_mathListInput",
-            );
-            expect(codes()).eqls([]);
-            for (const [latex, credit] of entered) {
-                const answer = await enter(latex);
-                expect(answer.creditAchieved, latex).closeTo(credit, 1e-12);
-            }
-            // a count that differs is never an error
-            expect(codes()).eqls([]);
-        });
+        it(
+            `${name}: a list input, entry by entry`,
+            { tags: ["internal"] },
+            async () => {
+                const { stateVariables, answers, inputOf, codes, enter } =
+                    await load(doenetML);
+                expect(stateVariables[inputOf(answers[0])].componentType).eq(
+                    "_mathListInput",
+                );
+                expect(codes()).eqls([]);
+                for (const [latex, credit] of entered) {
+                    const answer = await enter(latex);
+                    expect(answer.creditAchieved, latex).closeTo(credit, 1e-12);
+                }
+                // a count that differs is never an error
+                expect(codes()).eqls([]);
+            },
+        );
     }
 
-    it("one value, a tuple, or an index is not a list", async () => {
-        for (const doenetML of [
-            "<answer>x</answer>",
-            "<answer>(1,2)</answer>",
-            "<answer>f(1,2)</answer>",
-            "<list name='l'>1 2</list><answer>$l[2]</answer>",
-            "<math name='m'>(1,2)</math><answer>$m</answer>",
-            "<answer><select type='math'>1 2</select></answer>",
-            "<answer>[1,2)</answer>",
-            "<answer>((1,2),(3,4))</answer>",
-            "<answer>{1,2}</answer>",
-            "<answer><vector>(1,2)</vector></answer>",
-            "<answer><award><math format='latex'>\\{1,2\\}</math></award></answer>",
-            "<answer><award><math format='latex'>\\left(1,2\\right)</math></award></answer>",
-            // a group holding a collection and something else (main: 0 for
-            // `1, 2` and for `1, 2, 3` too)
-            "<p name='p'><math>1</math><math>2</math></p><answer><award><group><collect componentType='math' from='$p'/><math>3</math></group></award></answer>",
-        ]) {
-            const { stateVariables, answers, inputOf } = await load(doenetML);
-            expect(
-                stateVariables[inputOf(answers[0])].componentType,
-                doenetML,
-            ).eq("mathInput");
-        }
-    });
-
-    it("a comma outside brackets, also in LaTeX, and in a repeat, is a list", async () => {
-        for (const doenetML of [
-            // a chooser of several, as a collection
-            "<answer><select numToSelect='2' type='math'>1 2 3</select></answer>",
-            "<answer><selectFromSequence numToSelect='2' to='5'/></answer>",
-            "<answer>f(1,2), 3</answer>",
-            "<answer>((1,2),3), 4</answer>",
-            "<repeat for='1 2' valueName='v'><answer>$v, 2</answer></repeat>",
-        ]) {
-            const { stateVariables, answers, inputOf } = await load(doenetML);
-            for (const answer of answers) {
+    it(
+        "one value, a tuple, or an index is not a list",
+        { tags: ["internal"] },
+        async () => {
+            for (const doenetML of [
+                "<answer>x</answer>",
+                "<answer>(1,2)</answer>",
+                "<answer>f(1,2)</answer>",
+                "<list name='l'>1 2</list><answer>$l[2]</answer>",
+                "<math name='m'>(1,2)</math><answer>$m</answer>",
+                "<answer><select type='math'>1 2</select></answer>",
+                "<answer>[1,2)</answer>",
+                "<answer>((1,2),(3,4))</answer>",
+                "<answer>{1,2}</answer>",
+                "<answer><vector>(1,2)</vector></answer>",
+                "<answer><award><math format='latex'>\\{1,2\\}</math></award></answer>",
+                "<answer><award><math format='latex'>\\left(1,2\\right)</math></award></answer>",
+                // a group holding a collection and something else (main: 0 for
+                // `1, 2` and for `1, 2, 3` too)
+                "<p name='p'><math>1</math><math>2</math></p><answer><award><group><collect componentType='math' from='$p'/><math>3</math></group></award></answer>",
+            ]) {
+                const { stateVariables, answers, inputOf } =
+                    await load(doenetML);
                 expect(
-                    stateVariables[inputOf(answer)].componentType,
+                    stateVariables[inputOf(answers[0])].componentType,
+                    doenetML,
+                ).eq("mathInput");
+            }
+        },
+    );
+
+    it(
+        "a comma outside brackets, also in LaTeX, and in a repeat, is a list",
+        { tags: ["internal"] },
+        async () => {
+            for (const doenetML of [
+                // a chooser of several, as a collection
+                "<answer><select numToSelect='2' type='math'>1 2 3</select></answer>",
+                "<answer><selectFromSequence numToSelect='2' to='5'/></answer>",
+                "<answer>f(1,2), 3</answer>",
+                "<answer>((1,2),3), 4</answer>",
+                "<repeat for='1 2' valueName='v'><answer>$v, 2</answer></repeat>",
+            ]) {
+                const { stateVariables, answers, inputOf } =
+                    await load(doenetML);
+                for (const answer of answers) {
+                    expect(
+                        stateVariables[inputOf(answer)].componentType,
+                        doenetML,
+                    ).eq("_mathListInput");
+                }
+            }
+            const { enter } = await load(
+                "<repeat for='1 2' valueName='v'><answer>$v, 2</answer></repeat>",
+            );
+            expect((await enter("2,2", 1)).creditAchieved).eq(1);
+            expect((await enter("2,2", 0)).creditAchieved).eq(0);
+        },
+    );
+
+    it(
+        "a select of one whose options are lists, or a reference to a composite holding a list, is a list",
+        { tags: ["internal"] },
+        async () => {
+            // checked against main's worker: each gives credit 1 for `1, 2`
+            // there too
+            for (const doenetML of [
+                "<select name='s'><option><mathList>1 2</mathList></option></select><answer>$s</answer>",
+                "<select name='s'><option>1, 2</option><option>1, 2</option></select><answer>$s</answer>",
+                "<group name='g'><mathList>1 2</mathList></group><answer>$g</answer>",
+                "<group name='g'>1, 2</group><answer>$g</answer>",
+                "<boolean name='b'>true</boolean><conditionalContent name='c'><case condition='$b'><mathList>1 2</mathList></case></conditionalContent><answer>$c</answer>",
+                "<select name='s'><option><mathList>1 2</mathList></option></select><group name='g'>$s</group><answer>$g</answer>",
+                // a collection held by a group is read as one
+                "<p name='p'><math>1</math><math>2</math></p><group name='g'><collect componentType='math' from='$p'/></group><answer>$g</answer>",
+                "<p name='p'><math>1</math><math>2</math></p><answer><award><group><collect componentType='math' from='$p'/></group></award></answer>",
+                "<p name='p'><math>1</math><math>2</math></p><answer><award><group><group><collect componentType='math' from='$p'/></group></group></award></answer>",
+            ]) {
+                const { stateVariables, answers, inputOf, enter } =
+                    await load(doenetML);
+                expect(
+                    stateVariables[inputOf(answers[0])].componentType,
                     doenetML,
                 ).eq("_mathListInput");
+                expect((await enter("1,2", 0)).creditAchieved, doenetML).eq(1);
             }
-        }
-        const { enter } = await load(
-            "<repeat for='1 2' valueName='v'><answer>$v, 2</answer></repeat>",
-        );
-        expect((await enter("2,2", 1)).creditAchieved).eq(1);
-        expect((await enter("2,2", 0)).creditAchieved).eq(0);
-    });
-
-    it("a select of one whose options are lists, or a reference to a composite holding a list, is a list", async () => {
-        // checked against main's worker: each gives credit 1 for `1, 2`
-        // there too
-        for (const doenetML of [
-            "<select name='s'><option><mathList>1 2</mathList></option></select><answer>$s</answer>",
-            "<select name='s'><option>1, 2</option><option>1, 2</option></select><answer>$s</answer>",
-            "<group name='g'><mathList>1 2</mathList></group><answer>$g</answer>",
-            "<group name='g'>1, 2</group><answer>$g</answer>",
-            "<boolean name='b'>true</boolean><conditionalContent name='c'><case condition='$b'><mathList>1 2</mathList></case></conditionalContent><answer>$c</answer>",
-            "<select name='s'><option><mathList>1 2</mathList></option></select><group name='g'>$s</group><answer>$g</answer>",
-            // a collection held by a group is read as one
-            "<p name='p'><math>1</math><math>2</math></p><group name='g'><collect componentType='math' from='$p'/></group><answer>$g</answer>",
-            "<p name='p'><math>1</math><math>2</math></p><answer><award><group><collect componentType='math' from='$p'/></group></award></answer>",
-            "<p name='p'><math>1</math><math>2</math></p><answer><award><group><group><collect componentType='math' from='$p'/></group></group></award></answer>",
-        ]) {
-            const { stateVariables, answers, inputOf, enter } =
-                await load(doenetML);
-            expect(
-                stateVariables[inputOf(answers[0])].componentType,
-                doenetML,
-            ).eq("_mathListInput");
-            expect((await enter("1,2", 0)).creditAchieved, doenetML).eq(1);
-        }
-        // one option a list and one not: not known at load
-        const { stateVariables, answers, inputOf } = await load(
-            "<select name='s'><option><mathList>1 2</mathList></option><option><math>3</math></option></select><answer>$s</answer>",
-        );
-        expect(stateVariables[inputOf(answers[0])].componentType).eq(
-            "mathInput",
-        );
-        // references in a cycle: the cycle's error, and the read ends
-        const cycle = await load(
-            "<group name='g'>$h</group><group name='h'>$g</group><answer><award>$g</award></answer>",
-        );
-        expect(cycle.codes()).toContain("doenet-e0005");
-    });
+            // one option a list and one not: not known at load
+            const { stateVariables, answers, inputOf } = await load(
+                "<select name='s'><option><mathList>1 2</mathList></option><option><math>3</math></option></select><answer>$s</answer>",
+            );
+            expect(stateVariables[inputOf(answers[0])].componentType).eq(
+                "mathInput",
+            );
+            // references in a cycle: the cycle's error, and the read ends
+            const cycle = await load(
+                "<group name='g'>$h</group><group name='h'>$g</group><answer><award>$g</award></answer>",
+            );
+            expect(cycle.codes()).toContain("doenet-e0005");
+        },
+    );
 
     // A `<math>` is one value (D55, D81 item 1, TYPE-1), so a `<math>`
     // written with a comma outside brackets is `doenet-e0098`, a blank in an
     // award (#2709 item 1), not a list: the answer reading it, directly or
     // through a reference, a copy or a chooser, gets a plain `<mathInput>`,
     // and no credit until the author writes the `<list>` the error suggests.
-    it("a math with a comma in an award, or one it reads, is doenet-e0098, and the answer gets a plain input", async () => {
-        for (const doenetML of [
-            "<answer><award><math>1,2</math></award></answer>",
-            "<answer><award><math unordered>1,2</math></award></answer>",
-            "<answer><award><math unordered>x=1, y=2</math></award></answer>",
-            "<answer><award><math format='latex'>\\{1,2\\}, 3</math></award></answer>",
-            "<answer><award><math format='latex'>\\left(1,2\\right), 3</math></award></answer>",
-            "<setup><math name='m'>1, 2</math></setup><answer><award>$m</award></answer>",
-            "<setup><math name='m'>1, 2</math></setup><answer><award><math copy='$m'/></award></answer>",
-            "<select name='s'><option><math>1, 2</math></option></select><answer><award>$s</award></answer>",
-            "<group name='g'><math>1, 2</math></group><group copy='$g' name='c'/><answer>$c</answer>",
-        ]) {
-            const { stateVariables, answers, inputOf, enter, codes } =
-                await load(doenetML);
-            expect(codes(), doenetML).eqls(["doenet-e0098"]);
-            expect(
-                stateVariables[inputOf(answers[0])]?.componentType,
-                doenetML,
-            ).eq("mathInput");
-            expect((await enter("1", 0)).creditAchieved, doenetML).eq(0);
-        }
-    });
+    it(
+        "a math with a comma in an award, or one it reads, is doenet-e0098, and the answer gets a plain input",
+        { tags: ["internal"] },
+        async () => {
+            for (const doenetML of [
+                "<answer><award><math>1,2</math></award></answer>",
+                "<answer><award><math unordered>1,2</math></award></answer>",
+                "<answer><award><math unordered>x=1, y=2</math></award></answer>",
+                "<answer><award><math format='latex'>\\{1,2\\}, 3</math></award></answer>",
+                "<answer><award><math format='latex'>\\left(1,2\\right), 3</math></award></answer>",
+                "<setup><math name='m'>1, 2</math></setup><answer><award>$m</award></answer>",
+                "<setup><math name='m'>1, 2</math></setup><answer><award><math copy='$m'/></award></answer>",
+                "<select name='s'><option><math>1, 2</math></option></select><answer><award>$s</award></answer>",
+                "<group name='g'><math>1, 2</math></group><group copy='$g' name='c'/><answer>$c</answer>",
+            ]) {
+                const { stateVariables, answers, inputOf, enter, codes } =
+                    await load(doenetML);
+                expect(codes(), doenetML).eqls(["doenet-e0098"]);
+                expect(
+                    stateVariables[inputOf(answers[0])]?.componentType,
+                    doenetML,
+                ).eq("mathInput");
+                expect((await enter("1", 0)).creditAchieved, doenetML).eq(0);
+            }
+        },
+    );
 
     // A `<math>` written in the document is shown as the error, and a
     // reference to it is missing (DIAG-5): no credit. The answer reads a
     // math, so it gets a plain `<mathInput>`, also for a bare reference.
-    it("a reference to a math in error is missing: no credit, and a plain input", async () => {
-        for (const doenetML of [
-            "<math name='m'>1,2</math><answer>$m</answer>",
-            "<math name='m'>1, 2</math><select name='s'><option>$m</option><option>$m</option></select><answer>$s</answer>",
-            "<math name='m'>1, 2</math><group name='p'>$m</group><answer><select><option>$m</option><option>$p</option></select></answer>",
-            "<math name='m'>1, 2</math><math copy='$m' name='c'/><answer>$c</answer>",
-            "<math name='m'>1, 2</math><answer><award><math copy='$m'/></award></answer>",
-            "<math name='m'>1, 2</math><math copy='$m' name='c1'/><math copy='$c1' name='c2'/><answer>$c2</answer>",
-        ]) {
-            const { stateVariables, answers, inputOf, codes, enter } =
-                await load(doenetML);
-            expect(codes(), doenetML).eqls(["doenet-e0098"]);
-            expect(
-                stateVariables[inputOf(answers[0])]?.componentType,
-                doenetML,
-            ).eq("mathInput");
-            expect((await enter("1", 0)).creditAchieved, doenetML).eq(0);
-        }
-    });
+    it(
+        "a reference to a math in error is missing: no credit, and a plain input",
+        { tags: ["internal"] },
+        async () => {
+            for (const doenetML of [
+                "<math name='m'>1,2</math><answer>$m</answer>",
+                "<math name='m'>1, 2</math><select name='s'><option>$m</option><option>$m</option></select><answer>$s</answer>",
+                "<math name='m'>1, 2</math><group name='p'>$m</group><answer><select><option>$m</option><option>$p</option></select></answer>",
+                "<math name='m'>1, 2</math><math copy='$m' name='c'/><answer>$c</answer>",
+                "<math name='m'>1, 2</math><answer><award><math copy='$m'/></award></answer>",
+                "<math name='m'>1, 2</math><math copy='$m' name='c1'/><math copy='$c1' name='c2'/><answer>$c2</answer>",
+            ]) {
+                const { stateVariables, answers, inputOf, codes, enter } =
+                    await load(doenetML);
+                expect(codes(), doenetML).eqls(["doenet-e0098"]);
+                expect(
+                    stateVariables[inputOf(answers[0])]?.componentType,
+                    doenetML,
+                ).eq("mathInput");
+                expect((await enter("1", 0)).creditAchieved, doenetML).eq(0);
+            }
+        },
+    );
 
-    it("an answer copy of a list answer adds a list input too", async () => {
-        const { stateVariables, answers, inputOf, enter } = await load(
-            "<answer name='a'>1, 2</answer><answer copy='$a'/>",
-        );
-        for (const answer of answers) {
-            expect(stateVariables[inputOf(answer)].componentType).eq(
-                "_mathListInput",
+    it(
+        "an answer copy of a list answer adds a list input too",
+        { tags: ["internal"] },
+        async () => {
+            const { stateVariables, answers, inputOf, enter } = await load(
+                "<answer name='a'>1, 2</answer><answer copy='$a'/>",
             );
-        }
-        expect((await enter("1,2", 1)).creditAchieved).eq(1);
-    });
+            for (const answer of answers) {
+                expect(stateVariables[inputOf(answer)].componentType).eq(
+                    "_mathListInput",
+                );
+            }
+            expect((await enter("1,2", 1)).creditAchieved).eq(1);
+        },
+    );
 
-    it("a text answer is not made a list", async () => {
+    it("a text answer is not made a list", { tags: ["internal"] }, async () => {
         const { stateVariables, answers, inputOf } = await load(
             "<answer type='text'>a, b</answer>",
         );
@@ -529,91 +559,119 @@ describe("List awards @group2", async () => {
         );
     });
 
-    it("the award's text is a mathList; a math written with a comma is kept, as the blank of doenet-e0098", async () => {
-        const { core, resolvePathToNodeIdx } = await load(`
+    it(
+        "the award's text is a mathList; a math written with a comma is kept, as the blank of doenet-e0098",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await load(`
     <answer name="a1"><award name="aw1">1, 2</award></answer>
     <answer name="a2"><award name="aw2"><math>1, 2</math></award></answer>
     <answer name="a3"><award name="aw3">1, 2</award><award name="aw4" credit="0.5">1</award></answer>
     <answer name="a4"><mathInput list/><award name="aw5">1, 2</award></answer>
     `);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const childTypes = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].activeChildren.map(
-                (child: any) =>
-                    stateVariables[child.componentIdx]?.componentType,
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-        expect(await childTypes("aw1")).eqls(["mathList"]);
-        expect(await childTypes("aw2")).eqls(["math"]);
-        expect(await childTypes("aw3")).eqls(["mathList"]);
-        expect(await childTypes("aw4")).eqls(["math"]);
-        // a `<mathInput list>` written in the answer: a list in the award too
-        expect(await childTypes("aw5")).eqls(["mathList"]);
-    });
+            const childTypes = async (name: string) =>
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].activeChildren.map(
+                    (child: any) =>
+                        stateVariables[child.componentIdx]?.componentType,
+                );
+            expect(await childTypes("aw1")).eqls(["mathList"]);
+            expect(await childTypes("aw2")).eqls(["math"]);
+            expect(await childTypes("aw3")).eqls(["mathList"]);
+            expect(await childTypes("aw4")).eqls(["math"]);
+            // a `<mathInput list>` written in the answer: a list in the award too
+            expect(await childTypes("aw5")).eqls(["mathList"]);
+        },
+    );
 
-    it("the response is one response holding the list, kept through a reload", async () => {
-        const doenetML = `<answer name="a" matchPartial>1, 2</answer>
+    it(
+        "the response is one response holding the list, kept through a reload",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<answer name="a" matchPartial>1, 2</answer>
     <p name="p">$a.submittedResponse</p>`;
-        let loaded = await load(doenetML);
-        let answer = await loaded.enter("2, 1");
-        expect(answer.creditAchieved).eq(0.5);
-        expect(answer.numSubmittedResponses).eq(1);
-        // a list of maths, a `<list type="math">` (D81 item 3, D84)
-        expect(
-            answer.submittedResponses.map((r: any) =>
-                r.map((entry: any) => entry.tree),
-            ),
-        ).eqls([[2, 1]]);
-        let sv = await loaded.core.returnAllStateVariables(false, true);
-        expect(sv[await loaded.resolvePathToNodeIdx("p")].stateValues.text).eq(
-            "2, 1",
-        );
+            let loaded = await load(doenetML);
+            let answer = await loaded.enter("2, 1");
+            expect(answer.creditAchieved).eq(0.5);
+            expect(answer.numSubmittedResponses).eq(1);
+            // a list of maths, a `<list type="math">` (D81 item 3, D84)
+            expect(
+                answer.submittedResponses.map((r: any) =>
+                    r.map((entry: any) => entry.tree),
+                ),
+            ).eqls([[2, 1]]);
+            let sv = await loaded.core.returnAllStateVariables(false, true);
+            expect(
+                sv[await loaded.resolvePathToNodeIdx("p")].stateValues.text,
+            ).eq("2, 1");
 
-        loaded = await load(doenetML, loaded.scoreState.state);
-        sv = await loaded.core.returnAllStateVariables(false, true);
-        const a = sv[loaded.answers[0]].stateValues;
-        expect(a.creditAchieved).eq(0.5);
-        expect(
-            a.submittedResponses.map((r: any) =>
-                r.map((entry: any) => entry.tree),
-            ),
-        ).eqls([[2, 1]]);
-        expect(sv[loaded.inputOf(loaded.answers[0])].stateValues.text).eq(
-            "2, 1",
-        );
-    });
+            loaded = await load(doenetML, loaded.scoreState.state);
+            sv = await loaded.core.returnAllStateVariables(false, true);
+            const a = sv[loaded.answers[0]].stateValues;
+            expect(a.creditAchieved).eq(0.5);
+            expect(
+                a.submittedResponses.map((r: any) =>
+                    r.map((entry: any) => entry.tree),
+                ),
+            ).eqls([[2, 1]]);
+            expect(sv[loaded.inputOf(loaded.answers[0])].stateValues.text).eq(
+                "2, 1",
+            );
+        },
+    );
 
-    it("a list compared with a plain mathInput written in the answer is a warning", async () => {
-        const { codes, enter, core } = await load(`
+    it(
+        "a list compared with a plain mathInput written in the answer is a warning",
+        { tags: ["internal"] },
+        async () => {
+            const { codes, enter, core } = await load(`
     <answer><mathInput/><award>1, 2</award></answer>
     <answer><mathInput list/><award>1, 2</award></answer>
     <answer><mathInput/>1, 2</answer>
     <answer><mathInput/><award><list>1 2</list></award></answer>
     <answer><mathInput/><award>(1, 2)</award></answer>
     `);
-        expect(codes()).eqls(["doenet-w0221", "doenet-w0221", "doenet-w0221"]);
-        const messages = core
-            .core!.diagnostics.filter(
-                (diagnostic: any) => diagnostic.code === "doenet-w0221",
-            )
-            .map((diagnostic: any) => diagnostic.message);
-        expect(messages[0]).contain("`<mathInput list>`");
-        // the input written decides (D55): a plain one refuses the list
-        expect((await enter("1,2", 0)).creditAchieved).eq(0);
-        expect((await enter("1,2", 1)).creditAchieved).eq(1);
-    });
+            expect(codes()).eqls([
+                "doenet-w0221",
+                "doenet-w0221",
+                "doenet-w0221",
+            ]);
+            const messages = core
+                .core!.diagnostics.filter(
+                    (diagnostic: any) => diagnostic.code === "doenet-w0221",
+                )
+                .map((diagnostic: any) => diagnostic.message);
+            expect(messages[0]).contain("`<mathInput list>`");
+            // the input written decides (D55): a plain one refuses the list
+            expect((await enter("1,2", 0)).creditAchieved).eq(0);
+            expect((await enter("1,2", 1)).creditAchieved).eq(1);
+        },
+    );
 
-    it("a list of another type than math gets doenet-w0205, not w0221", async () => {
-        const { codes } = await load(`
+    it(
+        "a list of another type than math gets doenet-w0205, not w0221",
+        { tags: ["internal"] },
+        async () => {
+            const { codes } = await load(`
     <answer><mathInput/><award><textList>a b</textList></award></answer>
     <answer><mathInput/><award><numberList>1 2</numberList></award></answer>
     `);
-        // a `<textList>`: w0205 (it can never earn credit); a `<numberList>`:
-        // w0221
-        expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0221"]);
-    });
+            // a `<textList>`: w0205 (it can never earn credit); a `<numberList>`:
+            // w0221
+            expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0221"]);
+        },
+    );
 
-    it("no doenet-w0221 for a list written to hold texts or booleans", async () => {
-        const { codes } = await load(`
+    it(
+        "no doenet-w0221 for a list written to hold texts or booleans",
+        { tags: ["internal"] },
+        async () => {
+            const { codes } = await load(`
     <group name="g"><text>a</text><text>b</text></group>
     <collect name="c" from="$g" componentType="text"/>
     <select name="s" numToSelect="2"><option><text>p</text></option><option><text>q</text></option></select>
@@ -632,29 +690,34 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award><group><textList>a b</textList></group></award></answer>
     <answer><mathInput/><award><group><group><collect from="$g" componentType="text"/></group></group></award></answer>
     `);
-        // the `<textList>` gets w0205, as one written in place does
-        expect(codes()).eqls(["doenet-w0205"]);
-    });
+            // the `<textList>` gets w0205, as one written in place does
+            expect(codes()).eqls(["doenet-w0205"]);
+        },
+    );
 
-    it("no doenet-w0221 for a select of one whose options hold texts, also in a group (D72 item 5)", async () => {
-        // a `<select>` of one is a one-shown-thing, read by its options; one
-        // whose `numToSelect` is written as anything but `1` is a
-        // collection, read by its options too
-        const { codes } = await load(`
+    it(
+        "no doenet-w0221 for a select of one whose options hold texts, also in a group (D72 item 5)",
+        { tags: ["internal"] },
+        async () => {
+            // a `<select>` of one is a one-shown-thing, read by its options; one
+            // whose `numToSelect` is written as anything but `1` is a
+            // collection, read by its options too
+            const { codes } = await load(`
     <select name="s"><option><textList>a b</textList></option></select>
     <answer><mathInput/><award><select><option><textList>a b</textList></option></select></award></answer>
     <answer><mathInput/><award><group><select><option><textList>a b</textList></option></select></group></award></answer>
     <answer><mathInput/><award>$s</award></answer>
     <answer><mathInput/><award><select numToSelect="01"><option><text>a</text></option><option><text>b</text></option></select></award></answer>
     `);
-        // each `<textList>` written in an award gets w0205, as one written
-        // in place does
-        expect(codes()).eqls(["doenet-w0205", "doenet-w0205"]);
-    });
+            // each `<textList>` written in an award gets w0205, as one written
+            // in place does
+            expect(codes()).eqls(["doenet-w0205", "doenet-w0205"]);
+        },
+    );
 
     it(
         "doenet-w0221 for a list written to hold maths, or whose entries aren't known (DIAG-4)",
-        DIAG4,
+        { ...DIAG4, tags: [...DIAG4.tags, "internal"] },
         async () => {
             const { codes } = await load(`
     <group name="g"><math>1</math><math>2</math></group>

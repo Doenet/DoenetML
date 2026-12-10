@@ -335,25 +335,30 @@ describe("Parsons tag tests @group4", async () => {
         expect(sv.correct).eq(true);
     });
 
-    it("shuffle is deterministic for a variant", async () => {
-        // A <selectFromSequence> gives the document multiple variants.
-        const doenetML =
-            `<selectFromSequence from="1" to="100" />` + selectionSortDoenetML;
-        const orders = [];
-        for (const requestedVariantIndex of [3, 3, 4]) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex,
-            });
-            orders.push(
-                (await core.returnAllStateVariables(false, true))[
-                    await resolvePathToNodeIdx("sel")
-                ].stateValues.initialOrder,
-            );
-        }
-        expect(orders[0]).eqls(orders[1]);
-        expect(orders[0]).not.eqls(orders[2]);
-    });
+    it(
+        "shuffle is deterministic for a variant",
+        { tags: ["internal"] },
+        async () => {
+            // A <selectFromSequence> gives the document multiple variants.
+            const doenetML =
+                `<selectFromSequence from="1" to="100" />` +
+                selectionSortDoenetML;
+            const orders = [];
+            for (const requestedVariantIndex of [3, 3, 4]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex,
+                });
+                orders.push(
+                    (await core.returnAllStateVariables(false, true))[
+                        await resolvePathToNodeIdx("sel")
+                    ].stateValues.initialOrder,
+                );
+            }
+            expect(orders[0]).eqls(orders[1]);
+            expect(orders[0]).not.eqls(orders[2]);
+        },
+    );
 
     it("restores arrangement from saved state", async () => {
         const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(

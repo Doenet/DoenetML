@@ -7,7 +7,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("equilibriumCurve Tag Tests @group1", async () => {
-    it("equilibriumCurve change stable", async () => {
+    it("equilibriumCurve change stable", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="g">
