@@ -27,104 +27,111 @@ async function shownAndReported(doenetML: string) {
 }
 
 describe("An attribute a copy or extend does not have @group4", async () => {
-    it("is an error at the attribute, the same for every kind of component", async () => {
-        const cases: {
-            doenetML: string;
-            text: string;
-            componentType: string;
-            attribute?: string;
-        }[] = [
-            {
-                doenetML: `<math name="m">x</math><math name="a" extend="$m" blink="true"/><p name="p">$a</p>`,
-                text: "x",
-                componentType: "math",
-            },
-            {
-                doenetML: `<math name="m">x</math><math name="a" copy="$m" blink="true"/><p name="p">$a</p>`,
-                text: "x",
-                componentType: "math",
-            },
-            {
-                doenetML: `<math name="m">x</math><math name="a" copyWithState="$m" blink="true"/><p name="p">$a</p>`,
-                text: "x",
-                componentType: "math",
-            },
-            {
-                doenetML: `<point name="P">(1,2)</point><point name="a" extend="$P" blink="true"/><p name="p">$a</p>`,
-                text: "(1, 2)",
-                componentType: "point",
-            },
-            {
-                // a property
-                doenetML: `<point name="P">(1,2)</point><math name="a" extend="$P.x" blink="true"/><p name="p">$a</p>`,
-                text: "1",
-                componentType: "math",
-            },
-            {
-                doenetML: `<section name="s"><title>hi</title></section><section name="a" extend="$s" blink="true"/><p name="p">$a.title</p>`,
-                text: "hi",
-                componentType: "section",
-            },
-            {
-                doenetML: `<group name="g"><text>hi</text></group><p name="p"><group extend="$g" blink="true"/></p>`,
-                text: "hi",
-                componentType: "group",
-            },
-            {
-                // a list, which keeps the attributes on the list itself
-                doenetML: `<mathList name="ml">x y</mathList><mathList name="a" extend="$ml" blink="true"/><p name="p">$a</p>`,
-                text: "x, y",
-                componentType: "mathList",
-            },
-            {
-                doenetML: `<mathList name="ml">x y</mathList><mathList name="a" copy="$ml" blink="true"/><p name="p">$a</p>`,
-                text: "x, y",
-                componentType: "mathList",
-            },
-            {
-                // a v0.6 idiom: `link` is not an attribute (#2329)
-                doenetML: `<point name="P">(1,2)</point><point name="a" extend="$P" link="false"/><p name="p">$a</p>`,
-                text: "(1, 2)",
-                componentType: "point",
-                attribute: "link",
-            },
-            {
-                // in the case the author wrote it
-                doenetML: `<math name="m">x</math><math name="a" extend="$m" Blink="true"/><p name="p">$a</p>`,
-                text: "x",
-                componentType: "math",
-                attribute: "Blink",
-            },
-        ];
+    it(
+        "is an error at the attribute, the same for every kind of component",
+        { tags: principle("DIAG-1", "DIAG-4", "DIAG-5") },
+        async () => {
+            const cases: {
+                doenetML: string;
+                text: string;
+                componentType: string;
+                attribute?: string;
+            }[] = [
+                {
+                    doenetML: `<math name="m">x</math><math name="a" extend="$m" blink="true"/><p name="p">$a</p>`,
+                    text: "x",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<math name="m">x</math><math name="a" copy="$m" blink="true"/><p name="p">$a</p>`,
+                    text: "x",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<math name="m">x</math><math name="a" copyWithState="$m" blink="true"/><p name="p">$a</p>`,
+                    text: "x",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<point name="P">(1,2)</point><point name="a" extend="$P" blink="true"/><p name="p">$a</p>`,
+                    text: "(1, 2)",
+                    componentType: "point",
+                },
+                {
+                    // a property
+                    doenetML: `<point name="P">(1,2)</point><math name="a" extend="$P.x" blink="true"/><p name="p">$a</p>`,
+                    text: "1",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<section name="s"><title>hi</title></section><section name="a" extend="$s" blink="true"/><p name="p">$a.title</p>`,
+                    text: "hi",
+                    componentType: "section",
+                },
+                {
+                    doenetML: `<group name="g"><text>hi</text></group><p name="p"><group extend="$g" blink="true"/></p>`,
+                    text: "hi",
+                    componentType: "group",
+                },
+                {
+                    // a list, which keeps the attributes on the list itself
+                    doenetML: `<mathList name="ml">x y</mathList><mathList name="a" extend="$ml" blink="true"/><p name="p">$a</p>`,
+                    text: "x, y",
+                    componentType: "mathList",
+                },
+                {
+                    doenetML: `<mathList name="ml">x y</mathList><mathList name="a" copy="$ml" blink="true"/><p name="p">$a</p>`,
+                    text: "x, y",
+                    componentType: "mathList",
+                },
+                {
+                    // a v0.6 idiom: `link` is not an attribute (#2329)
+                    doenetML: `<point name="P">(1,2)</point><point name="a" extend="$P" link="false"/><p name="p">$a</p>`,
+                    text: "(1, 2)",
+                    componentType: "point",
+                    attribute: "link",
+                },
+                {
+                    // in the case the author wrote it
+                    doenetML: `<math name="m">x</math><math name="a" extend="$m" Blink="true"/><p name="p">$a</p>`,
+                    text: "x",
+                    componentType: "math",
+                    attribute: "Blink",
+                },
+            ];
 
-        for (const {
-            doenetML,
-            text,
-            componentType,
-            attribute = "blink",
-        } of cases) {
-            const shown = await shownAndReported(doenetML);
-            expect(shown.text, doenetML).eq(text);
-            expect(shown.warnings, doenetML).eqls([]);
-            expect(shown.infos, doenetML).eqls([]);
-            expect(shown.errors.length, doenetML).eq(1);
-            const [error] = shown.errors;
-            expect(error.code, doenetML).eq("doenet-e0004");
-            expect(error.args, doenetML).eqls({
-                attribute,
+            for (const {
+                doenetML,
+                text,
                 componentType,
-                suggestion: "",
-                hasSuggestion: "false",
-            });
-            expect(error.message, doenetML).eq(
-                `Invalid attribute "${attribute}" for a component of type \`<${componentType}>\`.`,
-            );
-            const { start, end } = error.position!;
-            expect(doenetML.substring(start.offset!, end.offset!), doenetML).eq(
-                `${attribute}="${attribute === "link" ? "false" : "true"}"`,
-            );
-        }
-    });
+                attribute = "blink",
+            } of cases) {
+                const shown = await shownAndReported(doenetML);
+                expect(shown.text, doenetML).eq(text);
+                expect(shown.warnings, doenetML).eqls([]);
+                expect(shown.infos, doenetML).eqls([]);
+                expect(shown.errors.length, doenetML).eq(1);
+                const [error] = shown.errors;
+                expect(error.code, doenetML).eq("doenet-e0004");
+                expect(error.args, doenetML).eqls({
+                    attribute,
+                    componentType,
+                    suggestion: "",
+                    hasSuggestion: "false",
+                });
+                expect(error.message, doenetML).eq(
+                    `Invalid attribute "${attribute}" for a component of type \`<${componentType}>\`.`,
+                );
+                const { start, end } = error.position!;
+                expect(
+                    doenetML.substring(start.offset!, end.offset!),
+                    doenetML,
+                ).eq(
+                    `${attribute}="${attribute === "link" ? "false" : "true"}"`,
+                );
+            }
+        },
+    );
 
     it("an attribute the component or the copy has is not reported", async () => {
         for (const doenetML of [
@@ -139,54 +146,63 @@ describe("An attribute a copy or extend does not have @group4", async () => {
         }
     });
 
-    it("on a component without copy or extend, it is still an error", async () => {
-        const { errors, warnings } = await shownAndReported(
-            `<math name="a" blink="true">x</math><p name="p">$a</p>`,
-        );
-        expect(warnings).eqls([]);
-        expect(errors.length).eq(1);
-        expect(errors[0].code).eq("doenet-e0004");
-    });
-
-    it("is an error on a module, plainly, copied or extended, unless its <moduleAttributes> declare it", async () => {
-        const source = `<module name="mo"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module>`;
-        for (const [doenetML, text] of [
-            [
-                `${source}<p name="p"><module name="a" extend="$mo" blink="true"/></p>`,
-                "a",
-            ],
-            [
-                `${source}<p name="p"><module name="a" copy="$mo" blink="true" t="b"/></p>`,
-                "b",
-            ],
-            [
-                `<p name="p"><module blink="true"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module></p>`,
-                "a",
-            ],
-            [
-                `<p name="p"><module blink="true"><text>c</text></module></p>`,
-                "c",
-            ],
-        ]) {
-            const shown = await shownAndReported(doenetML);
-            expect(shown.text, doenetML).eq(text);
-            expect(shown.warnings, doenetML).eqls([]);
-            expect(
-                shown.errors.map((e: any) => [e.code, e.message]),
-                doenetML,
-            ).eqls([
-                [
-                    "doenet-e0004",
-                    'Invalid attribute "blink" for a component of type `<module>`.',
-                ],
-            ]);
-            // marked at the attribute (DIAG-4, D76 decision 5)
-            const { start, end } = shown.errors[0].position!;
-            expect(doenetML.substring(start.offset!, end.offset!), doenetML).eq(
-                `blink="true"`,
+    it(
+        "on a component without copy or extend, it is still an error",
+        { tags: principle("DIAG-1") },
+        async () => {
+            const { errors, warnings } = await shownAndReported(
+                `<math name="a" blink="true">x</math><p name="p">$a</p>`,
             );
-        }
-    });
+            expect(warnings).eqls([]);
+            expect(errors.length).eq(1);
+            expect(errors[0].code).eq("doenet-e0004");
+        },
+    );
+
+    it(
+        "is an error on a module, plainly, copied or extended, unless its <moduleAttributes> declare it",
+        { tags: principle("DIAG-1", "DIAG-4", "DIAG-5") },
+        async () => {
+            const source = `<module name="mo"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module>`;
+            for (const [doenetML, text] of [
+                [
+                    `${source}<p name="p"><module name="a" extend="$mo" blink="true"/></p>`,
+                    "a",
+                ],
+                [
+                    `${source}<p name="p"><module name="a" copy="$mo" blink="true" t="b"/></p>`,
+                    "b",
+                ],
+                [
+                    `<p name="p"><module blink="true"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module></p>`,
+                    "a",
+                ],
+                [
+                    `<p name="p"><module blink="true"><text>c</text></module></p>`,
+                    "c",
+                ],
+            ]) {
+                const shown = await shownAndReported(doenetML);
+                expect(shown.text, doenetML).eq(text);
+                expect(shown.warnings, doenetML).eqls([]);
+                expect(
+                    shown.errors.map((e: any) => [e.code, e.message]),
+                    doenetML,
+                ).eqls([
+                    [
+                        "doenet-e0004",
+                        'Invalid attribute "blink" for a component of type `<module>`.',
+                    ],
+                ]);
+                // marked at the attribute (DIAG-4, D76 decision 5)
+                const { start, end } = shown.errors[0].position!;
+                expect(
+                    doenetML.substring(start.offset!, end.offset!),
+                    doenetML,
+                ).eq(`blink="true"`);
+            }
+        },
+    );
 
     it("a module attribute its <moduleAttributes> declare is not reported", async () => {
         const doenetML = `<module name="mo"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module>

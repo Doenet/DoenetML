@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -179,7 +180,7 @@ describe("A hidden entry of a list @group4", async () => {
     ];
 
     for (const { list, setup, drawnAs, shown, value, graphical } of lists) {
-        it(list, async () => {
+        it(list, { tags: ["internal"] }, async () => {
             const holder = graphical ? "graph" : "p";
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -225,43 +226,51 @@ describe("A hidden entry of a list @group4", async () => {
         });
     }
 
-    it("a hidden child of a group shown as a list is not drawn, and an index after the group names nothing", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a hidden child of a group shown as a list is not drawn, and an index after the group names nothing",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="direct"><group name="l" asList><number hide>1</number><number>2</number></group></p>
     <p name="ref">$l</p>
     <p name="entry">$l[1] $l[2]</p>
     <math name="value">$l</math>
     `,
-        });
+            });
 
-        for (const name of ["direct", "ref"]) {
-            expect(await drawnIn(core, resolvePathToNodeIdx, name), name).eqls([
-                "number",
+            for (const name of ["direct", "ref"]) {
+                expect(
+                    await drawnIn(core, resolvePathToNodeIdx, name),
+                    name,
+                ).eqls(["number"]);
+            }
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "direct",
+                    "ref",
+                    "entry",
+                    "value",
+                ]),
+            ).eqls({ direct: "2", ref: "2", entry: "＿ ＿", value: "1, 2" });
+            expect(
+                getDiagnosticsByType(core).warnings.map((w) => [
+                    w.code,
+                    w.args?.reference,
+                ]),
+            ).eqls([
+                ["doenet-w0188", "$l[1]"],
+                ["doenet-w0188", "$l[2]"],
             ]);
-        }
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "direct",
-                "ref",
-                "entry",
-                "value",
-            ]),
-        ).eqls({ direct: "2", ref: "2", entry: "＿ ＿", value: "1, 2" });
-        expect(
-            getDiagnosticsByType(core).warnings.map((w) => [
-                w.code,
-                w.args?.reference,
-            ]),
-        ).eqls([
-            ["doenet-w0188", "$l[1]"],
-            ["doenet-w0188", "$l[2]"],
-        ]);
-    });
+        },
+    );
 
-    it("a hidden list hides its entries, but not a reference to an entry, whose `hide` is its source's", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a hidden list hides its entries, but not a reference to an entry, whose `hide` is its source's",
+        { tags: [...principle("CTX-8"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="s"><number>1</number><number>2</number></section>
     <p name="direct">
       <mathList name="ml" hide>1 2</mathList>
@@ -271,52 +280,67 @@ describe("A hidden entry of a list @group4", async () => {
     <p name="entries">$ml[1] $st[1] $c[1]</p>
     <p name="props">$ml[1].hide $ml[1].hidden $st[1].hide $st[1].hidden $c[1].hide $c[1].hidden $c[2].hide</p>
     `,
-        });
+            });
 
-        expect(await drawnIn(core, resolvePathToNodeIdx, "direct")).eqls([]);
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["entries", "props"]),
-        ).eqls({
-            entries: "1 1 1",
-            props: "false true false true false true false",
-        });
-    });
+            expect(await drawnIn(core, resolvePathToNodeIdx, "direct")).eqls(
+                [],
+            );
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["entries", "props"]),
+            ).eqls({
+                entries: "1 1 1",
+                props: "false true false true false true false",
+            });
+        },
+    );
 
-    it("an entry hidden by an attribute that changes is drawn as it changes", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry hidden by an attribute that changes is drawn as it changes",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     <p name="p"><numberList name="nl"><number hide="$h">1</number><number>2</number></numberList></p>
     <graph name="g"><pointList name="pl"><point hide="$h">(1,2)</point><point>(3,4)</point></pointList></graph>
     <p name="props">$nl[1].hide $pl[1].hide</p>
     `,
-        });
+            });
 
-        expect(await drawnIn(core, resolvePathToNodeIdx, "p")).eqls([
-            "number",
-            "number",
-        ]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "g")).eqls([
-            "point",
-            "point",
-        ]);
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p", "props"])).eqls({
-            p: "1, 2",
-            props: "false false",
-        });
+            expect(await drawnIn(core, resolvePathToNodeIdx, "p")).eqls([
+                "number",
+                "number",
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                "point",
+                "point",
+            ]);
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p", "props"]),
+            ).eqls({
+                p: "1, 2",
+                props: "false false",
+            });
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await drawnIn(core, resolvePathToNodeIdx, "p")).eqls(["number"]);
-        expect(await drawnIn(core, resolvePathToNodeIdx, "g")).eqls(["point"]);
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p", "props"])).eqls({
-            p: "2",
-            props: "true true",
-        });
-    });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await drawnIn(core, resolvePathToNodeIdx, "p")).eqls([
+                "number",
+            ]);
+            expect(await drawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                "point",
+            ]);
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p", "props"]),
+            ).eqls({
+                p: "2",
+                props: "true true",
+            });
+        },
+    );
 
     it("an entry of a generated list has no `hide` of its own", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -365,13 +389,16 @@ describe("A hidden entry of a list @group4", async () => {
         expect(await choiceTexts()).eqls(["b", "y", "u"]);
     });
 
-    it("an unlinked copy of an entry keeps the `hide` it was made with through a reload", async () => {
-        // The copies are made while their sources are shown (hidden, for
-        // the third entries); the reader then flips each source, by an
-        // attribute (`hide="$b"`) or by writing its `hide` (`bindValueTo`),
-        // saves and reloads. Made again from the flipped sources, each copy
-        // must still take the snapshot it was made with (CPY-2).
-        const doenetML = `
+    it(
+        "an unlinked copy of an entry keeps the `hide` it was made with through a reload",
+        { tags: principle("CPY-2") },
+        async () => {
+            // The copies are made while their sources are shown (hidden, for
+            // the third entries); the reader then flips each source, by an
+            // attribute (`hide="$b"`) or by writing its `hide` (`bindValueTo`),
+            // saves and reloads. Made again from the flipped sources, each copy
+            // must still take the snapshot it was made with (CPY-2).
+            const doenetML = `
     <booleanInput name="b" />
     <booleanInput name="a" prefill="true" />
     <booleanInput name="bP" bindValueTo="$P2.hide" />
@@ -385,74 +412,76 @@ describe("A hidden entry of a list @group4", async () => {
     <p><math copyWithState="$ml[1]" name="m1c" /><math copyWithState="$ml[2]" name="m2c" /><math copyWithState="$ml[3]" name="m3c" /></p>
     <p><number copyWithState="$c[1]" name="c1" /><number copyWithState="$c[2]" name="c2" /><number copyWithState="$c[3]" name="c3" /></p>
     `;
-        const copies = [
-            "p1",
-            "p2",
-            "p3",
-            "m1c",
-            "m2c",
-            "m3c",
-            "c1",
-            "c2",
-            "c3",
-        ];
-        const made = [
-            false,
-            false,
-            true,
-            false,
-            false,
-            true,
-            false,
-            false,
-            true,
-        ];
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        const hides = async () => {
-            const stateVariables = await core.returnAllStateVariables(
+            const copies = [
+                "p1",
+                "p2",
+                "p3",
+                "m1c",
+                "m2c",
+                "m3c",
+                "c1",
+                "c2",
+                "c3",
+            ];
+            const made = [
+                false,
                 false,
                 true,
-            );
-            const values: boolean[] = [];
-            for (const name of copies) {
-                values.push(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .hide,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+            ];
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            const hides = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
-            }
-            return values;
-        };
-        const setAll = async (value: boolean) => {
-            for (const name of ["b", "bP", "bM", "bN"]) {
+                const values: boolean[] = [];
+                for (const name of copies) {
+                    values.push(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.hide,
+                    );
+                }
+                return values;
+            };
+            const setAll = async (value: boolean) => {
+                for (const name of ["b", "bP", "bM", "bN"]) {
+                    await updateBooleanInputValue({
+                        boolean: value,
+                        componentIdx: await resolvePathToNodeIdx(name),
+                        core,
+                    });
+                }
                 await updateBooleanInputValue({
-                    boolean: value,
-                    componentIdx: await resolvePathToNodeIdx(name),
+                    boolean: !value,
+                    componentIdx: await resolvePathToNodeIdx("a"),
                     core,
                 });
-            }
-            await updateBooleanInputValue({
-                boolean: !value,
-                componentIdx: await resolvePathToNodeIdx("a"),
-                core,
-            });
-        };
+            };
 
-        expect(await hides()).eqls(made);
-        await setAll(true);
-        expect(await hides()).eqls(made);
+            expect(await hides()).eqls(made);
+            await setAll(true);
+            expect(await hides()).eqls(made);
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        expect(await hides()).eqls(made);
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            expect(await hides()).eqls(made);
 
-        await setAll(false);
-        expect(await hides()).eqls(made);
-    });
+            await setAll(false);
+            expect(await hides()).eqls(made);
+        },
+    );
 });
 
 /**
@@ -689,7 +718,7 @@ describe("Hidden content nested inside a list @group4", async () => {
     ];
 
     for (const { list, shown, first, variant } of contents) {
-        it(list, async () => {
+        it(list, { tags: principle("CTX-8") }, async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 requestedVariantIndex: variant,
                 doenetML: `

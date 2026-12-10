@@ -241,161 +241,178 @@ describe("saved state is keyed by an identifier a rebuild reproduces @group4", (
     <graph><boolean name="b">true</boolean></graph>
   `;
 
-    it("leaves nothing in this document on a bare component index, adapters included", async () => {
-        // `ComponentBuilder` still falls back to `componentIdx.toString()` for
-        // a component that arrives without a `stateId`, and this is the guard
-        // that would notice a new way of building one skipping the path.
-        //
-        // Not a claim that the fallback is unreachable: an `_error` component
-        // raised while the document is being built still lands on it. That one
-        // has no actions and seeds its variables from the build, so no reader
-        // can put work into it -- which is the property the next test pins,
-        // and the one that actually matters for saved state.
-        const { core } = await createTestCore({ doenetML: MIXED_DOC });
+    it(
+        "leaves nothing in this document on a bare component index, adapters included",
+        { tags: ["internal"] },
+        async () => {
+            // `ComponentBuilder` still falls back to `componentIdx.toString()` for
+            // a component that arrives without a `stateId`, and this is the guard
+            // that would notice a new way of building one skipping the path.
+            //
+            // Not a claim that the fallback is unreachable: an `_error` component
+            // raised while the document is being built still lands on it. That one
+            // has no actions and seeds its variables from the build, so no reader
+            // can put work into it -- which is the property the next test pins,
+            // and the one that actually matters for saved state.
+            const { core } = await createTestCore({ doenetML: MIXED_DOC });
 
-        const live = core.core!._components!.filter(
-            (component: any) => component,
-        );
+            const live = core.core!._components!.filter(
+                (component: any) => component,
+            );
 
-        // Adapters are the ones that used to land here, so the assertion below
-        // would pass vacuously on a document that builds none.
-        expect(
-            live
-                .filter((component: any) => component.adaptedFrom !== undefined)
-                .map((component: any) => component.componentType)
-                .sort(),
-            "this document no longer builds an adapter, so the case is untested",
-        ).eqls(["coords", "text"]);
-
-        expect(
-            live
-                .filter((component: any) => /^\d+$/.test(component.stateId))
-                .map(
-                    (component: any) =>
-                        `${component.componentType}#${component.componentIdx}`,
-                ),
-        ).eqls([]);
-    });
-
-    it("saves nothing under a bare component index", async () => {
-        // The other half: no key a rebuild cannot reproduce ever leaves the
-        // worker. Interacting through `$A.x` and dragging the adapted
-        // `<boolean>` are what would put one there if that were wrong.
-        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
-            { doenetML: MIXED_DOC },
-        );
-
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 3,
-            y: -5,
-            core,
-        });
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("miA"),
-            core,
-        });
-        await moveText({
-            componentIdx: adapterOf(core, await resolvePathToNodeIdx("b")),
-            x: 7,
-            y: -7,
-            core,
-        });
-        await core.saveImmediately();
-
-        const keys = Object.keys(JSON.parse(scoreState.state as string));
-        expect(
-            keys.filter((key) => !key.startsWith("__")).length,
-            "nothing was saved, so this proves nothing",
-        ).toBeGreaterThan(0);
-        expect(keys.filter((key) => /^\d+$/.test(key))).eqls([]);
-    });
-
-    it("keeps a reader's drag of an adapted component through an edit above it", async () => {
-        // An adapter is not a passive view of what it adapts. A `<boolean>` in
-        // a `<graph>` is shown through a `<text>`, and a `<text>` in a graph is
-        // draggable: the `anchor` the reader puts it at is the reader's own
-        // work, saved under the adapter's own key. Keyed by build index — which
-        // is what an adapter fell back to, being built long after the document
-        // walk — that key moved with anything inserted above it, and the drag
-        // came back on nothing (Doenet/DoenetML#1944).
-        const DOC_WITH_ADAPTER = `<graph><boolean name="b">true</boolean></graph>`;
-
-        const first = await createTestCore({ doenetML: DOC_WITH_ADAPTER });
-        await moveText({
-            componentIdx: adapterOf(
-                first.core,
-                await first.resolvePathToNodeIdx("b"),
-            ),
-            x: 7,
-            y: -7,
-            core: first.core,
-        });
-        await first.core.saveImmediately();
-        const saved = first.scoreState.state as string;
-        expect(
-            Object.keys(JSON.parse(saved)).filter(
-                (key) => !key.startsWith("__"),
-            ),
-            "the drag was not saved, so the reload proves nothing",
-        ).eqls(["/~b@@adapt0"]);
-
-        const second = await createTestCore({
-            doenetML: `<p>inserted</p>` + DOC_WITH_ADAPTER,
-            initialState: saved,
-        });
-        const stateVariables = await second.core.returnAllStateVariables(
-            false,
-            true,
-        );
-        const adapterIdx = adapterOf(
-            second.core,
-            await second.resolvePathToNodeIdx("b"),
-        );
-
-        // A restored value comes back as the bare tree rather than as a
-        // math-expression around it, which is pre-existing and not what this
-        // is about, so compare the tree either way.
-        const anchor = stateVariables[adapterIdx].stateValues.anchor;
-        expect(anchor.tree ?? anchor).eqls(["vector", 7, -7]);
-    });
-
-    it("hands the same document the same keys on every build", async () => {
-        // The step underneath the one above: which component each `stateId`
-        // denotes. A payload can only be read back by the build that wrote it
-        // if this map is the same both times.
-        // Recorded against the authored text each component was built from,
-        // not against its component type: the two components that swap here
-        // are both `math`, so a map keyed on type cannot see the defect at all.
-        async function stateIdsToAuthoredText() {
-            const { core } = await createTestCore({ doenetML: DOC });
-            const map: Record<string, string> = {};
-            for (const component of core.core!._components!) {
-                if (!component) {
-                    continue;
-                }
-                const authored = component.definingChildren
-                    .filter((child: any) => typeof child === "string")
-                    .join("");
-                if (authored) {
-                    map[component.stateId] = authored;
-                }
-            }
-            return JSON.stringify(map);
-        }
-
-        const first = await stateIdsToAuthoredText();
-        expect(
-            first,
-            "nothing in this document is keyed by authored text, so the repeat below proves nothing",
-        ).toContain("0");
-
-        for (let i = 1; i < REPEATS; i++) {
+            // Adapters are the ones that used to land here, so the assertion below
+            // would pass vacuously on a document that builds none.
             expect(
-                await stateIdsToAuthoredText(),
-                "a rebuild of the same document produced different keys",
-            ).eq(first);
-        }
-    });
+                live
+                    .filter(
+                        (component: any) => component.adaptedFrom !== undefined,
+                    )
+                    .map((component: any) => component.componentType)
+                    .sort(),
+                "this document no longer builds an adapter, so the case is untested",
+            ).eqls(["coords", "text"]);
+
+            expect(
+                live
+                    .filter((component: any) => /^\d+$/.test(component.stateId))
+                    .map(
+                        (component: any) =>
+                            `${component.componentType}#${component.componentIdx}`,
+                    ),
+            ).eqls([]);
+        },
+    );
+
+    it(
+        "saves nothing under a bare component index",
+        { tags: ["internal"] },
+        async () => {
+            // The other half: no key a rebuild cannot reproduce ever leaves the
+            // worker. Interacting through `$A.x` and dragging the adapted
+            // `<boolean>` are what would put one there if that were wrong.
+            const { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({ doenetML: MIXED_DOC });
+
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 3,
+                y: -5,
+                core,
+            });
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("miA"),
+                core,
+            });
+            await moveText({
+                componentIdx: adapterOf(core, await resolvePathToNodeIdx("b")),
+                x: 7,
+                y: -7,
+                core,
+            });
+            await core.saveImmediately();
+
+            const keys = Object.keys(JSON.parse(scoreState.state as string));
+            expect(
+                keys.filter((key) => !key.startsWith("__")).length,
+                "nothing was saved, so this proves nothing",
+            ).toBeGreaterThan(0);
+            expect(keys.filter((key) => /^\d+$/.test(key))).eqls([]);
+        },
+    );
+
+    it(
+        "keeps a reader's drag of an adapted component through an edit above it",
+        { tags: ["internal"] },
+        async () => {
+            // An adapter is not a passive view of what it adapts. A `<boolean>` in
+            // a `<graph>` is shown through a `<text>`, and a `<text>` in a graph is
+            // draggable: the `anchor` the reader puts it at is the reader's own
+            // work, saved under the adapter's own key. Keyed by build index — which
+            // is what an adapter fell back to, being built long after the document
+            // walk — that key moved with anything inserted above it, and the drag
+            // came back on nothing (Doenet/DoenetML#1944).
+            const DOC_WITH_ADAPTER = `<graph><boolean name="b">true</boolean></graph>`;
+
+            const first = await createTestCore({ doenetML: DOC_WITH_ADAPTER });
+            await moveText({
+                componentIdx: adapterOf(
+                    first.core,
+                    await first.resolvePathToNodeIdx("b"),
+                ),
+                x: 7,
+                y: -7,
+                core: first.core,
+            });
+            await first.core.saveImmediately();
+            const saved = first.scoreState.state as string;
+            expect(
+                Object.keys(JSON.parse(saved)).filter(
+                    (key) => !key.startsWith("__"),
+                ),
+                "the drag was not saved, so the reload proves nothing",
+            ).eqls(["/~b@@adapt0"]);
+
+            const second = await createTestCore({
+                doenetML: `<p>inserted</p>` + DOC_WITH_ADAPTER,
+                initialState: saved,
+            });
+            const stateVariables = await second.core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const adapterIdx = adapterOf(
+                second.core,
+                await second.resolvePathToNodeIdx("b"),
+            );
+
+            // A restored value comes back as the bare tree rather than as a
+            // math-expression around it, which is pre-existing and not what this
+            // is about, so compare the tree either way.
+            const anchor = stateVariables[adapterIdx].stateValues.anchor;
+            expect(anchor.tree ?? anchor).eqls(["vector", 7, -7]);
+        },
+    );
+
+    it(
+        "hands the same document the same keys on every build",
+        { tags: ["internal"] },
+        async () => {
+            // The step underneath the one above: which component each `stateId`
+            // denotes. A payload can only be read back by the build that wrote it
+            // if this map is the same both times.
+            // Recorded against the authored text each component was built from,
+            // not against its component type: the two components that swap here
+            // are both `math`, so a map keyed on type cannot see the defect at all.
+            async function stateIdsToAuthoredText() {
+                const { core } = await createTestCore({ doenetML: DOC });
+                const map: Record<string, string> = {};
+                for (const component of core.core!._components!) {
+                    if (!component) {
+                        continue;
+                    }
+                    const authored = component.definingChildren
+                        .filter((child: any) => typeof child === "string")
+                        .join("");
+                    if (authored) {
+                        map[component.stateId] = authored;
+                    }
+                }
+                return JSON.stringify(map);
+            }
+
+            const first = await stateIdsToAuthoredText();
+            expect(
+                first,
+                "nothing in this document is keyed by authored text, so the repeat below proves nothing",
+            ).toContain("0");
+
+            for (let i = 1; i < REPEATS; i++) {
+                expect(
+                    await stateIdsToAuthoredText(),
+                    "a rebuild of the same document produced different keys",
+                ).eq(first);
+            }
+        },
+    );
 });

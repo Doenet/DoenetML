@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     clickPoint,
     focusPoint,
@@ -4454,9 +4455,12 @@ describe("Point tag tests @group4", async () => {
         await check_items(x, y);
     });
 
-    it("change point dimensions", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change point dimensions",
+        { tags: [...principle("INT-1"), "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>Specify point coordinates: <mathInput name="originalCoords" /></p>
 
     <section name="thePoints"><title>The points</title>
@@ -4533,328 +4537,333 @@ describe("Point tag tests @group4", async () => {
     </section>
  
   `,
-        });
+            });
 
-        async function check_items(xs: any[]) {
-            let nDim = xs.length;
+            async function check_items(xs: any[]) {
+                let nDim = xs.length;
 
-            let xString = xs.map((v) =>
-                superSubscriptsToUnicode(me.fromAst(v).toString()),
-            );
-            let coordsString = xString.join(", ");
-            if (nDim > 1) {
-                coordsString = `(${coordsString})`;
-            }
-
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-
-            for (let i = 1; i <= 3; i++) {
-                let point =
-                    stateVariables[await resolvePathToNodeIdx(`point${i}`)]
-                        .stateValues;
-                expect(point.numDimensions).eq(nDim);
-                expect(point.xs.map((v) => v.tree)).eqls(xs);
-
-                expect(point.x1.tree).eqls(xs[0]);
+                let xString = xs.map((v) =>
+                    superSubscriptsToUnicode(me.fromAst(v).toString()),
+                );
+                let coordsString = xString.join(", ");
                 if (nDim > 1) {
-                    expect(point.x2.tree).eqls(xs[1]);
+                    coordsString = `(${coordsString})`;
+                }
+
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                for (let i = 1; i <= 3; i++) {
+                    let point =
+                        stateVariables[await resolvePathToNodeIdx(`point${i}`)]
+                            .stateValues;
+                    expect(point.numDimensions).eq(nDim);
+                    expect(point.xs.map((v) => v.tree)).eqls(xs);
+
+                    expect(point.x1.tree).eqls(xs[0]);
+                    if (nDim > 1) {
+                        expect(point.x2.tree).eqls(xs[1]);
+                    } else {
+                        expect(point.x2).eq(undefined);
+                    }
+                    if (nDim > 2) {
+                        expect(point.x3.tree).eqls(xs[2]);
+                    } else {
+                        expect(point.x3).eq(undefined);
+                    }
+
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`numDimensions${i}`)
+                        ].stateValues.value,
+                    ).eq(nDim);
+
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                `coordsAll[${i}]`,
+                            )
+                        ).stateValues.text,
+                    ).eq(coordsString);
+                }
+
+                for (let i of ["1", "2", "3", "3e"]) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`p${i}x`)]
+                            .stateValues.text,
+                    ).eq(`x-coordinate: ${xString[0]}`);
+                    if (nDim > 1) {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(`p${i}y`)]
+                                .stateValues.text,
+                        ).eq(`y-coordinate: ${xString[1]}`);
+                    } else {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(`p${i}y`)]
+                                .stateValues.text,
+                        ).eq(`y-coordinate: ＿`);
+                    }
+                    if (nDim > 2) {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(`p${i}z`)]
+                                .stateValues.text,
+                        ).eq(`z-coordinate: ${xString[2]}`);
+                    } else {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(`p${i}z`)]
+                                .stateValues.text,
+                        ).eq(`z-coordinate: ＿`);
+                    }
+
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`p${i}all`)]
+                            .stateValues.text,
+                    ).eq(`All individual coordinates: ${xString.join(", ")}`);
+
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`coords${i}`)]
+                            .stateValues.text,
+                    ).eq(coordsString);
+                }
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`pAllX`)]
+                        .stateValues.text,
+                ).eq(`x-coordinates: ${Array(3).fill(xString[0]).join(", ")}`);
+                if (nDim > 1) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`pAllY`)]
+                            .stateValues.text,
+                    ).eq(
+                        `y-coordinates: ${Array(3).fill(xString[1]).join(", ")}`,
+                    );
                 } else {
-                    expect(point.x2).eq(undefined);
+                    // Collected as a list of points, which share one number of
+                    // dimensions, a coordinate past them is blank (#2162).
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`pAllY`)]
+                            .stateValues.text,
+                    ).eq(`y-coordinates: ${Array(3).fill("＿").join(", ")}`);
                 }
                 if (nDim > 2) {
-                    expect(point.x3.tree).eqls(xs[2]);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`pAllZ`)]
+                            .stateValues.text,
+                    ).eq(
+                        `z-coordinates: ${Array(3).fill(xString[2]).join(", ")}`,
+                    );
                 } else {
-                    expect(point.x3).eq(undefined);
+                    // Collected as a list of points, which share one number of
+                    // dimensions, a coordinate past them is blank (#2162).
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`pAllZ`)]
+                            .stateValues.text,
+                    ).eq(`z-coordinates: ${Array(3).fill("＿").join(", ")}`);
                 }
 
                 expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx(`numDimensions${i}`)
-                    ].stateValues.value,
-                ).eq(nDim);
-
-                expect(
-                    (
-                        await componentOrListEntry(
-                            core,
-                            stateVariables,
-                            resolvePathToNodeIdx,
-                            `coordsAll[${i}]`,
-                        )
-                    ).stateValues.text,
-                ).eq(coordsString);
+                    stateVariables[await resolvePathToNodeIdx(`pAllAll`)]
+                        .stateValues.text,
+                ).eq(
+                    `All individual coordinates: ${Array(3).fill(xString.join(", ")).join(", ")}`,
+                );
             }
 
-            for (let i of ["1", "2", "3", "3e"]) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`p${i}x`)]
-                        .stateValues.text,
-                ).eq(`x-coordinate: ${xString[0]}`);
-                if (nDim > 1) {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(`p${i}y`)]
-                            .stateValues.text,
-                    ).eq(`y-coordinate: ${xString[1]}`);
-                } else {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(`p${i}y`)]
-                            .stateValues.text,
-                    ).eq(`y-coordinate: ＿`);
-                }
-                if (nDim > 2) {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(`p${i}z`)]
-                            .stateValues.text,
-                    ).eq(`z-coordinate: ${xString[2]}`);
-                } else {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(`p${i}z`)]
-                            .stateValues.text,
-                    ).eq(`z-coordinate: ＿`);
-                }
+            await check_items(["＿"]);
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`p${i}all`)]
-                        .stateValues.text,
-                ).eq(`All individual coordinates: ${xString.join(", ")}`);
+            // Create 2D point
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("originalCoords"),
+                latex: "(a,b)",
+                core,
+            });
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`coords${i}`)]
-                        .stateValues.text,
-                ).eq(coordsString);
-            }
+            await check_items(["a", "b"]);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`pAllX`)].stateValues
-                    .text,
-            ).eq(`x-coordinates: ${Array(3).fill(xString[0]).join(", ")}`);
-            if (nDim > 1) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`pAllY`)]
-                        .stateValues.text,
-                ).eq(`y-coordinates: ${Array(3).fill(xString[1]).join(", ")}`);
-            } else {
-                // Collected as a list of points, which share one number of
-                // dimensions, a coordinate past them is blank (#2162).
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`pAllY`)]
-                        .stateValues.text,
-                ).eq(`y-coordinates: ${Array(3).fill("＿").join(", ")}`);
-            }
-            if (nDim > 2) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`pAllZ`)]
-                        .stateValues.text,
-                ).eq(`z-coordinates: ${Array(3).fill(xString[2]).join(", ")}`);
-            } else {
-                // Collected as a list of points, which share one number of
-                // dimensions, a coordinate past them is blank (#2162).
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`pAllZ`)]
-                        .stateValues.text,
-                ).eq(`z-coordinates: ${Array(3).fill("＿").join(", ")}`);
-            }
+            // Back to 1D point
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("originalCoords"),
+                latex: "q",
+                core,
+            });
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`pAllAll`)]
-                    .stateValues.text,
-            ).eq(
-                `All individual coordinates: ${Array(3).fill(xString.join(", ")).join(", ")}`,
-            );
-        }
+            await check_items(["q"]);
 
-        await check_items(["＿"]);
+            // Create 3D point
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("originalCoords"),
+                latex: "\\langle 2x,u/v,w^2\\rangle ",
+                core,
+            });
 
-        // Create 2D point
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("originalCoords"),
-            latex: "(a,b)",
-            core,
-        });
+            await check_items([
+                ["*", 2, "x"],
+                ["/", "u", "v"],
+                ["^", "w", 2],
+            ]);
 
-        await check_items(["a", "b"]);
+            // change the coordinates from point 1 coords
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords1b"),
+                latex: "(7,8,9)",
+                core,
+            });
 
-        // Back to 1D point
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("originalCoords"),
-            latex: "q",
-            core,
-        });
+            await check_items([7, 8, 9]);
 
-        await check_items(["q"]);
+            // change the coordinates from point 2 coords
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords2b"),
+                latex: "\\langle i,j,k\\rangle ",
+                core,
+            });
 
-        // Create 3D point
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("originalCoords"),
-            latex: "\\langle 2x,u/v,w^2\\rangle ",
-            core,
-        });
+            await check_items(["i", "j", "k"]);
 
-        await check_items([
-            ["*", 2, "x"],
-            ["/", "u", "v"],
-            ["^", "w", 2],
-        ]);
+            // change the coordinates from point 3 coords
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords3b"),
+                latex: "(l,m,n)",
+                core,
+            });
 
-        // change the coordinates from point 1 coords
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords1b"),
-            latex: "(7,8,9)",
-            core,
-        });
+            await check_items(["l", "m", "n"]);
 
-        await check_items([7, 8, 9]);
+            // change the coordinates from point 1 individual components
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point1x1b"),
+                latex: "r",
+                core,
+            });
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point1x2b"),
+                latex: "s",
+                core,
+            });
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point1x3b"),
+                latex: "t",
+                core,
+            });
 
-        // change the coordinates from point 2 coords
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords2b"),
-            latex: "\\langle i,j,k\\rangle ",
-            core,
-        });
+            await check_items(["r", "s", "t"]);
 
-        await check_items(["i", "j", "k"]);
+            // change the coordinates from point 2 individual components
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point2x1b"),
+                latex: "f",
+                core,
+            });
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point2x2b"),
+                latex: "g",
+                core,
+            });
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point2x3b"),
+                latex: "h",
+                core,
+            });
 
-        // change the coordinates from point 3 coords
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords3b"),
-            latex: "(l,m,n)",
-            core,
-        });
+            await check_items(["f", "g", "h"]);
 
-        await check_items(["l", "m", "n"]);
+            // change the coordinates from point 3 individual components
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point3x1b"),
+                latex: "x",
+                core,
+            });
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point3x2b"),
+                latex: "y",
+                core,
+            });
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("point3x3b"),
+                latex: "z",
+                core,
+            });
 
-        // change the coordinates from point 1 individual components
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point1x1b"),
-            latex: "r",
-            core,
-        });
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point1x2b"),
-            latex: "s",
-            core,
-        });
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point1x3b"),
-            latex: "t",
-            core,
-        });
+            await check_items(["x", "y", "z"]);
 
-        await check_items(["r", "s", "t"]);
+            // can't decrease dimension from inverse direction: the edit snaps
+            // back, rather than keeping the coordinates past those typed
+            // (INT-1, D85 item 6)
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords1b"),
+                latex: "(u,v)",
+                core,
+            });
 
-        // change the coordinates from point 2 individual components
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point2x1b"),
-            latex: "f",
-            core,
-        });
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point2x2b"),
-            latex: "g",
-            core,
-        });
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point2x3b"),
-            latex: "h",
-            core,
-        });
+            await check_items(["x", "y", "z"]);
 
-        await check_items(["f", "g", "h"]);
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords2b"),
+                latex: "(s,t)",
+                core,
+            });
 
-        // change the coordinates from point 3 individual components
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point3x1b"),
-            latex: "x",
-            core,
-        });
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point3x2b"),
-            latex: "y",
-            core,
-        });
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("point3x3b"),
-            latex: "z",
-            core,
-        });
+            await check_items(["x", "y", "z"]);
 
-        await check_items(["x", "y", "z"]);
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords3b"),
+                latex: "(q,r)",
+                core,
+            });
 
-        // can't decrease dimension from inverse direction: the edit snaps
-        // back, rather than keeping the coordinates past those typed
-        // (INT-1, D85 item 6)
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords1b"),
-            latex: "(u,v)",
-            core,
-        });
+            await check_items(["x", "y", "z"]);
 
-        await check_items(["x", "y", "z"]);
+            // Back to 2D point
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("originalCoords"),
+                latex: "(p,q)",
+                core,
+            });
 
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords2b"),
-            latex: "(s,t)",
-            core,
-        });
+            await check_items(["p", "q"]);
 
-        await check_items(["x", "y", "z"]);
+            // can't increase dimension from inverse direction: the edit snaps
+            // back, rather than keeping the first coordinates typed (INT-1,
+            // D85 item 6)
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords1b"),
+                latex: "(a,b,c)",
+                core,
+            });
 
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords3b"),
-            latex: "(q,r)",
-            core,
-        });
+            await check_items(["p", "q"]);
 
-        await check_items(["x", "y", "z"]);
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords2b"),
+                latex: "(d,e,f)",
+                core,
+            });
 
-        // Back to 2D point
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("originalCoords"),
-            latex: "(p,q)",
-            core,
-        });
+            await check_items(["p", "q"]);
 
-        await check_items(["p", "q"]);
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords3b"),
+                latex: "(g,h,i)",
+                core,
+            });
 
-        // can't increase dimension from inverse direction: the edit snaps
-        // back, rather than keeping the first coordinates typed (INT-1,
-        // D85 item 6)
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords1b"),
-            latex: "(a,b,c)",
-            core,
-        });
+            await check_items(["p", "q"]);
 
-        await check_items(["p", "q"]);
+            // the same dimension is still written
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("coords3b"),
+                latex: "(g,h)",
+                core,
+            });
 
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords2b"),
-            latex: "(d,e,f)",
-            core,
-        });
-
-        await check_items(["p", "q"]);
-
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords3b"),
-            latex: "(g,h,i)",
-            core,
-        });
-
-        await check_items(["p", "q"]);
-
-        // the same dimension is still written
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("coords3b"),
-            latex: "(g,h)",
-            core,
-        });
-
-        await check_items(["g", "h"]);
-    });
+            await check_items(["g", "h"]);
+        },
+    );
 
     // have this abbreviated test, at it was triggering an error
     // that wasn't caught with full test
@@ -5486,7 +5495,7 @@ describe("Point tag tests @group4", async () => {
         ).eqls([7]);
     });
 
-    it("display digits propagates", async () => {
+    it("display digits propagates", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pP"><point displayDigits="2" name="P">(32.252609, 0.0672854, 5)</point></p>
@@ -6939,9 +6948,12 @@ describe("Point tag tests @group4", async () => {
         await check_items(Px, Py);
     });
 
-    it("point with matrix for coords correctly gives NaN numerical xs", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point with matrix for coords correctly gives NaN numerical xs",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="P"><matrix>
         <row>0 -1</row>
@@ -6950,14 +6962,18 @@ describe("Point tag tests @group4", async () => {
     </graph>
 
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                .numericalXs,
-        ).eqls([NaN]);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .numericalXs,
+            ).eqls([NaN]);
+        },
+    );
 
     it("handle complex point values in graph", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -7344,45 +7360,53 @@ describe("Point tag tests @group4", async () => {
         );
     });
 
-    it("self-reference as an <answer>'s award compares the point's coordinates", async () => {
-        // The award reads the point through its `coords` adapter, so the
-        // reference reads `a.coords` (a value reference, Doenet/DoenetML#2128)
-        // rather than copying the point into its own label: no cycle.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "self-reference as an <answer>'s award compares the point's coordinates",
+        { tags: ["internal"] },
+        async () => {
+            // The award reads the point through its `coords` adapter, so the
+            // reference reads `a.coords` (a value reference, Doenet/DoenetML#2128)
+            // rather than copying the point into its own label: no cycle.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="a">(2,3)
   <label><answer name="ans">$a</answer></label>
 </point>
 `,
-        });
+            });
 
-        const diagnostics = getDiagnosticsByType(core);
-        expect(diagnostics.errors.length).eq(0);
+            const diagnostics = getDiagnosticsByType(core);
+            expect(diagnostics.errors.length).eq(0);
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        const mathInputIdx =
-            stateVariables[ansIdx].stateValues.inputChildren[0].componentIdx;
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const mathInputIdx =
+                stateVariables[ansIdx].stateValues.inputChildren[0]
+                    .componentIdx;
 
-        await updateMathInputValue({
-            latex: "(2,3)",
-            componentIdx: mathInputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: ansIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(1);
+            await updateMathInputValue({
+                latex: "(2,3)",
+                componentIdx: mathInputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: ansIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(1);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("a"),
-            x: 5,
-            y: -1,
-            core,
-        });
-        await submitAnswer({ componentIdx: ansIdx, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(0);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                x: 5,
+                y: -1,
+                core,
+            });
+            await submitAnswer({ componentIdx: ansIdx, core });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(stateVariables[ansIdx].stateValues.creditAchieved).eq(0);
+        },
+    );
 
     // A constrained point whose position is essential used to be unloadable
     // once it had been dragged (#1939). Persistence strips the math-expression

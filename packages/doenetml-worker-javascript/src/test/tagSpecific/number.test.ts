@@ -147,7 +147,7 @@ describe("Number tag tests @group3", async () => {
         ).closeTo(num, 1e-14);
     });
 
-    it("rounding", async () => {
+    it("rounding", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="n1">234234823.34235235324</number>
@@ -2279,7 +2279,7 @@ describe("Number tag tests @group3", async () => {
     // `convertBoolean` is the one place a boolean is read as `1` or `0` (D47
     // decision 3, #2582): without it, a boolean in a number is a type mix, a
     // blank with a warning at load
-    it("convertBoolean", async () => {
+    it("convertBoolean", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><boolean name="b1">true</boolean></p>

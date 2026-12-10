@@ -137,88 +137,112 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
         }
     }
 
-    it("sample five prime numbers up to 20, only to specified", async () => {
-        const doenetML = `<samplePrimeNumbers name="res" numSamples="5" to="20"/>`;
-        const values = [2, 3, 5, 7, 11, 13, 17, 19];
-        const valid_values = Array(5).fill(values);
-        const componentName = "res";
+    it(
+        "sample five prime numbers up to 20, only to specified",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<samplePrimeNumbers name="res" numSamples="5" to="20"/>`;
+            const values = [2, 3, 5, 7, 11, 13, 17, 19];
+            const valid_values = Array(5).fill(values);
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 5,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 5,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("sample five prime numbers between 50 and 100, only from specified", async () => {
-        const doenetML = `<samplePrimeNumbers name="res" numSamples="5" from="50"/>`;
-        const values = [53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
-        const valid_values = Array(5).fill(values);
-        const componentName = "res";
+    it(
+        "sample five prime numbers between 50 and 100, only from specified",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<samplePrimeNumbers name="res" numSamples="5" from="50"/>`;
+            const values = [53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
+            const valid_values = Array(5).fill(values);
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 5,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 5,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("sample fifty prime numbers between 10,000 and 100,0000", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<samplePrimeNumbers name="s" numSamples="50" from="10000" to="100000" />`,
-        });
+    it(
+        "sample fifty prime numbers between 10,000 and 100,0000",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<samplePrimeNumbers name="s" numSamples="50" from="10000" to="100000" />`,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let samples = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("s"),
-        ).map((x) => x.stateValues.value);
-        expect(samples.length).eq(50);
+            let samples = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("s"),
+            ).map((x) => x.stateValues.value);
+            expect(samples.length).eq(50);
 
-        for (let sample of samples) {
-            expect(
-                Number.isInteger(sample) && sample >= 10000 && sample <= 100000,
-            ).eq(true);
+            for (let sample of samples) {
+                expect(
+                    Number.isInteger(sample) &&
+                        sample >= 10000 &&
+                        sample <= 100000,
+                ).eq(true);
 
-            let isPrime = true;
-            let sqrtSample = Math.sqrt(sample);
-            for (let i = 2; i <= sqrtSample; i++) {
-                if (sample % i === 0) {
-                    isPrime = false;
-                    break;
+                let isPrime = true;
+                let sqrtSample = Math.sqrt(sample);
+                for (let i = 2; i <= sqrtSample; i++) {
+                    if (sample % i === 0) {
+                        isPrime = false;
+                        break;
+                    }
                 }
+
+                expect(isPrime).eq(true);
             }
+        },
+    );
 
-            expect(isPrime).eq(true);
-        }
-    });
+    it(
+        "sample fifty prime numbers between 1900 and 2000, excluding 1931, 1979, and 1997",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<samplePrimeNumbers name="res" numSamples="50" from="1900" to="2000" exclude="1931 1979 1997"/>`;
+            const values = [
+                1901, 1907, 1913, 1933, 1949, 1951, 1973, 1987, 1993, 1999,
+            ];
+            const valid_values = Array(50).fill(values);
+            const componentName = "res";
 
-    it("sample fifty prime numbers between 1900 and 2000, excluding 1931, 1979, and 1997", async () => {
-        const doenetML = `<samplePrimeNumbers name="res" numSamples="50" from="1900" to="2000" exclude="1931 1979 1997"/>`;
-        const values = [
-            1901, 1907, 1913, 1933, 1949, 1951, 1973, 1987, 1993, 1999,
-        ];
-        const valid_values = Array(50).fill(values);
-        const componentName = "res";
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 50,
+                num_variants_to_test: 1,
+            });
+        },
+    );
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 50,
-            num_variants_to_test: 1,
-        });
-    });
-
-    it("sampled numbers do change dynamically", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sampled numbers do change dynamically",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput prefill="50" name="numSamples"/>
     <mathInput prefill="10" name="maxNum"/>
     <p>
@@ -232,125 +256,132 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
     <samplePrimeNumbers name="sample2" exclude="$ml_exclude" to="50" numSamples="$numSamples2" />
     </p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let sample1replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample1"),
-        );
-        let sample2replacements = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample2"),
-        );
-        expect(sample1replacements.length).eq(50);
-        expect(sample2replacements.length).eq(180);
-        let sample1numbers = sample1replacements.map(
-            (x) => x.stateValues.value,
-        );
-        let sample2numbers = sample2replacements.map(
-            (x) => x.stateValues.value,
-        );
-
-        for (let num of sample1numbers) {
-            expect([2, 3, 5, 7].includes(num)).eq(true);
-        }
-        for (let num of sample2numbers) {
-            expect([2, 3, 5, 11, 13, 17, 23, 31, 41, 43].includes(num)).eq(
+            let stateVariables = await core.returnAllStateVariables(
+                false,
                 true,
             );
-        }
-
-        // Get new samples when change number of samples
-        await updateMathInputValue({
-            latex: "70",
-            componentIdx: await resolvePathToNodeIdx("numSamples"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "160",
-            componentIdx: await resolvePathToNodeIdx("numSamples2"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        let sample1numbersb = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample1"),
-        ).map((x) => x.stateValues.value);
-        let sample2numbersb = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample2"),
-        ).map((x) => x.stateValues.value);
-        expect(sample1numbersb.length).eq(70);
-        expect(sample2numbersb.length).eq(160);
-
-        for (let num of sample1numbersb) {
-            expect([2, 3, 5, 7].includes(num)).eq(true);
-        }
-
-        for (let num of sample2numbersb) {
-            expect([2, 3, 5, 11, 13, 17, 23, 31, 41, 43].includes(num)).eq(
-                true,
+            let sample1replacements = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("sample1"),
             );
-        }
+            let sample2replacements = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("sample2"),
+            );
+            expect(sample1replacements.length).eq(50);
+            expect(sample2replacements.length).eq(180);
+            let sample1numbers = sample1replacements.map(
+                (x) => x.stateValues.value,
+            );
+            let sample2numbers = sample2replacements.map(
+                (x) => x.stateValues.value,
+            );
 
-        expect(sample1numbersb.slice(0, 10)).not.eqls(
-            sample1numbers.slice(0, 10),
-        );
-        expect(sample2numbersb.slice(0, 10)).not.eqls(
-            sample2numbers.slice(0, 10),
-        );
+            for (let num of sample1numbers) {
+                expect([2, 3, 5, 7].includes(num)).eq(true);
+            }
+            for (let num of sample2numbers) {
+                expect([2, 3, 5, 11, 13, 17, 23, 31, 41, 43].includes(num)).eq(
+                    true,
+                );
+            }
 
-        // Get new samples when change parameters
-        await updateMathInputValue({
-            latex: "20",
-            componentIdx: await resolvePathToNodeIdx("maxNum"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "7, 19, 29, 37, 47, 2, 11, 23, 31, 41",
-            componentIdx: await resolvePathToNodeIdx("exclude"),
-            core,
-        });
+            // Get new samples when change number of samples
+            await updateMathInputValue({
+                latex: "70",
+                componentIdx: await resolvePathToNodeIdx("numSamples"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "160",
+                componentIdx: await resolvePathToNodeIdx("numSamples2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        let sample1numbersc = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample1"),
-        ).map((x) => x.stateValues.value);
-        let sample2numbersc = entriesOrReplacements(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("sample2"),
-        ).map((x) => x.stateValues.value);
-        expect(sample1numbersc.length).eq(70);
-        expect(sample2numbersc.length).eq(160);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            let sample1numbersb = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("sample1"),
+            ).map((x) => x.stateValues.value);
+            let sample2numbersb = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("sample2"),
+            ).map((x) => x.stateValues.value);
+            expect(sample1numbersb.length).eq(70);
+            expect(sample2numbersb.length).eq(160);
 
-        for (let num of sample1numbersc) {
-            expect([2, 3, 5, 7, 11, 13, 17, 19].includes(num)).eq(true);
-        }
+            for (let num of sample1numbersb) {
+                expect([2, 3, 5, 7].includes(num)).eq(true);
+            }
 
-        for (let num of sample2numbersc) {
-            expect([3, 5, 13, 17, 43].includes(num)).eq(true);
-        }
+            for (let num of sample2numbersb) {
+                expect([2, 3, 5, 11, 13, 17, 23, 31, 41, 43].includes(num)).eq(
+                    true,
+                );
+            }
 
-        expect(sample1numbersc.slice(0, 10)).not.eqls(
-            sample1numbersb.slice(0, 10),
-        );
-        expect(sample2numbersc.slice(0, 10)).not.eqls(
-            sample2numbersb.slice(0, 10),
-        );
-    });
+            expect(sample1numbersb.slice(0, 10)).not.eqls(
+                sample1numbers.slice(0, 10),
+            );
+            expect(sample2numbersb.slice(0, 10)).not.eqls(
+                sample2numbers.slice(0, 10),
+            );
 
-    it("sampled numbers don't resample in dynamic repeat", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // Get new samples when change parameters
+            await updateMathInputValue({
+                latex: "20",
+                componentIdx: await resolvePathToNodeIdx("maxNum"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "7, 19, 29, 37, 47, 2, 11, 23, 31, 41",
+                componentIdx: await resolvePathToNodeIdx("exclude"),
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            let sample1numbersc = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("sample1"),
+            ).map((x) => x.stateValues.value);
+            let sample2numbersc = entriesOrReplacements(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("sample2"),
+            ).map((x) => x.stateValues.value);
+            expect(sample1numbersc.length).eq(70);
+            expect(sample2numbersc.length).eq(160);
+
+            for (let num of sample1numbersc) {
+                expect([2, 3, 5, 7, 11, 13, 17, 19].includes(num)).eq(true);
+            }
+
+            for (let num of sample2numbersc) {
+                expect([3, 5, 13, 17, 43].includes(num)).eq(true);
+            }
+
+            expect(sample1numbersc.slice(0, 10)).not.eqls(
+                sample1numbersb.slice(0, 10),
+            );
+            expect(sample2numbersc.slice(0, 10)).not.eqls(
+                sample2numbersb.slice(0, 10),
+            );
+        },
+    );
+
+    it(
+        "sampled numbers don't resample in dynamic repeat",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     How many numbers do you want? <mathInput name="mi1" />
     <setup>
         <sequence name="seq" length="$mi1" />
@@ -367,239 +398,243 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
     <p extend="$p3" name="p5" />
     <p extend="$p4" name="p6" />
     `,
-        });
+            });
 
-        async function check_sampled_numbers(sampledNumbers: number[]) {
-            const stateVariables = await core.returnAllStateVariables(
+            async function check_sampled_numbers(sampledNumbers: number[]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p1"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p2"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p3"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p4"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p5"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+
+                expect(
+                    childrenAsPresented(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("p6"),
+                    ).map((child) => child.stateValues.value),
+                ).eqls(sampledNumbers);
+            }
+
+            let sampledNumbers: number[] = [];
+
+            // initially nothing
+            await check_sampled_numbers([]);
+
+            // sample one variable
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+
+            let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
+            sampledNumbers.push(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "repeat1[1].n[1]",
+                    )
+                ).stateValues.value,
+            );
+            await check_sampled_numbers(sampledNumbers);
 
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p1"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
+            // go back to nothing
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await check_sampled_numbers([]);
 
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p2"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
+            // get same number back
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await check_sampled_numbers(sampledNumbers);
 
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p3"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
+            // get two more samples
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
 
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p4"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
-
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p5"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
-
-            expect(
-                childrenAsPresented(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("p6"),
-                ).map((child) => child.stateValues.value),
-            ).eqls(sampledNumbers);
-        }
-
-        let sampledNumbers: number[] = [];
-
-        // initially nothing
-        await check_sampled_numbers([]);
-
-        // sample one variable
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        sampledNumbers.push(
-            (
+            stateVariables = await core.returnAllStateVariables(false, true);
+            let n1 = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "repeat1[1].n[1]",
                 )
-            ).stateValues.value,
-        );
-        await check_sampled_numbers(sampledNumbers);
+            ).stateValues.value;
+            let n2 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[2].n[1]",
+                )
+            ).stateValues.value;
+            let n3 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[3].n[1]",
+                )
+            ).stateValues.value;
+            expect(n1).eq(sampledNumbers[0]);
+            sampledNumbers.push(n2);
+            sampledNumbers.push(n3);
+            await check_sampled_numbers(sampledNumbers);
 
-        // go back to nothing
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers([]);
-
-        // get same number back
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers(sampledNumbers);
-
-        // get two more samples
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        let n1 = (
-            await componentOrListEntry(
+            // go back to nothing
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[1].n[1]",
-            )
-        ).stateValues.value;
-        let n2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[2].n[1]",
-            )
-        ).stateValues.value;
-        let n3 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[3].n[1]",
-            )
-        ).stateValues.value;
-        expect(n1).eq(sampledNumbers[0]);
-        sampledNumbers.push(n2);
-        sampledNumbers.push(n3);
-        await check_sampled_numbers(sampledNumbers);
+            });
+            await check_sampled_numbers([]);
 
-        // go back to nothing
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers([]);
-
-        // get first two numbers back
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers(sampledNumbers.slice(0, 2));
-
-        // get six total samples
-        await updateMathInputValue({
-            latex: "6",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        n1 = (
-            await componentOrListEntry(
+            // get first two numbers back
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[1].n[1]",
-            )
-        ).stateValues.value;
-        n2 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[2].n[1]",
-            )
-        ).stateValues.value;
-        n3 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[3].n[1]",
-            )
-        ).stateValues.value;
-        let n4 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[4].n[1]",
-            )
-        ).stateValues.value;
-        let n5 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[5].n[1]",
-            )
-        ).stateValues.value;
-        let n6 = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "repeat1[6].n[1]",
-            )
-        ).stateValues.value;
-        expect(n1).eq(sampledNumbers[0]);
-        expect(n2).eq(sampledNumbers[1]);
-        expect(n3).eq(sampledNumbers[2]);
-        sampledNumbers.push(n4);
-        sampledNumbers.push(n5);
-        sampledNumbers.push(n6);
-        await check_sampled_numbers(sampledNumbers);
+            });
+            await check_sampled_numbers(sampledNumbers.slice(0, 2));
 
-        // go back to nothing
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers([]);
+            // get six total samples
+            await updateMathInputValue({
+                latex: "6",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
 
-        // get all six back
-        await updateMathInputValue({
-            latex: "6",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await check_sampled_numbers(sampledNumbers);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            n1 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[1].n[1]",
+                )
+            ).stateValues.value;
+            n2 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[2].n[1]",
+                )
+            ).stateValues.value;
+            n3 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[3].n[1]",
+                )
+            ).stateValues.value;
+            let n4 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[4].n[1]",
+                )
+            ).stateValues.value;
+            let n5 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[5].n[1]",
+                )
+            ).stateValues.value;
+            let n6 = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "repeat1[6].n[1]",
+                )
+            ).stateValues.value;
+            expect(n1).eq(sampledNumbers[0]);
+            expect(n2).eq(sampledNumbers[1]);
+            expect(n3).eq(sampledNumbers[2]);
+            sampledNumbers.push(n4);
+            sampledNumbers.push(n5);
+            sampledNumbers.push(n6);
+            await check_sampled_numbers(sampledNumbers);
 
-    it("asList", async () => {
+            // go back to nothing
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await check_sampled_numbers([]);
+
+            // get all six back
+            await updateMathInputValue({
+                latex: "6",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await check_sampled_numbers(sampledNumbers);
+        },
+    );
+
+    it("asList", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><samplePrimeNumbers name="s" from="175" to="205" numSamples="5" /></p>
@@ -673,8 +708,11 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
         ).eq(results.join(""));
     });
 
-    it("same numbers for given variant if variantDeterminesSeed", async () => {
-        let doenetML = `
+    it(
+        "same numbers for given variant if variantDeterminesSeed",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
     <setup><sequence length="100" name="s" /></setup>
     <p name="p1"><repeat for="$s">
       <samplePrimeNumbers variantDeterminesSeed />
@@ -682,73 +720,77 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
 
     `;
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            requestedVariantIndex: 1,
-        });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: 1,
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let samples = childrenAsPresented(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("p1"),
-        ).map((x) => x.stateValues.value);
+            let samples = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p1"),
+            ).map((x) => x.stateValues.value);
 
-        expect(samples.length).eq(100);
+            expect(samples.length).eq(100);
 
-        for (let sample of samples) {
-            expect(
-                [
-                    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
-                    59, 61, 67, 71, 73, 79, 83, 89, 97,
-                ].includes(sample),
-            ).eq(true);
-        }
+            for (let sample of samples) {
+                expect(
+                    [
+                        2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47,
+                        53, 59, 61, 67, 71, 73, 79, 83, 89, 97,
+                    ].includes(sample),
+                ).eq(true);
+            }
 
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            requestedVariantIndex: 1,
-        }));
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: 1,
+            }));
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        let samples2 = childrenAsPresented(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("p1"),
-        ).map((x) => x.stateValues.value);
+            let samples2 = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p1"),
+            ).map((x) => x.stateValues.value);
 
-        expect(samples2).eqls(samples);
+            expect(samples2).eqls(samples);
 
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            requestedVariantIndex: 2,
-        }));
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: 2,
+            }));
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        samples2 = childrenAsPresented(
-            core,
-            stateVariables,
-            await resolvePathToNodeIdx("p1"),
-        ).map((x) => x.stateValues.value);
+            samples2 = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p1"),
+            ).map((x) => x.stateValues.value);
 
-        expect(samples2.length).eq(100);
+            expect(samples2.length).eq(100);
 
-        for (let sample of samples2) {
-            expect(
-                [
-                    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
-                    59, 61, 67, 71, 73, 79, 83, 89, 97,
-                ].includes(sample),
-            ).eq(true);
-        }
+            for (let sample of samples2) {
+                expect(
+                    [
+                        2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47,
+                        53, 59, 61, 67, 71, 73, 79, 83, 89, 97,
+                    ].includes(sample),
+                ).eq(true);
+            }
 
-        expect(samples2).not.eqls(samples);
-    });
+            expect(samples2).not.eqls(samples);
+        },
+    );
 
-    it(`resample prime numbers`, async () => {
+    it(`resample prime numbers`, { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
           <p><samplePrimeNumbers name="spn1" numSamples="2" to="1000" />,

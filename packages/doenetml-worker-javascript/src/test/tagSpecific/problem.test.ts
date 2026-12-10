@@ -156,7 +156,7 @@ describe("Problem tag tests @group2", async () => {
         await check_items(ansCredits);
     }
 
-    it("problems default to weight 1", async () => {
+    it("problems default to weight 1", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <document name="doc">
@@ -301,7 +301,7 @@ describe("Problem tag tests @group2", async () => {
         await test_section_credit(core, resolvePathToNodeIdx, check_items);
     });
 
-    it("problems with weights", async () => {
+    it("problems with weights", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <document name="doc">
@@ -667,9 +667,12 @@ describe("Problem tag tests @group2", async () => {
         ).eq(0.5);
     }
 
-    it("section wide checkWork in problem", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "section wide checkWork in problem",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <p>Section wide checkWork: <booleanInput name="swcw" /></p>
         <problem sectionWideCheckWork="$swcw" name="theProblem">
         <title>Problem 1</title>
@@ -697,14 +700,18 @@ describe("Problem tag tests @group2", async () => {
       
       </problem>
     `,
-        });
+            });
 
-        await test_section_wide_check_work(core, resolvePathToNodeIdx);
-    });
+            await test_section_wide_check_work(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("section wide checkWork in section", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "section wide checkWork in section",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <p>Section wide checkWork: <booleanInput name="swcw" /></p>
         <section aggregateScores sectionWideCheckWork="$swcw" name="theProblem">
         <title>Problem 1</title>
@@ -732,12 +739,13 @@ describe("Problem tag tests @group2", async () => {
       
       </section>
     `,
-        });
+            });
 
-        await test_section_wide_check_work(core, resolvePathToNodeIdx);
-    });
+            await test_section_wide_check_work(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("document wide checkWork", async () => {
+    it("document wide checkWork", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <document sectionWideCheckWork="$swcw" name="theDocument">
@@ -776,9 +784,12 @@ describe("Problem tag tests @group2", async () => {
         );
     });
 
-    it("section wide checkWork, show correctness turned off", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "section wide checkWork, show correctness turned off",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <p>Section wide checkWork: <booleanInput name="swcw" /></p>
         <problem sectionWideCheckWork="$swcw" name="theProblem" showCorrectness="false">
         <title>Problem 1</title>
@@ -806,19 +817,23 @@ describe("Problem tag tests @group2", async () => {
       
       </problem>
     `,
-        });
+            });
 
-        await test_section_wide_check_work(
-            core,
-            resolvePathToNodeIdx,
-            undefined,
-            false,
-        );
-    });
+            await test_section_wide_check_work(
+                core,
+                resolvePathToNodeIdx,
+                undefined,
+                false,
+            );
+        },
+    );
 
-    it("document wide checkWork, show correctness turned off", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "document wide checkWork, show correctness turned off",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <document sectionWideCheckWork="$swcw" name="theDocument" showCorrectness="false">
         <title>The problem</title>
 
@@ -846,15 +861,16 @@ describe("Problem tag tests @group2", async () => {
         </answer></p>
         </document>
     `,
-        });
+            });
 
-        await test_section_wide_check_work(
-            core,
-            resolvePathToNodeIdx,
-            "theDocument",
-            false,
-        );
-    });
+            await test_section_wide_check_work(
+                core,
+                resolvePathToNodeIdx,
+                "theDocument",
+                false,
+            );
+        },
+    );
 
     async function test_override_section_wide_check_work(
         core: PublicDoenetMLCore,
@@ -1131,9 +1147,12 @@ describe("Problem tag tests @group2", async () => {
         ).eq(1 / 3);
     }
 
-    it("outer section wide checkWork supersedes inner section", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "outer section wide checkWork supersedes inner section",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <p>Section wide checkWork: <booleanInput name="swcw" /></p>
         <section aggregateScores sectionWideCheckWork="$swcw" name="theProblem">
         <title>Problem 1</title>
@@ -1164,14 +1183,21 @@ describe("Problem tag tests @group2", async () => {
       
       </section>
     `,
-        });
+            });
 
-        await test_override_section_wide_check_work(core, resolvePathToNodeIdx);
-    });
+            await test_override_section_wide_check_work(
+                core,
+                resolvePathToNodeIdx,
+            );
+        },
+    );
 
-    it("document wide checkWork supersedes section", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "document wide checkWork supersedes section",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <text>a</text>
         <document sectionWideCheckWork="$swcw" name="theDocument">
         <title>The problem</title>
@@ -1203,14 +1229,15 @@ describe("Problem tag tests @group2", async () => {
       
       </document>
     `,
-        });
+            });
 
-        await test_override_section_wide_check_work(
-            core,
-            resolvePathToNodeIdx,
-            "theDocument",
-        );
-    });
+            await test_override_section_wide_check_work(
+                core,
+                resolvePathToNodeIdx,
+                "theDocument",
+            );
+        },
+    );
 
     it("section wide checkWork, submit label", async () => {
         // One `submitLabel`, whose default depends on `showCorrectness` (D66

@@ -9,6 +9,7 @@ import {
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -257,9 +258,12 @@ describe("Intersection tag tests @group1", async () => {
         expect(diagnosticsByType.warnings[0].position.end.column).eq(41);
     });
 
-    it("diagnostic generated dynamically by calculateReplacementChanges goes away with its condition", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "diagnostic generated dynamically by calculateReplacementChanges goes away with its condition",
+        { tags: principle("DIAG-2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <booleanInput name="showThird" prefill="false"><label>Show third line</label></booleanInput>
 
   <graph>
@@ -272,54 +276,58 @@ describe("Intersection tag tests @group1", async () => {
         <intersection>$l1$l2$cc.l3</intersection>
   </graph>
   `,
-        });
+            });
 
-        function tooManyItems() {
-            const diagnosticsByType = getDiagnosticsByType(core);
-            return [
-                ...diagnosticsByType.warnings,
-                ...diagnosticsByType.infos,
-            ].filter((d) => d.code === "doenet-w0055");
-        }
+            function tooManyItems() {
+                const diagnosticsByType = getDiagnosticsByType(core);
+                return [
+                    ...diagnosticsByType.warnings,
+                    ...diagnosticsByType.infos,
+                ].filter((d) => d.code === "doenet-w0055");
+            }
 
-        expect(tooManyItems().length).eq(0);
+            expect(tooManyItems().length).eq(0);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("showThird"),
-            core,
-        });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("showThird"),
+                core,
+            });
 
-        // The third item is there because of a value that can change, so
-        // it is an info (DIAG-2)
-        let relevant = tooManyItems();
-        expect(relevant.length).eq(1);
-        expect(relevant[0].type).eq("info");
-        expect(relevant[0].message).eq(
-            "Haven't implemented intersection for more than two items",
-        );
-        expect(relevant[0].position).toBeDefined();
+            // The third item is there because of a value that can change, so
+            // it is an info (DIAG-2)
+            let relevant = tooManyItems();
+            expect(relevant.length).eq(1);
+            expect(relevant[0].type).eq("info");
+            expect(relevant[0].message).eq(
+                "Haven't implemented intersection for more than two items",
+            );
+            expect(relevant[0].position).toBeDefined();
 
-        // and it goes away when the third line does (#958)
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("showThird"),
-            core,
-        });
-        expect(tooManyItems().length).eq(0);
+            // and it goes away when the third line does (#958)
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("showThird"),
+                core,
+            });
+            expect(tooManyItems().length).eq(0);
 
-        // and comes back with it, once
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("showThird"),
-            core,
-        });
-        expect(tooManyItems().length).eq(1);
-    });
+            // and comes back with it, once
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("showThird"),
+                core,
+            });
+            expect(tooManyItems().length).eq(1);
+        },
+    );
 
-    it("more than two items from a repeat whose length is from an input is an info, from a written length a warning", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "more than two items from a repeat whose length is from an input is an info, from a written length a warning",
+        { tags: principle("DIAG-2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="n" prefill="2"/>
   <graph>
     <repeatForSequence name="rep" length="$n" valueName="v"><line through="(0,$v) (1,2$v)"/></repeatForSequence>
@@ -330,33 +338,37 @@ describe("Intersection tag tests @group1", async () => {
     <intersection>$rep3</intersection>
   </graph>
   `,
-        });
-
-        function tooManyItems() {
-            const diagnosticsByType = getDiagnosticsByType(core);
-            return [...diagnosticsByType.warnings, ...diagnosticsByType.infos]
-                .filter((d) => d.code === "doenet-w0055")
-                .map((d) => d.type)
-                .sort();
-        }
-
-        // the written length of 3 is a mistake: a warning (DIAG-2)
-        expect(tooManyItems()).eqls(["warning"]);
-
-        // the length from an input can change: an info while it lasts
-        for (const [n, expected] of [
-            ["3", ["info", "warning"]],
-            ["1", ["warning"]],
-            ["4", ["info", "warning"]],
-        ] as const) {
-            await updateMathInputValue({
-                latex: n,
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
             });
-            expect(tooManyItems(), `n=${n}`).eqls(expected);
-        }
-    });
+
+            function tooManyItems() {
+                const diagnosticsByType = getDiagnosticsByType(core);
+                return [
+                    ...diagnosticsByType.warnings,
+                    ...diagnosticsByType.infos,
+                ]
+                    .filter((d) => d.code === "doenet-w0055")
+                    .map((d) => d.type)
+                    .sort();
+            }
+
+            // the written length of 3 is a mistake: a warning (DIAG-2)
+            expect(tooManyItems()).eqls(["warning"]);
+
+            // the length from an input can change: an info while it lasts
+            for (const [n, expected] of [
+                ["3", ["info", "warning"]],
+                ["1", ["warning"]],
+                ["4", ["info", "warning"]],
+            ] as const) {
+                await updateMathInputValue({
+                    latex: n,
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+                expect(tooManyItems(), `n=${n}`).eqls(expected);
+            }
+        },
+    );
 
     it("intersection of two lines hides dynamically", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

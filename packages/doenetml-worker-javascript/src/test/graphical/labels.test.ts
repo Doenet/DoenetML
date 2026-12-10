@@ -292,9 +292,12 @@ describe("Label tests @group3", async () => {
         expect(stateVariables[S7Name].stateValues.labelForGraph).eq(`S`);
     }
 
-    it("labels from labelIsName are preserved when shadowed", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "labels from labelIsName are preserved when shadowed",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g">
     <point name="P" labelIsName>(1,2)</point>
     <point name="Q" labelIsName>(3,4)</point>
@@ -344,17 +347,21 @@ describe("Label tests @group3", async () => {
   <p>g7.S4 label: <label extend="$g7.S4.label" name="g7Slabel" /></p>
 
     `,
-        });
+            });
 
-        await test_labelIsName_preserved_shadowed_or_no_link(
-            core,
-            resolvePathToNodeIdx,
-        );
-    });
+            await test_labelIsName_preserved_shadowed_or_no_link(
+                core,
+                resolvePathToNodeIdx,
+            );
+        },
+    );
 
-    it("labels from labelIsName are preserved when copy unlinked", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "labels from labelIsName are preserved when copy unlinked",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph name="g">
   <point name="P" labelIsName>(1,2)</point>
   <point name="Q" labelIsName>(3,4)</point>
@@ -404,15 +411,16 @@ describe("Label tests @group3", async () => {
 <p>g7.S4 label: <label extend="$g7.S4.label" name="g7Slabel" /></p>
 
     `,
-        });
+            });
 
-        await test_labelIsName_preserved_shadowed_or_no_link(
-            core,
-            resolvePathToNodeIdx,
-        );
-    });
+            await test_labelIsName_preserved_shadowed_or_no_link(
+                core,
+                resolvePathToNodeIdx,
+            );
+        },
+    );
 
-    it("labelIsName in repeat", async () => {
+    it("labelIsName in repeat", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <setup><sequence name="s" from="-2" to="2" /></setup>
@@ -566,7 +574,7 @@ describe("Label tests @group3", async () => {
         }
     });
 
-    it("labelIsName converts case", async () => {
+    it("labelIsName converts case", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -607,7 +615,7 @@ describe("Label tests @group3", async () => {
         ).eq("the SiXiTH Point");
     });
 
-    it("labelIsName and copies", async () => {
+    it("labelIsName and copies", { tags: ["internal"] }, async () => {
         // Note: we add a repeat of one iteration just so that we can
         // reference the point the bare `$A` makes inside the DoenetML (an
         // index after a `<group>` names nothing, D27)
@@ -729,7 +737,7 @@ describe("Label tests @group3", async () => {
         await check_items({ lA, lC });
     });
 
-    it("copy and add labelIsName", async () => {
+    it("copy and add labelIsName", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -1060,27 +1068,42 @@ describe("Label tests @group3", async () => {
         await check_items({ lA, lC, lD, lF, lG, lI, lJ, lL, lM });
     }
 
-    it("label, labelIsName and copies, start with label", async () => {
-        const doenetMLForA = `<point name="A"><label>A</label></point>`;
+    it(
+        "label, labelIsName and copies, start with label",
+        { tags: ["internal"] },
+        async () => {
+            const doenetMLForA = `<point name="A"><label>A</label></point>`;
 
-        await test_label_labelIsName_copies(doenetMLForA);
-    });
+            await test_label_labelIsName_copies(doenetMLForA);
+        },
+    );
 
-    it("label, labelIsName and copies, start with labelIsName", async () => {
-        const doenetMLForA = `<point name="A" labelIsName />`;
+    it(
+        "label, labelIsName and copies, start with labelIsName",
+        { tags: ["internal"] },
+        async () => {
+            const doenetMLForA = `<point name="A" labelIsName />`;
 
-        await test_label_labelIsName_copies(doenetMLForA);
-    });
+            await test_label_labelIsName_copies(doenetMLForA);
+        },
+    );
 
-    it("label, labelIsName and copies, copy in labels", async () => {
-        const doenetMLForA = `<point name="A"><label extend="$Al" /></point>`;
+    it(
+        "label, labelIsName and copies, copy in labels",
+        { tags: ["internal"] },
+        async () => {
+            const doenetMLForA = `<point name="A"><label extend="$Al" /></point>`;
 
-        await test_label_labelIsName_copies(doenetMLForA, true);
-    });
+            await test_label_labelIsName_copies(doenetMLForA, true);
+        },
+    );
 
-    it("escape underscore and caret in labelForGraph except if math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "escape underscore and caret in labelForGraph except if math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="A" >
       <label>x_1</label>
@@ -1110,54 +1133,64 @@ describe("Label tests @group3", async () => {
 
 
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.label,
-        ).eq("x_1");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .labelForGraph,
-        ).eq("x&UnderBar;1");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("B")].stateValues.label,
-        ).eq("\\(x_1\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("B")].stateValues
-                .labelForGraph,
-        ).eq("\\(x_1\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("C")].stateValues.label,
-        ).eq("x^1");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("C")].stateValues
-                .labelForGraph,
-        ).eq("x&Hat;1");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("D")].stateValues.label,
-        ).eq("\\(x^1\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("D")].stateValues
-                .labelForGraph,
-        ).eq("\\(x^1\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("E")].stateValues.label,
-        ).eq("x^1 or \\(x^2\\) or x_3 or \\(x_4\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("E")].stateValues
-                .labelForGraph,
-        ).eq("x&Hat;1 or \\(x^2\\) or x&UnderBar;3 or \\(x_4\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("F")].stateValues.label,
-        ).eq("x_a^b or \\(x_c^d\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("F")].stateValues
-                .labelForGraph,
-        ).eq("x&UnderBar;a&Hat;b or \\(x_c^d\\)");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .label,
+            ).eq("x_1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .labelForGraph,
+            ).eq("x&UnderBar;1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("B")].stateValues
+                    .label,
+            ).eq("\\(x_1\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("B")].stateValues
+                    .labelForGraph,
+            ).eq("\\(x_1\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("C")].stateValues
+                    .label,
+            ).eq("x^1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("C")].stateValues
+                    .labelForGraph,
+            ).eq("x&Hat;1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("D")].stateValues
+                    .label,
+            ).eq("\\(x^1\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("D")].stateValues
+                    .labelForGraph,
+            ).eq("\\(x^1\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("E")].stateValues
+                    .label,
+            ).eq("x^1 or \\(x^2\\) or x_3 or \\(x_4\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("E")].stateValues
+                    .labelForGraph,
+            ).eq("x&Hat;1 or \\(x^2\\) or x&UnderBar;3 or \\(x_4\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("F")].stateValues
+                    .label,
+            ).eq("x_a^b or \\(x_c^d\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("F")].stateValues
+                    .labelForGraph,
+            ).eq("x&UnderBar;a&Hat;b or \\(x_c^d\\)");
+        },
+    );
 
-    it("props do not shadow label", async () => {
+    it("props do not shadow label", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>

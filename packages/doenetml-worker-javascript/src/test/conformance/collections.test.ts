@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { takeErrorsReportedAfterLoad } from "../utils/errorsAfterLoad";
+import { principle, type PrincipleRef } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -807,6 +808,58 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
     return null;
 }
 
+/**
+ * The principles each row checks, its test's tags. Rows whose comments name
+ * only decisions (brackets, D82; a group made from it, D64/D77; an index
+ * after an item, D80; the type check beside another type, D46) are left
+ * untagged. The rows of a collection and of an index into one (`itemCells`)
+ * share some names, so they are kept apart.
+ */
+const ROW_PRINCIPLES: Record<
+    "collection" | "item",
+    Record<string, [PrincipleRef, ...PrincipleRef[]]>
+> = {
+    collection: {
+        index: ["COLL-2", "NAME-2"],
+        "index past the end": ["VAL-5"],
+        "index past the end is an error at load": ["DIAG-7"],
+        numItems: ["COLL-2"],
+        "flattened in a <list>": ["COLL-1"],
+        "spread into $$f(...)": ["COLL-1"],
+        "spread into <evaluate input>": ["COLL-1"],
+        "<sort>": ["COLL-4"],
+        "<shuffle>": ["COLL-4"],
+        "an item's property after it": ["COLL-2"],
+        "an item's property after an index": ["COLL-2"],
+        "its own setting (hide)": ["COLL-2"],
+        "a name after it": ["COLL-2"],
+        "a name after an index": ["COLL-2"],
+        extend: ["REF-7"],
+        "extend: numItems": ["REF-7"],
+        "<list extend>": ["REF-7"],
+        "copy: numItems": ["CPY-1"],
+        "a scalar tag of it (e0064)": ["REF-5"],
+        "a scalar tag of it (one item)": ["REF-5"],
+    },
+    item: {
+        numItems: ["COLL-1"],
+        "flattened in a <list>": ["COLL-1"],
+        "spread into $$f(...)": ["COLL-1"],
+        "one argument of two": ["COLL-1"],
+        "one argument of two, <evaluate input>": ["COLL-1"],
+        "a scalar tag of it": ["REF-7"],
+    },
+};
+
+/** A cell's tags: the principles of its row. */
+function tagsOf(column: Column, cell: Cell): string[] {
+    const ids =
+        ROW_PRINCIPLES[column.kind === "index" ? "item" : "collection"][
+            cell.row
+        ];
+    return ids ? principle(...ids) : [];
+}
+
 /** The document of a source: its definitions, then one line per cell. */
 function buildDocument(source: Source) {
     const lines: string[] = ["", FUNCTIONS];
@@ -887,169 +940,189 @@ function buildDocument(source: Source) {
 }
 
 for (const source of SOURCES) {
-    describe(`collections conformance: ${source.label} @group3`, () => {
-        const { doenetML, columns, cellLines, definitionLineCount } =
-            buildDocument(source);
+    // `internal`: the cells' texts are read through `core.core.components`
+    // (reading every state variable doubled the run time).
+    describe(
+        `collections conformance: ${source.label} @group3`,
+        {
+            tags: ["internal"],
+        },
+        () => {
+            const { doenetML, columns, cellLines, definitionLineCount } =
+                buildDocument(source);
 
-        const texts: Record<string, string> = {};
-        let codesByLine: Map<number, { code: string; level: string }[]> =
-            new Map();
-        let afterLoadLines: Set<number> = new Set();
-        let itemsByCount: Map<number, string[]> = new Map();
+            const texts: Record<string, string> = {};
+            let codesByLine: Map<number, { code: string; level: string }[]> =
+                new Map();
+            let afterLoadLines: Set<number> = new Set();
+            let itemsByCount: Map<number, string[]> = new Map();
 
-        beforeAll(async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            // Only the `text` of each named component is read (reading every
-            // state variable doubled the run time, with the same results).
-            const components = core.core!.components as Record<number, any>;
-            const textOf = async (name: string) => {
-                try {
-                    const idx = await resolvePathToNodeIdx(name);
-                    return await components[idx]?.state.text?.value;
-                } catch {
-                    return undefined;
+            beforeAll(async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                // Only the `text` of each named component is read (reading every
+                // state variable doubled the run time, with the same results).
+                const components = core.core!.components as Record<number, any>;
+                const textOf = async (name: string) => {
+                    try {
+                        const idx = await resolvePathToNodeIdx(name);
+                        return await components[idx]?.state.text?.value;
+                    } catch {
+                        return undefined;
+                    }
+                };
+                for (const column of columns) {
+                    for (const cell of column.cells) {
+                        for (const name of [cell.name, cell.sameAs]) {
+                            if (name) {
+                                texts[name] = await textOf(name);
+                            }
+                        }
+                    }
                 }
-            };
+                for (const n of source.counts) {
+                    if (source.items) {
+                        itemsByCount.set(n, source.items(n));
+                    } else {
+                        // a random order: the items as the source shows them
+                        // (numbers only, so the commas separate items)
+                        const shown = (await textOf(`shown${n}`)) ?? "";
+                        itemsByCount.set(
+                            n,
+                            shown === "" ? [] : shown.split(", "),
+                        );
+                    }
+                }
+                // An error after load (DIAG-7) is a finding of its cell, not a
+                // failure of whichever test runs first. Taken after the reads
+                // above, since reading a state variable can report one.
+                for (const error of takeErrorsReportedAfterLoad(core)) {
+                    afterLoadLines.add(error.position?.start?.line ?? -1);
+                }
+                for (const record of core.core!.diagnostics) {
+                    const line = record.position?.start?.line ?? -1;
+                    const list = codesByLine.get(line) ?? [];
+                    list.push({ code: record.code ?? "", level: record.type });
+                    codesByLine.set(line, list);
+                }
+                // one document of about 170 cells: several seconds alone, longer
+                // beside a full suite, past the default hook timeout
+            }, 180000);
+
+            it("the definitions give no diagnostics", () => {
+                const found: string[] = [];
+                for (const [line, records] of codesByLine) {
+                    if (line <= definitionLineCount) {
+                        found.push(...records.map((r) => `${line}: ${r.code}`));
+                    }
+                }
+                expect(found).eqls([]);
+            });
+
+            if (source.items === null) {
+                for (const n of source.counts) {
+                    it(`shows its ${n} items in some order`, () => {
+                        // `n` of the maths, each once
+                        const items = itemsByCount.get(n)!;
+                        expect(items.length).eq(n);
+                        expect(new Set(items).size).eq(n);
+                        for (const item of items) {
+                            expect(MATHS).toContain(item);
+                        }
+                    });
+                }
+            }
+
             for (const column of columns) {
                 for (const cell of column.cells) {
-                    for (const name of [cell.name, cell.sameAs]) {
-                        if (name) {
-                            texts[name] = await textOf(name);
-                        }
-                    }
-                }
-            }
-            for (const n of source.counts) {
-                if (source.items) {
-                    itemsByCount.set(n, source.items(n));
-                } else {
-                    // a random order: the items as the source shows them
-                    // (numbers only, so the commas separate items)
-                    const shown = (await textOf(`shown${n}`)) ?? "";
-                    itemsByCount.set(n, shown === "" ? [] : shown.split(", "));
-                }
-            }
-            // An error after load (DIAG-7) is a finding of its cell, not a
-            // failure of whichever test runs first. Taken after the reads
-            // above, since reading a state variable can report one.
-            for (const error of takeErrorsReportedAfterLoad(core)) {
-                afterLoadLines.add(error.position?.start?.line ?? -1);
-            }
-            for (const record of core.core!.diagnostics) {
-                const line = record.position?.start?.line ?? -1;
-                const list = codesByLine.get(line) ?? [];
-                list.push({ code: record.code ?? "", level: record.type });
-                codesByLine.set(line, list);
-            }
-            // one document of about 170 cells: several seconds alone, longer
-            // beside a full suite, past the default hook timeout
-        }, 180000);
-
-        it("the definitions give no diagnostics", () => {
-            const found: string[] = [];
-            for (const [line, records] of codesByLine) {
-                if (line <= definitionLineCount) {
-                    found.push(...records.map((r) => `${line}: ${r.code}`));
-                }
-            }
-            expect(found).eqls([]);
-        });
-
-        if (source.items === null) {
-            for (const n of source.counts) {
-                it(`shows its ${n} items in some order`, () => {
-                    // `n` of the maths, each once
-                    const items = itemsByCount.get(n)!;
-                    expect(items.length).eq(n);
-                    expect(new Set(items).size).eq(n);
-                    for (const item of items) {
-                        expect(MATHS).toContain(item);
-                    }
-                });
-            }
-        }
-
-        for (const column of columns) {
-            for (const cell of column.cells) {
-                const title = `${column.label} ${cell.row} (${column.n})`;
-                const gap = gapOf(source, column, cell);
-                const test = gap ? it.fails : it;
-                test(gap ? `${title} [gap: ${gap}]` : title, () => {
-                    const line = cellLines.get(cell)!;
-                    const items = itemsByCount.get(column.n)!;
-                    const records = codesByLine.get(line) ?? [];
-                    if (cell.someCode === "error") {
-                        expect
-                            .soft(
-                                records.some((r) => r.level === "error"),
-                                `an error on line ${line}: ${cell.doenetML}`,
-                            )
-                            .toBe(true);
-                    } else if (cell.codes !== null) {
-                        expect
-                            .soft(
-                                records.map((r) => r.code).sort(),
-                                cell.doenetML,
-                            )
-                            .eqls(cell.codes);
-                    }
-                    expect
-                        .soft(
-                            afterLoadLines.has(line),
-                            "an error after load (DIAG-7)",
-                        )
-                        .toBe(false);
-                    if (cell.name && cell.text) {
-                        const expected = cell.text(items);
-                        if (expected !== null) {
-                            expect
-                                .soft(texts[cell.name], cell.doenetML)
-                                .eq(expected);
-                        }
-                    }
-                    if (cell.notBlank) {
-                        expect
-                            .soft(texts[cell.name!], cell.doenetML)
-                            .not.eq("");
-                        expect
-                            .soft(texts[cell.name!], cell.doenetML)
-                            .not.toContain(BLANK);
-                    }
-                    if (cell.sameAs) {
-                        expect
-                            .soft(texts[cell.name!], cell.doenetML)
-                            .not.eq("");
-                        expect
-                            .soft(texts[cell.name!], cell.doenetML)
-                            .not.toContain(BLANK);
-                        expect
-                            .soft(texts[cell.name!], cell.doenetML)
-                            .eq(texts[cell.sameAs]);
-                    }
-                });
-                if (cell.provenNothing) {
-                    // D75 item 1: a reference the DoenetML proves names
-                    // nothing is an error at load, with an error code of its
-                    // own (#2674). Today it is the warning above.
-                    it.fails(
-                        `${title} is an error at load [gap: D75: a reference proved to name nothing is not an error of its own code]`,
+                    const title = `${column.label} ${cell.row} (${column.n})`;
+                    const gap = gapOf(source, column, cell);
+                    const test = gap ? it.fails : it;
+                    test(
+                        gap ? `${title} [gap: ${gap}]` : title,
+                        {
+                            tags: tagsOf(column, cell),
+                        },
                         () => {
-                            const records =
-                                codesByLine.get(cellLines.get(cell)!) ?? [];
-                            // an error code, not a `w` code at error level
-                            expect(
-                                records.some(
-                                    (r) =>
-                                        r.level === "error" &&
-                                        !r.code.startsWith("doenet-w"),
-                                ),
-                            ).toBe(true);
+                            const line = cellLines.get(cell)!;
+                            const items = itemsByCount.get(column.n)!;
+                            const records = codesByLine.get(line) ?? [];
+                            if (cell.someCode === "error") {
+                                expect
+                                    .soft(
+                                        records.some(
+                                            (r) => r.level === "error",
+                                        ),
+                                        `an error on line ${line}: ${cell.doenetML}`,
+                                    )
+                                    .toBe(true);
+                            } else if (cell.codes !== null) {
+                                expect
+                                    .soft(
+                                        records.map((r) => r.code).sort(),
+                                        cell.doenetML,
+                                    )
+                                    .eqls(cell.codes);
+                            }
+                            expect
+                                .soft(
+                                    afterLoadLines.has(line),
+                                    "an error after load (DIAG-7)",
+                                )
+                                .toBe(false);
+                            if (cell.name && cell.text) {
+                                const expected = cell.text(items);
+                                if (expected !== null) {
+                                    expect
+                                        .soft(texts[cell.name], cell.doenetML)
+                                        .eq(expected);
+                                }
+                            }
+                            if (cell.notBlank) {
+                                expect
+                                    .soft(texts[cell.name!], cell.doenetML)
+                                    .not.eq("");
+                                expect
+                                    .soft(texts[cell.name!], cell.doenetML)
+                                    .not.toContain(BLANK);
+                            }
+                            if (cell.sameAs) {
+                                expect
+                                    .soft(texts[cell.name!], cell.doenetML)
+                                    .not.eq("");
+                                expect
+                                    .soft(texts[cell.name!], cell.doenetML)
+                                    .not.toContain(BLANK);
+                                expect
+                                    .soft(texts[cell.name!], cell.doenetML)
+                                    .eq(texts[cell.sameAs]);
+                            }
                         },
                     );
+                    if (cell.provenNothing) {
+                        // D75 item 1: a reference the DoenetML proves names
+                        // nothing is an error at load, with an error code of its
+                        // own (#2674). Today it is the warning above.
+                        it.fails(
+                            `${title} is an error at load [gap: D75: a reference proved to name nothing is not an error of its own code]`,
+                            { tags: principle("DIAG-7") },
+                            () => {
+                                const records =
+                                    codesByLine.get(cellLines.get(cell)!) ?? [];
+                                // an error code, not a `w` code at error level
+                                expect(
+                                    records.some(
+                                        (r) =>
+                                            r.level === "error" &&
+                                            !r.code.startsWith("doenet-w"),
+                                    ),
+                                ).toBe(true);
+                            },
+                        );
+                    }
                 }
             }
-        }
-    });
+        },
+    );
 }

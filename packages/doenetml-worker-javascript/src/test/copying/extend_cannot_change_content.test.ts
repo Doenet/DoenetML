@@ -6,6 +6,7 @@ import {
     updateMathInputValue,
     updateSelectedIndices,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -420,91 +421,104 @@ ${SOURCES.select.doenetML.replace('name="x"', 'name="s"')}
         ).eq("a");
     });
 
-    it("a written attribute and children are each reported, with one error shown", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<p name="p0">${SOURCES.repeat.doenetML}</p>
+    it(
+        "a written attribute and children are each reported, with one error shown",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<p name="p0">${SOURCES.repeat.doenetML}</p>
 <p name="p1"><repeat extend="$x" for="3" valueName="w"><text>$w</text></repeat></p>`,
-        });
+            });
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-        // `valueName="w"` is not taken (`doenet-e0056`), so `$w` names
-        // nothing whatever the document does: the error in its place (D75; a
-        // warning before)
-        expect(diagnosticsByType.errors.map((error) => error.code)).eqls([
-            "doenet-e0104",
-            "doenet-e0056",
-            "doenet-e0056",
-            "doenet-e0057",
-        ]);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].activeChildren.map(
-                (child: any) => child.componentType,
-            ),
-        ).eqls(["_error"]);
-    });
+            const diagnosticsByType = getDiagnosticsByType(core);
+            // `valueName="w"` is not taken (`doenet-e0056`), so `$w` names
+            // nothing whatever the document does: the error in its place (D75; a
+            // warning before)
+            expect(diagnosticsByType.errors.map((error) => error.code)).eqls([
+                "doenet-e0104",
+                "doenet-e0056",
+                "doenet-e0056",
+                "doenet-e0057",
+            ]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p1")
+                ].activeChildren.map((child: any) => child.componentType),
+            ).eqls(["_error"]);
+        },
+    );
 
-    it("an extend stays an error as its source's content or its index changes", async () => {
-        // The source's content changing remakes the extend's replacements,
-        // which must still be the error alone, not made into the tag the
-        // extend is written as.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<mathInput name="n" prefill="2" />
+    it(
+        "an extend stays an error as its source's content or its index changes",
+        { tags: [...principle("DIAG-7"), "internal"] },
+        async () => {
+            // The source's content changing remakes the extend's replacements,
+            // which must still be the error alone, not made into the tag the
+            // extend is written as.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<mathInput name="n" prefill="2" />
 <p name="p0"><repeatForSequence name="x" length="$n" valueName="v"><text>a$v</text></repeatForSequence></p>
 <p name="p1"><repeatForSequence extend="$x" length="3" /></p>
 <p name="p2"><repeatForSequence extend="$x"><text>z</text></repeatForSequence></p>
 <repeat name="r" for="1 2" valueName="v"><sequence from="1" to="$v" /></repeat>
 <p name="p3"><sequence extend="$r[$n]" to="5" /></p>
 <p name="after">after</p>`,
-        });
+            });
 
-        async function check(text: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            for (const name of ["p1", "p2", "p3"]) {
+            async function check(text: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const name of ["p1", "p2", "p3"]) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].activeChildren.map(
+                            (child: any) => child.componentType,
+                        ),
+                        name,
+                    ).eqls(["_error"]);
+                }
                 expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx(name)
-                    ].activeChildren.map((child: any) => child.componentType),
-                    name,
-                ).eqls(["_error"]);
+                    await textsOf(core, resolvePathToNodeIdx, ["p0", "after"]),
+                ).eqls([text, "after"]);
             }
+
+            await check("a1, a2");
+
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check("a1");
+
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check("a1, a2");
+
+            // Decided when the document loaded, from what is written (DIAG-7),
+            // so `$r[$n]` is reported once, as written, whatever index it has
             expect(
-                await textsOf(core, resolvePathToNodeIdx, ["p0", "after"]),
-            ).eqls([text, "after"]);
-        }
-
-        await check("a1, a2");
-
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check("a1");
-
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check("a1, a2");
-
-        // Decided when the document loaded, from what is written (DIAG-7),
-        // so `$r[$n]` is reported once, as written, whatever index it has
-        expect(
-            getDiagnosticsByType(core).errors.map((error) => [
-                error.code,
-                error.args?.source,
-            ]),
-        ).eqls([
-            ["doenet-e0056", "$x"],
-            ["doenet-e0057", "$x"],
-            ["doenet-e0056", "$r[$n]"],
-        ]);
-    });
+                getDiagnosticsByType(core).errors.map((error) => [
+                    error.code,
+                    error.args?.source,
+                ]),
+            ).eqls([
+                ["doenet-e0056", "$x"],
+                ["doenet-e0057", "$x"],
+                ["doenet-e0056", "$r[$n]"],
+            ]);
+        },
+    );
 
     it("an attribute given by a reference on an extend is reported once, with nothing about its value", async () => {
         const { core } = await createTestCore({
@@ -811,53 +825,62 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
      * holding one value, or of an entry, it was `doenet-e0065`, naming the
      * value's type (#2546 item 4).
      */
-    describe("a composite tag made from a property", () => {
-        const SOURCES = `<sequence name="s" from="1" to="3"/>
+    describe(
+        "a composite tag made from a property",
+        { tags: principle("REF-5") },
+        () => {
+            const SOURCES = `<sequence name="s" from="1" to="3"/>
 <number name="n">3</number>
 <point name="P">(1,2)</point>
 <numberList name="l">1 2</numberList>`;
 
-        // (`$P.xs` for a property holding several values; `$s.value` names
-        // nothing since D59, a list's value not being its own)
-        for (const written of [
-            `<repeat extend="$P.xs"/>`,
-            `<repeat copy="$P.xs"/>`,
-            `<select extend="$n.value"/>`,
-            `<collect extend="$P.xs"/>`,
-            `<sort extend="$P.xs"/>`,
-            `<conditionalContent extend="$P.coords"/>`,
-            `<repeat extend="$l[2]"/>`,
-            `<select copy="$P.xs[1]"/>`,
-        ]) {
-            it(written, async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `${SOURCES}
+            // (`$P.xs` for a property holding several values; `$s.value` names
+            // nothing since D59, a list's value not being its own)
+            for (const written of [
+                `<repeat extend="$P.xs"/>`,
+                `<repeat copy="$P.xs"/>`,
+                `<select extend="$n.value"/>`,
+                `<collect extend="$P.xs"/>`,
+                `<sort extend="$P.xs"/>`,
+                `<conditionalContent extend="$P.coords"/>`,
+                `<repeat extend="$l[2]"/>`,
+                `<select copy="$P.xs[1]"/>`,
+            ]) {
+                it(written, async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `${SOURCES}
 <p name="p">${written}</p>
 <p name="after">after</p>`,
-                });
+                        },
+                    );
 
-                const { errors, warnings } = getDiagnosticsByType(core);
-                const tag = written.match(/^<(\w+)/)![1];
-                const source = written.match(/"(.*)"/)![1];
-                expect(
-                    [...errors, ...warnings].map((d) => [
-                        d.code,
-                        d.message,
-                        d.position?.start.line,
-                    ]),
-                ).eqls([
-                    [
-                        "doenet-e0071",
-                        `A \`<${tag}>\` makes its content itself, so it can be made only from another \`<${tag}>\`, and \`${source}\` is a value. To show it as it is, write \`${source}\`.`,
-                        5,
-                    ],
-                ]);
-                expect(
-                    await textsOf(core, resolvePathToNodeIdx, ["p", "after"]),
-                ).eqls(["", "after"]);
-            });
-        }
-    });
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    const tag = written.match(/^<(\w+)/)![1];
+                    const source = written.match(/"(.*)"/)![1];
+                    expect(
+                        [...errors, ...warnings].map((d) => [
+                            d.code,
+                            d.message,
+                            d.position?.start.line,
+                        ]),
+                    ).eqls([
+                        [
+                            "doenet-e0071",
+                            `A \`<${tag}>\` makes its content itself, so it can be made only from another \`<${tag}>\`, and \`${source}\` is a value. To show it as it is, write \`${source}\`.`,
+                            5,
+                        ],
+                    ]);
+                    expect(
+                        await textsOf(core, resolvePathToNodeIdx, [
+                            "p",
+                            "after",
+                        ]),
+                    ).eqls(["", "after"]);
+                });
+            }
+        },
+    );
 
     /**
      * A composite that holds one sequence in each case or option is one

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     movePoint,
     moveVector,
@@ -933,10 +934,13 @@ describe("A list in brackets @group3", async () => {
         expect(await tree("writtenSet")).eqls(["set", 1, 2]);
     });
 
-    it("an interval written with more than two endpoints is a blank with a warning", async () => {
-        // VAL-5: a blank the DoenetML decides has a diagnostic; it is
-        // written, so a warning. A list in the brackets is its items.
-        const doenetML = `
+    it(
+        "an interval written with more than two endpoints is a blank with a warning",
+        { tags: principle("VAL-5", "DIAG-4") },
+        async () => {
+            // VAL-5: a blank the DoenetML decides has a diagnostic; it is
+            // written, so a warning. A list in the brackets is its items.
+            const doenetML = `
     <mathInput name="n" prefill="2" />
     <sequence name="l" length="$n" hide />
     <math name="three">[1, 2, 7)</math>
@@ -949,78 +953,81 @@ describe("A list in brackets @group3", async () => {
     <math name="extended" extend="$three" />
     <interval name="interval">[1, 2, 7)</interval>
     `;
-        const { core, resolvePathToNodeIdx } = await load(doenetML);
-        async function tree(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .value.tree;
-        }
-        function warnings() {
-            return getDiagnosticsByType(core).warnings.map((warning) => [
-                warning.code,
-                doenetML.slice(
-                    warning.position.start.offset,
-                    warning.position.end.offset,
-                ),
-                warning.message,
+            const { core, resolvePathToNodeIdx } = await load(doenetML);
+            async function tree(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues.value.tree;
+            }
+            function warnings() {
+                return getDiagnosticsByType(core).warnings.map((warning) => [
+                    warning.code,
+                    doenetML.slice(
+                        warning.position.start.offset,
+                        warning.position.end.offset,
+                    ),
+                    warning.message,
+                ]);
+            }
+            const message = (count: number) =>
+                `This math is written as an interval with ${count} endpoints, so it is a blank: an interval has two, as \`[1, 7)\` does. For a tuple or an array of the values, put them in brackets of one kind, as in \`(1, 2, 7)\` or \`[1, 2, 7]\`.`;
+            // once, at the math written, not at a copy of it (DIAG-4)
+            const warningOf = (name: string, count: number) => {
+                const source = doenetML.match(
+                    new RegExp(
+                        `<(math|interval) name="${name}"[^>]*>.*?</\\1>`,
+                    ),
+                )![0];
+                return ["doenet-w0225", source, message(count)];
+            };
+
+            for (const name of [
+                "three",
+                "four",
+                "latex",
+                "ofList",
+                "copied",
+                "extended",
+                "interval",
+            ]) {
+                expect(await tree(name), name).eq("＿");
+            }
+            expect(await tree("two")).eqls([
+                "interval",
+                ["tuple", 1, 7],
+                ["tuple", true, false],
             ]);
-        }
-        const message = (count: number) =>
-            `This math is written as an interval with ${count} endpoints, so it is a blank: an interval has two, as \`[1, 7)\` does. For a tuple or an array of the values, put them in brackets of one kind, as in \`(1, 2, 7)\` or \`[1, 2, 7]\`.`;
-        // once, at the math written, not at a copy of it (DIAG-4)
-        const warningOf = (name: string, count: number) => {
-            const source = doenetML.match(
-                new RegExp(`<(math|interval) name="${name}"[^>]*>.*?</\\1>`),
-            )![0];
-            return ["doenet-w0225", source, message(count)];
-        };
+            expect(await tree("array")).eqls(["array", 1, 2, 7]);
+            expect(warnings()).eqls([
+                warningOf("three", 3),
+                warningOf("four", 4),
+                warningOf("latex", 3),
+                warningOf("ofList", 3),
+                warningOf("interval", 3),
+            ]);
 
-        for (const name of [
-            "three",
-            "four",
-            "latex",
-            "ofList",
-            "copied",
-            "extended",
-            "interval",
-        ]) {
-            expect(await tree(name), name).eq("＿");
-        }
-        expect(await tree("two")).eqls([
-            "interval",
-            ["tuple", 1, 7],
-            ["tuple", true, false],
-        ]);
-        expect(await tree("array")).eqls(["array", 1, 2, 7]);
-        expect(warnings()).eqls([
-            warningOf("three", 3),
-            warningOf("four", 4),
-            warningOf("latex", 3),
-            warningOf("ofList", 3),
-            warningOf("interval", 3),
-        ]);
-
-        // with one item, `[$l, 7)` is an interval, and the warning goes
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        expect(await tree("ofList")).eqls([
-            "interval",
-            ["tuple", 1, 7],
-            ["tuple", true, false],
-        ]);
-        expect(warnings()).eqls([
-            warningOf("three", 3),
-            warningOf("four", 4),
-            warningOf("latex", 3),
-            warningOf("interval", 3),
-        ]);
-    });
+            // with one item, `[$l, 7)` is an interval, and the warning goes
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            expect(await tree("ofList")).eqls([
+                "interval",
+                ["tuple", 1, 7],
+                ["tuple", true, false],
+            ]);
+            expect(warnings()).eqls([
+                warningOf("three", 3),
+                warningOf("four", 4),
+                warningOf("latex", 3),
+                warningOf("interval", 3),
+            ]);
+        },
+    );
 
     it("brackets around only an empty list that only group it give no info", async () => {
         // The parser reads brackets around one value as grouping it:
@@ -1135,8 +1142,11 @@ describe("A list in brackets @group3", async () => {
         }
     });
 
-    it("an input bound to a math with a list in angle brackets types over the value it shows (INT-1)", async () => {
-        const { core, resolvePathToNodeIdx } = await load(`
+    it(
+        "an input bound to a math with a list in angle brackets types over the value it shows (INT-1)",
+        { tags: principle("INT-1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await load(`
     <mathList name="l" />
     <mathList name="m">a b</mathList>
     <math name="b">⟨$l, x⟩</math>
@@ -1145,37 +1155,41 @@ describe("A list in brackets @group3", async () => {
     <mathInput name="ci" bindValueTo="$c" />
     <math name="mm">($m)</math>
     `);
-        async function tree(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .value.tree;
-        }
-        async function type(name: string, latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
-            });
-        }
-        expect(await tree("b")).eqls("x");
-        expect(await tree("c")).eqls(["altvector", "a", "b"]);
+            async function tree(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues.value.tree;
+            }
+            async function type(name: string, latex: string) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            expect(await tree("b")).eqls("x");
+            expect(await tree("c")).eqls(["altvector", "a", "b"]);
 
-        await type("bi", "y");
-        expect(await tree("b")).eqls("y");
-        expect(await tree("bi")).eqls("y");
+            await type("bi", "y");
+            expect(await tree("b")).eqls("y");
+            expect(await tree("bi")).eqls("y");
 
-        await type("ci", "\\langle c, d \\rangle");
-        expect(await tree("c")).eqls(["altvector", "c", "d"]);
-        expect(await tree("mm")).eqls(["tuple", "c", "d"]);
-    });
+            await type("ci", "\\langle c, d \\rangle");
+            expect(await tree("c")).eqls(["altvector", "c", "d"]);
+            expect(await tree("mm")).eqls(["tuple", "c", "d"]);
+        },
+    );
 
-    it("an input bound to the math types over the value it shows (INT-1)", async () => {
-        // The math shows its value with the empty list taken out; typing
-        // over it writes back as typing over `(＿, x)` did before.
-        const { core, resolvePathToNodeIdx } = await load(`
+    it(
+        "an input bound to the math types over the value it shows (INT-1)",
+        { tags: principle("INT-1") },
+        async () => {
+            // The math shows its value with the empty list taken out; typing
+            // over it writes back as typing over `(＿, x)` did before.
+            const { core, resolvePathToNodeIdx } = await load(`
     <mathList name="l" />
     <mathList name="m">a b</mathList>
     <math name="b">($l, x)</math>
@@ -1188,53 +1202,57 @@ describe("A list in brackets @group3", async () => {
     <math name="w">(<sequence length="0" />, $l, x)</math>
     <mathInput name="wi" bindValueTo="$w" />
     `);
-        async function tree(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .value.tree;
-        }
-        async function type(name: string, latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
-            });
-        }
-        expect(await tree("b")).eqls("x");
-        expect(await tree("c")).eqls(["tuple", "a", "b"]);
+            async function tree(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues.value.tree;
+            }
+            async function type(name: string, latex: string) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            expect(await tree("b")).eqls("x");
+            expect(await tree("c")).eqls(["tuple", "a", "b"]);
 
-        await type("bi", "y");
-        expect(await tree("b")).eqls("y");
-        expect(await tree("bi")).eqls("y");
+            await type("bi", "y");
+            expect(await tree("b")).eqls("y");
+            expect(await tree("bi")).eqls("y");
 
-        await type("ci", "(c, d)");
-        expect(await tree("c")).eqls(["tuple", "c", "d"]);
-        expect(await tree("mm")).eqls(["tuple", "c", "d"]);
+            await type("ci", "(c, d)");
+            expect(await tree("c")).eqls(["tuple", "c", "d"]);
+            expect(await tree("mm")).eqls(["tuple", "c", "d"]);
 
-        // three items for the two shown: refused, the input snaps back
-        await type("ci", "(e, f, g)");
-        expect(await tree("c")).eqls(["tuple", "c", "d"]);
-        expect(await tree("ci")).eqls(["tuple", "c", "d"]);
+            // three items for the two shown: refused, the input snaps back
+            await type("ci", "(e, f, g)");
+            expect(await tree("c")).eqls(["tuple", "c", "d"]);
+            expect(await tree("ci")).eqls(["tuple", "c", "d"]);
 
-        // brackets holding only an empty list take nothing typed
-        await type("ei", "\\{5\\}");
-        expect(await tree("e")).eqls(["set"]);
-        expect(await tree("ei")).eqls(["set"]);
+            // brackets holding only an empty list take nothing typed
+            await type("ei", "\\{5\\}");
+            expect(await tree("e")).eqls(["set"]);
+            expect(await tree("ei")).eqls(["set"]);
 
-        // an empty list written in the math beside a referenced one
-        expect(await tree("w")).eqls("x");
-        await type("wi", "y");
-        expect(await tree("w")).eqls("y");
-        expect(await tree("wi")).eqls("y");
-    });
+            // an empty list written in the math beside a referenced one
+            expect(await tree("w")).eqls("x");
+            await type("wi", "y");
+            expect(await tree("w")).eqls("y");
+            expect(await tree("wi")).eqls("y");
+        },
+    );
 
-    it("text typed into the math stays as a list in it changes its count, and after a reload (INT-1)", async () => {
-        // Typing over the text of the math writes the text; the list's items
-        // are read again when its count changes, the text typed is kept.
-        const doenetML = `
+    it(
+        "text typed into the math stays as a list in it changes its count, and after a reload (INT-1)",
+        { tags: principle("INT-1") },
+        async () => {
+            // Typing over the text of the math writes the text; the list's items
+            // are read again when its count changes, the text typed is kept.
+            const doenetML = `
     <mathInput name="n" prefill="2" />
     <sequence name="l" length="$n" hide />
     <math name="written">(<sequence length="$n" />, x)</math>
@@ -1242,54 +1260,57 @@ describe("A list in brackets @group3", async () => {
     <math name="referenced">($l, x)</math>
     <mathInput name="referencedInput" bindValueTo="$referenced" />
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await load(doenetML);
-        async function tree(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .value.tree;
-        }
-        async function type(name: string, latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
-            });
-        }
-        async function check(items: number[], last: string) {
-            const value = items.length === 0 ? last : ["tuple", ...items, last];
-            expect(await tree("written")).eqls(value);
-            expect(await tree("writtenInput")).eqls(value);
-            expect(await tree("referenced")).eqls(value);
-            expect(await tree("referencedInput")).eqls(value);
-        }
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await load(doenetML);
+            async function tree(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues.value.tree;
+            }
+            async function type(name: string, latex: string) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            async function check(items: number[], last: string) {
+                const value =
+                    items.length === 0 ? last : ["tuple", ...items, last];
+                expect(await tree("written")).eqls(value);
+                expect(await tree("writtenInput")).eqls(value);
+                expect(await tree("referenced")).eqls(value);
+                expect(await tree("referencedInput")).eqls(value);
+            }
 
-        await check([1, 2], "x");
-        await type("writtenInput", "(1, 2, y)");
-        await type("referencedInput", "(1, 2, y)");
-        await check([1, 2], "y");
+            await check([1, 2], "x");
+            await type("writtenInput", "(1, 2, y)");
+            await type("referencedInput", "(1, 2, y)");
+            await check([1, 2], "y");
 
-        await type("n", "3");
-        await check([1, 2, 3], "y");
-        await type("n", "0");
-        await check([], "y");
-        await type("writtenInput", "z");
-        await type("referencedInput", "z");
-        await check([], "z");
-        await type("n", "1");
-        await check([1], "z");
+            await type("n", "3");
+            await check([1, 2, 3], "y");
+            await type("n", "0");
+            await check([], "y");
+            await type("writtenInput", "z");
+            await type("referencedInput", "z");
+            await check([], "z");
+            await type("n", "1");
+            await check([1], "z");
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx, scoreState } = await load(
-            doenetML,
-            scoreState.state,
-        ));
-        await check([1], "z");
-        await type("n", "2");
-        await check([1, 2], "z");
-    });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx, scoreState } = await load(
+                doenetML,
+                scoreState.state,
+            ));
+            await check([1], "z");
+            await type("n", "2");
+            await check([1, 2], "z");
+        },
+    );
 
     it("other maths built from children take the value without the empty list", async () => {
         const { core, resolvePathToNodeIdx } = await load(`

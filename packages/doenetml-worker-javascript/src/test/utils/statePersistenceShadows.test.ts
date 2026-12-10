@@ -288,7 +288,7 @@ describe("a shadow's state is its source's, and is not persisted twice @group4",
         ).eqls([1, 2]);
     });
 
-    it("keeps an adapter's own state", async () => {
+    it("keeps an adapter's own state", { tags: ["internal"] }, async () => {
         // An adapter is linked to what it adapts by an `adapter` dependency,
         // not by `shadows`, and its essential values are its own: a
         // `<boolean>` shown in a `<graph>` through a `<text>` is dragged by an

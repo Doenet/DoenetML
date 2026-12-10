@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -63,8 +64,11 @@ describe("Every property's type is decided at load (D45) @group4", () => {
     const e0065 = (T: string, source: string, sourceType: string) =>
         `doenet-e0065: A \`<${T}>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`. To show it as it is, write \`${source}\`.`;
 
-    it("a property its component declares a type for is checked at load, also in a case not shown", async () => {
-        const d = await load(`
+    it(
+        "a property its component declares a type for is checked at load, also in a case not shown",
+        { tags: principle("TYPE-1", "REF-5", "DIAG-7") },
+        async () => {
+            const d = await load(`
 <booleanInput name="b"/>
 <number name="n">3</number>
 <point name="P">(1,2)</point>
@@ -75,22 +79,26 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p1"><math extend="$g"/></p>
 <p name="p2"><number extend="$P.x"/></p>
 `);
-        // decided before the case is shown
-        expect(d.errors).eqls([e0065("point", "$n.value", "number")]);
-        // `$P.x` is a math, as a point declares, held in a group or not
-        expect((await d.shown("p1")).text).eq("1");
-        expect((await d.shown("p2")).text).eq("1");
+            // decided before the case is shown
+            expect(d.errors).eqls([e0065("point", "$n.value", "number")]);
+            // `$P.x` is a math, as a point declares, held in a group or not
+            expect((await d.shown("p1")).text).eq("1");
+            expect((await d.shown("p2")).text).eq("1");
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await d.resolvePathToNodeIdx("b"),
-            core: d.core,
-        });
-        expect(getDiagnosticsByType(d.core).errors.length).eq(1);
-    });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await d.resolvePathToNodeIdx("b"),
+                core: d.core,
+            });
+            expect(getDiagnosticsByType(d.core).errors.length).eq(1);
+        },
+    );
 
-    it("a choiceInput's values are maths when every choice holds one math, else texts", async () => {
-        const d = await load(`
+    it(
+        "a choiceInput's values are maths when every choice holds one math, else texts",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const d = await load(`
 <booleanInput name="b"/>
 <choiceInput name="words"><choice>cat</choice><choice>dog</choice></choiceInput>
 <choiceInput name="maths" preselectChoice="1"><choice><math>(1,2)</math></choice><choice><m>y</m></choice></choiceInput>
@@ -102,15 +110,19 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 </conditionalContent>
 <p name="p1"><point extend="$maths"/></p>
 `);
-        expect(d.errors).eqls([
-            e0065("point", "$words", "text"),
-            e0065("point", "$words.selectedValues[1]", "text"),
-        ]);
-        expect(await d.shown("p1")).eqls({ type: "p", text: "(1, 2)" });
-    });
+            expect(d.errors).eqls([
+                e0065("point", "$words", "text"),
+                e0065("point", "$words.selectedValues[1]", "text"),
+            ]);
+            expect(await d.shown("p1")).eqls({ type: "p", text: "(1, 2)" });
+        },
+    );
 
-    it("the choices a repeat makes are typed by its value, before there are any (#2594 item 8)", async () => {
-        const d = await load(`
+    it(
+        "the choices a repeat makes are typed by its value, before there are any (#2594 item 8)",
+        { tags: principle("TYPE-1", "DIAG-7") },
+        async () => {
+            const d = await load(`
 <textList name="tl"/>
 <mathList name="ml"/>
 <choiceInput name="texts"><repeat for="$tl" valueName="v"><choice>$v</choice></repeat></choiceInput>
@@ -118,42 +130,50 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p1"><point extend="$texts"/></p>
 <p name="p2"><point extend="$maths"/></p>
 `);
-        // A text choice is possible, so the point is an error at load, not
-        // once the repeat makes one (DIAG-7).
-        expect(d.errors).eqls([e0065("point", "$texts", "text")]);
-        // A math choice gives no value yet: missing, with an info.
-        expect(d.infos).eqls([
-            "doenet-i0061: `$maths` holds no value now, so this `<point>` is missing until it holds one.",
-        ]);
-    });
+            // A text choice is possible, so the point is an error at load, not
+            // once the repeat makes one (DIAG-7).
+            expect(d.errors).eqls([e0065("point", "$texts", "text")]);
+            // A math choice gives no value yet: missing, with an info.
+            expect(d.infos).eqls([
+                "doenet-i0061: `$maths` holds no value now, so this `<point>` is missing until it holds one.",
+            ]);
+        },
+    );
 
-    it("a copy of a choiceInput is typed by the choices it copies and those written in it", async () => {
-        const d = await load(`
+    it(
+        "a copy of a choiceInput is typed by the choices it copies and those written in it",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const d = await load(`
 <choiceInput name="ci"><choice><math>(1,2)</math></choice></choiceInput>
 <choiceInput name="ci2" copy="$ci"><choice>dog</choice></choiceInput>
 <p name="p1"><point extend="$ci"/></p>
 <p name="p2"><point extend="$ci2"/></p>
 `);
-        expect(d.errors).eqls([e0065("point", "$ci2", "text")]);
+            expect(d.errors).eqls([e0065("point", "$ci2", "text")]);
 
-        // and so is its value, the text of the choice written in it
-        await updateSelectedIndices({
-            componentIdx: await d.resolvePathToNodeIdx("ci2"),
-            selectedIndices: [2],
-            core: d.core,
-        });
-        const stateVariables = await d.core.returnAllStateVariables(
-            false,
-            true,
-        );
-        expect(
-            stateVariables[await d.resolvePathToNodeIdx("ci2")].stateValues
-                .selectedValues,
-        ).eqls(["dog"]);
-    });
+            // and so is its value, the text of the choice written in it
+            await updateSelectedIndices({
+                componentIdx: await d.resolvePathToNodeIdx("ci2"),
+                selectedIndices: [2],
+                core: d.core,
+            });
+            const stateVariables = await d.core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await d.resolvePathToNodeIdx("ci2")].stateValues
+                    .selectedValues,
+            ).eqls(["dog"]);
+        },
+    );
 
-    it("a choiceInput is typed by the choices it holds, as it reads them", async () => {
-        const d = await load(`
+    it(
+        "a choiceInput is typed by the choices it holds, as it reads them",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const d = await load(`
 <choice name="c">dog</choice>
 <choiceInput name="spaced" preselectChoice="1"><choice>
   <math>x</math>
@@ -162,18 +182,24 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p1">$spaced</p>
 <p name="p2"><point extend="$bare"/></p>
 `);
-        // A math with space around it is not one math, so the choice is a
-        // text, and its value shows (not a blank math).
-        expect((await d.shown("p1")).text).eq("\n  x\n");
-        // A bare `$c` is whether the choice was submitted, not a choice, so
-        // it doesn't make the values texts; it adds no choice, which
-        // `w0210` says (#2097).
-        expect(d.errors).eqls([]);
-        expect(d.warnings.map((w) => w.split(":")[0])).eqls(["doenet-w0210"]);
-    });
+            // A math with space around it is not one math, so the choice is a
+            // text, and its value shows (not a blank math).
+            expect((await d.shown("p1")).text).eq("\n  x\n");
+            // A bare `$c` is whether the choice was submitted, not a choice, so
+            // it doesn't make the values texts; it adds no choice, which
+            // `w0210` says (#2097).
+            expect(d.errors).eqls([]);
+            expect(d.warnings.map((w) => w.split(":")[0])).eqls([
+                "doenet-w0210",
+            ]);
+        },
+    );
 
-    it("a choiceInput whose choices hold a lorem is a text, as a lorem makes only texts or paragraphs", async () => {
-        const d = await load(`
+    it(
+        "a choiceInput whose choices hold a lorem is a text, as a lorem makes only texts or paragraphs",
+        { tags: [...principle("TYPE-1"), "internal"] },
+        async () => {
+            const d = await load(`
 <choiceInput name="ci" preselectChoice="1">
   <choice><lorem generateWords="3" /></choice>
   <choice><lorem generateWords="3" /></choice>
@@ -181,33 +207,43 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p1"><text extend="$ci.selectedValue" name="t" /></p>
 <p name="p2"><point extend="$ci.selectedValue" /></p>
 `);
-        // typed at load, so a tag made from it is checked then
-        expect(d.errors).eqls([e0065("point", "$ci.selectedValue", "text")]);
-        expect(
-            d.core.core._components[await d.resolvePathToNodeIdx("ci")]
-                .doenetAttributes.propertyTypes,
-        ).eqls({ selectedValues: "text" });
-        expect((await d.shown("t")).type).eq("text");
-        expect((await d.shown("t")).text.split(" ").length).eq(3);
-    });
+            // typed at load, so a tag made from it is checked then
+            expect(d.errors).eqls([
+                e0065("point", "$ci.selectedValue", "text"),
+            ]);
+            expect(
+                d.core.core._components[await d.resolvePathToNodeIdx("ci")]
+                    .doenetAttributes.propertyTypes,
+            ).eqls({ selectedValues: "text" });
+            expect((await d.shown("t")).type).eq("text");
+            expect((await d.shown("t")).text.split(" ").length).eq(3);
+        },
+    );
 
-    it("a choiceInput of maths whose choice's LaTeX doesn't parse has a blank math for it", async () => {
-        const d = await load(`
+    it(
+        "a choiceInput of maths whose choice's LaTeX doesn't parse has a blank math for it",
+        { tags: [...principle("TYPE-1"), "internal"] },
+        async () => {
+            const d = await load(`
 <choiceInput name="ci" preselectChoice="1"><choice><m>\\frac{</m></choice><choice><math>x</math></choice></choiceInput>
 <p name="p">$ci</p>
 `);
-        const stateVariables = await d.core.returnAllStateVariables(
-            false,
-            true,
-        );
-        const ci = stateVariables[await d.resolvePathToNodeIdx("ci")];
-        expect(ci.stateValues.componentType).eq("math");
-        expect(ci.stateValues.selectedValues[0].tree).eq("\uff3f");
-        expect((await d.shown("p")).text).eq("\uff3f");
-    });
+            const stateVariables = await d.core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const ci = stateVariables[await d.resolvePathToNodeIdx("ci")];
+            expect(ci.stateValues.componentType).eq("math");
+            expect(ci.stateValues.selectedValues[0].tree).eq("\uff3f");
+            expect((await d.shown("p")).text).eq("\uff3f");
+        },
+    );
 
-    it("a slider's value is of its type, also before it is shown", async () => {
-        const d = await load(`
+    it(
+        "a slider's value is of its type, also before it is shown",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const d = await load(`
 <booleanInput name="b"/>
 <slider name="s" type="text"><text>a</text><text>b</text></slider>
 <slider name="n" from="1" to="5"/>
@@ -218,27 +254,35 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p2"><math extend="$n"/></p>
 <p name="p3"><textList extend="$s.items"/></p>
 `);
-        expect(d.errors).eqls([
-            e0065("point", "$s", "text"),
-            e0065("point", "$s.value", "text"),
-            e0065("point", "$n.value", "number"),
-        ]);
-        expect((await d.shown("p2")).text).eq("1");
-        expect((await d.shown("p3")).text).eq("a, b");
-    });
+            expect(d.errors).eqls([
+                e0065("point", "$s", "text"),
+                e0065("point", "$s.value", "text"),
+                e0065("point", "$n.value", "number"),
+            ]);
+            expect((await d.shown("p2")).text).eq("1");
+            expect((await d.shown("p3")).text).eq("a, b");
+        },
+    );
 
-    it("an animateFromSequence of letters has a text value", async () => {
-        const d = await load(`
+    it(
+        "an animateFromSequence of letters has a text value",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const d = await load(`
 <animateFromSequence name="an" type="letters" from="a" to="e"/>
 <p name="p1"><text extend="$an.value"/></p>
 <p name="p2"><point extend="$an.value"/></p>
 `);
-        expect((await d.shown("p1")).text).eq("a");
-        expect(d.errors).eqls([e0065("point", "$an.value", "text")]);
-    });
+            expect((await d.shown("p1")).text).eq("a");
+            expect(d.errors).eqls([e0065("point", "$an.value", "text")]);
+        },
+    );
 
-    it("a tally's categories are of its values' type: numbers, else maths, else texts", async () => {
-        const d = await load(`
+    it(
+        "a tally's categories are of its values' type: numbers, else maths, else texts",
+        { tags: [...principle("TYPE-1"), "internal"] },
+        async () => {
+            const d = await load(`
 <mathList name="ml"/>
 <tally name="numbers"><number>2</number><number>1</number><number>2</number></tally>
 <tally name="maths"><math>2</math><math>1</math></tally>
@@ -251,34 +295,36 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p5"><text extend="$maths.categories[1]"/></p>
 <p name="p6"><point extend="$empty.categories[1]"/></p>
 `);
-        expect((await d.shown("p1")).text).eq("1, 2");
-        // A math's category is a math, as the values are (D44: number and
-        // math are one type); text pieces with no `type` are maths (D46
-        // part 1 item 8).
-        expect((await d.shown("p2")).text).eq("1, 2");
-        expect((await d.shown("p3")).text).eq("7, 8");
-        const stateVariables = await d.core.returnAllStateVariables(
-            false,
-            true,
-        );
-        for (const name of ["p2", "p3"]) {
-            const p = stateVariables[await d.resolvePathToNodeIdx(name)];
+            expect((await d.shown("p1")).text).eq("1, 2");
+            // A math's category is a math, as the values are (D44: number and
+            // math are one type); text pieces with no `type` are maths (D46
+            // part 1 item 8).
+            expect((await d.shown("p2")).text).eq("1, 2");
+            expect((await d.shown("p3")).text).eq("7, 8");
+            const stateVariables = await d.core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["p2", "p3"]) {
+                const p = stateVariables[await d.resolvePathToNodeIdx(name)];
+                expect(
+                    stateVariables[p.activeChildren[0].componentIdx]
+                        .componentType,
+                ).eq("mathList");
+            }
             expect(
-                stateVariables[p.activeChildren[0].componentIdx].componentType,
-            ).eq("mathList");
-        }
-        expect(
-            stateVariables[
-                await d.resolvePathToNodeIdx("maths")
-            ].stateValues.categories.map((c: any) => c.toString()),
-        ).eqls(["1", "2"]);
-        expect(d.errors).eqls([
-            e0065("point", "$numbers.categories[1]", "number"),
-        ]);
-        // A math can be shown as a text; and the categories of a tally of a
-        // math list with no values yet (#2594 item 8) are maths, so a
-        // `<point>` of one is missing until it is a tuple, not an error.
-    });
+                stateVariables[
+                    await d.resolvePathToNodeIdx("maths")
+                ].stateValues.categories.map((c: any) => c.toString()),
+            ).eqls(["1", "2"]);
+            expect(d.errors).eqls([
+                e0065("point", "$numbers.categories[1]", "number"),
+            ]);
+            // A math can be shown as a text; and the categories of a tally of a
+            // math list with no values yet (#2594 item 8) are maths, so a
+            // `<point>` of one is missing until it is a tuple, not an error.
+        },
+    );
 
     it("a mix of numbers and texts is an error at load in a tally and in markers (D45 decision 6)", async () => {
         const d = await load(`
@@ -295,12 +341,15 @@ describe("Every property's type is decided at load (D45) @group4", () => {
         expect((await d.shown("p2")).text).eq("1, 1, 1");
     });
 
-    it("each component of a group in a tally or markers counts toward the one type (#2606 item 6)", async () => {
-        // A tally counts each component a `<group>` holds, so each is one
-        // of its items, and a number beside a text, in the group or beside
-        // it, is the mix error; a group of numbers beside a number is typed
-        // as numbers at load.
-        const d = await load(`
+    it(
+        "each component of a group in a tally or markers counts toward the one type (#2606 item 6)",
+        { tags: ["internal"] },
+        async () => {
+            // A tally counts each component a `<group>` holds, so each is one
+            // of its items, and a number beside a text, in the group or beside
+            // it, is the mix error; a group of numbers beside a number is typed
+            // as numbers at load.
+            const d = await load(`
 <p name="p1"><tally><group><number>1</number><text>a</text></group></tally></p>
 <p name="p2"><tally><group><number>1</number><number>2</number></group><text>a</text></tally></p>
 <slider><markers><group><number>1</number><text>a</text></group></markers></slider>
@@ -308,23 +357,27 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p3">$t.categories</p>
 <p name="p4"><point extend="$t.categories[1]"/></p>
 `);
-        const mix = (tag: string) =>
-            `doenet-e0076: \`<${tag}>\` takes items of one type, but it has a \`<number>\` and a \`<text>\`. Give each type a \`<${tag}>\` of its own.`;
-        expect(d.errors).eqls([
-            e0065("point", "$t.categories[1]", "number"),
-            mix("tally"),
-            mix("tally"),
-            mix("markers"),
-        ]);
-        expect((await d.shown("p3")).text).eq("1, 2");
-        expect(
-            d.core.core._components[await d.resolvePathToNodeIdx("t")]
-                .doenetAttributes.propertyTypes,
-        ).eqls({ categories: "number" });
-    });
+            const mix = (tag: string) =>
+                `doenet-e0076: \`<${tag}>\` takes items of one type, but it has a \`<number>\` and a \`<text>\`. Give each type a \`<${tag}>\` of its own.`;
+            expect(d.errors).eqls([
+                e0065("point", "$t.categories[1]", "number"),
+                mix("tally"),
+                mix("tally"),
+                mix("markers"),
+            ]);
+            expect((await d.shown("p3")).text).eq("1, 2");
+            expect(
+                d.core.core._components[await d.resolvePathToNodeIdx("t")]
+                    .doenetAttributes.propertyTypes,
+            ).eqls({ categories: "number" });
+        },
+    );
 
-    it("a reference to a slider or a choiceInput is a value of its type in a sort, a shuffle and a repeat's for", async () => {
-        const d = await load(`
+    it(
+        "a reference to a slider or a choiceInput is a value of its type in a sort, a shuffle and a repeat's for",
+        { tags: principle("TYPE-1", "COLL-4", "COLL-5") },
+        async () => {
+            const d = await load(`
 <choiceInput name="c1" preselectChoice="1"><choice>10</choice></choiceInput>
 <slider name="sl" initialValue="3"/>
 <slider name="st" type="text"><text>x</text></slider>
@@ -335,12 +388,13 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <number name="n">1</number>
 <repeat for="$ci $n" valueName="v"><p>$v</p></repeat>
 `);
-        // a choice input is named by its value's type (#2731 item 16)
-        expect(d.errors).eqls([
-            "doenet-e0076: `<sort>` takes items of one type, but it has a `<text>` and a `<number>`. Give each type a `<sort>` of its own.",
-            "doenet-e0081: The `for` of a `<repeat>` holds items of one type, but it has a `<text>` and a `<number>`. Give each type a `<repeat>` of its own.",
-        ]);
-    });
+            // a choice input is named by its value's type (#2731 item 16)
+            expect(d.errors).eqls([
+                "doenet-e0076: `<sort>` takes items of one type, but it has a `<text>` and a `<number>`. Give each type a `<sort>` of its own.",
+                "doenet-e0081: The `for` of a `<repeat>` holds items of one type, but it has a `<text>` and a `<number>`. Give each type a `<repeat>` of its own.",
+            ]);
+        },
+    );
 
     it("a graph's grid is not a property (D45 decision 4)", async () => {
         const d = await load(`

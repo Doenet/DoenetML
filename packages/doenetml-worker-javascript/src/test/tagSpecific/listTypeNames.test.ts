@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -45,8 +46,11 @@ describe("the type a <list> names (D83) @group3", async () => {
         return codes([...diagnostics.errors, ...diagnostics.warnings]);
     }
 
-    it("integer, number and math items convert across the value types math and number, with no error", async () => {
-        const { component, textOf, diagnostics } = await load(`
+    it(
+        "integer, number and math items convert across the value types math and number, with no error",
+        { tags: ["internal"] },
+        async () => {
+            const { component, textOf, diagnostics } = await load(`
     <p name="pm"><list name="m" type="math"><number>2.5</number> <integer>3</integer> <math>x+1</math> 1/2</list></p>
     <p name="pn"><list name="n" type="number"><math>1/4</math> <integer>3</integer> <number>2</number> 1/3</list></p>
     <p name="pt"><list name="t" type="text"><text>a</text> b</list></p>
@@ -54,33 +58,38 @@ describe("the type a <list> names (D83) @group3", async () => {
     <p name="pm2">$m[1] $m[2]</p>
     <p name="pn2">$n[1] $n[4]</p>
     `);
-        expect(problems(diagnostics)).eqls([]);
-        expect((await component("m")).componentType).eq("mathList");
-        expect((await component("n")).componentType).eq("numberList");
-        expect((await component("t")).componentType).eq("textList");
-        expect((await component("b")).componentType).eq("booleanList");
-        expect(await textOf("pm")).eq("2.5, 3, x + 1, 1/2");
-        // a `<math>` in a number list holds its numerical value, and text is
-        // read as numbers
-        expect((await component("n")).stateValues.numbers).eqls([
-            0.25,
-            3,
-            2,
-            1 / 3,
-        ]);
-        expect(await textOf("pt")).eq("a, b");
-        expect(await textOf("pb")).eq("true, false");
-    });
+            expect(problems(diagnostics)).eqls([]);
+            expect((await component("m")).componentType).eq("mathList");
+            expect((await component("n")).componentType).eq("numberList");
+            expect((await component("t")).componentType).eq("textList");
+            expect((await component("b")).componentType).eq("booleanList");
+            expect(await textOf("pm")).eq("2.5, 3, x + 1, 1/2");
+            // a `<math>` in a number list holds its numerical value, and text is
+            // read as numbers
+            expect((await component("n")).stateValues.numbers).eqls([
+                0.25,
+                3,
+                2,
+                1 / 3,
+            ]);
+            expect(await textOf("pt")).eq("a, b");
+            expect(await textOf("pb")).eq("true, false");
+        },
+    );
 
-    it("a math in a number list with no numerical value is NaN, still no error", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "a math in a number list with no numerical value is NaN, still no error",
+        { tags: ["internal"] },
+        async () => {
+            const { component, diagnostics } = await load(`
     <list name="n" type="number"><math>x</math> 2</list>
     `);
-        expect(problems(diagnostics)).eqls([]);
-        const numbers = (await component("n")).stateValues.numbers;
-        expect(numbers[0]).toBeNaN();
-        expect(numbers[1]).eq(2);
-    });
+            expect(problems(diagnostics)).eqls([]);
+            const numbers = (await component("n")).stateValues.numbers;
+            expect(numbers[0]).toBeNaN();
+            expect(numbers[1]).eq(2);
+        },
+    );
 
     it("text and boolean are types of their own: a math in them is e0076", async () => {
         const { component, diagnostics } = await load(`
@@ -216,8 +225,11 @@ describe("the type a <list> names (D83) @group3", async () => {
         );
     });
 
-    it("the items of a list of a type written are of that type, read through a reference or written in another list (TYPE-1)", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "the items of a list of a type written are of that type, read through a reference or written in another list (TYPE-1)",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const { component, diagnostics } = await load(`
     <graph>
       <list name="l" type="polygon"><triangle /></list>
       <list name="r" type="triangle">$l</list>
@@ -225,21 +237,25 @@ describe("the type a <list> names (D83) @group3", async () => {
       <list name="ok" type="polygon">$l <list type="triangle"><triangle /></list></list>
     </graph>
     `);
-        expect((await component("l")).componentType).eq("list");
-        expect((await component("r")).componentType).eq("_error");
-        expect((await component("w")).componentType).eq("_error");
-        expect((await component("ok")).componentType).eq("list");
-        expect(codes(diagnostics.errors)).eqls([
-            "doenet-e0076",
-            "doenet-e0076",
-        ]);
-        expect(diagnostics.errors[0].message).eq(
-            '`<list>` takes items of one type, but it has `type="triangle"` and a `<polygon>`. Give each type a `<list>` of its own.',
-        );
-    });
+            expect((await component("l")).componentType).eq("list");
+            expect((await component("r")).componentType).eq("_error");
+            expect((await component("w")).componentType).eq("_error");
+            expect((await component("ok")).componentType).eq("list");
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0076",
+                "doenet-e0076",
+            ]);
+            expect(diagnostics.errors[0].message).eq(
+                '`<list>` takes items of one type, but it has `type="triangle"` and a `<polygon>`. Give each type a `<list>` of its own.',
+            );
+        },
+    );
 
-    it("a repeat over a list of polygons reads each item's own properties, and a sort by a property polygons lack is w0198 (TYPE-1)", async () => {
-        const { textOf, diagnostics } = await load(`
+    it(
+        "a repeat over a list of polygons reads each item's own properties, and a sort by a property polygons lack is w0198 (TYPE-1)",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const { textOf, diagnostics } = await load(`
     <graph>
       <list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)" /><polygon vertices="(0,0) (2,0) (2,2) (0,2)" /></list>
       <list name="rs" type="polygon"><rectangle width="4" /><rectangle width="2" /></list>
@@ -248,14 +264,15 @@ describe("the type a <list> names (D83) @group3", async () => {
     <p name="pw"><repeat for="$rs" valueName="v"><number>$v.width</number></repeat></p>
     <sort name="s" sortByProp="width">$rs</sort>
     `);
-        expect(await textOf("p")).eq("3, 4");
-        expect(await textOf("pw")).eq("4, 2");
-        // its items are polygons, which have no `width` (an item added
-        // later may be any polygon)
-        expect(codes(diagnostics.errors)).eqls([]);
-        expect(codes(diagnostics.warnings)).eqls(["doenet-w0198"]);
-        expect(diagnostics.warnings[0].message).contain("`<polygon>`");
-    });
+            expect(await textOf("p")).eq("3, 4");
+            expect(await textOf("pw")).eq("4, 2");
+            // its items are polygons, which have no `width` (an item added
+            // later may be any polygon)
+            expect(codes(diagnostics.errors)).eqls([]);
+            expect(codes(diagnostics.warnings)).eqls(["doenet-w0198"]);
+            expect(diagnostics.warnings[0].message).contain("`<polygon>`");
+        },
+    );
 
     it("type=content takes a <p> and a section, shown one after another", async () => {
         const { component, textOf, diagnostics } = await load(`

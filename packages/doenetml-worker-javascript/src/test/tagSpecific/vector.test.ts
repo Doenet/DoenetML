@@ -9,6 +9,7 @@ import {
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 /**
  * Note: Many of these tests are closely mirrored in the <ray> tests.
@@ -5760,9 +5761,12 @@ describe("Vector Tag Tests @group4", function () {
         ).eq(len);
     });
 
-    it("change vector by binding to values", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change vector by binding to values",
+        { tags: principle("INT-1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <vector name="v" />
   <vector name="v2" extend="$v" />
 
@@ -5779,87 +5783,88 @@ describe("Vector Tag Tests @group4", function () {
   </p>
 
   `,
-        });
-
-        let t = [0, 0];
-        let h = [1, 0];
-        let d = [1, 0];
-
-        async function check_items() {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            check_vec_htd({
-                componentIdx: await resolvePathToNodeIdx("v"),
-                h,
-                t,
-                d,
-                stateVariables,
             });
-            check_vec_htd({
-                componentIdx: await resolvePathToNodeIdx("v2"),
-                h,
-                t,
-                d,
-                stateVariables,
-            });
-        }
-        await check_items();
 
-        // change head using alt vector
-        h = [6, 9];
-        d = [6, 9];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivh"),
-            latex: "\\langle 6,9 \\rangle",
-            core,
-        });
-        await check_items();
+            let t = [0, 0];
+            let h = [1, 0];
+            let d = [1, 0];
 
-        // change tail using alt vector, shifts entire vector
-        t = [-3, 7];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivt"),
-            latex: "\\langle -3,7 \\rangle",
-            core,
-        });
-        await check_items();
+            async function check_items() {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                check_vec_htd({
+                    componentIdx: await resolvePathToNodeIdx("v"),
+                    h,
+                    t,
+                    d,
+                    stateVariables,
+                });
+                check_vec_htd({
+                    componentIdx: await resolvePathToNodeIdx("v2"),
+                    h,
+                    t,
+                    d,
+                    stateVariables,
+                });
+            }
+            await check_items();
 
-        // change displacement using alt vector, head shifts accordingly
-        d = [-4, 1];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivd"),
-            latex: "\\langle -4,1 \\rangle",
-            core,
-        });
-        await check_items();
-
-        // cannot change dimension through displacement, tail or head, of
-        // the vector or a copy: the edit snaps back, rather than keeping
-        // the first coordinates (INT-1, D85 item 6)
-        for (const [name, latex] of [
-            ["mivd", "(9,8,7)"],
-            ["mivt", "(-5,-6,-7)"],
-            ["mivh", "(9,-9,7)"],
-            ["miv2h", "(0,1,2,3)"],
-            ["miv2t", "\\langle 2, 4, 6, 8 \\rangle"],
-            // Note: =4 as third component is intentional
-            ["miv2d", "\\langle -8, -6, =4, -2 \\rangle"],
-            ["mivd", "9"],
-        ]) {
+            // change head using alt vector
+            h = [6, 9];
+            d = [6, 9];
             await updateMathInputValue({
-                componentIdx: await resolvePathToNodeIdx(name),
-                latex,
+                componentIdx: await resolvePathToNodeIdx("mivh"),
+                latex: "\\langle 6,9 \\rangle",
                 core,
             });
             await check_items();
-        }
-    });
+
+            // change tail using alt vector, shifts entire vector
+            t = [-3, 7];
+            h[0] = t[0] + d[0];
+            h[1] = t[1] + d[1];
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("mivt"),
+                latex: "\\langle -3,7 \\rangle",
+                core,
+            });
+            await check_items();
+
+            // change displacement using alt vector, head shifts accordingly
+            d = [-4, 1];
+            h[0] = t[0] + d[0];
+            h[1] = t[1] + d[1];
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("mivd"),
+                latex: "\\langle -4,1 \\rangle",
+                core,
+            });
+            await check_items();
+
+            // cannot change dimension through displacement, tail or head, of
+            // the vector or a copy: the edit snaps back, rather than keeping
+            // the first coordinates (INT-1, D85 item 6)
+            for (const [name, latex] of [
+                ["mivd", "(9,8,7)"],
+                ["mivt", "(-5,-6,-7)"],
+                ["mivh", "(9,-9,7)"],
+                ["miv2h", "(0,1,2,3)"],
+                ["miv2t", "\\langle 2, 4, 6, 8 \\rangle"],
+                // Note: =4 as third component is intentional
+                ["miv2d", "\\langle -8, -6, =4, -2 \\rangle"],
+                ["mivd", "9"],
+            ]) {
+                await updateMathInputValue({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    latex,
+                    core,
+                });
+                await check_items();
+            }
+        },
+    );
 
     it("display with angle brackets", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6788,41 +6793,48 @@ describe("Vector Tag Tests @group4", function () {
         await check_both([7, 8], [10, 12], [3, 4]);
     });
 
-    it("a head with no real value leaves numericalEndpoints NaN", async () => {
-        // `numericalEndpoints` is `forRenderer`. `Number(null)` is `0`, so
-        // while the engine answered `null` a head with no numeric value was
-        // drawn at the origin rather than not drawn.
-        //
-        // `v2` is the leg that measures the guard rather than the engine:
-        // `evaluate_to_constant()` answers a math.js `Complex` for
-        // `sqrt(-4)`, which reaches the renderer prototype-stripped and is not
-        // the `number` this array declares. Only `evaluateToNumber` folds it.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a head with no real value leaves numericalEndpoints NaN",
+        { tags: ["internal"] },
+        async () => {
+            // `numericalEndpoints` is `forRenderer`. `Number(null)` is `0`, so
+            // while the engine answered `null` a head with no numeric value was
+            // drawn at the origin rather than not drawn.
+            //
+            // `v2` is the leg that measures the guard rather than the engine:
+            // `evaluate_to_constant()` answers a math.js `Complex` for
+            // `sqrt(-4)`, which reaches the renderer prototype-stripped and is not
+            // the `number` this array declares. Only `evaluateToNumber` folds it.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <vector name="v" head="(q,b)" />
     <vector name="v2" head="(sqrt(-4),1)" />
   </graph>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const endpoints =
-            stateVariables[await resolvePathToNodeIdx("v")].stateValues
-                .numericalEndpoints;
-        expect(endpoints).eqls([
-            [0, 0],
-            [NaN, NaN],
-        ]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const endpoints =
+                stateVariables[await resolvePathToNodeIdx("v")].stateValues
+                    .numericalEndpoints;
+            expect(endpoints).eqls([
+                [0, 0],
+                [NaN, NaN],
+            ]);
 
-        const complexEndpoints =
-            stateVariables[await resolvePathToNodeIdx("v2")].stateValues
-                .numericalEndpoints;
-        expect(complexEndpoints).eqls([
-            [0, 0],
-            [NaN, 1],
-        ]);
-    });
+            const complexEndpoints =
+                stateVariables[await resolvePathToNodeIdx("v2")].stateValues
+                    .numericalEndpoints;
+            expect(complexEndpoints).eqls([
+                [0, 0],
+                [NaN, 1],
+            ]);
+        },
+    );
 
     it("a vector in three dimensions dragged by two coordinates keeps its third (#2179)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

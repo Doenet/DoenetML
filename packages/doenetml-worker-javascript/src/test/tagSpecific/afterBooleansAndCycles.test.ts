@@ -267,7 +267,7 @@ describe("An index into a pick of a group made from a reference @group4", async 
 describe("A number made from a boolean @group4", async () => {
     it(
         "shows a blank, not NaN (VAL-5)",
-        { tags: principle("VAL-5") },
+        { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx, texts } = await shown(
                 `<number name="n1"><boolean>true</boolean></number>

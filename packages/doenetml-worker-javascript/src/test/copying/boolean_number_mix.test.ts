@@ -78,9 +78,12 @@ function literalAsBoolean(source: string) {
 // (DIAG-2), and a type change between them is a REF-5 error. Ordering a text
 // against a number is warned of too (D58).
 describe("Booleans and numbers kept apart @group2", () => {
-    it("a boolean where a number or a math is wanted is a blank, with a warning that suggests convertBoolean", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a boolean where a number or a math is wanted is a blank, with a warning that suggests convertBoolean",
+        { tags: principle("VAL-5", "DIAG-2") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <boolean name="f">false</boolean>
     <booleanList name="bl">true false</booleanList>
@@ -101,53 +104,65 @@ describe("Booleans and numbers kept apart @group2", () => {
     <number name="nc" convertBoolean>$b</number>
     <number name="nce" convertBoolean>$b and not $f</number>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        expect((await sv("m1")).value.tree).eqls(["+", "＿", 1]);
-        expect((await sv("n1")).valueMissing).eq(true);
-        expect((await sv("n2")).valueMissing).eq(true);
-        expect((await sv("i1")).valueMissing).eq(true);
-        expect((await sv("P")).xs.map((x: any) => x.tree)).eqls(["＿", 2]);
-        expect((await sv("ml")).maths.map((x: any) => x.tree)).eqls(["＿", 3]);
-        expect((await sv("s")).value.tree).eqls(["+", "＿", 2]);
-        expect((await sv("mbl")).value.tree).eq("＿");
-        expect((await sv("Q")).xs.map((x: any) => x.tree)).eqls(["＿", 3]);
-        // a blank in a repeat's template of maths takes part, as `$noMath[$two]`
-        // does there (#2656)
-        expect((await sv("pr")).text).eq("＿ + 1, ＿ + 1");
-        // where a text is wanted, it is still the word
-        expect((await sv("t")).value).eq("true");
-        expect((await sv("p")).text).eq("true");
-        // `convertBoolean` asks for 1 or 0, of a boolean or a boolean
-        // expression
-        expect((await sv("nc")).value).eq(1);
-        expect((await sv("nce")).value).eq(1);
+            expect((await sv("m1")).value.tree).eqls(["+", "＿", 1]);
+            expect((await sv("n1")).valueMissing).eq(true);
+            expect((await sv("n2")).valueMissing).eq(true);
+            expect((await sv("i1")).valueMissing).eq(true);
+            expect((await sv("P")).xs.map((x: any) => x.tree)).eqls(["＿", 2]);
+            expect((await sv("ml")).maths.map((x: any) => x.tree)).eqls([
+                "＿",
+                3,
+            ]);
+            expect((await sv("s")).value.tree).eqls(["+", "＿", 2]);
+            expect((await sv("mbl")).value.tree).eq("＿");
+            expect((await sv("Q")).xs.map((x: any) => x.tree)).eqls(["＿", 3]);
+            // a blank in a repeat's template of maths takes part, as `$noMath[$two]`
+            // does there (#2656)
+            expect((await sv("pr")).text).eq("＿ + 1, ＿ + 1");
+            // where a text is wanted, it is still the word
+            expect((await sv("t")).value).eq("true");
+            expect((await sv("p")).text).eq("true");
+            // `convertBoolean` asks for 1 or 0, of a boolean or a boolean
+            // expression
+            expect((await sv("nc")).value).eq(1);
+            expect((await sv("nce")).value).eq(1);
 
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
-            [5, booleanAsNumber("$b")],
-            [6, booleanAsNumber("$b")],
-            [7, booleanAsNumber("$b")],
-            [8, booleanAsNumber("$b")],
-            [9, booleanAsNumber("$b")],
-            [10, booleanAsNumber("$b")],
-            [11, booleanAsNumber("$f")],
-            [12, booleanAsNumber("$b")],
-            [13, booleanListAsNumbers("$bl")],
-            [14, booleanAsNumber("$b")],
-            [15, booleanAsNumberInAttribute("$b")],
-            [16, booleanAsNumber("$v")],
-        ]);
-        // and no boolean is dropped as an invalid child
-        expect(diagnosticsOf(core, ["doenet-w0106", "doenet-w0107"])).eqls([]);
-    });
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+                [5, booleanAsNumber("$b")],
+                [6, booleanAsNumber("$b")],
+                [7, booleanAsNumber("$b")],
+                [8, booleanAsNumber("$b")],
+                [9, booleanAsNumber("$b")],
+                [10, booleanAsNumber("$b")],
+                [11, booleanAsNumber("$f")],
+                [12, booleanAsNumber("$b")],
+                [13, booleanListAsNumbers("$bl")],
+                [14, booleanAsNumber("$b")],
+                [15, booleanAsNumberInAttribute("$b")],
+                [16, booleanAsNumber("$v")],
+            ]);
+            // and no boolean is dropped as an invalid child
+            expect(diagnosticsOf(core, ["doenet-w0106", "doenet-w0107"])).eqls(
+                [],
+            );
+        },
+    );
 
-    it("a number or a math where a boolean is wanted is a blank, with a warning that suggests a comparison", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a number or a math where a boolean is wanted is a blank, with a warning that suggests a comparison",
+        { tags: principle("VAL-5", "DIAG-2") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <number name="n">2</number>
     <math name="m">x</math>
     <boolean name="b">true</boolean>
@@ -166,41 +181,48 @@ describe("Booleans and numbers kept apart @group2", () => {
     <boolean name="c4"><text>true</text> = true</boolean>
     <text name="t3" hide="true">hi</text>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        for (const name of ["b1", "b2", "b3", "b4"]) {
-            expect((await sv(name)).value, name).eq(false);
-        }
-        expect((await sv("t1")).hidden).eq(false);
-        expect((await sv("t2")).hidden).eq(false);
-        expect((await sv("pbl")).text).eq("＿, true");
-        expect((await sv("a")).value).eq(false);
-        // a comparison decides a boolean from a number
-        expect((await sv("c1")).value).eq(true);
-        expect((await sv("c2")).value).eq(true);
-        expect((await sv("c3")).value).eq(true);
-        expect((await sv("c4")).value).eq(true);
-        expect((await sv("t3")).hidden).eq(true);
+            for (const name of ["b1", "b2", "b3", "b4"]) {
+                expect((await sv(name)).value, name).eq(false);
+            }
+            expect((await sv("t1")).hidden).eq(false);
+            expect((await sv("t2")).hidden).eq(false);
+            expect((await sv("pbl")).text).eq("＿, true");
+            expect((await sv("a")).value).eq(false);
+            // a comparison decides a boolean from a number
+            expect((await sv("c1")).value).eq(true);
+            expect((await sv("c2")).value).eq(true);
+            expect((await sv("c3")).value).eq(true);
+            expect((await sv("c4")).value).eq(true);
+            expect((await sv("t3")).hidden).eq(true);
 
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
-            [5, numberAsBoolean("$n")],
-            [6, numberAsBoolean("$m", "math")],
-            [7, literalAsBoolean("2")],
-            [8, numberAsBoolean("$n")],
-            [9, literalAsBoolean("1")],
-            [10, numberAsBoolean("$n")],
-            [11, numberAsBoolean("$n")],
-            [13, numberAsBoolean("$n")],
-        ]);
-    });
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+                [5, numberAsBoolean("$n")],
+                [6, numberAsBoolean("$m", "math")],
+                [7, literalAsBoolean("2")],
+                [8, numberAsBoolean("$n")],
+                [9, literalAsBoolean("1")],
+                [10, numberAsBoolean("$n")],
+                [11, numberAsBoolean("$n")],
+                [13, numberAsBoolean("$n")],
+            ]);
+        },
+    );
 
-    it("a boolean compared with a number is a blank, with a warning, so never equal", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a boolean compared with a number is a blank, with a warning, so never equal",
+        { tags: principle("VAL-5", "DIAG-2") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <boolean name="c1">$b = 1</boolean>
     <boolean name="c2">$b = true</boolean>
@@ -209,29 +231,33 @@ describe("Booleans and numbers kept apart @group2", () => {
     <number name="nb" convertBoolean>$b</number>
     <text name="t2" hide="$nb = 1">hi</text>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        // the boolean is a blank, which never equals anything (VAL-5)
-        expect((await sv("c1")).value).eq(false);
-        expect((await sv("t1")).hidden).eq(false);
-        // what the warnings suggest works, in content and, through a named
-        // number, in an attribute
-        expect((await sv("c2")).value).eq(true);
-        expect((await sv("c3")).value).eq(true);
-        expect((await sv("t2")).hidden).eq(true);
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
-            [
-                3,
-                "`$b` is true or false, not a number, so comparing it with a number is a blank. To compare it with true or false, write `$b = true`. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
-            ],
-            [
-                6,
-                "`$b` is true or false, not a number, so comparing it with a number is a blank. To compare it with true or false, write `$b = true`. To count it as 1 or 0, write `<number convertBoolean>$b</number>` outside this attribute, give it a name, and refer to it here.",
-            ],
-        ]);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            // the boolean is a blank, which never equals anything (VAL-5)
+            expect((await sv("c1")).value).eq(false);
+            expect((await sv("t1")).hidden).eq(false);
+            // what the warnings suggest works, in content and, through a named
+            // number, in an attribute
+            expect((await sv("c2")).value).eq(true);
+            expect((await sv("c3")).value).eq(true);
+            expect((await sv("t2")).hidden).eq(true);
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+                [
+                    3,
+                    "`$b` is true or false, not a number, so comparing it with a number is a blank. To compare it with true or false, write `$b = true`. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
+                ],
+                [
+                    6,
+                    "`$b` is true or false, not a number, so comparing it with a number is a blank. To compare it with true or false, write `$b = true`. To count it as 1 or 0, write `<number convertBoolean>$b</number>` outside this attribute, give it a name, and refer to it here.",
+                ],
+            ]);
+        },
+    );
 
     it("what is written on an extend or a copy is checked as on the tag", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -300,50 +326,62 @@ describe("Booleans and numbers kept apart @group2", () => {
         ]);
     });
 
-    it("an input bound to a value of the other type is bound to a blank, with a warning", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an input bound to a value of the other type is bound to a blank, with a warning",
+        { tags: principle("VAL-5") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">2</number>
     <mathInput name="mi" bindValueTo="$b"><label>mi</label></mathInput>
     <booleanInput name="bi" bindValueTo="$n"><label>bi</label></booleanInput>
     `,
-        });
+            });
 
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
-            [
-                4,
-                "A `<mathInput>` can't edit `$b`, which is true or false, not a number, so it is bound to a blank. To edit it, write `<booleanInput>$b</booleanInput>`.",
-            ],
-            [
-                5,
-                "A `<booleanInput>` can't edit `$n`, which is a number, not true or false, so it is bound to a blank. To edit it, write `<mathInput>$n</mathInput>`.",
-            ],
-        ]);
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+                [
+                    4,
+                    "A `<mathInput>` can't edit `$b`, which is true or false, not a number, so it is bound to a blank. To edit it, write `<booleanInput>$b</booleanInput>`.",
+                ],
+                [
+                    5,
+                    "A `<booleanInput>` can't edit `$n`, which is a number, not true or false, so it is bound to a blank. To edit it, write `<mathInput>$n</mathInput>`.",
+                ],
+            ]);
 
-        // neither writes to what it would have been bound to
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(2);
-    });
+            // neither writes to what it would have been bound to
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(2);
+        },
+    );
 
-    it("a type change between a boolean and a number or a math is an error", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a type change between a boolean and a number or a math is an error",
+        { tags: principle("REF-5") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">2</number>
     <math name="m">x</math>
@@ -356,37 +394,47 @@ describe("Booleans and numbers kept apart @group2", () => {
     <text name="t1" extend="$b"/>
     <boolean name="b3" extend="$t1"/>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["m1", "n1", "b1", "b2", "m2", "b3"]) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["m1", "n1", "b1", "b2", "m2", "b3"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .componentType,
+                    name,
+                ).eq("_error");
+            }
+            // a boolean still shows as the word in a text, but a text is not
+            // read as a boolean (D68)
             expect(
-                stateVariables[await resolvePathToNodeIdx(name)].componentType,
-                name,
-            ).eq("_error");
-        }
-        // a boolean still shows as the word in a text, but a text is not
-        // read as a boolean (D68)
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1")].stateValues.value,
-        ).eq("true");
+                stateVariables[await resolvePathToNodeIdx("t1")].stateValues
+                    .value,
+            ).eq("true");
 
-        const toNumber = (tag: string, source: string, sourceType: string) =>
-            `A \`<${tag}>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`: true or false is not a number. To count it as 1 or 0, write \`<number convertBoolean>${source}</number>\`.`;
-        const toBoolean = (source: string, sourceType: string) =>
-            `A \`<boolean>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`: a number is not true or false. To test it, write a comparison such as \`<boolean>${source} != 0</boolean>\`.`;
-        expect(diagnosticsOf(core, ["doenet-e0065"])).eqls([
-            [6, toNumber("math", "$b", "boolean")],
-            [7, toNumber("number", "$b", "boolean")],
-            [8, toBoolean("$n", "number")],
-            [9, toBoolean("$m", "math")],
-            [10, toNumber("math", "$bi", "booleanInput")],
-            [
-                12,
-                "A `<boolean>` can't be made from `$t1`, which gives a `<text>`: a text is not true or false. To test it, write a comparison such as `<boolean>$t1 = true</boolean>`.",
-            ],
-        ]);
-    });
+            const toNumber = (
+                tag: string,
+                source: string,
+                sourceType: string,
+            ) =>
+                `A \`<${tag}>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`: true or false is not a number. To count it as 1 or 0, write \`<number convertBoolean>${source}</number>\`.`;
+            const toBoolean = (source: string, sourceType: string) =>
+                `A \`<boolean>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`: a number is not true or false. To test it, write a comparison such as \`<boolean>${source} != 0</boolean>\`.`;
+            expect(diagnosticsOf(core, ["doenet-e0065"])).eqls([
+                [6, toNumber("math", "$b", "boolean")],
+                [7, toNumber("number", "$b", "boolean")],
+                [8, toBoolean("$n", "number")],
+                [9, toBoolean("$m", "math")],
+                [10, toNumber("math", "$bi", "booleanInput")],
+                [
+                    12,
+                    "A `<boolean>` can't be made from `$t1`, which gives a `<text>`: a text is not true or false. To test it, write a comparison such as `<boolean>$t1 = true</boolean>`.",
+                ],
+            ]);
+        },
+    );
 
     it("a boolean in a random choice's parameter is not analysable, unless through convertBoolean", async () => {
         const { core } = await createTestCore({
@@ -402,21 +450,25 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect(errors[0][1]).toContain("reads `$b`");
     });
 
-    it("the warnings are decided at load, in content not shown", async () => {
-        const { core } = await createTestCore({
-            doenetML: `
+    it(
+        "the warnings are decided at load, in content not shown",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { core } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <number name="n">2</number>
     <conditionalContent>
         <case condition="false"><math>$b + 1</math><boolean>$n</boolean></case>
     </conditionalContent>
     `,
-        });
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
-            [5, booleanAsNumber("$b")],
-            [5, numberAsBoolean("$n")],
-        ]);
-    });
+            });
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+                [5, booleanAsNumber("$b")],
+                [5, numberAsBoolean("$n")],
+            ]);
+        },
+    );
 
     // `<number convertBoolean>$bl</number>` of several booleans is no
     // number, so the warning for a list suggests an entry
@@ -921,9 +973,12 @@ describe("Booleans and numbers kept apart @group2", () => {
     );
 
     // D67 decision 1 (#2656 item 2)
-    it("convertBoolean counts every boolean in its expression", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "convertBoolean counts every boolean in its expression",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="bi" prefill="true"><label>b</label></booleanInput>
     <boolean name="b">$bi</boolean>
     <number name="n">2</number>
@@ -941,82 +996,83 @@ describe("Booleans and numbers kept apart @group2", () => {
     <number name="n12" convertBoolean>$b + True</number>
     <p name="p">$n6 $n7</p>
     `,
-        });
-        const values = async () => {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const result: Record<string, any> = {};
-            for (const name of [
-                "n1",
-                "n2",
-                "n3",
-                "n4",
-                "n5",
-                "n6",
-                "n7",
-                "n8",
-                "n9",
-                "n10",
-                "n11",
-                "n12",
-            ]) {
-                const stateValues =
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .stateValues;
-                result[name] = stateValues.valueMissing
-                    ? "＿"
-                    : stateValues.value;
-            }
-            result.p =
-                stateVariables[
-                    await resolvePathToNodeIdx("p")
-                ].stateValues.text;
-            return result;
-        };
+            });
+            const values = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result: Record<string, any> = {};
+                for (const name of [
+                    "n1",
+                    "n2",
+                    "n3",
+                    "n4",
+                    "n5",
+                    "n6",
+                    "n7",
+                    "n8",
+                    "n9",
+                    "n10",
+                    "n11",
+                    "n12",
+                ]) {
+                    const stateValues =
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues;
+                    result[name] = stateValues.valueMissing
+                        ? "＿"
+                        : stateValues.value;
+                }
+                result.p =
+                    stateVariables[
+                        await resolvePathToNodeIdx("p")
+                    ].stateValues.text;
+                return result;
+            };
 
-        expect(await values()).eqls({
-            n1: 2,
-            n2: 2,
-            n3: 2,
-            n4: 0,
-            n5: 1,
-            n6: "＿",
-            n7: "＿",
-            n8: 2,
-            n9: 2,
-            n10: 2,
-            // letters written apart are a product of unknowns, not the word
-            n11: NaN,
-            n12: 2,
-            p: "＿ ＿",
-        });
+            expect(await values()).eqls({
+                n1: 2,
+                n2: 2,
+                n3: 2,
+                n4: 0,
+                n5: 1,
+                n6: "＿",
+                n7: "＿",
+                n8: 2,
+                n9: 2,
+                n10: 2,
+                // letters written apart are a product of unknowns, not the word
+                n11: NaN,
+                n12: 2,
+                p: "＿ ＿",
+            });
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        expect(await values()).eqls({
-            n1: 1,
-            n2: 1,
-            n3: 0,
-            n4: 0,
-            n5: 0,
-            n6: "＿",
-            n7: "＿",
-            n8: 1,
-            n9: 2,
-            n10: 2,
-            n11: NaN,
-            n12: 1,
-            p: "＿ ＿",
-        });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            expect(await values()).eqls({
+                n1: 1,
+                n2: 1,
+                n3: 0,
+                n4: 0,
+                n5: 0,
+                n6: "＿",
+                n7: "＿",
+                n8: 1,
+                n9: 2,
+                n10: 2,
+                n11: NaN,
+                n12: 1,
+                p: "＿ ＿",
+            });
 
-        // the author asked for the conversion, so none is a mix
-        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
-    });
+            // the author asked for the conversion, so none is a mix
+            expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([]);
+        },
+    );
 
     it(
         "a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VAL-5, D88)",
@@ -1156,30 +1212,37 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     // #2656 item 6: a label stands in as its text, which is not true or
     // false either (D68, D69)
-    it("a boolean can't be made from a label", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a boolean can't be made from a label",
+        { tags: principle("REF-5") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <label name="l1">true</label>
     <boolean name="b1" extend="$l1"/>
     <boolean name="b2" copy="$l1"/>
     <text name="t1" extend="$l1"/>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)]?.stateValues;
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)]?.stateValues;
 
-        // a label is still made a text
-        expect((await sv("t1")).value).eq("true");
-        expect(diagnosticsOf(core, ["doenet-e0065"])).eqls([
-            [
-                3,
-                "A `<boolean>` can't be made from `$l1`, which gives a `<label>`: a text is not true or false. To test it, write a comparison such as `<boolean>$l1 = true</boolean>`.",
-            ],
-            [
-                4,
-                "A `<boolean>` can't be made from `$l1`, which gives a `<label>`: a text is not true or false. To test it, write a comparison such as `<boolean>$l1 = true</boolean>`.",
-            ],
-        ]);
-    });
+            // a label is still made a text
+            expect((await sv("t1")).value).eq("true");
+            expect(diagnosticsOf(core, ["doenet-e0065"])).eqls([
+                [
+                    3,
+                    "A `<boolean>` can't be made from `$l1`, which gives a `<label>`: a text is not true or false. To test it, write a comparison such as `<boolean>$l1 = true</boolean>`.",
+                ],
+                [
+                    4,
+                    "A `<boolean>` can't be made from `$l1`, which gives a `<label>`: a text is not true or false. To test it, write a comparison such as `<boolean>$l1 = true</boolean>`.",
+                ],
+            ]);
+        },
+    );
 });

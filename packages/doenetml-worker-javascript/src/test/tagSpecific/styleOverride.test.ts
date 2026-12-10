@@ -7,72 +7,101 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Per-component style override tests @group4", async () => {
-    it("markerStyle attribute on point overrides styleDefinition and derives word", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "markerStyle attribute on point overrides styleDefinition and derives word",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="P" markerStyle="square" />
 <p name="p">$P.styleDescriptionWithNoun</p>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const P = stateVariables[await resolvePathToNodeIdx("P")];
-        expect(P.stateValues.selectedStyle.markerStyle).eq("square");
-        expect(P.stateValues.selectedStyle.markerStyleWord).eq("square");
-        // styleDescriptionWithNoun = "<markerColorWord> <markerStyleWord>".
-        // Style 1 has the default blue marker color, but we only assert on the
-        // marker noun here so we don't couple to the color-word vocabulary.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).toMatch(/ square$/);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const P = stateVariables[await resolvePathToNodeIdx("P")];
+            expect(P.stateValues.selectedStyle.markerStyle).eq("square");
+            expect(P.stateValues.selectedStyle.markerStyleWord).eq("square");
+            // styleDescriptionWithNoun = "<markerColorWord> <markerStyleWord>".
+            // Style 1 has the default blue marker color, but we only assert on the
+            // marker noun here so we don't couple to the color-word vocabulary.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).toMatch(/ square$/);
+        },
+    );
 
-    it("markerStyle=circle derives markerStyleWord=point", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "markerStyle=circle derives markerStyleWord=point",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="P" markerStyle="circle" />
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const P = stateVariables[await resolvePathToNodeIdx("P")];
-        expect(P.stateValues.selectedStyle.markerStyle).eq("circle");
-        expect(P.stateValues.selectedStyle.markerStyleWord).eq("point");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const P = stateVariables[await resolvePathToNodeIdx("P")];
+            expect(P.stateValues.selectedStyle.markerStyle).eq("circle");
+            expect(P.stateValues.selectedStyle.markerStyleWord).eq("point");
+        },
+    );
 
-    it("markerStyle=triangleUp derives markerStyleWord=triangle", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "markerStyle=triangleUp derives markerStyleWord=triangle",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="P" markerStyle="triangleUp" />
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const P = stateVariables[await resolvePathToNodeIdx("P")];
-        expect(P.stateValues.selectedStyle.markerStyle).eq("triangleup");
-        expect(P.stateValues.selectedStyle.markerStyleWord).eq("triangle");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const P = stateVariables[await resolvePathToNodeIdx("P")];
+            expect(P.stateValues.selectedStyle.markerStyle).eq("triangleup");
+            expect(P.stateValues.selectedStyle.markerStyleWord).eq("triangle");
+        },
+    );
 
-    it("component override beats inherited styleDefinition", async () => {
-        // styleNumber 3 ships markerStyle "triangle" + markerStyleWord "triangle".
-        // The component overrides markerStyle to "square"; the override's
-        // derived markerStyleWord must replace the inherited "triangle".
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "component override beats inherited styleDefinition",
+        { tags: ["internal"] },
+        async () => {
+            // styleNumber 3 ships markerStyle "triangle" + markerStyleWord "triangle".
+            // The component overrides markerStyle to "square"; the override's
+            // derived markerStyleWord must replace the inherited "triangle".
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="P" styleNumber="3" markerStyle="square" />
 <point name="Q" styleNumber="3" />
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const P = stateVariables[await resolvePathToNodeIdx("P")];
-        const Q = stateVariables[await resolvePathToNodeIdx("Q")];
-        expect(P.stateValues.selectedStyle.markerStyle).eq("square");
-        expect(P.stateValues.selectedStyle.markerStyleWord).eq("square");
-        // Sibling without the override falls back to styleNumber 3's value.
-        expect(Q.stateValues.selectedStyle.markerStyle).eq("triangle");
-        expect(Q.stateValues.selectedStyle.markerStyleWord).eq("triangle");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const P = stateVariables[await resolvePathToNodeIdx("P")];
+            const Q = stateVariables[await resolvePathToNodeIdx("Q")];
+            expect(P.stateValues.selectedStyle.markerStyle).eq("square");
+            expect(P.stateValues.selectedStyle.markerStyleWord).eq("square");
+            // Sibling without the override falls back to styleNumber 3's value.
+            expect(Q.stateValues.selectedStyle.markerStyle).eq("triangle");
+            expect(Q.stateValues.selectedStyle.markerStyleWord).eq("triangle");
+        },
+    );
 
     it("endpoint and equilibriumPoint hide markerStyle values with no fill/unfill distinction", async () => {
         // Both components render the marker open or closed based on their own
@@ -112,49 +141,70 @@ describe("Per-component style override tests @group4", async () => {
         expect(lineAttrs.lineWidthWord).toBeUndefined();
     });
 
-    it("lineWidth override on line derives lineWidthWord=thin", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "lineWidth override on line derives lineWidthWord=thin",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <line name="L" through="(0,0) (1,1)" lineWidth="1" />
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const L = stateVariables[await resolvePathToNodeIdx("L")];
-        expect(L.stateValues.selectedStyle.lineWidth).eq(1);
-        expect(L.stateValues.selectedStyle.lineWidthWord).eq("thin");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const L = stateVariables[await resolvePathToNodeIdx("L")];
+            expect(L.stateValues.selectedStyle.lineWidth).eq(1);
+            expect(L.stateValues.selectedStyle.lineWidthWord).eq("thin");
+        },
+    );
 
-    it("lineStyle=dashed override derives lineStyleWord=dashed", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "lineStyle=dashed override derives lineStyleWord=dashed",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <line name="L" through="(0,0) (1,1)" lineStyle="dashed" />
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const L = stateVariables[await resolvePathToNodeIdx("L")];
-        expect(L.stateValues.selectedStyle.lineStyle).eq("dashed");
-        expect(L.stateValues.selectedStyle.lineStyleWord).eq("dashed");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const L = stateVariables[await resolvePathToNodeIdx("L")];
+            expect(L.stateValues.selectedStyle.lineStyle).eq("dashed");
+            expect(L.stateValues.selectedStyle.lineStyleWord).eq("dashed");
+        },
+    );
 
-    it("markerFilled defaults to true and flows through to selectedStyle when overridden", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "markerFilled defaults to true and flows through to selectedStyle when overridden",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <point name="P" />
 <point name="Q" markerFilled="false" />
 <point name="R" markerFilled="true" />
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const P = stateVariables[await resolvePathToNodeIdx("P")];
-        const Q = stateVariables[await resolvePathToNodeIdx("Q")];
-        const R = stateVariables[await resolvePathToNodeIdx("R")];
-        expect(P.stateValues.selectedStyle.markerFilled).eq(true);
-        expect(Q.stateValues.selectedStyle.markerFilled).eq(false);
-        expect(R.stateValues.selectedStyle.markerFilled).eq(true);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const P = stateVariables[await resolvePathToNodeIdx("P")];
+            const Q = stateVariables[await resolvePathToNodeIdx("Q")];
+            const R = stateVariables[await resolvePathToNodeIdx("R")];
+            expect(P.stateValues.selectedStyle.markerFilled).eq(true);
+            expect(Q.stateValues.selectedStyle.markerFilled).eq(false);
+            expect(R.stateValues.selectedStyle.markerFilled).eq(true);
+        },
+    );
 
     it("plain point has no `open` state variable; endpoint and equilibriumPoint do (renderer invariant)", async () => {
         // The point renderer (`packages/doenetml/src/Viewer/renderers/point.tsx`)
@@ -218,46 +268,63 @@ describe("Per-component style override tests @group4", async () => {
         ).toBeDefined();
     });
 
-    it("fillOpacity override flows through to selectedStyle", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fillOpacity override flows through to selectedStyle",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <polygon name="G" vertices="(0,0) (1,0) (1,1)" fillOpacity="0.5" />
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const G = stateVariables[await resolvePathToNodeIdx("G")];
-        expect(G.stateValues.selectedStyle.fillOpacity).eq(0.5);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const G = stateVariables[await resolvePathToNodeIdx("G")];
+            expect(G.stateValues.selectedStyle.fillOpacity).eq(0.5);
+        },
+    );
 
-    it("fillOpacity override flows through to selectedStyle on a circle", async () => {
-        // Regression test for #1231. Circle borrows GraphicalComponent's
-        // definitions via a separate code path from the polygon test above, and
-        // that borrow dropped per-component overrides. C3 uses styleNumber 3's
-        // default fillOpacity (0.3) so the overrides can't pass coincidentally.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fillOpacity override flows through to selectedStyle on a circle",
+        { tags: ["internal"] },
+        async () => {
+            // Regression test for #1231. Circle borrows GraphicalComponent's
+            // definitions via a separate code path from the polygon test above, and
+            // that borrow dropped per-component overrides. C3 uses styleNumber 3's
+            // default fillOpacity (0.3) so the overrides can't pass coincidentally.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <circle name="C1" center="(-1.5,0)" radius="1.5" styleNumber="3" filled="true" fillOpacity="0.2" />
   <circle name="C2" center="(1.5,0)" radius="1.5" styleNumber="3" filled="true" fillOpacity="0.8" />
   <circle name="C3" center="(4.5,0)" radius="1.5" styleNumber="3" filled="true" />
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const C1 = stateVariables[await resolvePathToNodeIdx("C1")];
-        const C2 = stateVariables[await resolvePathToNodeIdx("C2")];
-        const C3 = stateVariables[await resolvePathToNodeIdx("C3")];
-        expect(C1.stateValues.selectedStyle.fillOpacity).eq(0.2);
-        expect(C2.stateValues.selectedStyle.fillOpacity).eq(0.8);
-        // Sibling without the override falls back to styleNumber 3's default.
-        expect(C3.stateValues.selectedStyle.fillOpacity).eq(0.3);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const C1 = stateVariables[await resolvePathToNodeIdx("C1")];
+            const C2 = stateVariables[await resolvePathToNodeIdx("C2")];
+            const C3 = stateVariables[await resolvePathToNodeIdx("C3")];
+            expect(C1.stateValues.selectedStyle.fillOpacity).eq(0.2);
+            expect(C2.stateValues.selectedStyle.fillOpacity).eq(0.8);
+            // Sibling without the override falls back to styleNumber 3's default.
+            expect(C3.stateValues.selectedStyle.fillOpacity).eq(0.3);
+        },
+    );
 
-    it("fillPatternOpacity override flows through to selectedStyle on closed shapes", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fillPatternOpacity override flows through to selectedStyle on closed shapes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <polygon
     name="P1"
@@ -283,20 +350,27 @@ describe("Per-component style override tests @group4", async () => {
   />
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const P1 = stateVariables[await resolvePathToNodeIdx("P1")];
-        const C1 = stateVariables[await resolvePathToNodeIdx("C1")];
-        const C2 = stateVariables[await resolvePathToNodeIdx("C2")];
-        expect(P1.stateValues.selectedStyle.fillPatternOpacity).eq(0.2);
-        expect(C1.stateValues.selectedStyle.fillPatternOpacity).eq(0.8);
-        expect(C2.stateValues.selectedStyle.fillPatternOpacity).eq(1);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const P1 = stateVariables[await resolvePathToNodeIdx("P1")];
+            const C1 = stateVariables[await resolvePathToNodeIdx("C1")];
+            const C2 = stateVariables[await resolvePathToNodeIdx("C2")];
+            expect(P1.stateValues.selectedStyle.fillPatternOpacity).eq(0.2);
+            expect(C1.stateValues.selectedStyle.fillPatternOpacity).eq(0.8);
+            expect(C2.stateValues.selectedStyle.fillPatternOpacity).eq(1);
+        },
+    );
 
-    it("fillStyle values flow through to selectedStyle and derive fillStyleWord", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fillStyle values flow through to selectedStyle and derive fillStyleWord",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <setup>
   <styleDefinition styleNumber="2" fillStyle="backDiagonal" />
 </setup>
@@ -337,49 +411,62 @@ describe("Per-component style override tests @group4", async () => {
   </regionBetweenCurves>
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const P = stateVariables[await resolvePathToNodeIdx("P")];
-        const C = stateVariables[await resolvePathToNodeIdx("C")];
-        const A = stateVariables[await resolvePathToNodeIdx("A")];
-        const RX = stateVariables[await resolvePathToNodeIdx("RX")];
-        const RB = stateVariables[await resolvePathToNodeIdx("RB")];
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const P = stateVariables[await resolvePathToNodeIdx("P")];
+            const C = stateVariables[await resolvePathToNodeIdx("C")];
+            const A = stateVariables[await resolvePathToNodeIdx("A")];
+            const RX = stateVariables[await resolvePathToNodeIdx("RX")];
+            const RB = stateVariables[await resolvePathToNodeIdx("RB")];
 
-        expect(P.stateValues.selectedStyle.fillStyle).eq("horizontal");
-        expect(P.stateValues.selectedStyle.fillStyleWord).eq(
-            "horizontal lines",
-        );
-        expect(C.stateValues.selectedStyle.fillStyle).eq("backdiagonal");
-        expect(C.stateValues.selectedStyle.fillStyleWord).eq(
-            "reverse diagonal lines",
-        );
-        expect(A.stateValues.selectedStyle.fillStyle).eq("vertical");
-        expect(A.stateValues.selectedStyle.fillStyleWord).eq("vertical lines");
-        expect(RX.stateValues.selectedStyle.fillStyle).eq("dots");
-        expect(RX.stateValues.selectedStyle.fillStyleWord).eq("dots");
-        expect(RB.stateValues.selectedStyle.fillStyle).eq("diamonds");
-        expect(RB.stateValues.selectedStyle.fillStyleWord).eq("diamonds");
-    });
+            expect(P.stateValues.selectedStyle.fillStyle).eq("horizontal");
+            expect(P.stateValues.selectedStyle.fillStyleWord).eq(
+                "horizontal lines",
+            );
+            expect(C.stateValues.selectedStyle.fillStyle).eq("backdiagonal");
+            expect(C.stateValues.selectedStyle.fillStyleWord).eq(
+                "reverse diagonal lines",
+            );
+            expect(A.stateValues.selectedStyle.fillStyle).eq("vertical");
+            expect(A.stateValues.selectedStyle.fillStyleWord).eq(
+                "vertical lines",
+            );
+            expect(RX.stateValues.selectedStyle.fillStyle).eq("dots");
+            expect(RX.stateValues.selectedStyle.fillStyleWord).eq("dots");
+            expect(RB.stateValues.selectedStyle.fillStyle).eq("diamonds");
+            expect(RB.stateValues.selectedStyle.fillStyleWord).eq("diamonds");
+        },
+    );
 
-    it("lineWidth/lineStyle overrides flow through to selectedStyle on a parabola", async () => {
-        // Same #1231 borrow path as the circle test above, but Parabola opts
-        // into only the "line" override category.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "lineWidth/lineStyle overrides flow through to selectedStyle on a parabola",
+        { tags: ["internal"] },
+        async () => {
+            // Same #1231 borrow path as the circle test above, but Parabola opts
+            // into only the "line" override category.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <parabola name="P" through="(0,0) (1,1) (2,0)" lineWidth="1" lineStyle="dashed" />
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const P = stateVariables[await resolvePathToNodeIdx("P")];
-        expect(P.stateValues.selectedStyle.lineWidth).eq(1);
-        expect(P.stateValues.selectedStyle.lineWidthWord).eq("thin");
-        expect(P.stateValues.selectedStyle.lineStyle).eq("dashed");
-        expect(P.stateValues.selectedStyle.lineStyleWord).eq("dashed");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const P = stateVariables[await resolvePathToNodeIdx("P")];
+            expect(P.stateValues.selectedStyle.lineWidth).eq(1);
+            expect(P.stateValues.selectedStyle.lineWidthWord).eq("thin");
+            expect(P.stateValues.selectedStyle.lineStyle).eq("dashed");
+            expect(P.stateValues.selectedStyle.lineStyleWord).eq("dashed");
+        },
+    );
 
     it("colors stay <styleDefinition>-only: color attributes are never exposed on graphical components", async () => {
         const Point = (await import("../../components/Point.js")).default;
@@ -560,15 +647,18 @@ describe("Per-component style override tests @group4", async () => {
         expect(defAttrs.lineStyle.validValues).toBeDefined();
     });
 
-    it("override of underlying value overwrites a styleDefinition-supplied custom *Word", async () => {
-        // styleDefinition ships a custom lineWidthWord ("hairline"). A component
-        // override of `lineWidth` re-derives lineWidthWord from the new value
-        // (1 → "thin"), replacing the inherited custom word. This pins the
-        // documented trade-off: *Word isn't itself overridable on the
-        // component, and re-derivation is preferred over keeping a stale word
-        // that no longer matches the new value.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "override of underlying value overwrites a styleDefinition-supplied custom *Word",
+        { tags: ["internal"] },
+        async () => {
+            // styleDefinition ships a custom lineWidthWord ("hairline"). A component
+            // override of `lineWidth` re-derives lineWidthWord from the new value
+            // (1 → "thin"), replacing the inherited custom word. This pins the
+            // documented trade-off: *Word isn't itself overridable on the
+            // component, and re-derivation is preferred over keeping a stale word
+            // that no longer matches the new value.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <setup>
   <styleDefinitions>
     <styleDefinition styleNumber="7" lineWidth="10" lineWidthWord="hairline" />
@@ -578,25 +668,29 @@ describe("Per-component style override tests @group4", async () => {
 <line name="L2" through="(0,0) (1,1)" styleNumber="7" lineWidth="1" />
 <line name="L3" through="(0,0) (1,1)" styleNumber="7" lineWidth="2" />
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const L1 = stateVariables[await resolvePathToNodeIdx("L1")];
-        const L2 = stateVariables[await resolvePathToNodeIdx("L2")];
-        const L3 = stateVariables[await resolvePathToNodeIdx("L3")];
-        // No-override sibling keeps the custom word.
-        expect(L1.stateValues.selectedStyle.lineWidth).eq(10);
-        expect(L1.stateValues.selectedStyle.lineWidthWord).eq("hairline");
-        // Override at <=1 re-derives "thin", replacing "hairline".
-        expect(L2.stateValues.selectedStyle.lineWidth).eq(1);
-        expect(L2.stateValues.selectedStyle.lineWidthWord).eq("thin");
-        // Override in the un-named middle range (between thin and thick) still
-        // erases the inherited custom word — it derives the empty descriptor
-        // because the new width doesn't match either threshold, and shipping
-        // a stale "hairline" alongside the new value would be misleading.
-        expect(L3.stateValues.selectedStyle.lineWidth).eq(2);
-        expect(L3.stateValues.selectedStyle.lineWidthWord).eq("");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const L1 = stateVariables[await resolvePathToNodeIdx("L1")];
+            const L2 = stateVariables[await resolvePathToNodeIdx("L2")];
+            const L3 = stateVariables[await resolvePathToNodeIdx("L3")];
+            // No-override sibling keeps the custom word.
+            expect(L1.stateValues.selectedStyle.lineWidth).eq(10);
+            expect(L1.stateValues.selectedStyle.lineWidthWord).eq("hairline");
+            // Override at <=1 re-derives "thin", replacing "hairline".
+            expect(L2.stateValues.selectedStyle.lineWidth).eq(1);
+            expect(L2.stateValues.selectedStyle.lineWidthWord).eq("thin");
+            // Override in the un-named middle range (between thin and thick) still
+            // erases the inherited custom word — it derives the empty descriptor
+            // because the new width doesn't match either threshold, and shipping
+            // a stale "hairline" alongside the new value would be misleading.
+            expect(L3.stateValues.selectedStyle.lineWidth).eq(2);
+            expect(L3.stateValues.selectedStyle.lineWidthWord).eq("");
+        },
+    );
 
     it("cross-category overrides are rejected as invalid attributes", async () => {
         // The per-component override surface is curated by category, so
@@ -641,47 +735,61 @@ describe("Per-component style override tests @group4", async () => {
         expect(fnAttrs.markerStyle).toBeUndefined();
     });
 
-    it("lineWidth/lineStyle overrides flow through to selectedStyle on a function", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "lineWidth/lineStyle overrides flow through to selectedStyle on a function",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <function name="f" lineWidth="1" lineStyle="dashed">x^2</function>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const f = stateVariables[await resolvePathToNodeIdx("f")];
-        expect(f.stateValues.selectedStyle.lineWidth).eq(1);
-        expect(f.stateValues.selectedStyle.lineWidthWord).eq("thin");
-        expect(f.stateValues.selectedStyle.lineStyle).eq("dashed");
-        expect(f.stateValues.selectedStyle.lineStyleWord).eq("dashed");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const f = stateVariables[await resolvePathToNodeIdx("f")];
+            expect(f.stateValues.selectedStyle.lineWidth).eq(1);
+            expect(f.stateValues.selectedStyle.lineWidthWord).eq("thin");
+            expect(f.stateValues.selectedStyle.lineStyle).eq("dashed");
+            expect(f.stateValues.selectedStyle.lineStyleWord).eq("dashed");
+        },
+    );
 
-    it("function lineStyle/lineWidth overrides propagate to its adapted curve inside a graph", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "function lineStyle/lineWidth overrides propagate to its adapted curve inside a graph",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <function name="f" lineWidth="1" lineStyle="dashed">x^2</function>
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const f = stateVariables[await resolvePathToNodeIdx("f")];
-        // The function itself carries the override.
-        expect(f.stateValues.selectedStyle.lineWidth).eq(1);
-        expect(f.stateValues.selectedStyle.lineStyle).eq("dashed");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const f = stateVariables[await resolvePathToNodeIdx("f")];
+            // The function itself carries the override.
+            expect(f.stateValues.selectedStyle.lineWidth).eq(1);
+            expect(f.stateValues.selectedStyle.lineStyle).eq("dashed");
 
-        // Find the adapted curve that was created from the function and
-        // verify it carries the same selectedStyle.
-        const allComponents = Object.values(stateVariables);
-        const adaptedCurve = allComponents.find(
-            (c: any) =>
-                c.componentType === "curve" &&
-                c.stateValues.selectedStyle?.lineWidth === 1 &&
-                c.stateValues.selectedStyle?.lineStyle === "dashed",
-        );
-        expect(adaptedCurve).toBeDefined();
-    });
+            // Find the adapted curve that was created from the function and
+            // verify it carries the same selectedStyle.
+            const allComponents = Object.values(stateVariables);
+            const adaptedCurve = allComponents.find(
+                (c: any) =>
+                    c.componentType === "curve" &&
+                    c.stateValues.selectedStyle?.lineWidth === 1 &&
+                    c.stateValues.selectedStyle?.lineStyle === "dashed",
+            );
+            expect(adaptedCurve).toBeDefined();
+        },
+    );
 
     it("function validates styleOverrideCategories before creating attributes", async () => {
         const Function_ = (await import("../../components/Function.js"))

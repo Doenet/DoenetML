@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     movePoint,
     updateBooleanInputValue,
@@ -576,34 +577,38 @@ describe("copy and copyWithState @group3", () => {
     }
 
     for (const tag of ["selectRandomNumbers", "selectFromSequence"]) {
-        it(`copyWithState of a section: a ${tag} whose range comes from a group written later selects once, from the range (#2553 item 2)`, async () => {
-            // The selection is made once its parameters are there, whatever
-            // order the document is written in (SEL-7), so the copy carries
-            // a selection from the range, not one made without it.
-            const doenetML = `
+        it(
+            `copyWithState of a section: a ${tag} whose range comes from a group written later selects once, from the range (#2553 item 2)`,
+            { tags: principle("SEL-7", "CPY-8") },
+            async () => {
+                // The selection is made once its parameters are there, whatever
+                // order the document is written in (SEL-7), so the copy carries
+                // a selection from the range, not one made without it.
+                const doenetML = `
 <section name="sec"><${tag} name="s" from="$g.a" to="$g.b" numToSelect="2"/></section>
 <section name="sec2" copyWithState="$sec"/>
 <group name="g"><number name="a">1</number><number name="b">10</number></group>
 `;
-            for (const variant of [1, 2, 3]) {
-                const doc = await loaded(doenetML, variant);
-                async function check() {
-                    const source = (await doc.sv("s")).selectedValues;
-                    expect(source.length).eq(2);
-                    for (const x of source) {
-                        expect(x).within(1, 10);
+                for (const variant of [1, 2, 3]) {
+                    const doc = await loaded(doenetML, variant);
+                    async function check() {
+                        const source = (await doc.sv("s")).selectedValues;
+                        expect(source.length).eq(2);
+                        for (const x of source) {
+                            expect(x).within(1, 10);
+                        }
+                        expect((await doc.sv("sec2.s")).selectedValues).eqls(
+                            source,
+                        );
+                        return source;
                     }
-                    expect((await doc.sv("sec2.s")).selectedValues).eqls(
-                        source,
-                    );
-                    return source;
+                    const before = await check();
+                    expect(doc.diagnostics().errors).eqls([]);
+                    await doc.reload();
+                    expect(await check()).eqls(before);
                 }
-                const before = await check();
-                expect(doc.diagnostics().errors).eqls([]);
-                await doc.reload();
-                expect(await check()).eqls(before);
-            }
-        });
+            },
+        );
     }
 
     it("copyWithState of a container keeps the draws of a copy inside it of a source inside it", async () => {
@@ -1011,12 +1016,15 @@ ${repeat}
         await check();
     });
 
-    it("copyWithState of a module: a module attribute reaching a choice through a point's coordinates is an error at load", async () => {
-        // A point's coordinate isn't a form the load-time check can
-        // analyse, so a selection can't read one (D39, SEL-6): the select
-        // is an error in every instance of the module, and has no choices
-        // to carry.
-        const doc = await loaded(`
+    it(
+        "copyWithState of a module: a module attribute reaching a choice through a point's coordinates is an error at load",
+        { tags: principle("SEL-6") },
+        async () => {
+            // A point's coordinate isn't a form the load-time check can
+            // analyse, so a selection can't read one (D39, SEL-6): the select
+            // is an error in every instance of the module, and has no choices
+            // to carry.
+            const doc = await loaded(`
 <setup>
   <module name="m">
     <moduleAttributes><integer name="k">2</integer></moduleAttributes>
@@ -1029,10 +1037,11 @@ ${repeat}
 <module name="m1" copy="$m"/>
 <module name="mw" copyWithState="$m1" k="4"/>
 `);
-        expect(doc.diagnostics().errors.map((e: any) => e.code)).eqls([
-            "doenet-e0074",
-        ]);
-    });
+            expect(doc.diagnostics().errors.map((e: any) => e.code)).eqls([
+                "doenet-e0074",
+            ]);
+        },
+    );
 
     it("a copy of a copyWithState of a module chooses again from the module attribute written on it", async () => {
         const doc = await loaded(`
@@ -1472,12 +1481,15 @@ ${repeat}
             });
         }
 
-    it("children written in a copy are read as on the tag written on its own", async () => {
-        // Each child is read as it would be on a `<vector>`, `<sum>`, ...
-        // written on its own (#2395), where it was ignored with an "invalid
-        // children" warning, and `<substitute copy>` given a child loads.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "children written in a copy are read as on the tag written on its own",
+        { tags: ["internal"] },
+        async () => {
+            // Each child is read as it would be on a `<vector>`, `<sum>`, ...
+            // written on its own (#2395), where it was ignored with an "invalid
+            // children" warning, and `<substitute copy>` given a child loads.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <vector name="v">(1,2)</vector>
     <vector name="vc" copy="$v">(3,4)</vector>
     <line name="l">y=x</line>
@@ -1497,48 +1509,52 @@ ${repeat}
     <substitute name="sub" match="x" replacement="y">x+1</substitute>
     <substitute name="subc" copy="$sub">x+2</substitute>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        // The component, not its `stateValues`, is awaited, so that the
-        // Rust core's lazy `stateValues` is not read as a promise.
-        const component = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)];
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            // The component, not its `stateValues`, is awaited, so that the
+            // Rust core's lazy `stateValues` is not read as a promise.
+            const component = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)];
 
-        expect(
-            (await component("vc")).stateValues.displacement.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([3, 4]);
-        expect((await component("lc")).stateValues.equation.tree).eqls([
-            "=",
-            "y",
-            ["*", 2, "x"],
-        ]);
-        expect((await component("ac")).stateValues.radians.tree).eqls([
-            "/",
-            "pi",
-            3,
-        ]);
-        // the child is the sum's content, in place of the source's (D78
-        // decision 2): it was added to it, `6`
-        expect((await component("sc")).stateValues.value.tree).eq(3);
-        expect((await component("sic")).stateValues.sortedIndices).eqls([
-            2, 3, 1,
-        ]);
-        expect((await component("mic")).stateValues.value.tree).eq("y");
-        expect((await component("tic")).stateValues.value).eq("y");
-        expect((await component("bic")).stateValues.value).eq(true);
-        // the child replaces the source's, as a substitute reads one
-        // (REF-4a, #2546)
-        expect((await component("subc")).stateValues.value.tree).eqls([
-            "+",
-            "y",
-            2,
-        ]);
+            expect(
+                (await component("vc")).stateValues.displacement.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([3, 4]);
+            expect((await component("lc")).stateValues.equation.tree).eqls([
+                "=",
+                "y",
+                ["*", 2, "x"],
+            ]);
+            expect((await component("ac")).stateValues.radians.tree).eqls([
+                "/",
+                "pi",
+                3,
+            ]);
+            // the child is the sum's content, in place of the source's (D78
+            // decision 2): it was added to it, `6`
+            expect((await component("sc")).stateValues.value.tree).eq(3);
+            expect((await component("sic")).stateValues.sortedIndices).eqls([
+                2, 3, 1,
+            ]);
+            expect((await component("mic")).stateValues.value.tree).eq("y");
+            expect((await component("tic")).stateValues.value).eq("y");
+            expect((await component("bic")).stateValues.value).eq(true);
+            // the child replaces the source's, as a substitute reads one
+            // (REF-4a, #2546)
+            expect((await component("subc")).stateValues.value.tree).eqls([
+                "+",
+                "y",
+                2,
+            ]);
 
-        const { errors, warnings } = getDiagnosticsByType(core);
-        expect([...errors, ...warnings]).eqls([]);
-    });
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect([...errors, ...warnings]).eqls([]);
+        },
+    );
 
     it("a child of an input copy binds its value, as `bindValueTo` does", async () => {
         // On an input written on its own, a child is what the input's value

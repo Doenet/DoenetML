@@ -440,18 +440,22 @@ describe("An index into a value with entries @group4", async () => {
         expect(await textOf("pP")).eq("(3, 4)");
     });
 
-    it("reports an index after a group holding one scalar once, as an index into a scalar", async () => {
-        // The group holds one component, so `$g[2]` passes to the
-        // `<math>5</math>` (NAME-2), and is reported once, as an index into a
-        // scalar. The index is not tried on several items (#2166).
-        const { text, warnings, errors, infos } = await shownAndReported(
-            "$g[2]",
-            `<group name="g"><math>5</math></group>`,
-        );
-        expect(text).eq("[＿]");
-        expect([...errors, ...infos]).eqls([]);
-        expect(warnings.map((w) => w.code)).eqls(["doenet-w0100"]);
-    });
+    it(
+        "reports an index after a group holding one scalar once, as an index into a scalar",
+        { tags: principle("COLL-3") },
+        async () => {
+            // The group holds one component, so `$g[2]` passes to the
+            // `<math>5</math>` (NAME-2), and is reported once, as an index into a
+            // scalar. The index is not tried on several items (#2166).
+            const { text, warnings, errors, infos } = await shownAndReported(
+                "$g[2]",
+                `<group name="g"><math>5</math></group>`,
+            );
+            expect(text).eq("[＿]");
+            expect([...errors, ...infos]).eqls([]);
+            expect(warnings.map((w) => w.code)).eqls(["doenet-w0100"]);
+        },
+    );
 
     it(
         "does not read the entries by a name of their own (DIAG-1)",
@@ -530,75 +534,79 @@ describe("An index into a value with entries @group4", async () => {
         }
     });
 
-    it("follows the value of an input as it changes shape", async () => {
-        const doenetML = `<mathInput name="a" prefill="(1,2)"><label>a</label></mathInput>
+    it(
+        "follows the value of an input as it changes shape",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const doenetML = `<mathInput name="a" prefill="(1,2)"><label>a</label></mathInput>
 <math name="m">$a</math>
 <p name="p1">[$m[2]]</p><p name="p2">[$a[2]]</p><p name="p3">[$m[2][1]]</p>`;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-        const a = await resolvePathToNodeIdx("a");
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const a = await resolvePathToNodeIdx("a");
 
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return Promise.all(
+                    ["p1", "p2", "p3"].map(
+                        async (name) =>
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.text,
+                    ),
+                );
+            }
+
+            /**
+             * The references reported now as indexing into a scalar. What is
+             * reported follows the value, as a reload would decide it (B33).
+             * Each is an info, as the value comes from an input (DIAG-2).
+             */
+            function reported() {
+                const { warnings, errors, infos } = getDiagnosticsByType(core);
+                expect([...errors, ...warnings]).eqls([]);
+                return infos
+                    .filter((d) => d.code === "doenet-w0100")
+                    .map((d) => [d.code, d.args?.reference]);
+            }
+
+            expect(await shown()).eqls(["[2]", "[2]", "[＿]"]);
+            // `$m[2][1]` into the scalar entry 2 of `(1,2)`
+            expect(reported()).eqls([["doenet-w0100", "$m[2][1]"]]);
+
+            // a scalar: the index names nothing
+            await updateMathInputValue({ latex: "5", componentIdx: a, core });
+            expect(await shown()).eqls(["[＿]", "[＿]", "[＿]"]);
+            expect(reported().sort()).eqls(
+                [
+                    ["doenet-w0100", "$m[2][1]"],
+                    ["doenet-w0100", "$m[2]"],
+                    ["doenet-w0100", "$a[2]"],
+                ].sort(),
             );
-            return Promise.all(
-                ["p1", "p2", "p3"].map(
-                    async (name) =>
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues.text,
-                ),
-            );
-        }
 
-        /**
-         * The references reported now as indexing into a scalar. What is
-         * reported follows the value, as a reload would decide it (B33).
-         * Each is an info, as the value comes from an input (DIAG-2).
-         */
-        function reported() {
-            const { warnings, errors, infos } = getDiagnosticsByType(core);
-            expect([...errors, ...warnings]).eqls([]);
-            return infos
-                .filter((d) => d.code === "doenet-w0100")
-                .map((d) => [d.code, d.args?.reference]);
-        }
+            // a longer tuple
+            await updateMathInputValue({
+                latex: "(3,4,5)",
+                componentIdx: a,
+                core,
+            });
+            expect(await shown()).eqls(["[4]", "[4]", "[＿]"]);
+            expect(reported()).eqls([["doenet-w0100", "$m[2][1]"]]);
 
-        expect(await shown()).eqls(["[2]", "[2]", "[＿]"]);
-        // `$m[2][1]` into the scalar entry 2 of `(1,2)`
-        expect(reported()).eqls([["doenet-w0100", "$m[2][1]"]]);
-
-        // a scalar: the index names nothing
-        await updateMathInputValue({ latex: "5", componentIdx: a, core });
-        expect(await shown()).eqls(["[＿]", "[＿]", "[＿]"]);
-        expect(reported().sort()).eqls(
-            [
-                ["doenet-w0100", "$m[2][1]"],
-                ["doenet-w0100", "$m[2]"],
-                ["doenet-w0100", "$a[2]"],
-            ].sort(),
-        );
-
-        // a longer tuple
-        await updateMathInputValue({
-            latex: "(3,4,5)",
-            componentIdx: a,
-            core,
-        });
-        expect(await shown()).eqls(["[4]", "[4]", "[＿]"]);
-        expect(reported()).eqls([["doenet-w0100", "$m[2][1]"]]);
-
-        // a matrix: rows
-        await updateMathInputValue({
-            latex: "\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}",
-            componentIdx: a,
-            core,
-        });
-        expect(await shown()).eqls(["[[[3, 4]]]", "[[[3, 4]]]", "[3]"]);
-        expect(reported()).eqls([]);
-    });
+            // a matrix: rows
+            await updateMathInputValue({
+                latex: "\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}",
+                componentIdx: a,
+                core,
+            });
+            expect(await shown()).eqls(["[[[3, 4]]]", "[[[3, 4]]]", "[3]"]);
+            expect(reported()).eqls([]);
+        },
+    );
 
     it("does not report an index into an input with nothing entered", async () => {
         await expectShownSilently(

@@ -349,32 +349,39 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         expect((await sv("p2")).text).eq("1.2346, 2");
     });
 
-    it("takes the list's maxNumber and how it parses text, for entries it adds", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "takes the list's maxNumber and how it parses text, for entries it adds",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathList name="ml" maxNumber="3" splitSymbols="false" functionSymbols="g" parseScientificNotation>a b</mathList>
     <p name="p1"><mathList copy="$ml" name="e">xy g(x) 1E3 z</mathList></p>
     <p name="p2"><mathList copy="$ml" name="eo" maxNumber="5">xy g(x) 1E3 z</mathList></p>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const trees = async (name: string) =>
-            stateVariables[
-                await resolvePathToNodeIdx(name)
-            ].stateValues.maths.map((m: any) => m.tree);
-        // The entries written are added after the source's (D71 item 8, D78
-        // decision 2), and are parsed as the source parses its text: `xy`
-        // is one symbol, `g` a function, 1E3 a number; only three entries
-        // in all, the source's `maxNumber`, unless the copy writes its own.
-        expect(await trees("e")).eqls(["a", "b", "xy"]);
-        expect(await trees("eo")).eqls([
-            "a",
-            "b",
-            "xy",
-            ["apply", "g", "x"],
-            1000,
-        ]);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const trees = async (name: string) =>
+                stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.maths.map((m: any) => m.tree);
+            // The entries written are added after the source's (D71 item 8, D78
+            // decision 2), and are parsed as the source parses its text: `xy`
+            // is one symbol, `g` a function, 1E3 a number; only three entries
+            // in all, the source's `maxNumber`, unless the copy writes its own.
+            expect(await trees("e")).eqls(["a", "b", "xy"]);
+            expect(await trees("eo")).eqls([
+                "a",
+                "b",
+                "xy",
+                ["apply", "g", "x"],
+                1000,
+            ]);
+        },
+    );
     it("a copy of a list is unlinked from it as pasted DoenetML is: a later change to the list's attribute does not reach it, a reference it wrote does", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

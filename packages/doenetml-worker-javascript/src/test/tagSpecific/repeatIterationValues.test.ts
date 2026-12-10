@@ -429,73 +429,89 @@ describe("Repeat iteration values and indices, what is made @group3", async () =
         };
     }
 
-    it("lists for the values of every type and for the index", async () => {
-        for (const [type, from, child] of [
-            ["number", "1", "number"],
-            ["math", "x", "math"],
-            ["letters", "c", "text"],
-        ]) {
-            expect(
-                await made(`
+    it(
+        "lists for the values of every type and for the index",
+        { tags: ["internal"] },
+        async () => {
+            for (const [type, from, child] of [
+                ["number", "1", "number"],
+                ["math", "x", "math"],
+                ["letters", "c", "text"],
+            ]) {
+                expect(
+                    await made(`
     <repeatForSequence type="${type}" from="${from}" length="3" valueName="v" indexName="i">
       <${child}>$v</${child}><p>$i</p>
     </repeatForSequence>
     `),
-                type,
-            ).eqls({ values: 1, indices: 1, setups: 0 });
-        }
-    });
+                    type,
+                ).eqls({ values: 1, indices: 1, setups: 0 });
+            }
+        },
+    );
 
-    it("a repeat's index is a list, its value a component of each iteration", async () => {
-        expect(
-            await made(`
+    it(
+        "a repeat's index is a list, its value a component of each iteration",
+        { tags: ["internal"] },
+        async () => {
+            expect(
+                await made(`
     <repeat for="a b c" valueName="w" indexName="j">
       <text>$w$j</text>
     </repeat>
     `),
-        ).eqls({ values: 0, indices: 1, setups: 3 });
-    });
+            ).eqls({ values: 0, indices: 1, setups: 3 });
+        },
+    );
 
-    it("a name nothing reads makes nothing", async () => {
-        expect(
-            await made(`
+    it(
+        "a name nothing reads makes nothing",
+        { tags: ["internal"] },
+        async () => {
+            expect(
+                await made(`
     <mathInput name="n" prefill="3" />
     <repeatForSequence from="1" to="$n" valueName="v" indexName="i">
       <number>$v</number>
     </repeatForSequence>
     `),
-        ).eqls({ values: 1, indices: 0, setups: 0 });
-    });
+            ).eqls({ values: 1, indices: 0, setups: 0 });
+        },
+    );
 
-    it("a name used another way keeps a component in each iteration", async () => {
-        // the value is read only as an entry; the index is not
-        const cases = [
-            `<integer extend="$i" />`,
-            `<updateValue target="$i" newValue="5" />`,
-        ];
-        for (const usage of cases) {
-            expect(
-                await made(`
+    it(
+        "a name used another way keeps a component in each iteration",
+        { tags: ["internal"] },
+        async () => {
+            // the value is read only as an entry; the index is not
+            const cases = [
+                `<integer extend="$i" />`,
+                `<updateValue target="$i" newValue="5" />`,
+            ];
+            for (const usage of cases) {
+                expect(
+                    await made(`
     <repeatForSequence from="1" to="3" valueName="v" indexName="i">
       <number>$v</number>${usage}
     </repeatForSequence>
     `),
-                usage,
-            ).eqls({ values: 1, indices: 0, setups: 3 });
-        }
-        for (const outside of [
-            `<number>$r[2].i</number>`,
-            `<group extend="$r[2]" name="g" /><number>$g.i</number>`,
-        ]) {
-            const counts = await made(`
+                    usage,
+                ).eqls({ values: 1, indices: 0, setups: 3 });
+            }
+            for (const outside of [
+                `<number>$r[2].i</number>`,
+                `<group extend="$r[2]" name="g" /><number>$g.i</number>`,
+            ]) {
+                const counts = await made(`
     <repeatForSequence from="1" to="3" valueName="v" indexName="i" name="r">
       <number>$v</number><number>$i</number>
     </repeatForSequence>
     ${outside}
     `);
-            expect(counts.values, outside).eq(1);
-            expect(counts.indices, outside).eq(0);
-            expect(counts.setups, outside).toBeGreaterThanOrEqual(3);
-        }
-    });
+                expect(counts.values, outside).eq(1);
+                expect(counts.indices, outside).eq(0);
+                expect(counts.setups, outside).toBeGreaterThanOrEqual(3);
+            }
+        },
+    );
 });

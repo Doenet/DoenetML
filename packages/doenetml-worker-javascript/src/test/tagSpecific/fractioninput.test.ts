@@ -8,6 +8,7 @@ import {
     updateFractionInputValue,
     updateFractionInputValueToImmediateValue,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -436,206 +437,218 @@ describe("FractionInput tag tests @group3", async () => {
         ).eqls(["/", ["-", 4], 5]);
     });
 
-    it("colorInputsSeparately colors numerator and denominator sub-boxes independently", async () => {
-        // With colorInputsSeparately, the numerator and denominator boxes
-        // of a fractionInput should each be colored based on their respective
-        // covering award's result.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "colorInputsSeparately colors numerator and denominator sub-boxes independently",
+        { tags: ["internal"] },
+        async () => {
+            // With colorInputsSeparately, the numerator and denominator boxes
+            // of a fractionInput should each be colored based on their respective
+            // covering award's result.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
     <fractionInput name="fi" />
     <award name="numAward" credit="0.5"><when>$fi.numerator = 2</when></award>
     <award name="denAward" credit="0.5"><when>$fi.denominator = 3</when></award>
   </answer>
   `,
-        });
-
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        const fiIdx = await resolvePathToNodeIdx("fi");
-
-        // Find the _fractionInputComponent children (numerator and denominator boxes)
-        let sv = await core.returnAllStateVariables(false, true);
-        const fiAllChildren = sv[fiIdx].activeChildren as {
-            componentIdx: number;
-            componentType: string;
-        }[];
-        const subBoxes = fiAllChildren.filter(
-            (c) => c.componentType === "_fractionInputComponent",
-        );
-        expect(subBoxes.length).eq(2);
-        const numBoxIdx = subBoxes[0].componentIdx;
-        const denBoxIdx = subBoxes[1].componentIdx;
-
-        async function checkBoxCredit(
-            numLatex: string,
-            denLatex: string,
-            expectedNumCredit: number,
-            expectedDenCredit: number,
-            expectedParentCredit: number,
-        ) {
-            await updateFractionInputValue({
-                latex: numLatex,
-                componentIdx: fiIdx,
-                part: "numerator",
-                core,
             });
-            await updateFractionInputValue({
-                latex: denLatex,
-                componentIdx: fiIdx,
-                part: "denominator",
-                core,
-            });
-            await submitAnswer({ componentIdx: ansIdx, core });
-            sv = await core.returnAllStateVariables(false, true);
-            expect(sv[numBoxIdx].stateValues.creditAchieved).closeTo(
-                expectedNumCredit,
-                1e-12,
-                `numerator credit: expected ${expectedNumCredit}`,
+
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const fiIdx = await resolvePathToNodeIdx("fi");
+
+            // Find the _fractionInputComponent children (numerator and denominator boxes)
+            let sv = await core.returnAllStateVariables(false, true);
+            const fiAllChildren = sv[fiIdx].activeChildren as {
+                componentIdx: number;
+                componentType: string;
+            }[];
+            const subBoxes = fiAllChildren.filter(
+                (c) => c.componentType === "_fractionInputComponent",
             );
-            expect(sv[denBoxIdx].stateValues.creditAchieved).closeTo(
-                expectedDenCredit,
-                1e-12,
-                `denominator credit: expected ${expectedDenCredit}`,
-            );
-            expect(sv[fiIdx].stateValues.creditAchieved).closeTo(
-                expectedParentCredit,
-                1e-12,
-                `parent fractionInput credit: expected ${expectedParentCredit}`,
-            );
-        }
+            expect(subBoxes.length).eq(2);
+            const numBoxIdx = subBoxes[0].componentIdx;
+            const denBoxIdx = subBoxes[1].componentIdx;
 
-        // Both correct: both green (credit=1)
-        await checkBoxCredit("2", "3", 1, 1, 1);
+            async function checkBoxCredit(
+                numLatex: string,
+                denLatex: string,
+                expectedNumCredit: number,
+                expectedDenCredit: number,
+                expectedParentCredit: number,
+            ) {
+                await updateFractionInputValue({
+                    latex: numLatex,
+                    componentIdx: fiIdx,
+                    part: "numerator",
+                    core,
+                });
+                await updateFractionInputValue({
+                    latex: denLatex,
+                    componentIdx: fiIdx,
+                    part: "denominator",
+                    core,
+                });
+                await submitAnswer({ componentIdx: ansIdx, core });
+                sv = await core.returnAllStateVariables(false, true);
+                expect(sv[numBoxIdx].stateValues.creditAchieved).closeTo(
+                    expectedNumCredit,
+                    1e-12,
+                    `numerator credit: expected ${expectedNumCredit}`,
+                );
+                expect(sv[denBoxIdx].stateValues.creditAchieved).closeTo(
+                    expectedDenCredit,
+                    1e-12,
+                    `denominator credit: expected ${expectedDenCredit}`,
+                );
+                expect(sv[fiIdx].stateValues.creditAchieved).closeTo(
+                    expectedParentCredit,
+                    1e-12,
+                    `parent fractionInput credit: expected ${expectedParentCredit}`,
+                );
+            }
 
-        // Only numerator correct: numerator green, denominator red, but the
-        // parent fractionInput remains partially correct overall.
-        await checkBoxCredit("2", "5", 1, 0, 0.5);
+            // Both correct: both green (credit=1)
+            await checkBoxCredit("2", "3", 1, 1, 1);
 
-        // Only denominator correct: numerator red, denominator green, but the
-        // parent fractionInput remains partially correct overall.
-        await checkBoxCredit("7", "3", 0, 1, 0.5);
+            // Only numerator correct: numerator green, denominator red, but the
+            // parent fractionInput remains partially correct overall.
+            await checkBoxCredit("2", "5", 1, 0, 0.5);
 
-        // Both wrong: both red
-        await checkBoxCredit("7", "5", 0, 0, 0);
-    });
+            // Only denominator correct: numerator red, denominator green, but the
+            // parent fractionInput remains partially correct overall.
+            await checkBoxCredit("7", "3", 0, 1, 0.5);
 
-    it("colorInputsSeparately works when fractionInput is outside answer via forAnswer", async () => {
-        // fractionInput linked to an answer via forAnswer rather than being
-        // a direct child — sub-boxes should still be colored independently.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // Both wrong: both red
+            await checkBoxCredit("7", "5", 0, 0, 0);
+        },
+    );
+
+    it(
+        "colorInputsSeparately works when fractionInput is outside answer via forAnswer",
+        { tags: ["internal"] },
+        async () => {
+            // fractionInput linked to an answer via forAnswer rather than being
+            // a direct child — sub-boxes should still be colored independently.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <fractionInput name="fi" forAnswer="$ans" />
   <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
     <award credit="0.5"><when>$fi.numerator = 2</when></award>
     <award credit="0.5"><when>$fi.denominator = 3</when></award>
   </answer>
   `,
-        });
-
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        const fiIdx = await resolvePathToNodeIdx("fi");
-
-        let sv = await core.returnAllStateVariables(false, true);
-        const subBoxes = (
-            sv[fiIdx].activeChildren as {
-                componentIdx: number;
-                componentType: string;
-            }[]
-        ).filter((c) => c.componentType === "_fractionInputComponent");
-        expect(subBoxes.length).eq(2);
-        const numBoxIdx = subBoxes[0].componentIdx;
-        const denBoxIdx = subBoxes[1].componentIdx;
-
-        async function checkBoxCredit(
-            numLatex: string,
-            denLatex: string,
-            expectedNum: number,
-            expectedDen: number,
-            expectedParentCredit: number,
-        ) {
-            await updateFractionInputValue({
-                latex: numLatex,
-                componentIdx: fiIdx,
-                part: "numerator",
-                core,
             });
-            await updateFractionInputValue({
-                latex: denLatex,
-                componentIdx: fiIdx,
-                part: "denominator",
-                core,
-            });
-            await submitAnswer({ componentIdx: ansIdx, core });
-            sv = await core.returnAllStateVariables(false, true);
-            expect(sv[numBoxIdx].stateValues.creditAchieved).closeTo(
-                expectedNum,
-                1e-12,
-                `numerator credit: expected ${expectedNum}`,
-            );
-            expect(sv[denBoxIdx].stateValues.creditAchieved).closeTo(
-                expectedDen,
-                1e-12,
-                `denominator credit: expected ${expectedDen}`,
-            );
-            expect(sv[fiIdx].stateValues.creditAchieved).closeTo(
-                expectedParentCredit,
-                1e-12,
-                `parent fractionInput credit: expected ${expectedParentCredit}`,
-            );
-        }
 
-        await checkBoxCredit("2", "3", 1, 1, 1);
-        await checkBoxCredit("2", "5", 1, 0, 0.5);
-        await checkBoxCredit("7", "3", 0, 1, 0.5);
-        await checkBoxCredit("7", "5", 0, 0, 0);
-    });
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const fiIdx = await resolvePathToNodeIdx("fi");
 
-    it("colorInputsSeparately: a correct box is fully credited when its award's credit is above 1", async () => {
-        // Each award caps its earned credit at 1, so a satisfied award with
-        // credit="2" must give its box credit 1, not 1/2.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            let sv = await core.returnAllStateVariables(false, true);
+            const subBoxes = (
+                sv[fiIdx].activeChildren as {
+                    componentIdx: number;
+                    componentType: string;
+                }[]
+            ).filter((c) => c.componentType === "_fractionInputComponent");
+            expect(subBoxes.length).eq(2);
+            const numBoxIdx = subBoxes[0].componentIdx;
+            const denBoxIdx = subBoxes[1].componentIdx;
+
+            async function checkBoxCredit(
+                numLatex: string,
+                denLatex: string,
+                expectedNum: number,
+                expectedDen: number,
+                expectedParentCredit: number,
+            ) {
+                await updateFractionInputValue({
+                    latex: numLatex,
+                    componentIdx: fiIdx,
+                    part: "numerator",
+                    core,
+                });
+                await updateFractionInputValue({
+                    latex: denLatex,
+                    componentIdx: fiIdx,
+                    part: "denominator",
+                    core,
+                });
+                await submitAnswer({ componentIdx: ansIdx, core });
+                sv = await core.returnAllStateVariables(false, true);
+                expect(sv[numBoxIdx].stateValues.creditAchieved).closeTo(
+                    expectedNum,
+                    1e-12,
+                    `numerator credit: expected ${expectedNum}`,
+                );
+                expect(sv[denBoxIdx].stateValues.creditAchieved).closeTo(
+                    expectedDen,
+                    1e-12,
+                    `denominator credit: expected ${expectedDen}`,
+                );
+                expect(sv[fiIdx].stateValues.creditAchieved).closeTo(
+                    expectedParentCredit,
+                    1e-12,
+                    `parent fractionInput credit: expected ${expectedParentCredit}`,
+                );
+            }
+
+            await checkBoxCredit("2", "3", 1, 1, 1);
+            await checkBoxCredit("2", "5", 1, 0, 0.5);
+            await checkBoxCredit("7", "3", 0, 1, 0.5);
+            await checkBoxCredit("7", "5", 0, 0, 0);
+        },
+    );
+
+    it(
+        "colorInputsSeparately: a correct box is fully credited when its award's credit is above 1",
+        { tags: ["internal"] },
+        async () => {
+            // Each award caps its earned credit at 1, so a satisfied award with
+            // credit="2" must give its box credit 1, not 1/2.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <fractionInput name="fi" forAnswer="$ans" />
   <answer name="ans" numAwardsCredited="2" colorInputsSeparately>
     <award credit="2"><when>$fi.numerator = 2</when></award>
     <award credit="2"><when>$fi.denominator = 3</when></award>
   </answer>
   `,
-        });
+            });
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        const fiIdx = await resolvePathToNodeIdx("fi");
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const fiIdx = await resolvePathToNodeIdx("fi");
 
-        let sv = await core.returnAllStateVariables(false, true);
-        const subBoxes = (
-            sv[fiIdx].activeChildren as {
-                componentIdx: number;
-                componentType: string;
-            }[]
-        ).filter((c) => c.componentType === "_fractionInputComponent");
-        expect(subBoxes.length).eq(2);
-        const numBoxIdx = subBoxes[0].componentIdx;
-        const denBoxIdx = subBoxes[1].componentIdx;
+            let sv = await core.returnAllStateVariables(false, true);
+            const subBoxes = (
+                sv[fiIdx].activeChildren as {
+                    componentIdx: number;
+                    componentType: string;
+                }[]
+            ).filter((c) => c.componentType === "_fractionInputComponent");
+            expect(subBoxes.length).eq(2);
+            const numBoxIdx = subBoxes[0].componentIdx;
+            const denBoxIdx = subBoxes[1].componentIdx;
 
-        await updateFractionInputValue({
-            latex: "2",
-            componentIdx: fiIdx,
-            part: "numerator",
-            core,
-        });
-        await updateFractionInputValue({
-            latex: "5",
-            componentIdx: fiIdx,
-            part: "denominator",
-            core,
-        });
-        await submitAnswer({ componentIdx: ansIdx, core });
+            await updateFractionInputValue({
+                latex: "2",
+                componentIdx: fiIdx,
+                part: "numerator",
+                core,
+            });
+            await updateFractionInputValue({
+                latex: "5",
+                componentIdx: fiIdx,
+                part: "denominator",
+                core,
+            });
+            await submitAnswer({ componentIdx: ansIdx, core });
 
-        sv = await core.returnAllStateVariables(false, true);
-        expect(sv[ansIdx].stateValues.creditAchieved).eq(1);
-        expect(sv[numBoxIdx].stateValues.creditAchieved).eq(1);
-        expect(sv[denBoxIdx].stateValues.creditAchieved).eq(0);
-    });
+            sv = await core.returnAllStateVariables(false, true);
+            expect(sv[ansIdx].stateValues.creditAchieved).eq(1);
+            expect(sv[numBoxIdx].stateValues.creditAchieved).eq(1);
+            expect(sv[denBoxIdx].stateValues.creditAchieved).eq(0);
+        },
+    );
 
     // A `<fractionInput>` with `copy`, `copyWithState` or `extend` has its
     // source's two boxes, and no more (#2614 item 3). It was given two of
@@ -689,57 +702,69 @@ describe("FractionInput tag tests @group3", async () => {
 
         const twoParts = ["_fractionInputComponent", "_fractionInputComponent"];
 
-        it("copyWithState starts with its source's value, and is typed into on its own", async () => {
-            const { core, resolvePathToNodeIdx, parts, value } =
-                await setupCopy("copyWithState");
-            expect(await parts("cc.c")).eqls(twoParts);
-            expect(await value("cc.c")).eqls(["/", 2, 3]);
+        it(
+            "copyWithState starts with its source's value, and is typed into on its own",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx, parts, value } =
+                    await setupCopy("copyWithState");
+                expect(await parts("cc.c")).eqls(twoParts);
+                expect(await value("cc.c")).eqls(["/", 2, 3]);
 
-            await updateFractionInputValue({
-                latex: "5",
-                part: "numerator",
-                componentIdx: await resolvePathToNodeIdx("cc.c"),
-                core,
-            });
-            expect(await value("cc.c")).eqls(["/", 5, 3]);
-            expect(await value("fr")).eqls(["/", 2, 3]);
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
-        });
+                await updateFractionInputValue({
+                    latex: "5",
+                    part: "numerator",
+                    componentIdx: await resolvePathToNodeIdx("cc.c"),
+                    core,
+                });
+                expect(await value("cc.c")).eqls(["/", 5, 3]);
+                expect(await value("fr")).eqls(["/", 2, 3]);
+                expect(getDiagnosticsByType(core).warnings).eqls([]);
+            },
+        );
 
-        it("copy starts blank, and is typed into on its own", async () => {
-            const { core, resolvePathToNodeIdx, parts, value } =
-                await setupCopy("copy");
-            expect(await parts("cc.c")).eqls(twoParts);
-            expect(await value("cc.c")).eq("＿");
+        it(
+            "copy starts blank, and is typed into on its own",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx, parts, value } =
+                    await setupCopy("copy");
+                expect(await parts("cc.c")).eqls(twoParts);
+                expect(await value("cc.c")).eq("＿");
 
-            await updateFractionInputValue({
-                latex: "5",
-                part: "denominator",
-                componentIdx: await resolvePathToNodeIdx("cc.c"),
-                core,
-            });
-            expect(await value("cc.c")).eqls(["/", "＿", 5]);
-            expect(await value("fr")).eqls(["/", 2, 3]);
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
-        });
+                await updateFractionInputValue({
+                    latex: "5",
+                    part: "denominator",
+                    componentIdx: await resolvePathToNodeIdx("cc.c"),
+                    core,
+                });
+                expect(await value("cc.c")).eqls(["/", "＿", 5]);
+                expect(await value("fr")).eqls(["/", 2, 3]);
+                expect(getDiagnosticsByType(core).warnings).eqls([]);
+            },
+        );
 
-        it("extend shows its source's value, with no warning", async () => {
-            const { core, resolvePathToNodeIdx, parts, value } =
-                await setupCopy("extend");
-            expect(await parts("cc.c")).eqls(twoParts);
-            expect(await value("cc.c")).eqls(["/", 2, 3]);
+        it(
+            "extend shows its source's value, with no warning",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx, parts, value } =
+                    await setupCopy("extend");
+                expect(await parts("cc.c")).eqls(twoParts);
+                expect(await value("cc.c")).eqls(["/", 2, 3]);
 
-            await updateFractionInputValue({
-                latex: "7",
-                part: "numerator",
-                componentIdx: await resolvePathToNodeIdx("cc.c"),
-                core,
-            });
-            expect(await value("cc.c")).eqls(["/", 7, 3]);
-            expect(await value("fr")).eqls(["/", 7, 3]);
-            // no `doenet-w0169` for children it ignores
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
-        });
+                await updateFractionInputValue({
+                    latex: "7",
+                    part: "numerator",
+                    componentIdx: await resolvePathToNodeIdx("cc.c"),
+                    core,
+                });
+                expect(await value("cc.c")).eqls(["/", 7, 3]);
+                expect(await value("fr")).eqls(["/", 7, 3]);
+                // no `doenet-w0169` for children it ignores
+                expect(getDiagnosticsByType(core).warnings).eqls([]);
+            },
+        );
     });
 
     // A `<fractionInput>` made from a property of another, a math, had no
@@ -754,14 +779,51 @@ describe("FractionInput tag tests @group3", async () => {
             ["fractionInput", `copyWithState="$g.denominator"`],
             ["mathInput", `extend="$g.value"`],
         ]) {
-            it(`<${tag} ${written}/> is an error, as from a math`, async () => {
-                const source = written.split('"')[1];
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                `<${tag} ${written}/> is an error, as from a math`,
+                { tags: principle("REF-5") },
+                async () => {
+                    const source = written.split('"')[1];
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
 <fractionInput name="g"/>
 <${tag} name="f" ${written}/>
 <math name="m">1/2</math>
 <${tag} name="fm" extend="$m"/>
+`,
+                        },
+                    );
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("f")]
+                            .componentType,
+                    ).eq("_error");
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    expect(warnings).eqls([]);
+                    expect(errors.map((e) => e.code)).eqls([
+                        "doenet-e0062",
+                        "doenet-e0062",
+                    ]);
+                    expect(errors[0].message).contains(
+                        `A \`<${tag}>\` can't be made from \`${source}\`, a \`<math>\`: an input isn't the same thing as its value. To edit \`${source}\`, write \`<${tag}>${source}</${tag}>\`.`,
+                    );
+                    expect(errors[0].position?.start.line).eq(3);
+                },
+            );
+        }
+
+        it(
+            "from the fraction input itself it has its two boxes",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+<fractionInput name="g"/>
+<fractionInput name="f" extend="$g"/>
 `,
                 });
                 const stateVariables = await core.returnAllStateVariables(
@@ -769,39 +831,12 @@ describe("FractionInput tag tests @group3", async () => {
                     true,
                 );
                 expect(
-                    stateVariables[await resolvePathToNodeIdx("f")]
-                        .componentType,
-                ).eq("_error");
-                const { errors, warnings } = getDiagnosticsByType(core);
-                expect(warnings).eqls([]);
-                expect(errors.map((e) => e.code)).eqls([
-                    "doenet-e0062",
-                    "doenet-e0062",
-                ]);
-                expect(errors[0].message).contains(
-                    `A \`<${tag}>\` can't be made from \`${source}\`, a \`<math>\`: an input isn't the same thing as its value. To edit \`${source}\`, write \`<${tag}>${source}</${tag}>\`.`,
-                );
-                expect(errors[0].position?.start.line).eq(3);
-            });
-        }
-
-        it("from the fraction input itself it has its two boxes", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
-<fractionInput name="g"/>
-<fractionInput name="f" extend="$g"/>
-`,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("f")
-                ].activeChildren.map((child: any) => child.componentType),
-            ).eqls(["_fractionInputComponent", "_fractionInputComponent"]);
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-        });
+                    stateVariables[
+                        await resolvePathToNodeIdx("f")
+                    ].activeChildren.map((child: any) => child.componentType),
+                ).eqls(["_fractionInputComponent", "_fractionInputComponent"]);
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+            },
+        );
     });
 });

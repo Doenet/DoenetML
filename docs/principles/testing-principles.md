@@ -12,14 +12,16 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/`.
 
 | Suite | Size | Character |
 |---|---|---|
-| JS worker Vitest (`T/`) | about 4,985 tests in 233 files | the parity oracle |
-| `T/tagSpecific/` | 3,556 tests in 137 files | one file per tag; mixes behavior, math correctness and rendering |
-| `T/prefigure/` | about 510 | PreFigure output, i.e. rendering |
-| `T/copying/` | 300 | references, extend and copy. Most of the principle-stating files live here |
-| `T/diagnostics/` | 155 | errors, warnings, circularity |
-| `T/utils/` | 126 | persistence (34), renderer update lanes, internal helpers |
-| `T/answerValidation/` | 100 | grading semantics |
-| `T/baseComponent/` | 78 | propagation (11), style overrides, commas, and **28 tests of core internals** |
+| JS worker Vitest (`T/`) | 14,981 tests in 350 files (December 10, 2026, before #2858 added about 11; 4,985 in 233 when this was first written) | the parity oracle. 4,332 tests carry a principle tag and 6,761 the `internal` tag (§2.2) |
+| `T/tagSpecific/` | 5,010 tests in 177 files | one file per tag; mixes behavior, math correctness and rendering |
+| `T/prefigure/` | 518 | PreFigure output, i.e. rendering |
+| `T/copying/` | 1,544 | references, extend and copy. Most of the principle-stating files live here |
+| `T/diagnostics/` | 1,804 | errors, warnings, circularity |
+| `T/utils/` | 182 | persistence, renderer update lanes, internal helpers |
+| `T/answerValidation/` | 163 | grading semantics |
+| `T/conformance/` | 3,235 | the collection conformance matrix (#2712): every source of several things × every behavior |
+| `T/docsExamples/` | 1,879 | the documentation's examples, loaded |
+| `T/baseComponent/` | 86 | propagation, style overrides, commas, and tests of core internals |
 | Rust core | 300 `#[test]` | about 52 name-resolution tests are author-observable, because the JS core uses this resolver; the rest are internal |
 | Parser | 197 | `macro-parse` and `normalize-dast` pin author syntax and are core-independent |
 | Cypress | 794 tests in 118 specs | almost all rendering and UI; `DocViewer/saveLoadState.cy.js` is the end-to-end reload test |
@@ -57,8 +59,9 @@ how constructions behave.
 
   Two public APIs on the core would turn those into behavioral tests: `diagnostics()`, and a
   normalized rendered-tree query.
-- **The parity report is grouped by gap** (missing prop, missing action, …), not by principle. It
-  cannot answer "does the new core satisfy every Tier 1 principle?".
+- **The parity report was grouped by gap** (missing prop, missing action, …), not by principle, so
+  it could not answer "does the new core satisfy every Tier 1 principle?". It now has a table by
+  principle and tier as well (§2.2).
 - **Cypress tests select by component index.** Most build `#_id_<index>` from an index they
   look up during the test. That is fine within one load, but not across a reload (SAVE-5); PR
   #2364 fixes the one active test that carried indices across `cy.reload()`. Nine selectors
@@ -176,8 +179,35 @@ it("a copy of an extend pastes what the extend names", { tags: principle("CPY-4"
 - `T/tagSpecific/sectionWeight.test.ts` is the worked example. [`AGENTS.md`](../../AGENTS.md)
   says how to tag a new test.
 
-Still to do (#2812 part 2): tagging the existing files, seeding `internal`, the conformance
-matrix's groups, and the reports by principle.
+**Done: the existing tests tagged, `internal`, and the reports** (#2812 part 2):
+- The files whose tests named a principle id in a test name, a `describe` name or a doc comment
+  are tagged (counted on December 10, 2026, before #2858's merge): 144 files carry a
+  `principle()` tag, 4,332 tests in all (2,634 Tier 1, 1,688 Tier 2, 10 Tier 3), naming 74 of the 121 principles. Each test was read and tagged with what it
+  checks, which is not always the id its name mentions; a mention in passing was left untagged.
+  Untagged tests are the remaining files, to be tagged by family in later small PRs.
+- `internal` is seeded by one mechanical rule, written in [`AGENTS.md`](../../AGENTS.md)
+  ("Tagging tests by principle"): a test is `internal` if it, or a helper in its file that it
+  calls, reads `core.core` (other than its diagnostics and `saveImmediately`),
+  `componentInfoObjects`, an entry's `activeChildren`, `replacements` or `sharedParameters`, or a
+  `stateValues` name (written `stateValues.x` or `stateValues["x"]`) that no component lists as a
+  public property in the schema, or if it calls a
+  shared test helper that reads them (`AGENTS.md` lists them: `withListEntriesAsComponents`,
+  `componentOrListEntry`, `censusOfCore` and others; not the action helpers). The
+  `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks keep their `skipIf` and are tagged
+  `internal` too. 6,761 tests are `internal`, 3,235 of them the conformance matrix's, which reads
+  its cells' text through `core.core.components`. The seed is textual, so approximate: a run
+  that logged each test's reads found about 276 tests outside `internal` that read a private
+  state variable by a string name or through a variable, and, in the ten files where a helper's
+  text decides, at most about 230 inside it that read nothing private (they call a file-local
+  helper whose text reads private state in a branch or nested function they never reach).
+  Deriving the tag from such a run is the next step.
+- The conformance matrix's rows carry the principles their comments name (`ROW_PRINCIPLES`);
+  rows that name only decisions are untagged.
+- `packages/rust-parity`'s dashboard has a first table "by principle and tier", for the Rust core
+  and (from `npm run parity:js-tests`) the JavaScript core: for each id, and each second-tier
+  part, the tests that hold, the known gaps (`it.fails`), the failures by kind, the same without
+  `internal`, and the untagged tests as "unclassified". On the JavaScript core every tagged test
+  holds but the matrix's 295 known gaps, all Tier 1.
 
 ### 2.3 Schema-driven sweeps
 `packages/static-assets/src/generated/doenet-schema.json` lists all 269 elements, with their

@@ -191,7 +191,7 @@ describe("container words follow the document locale @group4", () => {
             };
         }
 
-        it("renders English by default", async () => {
+        it("renders English by default", { tags: ["internal"] }, async () => {
             expect(await labels()).toEqual({
                 previousLabel: "Previous",
                 nextLabel: "Next",
@@ -200,14 +200,18 @@ describe("container words follow the document locale @group4", () => {
             });
         });
 
-        it("renders the document's words when it declares a language", async () => {
-            expect(await labels("es")).toEqual({
-                previousLabel: "Anterior",
-                nextLabel: "Siguiente",
-                pageLabel: "Página",
-                pageStatus: "Página 1 de 3",
-            });
-        });
+        it(
+            "renders the document's words when it declares a language",
+            { tags: ["internal"] },
+            async () => {
+                expect(await labels("es")).toEqual({
+                    previousLabel: "Anterior",
+                    nextLabel: "Siguiente",
+                    pageLabel: "Página",
+                    pageStatus: "Página 1 de 3",
+                });
+            },
+        );
 
         it("passes authored labels through verbatim, in every language", async () => {
             // The author chose these words for their document. Translating

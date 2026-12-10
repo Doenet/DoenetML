@@ -12,8 +12,11 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("addChildren for non-graph parents @group4", () => {
-    it("add and delete children of a stickyGroup inside a graph", async () => {
-        const doenetML = `
+    it(
+        "add and delete children of a stickyGroup inside a graph",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <graph name="g">
       <stickyGroup name="sg">
         <point name="P">(1,2)</point>
@@ -26,49 +29,53 @@ describe("addChildren for non-graph parents @group4", () => {
     <callAction name="deletePoint" target="$sg" actionName="deleteChildren" number="1" />
     `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        async function check_counts(numObjects: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sg = stateVariables[await resolvePathToNodeIdx("sg")];
-            expect(sg.stateValues.numObjects).eq(numObjects);
+            async function check_counts(numObjects: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sg = stateVariables[await resolvePathToNodeIdx("sg")];
+                expect(sg.stateValues.numObjects).eq(numObjects);
 
-            // The graph sees each point plus the stickyGroup itself as
-            // graphical descendants.
-            const g = stateVariables[await resolvePathToNodeIdx("g")];
-            expect(g.stateValues.graphicalDescendants.length).eq(
-                numObjects + 1,
-            );
-        }
+                // The graph sees each point plus the stickyGroup itself as
+                // graphical descendants.
+                const g = stateVariables[await resolvePathToNodeIdx("g")];
+                expect(g.stateValues.graphicalDescendants.length).eq(
+                    numObjects + 1,
+                );
+            }
 
-        await check_counts(1);
+            await check_counts(1);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addPoint"),
-            core,
-        });
-        await check_counts(2);
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addPoint"),
+                core,
+            });
+            await check_counts(2);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addPoint"),
-            core,
-        });
-        await check_counts(3);
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addPoint"),
+                core,
+            });
+            await check_counts(3);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("deletePoint"),
-            core,
-        });
-        await check_counts(2);
-    });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("deletePoint"),
+                core,
+            });
+            await check_counts(2);
+        },
+    );
 
-    it("add and delete a graph child of a section", async () => {
-        const doenetML = `
+    it(
+        "add and delete a graph child of a section",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <section name="sec">
       <title>My section</title>
       <graph name="g0">
@@ -86,41 +93,45 @@ describe("addChildren for non-graph parents @group4", () => {
     <callAction name="deleteGraph" target="$sec" actionName="deleteChildren" number="1" />
     `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        async function check_num_points(n: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                entriesOrReplacements(
-                    core,
-                    stateVariables,
-                    await resolvePathToNodeIdx("col"),
-                ).length,
-            ).eq(n);
-        }
+            async function check_num_points(n: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    entriesOrReplacements(
+                        core,
+                        stateVariables,
+                        await resolvePathToNodeIdx("col"),
+                    ).length,
+                ).eq(n);
+            }
 
-        await check_num_points(1);
+            await check_num_points(1);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addGraph"),
-            core,
-        });
-        await check_num_points(2);
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addGraph"),
+                core,
+            });
+            await check_num_points(2);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("deleteGraph"),
-            core,
-        });
-        await check_num_points(1);
-    });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("deleteGraph"),
+                core,
+            });
+            await check_num_points(1);
+        },
+    );
 
-    it("add and delete children of a problem", async () => {
-        const doenetML = `
+    it(
+        "add and delete children of a problem",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <problem name="prob">
       <title>My problem</title>
       <p>Intro.</p>
@@ -136,35 +147,36 @@ describe("addChildren for non-graph parents @group4", () => {
     <callAction name="deleteGraph" target="$prob" actionName="deleteChildren" number="1" />
     `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        async function check_num_graphs(n: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const col = stateVariables[await resolvePathToNodeIdx("col")];
-            expect(col.replacements?.length ?? 0).eq(n);
-        }
+            async function check_num_graphs(n: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const col = stateVariables[await resolvePathToNodeIdx("col")];
+                expect(col.replacements?.length ?? 0).eq(n);
+            }
 
-        await check_num_graphs(0);
+            await check_num_graphs(0);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addGraph"),
-            core,
-        });
-        await check_num_graphs(1);
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addGraph"),
+                core,
+            });
+            await check_num_graphs(1);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("deleteGraph"),
-            core,
-        });
-        await check_num_graphs(0);
-    });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("deleteGraph"),
+                core,
+            });
+            await check_num_graphs(0);
+        },
+    );
 
-    it("add and delete rows of a tabular", async () => {
+    it("add and delete rows of a tabular", { tags: ["internal"] }, async () => {
         const doenetML = `
     <tabular name="t">
       <row><cell>a</cell><cell>b</cell></row>
@@ -390,8 +402,11 @@ describe("addChildren for non-graph parents @group4", () => {
         await check_first_rows(["a", "", ""], ["a", "", ""]);
     });
 
-    it("a tabular with no rows written takes rows, and deleting more than were added deletes them all", async () => {
-        const doenetML = `
+    it(
+        "a tabular with no rows written takes rows, and deleting more than were added deletes them all",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <tabular name="t"></tabular>
     <p name="n">$t.numColumns</p>
 
@@ -401,54 +416,58 @@ describe("addChildren for non-graph parents @group4", () => {
     </callAction>
     `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        async function check(numRows: number, numColumns: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const t = stateVariables[await resolvePathToNodeIdx("t")];
-            expect(t.activeChildren.length).eq(numRows);
-            expect(t.stateValues.numColumns).eq(numColumns);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                    .text,
-            ).eq(String(numColumns));
-        }
+            async function check(numRows: number, numColumns: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const t = stateVariables[await resolvePathToNodeIdx("t")];
+                expect(t.activeChildren.length).eq(numRows);
+                expect(t.stateValues.numColumns).eq(numColumns);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                        .text,
+                ).eq(String(numColumns));
+            }
 
-        await check(0, 0);
+            await check(0, 0);
 
-        // Nothing has been added, so there is nothing to delete.
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("deleteRows"),
-            core,
-        });
-        await check(0, 0);
+            // Nothing has been added, so there is nothing to delete.
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("deleteRows"),
+                core,
+            });
+            await check(0, 0);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addRow"),
-            core,
-        });
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addRow"),
-            core,
-        });
-        await check(2, 3);
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addRow"),
+                core,
+            });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addRow"),
+                core,
+            });
+            await check(2, 3);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("deleteRows"),
-            core,
-        });
-        await check(0, 0);
-    });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("deleteRows"),
+                core,
+            });
+            await check(0, 0);
+        },
+    );
 
-    it("rows added to an extend of a tabular are the extend's own", async () => {
-        // A `<tabular>` is content, so an extend of it may be given rows of
-        // its own; rows added through it go after those, not to its source.
-        const doenetML = `
+    it(
+        "rows added to an extend of a tabular are the extend's own",
+        { tags: ["internal"] },
+        async () => {
+            // A `<tabular>` is content, so an extend of it may be given rows of
+            // its own; rows added through it go after those, not to its source.
+            const doenetML = `
     <tabular name="t"><row><cell>a</cell></row></tabular>
     <tabular extend="$t" name="t2"><row><cell>b</cell></row></tabular>
 
@@ -458,46 +477,50 @@ describe("addChildren for non-graph parents @group4", () => {
     <callAction name="deleteRow" target="$t2" actionName="deleteChildren" number="1" />
     `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        async function check(t: string[], t2: string[]) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const rowTexts = async (name: string) =>
-                stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].activeChildren.map(
-                    (row: any) =>
-                        stateVariables[
-                            stateVariables[row.componentIdx].activeChildren[0]
-                                .componentIdx
-                        ].stateValues.text,
+            async function check(t: string[], t2: string[]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
-            expect(await rowTexts("t")).eqls(t);
-            expect(await rowTexts("t2")).eqls(t2);
-        }
+                const rowTexts = async (name: string) =>
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].activeChildren.map(
+                        (row: any) =>
+                            stateVariables[
+                                stateVariables[row.componentIdx]
+                                    .activeChildren[0].componentIdx
+                            ].stateValues.text,
+                    );
+                expect(await rowTexts("t")).eqls(t);
+                expect(await rowTexts("t2")).eqls(t2);
+            }
 
-        await check(["a"], ["a", "b"]);
+            await check(["a"], ["a", "b"]);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addRow"),
-            core,
-        });
-        await check(["a"], ["a", "b", "c"]);
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addRow"),
+                core,
+            });
+            await check(["a"], ["a", "b", "c"]);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("deleteRow"),
-            core,
-        });
-        await check(["a"], ["a", "b"]);
-    });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("deleteRow"),
+                core,
+            });
+            await check(["a"], ["a", "b"]);
+        },
+    );
 
-    it("rows added to a tabular and cells added to a spreadsheet are restored from saved state", async () => {
-        const doenetML = `
+    it(
+        "rows added to a tabular and cells added to a spreadsheet are restored from saved state",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <tabular name="t">
       <row><cell>a</cell></row>
     </tabular>
@@ -513,51 +536,54 @@ describe("addChildren for non-graph parents @group4", () => {
     </callAction>
     `;
 
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
 
-        async function check() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const t = stateVariables[await resolvePathToNodeIdx("t")];
-            expect(
-                t.activeChildren.map(
-                    (row: any) =>
-                        stateVariables[
-                            stateVariables[row.componentIdx].activeChildren[0]
-                                .componentIdx
-                        ].stateValues.text,
-                ),
-            ).eqls(["a", "b"]);
-            const cells =
-                stateVariables[await resolvePathToNodeIdx("s")].stateValues
-                    .cells;
-            expect([cells[0][0], cells[1][0]]).eqls(["a", "b"]);
-        }
+            async function check() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const t = stateVariables[await resolvePathToNodeIdx("t")];
+                expect(
+                    t.activeChildren.map(
+                        (row: any) =>
+                            stateVariables[
+                                stateVariables[row.componentIdx]
+                                    .activeChildren[0].componentIdx
+                            ].stateValues.text,
+                    ),
+                ).eqls(["a", "b"]);
+                const cells =
+                    stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                        .cells;
+                expect([cells[0][0], cells[1][0]]).eqls(["a", "b"]);
+            }
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addRow"),
-            core,
-        });
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addCell"),
-            core,
-        });
-        await check();
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addRow"),
+                core,
+            });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addCell"),
+                core,
+            });
+            await check();
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        await check();
-    });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            await check();
+        },
+    );
 
     it.each(["aside", "proof"])(
         "does not create children added to a postponed %s until opened",
+        { tags: ["internal"] },
         async (sectionType) => {
             const doenetML = `
     <${sectionType} name="section" postponeRendering>
@@ -604,6 +630,7 @@ describe("addChildren for non-graph parents @group4", () => {
 
     it.each(["aside", "proof"])(
         "creates children added to a non-postponed %s before it is opened",
+        { tags: ["internal"] },
         async (sectionType) => {
             const doenetML = `
     <${sectionType} name="section">
@@ -719,64 +746,76 @@ describe("saved state of children added by addChildren (#2760) @group4", () => {
             .map((child: any) => child.stateValues.value);
     }
 
-    it("each added group costs a few bytes, and restores with the values it was added with", async () => {
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML: flipDoenetML,
-        });
+    it(
+        "each added group costs a few bytes, and restores with the values it was added with",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML: flipDoenetML,
+                });
 
-        await flipAndRecord({ core, resolvePathToNodeIdx, heads: true });
-        await core.saveImmediately();
-        const sizeAfterOne = JSON.stringify(
-            savedDynamicChildren(scoreState.state).value,
-            serializedComponentsReplacer,
-        ).length;
+            await flipAndRecord({ core, resolvePathToNodeIdx, heads: true });
+            await core.saveImmediately();
+            const sizeAfterOne = JSON.stringify(
+                savedDynamicChildren(scoreState.state).value,
+                serializedComponentsReplacer,
+            ).length;
 
-        const heads = [
-            false,
-            true,
-            true,
-            false,
-            false,
-            true,
-            false,
-            true,
-            true,
-        ];
-        for (const h of heads) {
-            await flipAndRecord({ core, resolvePathToNodeIdx, heads: h });
-        }
-        await core.saveImmediately();
-        const { value } = savedDynamicChildren(scoreState.state);
-        const sizeAfterTen = JSON.stringify(
-            value,
-            serializedComponentsReplacer,
-        ).length;
+            const heads = [
+                false,
+                true,
+                true,
+                false,
+                false,
+                true,
+                false,
+                true,
+                true,
+            ];
+            for (const h of heads) {
+                await flipAndRecord({ core, resolvePathToNodeIdx, heads: h });
+            }
+            await core.saveImmediately();
+            const { value } = savedDynamicChildren(scoreState.state);
+            const sizeAfterTen = JSON.stringify(
+                value,
+                serializedComponentsReplacer,
+            ).length;
 
-        // One copy of the callAction's children, however many groups.
-        expect(value.sources).toHaveLength(1);
-        expect(value.groups).eqls(Array(10).fill(0));
-        expect((sizeAfterTen - sizeAfterOne) / 9).toBeLessThan(10);
+            // One copy of the callAction's children, however many groups.
+            expect(value.sources).toHaveLength(1);
+            expect(value.groups).eqls(Array(10).fill(0));
+            expect((sizeAfterTen - sizeAfterOne) / 9).toBeLessThan(10);
 
-        let numHeads = 0;
-        const expected: number[] = [];
-        for (const [i, h] of [true, ...heads].entries()) {
-            numHeads += h ? 1 : 0;
-            expected.push(i + 1, numHeads, 1);
-        }
-        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
+            let numHeads = 0;
+            const expected: number[] = [];
+            for (const [i, h] of [true, ...heads].entries()) {
+                numHeads += h ? 1 : 0;
+                expected.push(i + 1, numHeads, 1);
+            }
+            expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(
+                expected,
+            );
 
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: flipDoenetML,
-            initialState: scoreState.state,
-        }));
-        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
-    });
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: flipDoenetML,
+                initialState: scoreState.state,
+            }));
+            expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(
+                expected,
+            );
+        },
+    );
 
-    it("each added group of 101 components costs a few bytes", async () => {
-        const points = [...Array(100).keys()]
-            .map((i) => `<point>(${i}, $n)</point>`)
-            .join("");
-        const doenetML = `
+    it(
+        "each added group of 101 components costs a few bytes",
+        { tags: ["internal"] },
+        async () => {
+            const points = [...Array(100).keys()]
+                .map((i) => `<point>(${i}, $n)</point>`)
+                .join("");
+            const doenetML = `
     <number name="numFlips">0</number>
     <updateValue name="flip" target="$numFlips" newValue="$numFlips+1" />
     <graph name="g" />
@@ -785,48 +824,54 @@ describe("saved state of children added by addChildren (#2760) @group4", () => {
       ${points}
     </callAction>
     `;
-        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
-            {
-                doenetML,
-            },
-        );
+            const { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
 
-        async function click() {
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx("flip"),
-                core,
-            });
-            await callAction({
-                componentIdx: await resolvePathToNodeIdx("record"),
-                core,
-            });
-        }
+            async function click() {
+                await updateValue({
+                    componentIdx: await resolvePathToNodeIdx("flip"),
+                    core,
+                });
+                await callAction({
+                    componentIdx: await resolvePathToNodeIdx("record"),
+                    core,
+                });
+            }
 
-        await click();
-        await core.saveImmediately();
-        const sizeAfterOne = JSON.stringify(
-            savedDynamicChildren(scoreState.state).value,
-            serializedComponentsReplacer,
-        ).length;
-        for (let i = 0; i < 4; i++) {
             await click();
-        }
-        await core.saveImmediately();
-        const sizeAfterFive = JSON.stringify(
-            savedDynamicChildren(scoreState.state).value,
-            serializedComponentsReplacer,
-        ).length;
+            await core.saveImmediately();
+            const sizeAfterOne = JSON.stringify(
+                savedDynamicChildren(scoreState.state).value,
+                serializedComponentsReplacer,
+            ).length;
+            for (let i = 0; i < 4; i++) {
+                await click();
+            }
+            await core.saveImmediately();
+            const sizeAfterFive = JSON.stringify(
+                savedDynamicChildren(scoreState.state).value,
+                serializedComponentsReplacer,
+            ).length;
 
-        expect((sizeAfterFive - sizeAfterOne) / 4).toBeLessThan(10);
+            expect((sizeAfterFive - sizeAfterOne) / 4).toBeLessThan(10);
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].activeChildren,
-        ).toHaveLength(5 * 101);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].activeChildren,
+            ).toHaveLength(5 * 101);
+        },
+    );
 
-    it("stores each distinct source once, and deleting groups drops sources no group uses", async () => {
-        const doenetML = `
+    it(
+        "stores each distinct source once, and deleting groups drops sources no group uses",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <graph name="g" />
     <callAction name="addA" actionName="addChildren" target="$g">
       <point>(1,2)</point>
@@ -836,121 +881,134 @@ describe("saved state of children added by addChildren (#2760) @group4", () => {
     </callAction>
     <callAction name="del" actionName="deleteChildren" target="$g" number="2" />
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
 
-        async function points() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[
-                await resolvePathToNodeIdx("g")
-            ].activeChildren.map((child: any) =>
-                stateVariables[child.componentIdx].stateValues.xs.map(
-                    (x: any) => x.tree,
-                ),
-            );
-        }
+            async function points() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[
+                    await resolvePathToNodeIdx("g")
+                ].activeChildren.map((child: any) =>
+                    stateVariables[child.componentIdx].stateValues.xs.map(
+                        (x: any) => x.tree,
+                    ),
+                );
+            }
 
-        for (const name of ["addA", "addB", "addA", "addB"]) {
+            for (const name of ["addA", "addB", "addA", "addB"]) {
+                await callAction({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            await core.saveImmediately();
+            let { value } = savedDynamicChildren(scoreState.state);
+            expect(value.sources).toHaveLength(2);
+            expect(value.groups).eqls([0, 1, 0, 1]);
+
+            // Deleting the last two groups and then the next leaves only a group
+            // made from `addA`, so `addB`'s children are no longer saved.
             await callAction({
-                componentIdx: await resolvePathToNodeIdx(name),
+                componentIdx: await resolvePathToNodeIdx("del"),
                 core,
             });
-        }
-        await core.saveImmediately();
-        let { value } = savedDynamicChildren(scoreState.state);
-        expect(value.sources).toHaveLength(2);
-        expect(value.groups).eqls([0, 1, 0, 1]);
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("g"),
+                actionName: "deleteChildren",
+                args: { number: 1 },
+            });
+            expect(await points()).eqls([[1, 2]]);
+            await core.saveImmediately();
+            ({ value } = savedDynamicChildren(scoreState.state));
+            expect(value.sources).toHaveLength(1);
+            expect(value.groups).eqls([0]);
 
-        // Deleting the last two groups and then the next leaves only a group
-        // made from `addA`, so `addB`'s children are no longer saved.
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("del"),
-            core,
-        });
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("g"),
-            actionName: "deleteChildren",
-            args: { number: 1 },
-        });
-        expect(await points()).eqls([[1, 2]]);
-        await core.saveImmediately();
-        ({ value } = savedDynamicChildren(scoreState.state));
-        expect(value.sources).toHaveLength(1);
-        expect(value.groups).eqls([0]);
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addB"),
+                core,
+            });
+            expect(await points()).eqls([
+                [1, 2],
+                [3, 4],
+                [5, 6],
+            ]);
+            await core.saveImmediately();
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addB"),
-            core,
-        });
-        expect(await points()).eqls([
-            [1, 2],
-            [3, 4],
-            [5, 6],
-        ]);
-        await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            expect(await points()).eqls([
+                [1, 2],
+                [3, 4],
+                [5, 6],
+            ]);
+        },
+    );
 
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        expect(await points()).eqls([
-            [1, 2],
-            [3, 4],
-            [5, 6],
-        ]);
-    });
+    it(
+        "restores a state saved in the earlier format, one serialized group per added group",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML: flipDoenetML,
+                });
+            for (const heads of [true, false, true]) {
+                await flipAndRecord({ core, resolvePathToNodeIdx, heads });
+            }
+            const expected = [1, 1, 1, 2, 1, 1, 3, 2, 1];
+            expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(
+                expected,
+            );
+            await core.saveImmediately();
 
-    it("restores a state saved in the earlier format, one serialized group per added group", async () => {
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML: flipDoenetML,
-        });
-        for (const heads of [true, false, true]) {
-            await flipAndRecord({ core, resolvePathToNodeIdx, heads });
-        }
-        const expected = [1, 1, 1, 2, 1, 1, 3, 2, 1];
-        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
-        await core.saveImmediately();
+            // Rewrite the saved value as the earlier format stored it.
+            const { parsed, stateId, value } = savedDynamicChildren(
+                scoreState.state,
+            );
+            parsed[stateId].dynamicChildren = value.groups.map(
+                (ind: number) => ({
+                    type: "serialized",
+                    componentType: "group",
+                    componentIdx: 0,
+                    attributes: {},
+                    doenetAttributes: {},
+                    state: {},
+                    children: value.sources[ind],
+                }),
+            );
+            const legacyState = JSON.stringify(
+                parsed,
+                serializedComponentsReplacer,
+            );
 
-        // Rewrite the saved value as the earlier format stored it.
-        const { parsed, stateId, value } = savedDynamicChildren(
-            scoreState.state,
-        );
-        parsed[stateId].dynamicChildren = value.groups.map((ind: number) => ({
-            type: "serialized",
-            componentType: "group",
-            componentIdx: 0,
-            attributes: {},
-            doenetAttributes: {},
-            state: {},
-            children: value.sources[ind],
-        }));
-        const legacyState = JSON.stringify(
-            parsed,
-            serializedComponentsReplacer,
-        );
+            ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
+                doenetML: flipDoenetML,
+                initialState: legacyState,
+            }));
+            expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(
+                expected,
+            );
 
-        ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML: flipDoenetML,
-            initialState: legacyState,
-        }));
-        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls(expected);
-
-        // A group added after the restore is saved in the new format, with
-        // the earlier groups folded into one source.
-        await flipAndRecord({ core, resolvePathToNodeIdx, heads: false });
-        expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls([
-            ...expected,
-            4,
-            2,
-            1,
-        ]);
-        await core.saveImmediately();
-        const saved = savedDynamicChildren(scoreState.state).value;
-        expect(saved.sources).toHaveLength(1);
-        expect(saved.groups).eqls([0, 0, 0, 0]);
-    });
+            // A group added after the restore is saved in the new format, with
+            // the earlier groups folded into one source.
+            await flipAndRecord({ core, resolvePathToNodeIdx, heads: false });
+            expect(await addedNumbers(core, resolvePathToNodeIdx)).eqls([
+                ...expected,
+                4,
+                2,
+                1,
+            ]);
+            await core.saveImmediately();
+            const saved = savedDynamicChildren(scoreState.state).value;
+            expect(saved.sources).toHaveLength(1);
+            expect(saved.groups).eqls([0, 0, 0, 0]);
+        },
+    );
 });

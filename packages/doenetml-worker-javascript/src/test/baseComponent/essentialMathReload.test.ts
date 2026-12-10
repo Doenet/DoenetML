@@ -168,44 +168,48 @@ describe("Essential math values after a reload @group4", async () => {
         ["polygon", movePolygon],
         ["polyline", movePolyline],
     ] as const) {
-        it(`the desired vertices of a dragged ${componentType} reload as maths`, async () => {
-            const doenetML = `
+        it(
+            `the desired vertices of a dragged ${componentType} reload as maths`,
+            { tags: ["internal"] },
+            async () => {
+                const doenetML = `
     <graph>
         <${componentType} name="p" vertices="(1,2) (3,4) (5,1)" />
     </graph>
     `;
 
-            const { core, resolvePathToNodeIdx } = await dragSaveAndReload({
-                doenetML,
-                drag: async ({ core, resolvePathToNodeIdx }) =>
-                    move({
-                        componentIdx: await resolvePathToNodeIdx("p"),
-                        pointCoords: {
-                            0: [7.2, 8.1],
-                            1: [9.2, 10.1],
-                            2: [11.2, 7.1],
-                        },
-                        core,
-                    }),
-            });
+                const { core, resolvePathToNodeIdx } = await dragSaveAndReload({
+                    doenetML,
+                    drag: async ({ core, resolvePathToNodeIdx }) =>
+                        move({
+                            componentIdx: await resolvePathToNodeIdx("p"),
+                            pointCoords: {
+                                0: [7.2, 8.1],
+                                1: [9.2, 10.1],
+                                2: [11.2, 7.1],
+                            },
+                            core,
+                        }),
+                });
 
-            const stateValues = (
-                await core.returnAllStateVariables(false, true)
-            )[await resolvePathToNodeIdx("p")].stateValues;
-            for (const vertex of stateValues.desiredUnconstrainedVertices) {
-                for (const x of vertex) {
-                    expect(x).toBeInstanceOf(me.class);
+                const stateValues = (
+                    await core.returnAllStateVariables(false, true)
+                )[await resolvePathToNodeIdx("p")].stateValues;
+                for (const vertex of stateValues.desiredUnconstrainedVertices) {
+                    for (const x of vertex) {
+                        expect(x).toBeInstanceOf(me.class);
+                    }
                 }
-            }
-            expect(
-                stateValues.desiredUnconstrainedVertices.map((v: any) =>
-                    v.map((x: any) => x.tree),
-                ),
-            ).eqls([
-                [7.2, 8.1],
-                [9.2, 10.1],
-                [11.2, 7.1],
-            ]);
-        });
+                expect(
+                    stateValues.desiredUnconstrainedVertices.map((v: any) =>
+                        v.map((x: any) => x.tree),
+                    ),
+                ).eqls([
+                    [7.2, 8.1],
+                    [9.2, 10.1],
+                    [11.2, 7.1],
+                ]);
+            },
+        );
     }
 });

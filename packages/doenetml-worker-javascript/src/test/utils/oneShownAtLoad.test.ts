@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { principle } from "../principles/principle";
 import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
 import {
     isOneShownThingAtLoad,
@@ -74,86 +75,131 @@ describe("one definition of a one-shown-thing at load", () => {
     const shown = (node: SerializedComponent) =>
         isOneShownThingAtLoad(node, componentAt, componentInfoObjects);
 
-    it("a conditionalContent, also with copy or extend", () => {
-        const cc = tag("conditionalContent", [tag("case", [tag("math")])]);
-        expect(shown(cc)).toBe(true);
-        expect(shown(copyOf(cc, "conditionalContent"))).toBe(true);
-    });
+    it(
+        "a conditionalContent, also with copy or extend",
+        { tags: [...principle("COLL-1"), "internal"] },
+        () => {
+            const cc = tag("conditionalContent", [tag("case", [tag("math")])]);
+            expect(shown(cc)).toBe(true);
+            expect(shown(copyOf(cc, "conditionalContent"))).toBe(true);
+        },
+    );
 
-    it("a select with no numToSelect or a literal 1; another literal or a reference is a collection", () => {
-        expect(shown(tag("select", [option(), option()]))).toBe(true);
-        expect(
-            shown(tag("select", [option(), option()], { numToSelect: "1" })),
-        ).toBe(true);
-        expect(
-            shown(tag("select", [option(), option()], { numToSelect: " 1 " })),
-        ).toBe(true);
-        expect(
-            shown(tag("select", [option(), option()], { numToSelect: "2" })),
-        ).toBe(false);
-        expect(
-            shown(tag("select", [option(), option()], { numToSelect: "$n" })),
-        ).toBe(false);
-    });
+    it(
+        "a select with no numToSelect or a literal 1; another literal or a reference is a collection",
+        { tags: [...principle("COLL-1"), "internal"] },
+        () => {
+            expect(shown(tag("select", [option(), option()]))).toBe(true);
+            expect(
+                shown(
+                    tag("select", [option(), option()], { numToSelect: "1" }),
+                ),
+            ).toBe(true);
+            expect(
+                shown(
+                    tag("select", [option(), option()], { numToSelect: " 1 " }),
+                ),
+            ).toBe(true);
+            expect(
+                shown(
+                    tag("select", [option(), option()], { numToSelect: "2" }),
+                ),
+            ).toBe(false);
+            expect(
+                shown(
+                    tag("select", [option(), option()], { numToSelect: "$n" }),
+                ),
+            ).toBe(false);
+        },
+    );
 
-    it("the other choosers and samplers pick one by default", () => {
-        for (const chooser of [
-            "selectFromSequence",
-            "selectPrimeNumbers",
-            "selectRandomNumbers",
-        ]) {
-            expect(shown(tag(chooser))).toBe(true);
-            expect(shown(tag(chooser, [], { numToSelect: "1" }))).toBe(true);
-            expect(shown(tag(chooser, [], { numToSelect: "3" }))).toBe(false);
-        }
-        for (const sampler of ["sampleRandomNumbers", "samplePrimeNumbers"]) {
-            expect(shown(tag(sampler))).toBe(true);
-            expect(shown(tag(sampler, [], { numSamples: "1" }))).toBe(true);
-            expect(shown(tag(sampler, [], { numSamples: "$n" }))).toBe(false);
-        }
-        // not a chooser
-        expect(shown(tag("sequence"))).toBe(false);
-        expect(shown(tag("group", [tag("math")]))).toBe(false);
-    });
+    it(
+        "the other choosers and samplers pick one by default",
+        { tags: [...principle("COLL-1"), "internal"] },
+        () => {
+            for (const chooser of [
+                "selectFromSequence",
+                "selectPrimeNumbers",
+                "selectRandomNumbers",
+            ]) {
+                expect(shown(tag(chooser))).toBe(true);
+                expect(shown(tag(chooser, [], { numToSelect: "1" }))).toBe(
+                    true,
+                );
+                expect(shown(tag(chooser, [], { numToSelect: "3" }))).toBe(
+                    false,
+                );
+            }
+            for (const sampler of [
+                "sampleRandomNumbers",
+                "samplePrimeNumbers",
+            ]) {
+                expect(shown(tag(sampler))).toBe(true);
+                expect(shown(tag(sampler, [], { numSamples: "1" }))).toBe(true);
+                expect(shown(tag(sampler, [], { numSamples: "$n" }))).toBe(
+                    false,
+                );
+            }
+            // not a chooser
+            expect(shown(tag("sequence"))).toBe(false);
+            expect(shown(tag("group", [tag("math")]))).toBe(false);
+        },
+    );
 
-    it("a copy of a chooser picks as its own count says, else as its source, through a chain of copies", () => {
-        const one = tag("select", [option(), option()]);
-        const two = tag("select", [option(), option()], { numToSelect: "2" });
-        const c1 = copyOf(one, "select");
-        const c2 = copyOf(c1, "select");
-        const c3 = copyOf(c2, "select");
-        expect(shown(c1)).toBe(true);
-        expect(shown(c3)).toBe(true);
-        expect(shown(copyOf(one, "select", { numToSelect: "2" }))).toBe(false);
-        expect(shown(copyOf(one, "select", { numToSelect: "$n" }))).toBe(false);
-        expect(shown(copyOf(two, "select"))).toBe(false);
-        expect(shown(copyOf(copyOf(two, "select"), "select"))).toBe(false);
-        expect(shown(copyOf(two, "select", { numToSelect: "1" }))).toBe(true);
-        // a chain through another tag is not a copy of the chooser
-        expect(shown(copyOf(copyOf(one, "group"), "select"))).toBe(false);
-        // a bare reference is a reference, not what it names
-        const bare = copyOf(one, "select");
-        delete bare.attributes!._createComponentOfType;
-        expect(shown(bare)).toBe(false);
-    });
+    it(
+        "a copy of a chooser picks as its own count says, else as its source, through a chain of copies",
+        { tags: [...principle("COLL-1"), "internal"] },
+        () => {
+            const one = tag("select", [option(), option()]);
+            const two = tag("select", [option(), option()], {
+                numToSelect: "2",
+            });
+            const c1 = copyOf(one, "select");
+            const c2 = copyOf(c1, "select");
+            const c3 = copyOf(c2, "select");
+            expect(shown(c1)).toBe(true);
+            expect(shown(c3)).toBe(true);
+            expect(shown(copyOf(one, "select", { numToSelect: "2" }))).toBe(
+                false,
+            );
+            expect(shown(copyOf(one, "select", { numToSelect: "$n" }))).toBe(
+                false,
+            );
+            expect(shown(copyOf(two, "select"))).toBe(false);
+            expect(shown(copyOf(copyOf(two, "select"), "select"))).toBe(false);
+            expect(shown(copyOf(two, "select", { numToSelect: "1" }))).toBe(
+                true,
+            );
+            // a chain through another tag is not a copy of the chooser
+            expect(shown(copyOf(copyOf(one, "group"), "select"))).toBe(false);
+            // a bare reference is a reference, not what it names
+            const bare = copyOf(one, "select");
+            delete bare.attributes!._createComponentOfType;
+            expect(shown(bare)).toBe(false);
+        },
+    );
 
-    it("a wrapper of one: a group whose written content is one component", () => {
-        const one = tag("group", [" ", tag("mathList", ["1 2"]), "\n"]);
-        const several = tag("group", [
-            tag("mathList", ["1 2"]),
-            tag("mathList", ["3"]),
-        ]);
-        const withSetup = tag("group", [tag("setup"), tag("mathList")]);
-        const text = tag("group", ["1 2"]);
-        const textAndList = tag("group", ["1", tag("mathList")]);
-        expect(isWrapperOfOneAtLoad(one)).toBe(true);
-        expect(isWrapperOfOneAtLoad(several)).toBe(false);
-        expect(isWrapperOfOneAtLoad(withSetup)).toBe(true);
-        expect(isWrapperOfOneAtLoad(text)).toBe(true);
-        expect(isWrapperOfOneAtLoad(textAndList)).toBe(false);
-        expect(isWrapperOfOneAtLoad(tag("group"))).toBe(false);
-        // not a wrapper, and not a one-shown-thing
-        expect(isWrapperOfOneAtLoad(tag("select", [option()]))).toBe(false);
-        expect(shown(one)).toBe(false);
-    });
+    it(
+        "a wrapper of one: a group whose written content is one component",
+        { tags: [...principle("COLL-3"), "internal"] },
+        () => {
+            const one = tag("group", [" ", tag("mathList", ["1 2"]), "\n"]);
+            const several = tag("group", [
+                tag("mathList", ["1 2"]),
+                tag("mathList", ["3"]),
+            ]);
+            const withSetup = tag("group", [tag("setup"), tag("mathList")]);
+            const text = tag("group", ["1 2"]);
+            const textAndList = tag("group", ["1", tag("mathList")]);
+            expect(isWrapperOfOneAtLoad(one)).toBe(true);
+            expect(isWrapperOfOneAtLoad(several)).toBe(false);
+            expect(isWrapperOfOneAtLoad(withSetup)).toBe(true);
+            expect(isWrapperOfOneAtLoad(text)).toBe(true);
+            expect(isWrapperOfOneAtLoad(textAndList)).toBe(false);
+            expect(isWrapperOfOneAtLoad(tag("group"))).toBe(false);
+            // not a wrapper, and not a one-shown-thing
+            expect(isWrapperOfOneAtLoad(tag("select", [option()]))).toBe(false);
+            expect(shown(one)).toBe(false);
+        },
+    );
 });

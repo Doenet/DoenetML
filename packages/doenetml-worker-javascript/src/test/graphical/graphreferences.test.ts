@@ -13,7 +13,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Graph Reference Test @group2", async () => {
-    it("graph referenced multiple ways", async () => {
+    it("graph referenced multiple ways", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="graphA">
@@ -646,7 +646,7 @@ describe("Graph Reference Test @group2", async () => {
         });
     });
 
-    it("graph referenced multiple ways 2", async () => {
+    it("graph referenced multiple ways 2", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <text>a</text>

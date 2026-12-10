@@ -131,7 +131,7 @@ describe("Function Operator tag tests @group1", async () => {
         }
     }
 
-    it("clamp function", async () => {
+    it("clamp function", { tags: ["internal"] }, async () => {
         await test_function_operator({
             symbolic: true,
             f1Markup: `<clampFunction name="f1">$f</clampFunction>`,
@@ -141,7 +141,7 @@ describe("Function Operator tag tests @group1", async () => {
         });
     });
 
-    it("clamp function, numeric, labeled", async () => {
+    it("clamp function, numeric, labeled", { tags: ["internal"] }, async () => {
         await test_function_operator({
             symbolic: false,
             f1Markup: `<clampFunction name="f1">$f<label>clamp 1</label></clampFunction>`,
@@ -153,7 +153,7 @@ describe("Function Operator tag tests @group1", async () => {
         });
     });
 
-    it("wrap function", async () => {
+    it("wrap function", { tags: ["internal"] }, async () => {
         // Note: added domain [-2,2] to reduce time spent calculating all the extrema
         // when calling returnAllStateVariables()
         await test_function_operator({
@@ -165,7 +165,7 @@ describe("Function Operator tag tests @group1", async () => {
         });
     });
 
-    it("wrap function, numeric", async () => {
+    it("wrap function, numeric", { tags: ["internal"] }, async () => {
         // Note: added domain [-2,2] to reduce time spent calculating all the extrema
         // when calling returnAllStateVariables()
         await test_function_operator({
@@ -177,7 +177,7 @@ describe("Function Operator tag tests @group1", async () => {
         });
     });
 
-    it("derivative", async () => {
+    it("derivative", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><m>a =</m> <mathInput name="a" prefill="1" /></p>
@@ -535,7 +535,7 @@ describe("Function Operator tag tests @group1", async () => {
         }
     }
 
-    it("derivative 2", async () => {
+    it("derivative 2", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <function name="f1">sin(x)</function>
@@ -570,7 +570,7 @@ describe("Function Operator tag tests @group1", async () => {
         await check_list(core, resolvePathToNodeIdx);
     });
 
-    it("derivative 2, labeled", async () => {
+    it("derivative 2, labeled", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <function name="f1">sin(x)</function>
@@ -1970,9 +1970,12 @@ describe("Function Operator tag tests @group1", async () => {
         ).eqls([["_", "x", 3]]);
     });
 
-    it("derivative of function with changed variables, convert to single variable function", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivative of function with changed variables, convert to single variable function",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <section name="fs">
       <function name="f1" variables="x y z">sin(x)z</function>
       <function name="f2" variables="z y x">$f1.formula</function>
@@ -2019,386 +2022,397 @@ describe("Function Operator tag tests @group1", async () => {
           <evaluate forceNumeric displayDigits="3" function="$fs.df4yza" input="$v" name="df4yzan" /></p>
       </repeat>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df1")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df1")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["x", "y", "z"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df1")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["z"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df1")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df1")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["x", "y", "z"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df1")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["z"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df2")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df2")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["z", "y", "x"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df2")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["z"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df2")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df2")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["z", "y", "x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df2")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["z"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df2a")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df2a")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df2a")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df2a")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["x"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3zy")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3zy")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["x", "y", "z"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3zy")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["z", "y"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3zy")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3zy")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["x", "y", "z"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3zy")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["z", "y"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3y")
-            ].stateValues.formula.equals(me.fromText("sin(x)z")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3y")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["x", "y", "z"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3y")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["y"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3y")
+                ].stateValues.formula.equals(me.fromText("sin(x)z")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3y")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["x", "y", "z"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3y")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["y"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3zya")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3zya")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["x", "y", "z"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df3zya")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["z"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3zya")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3zya")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["x", "y", "z"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df3zya")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["z"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4zy")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4zy")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["z", "y", "x"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4zy")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["z", "y"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4zy")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4zy")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["z", "y", "x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4zy")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["z", "y"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4z")
-            ].stateValues.formula.equals(me.fromText("sin(x)y")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4z")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["z", "y", "x"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4z")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["z"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4z")
+                ].stateValues.formula.equals(me.fromText("sin(x)y")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4z")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["z", "y", "x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4z")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["z"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4yz")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4yz")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["z", "y", "x"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4yz")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["y"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4yz")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4yz")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["z", "y", "x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4yz")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["y"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4zya")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4zya")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4zya")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4zya")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["x"]);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4yza")
-            ].stateValues.formula.equals(me.fromText("sin(x)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("df4yza")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4yza")
+                ].stateValues.formula.equals(me.fromText("sin(x)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("df4yza")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["x"]);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df1")].stateValues
-                .value.tree,
-        ).eqls(["apply", "sin", -2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df2a")].stateValues
-                .value.tree,
-        ).eqls(["apply", "sin", -2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df3zy")]
-                .stateValues.value.tree,
-        ).eqls(["apply", "sin", -2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df3zya")]
-                .stateValues.value.tree,
-        ).eqls(["apply", "sin", -2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df4zya")]
-                .stateValues.value.tree,
-        ).eqls(["apply", "sin", -2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df4yza")]
-                .stateValues.value.tree,
-        ).eqls(["apply", "sin", -2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df1n")].stateValues
-                .value.tree,
-        ).closeTo(Math.sin(-2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df2an")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(-2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df3zyn")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(-2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df3zyan")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(-2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df4zyan")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(-2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[1].df4yzan")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(-2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df1")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", -2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df2a")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", -2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df3zy")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", -2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df3zya")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", -2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df4zya")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", -2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df4yza")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", -2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df1n")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(-2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df2an")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(-2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df3zyn")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(-2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df3zyan")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(-2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df4zyan")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(-2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[1].df4yzan")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(-2), 1e-10);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df1")].stateValues
-                .value.tree,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df2a")].stateValues
-                .value.tree,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df3zy")]
-                .stateValues.value.tree,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df3zya")]
-                .stateValues.value.tree,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df4zya")]
-                .stateValues.value.tree,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df4yza")]
-                .stateValues.value.tree,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df1n")].stateValues
-                .value.tree,
-        ).closeTo(0, 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df2an")]
-                .stateValues.value.tree,
-        ).closeTo(0, 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df3zyn")]
-                .stateValues.value.tree,
-        ).closeTo(0, 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df3zyan")]
-                .stateValues.value.tree,
-        ).closeTo(0, 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df4zyan")]
-                .stateValues.value.tree,
-        ).closeTo(0, 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[2].df4yzan")]
-                .stateValues.value.tree,
-        ).closeTo(0, 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df1")]
+                    .stateValues.value.tree,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df2a")]
+                    .stateValues.value.tree,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df3zy")]
+                    .stateValues.value.tree,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df3zya")]
+                    .stateValues.value.tree,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df4zya")]
+                    .stateValues.value.tree,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df4yza")]
+                    .stateValues.value.tree,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df1n")]
+                    .stateValues.value.tree,
+            ).closeTo(0, 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df2an")]
+                    .stateValues.value.tree,
+            ).closeTo(0, 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df3zyn")]
+                    .stateValues.value.tree,
+            ).closeTo(0, 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df3zyan")]
+                    .stateValues.value.tree,
+            ).closeTo(0, 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df4zyan")]
+                    .stateValues.value.tree,
+            ).closeTo(0, 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[2].df4yzan")]
+                    .stateValues.value.tree,
+            ).closeTo(0, 1e-10);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df1")].stateValues
-                .value.tree,
-        ).eqls(["apply", "sin", 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df2a")].stateValues
-                .value.tree,
-        ).eqls(["apply", "sin", 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df3zy")]
-                .stateValues.value.tree,
-        ).eqls(["apply", "sin", 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df3zya")]
-                .stateValues.value.tree,
-        ).eqls(["apply", "sin", 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df4zya")]
-                .stateValues.value.tree,
-        ).eqls(["apply", "sin", 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df4yza")]
-                .stateValues.value.tree,
-        ).eqls(["apply", "sin", 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df1n")].stateValues
-                .value.tree,
-        ).closeTo(Math.sin(2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df2an")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df3zyn")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df3zyan")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df4zyan")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(2), 1e-10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ts[3].df4yzan")]
-                .stateValues.value.tree,
-        ).closeTo(Math.sin(2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df1")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df2a")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df3zy")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df3zya")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df4zya")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df4yza")]
+                    .stateValues.value.tree,
+            ).eqls(["apply", "sin", 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df1n")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df2an")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df3zyn")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df3zyan")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df4zyan")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(2), 1e-10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ts[3].df4yzan")]
+                    .stateValues.value.tree,
+            ).closeTo(Math.sin(2), 1e-10);
 
-        let df1 =
-            stateVariables[await resolvePathToNodeIdx("df1")].stateValues
-                .numericalfs[0];
-        let df2a =
-            stateVariables[await resolvePathToNodeIdx("df2a")].stateValues
-                .numericalfs[0];
-        let df3zy =
-            stateVariables[await resolvePathToNodeIdx("df3zy")].stateValues
-                .numericalfs[0];
-        let df3zya =
-            stateVariables[await resolvePathToNodeIdx("df3zya")].stateValues
-                .numericalfs[0];
-        let df4zya =
-            stateVariables[await resolvePathToNodeIdx("df4zya")].stateValues
-                .numericalfs[0];
-        let df4yza =
-            stateVariables[await resolvePathToNodeIdx("df4yza")].stateValues
-                .numericalfs[0];
+            let df1 =
+                stateVariables[await resolvePathToNodeIdx("df1")].stateValues
+                    .numericalfs[0];
+            let df2a =
+                stateVariables[await resolvePathToNodeIdx("df2a")].stateValues
+                    .numericalfs[0];
+            let df3zy =
+                stateVariables[await resolvePathToNodeIdx("df3zy")].stateValues
+                    .numericalfs[0];
+            let df3zya =
+                stateVariables[await resolvePathToNodeIdx("df3zya")].stateValues
+                    .numericalfs[0];
+            let df4zya =
+                stateVariables[await resolvePathToNodeIdx("df4zya")].stateValues
+                    .numericalfs[0];
+            let df4yza =
+                stateVariables[await resolvePathToNodeIdx("df4yza")].stateValues
+                    .numericalfs[0];
 
-        for (let i = 1; i <= 21; i++) {
-            let x = 0.2 * (i - 11);
-            expect(df1(x, 0, 0)).closeTo(Math.sin(x), 1e-10);
-            expect(df2a(x)).closeTo(Math.sin(x), 1e-10);
-            expect(df3zy(x, 0, 0)).closeTo(Math.sin(x), 1e-10);
-            expect(df3zya(x, 0, 0)).closeTo(Math.sin(x), 1e-10);
-            expect(df4zya(x)).closeTo(Math.sin(x), 1e-10);
-            expect(df4yza(x)).closeTo(Math.sin(x), 1e-10);
-        }
-    });
+            for (let i = 1; i <= 21; i++) {
+                let x = 0.2 * (i - 11);
+                expect(df1(x, 0, 0)).closeTo(Math.sin(x), 1e-10);
+                expect(df2a(x)).closeTo(Math.sin(x), 1e-10);
+                expect(df3zy(x, 0, 0)).closeTo(Math.sin(x), 1e-10);
+                expect(df3zya(x, 0, 0)).closeTo(Math.sin(x), 1e-10);
+                expect(df4zya(x)).closeTo(Math.sin(x), 1e-10);
+                expect(df4yza(x)).closeTo(Math.sin(x), 1e-10);
+            }
+        },
+    );
 
-    it("derivative with empty variables attribute", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivative with empty variables attribute",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <derivative name="d1" variables="">x^2</derivative>
 
       <graph>
         $d1
       </graph>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d1")
-            ].stateValues.formula.equals(me.fromText("2x")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d1")
-            ].stateValues.variables.map((x) => x.tree),
-        ).eqls(["x"]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d1")
-            ].stateValues.derivVariables.map((x) => x.tree),
-        ).eqls(["x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d1")
+                ].stateValues.formula.equals(me.fromText("2x")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d1")
+                ].stateValues.variables.map((x) => x.tree),
+            ).eqls(["x"]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d1")
+                ].stateValues.derivVariables.map((x) => x.tree),
+            ).eqls(["x"]);
 
-        let d1 =
-            stateVariables[await resolvePathToNodeIdx("d1")].stateValues
-                .numericalfs[0];
+            let d1 =
+                stateVariables[await resolvePathToNodeIdx("d1")].stateValues
+                    .numericalfs[0];
 
-        for (let i = 1; i <= 21; i++) {
-            let x = 0.2 * (i - 11);
-            expect(d1(x)).closeTo(2 * x, 1e-10);
-        }
-    });
+            for (let i = 1; i <= 21; i++) {
+                let x = 0.2 * (i - 11);
+                expect(d1(x)).closeTo(2 * x, 1e-10);
+            }
+        },
+    );
 
     it("derivative with more variables than its function keeps the function's domain", async () => {
         // The derivative's domain takes the function's interval for each
@@ -2450,9 +2464,12 @@ describe("Function Operator tag tests @group1", async () => {
         ).eq("6, 0.25, 0.25");
     });
 
-    it("derivatives of vector-valued functions", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivatives of vector-valued functions",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <function name="f1">(sin(x), cos(x))</function>
       <function name="f2" variables="y">(e^(2y), y, log(y))</function>
       <function name="f3">(xyz, xy, xz, yz)</function>
@@ -2480,254 +2497,262 @@ describe("Function Operator tag tests @group1", async () => {
       <derivative variables="y" name="d13">$f3</derivative>
       <derivative variable="y" name="d14">$f4</derivative>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d1")
-            ].stateValues.formula.equals(me.fromText("(2x,3x^2)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d2")
-            ].stateValues.formula.equals(me.fromText("(2x,3x^2)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d2b")
-            ].stateValues.formula.equals(me.fromText("(2x,3x^2)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d2c")
-            ].stateValues.formula.equals(me.fromText("(2x,3x^2)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d3")
-            ].stateValues.formula.equals(
-                me.fromText("(2x sin(z), z^2 cos(x))"),
-            ),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d4")
-            ].stateValues.formula.equals(me.fromText("(x^2cos(z), 2z sin(x))")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d4b")
-            ].stateValues.formula.equals(me.fromText("(x^2cos(z), 2z sin(x))")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d5")
-            ].stateValues.formula.equals(me.fromText("(cos(x),-sin(x))")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d5b")
-            ].stateValues.formula.equals(me.fromText("(cos(x), -sin(x))")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d6")
-            ].stateValues.formula.equals(me.fromText("(2e^(2y),1,1/y)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d6b")
-            ].stateValues.formula.equals(me.fromText("(2e^(2y),1,1/y)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d7")
-            ].stateValues.formula.equals(me.fromText("(yz, y, z, 0)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d7b")
-            ].stateValues.formula.equals(me.fromText("(yz, y, z, 0)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d8")
-            ].stateValues.formula.equals(me.fromText("(xy, 0, x, y)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d8b")
-            ].stateValues.formula.equals(me.fromText("(xy, 0, x, y)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d9")
-            ].stateValues.formula.equals(me.fromText("(0,0)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d10")
-            ].stateValues.formula.equals(me.fromText("(0,0,0)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d11")
-            ].stateValues.formula.equals(me.fromText("(0,0,0,0)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d12")
-            ].stateValues.formula.equals(me.fromText("(0,0,0,0)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d13")
-            ].stateValues.formula.equals(me.fromText("(xz,x,0,z)")),
-        ).eq(true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("d14")
-            ].stateValues.formula.equals(me.fromText("(xz,x,0,z)")),
-        ).eq(true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d1")
+                ].stateValues.formula.equals(me.fromText("(2x,3x^2)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d2")
+                ].stateValues.formula.equals(me.fromText("(2x,3x^2)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d2b")
+                ].stateValues.formula.equals(me.fromText("(2x,3x^2)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d2c")
+                ].stateValues.formula.equals(me.fromText("(2x,3x^2)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d3")
+                ].stateValues.formula.equals(
+                    me.fromText("(2x sin(z), z^2 cos(x))"),
+                ),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d4")
+                ].stateValues.formula.equals(
+                    me.fromText("(x^2cos(z), 2z sin(x))"),
+                ),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d4b")
+                ].stateValues.formula.equals(
+                    me.fromText("(x^2cos(z), 2z sin(x))"),
+                ),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d5")
+                ].stateValues.formula.equals(me.fromText("(cos(x),-sin(x))")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d5b")
+                ].stateValues.formula.equals(me.fromText("(cos(x), -sin(x))")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d6")
+                ].stateValues.formula.equals(me.fromText("(2e^(2y),1,1/y)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d6b")
+                ].stateValues.formula.equals(me.fromText("(2e^(2y),1,1/y)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d7")
+                ].stateValues.formula.equals(me.fromText("(yz, y, z, 0)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d7b")
+                ].stateValues.formula.equals(me.fromText("(yz, y, z, 0)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d8")
+                ].stateValues.formula.equals(me.fromText("(xy, 0, x, y)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d8b")
+                ].stateValues.formula.equals(me.fromText("(xy, 0, x, y)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d9")
+                ].stateValues.formula.equals(me.fromText("(0,0)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d10")
+                ].stateValues.formula.equals(me.fromText("(0,0,0)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d11")
+                ].stateValues.formula.equals(me.fromText("(0,0,0,0)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d12")
+                ].stateValues.formula.equals(me.fromText("(0,0,0,0)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d13")
+                ].stateValues.formula.equals(me.fromText("(xz,x,0,z)")),
+            ).eq(true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("d14")
+                ].stateValues.formula.equals(me.fromText("(xz,x,0,z)")),
+            ).eq(true);
 
-        let d1_1 =
-            stateVariables[await resolvePathToNodeIdx("d1")].stateValues
-                .numericalfs[0];
-        let d1_2 =
-            stateVariables[await resolvePathToNodeIdx("d1")].stateValues
-                .numericalfs[1];
-        let d2_1 =
-            stateVariables[await resolvePathToNodeIdx("d2")].stateValues
-                .numericalfs[0];
-        let d2_2 =
-            stateVariables[await resolvePathToNodeIdx("d2")].stateValues
-                .numericalfs[1];
-        let d2b_1 =
-            stateVariables[await resolvePathToNodeIdx("d2b")].stateValues
-                .numericalfs[0];
-        let d2b_2 =
-            stateVariables[await resolvePathToNodeIdx("d2b")].stateValues
-                .numericalfs[1];
-        let d2c_1 =
-            stateVariables[await resolvePathToNodeIdx("d2c")].stateValues
-                .numericalfs[0];
-        let d2c_2 =
-            stateVariables[await resolvePathToNodeIdx("d2c")].stateValues
-                .numericalfs[1];
-        let d5_1 =
-            stateVariables[await resolvePathToNodeIdx("d5")].stateValues
-                .numericalfs[0];
-        let d5_2 =
-            stateVariables[await resolvePathToNodeIdx("d5")].stateValues
-                .numericalfs[1];
-        let d5b_1 =
-            stateVariables[await resolvePathToNodeIdx("d5b")].stateValues
-                .numericalfs[0];
-        let d5b_2 =
-            stateVariables[await resolvePathToNodeIdx("d5b")].stateValues
-                .numericalfs[1];
-        let d6_1 =
-            stateVariables[await resolvePathToNodeIdx("d6")].stateValues
-                .numericalfs[0];
-        let d6_2 =
-            stateVariables[await resolvePathToNodeIdx("d6")].stateValues
-                .numericalfs[1];
-        let d6_3 =
-            stateVariables[await resolvePathToNodeIdx("d6")].stateValues
-                .numericalfs[2];
-        let d6b_1 =
-            stateVariables[await resolvePathToNodeIdx("d6b")].stateValues
-                .numericalfs[0];
-        let d6b_2 =
-            stateVariables[await resolvePathToNodeIdx("d6b")].stateValues
-                .numericalfs[1];
-        let d6b_3 =
-            stateVariables[await resolvePathToNodeIdx("d6b")].stateValues
-                .numericalfs[2];
-        let d9_1 =
-            stateVariables[await resolvePathToNodeIdx("d9")].stateValues
-                .numericalfs[0];
-        let d9_2 =
-            stateVariables[await resolvePathToNodeIdx("d9")].stateValues
-                .numericalfs[1];
-        let d10_1 =
-            stateVariables[await resolvePathToNodeIdx("d10")].stateValues
-                .numericalfs[0];
-        let d10_2 =
-            stateVariables[await resolvePathToNodeIdx("d10")].stateValues
-                .numericalfs[1];
-        let d10_3 =
-            stateVariables[await resolvePathToNodeIdx("d10")].stateValues
-                .numericalfs[2];
-        let d11_1 =
-            stateVariables[await resolvePathToNodeIdx("d11")].stateValues
-                .numericalfs[0];
-        let d11_2 =
-            stateVariables[await resolvePathToNodeIdx("d11")].stateValues
-                .numericalfs[1];
-        let d11_3 =
-            stateVariables[await resolvePathToNodeIdx("d11")].stateValues
-                .numericalfs[2];
-        let d11_4 =
-            stateVariables[await resolvePathToNodeIdx("d11")].stateValues
-                .numericalfs[3];
-        let d12_1 =
-            stateVariables[await resolvePathToNodeIdx("d12")].stateValues
-                .numericalfs[0];
-        let d12_2 =
-            stateVariables[await resolvePathToNodeIdx("d12")].stateValues
-                .numericalfs[1];
-        let d12_3 =
-            stateVariables[await resolvePathToNodeIdx("d12")].stateValues
-                .numericalfs[2];
-        let d12_4 =
-            stateVariables[await resolvePathToNodeIdx("d12")].stateValues
-                .numericalfs[3];
+            let d1_1 =
+                stateVariables[await resolvePathToNodeIdx("d1")].stateValues
+                    .numericalfs[0];
+            let d1_2 =
+                stateVariables[await resolvePathToNodeIdx("d1")].stateValues
+                    .numericalfs[1];
+            let d2_1 =
+                stateVariables[await resolvePathToNodeIdx("d2")].stateValues
+                    .numericalfs[0];
+            let d2_2 =
+                stateVariables[await resolvePathToNodeIdx("d2")].stateValues
+                    .numericalfs[1];
+            let d2b_1 =
+                stateVariables[await resolvePathToNodeIdx("d2b")].stateValues
+                    .numericalfs[0];
+            let d2b_2 =
+                stateVariables[await resolvePathToNodeIdx("d2b")].stateValues
+                    .numericalfs[1];
+            let d2c_1 =
+                stateVariables[await resolvePathToNodeIdx("d2c")].stateValues
+                    .numericalfs[0];
+            let d2c_2 =
+                stateVariables[await resolvePathToNodeIdx("d2c")].stateValues
+                    .numericalfs[1];
+            let d5_1 =
+                stateVariables[await resolvePathToNodeIdx("d5")].stateValues
+                    .numericalfs[0];
+            let d5_2 =
+                stateVariables[await resolvePathToNodeIdx("d5")].stateValues
+                    .numericalfs[1];
+            let d5b_1 =
+                stateVariables[await resolvePathToNodeIdx("d5b")].stateValues
+                    .numericalfs[0];
+            let d5b_2 =
+                stateVariables[await resolvePathToNodeIdx("d5b")].stateValues
+                    .numericalfs[1];
+            let d6_1 =
+                stateVariables[await resolvePathToNodeIdx("d6")].stateValues
+                    .numericalfs[0];
+            let d6_2 =
+                stateVariables[await resolvePathToNodeIdx("d6")].stateValues
+                    .numericalfs[1];
+            let d6_3 =
+                stateVariables[await resolvePathToNodeIdx("d6")].stateValues
+                    .numericalfs[2];
+            let d6b_1 =
+                stateVariables[await resolvePathToNodeIdx("d6b")].stateValues
+                    .numericalfs[0];
+            let d6b_2 =
+                stateVariables[await resolvePathToNodeIdx("d6b")].stateValues
+                    .numericalfs[1];
+            let d6b_3 =
+                stateVariables[await resolvePathToNodeIdx("d6b")].stateValues
+                    .numericalfs[2];
+            let d9_1 =
+                stateVariables[await resolvePathToNodeIdx("d9")].stateValues
+                    .numericalfs[0];
+            let d9_2 =
+                stateVariables[await resolvePathToNodeIdx("d9")].stateValues
+                    .numericalfs[1];
+            let d10_1 =
+                stateVariables[await resolvePathToNodeIdx("d10")].stateValues
+                    .numericalfs[0];
+            let d10_2 =
+                stateVariables[await resolvePathToNodeIdx("d10")].stateValues
+                    .numericalfs[1];
+            let d10_3 =
+                stateVariables[await resolvePathToNodeIdx("d10")].stateValues
+                    .numericalfs[2];
+            let d11_1 =
+                stateVariables[await resolvePathToNodeIdx("d11")].stateValues
+                    .numericalfs[0];
+            let d11_2 =
+                stateVariables[await resolvePathToNodeIdx("d11")].stateValues
+                    .numericalfs[1];
+            let d11_3 =
+                stateVariables[await resolvePathToNodeIdx("d11")].stateValues
+                    .numericalfs[2];
+            let d11_4 =
+                stateVariables[await resolvePathToNodeIdx("d11")].stateValues
+                    .numericalfs[3];
+            let d12_1 =
+                stateVariables[await resolvePathToNodeIdx("d12")].stateValues
+                    .numericalfs[0];
+            let d12_2 =
+                stateVariables[await resolvePathToNodeIdx("d12")].stateValues
+                    .numericalfs[1];
+            let d12_3 =
+                stateVariables[await resolvePathToNodeIdx("d12")].stateValues
+                    .numericalfs[2];
+            let d12_4 =
+                stateVariables[await resolvePathToNodeIdx("d12")].stateValues
+                    .numericalfs[3];
 
-        for (let i = 1; i <= 21; i++) {
-            let x = 0.2 * (i - 11);
-            expect(d1_1(x)).closeTo(2 * x, 1e-10);
-            expect(d1_2(x)).closeTo(3 * x ** 2, 1e-10);
-            expect(d2_1(x)).closeTo(2 * x, 1e-10);
-            expect(d2_2(x)).closeTo(3 * x ** 2, 1e-10);
-            expect(d2b_1(x)).closeTo(2 * x, 1e-10);
-            expect(d2b_2(x)).closeTo(3 * x ** 2, 1e-10);
-            expect(d2c_1(x)).closeTo(2 * x, 1e-10);
-            expect(d2c_2(x)).closeTo(3 * x ** 2, 1e-10);
-            expect(d5_1(x)).closeTo(Math.cos(x), 1e-10);
-            expect(d5_2(x)).closeTo(-Math.sin(x), 1e-10);
-            expect(d5b_1(x)).closeTo(Math.cos(x), 1e-10);
-            expect(d5b_2(x)).closeTo(-Math.sin(x), 1e-10);
-            expect(d6_1(x)).closeTo(2 * Math.exp(2 * x), 1e-10);
-            expect(d6_2(x)).closeTo(1, 1e-10);
-            if (x === 0) {
-                expect(d6_3(x)).eq(Infinity);
-            } else {
-                expect(d6_3(x)).closeTo(1 / x, 1e-10);
+            for (let i = 1; i <= 21; i++) {
+                let x = 0.2 * (i - 11);
+                expect(d1_1(x)).closeTo(2 * x, 1e-10);
+                expect(d1_2(x)).closeTo(3 * x ** 2, 1e-10);
+                expect(d2_1(x)).closeTo(2 * x, 1e-10);
+                expect(d2_2(x)).closeTo(3 * x ** 2, 1e-10);
+                expect(d2b_1(x)).closeTo(2 * x, 1e-10);
+                expect(d2b_2(x)).closeTo(3 * x ** 2, 1e-10);
+                expect(d2c_1(x)).closeTo(2 * x, 1e-10);
+                expect(d2c_2(x)).closeTo(3 * x ** 2, 1e-10);
+                expect(d5_1(x)).closeTo(Math.cos(x), 1e-10);
+                expect(d5_2(x)).closeTo(-Math.sin(x), 1e-10);
+                expect(d5b_1(x)).closeTo(Math.cos(x), 1e-10);
+                expect(d5b_2(x)).closeTo(-Math.sin(x), 1e-10);
+                expect(d6_1(x)).closeTo(2 * Math.exp(2 * x), 1e-10);
+                expect(d6_2(x)).closeTo(1, 1e-10);
+                if (x === 0) {
+                    expect(d6_3(x)).eq(Infinity);
+                } else {
+                    expect(d6_3(x)).closeTo(1 / x, 1e-10);
+                }
+                expect(d6b_1(x)).closeTo(2 * Math.exp(2 * x), 1e-10);
+                expect(d6b_2(x)).closeTo(1, 1e-10);
+                if (x === 0) {
+                    expect(d6b_3(x)).eq(Infinity);
+                } else {
+                    expect(d6b_3(x)).closeTo(1 / x, 1e-10);
+                }
+                expect(d9_1(x)).closeTo(0, 1e-10);
+                expect(d9_2(x)).closeTo(0, 1e-10);
+                expect(d10_1(x)).closeTo(0, 1e-10);
+                expect(d10_2(x)).closeTo(0, 1e-10);
+                expect(d10_3(x)).closeTo(0, 1e-10);
+                expect(d11_1(x)).closeTo(0, 1e-10);
+                expect(d11_2(x)).closeTo(0, 1e-10);
+                expect(d11_3(x)).closeTo(0, 1e-10);
+                expect(d11_4(x)).closeTo(0, 1e-10);
+                expect(d12_1(x)).closeTo(0, 1e-10);
+                expect(d12_2(x)).closeTo(0, 1e-10);
+                expect(d12_3(x)).closeTo(0, 1e-10);
+                expect(d12_4(x)).closeTo(0, 1e-10);
             }
-            expect(d6b_1(x)).closeTo(2 * Math.exp(2 * x), 1e-10);
-            expect(d6b_2(x)).closeTo(1, 1e-10);
-            if (x === 0) {
-                expect(d6b_3(x)).eq(Infinity);
-            } else {
-                expect(d6b_3(x)).closeTo(1 / x, 1e-10);
-            }
-            expect(d9_1(x)).closeTo(0, 1e-10);
-            expect(d9_2(x)).closeTo(0, 1e-10);
-            expect(d10_1(x)).closeTo(0, 1e-10);
-            expect(d10_2(x)).closeTo(0, 1e-10);
-            expect(d10_3(x)).closeTo(0, 1e-10);
-            expect(d11_1(x)).closeTo(0, 1e-10);
-            expect(d11_2(x)).closeTo(0, 1e-10);
-            expect(d11_3(x)).closeTo(0, 1e-10);
-            expect(d11_4(x)).closeTo(0, 1e-10);
-            expect(d12_1(x)).closeTo(0, 1e-10);
-            expect(d12_2(x)).closeTo(0, 1e-10);
-            expect(d12_3(x)).closeTo(0, 1e-10);
-            expect(d12_4(x)).closeTo(0, 1e-10);
-        }
-    });
+        },
+    );
 
     // check to make sure fixed bug where wasn't displaying inside <m>
     it("derivative displayed inside <m>", async () => {
@@ -2747,9 +2772,12 @@ describe("Function Operator tag tests @group1", async () => {
         ).eq("Then f'(x) = cos(x).");
     });
 
-    it("derivatives of interpolated function", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivatives of interpolated function",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <graph>
         <function minima='(3,4)' name="f" />
         <derivative name="d1">$f</derivative>
@@ -2760,46 +2788,53 @@ describe("Function Operator tag tests @group1", async () => {
         <derivative name="d6">$d5</derivative>
       </graph>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let f1 =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        let d1 =
-            stateVariables[await resolvePathToNodeIdx("d1")].stateValues
-                .numericalfs[0];
-        let d2 =
-            stateVariables[await resolvePathToNodeIdx("d2")].stateValues
-                .numericalfs[0];
-        let d3 =
-            stateVariables[await resolvePathToNodeIdx("d3")].stateValues
-                .numericalfs[0];
-        let d4 =
-            stateVariables[await resolvePathToNodeIdx("d4")].stateValues
-                .numericalfs[0];
-        let d5 =
-            stateVariables[await resolvePathToNodeIdx("d5")].stateValues
-                .numericalfs[0];
-        let d6 =
-            stateVariables[await resolvePathToNodeIdx("d6")].stateValues
-                .numericalfs[0];
+            let f1 =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            let d1 =
+                stateVariables[await resolvePathToNodeIdx("d1")].stateValues
+                    .numericalfs[0];
+            let d2 =
+                stateVariables[await resolvePathToNodeIdx("d2")].stateValues
+                    .numericalfs[0];
+            let d3 =
+                stateVariables[await resolvePathToNodeIdx("d3")].stateValues
+                    .numericalfs[0];
+            let d4 =
+                stateVariables[await resolvePathToNodeIdx("d4")].stateValues
+                    .numericalfs[0];
+            let d5 =
+                stateVariables[await resolvePathToNodeIdx("d5")].stateValues
+                    .numericalfs[0];
+            let d6 =
+                stateVariables[await resolvePathToNodeIdx("d6")].stateValues
+                    .numericalfs[0];
 
-        for (let x = -10; x <= 10; x += 0.5) {
-            expect(f1(x)).eq((x - 3) ** 2 + 4);
-            expect(d1(x)).eq(2 * (x - 3));
-            expect(d2(x)).eq(2);
-            expect(d3(x)).eq(0);
-            expect(d4(x)).eq(0);
-            expect(d5(x)).eq(0);
-            expect(d6(x)).eq(0);
-        }
-    });
+            for (let x = -10; x <= 10; x += 0.5) {
+                expect(f1(x)).eq((x - 3) ** 2 + 4);
+                expect(d1(x)).eq(2 * (x - 3));
+                expect(d2(x)).eq(2);
+                expect(d3(x)).eq(0);
+                expect(d4(x)).eq(0);
+                expect(d5(x)).eq(0);
+                expect(d6(x)).eq(0);
+            }
+        },
+    );
 
-    it("derivatives of interpolated function 2", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivatives of interpolated function 2",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <graph>
         <function name="f" minima="(3,4)" through="(-1,5) (4,2)" maxima="(1,0)" />
         <derivative name="d1">$f</derivative>
@@ -2808,52 +2843,59 @@ describe("Function Operator tag tests @group1", async () => {
         <derivative name="d4">$d3</derivative>
       </graph>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let dx = 0.0001;
+            let dx = 0.0001;
 
-        let f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        let d1 =
-            stateVariables[await resolvePathToNodeIdx("d1")].stateValues
-                .numericalfs[0];
-        let d2 =
-            stateVariables[await resolvePathToNodeIdx("d2")].stateValues
-                .numericalfs[0];
-        let d3 =
-            stateVariables[await resolvePathToNodeIdx("d3")].stateValues
-                .numericalfs[0];
-        let d4 =
-            stateVariables[await resolvePathToNodeIdx("d4")].stateValues
-                .numericalfs[0];
+            let f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            let d1 =
+                stateVariables[await resolvePathToNodeIdx("d1")].stateValues
+                    .numericalfs[0];
+            let d2 =
+                stateVariables[await resolvePathToNodeIdx("d2")].stateValues
+                    .numericalfs[0];
+            let d3 =
+                stateVariables[await resolvePathToNodeIdx("d3")].stateValues
+                    .numericalfs[0];
+            let d4 =
+                stateVariables[await resolvePathToNodeIdx("d4")].stateValues
+                    .numericalfs[0];
 
-        // make sure we don't get within dx of a grid point
-        for (let x = -10.02412412; x <= 10; x += 0.5) {
-            let f0 = f(x);
-            let f1 = f(x + dx);
-            let fp05 = d1(x + dx / 2);
-            expect(fp05).closeTo((f1 - f0) / dx, 1e-6);
+            // make sure we don't get within dx of a grid point
+            for (let x = -10.02412412; x <= 10; x += 0.5) {
+                let f0 = f(x);
+                let f1 = f(x + dx);
+                let fp05 = d1(x + dx / 2);
+                expect(fp05).closeTo((f1 - f0) / dx, 1e-6);
 
-            let fpn05 = d1(x - dx / 2);
-            let fpp0 = d2(x);
-            expect(fpp0).closeTo((fp05 - fpn05) / dx, 1e-6);
+                let fpn05 = d1(x - dx / 2);
+                let fpp0 = d2(x);
+                expect(fpp0).closeTo((fp05 - fpn05) / dx, 1e-6);
 
-            let fpp1 = d2(x + dx);
-            let fppp05 = d3(x + dx / 2);
-            expect(fppp05).closeTo((fpp1 - fpp0) / dx, 1e-6);
+                let fpp1 = d2(x + dx);
+                let fppp05 = d3(x + dx / 2);
+                expect(fppp05).closeTo((fpp1 - fpp0) / dx, 1e-6);
 
-            let fpppn05 = d3(x - dx / 2);
-            let fpppp0 = d4(x);
-            expect(fpppp0).closeTo((fppp05 - fpppn05) / dx, 1e-6);
-        }
-    });
+                let fpppn05 = d3(x - dx / 2);
+                let fpppp0 = d4(x);
+                expect(fpppp0).closeTo((fppp05 - fpppn05) / dx, 1e-6);
+            }
+        },
+    );
 
-    it("derivatives of interpolated function that is not a function", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivatives of interpolated function that is not a function",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <graph>
         <function through='(3,4) (3,5)' name="f" />
         <derivative name="df">$f</derivative>
@@ -2864,30 +2906,39 @@ describe("Function Operator tag tests @group1", async () => {
 
 
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("f(3) = NaN");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("f'(3) = NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("f(3) = NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("f'(3) = NaN");
 
-        let f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        let df =
-            stateVariables[await resolvePathToNodeIdx("df")].stateValues
-                .numericalfs[0];
-        expect(f(3)).eqls(NaN);
-        expect(df(3)).eqls(NaN);
-    });
+            let f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            let df =
+                stateVariables[await resolvePathToNodeIdx("df")].stateValues
+                    .numericalfs[0];
+            expect(f(3)).eqls(NaN);
+            expect(df(3)).eqls(NaN);
+        },
+    );
 
-    it("derivatives of interpolated function specified with variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivatives of interpolated function specified with variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <function name="f" variables="x" maxima="(5,-3)" minima="(-5,3)" />
       <function name="g" styleNumber="2" variable="y" minima="(3,-9)" maxima="(-3,9)" />
     
@@ -2916,119 +2967,126 @@ describe("Function Operator tag tests @group1", async () => {
       <derivative name="dg4" derivVariables="y y y y" styleNumber="2">$g</derivative>
       
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let dx = 0.0001;
+            let dx = 0.0001;
 
-        let f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        let df1 =
-            stateVariables[await resolvePathToNodeIdx("df1")].stateValues
-                .numericalfs[0];
-        let df1b =
-            stateVariables[await resolvePathToNodeIdx("df1b")].stateValues
-                .numericalfs[0];
-        let df2 =
-            stateVariables[await resolvePathToNodeIdx("df2")].stateValues
-                .numericalfs[0];
-        let df3 =
-            stateVariables[await resolvePathToNodeIdx("df3")].stateValues
-                .numericalfs[0];
-        let df4 =
-            stateVariables[await resolvePathToNodeIdx("df4")].stateValues
-                .numericalfs[0];
-        let g =
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .numericalfs[0];
-        let dg1 =
-            stateVariables[await resolvePathToNodeIdx("dg1")].stateValues
-                .numericalfs[0];
-        let dg1b =
-            stateVariables[await resolvePathToNodeIdx("dg1b")].stateValues
-                .numericalfs[0];
-        let dg2 =
-            stateVariables[await resolvePathToNodeIdx("dg2")].stateValues
-                .numericalfs[0];
-        let dg3 =
-            stateVariables[await resolvePathToNodeIdx("dg3")].stateValues
-                .numericalfs[0];
-        let dg4 =
-            stateVariables[await resolvePathToNodeIdx("dg4")].stateValues
-                .numericalfs[0];
-        let zero1 =
-            stateVariables[await resolvePathToNodeIdx("zero1")].stateValues
-                .numericalfs[0];
-        let zero2 =
-            stateVariables[await resolvePathToNodeIdx("zero2")].stateValues
-                .numericalfs[0];
-        let zero3 =
-            stateVariables[await resolvePathToNodeIdx("zero3")].stateValues
-                .numericalfs[0];
-        let zero4 =
-            stateVariables[await resolvePathToNodeIdx("zero4")].stateValues
-                .numericalfs[0];
-        let zero5 =
-            stateVariables[await resolvePathToNodeIdx("zero5")].stateValues
-                .numericalfs[0];
-        let zero6 =
-            stateVariables[await resolvePathToNodeIdx("zero6")].stateValues
-                .numericalfs[0];
+            let f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            let df1 =
+                stateVariables[await resolvePathToNodeIdx("df1")].stateValues
+                    .numericalfs[0];
+            let df1b =
+                stateVariables[await resolvePathToNodeIdx("df1b")].stateValues
+                    .numericalfs[0];
+            let df2 =
+                stateVariables[await resolvePathToNodeIdx("df2")].stateValues
+                    .numericalfs[0];
+            let df3 =
+                stateVariables[await resolvePathToNodeIdx("df3")].stateValues
+                    .numericalfs[0];
+            let df4 =
+                stateVariables[await resolvePathToNodeIdx("df4")].stateValues
+                    .numericalfs[0];
+            let g =
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .numericalfs[0];
+            let dg1 =
+                stateVariables[await resolvePathToNodeIdx("dg1")].stateValues
+                    .numericalfs[0];
+            let dg1b =
+                stateVariables[await resolvePathToNodeIdx("dg1b")].stateValues
+                    .numericalfs[0];
+            let dg2 =
+                stateVariables[await resolvePathToNodeIdx("dg2")].stateValues
+                    .numericalfs[0];
+            let dg3 =
+                stateVariables[await resolvePathToNodeIdx("dg3")].stateValues
+                    .numericalfs[0];
+            let dg4 =
+                stateVariables[await resolvePathToNodeIdx("dg4")].stateValues
+                    .numericalfs[0];
+            let zero1 =
+                stateVariables[await resolvePathToNodeIdx("zero1")].stateValues
+                    .numericalfs[0];
+            let zero2 =
+                stateVariables[await resolvePathToNodeIdx("zero2")].stateValues
+                    .numericalfs[0];
+            let zero3 =
+                stateVariables[await resolvePathToNodeIdx("zero3")].stateValues
+                    .numericalfs[0];
+            let zero4 =
+                stateVariables[await resolvePathToNodeIdx("zero4")].stateValues
+                    .numericalfs[0];
+            let zero5 =
+                stateVariables[await resolvePathToNodeIdx("zero5")].stateValues
+                    .numericalfs[0];
+            let zero6 =
+                stateVariables[await resolvePathToNodeIdx("zero6")].stateValues
+                    .numericalfs[0];
 
-        // make sure we don't get within dx of a grid point
-        for (let x = -10.02412412; x <= 10; x += 0.5) {
-            let f_0 = f(x);
-            let f_1 = f(x + dx);
-            let df1_05 = df1(x + dx / 2);
-            let df1b_05 = df1b(x + dx / 2);
-            expect(df1_05).closeTo((f_1 - f_0) / dx, 1e-6);
-            expect(df1b_05).eq(df1_05);
+            // make sure we don't get within dx of a grid point
+            for (let x = -10.02412412; x <= 10; x += 0.5) {
+                let f_0 = f(x);
+                let f_1 = f(x + dx);
+                let df1_05 = df1(x + dx / 2);
+                let df1b_05 = df1b(x + dx / 2);
+                expect(df1_05).closeTo((f_1 - f_0) / dx, 1e-6);
+                expect(df1b_05).eq(df1_05);
 
-            let g_0 = g(x);
-            let g_1 = g(x + dx);
-            let dg1_05 = dg1(x + dx / 2);
-            let dg1b_05 = dg1b(x + dx / 2);
-            expect(dg1_05).closeTo((g_1 - g_0) / dx, 1e-6);
-            expect(dg1b_05).eq(dg1_05);
+                let g_0 = g(x);
+                let g_1 = g(x + dx);
+                let dg1_05 = dg1(x + dx / 2);
+                let dg1b_05 = dg1b(x + dx / 2);
+                expect(dg1_05).closeTo((g_1 - g_0) / dx, 1e-6);
+                expect(dg1b_05).eq(dg1_05);
 
-            let df1_n05 = df1(x - dx / 2);
-            let df2_0 = df2(x);
-            expect(df2_0).closeTo((df1b_05 - df1_n05) / dx, 1e-6);
+                let df1_n05 = df1(x - dx / 2);
+                let df2_0 = df2(x);
+                expect(df2_0).closeTo((df1b_05 - df1_n05) / dx, 1e-6);
 
-            let dg1_n05 = dg1(x - dx / 2);
-            let dg2_0 = dg2(x);
-            expect(dg2_0).closeTo((dg1b_05 - dg1_n05) / dx, 1e-6);
+                let dg1_n05 = dg1(x - dx / 2);
+                let dg2_0 = dg2(x);
+                expect(dg2_0).closeTo((dg1b_05 - dg1_n05) / dx, 1e-6);
 
-            let df2_1 = df2(x + dx);
-            let df3_05 = df3(x + dx / 2);
-            expect(df3_05).closeTo((df2_1 - df2_0) / dx, 1e-6);
+                let df2_1 = df2(x + dx);
+                let df3_05 = df3(x + dx / 2);
+                expect(df3_05).closeTo((df2_1 - df2_0) / dx, 1e-6);
 
-            let dg2_1 = dg2(x + dx);
-            let dg3_05 = dg3(x + dx / 2);
-            expect(dg3_05).closeTo((dg2_1 - dg2_0) / dx, 1e-6);
+                let dg2_1 = dg2(x + dx);
+                let dg3_05 = dg3(x + dx / 2);
+                expect(dg3_05).closeTo((dg2_1 - dg2_0) / dx, 1e-6);
 
-            let df3_n05 = df3(x - dx / 2);
-            let df4_0 = df4(x);
-            expect(df4_0).closeTo((df3_05 - df3_n05) / dx, 1e-6);
+                let df3_n05 = df3(x - dx / 2);
+                let df4_0 = df4(x);
+                expect(df4_0).closeTo((df3_05 - df3_n05) / dx, 1e-6);
 
-            let dg3_n05 = dg3(x - dx / 2);
-            let dg4_0 = dg4(x);
-            expect(dg4_0).closeTo((dg3_05 - dg3_n05) / dx, 1e-6);
+                let dg3_n05 = dg3(x - dx / 2);
+                let dg4_0 = dg4(x);
+                expect(dg4_0).closeTo((dg3_05 - dg3_n05) / dx, 1e-6);
 
-            expect(zero1(x)).eq(0);
-            expect(zero2(x)).eq(0);
-            expect(zero3(x)).eq(0);
-            expect(zero4(x)).eq(0);
-            expect(zero5(x)).eq(0);
-            expect(zero6(x)).eq(0);
-        }
-    });
+                expect(zero1(x)).eq(0);
+                expect(zero2(x)).eq(0);
+                expect(zero3(x)).eq(0);
+                expect(zero4(x)).eq(0);
+                expect(zero5(x)).eq(0);
+                expect(zero6(x)).eq(0);
+            }
+        },
+    );
 
-    it("derivatives of interpolated function with changed variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivatives of interpolated function with changed variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <function name="f" variables="x" maxima="(5,-3)" minima="(-5,3)" />
       <function name="g" styleNumber="2" variable="y" >$f</function>
       <function name="h" styleNumber="3" variables="z" >$g</function>
@@ -3102,300 +3160,319 @@ describe("Function Operator tag tests @group1", async () => {
       </repeat>
       
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let dx = 0.0001;
+            let dx = 0.0001;
 
-        let f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        let df1 =
-            stateVariables[await resolvePathToNodeIdx("df1")].stateValues
-                .numericalfs[0];
-        let df1b =
-            stateVariables[await resolvePathToNodeIdx("df1b")].stateValues
-                .numericalfs[0];
-        let df2 =
-            stateVariables[await resolvePathToNodeIdx("df2")].stateValues
-                .numericalfs[0];
-        let df2b =
-            stateVariables[await resolvePathToNodeIdx("df2b")].stateValues
-                .numericalfs[0];
-        let df3 =
-            stateVariables[await resolvePathToNodeIdx("df3")].stateValues
-                .numericalfs[0];
-        let df4 =
-            stateVariables[await resolvePathToNodeIdx("df4")].stateValues
-                .numericalfs[0];
-        let g =
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .numericalfs[0];
-        let dg1 =
-            stateVariables[await resolvePathToNodeIdx("dg1")].stateValues
-                .numericalfs[0];
-        let dg1b =
-            stateVariables[await resolvePathToNodeIdx("dg1b")].stateValues
-                .numericalfs[0];
-        let dg2 =
-            stateVariables[await resolvePathToNodeIdx("dg2")].stateValues
-                .numericalfs[0];
-        let dg2b =
-            stateVariables[await resolvePathToNodeIdx("dg2b")].stateValues
-                .numericalfs[0];
-        let dg3 =
-            stateVariables[await resolvePathToNodeIdx("dg3")].stateValues
-                .numericalfs[0];
-        let dg4 =
-            stateVariables[await resolvePathToNodeIdx("dg4")].stateValues
-                .numericalfs[0];
-        let h =
-            stateVariables[await resolvePathToNodeIdx("h")].stateValues
-                .numericalfs[0];
-        let dh1 =
-            stateVariables[await resolvePathToNodeIdx("dh1")].stateValues
-                .numericalfs[0];
-        let dh1b =
-            stateVariables[await resolvePathToNodeIdx("dh1b")].stateValues
-                .numericalfs[0];
-        let dh2 =
-            stateVariables[await resolvePathToNodeIdx("dh2")].stateValues
-                .numericalfs[0];
-        let dh2b =
-            stateVariables[await resolvePathToNodeIdx("dh2b")].stateValues
-                .numericalfs[0];
-        let dh3 =
-            stateVariables[await resolvePathToNodeIdx("dh3")].stateValues
-                .numericalfs[0];
-        let dh4 =
-            stateVariables[await resolvePathToNodeIdx("dh4")].stateValues
-                .numericalfs[0];
-        let zero1 =
-            stateVariables[await resolvePathToNodeIdx("zero1")].stateValues
-                .numericalfs[0];
-        let zero2 =
-            stateVariables[await resolvePathToNodeIdx("zero2")].stateValues
-                .numericalfs[0];
-        let zero3 =
-            stateVariables[await resolvePathToNodeIdx("zero3")].stateValues
-                .numericalfs[0];
-        let zero4 =
-            stateVariables[await resolvePathToNodeIdx("zero4")].stateValues
-                .numericalfs[0];
-        let zero5 =
-            stateVariables[await resolvePathToNodeIdx("zero5")].stateValues
-                .numericalfs[0];
-        let zero6 =
-            stateVariables[await resolvePathToNodeIdx("zero6")].stateValues
-                .numericalfs[0];
-        let zero7 =
-            stateVariables[await resolvePathToNodeIdx("zero7")].stateValues
-                .numericalfs[0];
-        let zero8 =
-            stateVariables[await resolvePathToNodeIdx("zero8")].stateValues
-                .numericalfs[0];
-        let zero9 =
-            stateVariables[await resolvePathToNodeIdx("zero9")].stateValues
-                .numericalfs[0];
-        let zero10 =
-            stateVariables[await resolvePathToNodeIdx("zero10")].stateValues
-                .numericalfs[0];
-        let zero11 =
-            stateVariables[await resolvePathToNodeIdx("zero11")].stateValues
-                .numericalfs[0];
-        let zero12 =
-            stateVariables[await resolvePathToNodeIdx("zero12")].stateValues
-                .numericalfs[0];
+            let f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            let df1 =
+                stateVariables[await resolvePathToNodeIdx("df1")].stateValues
+                    .numericalfs[0];
+            let df1b =
+                stateVariables[await resolvePathToNodeIdx("df1b")].stateValues
+                    .numericalfs[0];
+            let df2 =
+                stateVariables[await resolvePathToNodeIdx("df2")].stateValues
+                    .numericalfs[0];
+            let df2b =
+                stateVariables[await resolvePathToNodeIdx("df2b")].stateValues
+                    .numericalfs[0];
+            let df3 =
+                stateVariables[await resolvePathToNodeIdx("df3")].stateValues
+                    .numericalfs[0];
+            let df4 =
+                stateVariables[await resolvePathToNodeIdx("df4")].stateValues
+                    .numericalfs[0];
+            let g =
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .numericalfs[0];
+            let dg1 =
+                stateVariables[await resolvePathToNodeIdx("dg1")].stateValues
+                    .numericalfs[0];
+            let dg1b =
+                stateVariables[await resolvePathToNodeIdx("dg1b")].stateValues
+                    .numericalfs[0];
+            let dg2 =
+                stateVariables[await resolvePathToNodeIdx("dg2")].stateValues
+                    .numericalfs[0];
+            let dg2b =
+                stateVariables[await resolvePathToNodeIdx("dg2b")].stateValues
+                    .numericalfs[0];
+            let dg3 =
+                stateVariables[await resolvePathToNodeIdx("dg3")].stateValues
+                    .numericalfs[0];
+            let dg4 =
+                stateVariables[await resolvePathToNodeIdx("dg4")].stateValues
+                    .numericalfs[0];
+            let h =
+                stateVariables[await resolvePathToNodeIdx("h")].stateValues
+                    .numericalfs[0];
+            let dh1 =
+                stateVariables[await resolvePathToNodeIdx("dh1")].stateValues
+                    .numericalfs[0];
+            let dh1b =
+                stateVariables[await resolvePathToNodeIdx("dh1b")].stateValues
+                    .numericalfs[0];
+            let dh2 =
+                stateVariables[await resolvePathToNodeIdx("dh2")].stateValues
+                    .numericalfs[0];
+            let dh2b =
+                stateVariables[await resolvePathToNodeIdx("dh2b")].stateValues
+                    .numericalfs[0];
+            let dh3 =
+                stateVariables[await resolvePathToNodeIdx("dh3")].stateValues
+                    .numericalfs[0];
+            let dh4 =
+                stateVariables[await resolvePathToNodeIdx("dh4")].stateValues
+                    .numericalfs[0];
+            let zero1 =
+                stateVariables[await resolvePathToNodeIdx("zero1")].stateValues
+                    .numericalfs[0];
+            let zero2 =
+                stateVariables[await resolvePathToNodeIdx("zero2")].stateValues
+                    .numericalfs[0];
+            let zero3 =
+                stateVariables[await resolvePathToNodeIdx("zero3")].stateValues
+                    .numericalfs[0];
+            let zero4 =
+                stateVariables[await resolvePathToNodeIdx("zero4")].stateValues
+                    .numericalfs[0];
+            let zero5 =
+                stateVariables[await resolvePathToNodeIdx("zero5")].stateValues
+                    .numericalfs[0];
+            let zero6 =
+                stateVariables[await resolvePathToNodeIdx("zero6")].stateValues
+                    .numericalfs[0];
+            let zero7 =
+                stateVariables[await resolvePathToNodeIdx("zero7")].stateValues
+                    .numericalfs[0];
+            let zero8 =
+                stateVariables[await resolvePathToNodeIdx("zero8")].stateValues
+                    .numericalfs[0];
+            let zero9 =
+                stateVariables[await resolvePathToNodeIdx("zero9")].stateValues
+                    .numericalfs[0];
+            let zero10 =
+                stateVariables[await resolvePathToNodeIdx("zero10")].stateValues
+                    .numericalfs[0];
+            let zero11 =
+                stateVariables[await resolvePathToNodeIdx("zero11")].stateValues
+                    .numericalfs[0];
+            let zero12 =
+                stateVariables[await resolvePathToNodeIdx("zero12")].stateValues
+                    .numericalfs[0];
 
-        let i = 0;
+            let i = 0;
 
-        // make sure we don't get within dx of a grid point
-        for (let x = -10.02412412; x <= 10; x += 3.1) {
-            i++;
+            // make sure we don't get within dx of a grid point
+            for (let x = -10.02412412; x <= 10; x += 3.1) {
+                i++;
 
-            //console.log({ i });
-            let f_0 = f(x);
-            let f_1 = f(x + dx);
-            let df1_05 = df1(x + dx / 2);
-            let df1b_05 = df1b(x + dx / 2);
-            expect(df1_05).closeTo((f_1 - f_0) / dx, 1e-6);
-            expect(df1b_05).eq(df1_05);
+                //console.log({ i });
+                let f_0 = f(x);
+                let f_1 = f(x + dx);
+                let df1_05 = df1(x + dx / 2);
+                let df1b_05 = df1b(x + dx / 2);
+                expect(df1_05).closeTo((f_1 - f_0) / dx, 1e-6);
+                expect(df1b_05).eq(df1_05);
 
-            let f_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].f_0`)]
-                    .stateValues.value.tree;
-            expect(f_0a).closeTo(f_0, 1e-10);
-            let df1_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].df1_05`)]
-                    .stateValues.value.tree;
-            expect(df1_05a).closeTo(df1_05, 1e-10);
-            let df1b_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].df1b_05`)]
-                    .stateValues.value.tree;
-            expect(df1b_05a).closeTo(df1b_05, 1e-10);
+                let f_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].f_0`)]
+                        .stateValues.value.tree;
+                expect(f_0a).closeTo(f_0, 1e-10);
+                let df1_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].df1_05`)
+                    ].stateValues.value.tree;
+                expect(df1_05a).closeTo(df1_05, 1e-10);
+                let df1b_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].df1b_05`)
+                    ].stateValues.value.tree;
+                expect(df1b_05a).closeTo(df1b_05, 1e-10);
 
-            let g_0 = g(x);
-            let g_1 = g(x + dx);
-            expect(g_0).eq(f_0);
-            expect(g_1).eq(f_1);
-            let dg1_05 = dg1(x + dx / 2);
-            let dg1b_05 = dg1b(x + dx / 2);
-            expect(dg1_05).closeTo((g_1 - g_0) / dx, 1e-6);
-            expect(dg1b_05).eq(dg1_05);
+                let g_0 = g(x);
+                let g_1 = g(x + dx);
+                expect(g_0).eq(f_0);
+                expect(g_1).eq(f_1);
+                let dg1_05 = dg1(x + dx / 2);
+                let dg1b_05 = dg1b(x + dx / 2);
+                expect(dg1_05).closeTo((g_1 - g_0) / dx, 1e-6);
+                expect(dg1b_05).eq(dg1_05);
 
-            let g_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].g_0`)]
-                    .stateValues.value.tree;
-            expect(g_0a).closeTo(f_0, 1e-10);
-            let dg1_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dg1_05`)]
-                    .stateValues.value.tree;
-            expect(dg1_05a).closeTo(df1_05, 1e-10);
-            let dg1b_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dg1b_05`)]
-                    .stateValues.value.tree;
-            expect(dg1b_05a).closeTo(df1b_05, 1e-10);
+                let g_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].g_0`)]
+                        .stateValues.value.tree;
+                expect(g_0a).closeTo(f_0, 1e-10);
+                let dg1_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].dg1_05`)
+                    ].stateValues.value.tree;
+                expect(dg1_05a).closeTo(df1_05, 1e-10);
+                let dg1b_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].dg1b_05`)
+                    ].stateValues.value.tree;
+                expect(dg1b_05a).closeTo(df1b_05, 1e-10);
 
-            let h_0 = h(x);
-            let h_1 = h(x + dx);
-            expect(h_0).eq(f_0);
-            expect(h_1).eq(f_1);
-            let dh1_05 = dh1(x + dx / 2);
-            let dh1b_05 = dh1b(x + dx / 2);
-            expect(dh1_05).closeTo((h_1 - h_0) / dx, 1e-6);
-            expect(dh1b_05).eq(dh1_05);
+                let h_0 = h(x);
+                let h_1 = h(x + dx);
+                expect(h_0).eq(f_0);
+                expect(h_1).eq(f_1);
+                let dh1_05 = dh1(x + dx / 2);
+                let dh1b_05 = dh1b(x + dx / 2);
+                expect(dh1_05).closeTo((h_1 - h_0) / dx, 1e-6);
+                expect(dh1b_05).eq(dh1_05);
 
-            let h_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].h_0`)]
-                    .stateValues.value.tree;
-            expect(h_0a).closeTo(f_0, 1e-10);
-            let dh1_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dh1_05`)]
-                    .stateValues.value.tree;
-            expect(dh1_05a).closeTo(df1_05, 1e-10);
-            let dh1b_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dh1b_05`)]
-                    .stateValues.value.tree;
-            expect(dh1b_05a).closeTo(df1b_05, 1e-10);
+                let h_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].h_0`)]
+                        .stateValues.value.tree;
+                expect(h_0a).closeTo(f_0, 1e-10);
+                let dh1_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].dh1_05`)
+                    ].stateValues.value.tree;
+                expect(dh1_05a).closeTo(df1_05, 1e-10);
+                let dh1b_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].dh1b_05`)
+                    ].stateValues.value.tree;
+                expect(dh1b_05a).closeTo(df1b_05, 1e-10);
 
-            let df1_n05 = df1(x - dx / 2);
-            let df2_0 = df2(x);
-            expect(df2_0).closeTo((df1b_05 - df1_n05) / dx, 1e-6);
+                let df1_n05 = df1(x - dx / 2);
+                let df2_0 = df2(x);
+                expect(df2_0).closeTo((df1b_05 - df1_n05) / dx, 1e-6);
 
-            let df2_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].df2_0`)]
-                    .stateValues.value.tree;
-            expect(df2_0a).closeTo(df2_0, 1e-10);
+                let df2_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].df2_0`)]
+                        .stateValues.value.tree;
+                expect(df2_0a).closeTo(df2_0, 1e-10);
 
-            let dg2_0 = dg2(x);
-            expect(dg2_0).eq(df2_0);
+                let dg2_0 = dg2(x);
+                expect(dg2_0).eq(df2_0);
 
-            let dg2_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dg2_0`)]
-                    .stateValues.value.tree;
-            expect(dg2_0a).closeTo(df2_0, 1e-10);
+                let dg2_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].dg2_0`)]
+                        .stateValues.value.tree;
+                expect(dg2_0a).closeTo(df2_0, 1e-10);
 
-            let dh2_0 = dh2(x);
-            expect(dh2_0).eq(df2_0);
+                let dh2_0 = dh2(x);
+                expect(dh2_0).eq(df2_0);
 
-            let dh2_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dh2_0`)]
-                    .stateValues.value.tree;
-            expect(dh2_0a).closeTo(df2_0, 1e-10);
+                let dh2_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].dh2_0`)]
+                        .stateValues.value.tree;
+                expect(dh2_0a).closeTo(df2_0, 1e-10);
 
-            let df2b_0 = df2b(x);
-            expect(df2b_0).eq(df2_0);
+                let df2b_0 = df2b(x);
+                expect(df2b_0).eq(df2_0);
 
-            let df2b_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].df2b_0`)]
-                    .stateValues.value.tree;
-            expect(df2b_0a).closeTo(df2b_0, 1e-10);
+                let df2b_0a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].df2b_0`)
+                    ].stateValues.value.tree;
+                expect(df2b_0a).closeTo(df2b_0, 1e-10);
 
-            let dg2b_0 = dg2b(x);
-            expect(dg2b_0).eq(dg2_0);
+                let dg2b_0 = dg2b(x);
+                expect(dg2b_0).eq(dg2_0);
 
-            let dg2b_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dg2b_0`)]
-                    .stateValues.value.tree;
-            expect(dg2b_0a).closeTo(df2b_0, 1e-10);
+                let dg2b_0a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].dg2b_0`)
+                    ].stateValues.value.tree;
+                expect(dg2b_0a).closeTo(df2b_0, 1e-10);
 
-            let dh2b_0 = dh2b(x);
-            expect(dh2b_0).eq(dh2_0);
+                let dh2b_0 = dh2b(x);
+                expect(dh2b_0).eq(dh2_0);
 
-            let dh2b_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dh2b_0`)]
-                    .stateValues.value.tree;
-            expect(dh2b_0a).closeTo(df2b_0, 1e-10);
+                let dh2b_0a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].dh2b_0`)
+                    ].stateValues.value.tree;
+                expect(dh2b_0a).closeTo(df2b_0, 1e-10);
 
-            let df2_1 = df2(x + dx);
-            let df3_05 = df3(x + dx / 2);
-            expect(df3_05).closeTo((df2_1 - df2_0) / dx, 1e-6);
+                let df2_1 = df2(x + dx);
+                let df3_05 = df3(x + dx / 2);
+                expect(df3_05).closeTo((df2_1 - df2_0) / dx, 1e-6);
 
-            let df3_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].df3_05`)]
-                    .stateValues.value.tree;
-            expect(df3_05a).closeTo(df3_05, 1e-10);
+                let df3_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].df3_05`)
+                    ].stateValues.value.tree;
+                expect(df3_05a).closeTo(df3_05, 1e-10);
 
-            let dg3_05 = dg3(x + dx / 2);
-            expect(dg3_05).eq(df3_05);
+                let dg3_05 = dg3(x + dx / 2);
+                expect(dg3_05).eq(df3_05);
 
-            let dg3_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dg3_05`)]
-                    .stateValues.value.tree;
-            expect(dg3_05a).closeTo(df3_05, 1e-10);
+                let dg3_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].dg3_05`)
+                    ].stateValues.value.tree;
+                expect(dg3_05a).closeTo(df3_05, 1e-10);
 
-            let dh3_05 = dh3(x + dx / 2);
-            expect(dh3_05).eq(df3_05);
+                let dh3_05 = dh3(x + dx / 2);
+                expect(dh3_05).eq(df3_05);
 
-            let dh3_05a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dh3_05`)]
-                    .stateValues.value.tree;
-            expect(dh3_05a).closeTo(df3_05, 1e-10);
+                let dh3_05a =
+                    stateVariables[
+                        await resolvePathToNodeIdx(`ts[${i}].dh3_05`)
+                    ].stateValues.value.tree;
+                expect(dh3_05a).closeTo(df3_05, 1e-10);
 
-            let df3_n05 = df3(x - dx / 2);
-            let df4_0 = df4(x);
-            expect(df4_0).closeTo((df3_05 - df3_n05) / dx, 1e-6);
+                let df3_n05 = df3(x - dx / 2);
+                let df4_0 = df4(x);
+                expect(df4_0).closeTo((df3_05 - df3_n05) / dx, 1e-6);
 
-            let df4_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].df4_0`)]
-                    .stateValues.value.tree;
-            expect(df4_0a).closeTo(df4_0, 1e-10);
+                let df4_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].df4_0`)]
+                        .stateValues.value.tree;
+                expect(df4_0a).closeTo(df4_0, 1e-10);
 
-            let dg4_0 = dg4(x);
-            expect(dg4_0).eq(df4_0);
+                let dg4_0 = dg4(x);
+                expect(dg4_0).eq(df4_0);
 
-            let dg4_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dg4_0`)]
-                    .stateValues.value.tree;
-            expect(dg4_0a).closeTo(df4_0, 1e-10);
+                let dg4_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].dg4_0`)]
+                        .stateValues.value.tree;
+                expect(dg4_0a).closeTo(df4_0, 1e-10);
 
-            let dh4_0 = dh4(x);
-            expect(dh4_0).eq(df4_0);
+                let dh4_0 = dh4(x);
+                expect(dh4_0).eq(df4_0);
 
-            let dh4_0a =
-                stateVariables[await resolvePathToNodeIdx(`ts[${i}].dh4_0`)]
-                    .stateValues.value.tree;
-            expect(dh4_0a).closeTo(df4_0, 1e-10);
+                let dh4_0a =
+                    stateVariables[await resolvePathToNodeIdx(`ts[${i}].dh4_0`)]
+                        .stateValues.value.tree;
+                expect(dh4_0a).closeTo(df4_0, 1e-10);
 
-            expect(zero1(x)).eq(0);
-            expect(zero2(x)).eq(0);
-            expect(zero3(x)).eq(0);
-            expect(zero4(x)).eq(0);
-            expect(zero5(x)).eq(0);
-            expect(zero6(x)).eq(0);
-            expect(zero7(x)).eq(0);
-            expect(zero8(x)).eq(0);
-            expect(zero9(x)).eq(0);
-            expect(zero10(x)).eq(0);
-            expect(zero11(x)).eq(0);
-            expect(zero12(x)).eq(0);
-        }
-    });
+                expect(zero1(x)).eq(0);
+                expect(zero2(x)).eq(0);
+                expect(zero3(x)).eq(0);
+                expect(zero4(x)).eq(0);
+                expect(zero5(x)).eq(0);
+                expect(zero6(x)).eq(0);
+                expect(zero7(x)).eq(0);
+                expect(zero8(x)).eq(0);
+                expect(zero9(x)).eq(0);
+                expect(zero10(x)).eq(0);
+                expect(zero11(x)).eq(0);
+                expect(zero12(x)).eq(0);
+            }
+        },
+    );
 
-    it("derivatives of interpolated function with changed variables, subscript", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "derivatives of interpolated function with changed variables, subscript",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <function name="f" variable="x_1" maxima="(5,-3)" minima="(-5,3)" />
       <function name="g" styleNumber="2" variables="x_2" >$f</function>
     
@@ -3427,126 +3504,133 @@ describe("Function Operator tag tests @group1", async () => {
       <derivative name="dg4" derivVariables="x_2 x_2 x_2 x_2" styleNumber="2">$g</derivative>
     
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let dx = 0.0001;
+            let dx = 0.0001;
 
-        let f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        let df1 =
-            stateVariables[await resolvePathToNodeIdx("df1")].stateValues
-                .numericalfs[0];
-        let df1b =
-            stateVariables[await resolvePathToNodeIdx("df1b")].stateValues
-                .numericalfs[0];
-        let df2 =
-            stateVariables[await resolvePathToNodeIdx("df2")].stateValues
-                .numericalfs[0];
-        let df2b =
-            stateVariables[await resolvePathToNodeIdx("df2b")].stateValues
-                .numericalfs[0];
-        let df3 =
-            stateVariables[await resolvePathToNodeIdx("df3")].stateValues
-                .numericalfs[0];
-        let df4 =
-            stateVariables[await resolvePathToNodeIdx("df4")].stateValues
-                .numericalfs[0];
-        let g =
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .numericalfs[0];
-        let dg1 =
-            stateVariables[await resolvePathToNodeIdx("dg1")].stateValues
-                .numericalfs[0];
-        let dg1b =
-            stateVariables[await resolvePathToNodeIdx("dg1b")].stateValues
-                .numericalfs[0];
-        let dg2 =
-            stateVariables[await resolvePathToNodeIdx("dg2")].stateValues
-                .numericalfs[0];
-        let dg2b =
-            stateVariables[await resolvePathToNodeIdx("dg2b")].stateValues
-                .numericalfs[0];
-        let dg3 =
-            stateVariables[await resolvePathToNodeIdx("dg3")].stateValues
-                .numericalfs[0];
-        let dg4 =
-            stateVariables[await resolvePathToNodeIdx("dg4")].stateValues
-                .numericalfs[0];
-        let zero1 =
-            stateVariables[await resolvePathToNodeIdx("zero1")].stateValues
-                .numericalfs[0];
-        let zero2 =
-            stateVariables[await resolvePathToNodeIdx("zero2")].stateValues
-                .numericalfs[0];
-        let zero3 =
-            stateVariables[await resolvePathToNodeIdx("zero3")].stateValues
-                .numericalfs[0];
-        let zero4 =
-            stateVariables[await resolvePathToNodeIdx("zero4")].stateValues
-                .numericalfs[0];
-        let zero5 =
-            stateVariables[await resolvePathToNodeIdx("zero5")].stateValues
-                .numericalfs[0];
-        let zero6 =
-            stateVariables[await resolvePathToNodeIdx("zero6")].stateValues
-                .numericalfs[0];
+            let f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            let df1 =
+                stateVariables[await resolvePathToNodeIdx("df1")].stateValues
+                    .numericalfs[0];
+            let df1b =
+                stateVariables[await resolvePathToNodeIdx("df1b")].stateValues
+                    .numericalfs[0];
+            let df2 =
+                stateVariables[await resolvePathToNodeIdx("df2")].stateValues
+                    .numericalfs[0];
+            let df2b =
+                stateVariables[await resolvePathToNodeIdx("df2b")].stateValues
+                    .numericalfs[0];
+            let df3 =
+                stateVariables[await resolvePathToNodeIdx("df3")].stateValues
+                    .numericalfs[0];
+            let df4 =
+                stateVariables[await resolvePathToNodeIdx("df4")].stateValues
+                    .numericalfs[0];
+            let g =
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .numericalfs[0];
+            let dg1 =
+                stateVariables[await resolvePathToNodeIdx("dg1")].stateValues
+                    .numericalfs[0];
+            let dg1b =
+                stateVariables[await resolvePathToNodeIdx("dg1b")].stateValues
+                    .numericalfs[0];
+            let dg2 =
+                stateVariables[await resolvePathToNodeIdx("dg2")].stateValues
+                    .numericalfs[0];
+            let dg2b =
+                stateVariables[await resolvePathToNodeIdx("dg2b")].stateValues
+                    .numericalfs[0];
+            let dg3 =
+                stateVariables[await resolvePathToNodeIdx("dg3")].stateValues
+                    .numericalfs[0];
+            let dg4 =
+                stateVariables[await resolvePathToNodeIdx("dg4")].stateValues
+                    .numericalfs[0];
+            let zero1 =
+                stateVariables[await resolvePathToNodeIdx("zero1")].stateValues
+                    .numericalfs[0];
+            let zero2 =
+                stateVariables[await resolvePathToNodeIdx("zero2")].stateValues
+                    .numericalfs[0];
+            let zero3 =
+                stateVariables[await resolvePathToNodeIdx("zero3")].stateValues
+                    .numericalfs[0];
+            let zero4 =
+                stateVariables[await resolvePathToNodeIdx("zero4")].stateValues
+                    .numericalfs[0];
+            let zero5 =
+                stateVariables[await resolvePathToNodeIdx("zero5")].stateValues
+                    .numericalfs[0];
+            let zero6 =
+                stateVariables[await resolvePathToNodeIdx("zero6")].stateValues
+                    .numericalfs[0];
 
-        // make sure we don't get within dx of a grid point
-        for (let x = -10.02412412; x <= 10; x += 0.5) {
-            let f_0 = f(x);
-            let f_1 = f(x + dx);
-            let df1_05 = df1(x + dx / 2);
-            let df1b_05 = df1b(x + dx / 2);
-            expect(df1_05).closeTo((f_1 - f_0) / dx, 1e-6);
-            expect(df1b_05).eq(df1_05);
+            // make sure we don't get within dx of a grid point
+            for (let x = -10.02412412; x <= 10; x += 0.5) {
+                let f_0 = f(x);
+                let f_1 = f(x + dx);
+                let df1_05 = df1(x + dx / 2);
+                let df1b_05 = df1b(x + dx / 2);
+                expect(df1_05).closeTo((f_1 - f_0) / dx, 1e-6);
+                expect(df1b_05).eq(df1_05);
 
-            let dg1_05 = dg1(x + dx / 2);
-            let dg1b_05 = dg1b(x + dx / 2);
-            expect(dg1_05).eq(dg1_05);
-            expect(dg1b_05).eq(dg1_05);
+                let dg1_05 = dg1(x + dx / 2);
+                let dg1b_05 = dg1b(x + dx / 2);
+                expect(dg1_05).eq(dg1_05);
+                expect(dg1b_05).eq(dg1_05);
 
-            let df1_n05 = df1(x - dx / 2);
-            let df2_0 = df2(x);
-            expect(df2_0).closeTo((df1b_05 - df1_n05) / dx, 1e-6);
+                let df1_n05 = df1(x - dx / 2);
+                let df2_0 = df2(x);
+                expect(df2_0).closeTo((df1b_05 - df1_n05) / dx, 1e-6);
 
-            let dg2_0 = dg2(x);
-            expect(dg2_0).eq(df2_0);
+                let dg2_0 = dg2(x);
+                expect(dg2_0).eq(df2_0);
 
-            let df2b_0 = df2b(x);
-            expect(df2b_0).eq(df2_0);
+                let df2b_0 = df2b(x);
+                expect(df2b_0).eq(df2_0);
 
-            let dg2b_0 = dg2b(x);
-            expect(dg2b_0).eq(dg2_0);
+                let dg2b_0 = dg2b(x);
+                expect(dg2b_0).eq(dg2_0);
 
-            let df2_1 = df2(x + dx);
-            let df3_05 = df3(x + dx / 2);
-            expect(df3_05).closeTo((df2_1 - df2_0) / dx, 1e-6);
+                let df2_1 = df2(x + dx);
+                let df3_05 = df3(x + dx / 2);
+                expect(df3_05).closeTo((df2_1 - df2_0) / dx, 1e-6);
 
-            let dg3_05 = dg3(x + dx / 2);
-            expect(dg3_05).eq(df3_05);
+                let dg3_05 = dg3(x + dx / 2);
+                expect(dg3_05).eq(df3_05);
 
-            let df3_n05 = df3(x - dx / 2);
-            let df4_0 = df4(x);
-            expect(df4_0).closeTo((df3_05 - df3_n05) / dx, 1e-6);
+                let df3_n05 = df3(x - dx / 2);
+                let df4_0 = df4(x);
+                expect(df4_0).closeTo((df3_05 - df3_n05) / dx, 1e-6);
 
-            let dg4_0 = dg4(x);
-            expect(dg4_0).eq(df4_0);
+                let dg4_0 = dg4(x);
+                expect(dg4_0).eq(df4_0);
 
-            expect(zero1(x)).eq(0);
-            expect(zero2(x)).eq(0);
-            expect(zero3(x)).eq(0);
-            expect(zero4(x)).eq(0);
-            expect(zero5(x)).eq(0);
-            expect(zero6(x)).eq(0);
-        }
-    });
+                expect(zero1(x)).eq(0);
+                expect(zero2(x)).eq(0);
+                expect(zero3(x)).eq(0);
+                expect(zero4(x)).eq(0);
+                expect(zero5(x)).eq(0);
+                expect(zero6(x)).eq(0);
+            }
+        },
+    );
 
-    it("extrema of derivative", { timeout: 200000 }, async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extrema of derivative",
+        { tags: ["internal"], timeout: 200000 },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><m>c_1 =</m> <mathInput name="c_1" prefill="1" /></p>
     <p><m>c_2 =</m> <mathInput name="c_2" prefill="1" /></p>
     <p><m>c_3 =</m> <mathInput name="c_3" prefill="3" /></p>
@@ -3586,337 +3670,359 @@ describe("Function Operator tag tests @group1", async () => {
     <p>Maxima of f': <mathList displayDecimals="5" name="max2" extend="$fp2.maxima" /></p> 
 
     `,
-        });
+            });
 
-        function fp(
-            x: number,
-            c1: number,
-            c2: number,
-            c3: number,
-            c4: number,
-            c5: number,
-        ) {
-            return (
-                (c1 * x ** 4) / 4 -
-                (c1 * (c2 + c3 + c4) * x ** 3) / 3 +
-                (c1 * (c2 * c3 + c2 * c4 + c3 * c4) * x ** 2) / 2 -
-                c1 * c2 * c3 * c4 * x +
-                c5
-            );
-        }
-
-        function fpMinima(
-            c1: number,
-            c2: number,
-            c3: number,
-            c4: number,
-            c5: number,
-        ) {
-            let extrema = [c2, c3, c4].sort((a, b) => a - b);
-            let minima: number[][] = [];
-            if (c1 > 0) {
-                minima.push([extrema[0], fp(extrema[0], c1, c2, c3, c4, c5)]);
-                minima.push([extrema[2], fp(extrema[2], c1, c2, c3, c4, c5)]);
-            } else {
-                minima.push([extrema[1], fp(extrema[1], c1, c2, c3, c4, c5)]);
+            function fp(
+                x: number,
+                c1: number,
+                c2: number,
+                c3: number,
+                c4: number,
+                c5: number,
+            ) {
+                return (
+                    (c1 * x ** 4) / 4 -
+                    (c1 * (c2 + c3 + c4) * x ** 3) / 3 +
+                    (c1 * (c2 * c3 + c2 * c4 + c3 * c4) * x ** 2) / 2 -
+                    c1 * c2 * c3 * c4 * x +
+                    c5
+                );
             }
-            return minima;
-        }
 
-        function fpMaxima(
-            c1: number,
-            c2: number,
-            c3: number,
-            c4: number,
-            c5: number,
-        ) {
-            let extrema = [c2, c3, c4].sort((a, b) => a - b);
-            let maxima: number[][] = [];
-            if (c1 > 0) {
-                maxima.push([extrema[1], fp(extrema[1], c1, c2, c3, c4, c5)]);
-            } else {
-                maxima.push([extrema[0], fp(extrema[0], c1, c2, c3, c4, c5)]);
-                maxima.push([extrema[2], fp(extrema[2], c1, c2, c3, c4, c5)]);
+            function fpMinima(
+                c1: number,
+                c2: number,
+                c3: number,
+                c4: number,
+                c5: number,
+            ) {
+                let extrema = [c2, c3, c4].sort((a, b) => a - b);
+                let minima: number[][] = [];
+                if (c1 > 0) {
+                    minima.push([
+                        extrema[0],
+                        fp(extrema[0], c1, c2, c3, c4, c5),
+                    ]);
+                    minima.push([
+                        extrema[2],
+                        fp(extrema[2], c1, c2, c3, c4, c5),
+                    ]);
+                } else {
+                    minima.push([
+                        extrema[1],
+                        fp(extrema[1], c1, c2, c3, c4, c5),
+                    ]);
+                }
+                return minima;
             }
-            return maxima;
-        }
 
-        async function verifyExtrema(c1, c2, c3, c4, c5) {
-            let minima = fpMinima(c1, c2, c3, c4, c5);
-            let nMinima = minima.length;
-            let maxima = fpMaxima(c1, c2, c3, c4, c5);
-            let nMaxima = maxima.length;
+            function fpMaxima(
+                c1: number,
+                c2: number,
+                c3: number,
+                c4: number,
+                c5: number,
+            ) {
+                let extrema = [c2, c3, c4].sort((a, b) => a - b);
+                let maxima: number[][] = [];
+                if (c1 > 0) {
+                    maxima.push([
+                        extrema[1],
+                        fp(extrema[1], c1, c2, c3, c4, c5),
+                    ]);
+                } else {
+                    maxima.push([
+                        extrema[0],
+                        fp(extrema[0], c1, c2, c3, c4, c5),
+                    ]);
+                    maxima.push([
+                        extrema[2],
+                        fp(extrema[2], c1, c2, c3, c4, c5),
+                    ]);
+                }
+                return maxima;
+            }
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function verifyExtrema(c1, c2, c3, c4, c5) {
+                let minima = fpMinima(c1, c2, c3, c4, c5);
+                let nMinima = minima.length;
+                let maxima = fpMaxima(c1, c2, c3, c4, c5);
+                let nMaxima = maxima.length;
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nMinima")]
-                    .stateValues.value,
-            ).eq(nMinima);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nMinima2")]
-                    .stateValues.value,
-            ).eq(nMinima);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "min[1]",
-                    )
-                ).stateValues.text,
-            ).eq(`(${minima[0][0]}, ${round(minima[0][1], 5)})`);
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "min2[1]",
-                    )
-                ).stateValues.text,
-            ).eq(`(${minima[0][0]}, ${round(minima[0][1], 5)})`);
-            if (nMinima === 2) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nMinima")]
+                        .stateValues.value,
+                ).eq(nMinima);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nMinima2")]
+                        .stateValues.value,
+                ).eq(nMinima);
+
                 expect(
                     (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "min[1]",
+                        )
+                    ).stateValues.text,
+                ).eq(`(${minima[0][0]}, ${round(minima[0][1], 5)})`);
+                expect(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "min2[1]",
+                        )
+                    ).stateValues.text,
+                ).eq(`(${minima[0][0]}, ${round(minima[0][1], 5)})`);
+                if (nMinima === 2) {
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "min[2]",
+                            )
+                        ).stateValues.text,
+                    ).eq(`(${minima[1][0]}, ${round(minima[1][1], 5)})`);
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "min2[2]",
+                            )
+                        ).stateValues.text,
+                    ).eq(`(${minima[1][0]}, ${round(minima[1][1], 5)})`);
+                } else {
+                    expect(
                         await componentOrListEntry(
                             core,
                             stateVariables,
                             resolvePathToNodeIdx,
                             "min[2]",
-                        )
-                    ).stateValues.text,
-                ).eq(`(${minima[1][0]}, ${round(minima[1][1], 5)})`);
-                expect(
-                    (
+                        ),
+                    ).eq(undefined);
+                    expect(
                         await componentOrListEntry(
                             core,
                             stateVariables,
                             resolvePathToNodeIdx,
                             "min2[2]",
-                        )
-                    ).stateValues.text,
-                ).eq(`(${minima[1][0]}, ${round(minima[1][1], 5)})`);
-            } else {
-                expect(
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "min[2]",
-                    ),
-                ).eq(undefined);
-                expect(
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "min2[2]",
-                    ),
-                ).eq(undefined);
-            }
+                        ),
+                    ).eq(undefined);
+                }
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nMaxima")]
-                    .stateValues.value,
-            ).eq(nMaxima);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nMaxima2")]
-                    .stateValues.value,
-            ).eq(nMaxima);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nMaxima")]
+                        .stateValues.value,
+                ).eq(nMaxima);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nMaxima2")]
+                        .stateValues.value,
+                ).eq(nMaxima);
 
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "max[1]",
-                    )
-                ).stateValues.text,
-            ).eq(`(${maxima[0][0]}, ${round(maxima[0][1], 5)})`);
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "max2[1]",
-                    )
-                ).stateValues.text,
-            ).eq(`(${maxima[0][0]}, ${round(maxima[0][1], 5)})`);
-            if (nMaxima === 2) {
                 expect(
                     (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "max[1]",
+                        )
+                    ).stateValues.text,
+                ).eq(`(${maxima[0][0]}, ${round(maxima[0][1], 5)})`);
+                expect(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "max2[1]",
+                        )
+                    ).stateValues.text,
+                ).eq(`(${maxima[0][0]}, ${round(maxima[0][1], 5)})`);
+                if (nMaxima === 2) {
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "max[2]",
+                            )
+                        ).stateValues.text,
+                    ).eq(`(${maxima[1][0]}, ${round(maxima[1][1], 5)})`);
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "max2[2]",
+                            )
+                        ).stateValues.text,
+                    ).eq(`(${maxima[1][0]}, ${round(maxima[1][1], 5)})`);
+                } else {
+                    expect(
                         await componentOrListEntry(
                             core,
                             stateVariables,
                             resolvePathToNodeIdx,
                             "max[2]",
-                        )
-                    ).stateValues.text,
-                ).eq(`(${maxima[1][0]}, ${round(maxima[1][1], 5)})`);
-                expect(
-                    (
+                        ),
+                    ).eq(undefined);
+                    expect(
                         await componentOrListEntry(
                             core,
                             stateVariables,
                             resolvePathToNodeIdx,
                             "max2[2]",
-                        )
-                    ).stateValues.text,
-                ).eq(`(${maxima[1][0]}, ${round(maxima[1][1], 5)})`);
-            } else {
-                expect(
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "max[2]",
-                    ),
-                ).eq(undefined);
-                expect(
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "max2[2]",
-                    ),
-                ).eq(undefined);
+                        ),
+                    ).eq(undefined);
+                }
             }
-        }
 
-        let c1 = 1,
-            c2 = 1,
-            c3 = 3,
-            c4 = 4,
-            c5 = 5,
-            c6 = 1,
-            v = "x";
+            let c1 = 1,
+                c2 = 1,
+                c3 = 3,
+                c4 = 4,
+                c5 = 5,
+                c6 = 1,
+                v = "x";
 
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c1 = 3;
-        await updateMathInputValue({
-            latex: c1.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_1"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c1 = 3;
+            await updateMathInputValue({
+                latex: c1.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_1"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c2 = -5;
-        await updateMathInputValue({
-            latex: c2.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_2"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c2 = -5;
+            await updateMathInputValue({
+                latex: c2.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_2"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c3 = 1;
-        await updateMathInputValue({
-            latex: c3.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_3"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c3 = 1;
+            await updateMathInputValue({
+                latex: c3.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_3"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c4 = -6;
-        await updateMathInputValue({
-            latex: c4.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_4"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c4 = -6;
+            await updateMathInputValue({
+                latex: c4.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_4"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c5 = 3;
-        await updateMathInputValue({
-            latex: c5.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_5"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c5 = 3;
+            await updateMathInputValue({
+                latex: c5.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_5"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c6 = 2;
-        await updateMathInputValue({
-            latex: c6.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_6"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c6 = 2;
+            await updateMathInputValue({
+                latex: c6.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_6"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        v = "y";
-        await updateMathInputValue({
-            latex: v,
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            v = "y";
+            await updateMathInputValue({
+                latex: v,
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c1 = 2;
-        await updateMathInputValue({
-            latex: c1.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_1"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c1 = 2;
+            await updateMathInputValue({
+                latex: c1.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_1"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c2 = 4;
-        await updateMathInputValue({
-            latex: c2.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_2"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c2 = 4;
+            await updateMathInputValue({
+                latex: c2.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_2"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c3 = -8;
-        await updateMathInputValue({
-            latex: c3.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_3"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c3 = -8;
+            await updateMathInputValue({
+                latex: c3.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_3"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c4 = 9;
-        await updateMathInputValue({
-            latex: c4.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_4"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c4 = 9;
+            await updateMathInputValue({
+                latex: c4.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_4"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c5 = -2;
-        await updateMathInputValue({
-            latex: c5.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_5"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c5 = -2;
+            await updateMathInputValue({
+                latex: c5.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_5"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c6 = 6;
-        await updateMathInputValue({
-            latex: c6.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_6"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c6 = 6;
+            await updateMathInputValue({
+                latex: c6.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_6"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        v = "q";
-        await updateMathInputValue({
-            latex: v,
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
-    });
+            v = "q";
+            await updateMathInputValue({
+                latex: v,
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
+        },
+    );
 
-    it("extrema of derivative of interpolated function", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extrema of derivative of interpolated function",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <graph>
         <function name="f" minima="(-5,-3) (0,-5)" maxima="(-3,0) (6,8)" />
         <derivative name="fp">$f</derivative>
@@ -3938,99 +4044,103 @@ describe("Function Operator tag tests @group1", async () => {
       <p>Maxima of f': <mathList displayDecimals="5" name="max2" extend="$fp2.maxima" /></p> 
   
       `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let fp =
-            stateVariables[await resolvePathToNodeIdx("fp")].stateValues
-                .numericalfs[0];
+            let fp =
+                stateVariables[await resolvePathToNodeIdx("fp")].stateValues
+                    .numericalfs[0];
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nMinima")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nMinima2")].stateValues
-                .value,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("nMinima")]
+                    .stateValues.value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("nMinima2")]
+                    .stateValues.value,
+            ).eq(1);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nMaxima")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("nMaxima2")].stateValues
-                .value,
-        ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("nMaxima")]
+                    .stateValues.value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("nMaxima2")]
+                    .stateValues.value,
+            ).eq(2);
 
-        let max1x = (-5 - 3) / 2;
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "max[1]",
-                )
-            ).stateValues.text,
-        ).eq(`(${max1x}, ${round(fp(max1x), 5)})`);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "max2[1]",
-                )
-            ).stateValues.text,
-        ).eq(`(${max1x}, ${round(fp(max1x), 5)})`);
+            let max1x = (-5 - 3) / 2;
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "max[1]",
+                    )
+                ).stateValues.text,
+            ).eq(`(${max1x}, ${round(fp(max1x), 5)})`);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "max2[1]",
+                    )
+                ).stateValues.text,
+            ).eq(`(${max1x}, ${round(fp(max1x), 5)})`);
 
-        let min1x = (-3 + 0) / 2;
+            let min1x = (-3 + 0) / 2;
 
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "min[1]",
-                )
-            ).stateValues.text,
-        ).eq(`(${min1x}, ${round(fp(min1x), 5)})`);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "min2[1]",
-                )
-            ).stateValues.text,
-        ).eq(`(${min1x}, ${round(fp(min1x), 5)})`);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "min[1]",
+                    )
+                ).stateValues.text,
+            ).eq(`(${min1x}, ${round(fp(min1x), 5)})`);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "min2[1]",
+                    )
+                ).stateValues.text,
+            ).eq(`(${min1x}, ${round(fp(min1x), 5)})`);
 
-        let max2x = (0 + 6) / 2;
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "max[2]",
-                )
-            ).stateValues.text,
-        ).eq(`(${max2x}, ${round(fp(max2x), 5)})`);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "max2[2]",
-                )
-            ).stateValues.text,
-        ).eq(`(${max2x}, ${round(fp(max2x), 5)})`);
-    });
+            let max2x = (0 + 6) / 2;
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "max[2]",
+                    )
+                ).stateValues.text,
+            ).eq(`(${max2x}, ${round(fp(max2x), 5)})`);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "max2[2]",
+                    )
+                ).stateValues.text,
+            ).eq(`(${max2x}, ${round(fp(max2x), 5)})`);
+        },
+    );
 
     it(
         "handle no child (DIAG-1, DIAG-5)",

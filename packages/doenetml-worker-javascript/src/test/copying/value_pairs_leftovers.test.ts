@@ -169,64 +169,76 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
     });
 });
 
-describe("A text in content (D68, REF-5) @group4", () => {
-    it("a text in a <group> in a <booleanList> is a blank with w0203, as directly in the list (#2677 item 2)", async () => {
-        const message =
-            "doenet-w0203: `$t` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `$t = true`.";
-        for (const list of [
-            `<booleanList name="bl">true <group>false $t</group></booleanList>`,
-            `<booleanList name="bl">true false $t</booleanList>`,
-        ]) {
-            const d = await load(`<text name="t">true</text>${list}`);
-            expect(d.diagnostics()).eqls([message]);
-        }
-    });
+describe(
+    "A text in content (D68, REF-5) @group4",
+    { tags: principle("REF-5") },
+    () => {
+        it(
+            "a text in a <group> in a <booleanList> is a blank with w0203, as directly in the list (#2677 item 2)",
+            { tags: principle("VAL-5") },
+            async () => {
+                const message =
+                    "doenet-w0203: `$t` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `$t = true`.";
+                for (const list of [
+                    `<booleanList name="bl">true <group>false $t</group></booleanList>`,
+                    `<booleanList name="bl">true false $t</booleanList>`,
+                ]) {
+                    const d = await load(`<text name="t">true</text>${list}`);
+                    expect(d.diagnostics()).eqls([message]);
+                }
+            },
+        );
 
-    it("<number>$t</number> of a text that isn't a number is missing with an info, and follows the text (#2677 item 3)", async () => {
-        const d = await load(`
+        it(
+            "<number>$t</number> of a text that isn't a number is missing with an info, and follows the text (#2677 item 3)",
+            { tags: principle("VAL-5") },
+            async () => {
+                const d = await load(`
 <textInput name="ti" prefill="hello"/>
 <number name="n">$ti</number>
 <number name="n2"><text>abc</text></number>
 <number name="n3">$ti + 1</number>
 <p name="p">$n</p>
 `);
-        const info = (value: string) =>
-            `doenet-i0053: This \`<number>\` reads the text “${value}”, which isn't a number, so it is missing until it is.`;
-        expect(d.diagnostics()).eqls([info("hello"), info("abc")]);
-        expect(await d.stateValue("n", "valueMissing")).eq(true);
-        expect(await d.stateValue("n2", "valueMissing")).eq(true);
-        expect(await d.text("p")).eq("＿");
-        // Several children are one `<math>` (the sugar), which reads the
-        // text as math (`hello + 1`): a `NaN` from what is written, as
-        // `<number>x + 1</number>` is (D40), not missing.
-        expect(await d.stateValue("n3", "value")).eqls(NaN);
-        expect(await d.stateValue("n3", "valueMissing")).eq(false);
+                const info = (value: string) =>
+                    `doenet-i0053: This \`<number>\` reads the text “${value}”, which isn't a number, so it is missing until it is.`;
+                expect(d.diagnostics()).eqls([info("hello"), info("abc")]);
+                expect(await d.stateValue("n", "valueMissing")).eq(true);
+                expect(await d.stateValue("n2", "valueMissing")).eq(true);
+                expect(await d.text("p")).eq("＿");
+                // Several children are one `<math>` (the sugar), which reads the
+                // text as math (`hello + 1`): a `NaN` from what is written, as
+                // `<number>x + 1</number>` is (D40), not missing.
+                expect(await d.stateValue("n3", "value")).eqls(NaN);
+                expect(await d.stateValue("n3", "valueMissing")).eq(false);
 
-        await d.reload();
-        expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
+                await d.reload();
+                expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
 
-        await d.setText("ti", "7");
-        expect(d.diagnostics()).eqls([info("abc")]);
-        expect(await d.stateValue("n", "value")).eq(7);
-        expect(await d.stateValue("n", "valueMissing")).eq(false);
-        expect(await d.stateValue("n3", "value")).eq(8);
-    });
+                await d.setText("ti", "7");
+                expect(d.diagnostics()).eqls([info("abc")]);
+                expect(await d.stateValue("n", "value")).eq(7);
+                expect(await d.stateValue("n", "valueMissing")).eq(false);
+                expect(await d.stateValue("n3", "value")).eq(8);
+            },
+        );
 
-    it("a number written as a number, or not, is unchanged", async () => {
-        const d = await load(`
+        it("a number written as a number, or not, is unchanged", async () => {
+            const d = await load(`
 <text name="t">5</text>
 <number name="n">$t</number>
 <number name="x">x</number>
 <number name="c" convertBoolean>$t = 5</number>
 `);
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.stateValue("n", "value")).eq(5);
-        // a NaN from what is written stays NaN, not missing (D40)
-        expect(await d.stateValue("x", "value")).eqls(NaN);
-        expect(await d.stateValue("x", "valueMissing")).eq(false);
-        expect(await d.stateValue("c", "value")).eq(1);
-    });
-});
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.stateValue("n", "value")).eq(5);
+            // a NaN from what is written stays NaN, not missing (D40)
+            expect(await d.stateValue("x", "value")).eqls(NaN);
+            expect(await d.stateValue("x", "valueMissing")).eq(false);
+            expect(await d.stateValue("c", "value")).eq(1);
+        });
+    },
+);
 
 describe("What stands in as more than a text is not one (D69, #2677 item 4) @group4", () => {
     for (const [what, source, tag] of [
@@ -248,7 +260,7 @@ describe("What stands in as more than a text is not one (D69, #2677 item 4) @gro
     }
 });
 
-describe("Writing back (INT-1) @group4", () => {
+describe("Writing back (INT-1) @group4", { tags: principle("INT-1") }, () => {
     it("through an angle made from a math (#2677 item 5)", async () => {
         const d = await load(`
 <math name="m">pi/2</math>
@@ -336,8 +348,11 @@ describe("Writing back (INT-1) @group4", () => {
 });
 
 describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", () => {
-    it("a list's extend given children is reported once, as the list holding the reference and them is (#2677 item 7, D71 item 8)", async () => {
-        const d = await load(`
+    it(
+        "a list's extend given children is reported once, as the list holding the reference and them is (#2677 item 7, D71 item 8)",
+        { tags: principle("DIAG-1") },
+        async () => {
+            const d = await load(`
 <boolean name="b">true</boolean>
 <mathList name="ml">1 2</mathList>
 <mathList extend="$ml">$b</mathList>
@@ -346,16 +361,17 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 <booleanList extend="$bl">$n</booleanList>
 <mathList name="written">$ml $b</mathList>
 `);
-        // as `<mathList>$ml $b</mathList>`: a blank, with its warning,
-        // once for each
-        const blank =
-            "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.";
-        expect(d.diagnostics()).eqls([
-            blank,
-            "doenet-w0203: `$n` is a number, not true or false, so it is a blank here. To test it, write a comparison such as `$n != 0`.",
-            blank,
-        ]);
-    });
+            // as `<mathList>$ml $b</mathList>`: a blank, with its warning,
+            // once for each
+            const blank =
+                "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.";
+            expect(d.diagnostics()).eqls([
+                blank,
+                "doenet-w0203: `$n` is a number, not true or false, so it is a blank here. To test it, write a comparison such as `$n != 0`.",
+                blank,
+            ]);
+        },
+    );
 
     it("a label on a <matrixInput>'s extend is applied, with no warning (#2677 item 8)", async () => {
         const d = await load(`
@@ -367,8 +383,11 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
         expect(await d.stateValue("mi", "label")).eq("A");
     });
 
-    it("an extend of a <slider>, a <codeEditor> or another input not built on _input given children suggests copy, as an input's does (#2677 item 9)", async () => {
-        const d = await load(`
+    it(
+        "an extend of a <slider>, a <codeEditor> or another input not built on _input given children suggests copy, as an input's does (#2677 item 9)",
+        { tags: principle("DIAG-1", "DIAG-3") },
+        async () => {
+            const d = await load(`
 <slider name="s"/>
 <slider extend="$s">x</slider>
 <codeEditor name="c"/>
@@ -376,15 +395,19 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 <subsetOfRealsInput name="r"/>
 <subsetOfRealsInput extend="$r">x</subsetOfRealsInput>
 `);
-        expect(d.diagnostics()).eqls([
-            'doenet-e0057: Children written inside an `extend` of a `<slider>` would change what it is, but an extend is the same `<slider>` as `$s`. To make a new `<slider>` starting from `$s`, use `copy`: `<slider copy="$s">x</slider>`.',
-            'doenet-e0057: Children written inside an `extend` of a `<codeEditor>` would change what it is, but an extend is the same `<codeEditor>` as `$c`. To make a new `<codeEditor>` starting from `$c`, use `copy`: `<codeEditor copy="$c">x</codeEditor>`.',
-            'doenet-e0057: Children written inside an `extend` of a `<subsetOfRealsInput>` would change what it is, but an extend is the same `<subsetOfRealsInput>` as `$r`. To make a new `<subsetOfRealsInput>` starting from `$r`, use `copy`: `<subsetOfRealsInput copy="$r">x</subsetOfRealsInput>`.',
-        ]);
-    });
+            expect(d.diagnostics()).eqls([
+                'doenet-e0057: Children written inside an `extend` of a `<slider>` would change what it is, but an extend is the same `<slider>` as `$s`. To make a new `<slider>` starting from `$s`, use `copy`: `<slider copy="$s">x</slider>`.',
+                'doenet-e0057: Children written inside an `extend` of a `<codeEditor>` would change what it is, but an extend is the same `<codeEditor>` as `$c`. To make a new `<codeEditor>` starting from `$c`, use `copy`: `<codeEditor copy="$c">x</codeEditor>`.',
+                'doenet-e0057: Children written inside an `extend` of a `<subsetOfRealsInput>` would change what it is, but an extend is the same `<subsetOfRealsInput>` as `$r`. To make a new `<subsetOfRealsInput>` starting from `$r`, use `copy`: `<subsetOfRealsInput copy="$r">x</subsetOfRealsInput>`.',
+            ]);
+        },
+    );
 
-    it("an extend of a test of its children given children suggests no form (#2677 item 9)", async () => {
-        const d = await load(`
+    it(
+        "an extend of a test of its children given children suggests no form (#2677 item 9)",
+        { tags: principle("DIAG-1", "DIAG-3") },
+        async () => {
+            const d = await load(`
 <isNumber name="a">5</isNumber>
 <isNumber extend="$a">x</isNumber>
 <isBetween name="b" limits="(1,2)">5</isBetween>
@@ -396,27 +419,32 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 <hasSameFactoring name="f"><math>x</math><math>x</math></hasSameFactoring>
 <hasSameFactoring extend="$f">x</hasSameFactoring>
 `);
-        expect(d.diagnostics()).eqls([
-            "doenet-e0057: An `extend` of `$a` is the same `<isNumber>`, so it takes no children.",
-            "doenet-e0057: An `extend` of `$b` is the same `<isBetween>`, so it takes no children.",
-            "doenet-e0057: An `extend` of `$c` is the same `<matchesPattern>`, so it takes no children.",
-            "doenet-e0057: An `extend` of `$e` is the same `<isInteger>`, so it takes no children.",
-            "doenet-e0057: An `extend` of `$f` is the same `<hasSameFactoring>`, so it takes no children.",
-        ]);
-    });
+            expect(d.diagnostics()).eqls([
+                "doenet-e0057: An `extend` of `$a` is the same `<isNumber>`, so it takes no children.",
+                "doenet-e0057: An `extend` of `$b` is the same `<isBetween>`, so it takes no children.",
+                "doenet-e0057: An `extend` of `$c` is the same `<matchesPattern>`, so it takes no children.",
+                "doenet-e0057: An `extend` of `$e` is the same `<isInteger>`, so it takes no children.",
+                "doenet-e0057: An `extend` of `$f` is the same `<hasSameFactoring>`, so it takes no children.",
+            ]);
+        },
+    );
 
-    it("the children quoted are written so the form works (#2677 item 9)", async () => {
-        const d = await load(
-            '<math name="m">x</math><math extend="$m">`y`</math>' +
-                `<boolean name="b">true</boolean><boolean extend="$b">= false</boolean>` +
-                `<boolean name="c">true</boolean><boolean extend="$c">false</boolean>`,
-        );
-        expect(d.diagnostics()).eqls([
-            "doenet-e0057: Children written inside an `extend` of a `<math>` would change what it holds, but an extend is the same `<math>` as `$m`. To make a new `<math>` from `$m` and more, write `<math>$m …</math>`.",
-            "doenet-e0057: Children written inside an `extend` of a `<boolean>` would change what it holds, but an extend is the same `<boolean>` as `$b`. To make a new `<boolean>` from `$b` and more, write `<boolean>$b = false</boolean>`.",
-            "doenet-e0057: Children written inside an `extend` of a `<boolean>` would change what it holds, but an extend is the same `<boolean>` as `$c`. To make a new `<boolean>` from `$c` and more, write a `<boolean>` joining them with `and` or `or`, such as `<boolean>$c and false</boolean>`.",
-        ]);
-    });
+    it(
+        "the children quoted are written so the form works (#2677 item 9)",
+        { tags: principle("DIAG-1", "DIAG-3") },
+        async () => {
+            const d = await load(
+                '<math name="m">x</math><math extend="$m">`y`</math>' +
+                    `<boolean name="b">true</boolean><boolean extend="$b">= false</boolean>` +
+                    `<boolean name="c">true</boolean><boolean extend="$c">false</boolean>`,
+            );
+            expect(d.diagnostics()).eqls([
+                "doenet-e0057: Children written inside an `extend` of a `<math>` would change what it holds, but an extend is the same `<math>` as `$m`. To make a new `<math>` from `$m` and more, write `<math>$m …</math>`.",
+                "doenet-e0057: Children written inside an `extend` of a `<boolean>` would change what it holds, but an extend is the same `<boolean>` as `$b`. To make a new `<boolean>` from `$b` and more, write `<boolean>$b = false</boolean>`.",
+                "doenet-e0057: Children written inside an `extend` of a `<boolean>` would change what it holds, but an extend is the same `<boolean>` as `$c`. To make a new `<boolean>` from `$c` and more, write a `<boolean>` joining them with `and` or `or`, such as `<boolean>$c and false</boolean>`.",
+            ]);
+        },
+    );
 
     it("a list's extend given a reference keeps what is written an entry of its own, as the list holding both does (D71 item 8)", async () => {
         const d = await load(`
@@ -433,17 +461,21 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
         }
     });
 
-    it("a <booleanInput> made from a point is e0065, suggesting no input (#2677 item 10)", async () => {
-        const d = await load(`
+    it(
+        "a <booleanInput> made from a point is e0065, suggesting no input (#2677 item 10)",
+        { tags: principle("DIAG-1", "DIAG-3") },
+        async () => {
+            const d = await load(`
 <point name="P">(1,2)</point>
 <booleanInput extend="$P"/>
 <mathInput name="mi" extend="$P"/>
 `);
-        expect(d.codes()).eqls(["doenet-e0065", "doenet-e0062"]);
-        expect(d.diagnostics()[0]).eq(
-            "doenet-e0065: A `<booleanInput>` can't be made from `$P`, which gives a `<point>`. To show it as it is, write `$P`.",
-        );
-    });
+            expect(d.codes()).eqls(["doenet-e0065", "doenet-e0062"]);
+            expect(d.diagnostics()[0]).eq(
+                "doenet-e0065: A `<booleanInput>` can't be made from `$P`, which gives a `<point>`. To show it as it is, write `$P`.",
+            );
+        },
+    );
 });
 
 describe("An unlinked copy of a text as a number follows what the text holds (CPY-5, #2677 item 11) @group4", () => {
@@ -465,15 +497,19 @@ describe("An unlinked copy of a text as a number follows what the text holds (CP
         expect(await d.stateValue("n", "valueMissing")).eq(true);
     });
 
-    it("a copy of a property still holds its value", async () => {
-        const d = await load(`
+    it(
+        "a copy of a property still holds its value",
+        { tags: principle("CPY-5") },
+        async () => {
+            const d = await load(`
 <textInput name="ti" prefill="3"/>
 <number name="n" copy="$ti.value"/>
 `);
-        expect(await d.stateValue("n", "value")).eq(3);
-        await d.setText("ti", "5");
-        expect(await d.stateValue("n", "value")).eq(3);
-    });
+            expect(await d.stateValue("n", "value")).eq(3);
+            await d.setText("ti", "5");
+            expect(await d.stateValue("n", "value")).eq(3);
+        },
+    );
 });
 
 describe("Children written on a copy of a value or an object replace its content (D78 decision 2, #2677 item 12) @group4", () => {
@@ -595,25 +631,29 @@ describe("Children written on a copy of a value or an object replace its content
         ]);
     });
 
-    it("a container's children are still added after the source's (REF-4)", async () => {
-        const d = await load(`
+    it(
+        "a container's children are still added after the source's (REF-4)",
+        { tags: [...principle("REF-4"), "internal"] },
+        async () => {
+            const d = await load(`
 <p name="p">a</p>
 <p name="pc" copy="$p">b</p>
 <section name="s"><title>T</title><p>one</p></section>
 <section name="sc" copy="$s"><p name="two">two</p></section>
 `);
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.text("pc")).eq("ab");
-        expect(await d.stateValue("sc", "title")).eq("T");
-        const sc = (d.core() as any).core._components[
-            await d.resolvePathToNodeIdx("sc")
-        ];
-        expect(
-            sc.activeChildren
-                .filter((c: any) => c.componentType === "p")
-                .map((c: any) => c.stateValues.text),
-        ).toHaveLength(2);
-    });
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.text("pc")).eq("ab");
+            expect(await d.stateValue("sc", "title")).eq("T");
+            const sc = (d.core() as any).core._components[
+                await d.resolvePathToNodeIdx("sc")
+            ];
+            expect(
+                sc.activeChildren
+                    .filter((c: any) => c.componentType === "p")
+                    .map((c: any) => c.stateValues.text),
+            ).toHaveLength(2);
+        },
+    );
 
     it("a <triggerSet>'s actions are still added after the source's", async () => {
         const d = await load(`

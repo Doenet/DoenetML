@@ -262,12 +262,15 @@ describe("Unlinked group copies of random choices @group3", async () => {
         expect(await values()).eqls({ ...initial, mi2: 7 });
     });
 
-    it("a group copy's components keep their indices through a reload", async () => {
-        // The viewer finds a component by its index (`_id_<index>`), so a
-        // copy must make its components with the same indices when the page
-        // is loaded again, though references in its source (`$ci`) then have
-        // a value they did not have on the first load.
-        const doenetML = `
+    it(
+        "a group copy's components keep their indices through a reload",
+        { tags: ["internal"] },
+        async () => {
+            // The viewer finds a component by its index (`_id_<index>`), so a
+            // copy must make its components with the same indices when the page
+            // is loaded again, though references in its source (`$ci`) then have
+            // a value they did not have on the first load.
+            const doenetML = `
     <group name="g">
       <choiceInput shuffleOrder name="ci"><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
       <p name="p1">Selected value: $ci</p>
@@ -276,53 +279,57 @@ describe("Unlinked group copies of random choices @group3", async () => {
     <group extend="$g" name="g2" />
     <group copyWithState="$g" name="g3" />
 `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        async function inputIndices() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const indices: number[] = [];
-            for (const name of ["g.ans", "g2.ans", "g3.ans"]) {
-                indices.push(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .inputChildren[0].componentIdx,
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            async function inputIndices() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
+                const indices: number[] = [];
+                for (const name of ["g.ans", "g2.ans", "g3.ans"]) {
+                    indices.push(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.inputChildren[0].componentIdx,
+                    );
+                }
+                return { indices, stateVariables };
             }
-            return { indices, stateVariables };
-        }
-        const initial = await inputIndices();
+            const initial = await inputIndices();
 
-        await updateSelectedIndices({
-            componentIdx: await resolvePathToNodeIdx("ci"),
-            selectedIndices: [2],
-            core,
-        });
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: initial.indices[2],
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("g3.ans"),
-            core,
-        });
-        const generatedVariantInfo = (
-            await core.returnAllStateVariables(false, true)
-        )[await resolvePathToNodeIdx("_document1")].stateValues
-            .generatedVariantInfo;
-        await core.saveImmediately();
+            await updateSelectedIndices({
+                componentIdx: await resolvePathToNodeIdx("ci"),
+                selectedIndices: [2],
+                core,
+            });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: initial.indices[2],
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("g3.ans"),
+                core,
+            });
+            const generatedVariantInfo = (
+                await core.returnAllStateVariables(false, true)
+            )[await resolvePathToNodeIdx("_document1")].stateValues
+                .generatedVariantInfo;
+            await core.saveImmediately();
 
-        // loaded again as the viewer loads a saved page
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            requestedVariant: JSON.parse(JSON.stringify(generatedVariantInfo)),
-            initialState: scoreState.state,
-        }));
-        expect((await inputIndices()).indices).eqls(initial.indices);
-    });
+            // loaded again as the viewer loads a saved page
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariant: JSON.parse(
+                    JSON.stringify(generatedVariantInfo),
+                ),
+                initialState: scoreState.state,
+            }));
+            expect((await inputIndices()).indices).eqls(initial.indices);
+        },
+    );
 });
 
 describe("Random choices in repeats @group3", async () => {
@@ -413,41 +420,147 @@ describe("Random choices in repeats @group3", async () => {
         }
     });
 
-    it("a random child added to an unlinked copy of a repeat gets its own value", async () => {
-        // The added child used to draw from the seed of the source's
-        // iteration, getting the value that a random component directly in
-        // the source's template draws first from that seed. With no group
-        // around the source's random component, that is the value copied
-        // into the iteration. With a group, it is the value the source
-        // would have without the group.
-        const sfs = `<selectFromSequence name="n" from="1" to="1000"/>`;
-        const added = `<selectFromSequence name="m" from="1" to="1000"/>`;
-        for (const [source, copy] of [
-            [
-                (template: string) =>
-                    `<repeat name="r" for="1 2">${template}</repeat>`,
-                `<repeat copyWithState="$r" name="r2">${added}</repeat>`,
-            ],
-            [
-                (template: string) =>
-                    `<repeatForSequence name="r" from="1" to="2">${template}</repeatForSequence>`,
-                `<repeatForSequence copyWithState="$r" name="r2">${added}</repeatForSequence>`,
-            ],
-        ] as const) {
-            const names = [
-                "r[1].n",
-                "r[2].n",
-                "r2[1].n",
-                "r2[2].n",
-                "r2[1].m",
-                "r2[2].m",
+    it(
+        "a random child added to an unlinked copy of a repeat gets its own value",
+        { tags: ["internal"] },
+        async () => {
+            // The added child used to draw from the seed of the source's
+            // iteration, getting the value that a random component directly in
+            // the source's template draws first from that seed. With no group
+            // around the source's random component, that is the value copied
+            // into the iteration. With a group, it is the value the source
+            // would have without the group.
+            const sfs = `<selectFromSequence name="n" from="1" to="1000"/>`;
+            const added = `<selectFromSequence name="m" from="1" to="1000"/>`;
+            for (const [source, copy] of [
+                [
+                    (template: string) =>
+                        `<repeat name="r" for="1 2">${template}</repeat>`,
+                    `<repeat copyWithState="$r" name="r2">${added}</repeat>`,
+                ],
+                [
+                    (template: string) =>
+                        `<repeatForSequence name="r" from="1" to="2">${template}</repeatForSequence>`,
+                    `<repeatForSequence copyWithState="$r" name="r2">${added}</repeatForSequence>`,
+                ],
+            ] as const) {
+                const names = [
+                    "r[1].n",
+                    "r[2].n",
+                    "r2[1].n",
+                    "r2[2].n",
+                    "r2[1].m",
+                    "r2[2].m",
+                ];
+                const plainDoenetML = `<p>${source(sfs)}\n${copy}</p>`;
+                for (const doenetML of [
+                    plainDoenetML,
+                    `<p>${source(`<group>${sfs}</group>`)}\n${copy}</p>`,
+                ]) {
+                    const addedValues: number[] = [];
+                    for (const requestedVariantIndex of variantIndices) {
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({
+                                doenetML,
+                                requestedVariantIndex,
+                            });
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        const values = await selectedValues({
+                            doenetML,
+                            requestedVariantIndex,
+                            names,
+                        });
+                        const [n1, n2, c1, c2, m1, m2] = values;
+                        // the values drawn first from the source iterations' seeds
+                        const firstDraws = await selectedValues({
+                            doenetML: plainDoenetML,
+                            requestedVariantIndex,
+                            names: ["r[1].n", "r[2].n"],
+                        });
+                        const message = `${doenetML}, variant ${requestedVariantIndex}`;
+
+                        // the copied children keep their source's values
+                        expect([c1, c2], message).eqls([n1, n2]);
+
+                        // the added children repeat no value of the source and
+                        // don't draw first from the source iterations' seeds
+                        for (const m of [m1, m2]) {
+                            expect([n1, n2], message).not.contain(m);
+                            expect(firstDraws, message).not.contain(m);
+                        }
+                        expect(m1, message).not.eq(m2);
+
+                        // the added children's values are the same for a given
+                        // variant, and when the page is loaded with the variant
+                        // it generated
+                        expect(
+                            await selectedValues({
+                                doenetML,
+                                requestedVariantIndex,
+                                names,
+                            }),
+                            message,
+                        ).eqls(values);
+                        expect(
+                            await selectedValues({
+                                doenetML,
+                                requestedVariant: JSON.parse(
+                                    JSON.stringify(
+                                        stateVariables[
+                                            await resolvePathToNodeIdx(
+                                                "_document1",
+                                            )
+                                        ].stateValues.generatedVariantInfo,
+                                    ),
+                                ),
+                                names,
+                            }),
+                            message,
+                        ).eqls(values);
+
+                        addedValues.push(m1);
+                    }
+
+                    // and differ between variants
+                    expect(new Set(addedValues).size, doenetML).eq(
+                        variantIndices.length,
+                    );
+                }
+            }
+        },
+    );
+
+    it(
+        "an unlinked copy of a repeat keeps the random values in a nested repeat",
+        { tags: ["internal"] },
+        async () => {
+            // The group a nested `<repeat for>` makes of its `for` draws its seed
+            // from the nested repeat's seed. Given its source's seed instead, it
+            // would draw nothing, and each iteration of the nested repeat would
+            // get the value the one before it got in the source.
+            const sfs = `<selectFromSequence name="n" from="1" to="1000"/>`;
+            const paths = [
+                "[1].i[1].n",
+                "[1].i[2].n",
+                "[2].i[1].n",
+                "[2].i[2].n",
             ];
-            const plainDoenetML = `<p>${source(sfs)}\n${copy}</p>`;
+            const names = [
+                ...paths.map((path) => `r${path}`),
+                ...paths.map((path) => `r2${path}`),
+            ];
             for (const doenetML of [
-                plainDoenetML,
-                `<p>${source(`<group>${sfs}</group>`)}\n${copy}</p>`,
+                `<repeat name="r" for="1 2"><repeat name="i" for="a b">${sfs}</repeat></repeat>
+<repeat copyWithState="$r" name="r2"/>`,
+                `<repeat name="r" for="1 2"><repeat name="i" for="a b"><group>${sfs}</group></repeat></repeat>
+<repeat copyWithState="$r" name="r2"/>`,
+                `<repeat name="r" for="1 2"><group><repeat name="i" for="a b">${sfs}</repeat></group></repeat>
+<repeat copyWithState="$r" name="r2"/>`,
+                `<repeatForSequence name="r" from="1" to="2"><repeat name="i" for="a b">${sfs}</repeat></repeatForSequence>
+<repeatForSequence copyWithState="$r" name="r2"/>`,
             ]) {
-                const addedValues: number[] = [];
+                const sourceValues: number[] = [];
                 for (const requestedVariantIndex of variantIndices) {
                     const { core, resolvePathToNodeIdx } = await createTestCore(
                         {
@@ -459,42 +572,20 @@ describe("Random choices in repeats @group3", async () => {
                         false,
                         true,
                     );
-                    const values = await selectedValues({
-                        doenetML,
-                        requestedVariantIndex,
-                        names,
-                    });
-                    const [n1, n2, c1, c2, m1, m2] = values;
-                    // the values drawn first from the source iterations' seeds
-                    const firstDraws = await selectedValues({
-                        doenetML: plainDoenetML,
-                        requestedVariantIndex,
-                        names: ["r[1].n", "r[2].n"],
-                    });
+                    const values: number[] = [];
+                    for (const name of names) {
+                        values.push(
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.selectedValues[0],
+                        );
+                    }
                     const message = `${doenetML}, variant ${requestedVariantIndex}`;
 
-                    // the copied children keep their source's values
-                    expect([c1, c2], message).eqls([n1, n2]);
+                    // the copy keeps the source's values, in order
+                    expect(values.slice(4), message).eqls(values.slice(0, 4));
 
-                    // the added children repeat no value of the source and
-                    // don't draw first from the source iterations' seeds
-                    for (const m of [m1, m2]) {
-                        expect([n1, n2], message).not.contain(m);
-                        expect(firstDraws, message).not.contain(m);
-                    }
-                    expect(m1, message).not.eq(m2);
-
-                    // the added children's values are the same for a given
-                    // variant, and when the page is loaded with the variant
-                    // it generated
-                    expect(
-                        await selectedValues({
-                            doenetML,
-                            requestedVariantIndex,
-                            names,
-                        }),
-                        message,
-                    ).eqls(values);
+                    // and keeps them when the page is loaded with the variant it
+                    // generated
                     expect(
                         await selectedValues({
                             doenetML,
@@ -510,86 +601,16 @@ describe("Random choices in repeats @group3", async () => {
                         message,
                     ).eqls(values);
 
-                    addedValues.push(m1);
+                    sourceValues.push(values[0]);
                 }
 
-                // and differ between variants
-                expect(new Set(addedValues).size, doenetML).eq(
+                // the values differ between variants
+                expect(new Set(sourceValues).size, doenetML).eq(
                     variantIndices.length,
                 );
             }
-        }
-    });
-
-    it("an unlinked copy of a repeat keeps the random values in a nested repeat", async () => {
-        // The group a nested `<repeat for>` makes of its `for` draws its seed
-        // from the nested repeat's seed. Given its source's seed instead, it
-        // would draw nothing, and each iteration of the nested repeat would
-        // get the value the one before it got in the source.
-        const sfs = `<selectFromSequence name="n" from="1" to="1000"/>`;
-        const paths = ["[1].i[1].n", "[1].i[2].n", "[2].i[1].n", "[2].i[2].n"];
-        const names = [
-            ...paths.map((path) => `r${path}`),
-            ...paths.map((path) => `r2${path}`),
-        ];
-        for (const doenetML of [
-            `<repeat name="r" for="1 2"><repeat name="i" for="a b">${sfs}</repeat></repeat>
-<repeat copyWithState="$r" name="r2"/>`,
-            `<repeat name="r" for="1 2"><repeat name="i" for="a b"><group>${sfs}</group></repeat></repeat>
-<repeat copyWithState="$r" name="r2"/>`,
-            `<repeat name="r" for="1 2"><group><repeat name="i" for="a b">${sfs}</repeat></group></repeat>
-<repeat copyWithState="$r" name="r2"/>`,
-            `<repeatForSequence name="r" from="1" to="2"><repeat name="i" for="a b">${sfs}</repeat></repeatForSequence>
-<repeatForSequence copyWithState="$r" name="r2"/>`,
-        ]) {
-            const sourceValues: number[] = [];
-            for (const requestedVariantIndex of variantIndices) {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML,
-                    requestedVariantIndex,
-                });
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                const values: number[] = [];
-                for (const name of names) {
-                    values.push(
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues.selectedValues[0],
-                    );
-                }
-                const message = `${doenetML}, variant ${requestedVariantIndex}`;
-
-                // the copy keeps the source's values, in order
-                expect(values.slice(4), message).eqls(values.slice(0, 4));
-
-                // and keeps them when the page is loaded with the variant it
-                // generated
-                expect(
-                    await selectedValues({
-                        doenetML,
-                        requestedVariant: JSON.parse(
-                            JSON.stringify(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_document1")
-                                ].stateValues.generatedVariantInfo,
-                            ),
-                        ),
-                        names,
-                    }),
-                    message,
-                ).eqls(values);
-
-                sourceValues.push(values[0]);
-            }
-
-            // the values differ between variants
-            expect(new Set(sourceValues).size, doenetML).eq(
-                variantIndices.length,
-            );
-        }
-    });
+        },
+    );
 
     it("an unlinked copy keeps the random values in a nested repeat in other arrangements", async () => {
         // in a group copy, three deep, and with a `for` that refers to a
@@ -641,41 +662,45 @@ describe("Random choices in repeats @group3", async () => {
         }
     });
 
-    it("random values in groups in a repeat are kept when the variant is requested again", async () => {
-        // as a host does to load a saved page with the variant it generated
-        const doenetML = `
+    it(
+        "random values in groups in a repeat are kept when the variant is requested again",
+        { tags: ["internal"] },
+        async () => {
+            // as a host does to load a saved page with the variant it generated
+            const doenetML = `
 <repeatForSequence name="r" from="1" to="2"><repeatForSequence name="q" from="1" to="2"><group><selectFromSequence name="n" from="1" to="1000"/></group></repeatForSequence></repeatForSequence>
 `;
-        const names = [
-            "r[1].q[1].n",
-            "r[1].q[2].n",
-            "r[2].q[1].n",
-            "r[2].q[2].n",
-        ];
-        for (const requestedVariantIndex of variantIndices) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const values = await selectedValues({
-                doenetML,
-                requestedVariantIndex,
-                names,
-            });
-            const reloadedValues = await selectedValues({
-                doenetML,
-                requestedVariant:
-                    stateVariables[await resolvePathToNodeIdx("_document1")]
-                        .stateValues.generatedVariantInfo,
-                names,
-            });
-            expect(reloadedValues, `variant ${requestedVariantIndex}`).eqls(
-                values,
-            );
-        }
-    });
+            const names = [
+                "r[1].q[1].n",
+                "r[1].q[2].n",
+                "r[2].q[1].n",
+                "r[2].q[2].n",
+            ];
+            for (const requestedVariantIndex of variantIndices) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const values = await selectedValues({
+                    doenetML,
+                    requestedVariantIndex,
+                    names,
+                });
+                const reloadedValues = await selectedValues({
+                    doenetML,
+                    requestedVariant:
+                        stateVariables[await resolvePathToNodeIdx("_document1")]
+                            .stateValues.generatedVariantInfo,
+                    names,
+                });
+                expect(reloadedValues, `variant ${requestedVariantIndex}`).eqls(
+                    values,
+                );
+            }
+        },
+    );
 });

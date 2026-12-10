@@ -347,19 +347,23 @@ describe("what the warning suggests makes the items readable", () => {
         expect(message).not.toContain("`type`");
     });
 
-    it("a repeat whose `for` is an error has only that error", async () => {
-        // `doenet-e0081` is shown in place of the iterations (DIAG-4)
-        await expectBoth(
-            `<textList name="tl">a b</textList>` +
-                cc(
-                    `<repeat name="x" for="$tl" valueName="v" type="math">$v</repeat>`,
-                    `<mathList name="x">1 2</mathList>`,
-                ) +
-                `<p name="p">$cc.x</p>`,
-            [],
-            { texts: {}, diagnostics: ["error doenet-e0081"] },
-        );
-    });
+    it(
+        "a repeat whose `for` is an error has only that error",
+        DIAG4,
+        async () => {
+            // `doenet-e0081` is shown in place of the iterations (DIAG-4)
+            await expectBoth(
+                `<textList name="tl">a b</textList>` +
+                    cc(
+                        `<repeat name="x" for="$tl" valueName="v" type="math">$v</repeat>`,
+                        `<mathList name="x">1 2</mathList>`,
+                    ) +
+                    `<p name="p">$cc.x</p>`,
+                [],
+                { texts: {}, diagnostics: ["error doenet-e0081"] },
+            );
+        },
+    );
 });
 
 describe("a bare reference to a collection in a branch", () => {
@@ -679,7 +683,7 @@ describe("an index into a select with no options", () => {
         );
     });
 
-    it("as a function argument", async () => {
+    it("as a function argument", DIAG4, async () => {
         // one cause, one diagnostic (DIAG-4): no `w0106` for the function
         // of the `<evaluate>` left unexpanded
         await expectBoth(
@@ -758,7 +762,7 @@ describe("a `<setup>` beside what a pick shows", () => {
     });
 });
 
-describe("a name in error as a function argument", () => {
+describe("a name in error as a function argument", DIAG4, () => {
     // One cause, one diagnostic (DIAG-4): the `<evaluate>` in error is not
     // expanded, so the reference in its `function` is left unmatched, which
     // is no `w0106` of its own (#2781). A reference in an attribute of a

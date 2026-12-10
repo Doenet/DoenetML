@@ -91,9 +91,12 @@ describe("Point and vector lists as list components @group4", async () => {
         });
     }
 
-    it("each kind of parent reads the points", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "each kind of parent reads the points",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pl">(1,2) (3,4) (5,6)</pointList>
     <p name="ppl">$pl</p>
     <math name="mpl">($pl)</math>
@@ -115,51 +118,60 @@ describe("Point and vector lists as list components @group4", async () => {
       </repeat>
     </graph>
     `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "ppl",
-                "mpl",
-                "ppl2",
-                "pentry",
-                "pprops",
-                "pcoords",
-                "pmax",
-                "pdims",
-            ]),
-        ).eqls({
-            ppl: "(1, 2), (3, 4), (5, 6)",
-            // in brackets, a list is its items (D82)
-            mpl: "((1, 2), (3, 4), (5, 6))",
-            ppl2: "(1, 2), (3, 4), (5, 6), (7, 8)",
-            pentry: "(3, 4) 3 6",
-            // `$pl.x` was each entry's x (D41); a property after a list is
-            // its own (D59), so it names nothing (`doenet-w0200`)
-            pprops: "＿; 1, 2, 3, 4, 5, 6; 3; 4",
-            pcoords: "(1, 2)",
-            pmax: "(1, 2), (3, 4)",
-            pdims: "2",
-        });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "ppl",
+                    "mpl",
+                    "ppl2",
+                    "pentry",
+                    "pprops",
+                    "pcoords",
+                    "pmax",
+                    "pdims",
+                ]),
+            ).eqls({
+                ppl: "(1, 2), (3, 4), (5, 6)",
+                // in brackets, a list is its items (D82)
+                mpl: "((1, 2), (3, 4), (5, 6))",
+                ppl2: "(1, 2), (3, 4), (5, 6), (7, 8)",
+                pentry: "(3, 4) 3 6",
+                // `$pl.x` was each entry's x (D41); a property after a list is
+                // its own (D59), so it names nothing (`doenet-w0200`)
+                pprops: "＿; 1, 2, 3, 4, 5, 6; 3; 4",
+                pcoords: "(1, 2)",
+                pmax: "(1, 2), (3, 4)",
+                pdims: "2",
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
-        ).eq(false);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value,
+            ).eq(false);
 
-        expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
-            [11, 2],
-            [13, 4],
-            [15, 6],
-        ]);
-    });
+            expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                [11, 2],
+                [13, 4],
+                [15, 6],
+            ]);
+        },
+    );
 
-    it("the points are drawn in a graph and dragged one by one", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "the points are drawn in a graph and dragged one by one",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl">(1,2) (3,4) (5,6)</pointList>
     </graph>
@@ -170,101 +182,105 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="ppl3">$pl3</p>
     <p name="px">$pl[2].x</p>
     `,
-        });
-
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-        expect(drawn.map((child: any) => child.componentType)).eqls([
-            "point",
-            "point",
-            "point",
-        ]);
-        expect(drawn.map((child: any) => child.id)).eqls([
-            "pl:1",
-            "pl:2",
-            "pl:3",
-        ]);
-
-        const names = ["ppl", "ppl3", "px"];
-
-        async function check(points: number[][]) {
-            const text = points.map(([x, y]) => `(${x}, ${y})`).join(", ");
-            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-                ppl: text,
-                ppl3: text,
-                px: String(points[1][0]),
             });
-            for (const graph of ["g", "g2", "g3"]) {
-                expect(
-                    await coordsDrawnIn(core, resolvePathToNodeIdx, graph),
-                ).eqls(points);
-            }
-            expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g4")).eqls([
-                points[1],
+
+            const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
+            expect(drawn.map((child: any) => child.componentType)).eqls([
+                "point",
+                "point",
+                "point",
             ]);
-        }
+            expect(drawn.map((child: any) => child.id)).eqls([
+                "pl:1",
+                "pl:2",
+                "pl:3",
+            ]);
 
-        await check([
-            [1, 2],
-            [3, 4],
-            [5, 6],
-        ]);
+            const names = ["ppl", "ppl3", "px"];
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            args: { x: -1, y: -2 },
-        });
-        await check([
-            [-1, -2],
-            [3, 4],
-            [5, 6],
-        ]);
+            async function check(points: number[][]) {
+                const text = points.map(([x, y]) => `(${x}, ${y})`).join(", ");
+                expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                    ppl: text,
+                    ppl3: text,
+                    px: String(points[1][0]),
+                });
+                for (const graph of ["g", "g2", "g3"]) {
+                    expect(
+                        await coordsDrawnIn(core, resolvePathToNodeIdx, graph),
+                    ).eqls(points);
+                }
+                expect(
+                    await coordsDrawnIn(core, resolvePathToNodeIdx, "g4"),
+                ).eqls([points[1]]);
+            }
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g2",
-            index: 2,
-            args: { x: -5, y: -6 },
-        });
-        await check([
-            [-1, -2],
-            [3, 4],
-            [-5, -6],
-        ]);
+            await check([
+                [1, 2],
+                [3, 4],
+                [5, 6],
+            ]);
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g3",
-            index: 1,
-            args: { x: 7, y: 8 },
-        });
-        await check([
-            [-1, -2],
-            [7, 8],
-            [-5, -6],
-        ]);
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                args: { x: -1, y: -2 },
+            });
+            await check([
+                [-1, -2],
+                [3, 4],
+                [5, 6],
+            ]);
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g4",
-            index: 0,
-            args: { x: 9, y: 0 },
-        });
-        await check([
-            [-1, -2],
-            [9, 0],
-            [-5, -6],
-        ]);
-    });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g2",
+                index: 2,
+                args: { x: -5, y: -6 },
+            });
+            await check([
+                [-1, -2],
+                [3, 4],
+                [-5, -6],
+            ]);
 
-    it("authored points and references among the entries are dragged where they come from", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g3",
+                index: 1,
+                args: { x: 7, y: 8 },
+            });
+            await check([
+                [-1, -2],
+                [7, 8],
+                [-5, -6],
+            ]);
+
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g4",
+                index: 0,
+                args: { x: 9, y: 0 },
+            });
+            await check([
+                [-1, -2],
+                [9, 0],
+                [-5, -6],
+            ]);
+        },
+    );
+
+    it(
+        "authored points and references among the entries are dragged where they come from",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <point name="P">(9,10)</point>
     <graph name="g">
       <pointList name="pl"><point name="A">(1,2)</point>(3,4) $P</pointList>
@@ -273,49 +289,50 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="pA">$A</p>
     <p name="pP">$P</p>
     `,
-        });
+            });
 
-        const names = ["ppl", "pA", "pP"];
-        expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-            ppl: "(1, 2), (3, 4), (9, 10)",
-            pA: "(1, 2)",
-            pP: "(9, 10)",
-        });
+            const names = ["ppl", "pA", "pP"];
+            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                ppl: "(1, 2), (3, 4), (9, 10)",
+                pA: "(1, 2)",
+                pP: "(9, 10)",
+            });
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            args: { x: -1, y: -2 },
-        });
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            args: { x: -3, y: -4 },
-        });
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 2,
-            args: { x: -9, y: -10 },
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-            ppl: "(-1, -2), (-3, -4), (-9, -10)",
-            pA: "(-1, -2)",
-            pP: "(-9, -10)",
-        });
-        expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
-            [-1, -2],
-            [-3, -4],
-            [-9, -10],
-        ]);
-    });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                args: { x: -1, y: -2 },
+            });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                args: { x: -3, y: -4 },
+            });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 2,
+                args: { x: -9, y: -10 },
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                ppl: "(-1, -2), (-3, -4), (-9, -10)",
+                pA: "(-1, -2)",
+                pP: "(-9, -10)",
+            });
+            expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                [-1, -2],
+                [-3, -4],
+                [-9, -10],
+            ]);
+        },
+    );
 
-    it("a fixed list refuses a drag", async () => {
+    it("a fixed list refuses a drag", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="g">
@@ -341,9 +358,12 @@ describe("Point and vector lists as list components @group4", async () => {
         ]);
     });
 
-    it("a list with fixLocation refuses a move of its entries", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a list with fixLocation refuses a move of its entries",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl" fixLocation>(1,2) (3,4) (5,0)</pointList>
       <vectorList name="vl" fixLocation>(1,2)</vectorList>
@@ -352,101 +372,109 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="ppl">$pl</p>
     <p name="pvl">$vl; <repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     `,
-        });
+            });
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            args: { x: 7, y: 8 },
-        });
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 3,
-            actionName: "moveVector",
-            args: { headcoords: [7, 8] },
-        });
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 3,
-            actionName: "moveVector",
-            args: { tailcoords: [1, 1] },
-        });
-        // as a polygon whose vertices are points with fixLocation
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("poly"),
-            actionName: "movePolygon",
-            args: { pointCoords: { 0: [11, 12], 1: [13, 14], 2: [15, 10] } },
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["ppl", "pvl"])).eqls({
-            ppl: "(1, 2), (3, 4), (5, 0)",
-            pvl: "(1, 2); (0, 0)",
-        });
-    });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                args: { x: 7, y: 8 },
+            });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 3,
+                actionName: "moveVector",
+                args: { headcoords: [7, 8] },
+            });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 3,
+                actionName: "moveVector",
+                args: { tailcoords: [1, 1] },
+            });
+            // as a polygon whose vertices are points with fixLocation
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("poly"),
+                actionName: "movePolygon",
+                args: {
+                    pointCoords: { 0: [11, 12], 1: [13, 14], 2: [15, 10] },
+                },
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["ppl", "pvl"]),
+            ).eqls({
+                ppl: "(1, 2), (3, 4), (5, 0)",
+                pvl: "(1, 2); (0, 0)",
+            });
+        },
+    );
 
-    it("a dragged point is kept through a reload", async () => {
-        const doenetML = `
+    it(
+        "a dragged point is kept through a reload",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <graph name="g">
       <pointList name="pl"><point name="A">(1,2)</point>(3,4) (5,6)</pointList>
     </graph>
     <p name="ppl">$pl</p>
     <mathInput name="mi" bindValueTo="$pl[3]" />
     `;
-        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
-            { doenetML },
-        );
+            const { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({ doenetML });
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            args: { x: -1, y: -2 },
-        });
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            args: { x: -3, y: -4 },
-        });
-        await updateMathInputValue({
-            latex: "(7,8)",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        const written = { ppl: "(-1, -2), (-3, -4), (7, 8)" };
-        expect(await textsOf(core, resolvePathToNodeIdx, ["ppl"])).eqls(
-            written,
-        );
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                args: { x: -1, y: -2 },
+            });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                args: { x: -3, y: -4 },
+            });
+            await updateMathInputValue({
+                latex: "(7,8)",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            const written = { ppl: "(-1, -2), (-3, -4), (7, 8)" };
+            expect(await textsOf(core, resolvePathToNodeIdx, ["ppl"])).eqls(
+                written,
+            );
 
-        await core.core!.saveImmediately();
-        const reloaded = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        });
-        expect(
-            await textsOf(reloaded.core, reloaded.resolvePathToNodeIdx, [
-                "ppl",
-            ]),
-        ).eqls(written);
-        expect(
-            await coordsDrawnIn(
-                reloaded.core,
-                reloaded.resolvePathToNodeIdx,
-                "g",
-            ),
-        ).eqls([
-            [-1, -2],
-            [-3, -4],
-            [7, 8],
-        ]);
-    });
+            await core.core!.saveImmediately();
+            const reloaded = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            });
+            expect(
+                await textsOf(reloaded.core, reloaded.resolvePathToNodeIdx, [
+                    "ppl",
+                ]),
+            ).eqls(written);
+            expect(
+                await coordsDrawnIn(
+                    reloaded.core,
+                    reloaded.resolvePathToNodeIdx,
+                    "g",
+                ),
+            ).eqls([
+                [-1, -2],
+                [-3, -4],
+                [7, 8],
+            ]);
+        },
+    );
 
     it("a point list in two and three dimensions", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -524,9 +552,12 @@ describe("Point and vector lists as list components @group4", async () => {
         });
     });
 
-    it("the vectors are drawn in a graph and dragged one by one", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "the vectors are drawn in a graph and dragged one by one",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <vectorList name="vl">(1,2) (3,4)</vectorList>
     </graph>
@@ -536,60 +567,61 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="ptails"><repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     <p name="pentry">$vl[2] $vl[2].x $vl[1].head</p>
     `,
-        });
+            });
 
-        const names = ["pvl", "pheads", "ptails", "pentry"];
-        expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-            pvl: "(1, 2), (3, 4)",
-            pheads: "(1, 2), (3, 4)",
-            ptails: "(0, 0), (0, 0)",
-            pentry: "(3, 4) 3 (1, 2)",
-        });
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-        expect(drawn.map((child: any) => [child.componentType, child.id])).eqls(
-            [
+            const names = ["pvl", "pheads", "ptails", "pentry"];
+            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                pvl: "(1, 2), (3, 4)",
+                pheads: "(1, 2), (3, 4)",
+                ptails: "(0, 0), (0, 0)",
+                pentry: "(3, 4) 3 (1, 2)",
+            });
+            const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
+            expect(
+                drawn.map((child: any) => [child.componentType, child.id]),
+            ).eqls([
                 ["vector", "vl:1"],
                 ["vector", "vl:2"],
-            ],
-        );
-        expect(drawn.map((child: any) => child.coords)).eqls([
-            [
-                [0, 0],
-                [1, 2],
-            ],
-            [
-                [0, 0],
-                [3, 4],
-            ],
-        ]);
-
-        // the head of the first
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            actionName: "moveVector",
-            args: { headcoords: [7, 7] },
-        });
-        // the whole of the second, from another graph
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g2",
-            index: 1,
-            actionName: "moveVector",
-            args: { tailcoords: [1, 1], headcoords: [3, 2] },
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-            pvl: "(7, 7), (2, 1)",
-            pheads: "(7, 7), (3, 2)",
-            ptails: "(0, 0), (1, 1)",
-            pentry: "(2, 1) 2 (7, 7)",
-        });
-        for (const graph of ["g", "g2"]) {
-            expect(await coordsDrawnIn(core, resolvePathToNodeIdx, graph)).eqls(
+            ]);
+            expect(drawn.map((child: any) => child.coords)).eqls([
                 [
+                    [0, 0],
+                    [1, 2],
+                ],
+                [
+                    [0, 0],
+                    [3, 4],
+                ],
+            ]);
+
+            // the head of the first
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                actionName: "moveVector",
+                args: { headcoords: [7, 7] },
+            });
+            // the whole of the second, from another graph
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g2",
+                index: 1,
+                actionName: "moveVector",
+                args: { tailcoords: [1, 1], headcoords: [3, 2] },
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                pvl: "(7, 7), (2, 1)",
+                pheads: "(7, 7), (3, 2)",
+                ptails: "(0, 0), (1, 1)",
+                pentry: "(2, 1) 2 (7, 7)",
+            });
+            for (const graph of ["g", "g2"]) {
+                expect(
+                    await coordsDrawnIn(core, resolvePathToNodeIdx, graph),
+                ).eqls([
                     [
                         [0, 0],
                         [7, 7],
@@ -598,49 +630,56 @@ describe("Point and vector lists as list components @group4", async () => {
                         [1, 1],
                         [3, 2],
                     ],
-                ],
-            );
-        }
-    });
+                ]);
+            }
+        },
+    );
 
-    it("an entry from text is drawn with no component; an authored point with its label and style", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry from text is drawn with no component; an authored point with its label and style",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl">(1,2) <point name="A" styleNumber="2"><label>A</label>(3,4)</point> (5,6)</pointList>
     </graph>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-        expect(drawn.map((child: any) => child.id)).eqls([
-            "pl:1",
-            "pl:2",
-            "pl:3",
-        ]);
-        const states = drawn.map(
-            (child: any) => rendererState[child.componentIdx].stateValues,
-        );
-        expect(states.map((state: any) => state.labelForGraph)).eqls([
-            "",
-            "A",
-            "",
-        ]);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const A = stateVariables[await resolvePathToNodeIdx("A")];
-        expect(states[1].selectedStyle).eqls(A.stateValues.selectedStyle);
-        expect(states[0].selectedStyle.markerColorWord).not.eq(
-            A.stateValues.selectedStyle.markerColorWord,
-        );
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
+            expect(drawn.map((child: any) => child.id)).eqls([
+                "pl:1",
+                "pl:2",
+                "pl:3",
+            ]);
+            const states = drawn.map(
+                (child: any) => rendererState[child.componentIdx].stateValues,
+            );
+            expect(states.map((state: any) => state.labelForGraph)).eqls([
+                "",
+                "A",
+                "",
+            ]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const A = stateVariables[await resolvePathToNodeIdx("A")];
+            expect(states[1].selectedStyle).eqls(A.stateValues.selectedStyle);
+            expect(states[0].selectedStyle.markerColorWord).not.eq(
+                A.stateValues.selectedStyle.markerColorWord,
+            );
 
-        // the authored point is the only point component
-        const types = Object.values(stateVariables).map(
-            (c: any) => c.componentType,
-        );
-        expect(types.filter((t) => t === "point")).toHaveLength(1);
-    });
+            // the authored point is the only point component
+            const types = Object.values(stateVariables).map(
+                (c: any) => c.componentType,
+            );
+            expect(types.filter((t) => t === "point")).toHaveLength(1);
+        },
+    );
 
     // A point keeps its own dimension beside points of another (D53 item
     // 1), as it does in a `<repeat>` or `<sort>` of them; a coordinate it
@@ -687,9 +726,12 @@ describe("Point and vector lists as list components @group4", async () => {
         ]);
     });
 
-    it("a constraint among the children constrains every entry", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a constraint among the children constrains every entry",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl">
         <constrainToGrid dx="2" />
@@ -700,160 +742,180 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="pA">$A</p>
     <p name="pcount">$pl.numPoints</p>
     `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["ppl", "pA", "pcount"]),
-        ).eqls({
-            // the list's entries are constrained; the authored point keeps
-            // its own coordinates until the list writes its entry
-            ppl: "(2, 4), (4, 2)",
-            pA: "(4.6, 2.1)",
-            pcount: "2",
-        });
-        expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
-            [2, 4],
-            [4, 2],
-        ]);
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "ppl",
+                    "pA",
+                    "pcount",
+                ]),
+            ).eqls({
+                // the list's entries are constrained; the authored point keeps
+                // its own coordinates until the list writes its entry
+                ppl: "(2, 4), (4, 2)",
+                pA: "(4.6, 2.1)",
+                pcount: "2",
+            });
+            expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                [2, 4],
+                [4, 2],
+            ]);
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            args: { x: -3.2, y: 1.4 },
-        });
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            args: { x: 6.9, y: -0.6 },
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["ppl", "pA"])).eqls({
-            ppl: "(-4, 1), (6, -1)",
-            pA: "(6, -1)",
-        });
-    });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                args: { x: -3.2, y: 1.4 },
+            });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                args: { x: 6.9, y: -0.6 },
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["ppl", "pA"]),
+            ).eqls({
+                ppl: "(-4, 1), (6, -1)",
+                pA: "(6, -1)",
+            });
+        },
+    );
 
-    it("an authored point that is not draggable is drawn so, and one that is hidden is not drawn", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an authored point that is not draggable is drawn so, and one that is hidden is not drawn",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl"><point draggable="false">(1,2)</point> <point hide>(3,4)</point> (5,6)</pointList>
     </graph>
     <graph name="g2">$pl</graph>
     <p name="ppl">$pl</p>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        // The hidden entry is drawn neither by the list nor by a reference
-        // to it, which keeps an entry's own `hide` (D29).
-        for (const graph of ["g", "g2"]) {
-            const drawn = await drawnIn(core, resolvePathToNodeIdx, graph);
-            expect(drawn.map((child: any) => child.coords)).eqls([
-                [1, 2],
-                [5, 6],
-            ]);
-            expect(
-                drawn.map(
-                    (child: any) =>
-                        rendererState[child.componentIdx].stateValues.draggable,
-                ),
-            ).eqls([false, true]);
-        }
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            // The hidden entry is drawn neither by the list nor by a reference
+            // to it, which keeps an entry's own `hide` (D29).
+            for (const graph of ["g", "g2"]) {
+                const drawn = await drawnIn(core, resolvePathToNodeIdx, graph);
+                expect(drawn.map((child: any) => child.coords)).eqls([
+                    [1, 2],
+                    [5, 6],
+                ]);
+                expect(
+                    drawn.map(
+                        (child: any) =>
+                            rendererState[child.componentIdx].stateValues
+                                .draggable,
+                    ),
+                ).eqls([false, true]);
+            }
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            args: { x: -1, y: -2 },
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["ppl"])).eqls({
-            ppl: "(1, 2), (5, 6)",
-        });
-    });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                args: { x: -1, y: -2 },
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["ppl"])).eqls({
+                ppl: "(1, 2), (5, 6)",
+            });
+        },
+    );
 
-    it("an entry read by itself takes its authored point's or vector's label, fixed and draggable", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry read by itself takes its authored point's or vector's label, fixed and draggable",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <pointList name="pl"><point><label>P</label>(5,6)</point> <point fixed>(1,2)</point> <point draggable="false">(3,4)</point> (7,8)</pointList>
     <vectorList name="vl"><vector headDraggable="false"><label>u</label>(1,2)</vector> <vector tailDraggable="false">(3,4)</vector> (5,6)</vectorList>
     <graph name="g">$pl[1] $pl[2] $pl[3] $pl[4] <point extend="$pl[1]" /></graph>
     <graph name="gv">$vl[1] $vl[2] $vl[3]</graph>
     <p name="ppl">$pl</p>
     `,
-        });
-
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        const drawnState = async (graph: string, names: string[]) =>
-            (await drawnIn(core, resolvePathToNodeIdx, graph)).map(
-                (child: any) =>
-                    Object.fromEntries(
-                        names.map((name) => [
-                            name,
-                            rendererState[child.componentIdx].stateValues[name],
-                        ]),
-                    ),
-            );
-        expect(await drawnState("g", ["label", "fixed", "draggable"])).eqls([
-            { label: "P", fixed: false, draggable: true },
-            { label: "", fixed: true, draggable: true },
-            { label: "", fixed: false, draggable: false },
-            { label: "", fixed: false, draggable: true },
-            { label: "P", fixed: false, draggable: true },
-        ]);
-        expect(
-            await drawnState("gv", [
-                "label",
-                "draggable",
-                "headDraggable",
-                "tailDraggable",
-            ]),
-        ).eqls([
-            {
-                label: "u",
-                draggable: true,
-                headDraggable: false,
-                tailDraggable: true,
-            },
-            {
-                label: "",
-                draggable: true,
-                headDraggable: true,
-                tailDraggable: false,
-            },
-            {
-                label: "",
-                draggable: true,
-                headDraggable: true,
-                tailDraggable: true,
-            },
-        ]);
-
-        // the fixed and undraggable entries stay; the others move
-        for (const [index, x] of [
-            [0, -1],
-            [1, -2],
-            [2, -3],
-            [3, -4],
-        ]) {
-            await dragEntry({
-                core,
-                resolvePathToNodeIdx,
-                graph: "g",
-                index,
-                args: { x, y: 0 },
             });
-        }
-        expect(await textsOf(core, resolvePathToNodeIdx, ["ppl"])).eqls({
-            ppl: "(-1, 0), (1, 2), (3, 4), (-4, 0)",
-        });
-    });
+
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const drawnState = async (graph: string, names: string[]) =>
+                (await drawnIn(core, resolvePathToNodeIdx, graph)).map(
+                    (child: any) =>
+                        Object.fromEntries(
+                            names.map((name) => [
+                                name,
+                                rendererState[child.componentIdx].stateValues[
+                                    name
+                                ],
+                            ]),
+                        ),
+                );
+            expect(await drawnState("g", ["label", "fixed", "draggable"])).eqls(
+                [
+                    { label: "P", fixed: false, draggable: true },
+                    { label: "", fixed: true, draggable: true },
+                    { label: "", fixed: false, draggable: false },
+                    { label: "", fixed: false, draggable: true },
+                    { label: "P", fixed: false, draggable: true },
+                ],
+            );
+            expect(
+                await drawnState("gv", [
+                    "label",
+                    "draggable",
+                    "headDraggable",
+                    "tailDraggable",
+                ]),
+            ).eqls([
+                {
+                    label: "u",
+                    draggable: true,
+                    headDraggable: false,
+                    tailDraggable: true,
+                },
+                {
+                    label: "",
+                    draggable: true,
+                    headDraggable: true,
+                    tailDraggable: false,
+                },
+                {
+                    label: "",
+                    draggable: true,
+                    headDraggable: true,
+                    tailDraggable: true,
+                },
+            ]);
+
+            // the fixed and undraggable entries stay; the others move
+            for (const [index, x] of [
+                [0, -1],
+                [1, -2],
+                [2, -3],
+                [3, -4],
+            ]) {
+                await dragEntry({
+                    core,
+                    resolvePathToNodeIdx,
+                    graph: "g",
+                    index,
+                    args: { x, y: 0 },
+                });
+            }
+            expect(await textsOf(core, resolvePathToNodeIdx, ["ppl"])).eqls({
+                ppl: "(-1, 0), (1, 2), (3, 4), (-4, 0)",
+            });
+        },
+    );
 
     it("an entry of a fixed list read by itself is fixed", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1017,9 +1079,12 @@ describe("Point and vector lists as list components @group4", async () => {
         });
     });
 
-    it("a copy= of an entry is at the entry's value with its source's label, and is independent of the list", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a copy= of an entry is at the entry's value with its source's label, and is independent of the list",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="gl"><pointList name="pl"><point><label>\\(x^2\\)</label>(1,2)</point> <point><label>P</label>(5,6)</point> (3,4)</pointList></graph>
     <vectorList name="vl"><vector tail="(1,1)" headDraggable="false"><label>u</label>(2,3)</vector> (3,4)</vectorList>
     <graph>
@@ -1033,86 +1098,93 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="pvl">$vl</p>
     <p name="pcopies">$A $B $C | $U.tail $U.head | $W.tail $W.head</p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const labelsAndDrags = async (name: string) => {
-            const { label, labelHasLatex, headDraggable, tailDraggable } =
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            return { label, labelHasLatex, headDraggable, tailDraggable };
-        };
-        expect(await labelsAndDrags("A")).eqls({
-            label: "\\(x^2\\)",
-            labelHasLatex: true,
-            headDraggable: undefined,
-            tailDraggable: undefined,
-        });
-        expect((await labelsAndDrags("B")).label).eq("P");
-        expect((await labelsAndDrags("C")).label).eq("");
-        expect(await labelsAndDrags("U")).eqls({
-            label: "u",
-            labelHasLatex: false,
-            headDraggable: false,
-            tailDraggable: true,
-        });
-        expect(await labelsAndDrags("W")).eqls({
-            label: "",
-            labelHasLatex: false,
-            headDraggable: true,
-            tailDraggable: true,
-        });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const labelsAndDrags = async (name: string) => {
+                const { label, labelHasLatex, headDraggable, tailDraggable } =
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                return { label, labelHasLatex, headDraggable, tailDraggable };
+            };
+            expect(await labelsAndDrags("A")).eqls({
+                label: "\\(x^2\\)",
+                labelHasLatex: true,
+                headDraggable: undefined,
+                tailDraggable: undefined,
+            });
+            expect((await labelsAndDrags("B")).label).eq("P");
+            expect((await labelsAndDrags("C")).label).eq("");
+            expect(await labelsAndDrags("U")).eqls({
+                label: "u",
+                labelHasLatex: false,
+                headDraggable: false,
+                tailDraggable: true,
+            });
+            expect(await labelsAndDrags("W")).eqls({
+                label: "",
+                labelHasLatex: false,
+                headDraggable: true,
+                tailDraggable: true,
+            });
 
-        const before = {
-            ppl: "(1, 2), (5, 6), (3, 4)",
-            pvl: "(2, 3), (3, 4)",
-        };
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "ppl",
-                "pvl",
-                "pcopies",
-            ]),
-        ).eqls({
-            ...before,
-            pcopies: "(1, 2) (5, 6) (3, 4) | (1, 1) (3, 4) | (0, 0) (3, 4)",
-        });
+            const before = {
+                ppl: "(1, 2), (5, 6), (3, 4)",
+                pvl: "(2, 3), (3, 4)",
+            };
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "ppl",
+                    "pvl",
+                    "pcopies",
+                ]),
+            ).eqls({
+                ...before,
+                pcopies: "(1, 2) (5, 6) (3, 4) | (1, 1) (3, 4) | (0, 0) (3, 4)",
+            });
 
-        // a copy moves without the list, and the list without the copy
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            actionName: "movePoint",
-            args: { x: -1, y: -2 },
-        });
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("W"),
-            actionName: "moveVector",
-            args: { tailcoords: [1, 0], headcoords: [2, 0] },
-        });
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "ppl",
-                "pvl",
-                "pcopies",
-            ]),
-        ).eqls({
-            ...before,
-            pcopies: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (2, 0)",
-        });
+            // a copy moves without the list, and the list without the copy
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                actionName: "movePoint",
+                args: { x: -1, y: -2 },
+            });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("W"),
+                actionName: "moveVector",
+                args: { tailcoords: [1, 0], headcoords: [2, 0] },
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "ppl",
+                    "pvl",
+                    "pcopies",
+                ]),
+            ).eqls({
+                ...before,
+                pcopies:
+                    "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (2, 0)",
+            });
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "gl",
-            index: 1,
-            args: { x: 7, y: 7 },
-        });
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["ppl", "pcopies"]),
-        ).eqls({
-            ppl: "(1, 2), (7, 7), (3, 4)",
-            pcopies: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (2, 0)",
-        });
-    });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "gl",
+                index: 1,
+                args: { x: 7, y: 7 },
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["ppl", "pcopies"]),
+            ).eqls({
+                ppl: "(1, 2), (7, 7), (3, 4)",
+                pcopies:
+                    "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (2, 0)",
+            });
+        },
+    );
 
     it("a moved copy= of an entry is restored where it was moved", async () => {
         const doenetML = `
@@ -1152,80 +1224,95 @@ describe("Point and vector lists as list components @group4", async () => {
         ).eqls(moved);
     });
 
-    it("a click on an entry from an authored point is a click on the point", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a click on an entry from an authored point is a click on the point",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl"><point name="A">(1,2)</point> (3,4)</pointList>
     </graph>
     <number name="n">0</number>
     <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$A" />
     `,
-        });
-
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-        for (const child of drawn) {
-            await core.requestAction({
-                componentIdx: child.componentIdx,
-                actionName: "pointClicked",
-                args: { componentIdx: child.componentIdx },
             });
-        }
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(1);
-    });
 
-    it("a vector in three dimensions dragged in a graph keeps its third coordinates", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
+            for (const child of drawn) {
+                await core.requestAction({
+                    componentIdx: child.componentIdx,
+                    actionName: "pointClicked",
+                    args: { componentIdx: child.componentIdx },
+                });
+            }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(1);
+        },
+    );
+
+    it(
+        "a vector in three dimensions dragged in a graph keeps its third coordinates",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <vectorList name="vl">(1,2,3) (4,5,6)</vectorList>
     </graph>
     <p name="pvl">$vl; <repeat for="$vl" valueName="ev">$ev.tail</repeat>; <repeat for="$vl" valueName="ev">$ev.head</repeat></p>
     `,
-        });
+            });
 
-        // the tail of the first: its head stays
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            actionName: "moveVector",
-            args: { tailcoords: [1, 1] },
-        });
-        // the head of the second: its tail stays
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            actionName: "moveVector",
-            args: { headcoords: [7, 8] },
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pvl"])).eqls({
-            pvl: "(0, 1, 3), (7, 8, 6); (1, 1, 0), (0, 0, 0); (1, 2, 3), (7, 8, 6)",
-        });
+            // the tail of the first: its head stays
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                actionName: "moveVector",
+                args: { tailcoords: [1, 1] },
+            });
+            // the head of the second: its tail stays
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                actionName: "moveVector",
+                args: { headcoords: [7, 8] },
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["pvl"])).eqls({
+                pvl: "(0, 1, 3), (7, 8, 6); (1, 1, 0), (0, 0, 0); (1, 2, 3), (7, 8, 6)",
+            });
 
-        // the whole of the first
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            actionName: "moveVector",
-            args: { tailcoords: [2, 2], headcoords: [2, 3] },
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pvl"])).eqls({
-            pvl: "(0, 1, 3), (7, 8, 6); (2, 2, 0), (0, 0, 0); (2, 3, 3), (7, 8, 6)",
-        });
-    });
+            // the whole of the first
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                actionName: "moveVector",
+                args: { tailcoords: [2, 2], headcoords: [2, 3] },
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["pvl"])).eqls({
+                pvl: "(0, 1, 3), (7, 8, 6); (2, 2, 0), (0, 0, 0); (2, 3, 3), (7, 8, 6)",
+            });
+        },
+    );
 
-    it("an authored vector keeps its tail, and is dragged as itself", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an authored vector keeps its tail, and is dragged as itself",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <vectorList name="vl">(1,2) <vector name="v" tail="(1,1)" head="(4,5)" /></vectorList>
     </graph>
@@ -1233,90 +1320,97 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="ptails"><repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     <p name="pv">$v.tail $v.head</p>
     `,
-        });
+            });
 
-        const names = ["pvl", "ptails", "pv"];
-        expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-            pvl: "(1, 2), (3, 4)",
-            ptails: "(0, 0), (1, 1)",
-            pv: "(1, 1) (4, 5)",
-        });
-        expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
-            [
-                [0, 0],
-                [1, 2],
-            ],
-            [
-                [1, 1],
-                [4, 5],
-            ],
-        ]);
+            const names = ["pvl", "ptails", "pv"];
+            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                pvl: "(1, 2), (3, 4)",
+                ptails: "(0, 0), (1, 1)",
+                pv: "(1, 1) (4, 5)",
+            });
+            expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                [
+                    [0, 0],
+                    [1, 2],
+                ],
+                [
+                    [1, 1],
+                    [4, 5],
+                ],
+            ]);
 
-        // the tail of each
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 0,
-            actionName: "moveVector",
-            args: { tailcoords: [-1, -1] },
-        });
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            actionName: "moveVector",
-            args: { tailcoords: [2, 3] },
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-            pvl: "(2, 3), (2, 2)",
-            ptails: "(-1, -1), (2, 3)",
-            pv: "(2, 3) (4, 5)",
-        });
-    });
+            // the tail of each
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 0,
+                actionName: "moveVector",
+                args: { tailcoords: [-1, -1] },
+            });
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                actionName: "moveVector",
+                args: { tailcoords: [2, 3] },
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                pvl: "(2, 3), (2, 2)",
+                ptails: "(-1, -1), (2, 3)",
+                pv: "(2, 3) (4, 5)",
+            });
+        },
+    );
 
-    it("a dragged vector keeps its tail through a reload", async () => {
-        const doenetML = `
+    it(
+        "a dragged vector keeps its tail through a reload",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <graph name="g">
       <vectorList name="vl">(1,2) (3,4)</vectorList>
     </graph>
     <p name="pvl">$vl</p>
     <p name="ptails"><repeat for="$vl" valueName="ev">$ev.tail</repeat></p>
     `;
-        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
-            { doenetML },
-        );
+            const { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({ doenetML });
 
-        await dragEntry({
-            core,
-            resolvePathToNodeIdx,
-            graph: "g",
-            index: 1,
-            actionName: "moveVector",
-            args: { tailcoords: [1, 1], headcoords: [5, 3] },
-        });
-        const written = { pvl: "(1, 2), (4, 2)", ptails: "(0, 0), (1, 1)" };
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["pvl", "ptails"]),
-        ).eqls(written);
+            await dragEntry({
+                core,
+                resolvePathToNodeIdx,
+                graph: "g",
+                index: 1,
+                actionName: "moveVector",
+                args: { tailcoords: [1, 1], headcoords: [5, 3] },
+            });
+            const written = { pvl: "(1, 2), (4, 2)", ptails: "(0, 0), (1, 1)" };
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["pvl", "ptails"]),
+            ).eqls(written);
 
-        await core.core!.saveImmediately();
-        const reloaded = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        });
-        expect(
-            await textsOf(reloaded.core, reloaded.resolvePathToNodeIdx, [
-                "pvl",
-                "ptails",
-            ]),
-        ).eqls(written);
-    });
+            await core.core!.saveImmediately();
+            const reloaded = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            });
+            expect(
+                await textsOf(reloaded.core, reloaded.resolvePathToNodeIdx, [
+                    "pvl",
+                    "ptails",
+                ]),
+            ).eqls(written);
+        },
+    );
 
-    it("a copy of a vector entry has its tail, and a drag of the copy moves the entry", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a copy of a vector entry has its tail, and a drag of the copy moves the entry",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <vector name="v" tail="(2,1)" head="(3,3)" />
     <graph name="g">
       <vectorList name="vl">(1,2) <vector tail="(1,1)" head="(3,3)" /> $v</vectorList>
@@ -1330,61 +1424,62 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="pheads"><repeat for="$vl" valueName="ev">$ev.head</repeat></p>
     <p name="pv">$v.tail $v.head</p>
     `,
-        });
-
-        const names = ["ptails", "pheads", "pv"];
-        expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-            ptails: "(0, 0), (1, 1), (2, 1)",
-            pheads: "(1, 2), (3, 3), (3, 3)",
-            pv: "(2, 1) (3, 3)",
-        });
-        expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g2")).eqls([
-            [
-                [0, 0],
-                [1, 2],
-            ],
-            [
-                [1, 1],
-                [3, 3],
-            ],
-            [
-                [2, 1],
-                [3, 3],
-            ],
-        ]);
-
-        // move each copy as a whole
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g2");
-        for (const [ind, child] of drawn.entries()) {
-            await core.requestAction({
-                componentIdx: child.componentIdx,
-                actionName: "moveVector",
-                args: {
-                    tailcoords: [ind, -1],
-                    headcoords: [ind + 1, -2],
-                },
             });
-        }
-        expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
-            ptails: "(0, -1), (1, -1), (2, -1)",
-            pheads: "(1, -2), (2, -2), (3, -2)",
-            pv: "(2, -1) (3, -2)",
-        });
-        expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
-            [
-                [0, -1],
-                [1, -2],
-            ],
-            [
-                [1, -1],
-                [2, -2],
-            ],
-            [
-                [2, -1],
-                [3, -2],
-            ],
-        ]);
-    });
+
+            const names = ["ptails", "pheads", "pv"];
+            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                ptails: "(0, 0), (1, 1), (2, 1)",
+                pheads: "(1, 2), (3, 3), (3, 3)",
+                pv: "(2, 1) (3, 3)",
+            });
+            expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g2")).eqls([
+                [
+                    [0, 0],
+                    [1, 2],
+                ],
+                [
+                    [1, 1],
+                    [3, 3],
+                ],
+                [
+                    [2, 1],
+                    [3, 3],
+                ],
+            ]);
+
+            // move each copy as a whole
+            const drawn = await drawnIn(core, resolvePathToNodeIdx, "g2");
+            for (const [ind, child] of drawn.entries()) {
+                await core.requestAction({
+                    componentIdx: child.componentIdx,
+                    actionName: "moveVector",
+                    args: {
+                        tailcoords: [ind, -1],
+                        headcoords: [ind + 1, -2],
+                    },
+                });
+            }
+            expect(await textsOf(core, resolvePathToNodeIdx, names)).eqls({
+                ptails: "(0, -1), (1, -1), (2, -1)",
+                pheads: "(1, -2), (2, -2), (3, -2)",
+                pv: "(2, -1) (3, -2)",
+            });
+            expect(await coordsDrawnIn(core, resolvePathToNodeIdx, "g")).eqls([
+                [
+                    [0, -1],
+                    [1, -2],
+                ],
+                [
+                    [1, -1],
+                    [2, -2],
+                ],
+                [
+                    [2, -1],
+                    [3, -2],
+                ],
+            ]);
+        },
+    );
 
     it("a constraint among the children reads the graph the list is in", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1646,7 +1741,7 @@ describe("Point and vector lists as list components @group4", async () => {
 
     it(
         "an entry describes its style and whether a constraint was used, as a point or vector does (COMP-3)",
-        { tags: [...principle("COMP-3"), "changed:D80"] },
+        { tags: [...principle("COMP-3"), "changed:D80", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1702,82 +1797,84 @@ describe("Point and vector lists as list components @group4", async () => {
         },
     );
 
-    it("PreFigure output, graph controls and a legend find each entry, as they find points and vectors", async () => {
-        // the same graphs, with the items as a list and as components
-        function doenetML(asList: boolean) {
-            const points = (name: string) =>
-                asList
-                    ? `<pointList name="${name}" styleNumber="2">(1,2) (3,4)</pointList>`
-                    : `<point styleNumber="2">(1,2)</point><point styleNumber="2">(3,4)</point>`;
-            const vectors = asList
-                ? `<vectorList>(1,2) (3,4)</vectorList>`
-                : `<vector>(1,2)</vector><vector>(3,4)</vector>`;
-            return `
+    it(
+        "PreFigure output, graph controls and a legend find each entry, as they find points and vectors",
+        { tags: ["internal"] },
+        async () => {
+            // the same graphs, with the items as a list and as components
+            function doenetML(asList: boolean) {
+                const points = (name: string) =>
+                    asList
+                        ? `<pointList name="${name}" styleNumber="2">(1,2) (3,4)</pointList>`
+                        : `<point styleNumber="2">(1,2)</point><point styleNumber="2">(3,4)</point>`;
+                const vectors = asList
+                    ? `<vectorList>(1,2) (3,4)</vectorList>`
+                    : `<vector>(1,2)</vector><vector>(3,4)</vector>`;
+                return `
     <graph name="gp" renderer="prefigure">${points("plp")}${vectors}</graph>
     <graph name="gc" addControls>${points("pl")}</graph>
     <graph name="gl">${points("pll")}<legend name="legend"><label>A</label></legend></graph>
     <p name="ppl">$pl</p>
     `;
-        }
-        const withList = await createTestCore({ doenetML: doenetML(true) });
-        const withComponents = await createTestCore({
-            doenetML: doenetML(false),
-        });
+            }
+            const withList = await createTestCore({ doenetML: doenetML(true) });
+            const withComponents = await createTestCore({
+                doenetML: doenetML(false),
+            });
 
-        async function stateOf(testCore: any) {
-            const stateVariables = await testCore.core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await testCore.resolvePathToNodeIdx(name)]
-                    .stateValues;
-            const xml: string = (await sv("gp")).prefigureXML;
-            return {
-                numPointElements: xml.match(/<point\b/g)?.length ?? 0,
-                numVectorElements: xml.match(/<vector\b/g)?.length ?? 0,
-                controls: (await sv("gc")).graphicalDescendantsForControls.map(
-                    (control: any) => [
+            async function stateOf(testCore: any) {
+                const stateVariables =
+                    await testCore.core.returnAllStateVariables(false, true);
+                const sv = async (name: string) =>
+                    stateVariables[await testCore.resolvePathToNodeIdx(name)]
+                        .stateValues;
+                const xml: string = (await sv("gp")).prefigureXML;
+                return {
+                    numPointElements: xml.match(/<point\b/g)?.length ?? 0,
+                    numVectorElements: xml.match(/<vector\b/g)?.length ?? 0,
+                    controls: (
+                        await sv("gc")
+                    ).graphicalDescendantsForControls.map((control: any) => [
                         control.controlType,
                         control.x,
                         control.y,
-                    ],
-                ),
-                legend: (await sv("legend")).legendElements.map(
-                    (element: any) => [
-                        element.swatchType,
-                        element.markerColor,
-                        element.label.value,
-                    ],
-                ),
-            };
-        }
+                    ]),
+                    legend: (await sv("legend")).legendElements.map(
+                        (element: any) => [
+                            element.swatchType,
+                            element.markerColor,
+                            element.label.value,
+                        ],
+                    ),
+                };
+            }
 
-        const expected = await stateOf(withComponents);
-        expect(expected.numPointElements).eq(2);
-        expect(expected.numVectorElements).eq(2);
-        expect(expected.controls).toHaveLength(2);
-        expect(await stateOf(withList)).eqls(expected);
+            const expected = await stateOf(withComponents);
+            expect(expected.numPointElements).eq(2);
+            expect(expected.numVectorElements).eq(2);
+            expect(expected.controls).toHaveLength(2);
+            expect(await stateOf(withList)).eqls(expected);
 
-        // a control moves its entry
-        const stateVariables = await withList.core.returnAllStateVariables(
-            false,
-            true,
-        );
-        const control =
-            stateVariables[await withList.resolvePathToNodeIdx("gc")]
-                .stateValues.graphicalDescendantsForControls[1];
-        await withList.core.requestAction({
-            componentIdx: control.componentIdx,
-            actionName: "movePoint",
-            args: { x: 7, y: 8 },
-        });
-        expect(
-            await textsOf(withList.core, withList.resolvePathToNodeIdx, [
-                "ppl",
-            ]),
-        ).eqls({ ppl: "(1, 2), (7, 8)" });
-    });
+            // a control moves its entry
+            const stateVariables = await withList.core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const control =
+                stateVariables[await withList.resolvePathToNodeIdx("gc")]
+                    .stateValues.graphicalDescendantsForControls[1];
+            await withList.core.requestAction({
+                componentIdx: control.componentIdx,
+                actionName: "movePoint",
+                args: { x: 7, y: 8 },
+            });
+            expect(
+                await textsOf(withList.core, withList.resolvePathToNodeIdx, [
+                    "ppl",
+                ]),
+            ).eqls({ ppl: "(1, 2), (7, 8)" });
+        },
+    );
 
     it("an authored point or vector, or a nested list, is drawn and given a control once, as its entry", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1816,9 +1913,12 @@ describe("Point and vector lists as list components @group4", async () => {
         ]);
     });
 
-    it("an answer's responses from a point or vector list are points and vectors", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an answer's responses from a point or vector list are points and vectors",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <pointList name="pl">(1,2) (3,4)</pointList>
       <vectorList name="vl">(5,6)</vectorList>
@@ -1827,30 +1927,37 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="pr">$a.currentResponses</p>
     <graph name="g">$a.currentResponses</graph>
     `,
-        });
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("a"),
-            actionName: "submitAnswer",
-            args: {},
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        // each list is one response holding it (D84), decided at load
-        expect(await responseTypes(core, await resolvePathToNodeIdx("a"))).eqls(
-            ["pointList", "vectorList"],
-        );
-        expect((await sv("pr")).text).eq("(1, 2), (3, 4), (5, 6)");
-        expect(
-            core.core.rendererInstructionBuilder.rendererState[
-                await resolvePathToNodeIdx("g")
-            ].childrenInstructions.map((child: any) => child.componentType),
-        ).eqls(["point", "point", "vector"]);
-    });
+            });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                actionName: "submitAnswer",
+                args: {},
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            // each list is one response holding it (D84), decided at load
+            expect(
+                await responseTypes(core, await resolvePathToNodeIdx("a")),
+            ).eqls(["pointList", "vectorList"]);
+            expect((await sv("pr")).text).eq("(1, 2), (3, 4), (5, 6)");
+            expect(
+                core.core.rendererInstructionBuilder.rendererState[
+                    await resolvePathToNodeIdx("g")
+                ].childrenInstructions.map((child: any) => child.componentType),
+            ).eqls(["point", "point", "vector"]);
+        },
+    );
 
-    it("an entry is drawn again when its tail, or its child's label or style, changes", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry is drawn again when its tail, or its child's label or style, changes",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <vectorList name="vl">(1,2)</vectorList>
       <pointList name="pl"><point styleNumber="$n" layer="$n">(3,4)<label>$t</label></point></pointList>
@@ -1859,70 +1966,79 @@ describe("Point and vector lists as list components @group4", async () => {
     <mathInput name="n" prefill="1" />
     <textInput name="t" prefill="A" />
     `,
-        });
+            });
 
-        async function drawnEntries() {
-            const rendererState =
-                core.core!.rendererInstructionBuilder.rendererState;
-            return (await drawnIn(core, resolvePathToNodeIdx, "g")).map(
-                (child: any) => {
-                    const stateValues =
-                        rendererState[child.componentIdx].stateValues;
-                    return {
-                        coords: child.coords,
-                        label: stateValues.label,
-                        layer: stateValues.layer,
-                        markerStyle: stateValues.selectedStyle.markerStyle,
-                    };
+            async function drawnEntries() {
+                const rendererState =
+                    core.core!.rendererInstructionBuilder.rendererState;
+                return (await drawnIn(core, resolvePathToNodeIdx, "g")).map(
+                    (child: any) => {
+                        const stateValues =
+                            rendererState[child.componentIdx].stateValues;
+                        return {
+                            coords: child.coords,
+                            label: stateValues.label,
+                            layer: stateValues.layer,
+                            markerStyle: stateValues.selectedStyle.markerStyle,
+                        };
+                    },
+                );
+            }
+            expect(await drawnEntries()).eqls([
+                {
+                    coords: [
+                        [0, 0],
+                        [1, 2],
+                    ],
+                    label: "",
+                    layer: 0,
+                    markerStyle: "circle",
                 },
-            );
-        }
-        expect(await drawnEntries()).eqls([
-            {
-                coords: [
-                    [0, 0],
-                    [1, 2],
-                ],
-                label: "",
-                layer: 0,
-                markerStyle: "circle",
-            },
-            { coords: [3, 4], label: "A", layer: 1, markerStyle: "circle" },
-        ]);
+                { coords: [3, 4], label: "A", layer: 1, markerStyle: "circle" },
+            ]);
 
-        // none of these changes the value of an entry
-        await updateMathInputValue({
-            latex: "(2,2)",
-            componentIdx: await resolvePathToNodeIdx("tail"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "B",
-            componentIdx: await resolvePathToNodeIdx("t"),
-            core,
-        });
-        expect(await drawnEntries()).eqls([
-            {
-                coords: [
-                    [2, 2],
-                    [3, 4],
-                ],
-                label: "",
-                layer: 0,
-                markerStyle: "circle",
-            },
-            { coords: [3, 4], label: "B", layer: 3, markerStyle: "triangle" },
-        ]);
-    });
+            // none of these changes the value of an entry
+            await updateMathInputValue({
+                latex: "(2,2)",
+                componentIdx: await resolvePathToNodeIdx("tail"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "B",
+                componentIdx: await resolvePathToNodeIdx("t"),
+                core,
+            });
+            expect(await drawnEntries()).eqls([
+                {
+                    coords: [
+                        [2, 2],
+                        [3, 4],
+                    ],
+                    label: "",
+                    layer: 0,
+                    markerStyle: "circle",
+                },
+                {
+                    coords: [3, 4],
+                    label: "B",
+                    layer: 3,
+                    markerStyle: "triangle",
+                },
+            ]);
+        },
+    );
 
-    it("an authored endpoint is drawn open and switched as itself", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an authored endpoint is drawn open and switched as itself",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl"><endpoint name="E" open switchable>(1,2)</endpoint> (3,4)</pointList>
     </graph>
@@ -1931,87 +2047,97 @@ describe("Point and vector lists as list components @group4", async () => {
     <updateValue name="uv" target="$n" newValue="$n+1" triggerWith="$pl" />
     <p name="pn">$n</p>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        async function drawnOpen() {
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            async function drawnOpen() {
+                const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
+                return drawn.map((child: any) => {
+                    const { open, switchable } =
+                        rendererState[child.componentIdx].stateValues;
+                    return [open, switchable];
+                });
+            }
+
+            // an entry that is not an endpoint has no `open`, so its renderer
+            // follows its marker style
+            expect(await drawnOpen()).eqls([
+                [true, true],
+                [undefined, false],
+            ]);
+
             const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-            return drawn.map((child: any) => {
-                const { open, switchable } =
-                    rendererState[child.componentIdx].stateValues;
-                return [open, switchable];
+            for (const child of drawn) {
+                await core.requestAction({
+                    componentIdx: child.componentIdx,
+                    actionName: "switchPoint",
+                    args: {},
+                });
+            }
+            // a switch is not an action chained to the list
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["pE", "pn"]),
+            ).eqls({
+                pE: "false",
+                pn: "0",
             });
-        }
+            expect(await drawnOpen()).eqls([
+                [false, true],
+                [undefined, false],
+            ]);
+        },
+    );
 
-        // an entry that is not an endpoint has no `open`, so its renderer
-        // follows its marker style
-        expect(await drawnOpen()).eqls([
-            [true, true],
-            [undefined, false],
-        ]);
-
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-        for (const child of drawn) {
-            await core.requestAction({
-                componentIdx: child.componentIdx,
-                actionName: "switchPoint",
-                args: {},
-            });
-        }
-        // a switch is not an action chained to the list
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pE", "pn"])).eqls({
-            pE: "false",
-            pn: "0",
-        });
-        expect(await drawnOpen()).eqls([
-            [false, true],
-            [undefined, false],
-        ]);
-    });
-
-    it("an authored vector in three dimensions is dragged in a graph as it is on its own", async () => {
-        // A drag in a graph gives two coordinates. The entry is the
-        // vector's own drag, so it keeps a symbolic coordinate as the vector
-        // does on its own (and, given by its displacement, has the third
-        // coordinate of its head made NaN as the vector does on its own).
-        for (const vector of [
-            `<vector name="v">(1,2,pi)</vector>`,
-            `<vector name="v" tail="(0,0,a)" head="(1,2,pi)" />`,
-            `<vector name="v" head="(1,2,pi)" displacement="(1,1,a)" />`,
-            `<vector name="v" tail="(0,0,a)" displacement="(1,2,pi)" />`,
-        ]) {
-            for (const args of [
-                { headcoords: [5, 6] },
-                { tailcoords: [1, 1] },
-                { tailcoords: [2, 2], headcoords: [4, 4] },
+    it(
+        "an authored vector in three dimensions is dragged in a graph as it is on its own",
+        { tags: ["internal"] },
+        async () => {
+            // A drag in a graph gives two coordinates. The entry is the
+            // vector's own drag, so it keeps a symbolic coordinate as the vector
+            // does on its own (and, given by its displacement, has the third
+            // coordinate of its head made NaN as the vector does on its own).
+            for (const vector of [
+                `<vector name="v">(1,2,pi)</vector>`,
+                `<vector name="v" tail="(0,0,a)" head="(1,2,pi)" />`,
+                `<vector name="v" head="(1,2,pi)" displacement="(1,1,a)" />`,
+                `<vector name="v" tail="(0,0,a)" displacement="(1,2,pi)" />`,
             ]) {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+                for (const args of [
+                    { headcoords: [5, 6] },
+                    { tailcoords: [1, 1] },
+                    { tailcoords: [2, 2], headcoords: [4, 4] },
+                ]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <graph name="g"><vectorList>${vector}</vectorList></graph>
     <graph name="g2">${vector.replace(`name="v"`, `name="w"`)}</graph>
     <p name="pv">$v.tail $v.head</p>
     <p name="pw"><repeat for="$w" valueName="ev">$ev.tail</repeat> <repeat for="$w" valueName="ev">$ev.head</repeat></p>
     `,
-                });
-                for (const graph of ["g", "g2"]) {
-                    await dragEntry({
+                        },
+                    );
+                    for (const graph of ["g", "g2"]) {
+                        await dragEntry({
+                            core,
+                            resolvePathToNodeIdx,
+                            graph,
+                            index: 0,
+                            actionName: "moveVector",
+                            args,
+                        });
+                    }
+                    const { pv, pw } = await textsOf(
                         core,
                         resolvePathToNodeIdx,
-                        graph,
-                        index: 0,
-                        actionName: "moveVector",
-                        args,
-                    });
+                        ["pv", "pw"],
+                    );
+                    expect(pv, `${vector} ${JSON.stringify(args)}`).eq(pw);
                 }
-                const { pv, pw } = await textsOf(core, resolvePathToNodeIdx, [
-                    "pv",
-                    "pw",
-                ]);
-                expect(pv, `${vector} ${JSON.stringify(args)}`).eq(pw);
             }
-        }
-    });
+        },
+    );
 
     it("a list of vectors in one dimension as the target of a constraint", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2027,11 +2153,14 @@ describe("Point and vector lists as list components @group4", async () => {
         });
     });
 
-    it("an authored entry of a list with fixLocation takes the list's fixLocation", async () => {
-        // A drag of an entry from an authored point or vector is the
-        // child's own; the child is fixLocation as its list is.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an authored entry of a list with fixLocation takes the list's fixLocation",
+        { tags: ["internal"] },
+        async () => {
+            // A drag of an entry from an authored point or vector is the
+            // child's own; the child is fixLocation as its list is.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <vectorList fixLocation><vector name="v" tail="(1,1)" head="(2,3)" /></vectorList>
       <pointList fixLocation><point name="P">(1,2)</point></pointList>
@@ -2039,37 +2168,41 @@ describe("Point and vector lists as list components @group4", async () => {
     <p name="pv">$v.tail $v.head</p>
     <p name="pP">$P</p>
     `,
-        });
-
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-        expect(
-            drawn.map(
-                (child: any) =>
-                    rendererState[child.componentIdx].stateValues.fixLocation,
-            ),
-        ).eqls([true, true]);
-
-        for (const [index, actionName, args] of [
-            [0, "moveVector", { headcoords: [7, 7] }],
-            [0, "moveVector", { tailcoords: [0, 0], headcoords: [5, 5] }],
-            [1, "movePoint", { x: 9, y: 9 }],
-        ] as const) {
-            await dragEntry({
-                core,
-                resolvePathToNodeIdx,
-                graph: "g",
-                index,
-                actionName,
-                args,
             });
-        }
-        expect(await textsOf(core, resolvePathToNodeIdx, ["pv", "pP"])).eqls({
-            pv: "(1, 1) (2, 3)",
-            pP: "(1, 2)",
-        });
-    });
+
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
+            expect(
+                drawn.map(
+                    (child: any) =>
+                        rendererState[child.componentIdx].stateValues
+                            .fixLocation,
+                ),
+            ).eqls([true, true]);
+
+            for (const [index, actionName, args] of [
+                [0, "moveVector", { headcoords: [7, 7] }],
+                [0, "moveVector", { tailcoords: [0, 0], headcoords: [5, 5] }],
+                [1, "movePoint", { x: 9, y: 9 }],
+            ] as const) {
+                await dragEntry({
+                    core,
+                    resolvePathToNodeIdx,
+                    graph: "g",
+                    index,
+                    actionName,
+                    args,
+                });
+            }
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["pv", "pP"]),
+            ).eqls({
+                pv: "(1, 1) (2, 3)",
+                pP: "(1, 2)",
+            });
+        },
+    );
     it("a label written through an entry goes to the point the entry comes from (#2521)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

@@ -12,6 +12,7 @@ import {
     updateValue,
 } from "../utils/actions";
 import { test_in_graph } from "../utils/in-graph";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -220,97 +221,114 @@ describe("Math tag tests @group3", async () => {
 
     // TODO: do we are enough to restore this behavior?
     // We stopped putting spaces between adjacent string children so that entity combinations like &lt;= are not separated
-    it.skip("adjacent string children in math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "adjacent string children in math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <math simplify name="m">2<sequence length="0"/>3</math>
   <point name="P">($m, 3)</point>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].activeChildren[0],
-        ).eq("2");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].activeChildren[1],
-        ).eq("3");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
-                .tree,
-        ).eq(6);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(6);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m")]
+                    .activeChildren[0],
+            ).eq("2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m")]
+                    .activeChildren[1],
+            ).eq("3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                    .value.tree,
+            ).eq(6);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(6);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(3);
 
-        // move point to (7,9)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 7,
-            y: 9,
-            core,
-        });
+            // move point to (7,9)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 7,
+                y: 9,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        // Since we mark the component to ignore changes to defining children,
-        // the activeChildren might not be changed
-        // expect(stateVariables[await resolvePathToNodeIdx("m1")].activeChildren[0]).eq("7");
-        // expect(stateVariables[await resolvePathToNodeIdx("m1")].activeChildren[1]).eq("");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
-                .tree,
-        ).eq(7);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(7);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(9);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            // Since we mark the component to ignore changes to defining children,
+            // the activeChildren might not be changed
+            // expect(stateVariables[await resolvePathToNodeIdx("m1")].activeChildren[0]).eq("7");
+            // expect(stateVariables[await resolvePathToNodeIdx("m1")].activeChildren[1]).eq("");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                    .value.tree,
+            ).eq(7);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(7);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(9);
+        },
+    );
 
-    it("math displayed rounded to 3 significant digits by default", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math displayed rounded to 3 significant digits by default",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <math name="m1">1.001</math>
   <math name="m2">0.3004 x + 4pi</math>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value
-                .tree,
-        ).eq(1.001);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues
-                .valueForDisplay.tree,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.latex,
-        ).eq("1");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value
-                .tree,
-        ).eqls(["+", ["*", 0.3004, "x"], ["*", 4, "pi"]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues
-                .valueForDisplay.tree,
-        ).eqls(["+", ["*", 0.3, "x"], ["*", 4, "pi"]]);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value.tree,
+            ).eq(1.001);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .valueForDisplay.tree,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
                     .latex,
-            ),
-        ).eq("0.3x+4\\pi");
-    });
+            ).eq("1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value.tree,
+            ).eqls(["+", ["*", 0.3004, "x"], ["*", 4, "pi"]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .valueForDisplay.tree,
+            ).eqls(["+", ["*", 0.3, "x"], ["*", 4, "pi"]]);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                        .latex,
+                ),
+            ).eq("0.3x+4\\pi");
+        },
+    );
 
     it("mutual references of format", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -895,7 +913,7 @@ describe("Math tag tests @group3", async () => {
         ).eq(1e-12);
     });
 
-    it("display digits and decimals", async () => {
+    it("display digits and decimals", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><math name="expr1">621802.3520303639164826281</math></p>
@@ -1262,7 +1280,7 @@ describe("Math tag tests @group3", async () => {
         ).eqls(["+", ["*", 31.384, "x"], ["*", 4, "pi"]]);
     });
 
-    it("display digits and decimals 2", async () => {
+    it("display digits and decimals 2", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><math name="expr1">621802.3520303639164826281</math></p>
@@ -2659,7 +2677,7 @@ describe("Math tag tests @group3", async () => {
         ).eqls(["+", ["apply", "f", "x"], ["*", "m", "x"]]);
     });
 
-    it("referencesAreFunctionSymbols", async () => {
+    it("referencesAreFunctionSymbols", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><select name="f">f g h k m n</select></p>
@@ -2707,9 +2725,12 @@ describe("Math tag tests @group3", async () => {
         ).eqls(["*", x, f]);
     });
 
-    it("copy and overwrite referencesAreFunctionSymbols", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy and overwrite referencesAreFunctionSymbols",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><select name="f">f g h k m n</select></p>
 
   <p><math name="m1">$f(x)</math></p>
@@ -2720,43 +2741,47 @@ describe("Math tag tests @group3", async () => {
   <p><math extend="$m4" referencesAreFunctionSymbols="" name="m5" /></p>
   <p><math extend="$m5" referencesAreFunctionSymbols="$f" name="m6" /></p>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let f =
-            stateVariables[
+            let f =
                 stateVariables[
-                    stateVariables[await resolvePathToNodeIdx("f")]
-                        .replacements?.[0].componentIdx
-                ].replacements?.[0].componentIdx
-            ].stateValues.value.tree;
+                    stateVariables[
+                        stateVariables[await resolvePathToNodeIdx("f")]
+                            .replacements?.[0].componentIdx
+                    ].replacements?.[0].componentIdx
+                ].stateValues.value.tree;
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value
-                .tree,
-        ).eqls(["*", f, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value
-                .tree,
-        ).eqls(["apply", f, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3")].stateValues.value
-                .tree,
-        ).eqls(["*", f, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m4")].stateValues.value
-                .tree,
-        ).eqls(["apply", f, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m5")].stateValues.value
-                .tree,
-        ).eqls(["*", f, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m6")].stateValues.value
-                .tree,
-        ).eqls(["apply", f, "x"]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value.tree,
+            ).eqls(["*", f, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value.tree,
+            ).eqls(["apply", f, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3")].stateValues
+                    .value.tree,
+            ).eqls(["*", f, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m4")].stateValues
+                    .value.tree,
+            ).eqls(["apply", f, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m5")].stateValues
+                    .value.tree,
+            ).eqls(["*", f, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m6")].stateValues
+                    .value.tree,
+            ).eqls(["apply", f, "x"]);
+        },
+    );
 
     it("copy and overwrite simplify", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3630,8 +3655,11 @@ describe("Math tag tests @group3", async () => {
         return { tree, mismatches };
     }
 
-    it("aslist inside math, sequence", async () => {
-        const { tree, mismatches } = await listsInMath(`
+    it(
+        "aslist inside math, sequence",
+        { tags: principle("COMP-2") },
+        async () => {
+            const { tree, mismatches } = await listsInMath(`
   <sequence name="seq" to="4" />
 
   <math name="list" simplify>$seq</math>
@@ -3646,34 +3674,38 @@ describe("Math tag tests @group3", async () => {
   <math name="functionNoList" simplify>sum(<sequence extend="$seq" asList="false" />)</math>
   `);
 
-        expect(await tree("list")).eq("＿");
-        expect(await tree("nolist")).eq("＿");
-        expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
-        // in brackets, the items as separate entries whatever `asList`,
-        // which says only how a list is shown (D82, COMP-2): a tuple
-        expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
-        expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
-        expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
-        // beside an operator, the mismatch (a comma would make the math
-        // several values, `doenet-e0098`)
-        expect(await tree("appendToList")).eqls([
-            "+",
-            "＿",
-            ["apply", "sin", "x"],
-        ]);
-        expect(await tree("appendNoList")).eqls([
-            "+",
-            "＿",
-            ["apply", "sin", "x"],
-        ]);
-        expect(await tree("functionOfList")).eq(10);
-        // as a function's arguments too, whatever `asList` (D82, COMP-2)
-        expect(await tree("functionNoList")).eq(10);
-        expect(mismatches).eq(6);
-    });
+            expect(await tree("list")).eq("＿");
+            expect(await tree("nolist")).eq("＿");
+            expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
+            // in brackets, the items as separate entries whatever `asList`,
+            // which says only how a list is shown (D82, COMP-2): a tuple
+            expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
+            expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
+            expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
+            // beside an operator, the mismatch (a comma would make the math
+            // several values, `doenet-e0098`)
+            expect(await tree("appendToList")).eqls([
+                "+",
+                "＿",
+                ["apply", "sin", "x"],
+            ]);
+            expect(await tree("appendNoList")).eqls([
+                "+",
+                "＿",
+                ["apply", "sin", "x"],
+            ]);
+            expect(await tree("functionOfList")).eq(10);
+            // as a function's arguments too, whatever `asList` (D82, COMP-2)
+            expect(await tree("functionNoList")).eq(10);
+            expect(mismatches).eq(6);
+        },
+    );
 
-    it("aslist inside math, repeat", async () => {
-        const { tree, mismatches } = await listsInMath(`
+    it(
+        "aslist inside math, repeat",
+        { tags: principle("COMP-2") },
+        async () => {
+            const { tree, mismatches } = await listsInMath(`
   <repeat name="repeat" valueName="v" for="1 2 3">
 
       <number>$v^2</number>
@@ -3690,26 +3722,27 @@ describe("Math tag tests @group3", async () => {
   <math name="doubleNoList" simplify>2<repeat extend="$repeat" asList="false" /></math>
   `);
 
-        expect(await tree("list")).eq("＿");
-        expect(await tree("nolist")).eq("＿");
-        expect(await tree("tuple")).eqls([
-            "tuple",
-            "x",
-            ["*", 4, "x"],
-            ["*", 9, "x"],
-        ]);
-        // its iterations are separate entries whatever `asList` (D82,
-        // COMP-2)
-        expect(await tree("nolist2")).eqls([
-            "tuple",
-            "x",
-            ["*", 4, "x"],
-            ["*", 9, "x"],
-        ]);
-        expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
-        expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
-        expect(mismatches).eq(4);
-    });
+            expect(await tree("list")).eq("＿");
+            expect(await tree("nolist")).eq("＿");
+            expect(await tree("tuple")).eqls([
+                "tuple",
+                "x",
+                ["*", 4, "x"],
+                ["*", 9, "x"],
+            ]);
+            // its iterations are separate entries whatever `asList` (D82,
+            // COMP-2)
+            expect(await tree("nolist2")).eqls([
+                "tuple",
+                "x",
+                ["*", 4, "x"],
+                ["*", 9, "x"],
+            ]);
+            expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
+            expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
+            expect(mismatches).eq(4);
+        },
+    );
 
     it("math inherits unordered of children", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6853,9 +6886,12 @@ describe("Math tag tests @group3", async () => {
         ).eq("\\langleap+cq,bp+dq\\rangle");
     });
 
-    it("matrix and vector state variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "matrix and vector state variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
           <p><text>a</text></p>
           <p>Originals: <math format="latex" name="v1">
             \\begin{pmatrix}
@@ -7388,2880 +7424,2887 @@ describe("Math tag tests @group3", async () => {
           <p><matrixInput name="mi12" showSizeControls="false" bindValueTo="$v12.matrix" /></p>
         
           `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)^{T}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)^{T}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle1,2\\rangle");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle1,2\\rangle'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle1,2\\rangle^{T}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3")].stateValues
+                        .latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4")].stateValues
+                        .latex,
+                ),
+            ).eq("(1,2)'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5")].stateValues
+                        .latex,
+                ),
+            ).eq("(1,2)^{T}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6")].stateValues
+                        .latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7")].stateValues
+                        .latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8")].stateValues
+                        .latex,
+                ),
+            ).eq("(1,2)'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9")].stateValues
+                        .latex,
+                ),
+            ).eq("(1,2)^{T}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle1,2\\rangle");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle1,2\\rangle'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle1,2\\rangle^{T}");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v1nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v2nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v3nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v4nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v5nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v6nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v7nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v8nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v9nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v10nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v11nd")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v12nd")].stateValues
-                .value,
-        ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v1nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v2nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v3nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v4nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v5nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v6nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v7nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v8nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v9nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v10nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v11nd")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v12nd")].stateValues
+                    .value,
+            ).eq(2);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12v")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12v")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12vm")].stateValues
-                    .latex,
-            ),
-        ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12vm")]
+                        .stateValues.latex,
+                ),
+            ).eq("(1,2)");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12x")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12x")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12xb")].stateValues
-                    .latex,
-            ),
-        ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12xb")]
+                        .stateValues.latex,
+                ),
+            ).eq("1");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12y")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12y")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12yb")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12yb")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v1ms")].stateValues
-                .numbers,
-        ).eqls([2, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v2ms")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v3ms")].stateValues
-                .numbers,
-        ).eqls([2, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v4ms")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v5ms")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v6ms")].stateValues
-                .numbers,
-        ).eqls([2, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v7ms")].stateValues
-                .numbers,
-        ).eqls([2, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v8ms")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v9ms")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v10ms")].stateValues
-                .numbers,
-        ).eqls([2, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v11ms")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v12ms")].stateValues
-                .numbers,
-        ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v1ms")].stateValues
+                    .numbers,
+            ).eqls([2, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v2ms")].stateValues
+                    .numbers,
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v3ms")].stateValues
+                    .numbers,
+            ).eqls([2, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v4ms")].stateValues
+                    .numbers,
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v5ms")].stateValues
+                    .numbers,
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v6ms")].stateValues
+                    .numbers,
+            ).eqls([2, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v7ms")].stateValues
+                    .numbers,
+            ).eqls([2, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v8ms")].stateValues
+                    .numbers,
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v9ms")].stateValues
+                    .numbers,
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v10ms")].stateValues
+                    .numbers,
+            ).eqls([2, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v11ms")].stateValues
+                    .numbers,
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v12ms")].stateValues
+                    .numbers,
+            ).eqls([1, 2]);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v1nr")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v2nr")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v3nr")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v4nr")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v5nr")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v6nr")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v7nr")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v8nr")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v9nr")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v10nr")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v11nr")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v12nr")].stateValues
-                .value,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v1nr")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v2nr")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v3nr")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v4nr")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v5nr")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v6nr")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v7nr")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v8nr")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v9nr")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v10nr")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v11nr")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v12nr")].stateValues
+                    .value,
+            ).eq(1);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v1nc")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v2nc")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v3nc")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v4nc")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v5nc")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v6nc")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v7nc")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v8nc")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v9nc")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v10nc")].stateValues
-                .value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v11nc")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("v12nc")].stateValues
-                .value,
-        ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v1nc")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v2nc")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v3nc")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v4nc")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v5nc")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v6nc")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v7nc")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v8nc")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v9nc")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v10nc")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v11nc")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("v12nc")].stateValues
+                    .value,
+            ).eq(2);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me12")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me12")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me12")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me12")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me12")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me12")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me12")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me12")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me12")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me12")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me12")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me12")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me21")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me21")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me21")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me21")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me21")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me21")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me21")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me21")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me21")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me21")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me21")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me21")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me21")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me21b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me21b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me21c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me21c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me21d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me21d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me21e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me21e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12me21f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12me21f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        // move vectors
+            // move vectors
 
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v1vb"),
-            headcoords: [2, 1],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v2vb"),
-            headcoords: [2, 2],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v3vb"),
-            headcoords: [2, 3],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v4vb"),
-            headcoords: [2, 4],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v5vb"),
-            headcoords: [2, 5],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v6vb"),
-            headcoords: [2, 6],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v7vb"),
-            headcoords: [2, 7],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v8vb"),
-            headcoords: [2, 8],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v9vb"),
-            headcoords: [2, 9],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v10vb"),
-            headcoords: [2, 10],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v11vb"),
-            headcoords: [2, 11],
-            core,
-        });
-        await moveVector({
-            componentIdx: await resolvePathToNodeIdx("v12vb"),
-            headcoords: [2, 12],
-            core,
-        });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v1vb"),
+                headcoords: [2, 1],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v2vb"),
+                headcoords: [2, 2],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v3vb"),
+                headcoords: [2, 3],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v4vb"),
+                headcoords: [2, 4],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v5vb"),
+                headcoords: [2, 5],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v6vb"),
+                headcoords: [2, 6],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v7vb"),
+                headcoords: [2, 7],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v8vb"),
+                headcoords: [2, 8],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v9vb"),
+                headcoords: [2, 9],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v10vb"),
+                headcoords: [2, 10],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v11vb"),
+                headcoords: [2, 11],
+                core,
+            });
+            await moveVector({
+                componentIdx: await resolvePathToNodeIdx("v12vb"),
+                headcoords: [2, 12],
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\\\1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3")].stateValues
-                    .latex,
-            ),
-        ).eq("(2,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4")].stateValues
-                    .latex,
-            ),
-        ).eq("(2,4)'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5")].stateValues
-                    .latex,
-            ),
-        ).eq("(2,5)^{T}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6")].stateValues
-                    .latex,
-            ),
-        ).eq("(2,6)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7")].stateValues
-                    .latex,
-            ),
-        ).eq("(2,7)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8")].stateValues
-                    .latex,
-            ),
-        ).eq("(2,8)'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9")].stateValues
-                    .latex,
-            ),
-        ).eq("(2,9)^{T}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle2,10\\rangle");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle2,11\\rangle'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle2,12\\rangle^{T}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\\\1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}2&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3")].stateValues
+                        .latex,
+                ),
+            ).eq("(2,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4")].stateValues
+                        .latex,
+                ),
+            ).eq("(2,4)'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5")].stateValues
+                        .latex,
+                ),
+            ).eq("(2,5)^{T}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6")].stateValues
+                        .latex,
+                ),
+            ).eq("(2,6)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7")].stateValues
+                        .latex,
+                ),
+            ).eq("(2,7)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8")].stateValues
+                        .latex,
+                ),
+            ).eq("(2,8)'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9")].stateValues
+                        .latex,
+                ),
+            ).eq("(2,9)^{T}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle2,10\\rangle");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle2,11\\rangle'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle2,12\\rangle^{T}");
 
-        // change from matrix inputs
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-1",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            rowInd: 1,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-2",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi3"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-3",
-            componentIdx: await resolvePathToNodeIdx("mi3"),
-            rowInd: 1,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi4"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-4",
-            componentIdx: await resolvePathToNodeIdx("mi4"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi5"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-5",
-            componentIdx: await resolvePathToNodeIdx("mi5"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi6"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-6",
-            componentIdx: await resolvePathToNodeIdx("mi6"),
-            rowInd: 1,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi7"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-7",
-            componentIdx: await resolvePathToNodeIdx("mi7"),
-            rowInd: 1,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi8"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-8",
-            componentIdx: await resolvePathToNodeIdx("mi8"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi9"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-9",
-            componentIdx: await resolvePathToNodeIdx("mi9"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi10"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-10",
-            componentIdx: await resolvePathToNodeIdx("mi10"),
-            rowInd: 1,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi11"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-11",
-            componentIdx: await resolvePathToNodeIdx("mi11"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi12"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "-12",
-            componentIdx: await resolvePathToNodeIdx("mi12"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
+            // change from matrix inputs
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-1",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                rowInd: 1,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-2",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi3"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-3",
+                componentIdx: await resolvePathToNodeIdx("mi3"),
+                rowInd: 1,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi4"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-4",
+                componentIdx: await resolvePathToNodeIdx("mi4"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi5"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-5",
+                componentIdx: await resolvePathToNodeIdx("mi5"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi6"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-6",
+                componentIdx: await resolvePathToNodeIdx("mi6"),
+                rowInd: 1,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi7"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-7",
+                componentIdx: await resolvePathToNodeIdx("mi7"),
+                rowInd: 1,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi8"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-8",
+                componentIdx: await resolvePathToNodeIdx("mi8"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi9"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-9",
+                componentIdx: await resolvePathToNodeIdx("mi9"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi10"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-10",
+                componentIdx: await resolvePathToNodeIdx("mi10"),
+                rowInd: 1,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi11"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-11",
+                componentIdx: await resolvePathToNodeIdx("mi11"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi12"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "-12",
+                componentIdx: await resolvePathToNodeIdx("mi12"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3\\\\-1\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&-2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v3")].stateValues
-                    .latex,
-            ),
-        ).eq("(3,-3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v4")].stateValues
-                    .latex,
-            ),
-        ).eq("(3,-4)'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v5")].stateValues
-                    .latex,
-            ),
-        ).eq("(3,-5)^{T}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v6")].stateValues
-                    .latex,
-            ),
-        ).eq("(3,-6)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v7")].stateValues
-                    .latex,
-            ),
-        ).eq("(3,-7)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v8")].stateValues
-                    .latex,
-            ),
-        ).eq("(3,-8)'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v9")].stateValues
-                    .latex,
-            ),
-        ).eq("(3,-9)^{T}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v10")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle3,-10\\rangle");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v11")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle3,-11\\rangle'");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("v12")].stateValues
-                    .latex,
-            ),
-        ).eq("\\langle3,-12\\rangle^{T}");
-    });
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v1")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}3\\\\-1\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v2")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}3&-2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v3")].stateValues
+                        .latex,
+                ),
+            ).eq("(3,-3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v4")].stateValues
+                        .latex,
+                ),
+            ).eq("(3,-4)'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v5")].stateValues
+                        .latex,
+                ),
+            ).eq("(3,-5)^{T}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v6")].stateValues
+                        .latex,
+                ),
+            ).eq("(3,-6)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v7")].stateValues
+                        .latex,
+                ),
+            ).eq("(3,-7)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v8")].stateValues
+                        .latex,
+                ),
+            ).eq("(3,-8)'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v9")].stateValues
+                        .latex,
+                ),
+            ).eq("(3,-9)^{T}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v10")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle3,-10\\rangle");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v11")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle3,-11\\rangle'");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("v12")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\langle3,-12\\rangle^{T}");
+        },
+    );
 
-    it("matrix state variables, non vector matrices", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "matrix state variables, non vector matrices",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
           <p>Originals: <math format="latex" name="m1">
             \\begin{pmatrix}
               1 & 2\\\\
@@ -10493,959 +10536,963 @@ describe("Math tag tests @group3", async () => {
           <p><matrixInput name="mi3" showSizeControls="false" bindValueTo="$m3.matrix" /></p>
         
           `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1ms")].stateValues
-                .numbers,
-        ).eqls([3, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2ms")].stateValues
-                .numbers,
-        ).eqls([3, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3ms")].stateValues
-                .numbers,
-        ).eqls([3, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1ms")].stateValues
+                    .numbers,
+            ).eqls([3, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2ms")].stateValues
+                    .numbers,
+            ).eqls([3, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3ms")].stateValues
+                    .numbers,
+            ).eqls([3, 2]);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1nr")].stateValues
-                .value,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2nr")].stateValues
-                .value,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3nr")].stateValues
-                .value,
-        ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1nr")].stateValues
+                    .value,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2nr")].stateValues
+                    .value,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3nr")].stateValues
+                    .value,
+            ).eq(3);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1nc")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2nc")].stateValues
-                .value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3nc")].stateValues
-                .value,
-        ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1nc")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2nc")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3nc")].stateValues
+                    .value,
+            ).eq(2);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3m")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3m")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3mm")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3mm")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\\\3&4\\\\5&6\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r1c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r1c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1&2\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r2c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r2c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}3&4\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r3")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r3")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r3")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r3")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r3")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r3")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r3b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r3b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r3b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r3b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r3b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r3b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r3c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r3c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r3c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r3c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r3c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r3c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}5&6\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r4")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r4")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r4")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r4")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r4")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r4")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r4b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r4b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r4b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r4b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r4b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r4b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1r4c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2r4c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3r4c")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1r4c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2r4c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3r4c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3c1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3c1")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3c1b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3c1b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3c2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3c2")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3c2b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3c2b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}2\\\\4\\\\6\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1c3")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2c3")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3c3")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1c3")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2c3")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3c3")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1c3b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2c3b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3c3b")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1c3b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2c3b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3c3b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\\begin{bmatrix}\\end{bmatrix}");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me12")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me12")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me12")].stateValues
-                    .latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me12")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me12b")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me12b")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me12c")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me12c")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me12d")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me12d")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me12e")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me12e")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me12f")]
-                    .stateValues.latex,
-            ),
-        ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me12f")]
+                        .stateValues.latex,
+                ),
+            ).eq("2");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me31")].stateValues
-                    .latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me31")].stateValues
-                    .latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me31")].stateValues
-                    .latex,
-            ),
-        ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me31")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me31")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me31")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me31b")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me31b")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me31b")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me31b")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me31b")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me31b")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me31c")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me31c")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me31c")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me31c")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me31c")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me31c")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me31d")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me31d")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me31d")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me31d")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me31d")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me31d")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me31e")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me31e")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me31e")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me31e")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me31e")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me31e")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me31f")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me31f")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me31f")]
-                    .stateValues.latex,
-            ),
-        ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me31f")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me31f")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me31f")]
+                        .stateValues.latex,
+                ),
+            ).eq("5");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me23")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me23")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me23")].stateValues
-                    .latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me23")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me23")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me23")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me23b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me23b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me23b")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me23b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me23b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me23b")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me23c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me23c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me23c")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me23c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me23c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me23c")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me23d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me23d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me23d")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me23d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me23d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me23d")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me23e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me23e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me23e")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me23e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me23e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me23e")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1me23f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2me23f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3me23f")]
-                    .stateValues.latex,
-            ),
-        ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1me23f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2me23f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3me23f")]
+                        .stateValues.latex,
+                ),
+            ).eq("\uff3f");
 
-        // change from matrix inputs
-        await updateMatrixInputValue({
-            latex: "a",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "b",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "c",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            rowInd: 1,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "d",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            rowInd: 1,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "e",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            rowInd: 2,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "f",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            rowInd: 2,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
+            // change from matrix inputs
+            await updateMatrixInputValue({
+                latex: "a",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "b",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "c",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                rowInd: 1,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "d",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                rowInd: 1,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "e",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                rowInd: 2,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "f",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                rowInd: 2,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
 
-        await updateMatrixInputValue({
-            latex: "g",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "h",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "i",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            rowInd: 1,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "j",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            rowInd: 1,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "k",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            rowInd: 2,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "l",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            rowInd: 2,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
+            await updateMatrixInputValue({
+                latex: "g",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "h",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "i",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                rowInd: 1,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "j",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                rowInd: 1,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "k",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                rowInd: 2,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "l",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                rowInd: 2,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
 
-        await updateMatrixInputValue({
-            latex: "m",
-            componentIdx: await resolvePathToNodeIdx("mi3"),
-            rowInd: 0,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "n",
-            componentIdx: await resolvePathToNodeIdx("mi3"),
-            rowInd: 0,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "o",
-            componentIdx: await resolvePathToNodeIdx("mi3"),
-            rowInd: 1,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "p",
-            componentIdx: await resolvePathToNodeIdx("mi3"),
-            rowInd: 1,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "q",
-            componentIdx: await resolvePathToNodeIdx("mi3"),
-            rowInd: 2,
-            colInd: 0,
-            core,
-            stateVariables,
-        });
-        await updateMatrixInputValue({
-            latex: "r",
-            componentIdx: await resolvePathToNodeIdx("mi3"),
-            rowInd: 2,
-            colInd: 1,
-            core,
-            stateVariables,
-        });
+            await updateMatrixInputValue({
+                latex: "m",
+                componentIdx: await resolvePathToNodeIdx("mi3"),
+                rowInd: 0,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "n",
+                componentIdx: await resolvePathToNodeIdx("mi3"),
+                rowInd: 0,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "o",
+                componentIdx: await resolvePathToNodeIdx("mi3"),
+                rowInd: 1,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "p",
+                componentIdx: await resolvePathToNodeIdx("mi3"),
+                rowInd: 1,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "q",
+                componentIdx: await resolvePathToNodeIdx("mi3"),
+                rowInd: 2,
+                colInd: 0,
+                core,
+                stateVariables,
+            });
+            await updateMatrixInputValue({
+                latex: "r",
+                componentIdx: await resolvePathToNodeIdx("mi3"),
+                rowInd: 2,
+                colInd: 1,
+                core,
+                stateVariables,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}a&b\\\\c&d\\\\e&f\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}g&h\\\\i&j\\\\k&l\\end{bmatrix}");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m3")].stateValues
-                    .latex,
-            ),
-        ).eq("\\begin{bmatrix}m&n\\\\o&p\\\\q&r\\end{bmatrix}");
-    });
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}a&b\\\\c&d\\\\e&f\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}g&h\\\\i&j\\\\k&l\\end{bmatrix}");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m3")].stateValues
+                        .latex,
+                ),
+            ).eq("\\begin{bmatrix}m&n\\\\o&p\\\\q&r\\end{bmatrix}");
+        },
+    );
 
     it("simplify complex numbers", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -13036,7 +13083,7 @@ describe("Math tag tests @group3", async () => {
         }
     });
 
-    it("numListItems and list", async () => {
+    it("numListItems and list", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <!-- a written math is one value (D81), so a math whose value is a
@@ -13588,56 +13635,72 @@ describe("Math tag tests @group3", async () => {
         ).eqls({ re: 0, im: 2 });
     });
 
-    it("a math with a unary plus can be modified", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a math with a unary plus can be modified",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="a" prefill="3" />
   <math name="m">+$a</math>
   <mathInput name="mi" bindValueTo="$m" />
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].stateValues
-                .canBeModified,
-        ).eq(true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                    .canBeModified,
+            ).eq(true);
 
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.value
-                .tree,
-        ).eq(5);
-    });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .value.tree,
+            ).eq(5);
+        },
+    );
 
-    it("fixLocation keeps a math where it is drawn, not at its value", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fixLocation keeps a math where it is drawn, not at its value",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <math name="m" fixLocation anchor="(1,2)" draggable>x</math>
     </graph>
     <math name="m2" extend="$m" />
     <mathInput name="mi" bindValueTo="$m2" />
     `,
-        });
-        const mIdx = await resolvePathToNodeIdx("m");
+            });
+            const mIdx = await resolvePathToNodeIdx("m");
 
-        await moveMath({ componentIdx: mIdx, x: 5, y: 6, core });
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[mIdx].stateValues.anchor.toString()).eq("(1, 2)");
-        expect(stateVariables[mIdx].stateValues.value.tree).eq("y");
-        expect(stateVariables[mIdx].stateValues.canBeModified).eq(true);
-    });
+            await moveMath({ componentIdx: mIdx, x: 5, y: 6, core });
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[mIdx].stateValues.anchor.toString()).eq(
+                "(1, 2)",
+            );
+            expect(stateVariables[mIdx].stateValues.value.tree).eq("y");
+            expect(stateVariables[mIdx].stateValues.canBeModified).eq(true);
+        },
+    );
     it("a move giving one coordinate keeps the anchor's others", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -13770,9 +13833,12 @@ describe("Math tag tests @group3", async () => {
     // blank, with a warning at load that suggests `<number convertBoolean>`,
     // the one place a boolean is 1 or 0. More in
     // `copying/boolean_number_mix.test.ts`.
-    it("what takes a math reads a boolean as a blank, with a warning", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "what takes a math reads a boolean as a blank, with a warning",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <boolean name="b">true</boolean>
     <boolean name="f">false</boolean>
     <booleanList name="bl">true false true</booleanList>
@@ -13786,54 +13852,60 @@ describe("Math tag tests @group3", async () => {
     <math name="mbl1">$bl[1]</math>
     <mathInput name="mibl1" bindValueTo="$bl[1]"><label>mibl1</label></mathInput>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        expect((await sv("in")).value).eq(false);
-        // `<count>` counts a blank
-        expect((await sv("c1")).value.tree).eq(2);
-        expect((await sv("mx")).value.tree).eqls([
-            "apply",
-            "max",
-            ["tuple", "＿", 3],
-        ]);
-        expect((await sv("mn")).value.tree).eqls(["/", ["+", "＿", 3], 2]);
-        expect((await sv("fn")).formula.tree).eqls(["*", "＿", "x"]);
-        expect((await sv("iv")).value.tree).eqls([
-            "interval",
-            ["tuple", "＿", "＿"],
-            ["tuple", false, false],
-        ]);
-        expect((await sv("mat")).value.tree).eqls([
-            "matrix",
-            ["tuple", 1, 2],
-            ["tuple", ["tuple", "＿", "＿"]],
-        ]);
-        expect((await sv("mbl1")).value.tree).eq("＿");
+            expect((await sv("in")).value).eq(false);
+            // `<count>` counts a blank
+            expect((await sv("c1")).value.tree).eq(2);
+            expect((await sv("mx")).value.tree).eqls([
+                "apply",
+                "max",
+                ["tuple", "＿", 3],
+            ]);
+            expect((await sv("mn")).value.tree).eqls(["/", ["+", "＿", 3], 2]);
+            expect((await sv("fn")).formula.tree).eqls(["*", "＿", "x"]);
+            expect((await sv("iv")).value.tree).eqls([
+                "interval",
+                ["tuple", "＿", "＿"],
+                ["tuple", false, false],
+            ]);
+            expect((await sv("mat")).value.tree).eqls([
+                "matrix",
+                ["tuple", 1, 2],
+                ["tuple", ["tuple", "＿", "＿"]],
+            ]);
+            expect((await sv("mbl1")).value.tree).eq("＿");
 
-        expect(
-            core
-                .core!.diagnostics.filter((d: any) => d.code === "doenet-w0203")
-                .map((d: any) => d.position.start.line),
-        ).eqls([5, 6, 6, 7, 8, 9, 10, 10, 11, 11, 12, 13]);
-        expect(
-            core.core!.diagnostics.filter((d: any) =>
-                ["doenet-w0106", "doenet-w0107"].includes(d.code),
-            ),
-        ).eqls([]);
+            expect(
+                core
+                    .core!.diagnostics.filter(
+                        (d: any) => d.code === "doenet-w0203",
+                    )
+                    .map((d: any) => d.position.start.line),
+            ).eqls([5, 6, 6, 7, 8, 9, 10, 10, 11, 11, 12, 13]);
+            expect(
+                core.core!.diagnostics.filter((d: any) =>
+                    ["doenet-w0106", "doenet-w0107"].includes(d.code),
+                ),
+            ).eqls([]);
 
-        // the input bound to the entry doesn't write to it
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("mibl1"),
-            core,
-        });
-        const after = await core.returnAllStateVariables(false, true);
-        expect(
-            after[await resolvePathToNodeIdx("bl")].stateValues.booleans,
-        ).eqls([true, false, true]);
-    });
+            // the input bound to the entry doesn't write to it
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mibl1"),
+                core,
+            });
+            const after = await core.returnAllStateVariables(false, true);
+            expect(
+                after[await resolvePathToNodeIdx("bl")].stateValues.booleans,
+            ).eqls([true, false, true]);
+        },
+    );
 });

@@ -23,6 +23,7 @@ vi.mock("hyperformula");
  */
 describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     "Drawn value references @group2",
+    { tags: ["internal"] },
     () => {
         /**
          * What `parentName` draws, in order: each string, and for each

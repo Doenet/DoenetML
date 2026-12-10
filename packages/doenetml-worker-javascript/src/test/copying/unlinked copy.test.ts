@@ -11,6 +11,7 @@ import {
     updateValue,
 } from "../utils/actions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import { componentAtPath } from "../utils/instance-children";
 
 const Mock = vi.fn();
@@ -283,7 +284,7 @@ async function test_unlinked_copy_overwrites_attributes({
 }
 
 describe("Unlinked Copying Tests @group4", async () => {
-    it("copy no link, base test", async () => {
+    it("copy no link, base test", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Simplify of original: <textInput name="s1" prefill="full" /></p>
@@ -626,9 +627,12 @@ describe("Unlinked Copying Tests @group4", async () => {
         await check_items({ A, B, A2, A3, A4, B4, gA, gB, Ax });
     }
 
-    it("copy points and lines with no link dot notation", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy points and lines with no link dot notation",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <point name="A">(1,2)</point>
       <point name="B">(3,4)</point>
@@ -668,10 +672,11 @@ describe("Unlinked Copying Tests @group4", async () => {
     </p>
   
     `,
-        });
+            });
 
-        await test_copy_points_lines_no_link(core, resolvePathToNodeIdx);
-    });
+            await test_copy_points_lines_no_link(core, resolvePathToNodeIdx);
+        },
+    );
 
     it("copy string with no link", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -712,9 +717,12 @@ describe("Unlinked Copying Tests @group4", async () => {
     // When unlinked copy was set not to `useReplacement` (in _copy component),
     // then this test would fail as `$g2[1]` would refer the the whole sequence
     // and `$g2[2]` would have no replacements
-    it("copy group of sequence has same indexing as the original group", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy group of sequence has same indexing as the original group",
+        { tags: principle("NAME-2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <sequence name="s" length="2" />
         <group name="g1">$s</group>
         <group copy="$g1" name="g2" />
@@ -723,28 +731,35 @@ describe("Unlinked Copying Tests @group4", async () => {
         <p name="p2">g21: $g2[1], g22: $g2[2]</p>
         <p name="p3">g1: $g1, g2: $g2</p>
     `,
-        });
+            });
 
-        // Each group holds one component, a reference to the sequence, so an
-        // index after it selects among the sequence's numbers (NAME-2), the
-        // same for the copy as for the original group.
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("g11: 1, g12: 2");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("g21: 1, g22: 2");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).eq("g1: 1, 2, g2: 1, 2");
-        expect(
-            getDiagnosticsByType(core).warnings.map((w) => [
-                w.code,
-                w.args?.reference,
-            ]),
-        ).eqls([]);
-    });
+            // Each group holds one component, a reference to the sequence, so an
+            // index after it selects among the sequence's numbers (NAME-2), the
+            // same for the copy as for the original group.
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("g11: 1, g12: 2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("g21: 1, g22: 2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
+                    .text,
+            ).eq("g1: 1, 2, g2: 1, 2");
+            expect(
+                getDiagnosticsByType(core).warnings.map((w) => [
+                    w.code,
+                    w.args?.reference,
+                ]),
+            ).eqls([]);
+        },
+    );
 
     async function test_copy_group_copies_no_link(
         core: PublicDoenetMLCore,
@@ -1593,9 +1608,12 @@ describe("Unlinked Copying Tests @group4", async () => {
         await check_items(2, 2);
     }
 
-    it("copy dynamic repeat no link, check aliases", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy dynamic repeat no link, check aliases",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="section1">
       <setup>
         <number name="n">2</number>
@@ -1627,14 +1645,18 @@ describe("Unlinked Copying Tests @group4", async () => {
     <section extend='$section1' name="section5" />
   
     `,
-        });
+            });
 
-        await test_dynamic_map_no_link_alias(core, resolvePathToNodeIdx);
-    });
+            await test_dynamic_map_no_link_alias(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("copy dynamic repeatForSequence no link, check aliases", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy dynamic repeatForSequence no link, check aliases",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="section1">
       <setup>
         <number name="n">2</number>
@@ -1665,12 +1687,13 @@ describe("Unlinked Copying Tests @group4", async () => {
     <section extend='$section1' name="section5" />
   
     `,
-        });
+            });
 
-        await test_dynamic_map_no_link_alias(core, resolvePathToNodeIdx);
-    });
+            await test_dynamic_map_no_link_alias(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("copy repeat item with no link", async () => {
+    it("copy repeat item with no link", { tags: ["internal"] }, async () => {
         // Note: in this example, the x-coordinate of `C` is fixed,
         // since it is a copy of `$i+4` and the link to the fixed `$i` is maintained.
         // On the other hand, it's y-coordinate is free to change,
@@ -2283,9 +2306,12 @@ describe("Unlinked Copying Tests @group4", async () => {
         await check_snapshot();
     }
 
-    it("create snapshot of group with conditionalContent", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "create snapshot of group with conditionalContent",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
         <group name="gr">
             <point name="P" />
@@ -2304,18 +2330,22 @@ describe("Unlinked Copying Tests @group4", async () => {
         </conditionalContent>
     </graph>
   `,
-        });
+            });
 
-        await test_snapshot({
-            core,
-            resolvePathToNodeIdx,
-            snapshotType: "updateValue",
-        });
-    });
+            await test_snapshot({
+                core,
+                resolvePathToNodeIdx,
+                snapshotType: "updateValue",
+            });
+        },
+    );
 
-    it("create snapshot of group with callAction", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "create snapshot of group with callAction",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
         <group name="gr">
             <point name="P" />
@@ -2331,18 +2361,22 @@ describe("Unlinked Copying Tests @group4", async () => {
 
     <graph name="graph2" />
   `,
-        });
+            });
 
-        await test_snapshot({
-            core,
-            resolvePathToNodeIdx,
-            snapshotType: "callAction",
-        });
-    });
+            await test_snapshot({
+                core,
+                resolvePathToNodeIdx,
+                snapshotType: "callAction",
+            });
+        },
+    );
 
-    it("create snapshot of repeat with conditionalContent", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "create snapshot of repeat with conditionalContent",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
         <setup><sequence name="s" length="2" /></setup>
         <repeat name="mp" for="$s" valueName="i">
@@ -2365,20 +2399,24 @@ describe("Unlinked Copying Tests @group4", async () => {
         </conditionalContent>
     </graph>
   `,
-        });
+            });
 
-        await test_snapshot({
-            core,
-            resolvePathToNodeIdx,
-            snapshotType: "updateValue",
-            point_p_initialVal: [1, 1],
-            point_q_initialVal: [1, 2],
-        });
-    });
+            await test_snapshot({
+                core,
+                resolvePathToNodeIdx,
+                snapshotType: "updateValue",
+                point_p_initialVal: [1, 1],
+                point_q_initialVal: [1, 2],
+            });
+        },
+    );
 
-    it("create snapshot of repeat with callAction", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "create snapshot of repeat with callAction",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
         <repeatForSequence name="mp" length="2" valueName="i">
             <point>(1, <number copyWithState="$i" />)</point>
@@ -2398,20 +2436,24 @@ describe("Unlinked Copying Tests @group4", async () => {
     <graph name="graph2">
     </graph>
   `,
-        });
+            });
 
-        await test_snapshot({
-            core,
-            resolvePathToNodeIdx,
-            snapshotType: "callAction",
-            point_p_initialVal: [1, 1],
-            point_q_initialVal: [1, 2],
-        });
-    });
+            await test_snapshot({
+                core,
+                resolvePathToNodeIdx,
+                snapshotType: "callAction",
+                point_p_initialVal: [1, 1],
+                point_q_initialVal: [1, 2],
+            });
+        },
+    );
 
-    it("create snapshot of repeat in a group with conditionalContent", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "create snapshot of repeat in a group with conditionalContent",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
         <group name="gr">
             <repeatForSequence name="mp" length="2" valueName="i">
@@ -2436,20 +2478,24 @@ describe("Unlinked Copying Tests @group4", async () => {
         </conditionalContent>
     </graph>
   `,
-        });
+            });
 
-        await test_snapshot({
-            core,
-            resolvePathToNodeIdx,
-            snapshotType: "updateValue",
-            point_p_initialVal: [1, 1],
-            point_q_initialVal: [1, 2],
-        });
-    });
+            await test_snapshot({
+                core,
+                resolvePathToNodeIdx,
+                snapshotType: "updateValue",
+                point_p_initialVal: [1, 1],
+                point_q_initialVal: [1, 2],
+            });
+        },
+    );
 
-    it("create snapshot of repeat in a group with callAction", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "create snapshot of repeat in a group with callAction",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
         <group name="gr">
             <setup><sequence name="s" length="2" /></setup>
@@ -2472,20 +2518,24 @@ describe("Unlinked Copying Tests @group4", async () => {
     <graph name="graph2">
     </graph>
   `,
-        });
+            });
 
-        await test_snapshot({
-            core,
-            resolvePathToNodeIdx,
-            snapshotType: "callAction",
-            point_p_initialVal: [1, 1],
-            point_q_initialVal: [1, 2],
-        });
-    });
+            await test_snapshot({
+                core,
+                resolvePathToNodeIdx,
+                snapshotType: "callAction",
+                point_p_initialVal: [1, 1],
+                point_q_initialVal: [1, 2],
+            });
+        },
+    );
 
-    it("create snapshot of repeat with conditionalContent", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "create snapshot of repeat with conditionalContent",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="graph1">
         <repeatForSequence name="mp" length="2" valueName="i">
             <group name="g">
@@ -2510,16 +2560,17 @@ describe("Unlinked Copying Tests @group4", async () => {
         </conditionalContent>
     </graph>
   `,
-        });
+            });
 
-        await test_snapshot({
-            core,
-            resolvePathToNodeIdx,
-            snapshotType: "updateValue",
-            point_p_initialVal: [1, 1],
-            point_q_initialVal: [1, 2],
-        });
-    });
+            await test_snapshot({
+                core,
+                resolvePathToNodeIdx,
+                snapshotType: "updateValue",
+                point_p_initialVal: [1, 1],
+                point_q_initialVal: [1, 2],
+            });
+        },
+    );
 
     it("unlinked copy inside a repeat with source and index depending on valueName and indexName", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2860,9 +2911,12 @@ describe("Unlinked Copying Tests @group4", async () => {
         }
     });
 
-    it("names inside a copy are reached only through the copy's own name (NAME-3)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "names inside a copy are reached only through the copy's own name (NAME-3)",
+        { tags: principle("NAME-3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="P"><math name="h">x</math></p>
     <section name="R"><p copy="$P" /></section>
     <section name="R2"><p copy="$P" name="P2" /></section>
@@ -2870,24 +2924,28 @@ describe("Unlinked Copying Tests @group4", async () => {
     <p name="Q2" copy="$Q1" />
     <math name="bare">$h</math>
     `,
-        });
+            });
 
-        // the copy's `h` has no name of its own outside the copy
-        expect(await resolvePathToNodeIdx("R.h")).eq(-1);
-        expect(await resolvePathToNodeIdx("R2.h")).eq(-1);
-        // through the copy's name, including a copy of a copy
-        for (const path of ["R2.P2.h", "Q1.h", "Q2.h"]) {
-            expect(await resolvePathToNodeIdx(path), path).not.eq(-1);
-            expect(await resolvePathToNodeIdx(path), path).not.eq(
-                await resolvePathToNodeIdx("P.h"),
+            // the copy's `h` has no name of its own outside the copy
+            expect(await resolvePathToNodeIdx("R.h")).eq(-1);
+            expect(await resolvePathToNodeIdx("R2.h")).eq(-1);
+            // through the copy's name, including a copy of a copy
+            for (const path of ["R2.P2.h", "Q1.h", "Q2.h"]) {
+                expect(await resolvePathToNodeIdx(path), path).not.eq(-1);
+                expect(await resolvePathToNodeIdx(path), path).not.eq(
+                    await resolvePathToNodeIdx("P.h"),
+                );
+            }
+            // a bare `$h` beside the copies is still the original's, unambiguous
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-        }
-        // a bare `$h` beside the copies is still the original's, unambiguous
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("bare")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(getDiagnosticsByType(core).warnings).eqls([]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("bare")].stateValues
+                    .value.tree,
+            ).eq("x");
+            expect(getDiagnosticsByType(core).warnings).eqls([]);
+        },
+    );
 });

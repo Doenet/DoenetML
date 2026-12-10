@@ -40,7 +40,7 @@ describe("TextList tag tests @group3", async () => {
         }
     }
 
-    it("textList from string", async () => {
+    it("textList from string", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><textList name="tl1">a b </textList></p>
@@ -57,7 +57,7 @@ describe("TextList tag tests @group3", async () => {
         });
     });
 
-    it("textList with text children", async () => {
+    it("textList with text children", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><textList name="tl1">
@@ -93,25 +93,29 @@ describe("TextList tag tests @group3", async () => {
         });
     });
 
-    it("textList with text and string children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "textList with text and string children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><textList name="tl1">
      hello there
       <text>apple</text> banana <text>strawberry</text>
     </textList></p>
     `,
-        });
+            });
 
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl1",
-            pName: "p",
-            text: "hello, there, apple, banana, strawberry",
-            texts: ["hello", "there", "apple", "banana", "strawberry"],
-        });
-    });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl1",
+                pName: "p",
+                text: "hello, there, apple, banana, strawberry",
+                texts: ["hello", "there", "apple", "banana", "strawberry"],
+            });
+        },
+    );
 
     async function test_nested_and_inverse(
         core: PublicDoenetMLCore,
@@ -246,9 +250,12 @@ describe("TextList tag tests @group3", async () => {
         });
     }
 
-    it("textList with textList children, test inverse", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "textList with textList children, test inverse",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><textList name="tl1">
       <text>1</text>
       <textList name="tl2">2 3</textList>
@@ -273,14 +280,18 @@ describe("TextList tag tests @group3", async () => {
     <textInput name="ti9">$tl1[9]</textInput>
 
     `,
-        });
+            });
 
-        await test_nested_and_inverse(core, resolvePathToNodeIdx);
-    });
+            await test_nested_and_inverse(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("textList with textList children and sugar, test inverse", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "textList with textList children and sugar, test inverse",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><textList name="tl1">
       1
       <textList name="tl2">2 3</textList>  
@@ -304,12 +315,13 @@ describe("TextList tag tests @group3", async () => {
     <textInput name="ti8">$tl1[8]</textInput>
     <textInput name="ti9">$tl1[9]</textInput>
     `,
-        });
+            });
 
-        await test_nested_and_inverse(core, resolvePathToNodeIdx);
-    });
+            await test_nested_and_inverse(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("textList with maximum number", async () => {
+    it("textList with maximum number", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><textList name="tl1" maxNumber="7">
@@ -357,9 +369,12 @@ describe("TextList tag tests @group3", async () => {
     });
 
     // For now, at least, giving up the feature where you can overwrite maximum number and make it larger
-    it.skip("copy textList and overwrite maximum number", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "copy textList and overwrite maximum number",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><textList name="tl1">1 2 3 4 5</textList></p>
     <p name="p2">$tl1{maxNumber="3" name="tl2"}</p>
     <p name="p3">$tl2{maxNumber="" name="tl3"}</p>
@@ -368,61 +383,62 @@ describe("TextList tag tests @group3", async () => {
     <p name="p5">$tl4{maxNumber="4" name="tl5"}</p>
     <p name="p6">$tl5{maxNumber="" name="tl6"}</p>
         `,
-        });
+            });
 
-        let list = ["1", "2", "3", "4", "5"];
+            let list = ["1", "2", "3", "4", "5"];
 
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl1",
-            texts: list,
-            pName: "p1",
-            text: list.join(", "),
-        });
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl2",
-            texts: list.slice(0, 3),
-            pName: "p2",
-            text: list.slice(0, 3).join(", "),
-        });
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl3",
-            texts: list,
-            pName: "p3",
-            text: list.join(", "),
-        });
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl4",
-            texts: list.slice(0, 3),
-            pName: "p4",
-            text: list.slice(0, 3).join(", "),
-        });
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl5",
-            texts: list.slice(0, 4),
-            pName: "p5",
-            text: list.slice(0, 4).join(", "),
-        });
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl6",
-            texts: list,
-            pName: "p6",
-            text: list.join(", "),
-        });
-    });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl1",
+                texts: list,
+                pName: "p1",
+                text: list.join(", "),
+            });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl2",
+                texts: list.slice(0, 3),
+                pName: "p2",
+                text: list.slice(0, 3).join(", "),
+            });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl3",
+                texts: list,
+                pName: "p3",
+                text: list.join(", "),
+            });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl4",
+                texts: list.slice(0, 3),
+                pName: "p4",
+                text: list.slice(0, 3).join(", "),
+            });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl5",
+                texts: list.slice(0, 4),
+                pName: "p5",
+                text: list.slice(0, 4).join(", "),
+            });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl6",
+                texts: list,
+                pName: "p6",
+                text: list.join(", "),
+            });
+        },
+    );
 
-    it("dynamic maximum number", async () => {
+    it("dynamic maximum number", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     
@@ -493,9 +509,12 @@ describe("TextList tag tests @group3", async () => {
         await check_items(maxNum);
     });
 
-    it("maxNumber with mathList, numberList, or textList child", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "maxNumber with mathList, numberList, or textList child",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
   <mathInput prefill="2" name="maxN" />
 
@@ -509,57 +528,61 @@ describe("TextList tag tests @group3", async () => {
   <p name="pCopyTlMl"><textList extend="$tlMl" name="tlMlCopy" /></p>
   <p name="pCopyTlNl"><textList extend="$tlNl" name="tlNlCopy" /></p>
     `,
-        });
+            });
 
-        let names = [
-            ["tl", "pTl"],
-            ["tlTl", "pTlTl"],
-            ["tlMl", "pTlMl"],
-            ["tlNl", "pTlNl"],
-            ["tlCopy", "pCopyMl"],
-            ["tlTlCopy", "pCopyTlTl"],
-            ["tlMlCopy", "pCopyTlMl"],
-            ["tlNlCopy", "pCopyTlNl"],
-        ];
-        async function check_items(maxN: number) {
-            let texts = ["1", "2", "3"].slice(0, maxN);
-            let text = texts.join(", ");
+            let names = [
+                ["tl", "pTl"],
+                ["tlTl", "pTlTl"],
+                ["tlMl", "pTlMl"],
+                ["tlNl", "pTlNl"],
+                ["tlCopy", "pCopyMl"],
+                ["tlTlCopy", "pCopyTlTl"],
+                ["tlMlCopy", "pCopyTlMl"],
+                ["tlNlCopy", "pCopyTlNl"],
+            ];
+            async function check_items(maxN: number) {
+                let texts = ["1", "2", "3"].slice(0, maxN);
+                let text = texts.join(", ");
 
-            for (let [m, p] of names) {
-                await test_textList({
-                    core,
-                    resolvePathToNodeIdx,
-                    name: m,
-                    texts,
-                    pName: p,
-                    text,
-                });
+                for (let [m, p] of names) {
+                    await test_textList({
+                        core,
+                        resolvePathToNodeIdx,
+                        name: m,
+                        texts,
+                        pName: p,
+                        text,
+                    });
+                }
             }
-        }
 
-        let maxN = 2;
-        await check_items(maxN);
+            let maxN = 2;
+            await check_items(maxN);
 
-        maxN = 4;
-        await updateMathInputValue({
-            latex: maxN.toString(),
-            componentIdx: await resolvePathToNodeIdx("maxN"),
-            core,
-        });
-        await check_items(maxN);
+            maxN = 4;
+            await updateMathInputValue({
+                latex: maxN.toString(),
+                componentIdx: await resolvePathToNodeIdx("maxN"),
+                core,
+            });
+            await check_items(maxN);
 
-        maxN = 1;
-        await updateMathInputValue({
-            latex: maxN.toString(),
-            componentIdx: await resolvePathToNodeIdx("maxN"),
-            core,
-        });
-        await check_items(maxN);
-    });
+            maxN = 1;
+            await updateMathInputValue({
+                latex: maxN.toString(),
+                componentIdx: await resolvePathToNodeIdx("maxN"),
+                core,
+            });
+            await check_items(maxN);
+        },
+    );
 
-    it("textList within textLists, a hidden child keeps its value but is not shown", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "textList within textLists, a hidden child keeps its value but is not shown",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><textList hide="true" name="tl1">1 2 3</textList></p>
 
     <p name="p2"><textList name="tl2">
@@ -572,29 +595,30 @@ describe("TextList tag tests @group3", async () => {
     <p name="p3"><textList extend="$tl2" name="tl3" maxNumber="6" /></p>
 
     `,
-        });
+            });
 
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl2",
-            texts: ["4", "1", "2", "3", "5", "1", "2", "3"],
-            pName: "p2",
-            // the hidden child is not drawn, but keeps its place (D29)
-            // a reference to the hidden list is hidden with it (D9,
-            // D66 decision 1); the `extend` with `hide="false"` is shown
-            text: "4, 1, 2, 3",
-        });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl2",
+                texts: ["4", "1", "2", "3", "5", "1", "2", "3"],
+                pName: "p2",
+                // the hidden child is not drawn, but keeps its place (D29)
+                // a reference to the hidden list is hidden with it (D9,
+                // D66 decision 1); the `extend` with `hide="false"` is shown
+                text: "4, 1, 2, 3",
+            });
 
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl3",
-            texts: ["4", "1", "2", "3", "5", "1"],
-            pName: "p3",
-            text: "4, 1",
-        });
-    });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl3",
+                texts: ["4", "1", "2", "3", "5", "1"],
+                pName: "p3",
+                text: "4, 1",
+            });
+        },
+    );
 
     it("textList does not force composite replacement, even in boolean", async () => {
         // A reference past the end of a list is a blank (`$nothing`, which
@@ -671,9 +695,12 @@ describe("TextList tag tests @group3", async () => {
         ).eq("＿");
     });
 
-    it("definition and inverse based on shadowed value from a textList prop", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "definition and inverse based on shadowed value from a textList prop",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <math functionSymbols="a b" name="m" />
 
@@ -683,33 +710,34 @@ describe("TextList tag tests @group3", async () => {
     <textInput name="ti">$m.functionSymbols</textInput>
 
     `,
-        });
+            });
 
-        let x1 = "a",
-            x2 = "b";
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl",
-            texts: [x1, x2],
-            pName: "p",
-            text: `${x1}, ${x2}`,
-        });
+            let x1 = "a",
+                x2 = "b";
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl",
+                texts: [x1, x2],
+                pName: "p",
+                text: `${x1}, ${x2}`,
+            });
 
-        x1 = "c";
-        x2 = "d";
-        await updateTextInputValue({
-            text: `${x1}, ${x2}`,
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        await test_textList({
-            core,
-            resolvePathToNodeIdx,
-            name: "tl",
-            texts: [x1, x2],
-            pName: "p",
-            text: `${x1}, ${x2}`,
-        });
-    });
+            x1 = "c";
+            x2 = "d";
+            await updateTextInputValue({
+                text: `${x1}, ${x2}`,
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await test_textList({
+                core,
+                resolvePathToNodeIdx,
+                name: "tl",
+                texts: [x1, x2],
+                pName: "p",
+                text: `${x1}, ${x2}`,
+            });
+        },
+    );
 });

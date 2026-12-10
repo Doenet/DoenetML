@@ -27,7 +27,7 @@ async function createTestCore(
 }
 
 describe("Text tag tests @group2", async () => {
-    it("spaces preserved between tags", async () => {
+    it("spaces preserved between tags", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><text>Hello</text> <text>there</text>!</p>
@@ -46,7 +46,7 @@ describe("Text tag tests @group2", async () => {
         ).eq("We could be there.");
     });
 
-    it("components adapt to text", async () => {
+    it("components adapt to text", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>boolean: <text name="text1"><boolean>true</boolean></text></p>
@@ -71,7 +71,7 @@ describe("Text tag tests @group2", async () => {
         ).eq("5 - 2");
     });
 
-    it("text adapts to components", async () => {
+    it("text adapts to components", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>number: <number name="n1"><text>4/2</text></number></p>
@@ -141,7 +141,7 @@ describe("Text tag tests @group2", async () => {
         ).eqls(20);
     });
 
-    it("text from paragraph components", async () => {
+    it("text from paragraph components", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="orig"><q>Hello,</q> said the <em>cow</em>.  <sq>Bye,</sq> came the <alert>reply</alert>.  The <attr>text</attr> attribute of <tag>text</tag> or <tage>text</tage> (or <tagc>text</tagc>?) doesn't <term>do</term> <c>much</c>.</p>
@@ -176,61 +176,80 @@ describe("Text tag tests @group2", async () => {
         ).eq(theText);
     });
 
-    it("text from single character components", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "text from single character components",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="orig">Pick a <lsq/>number<rsq/> from 1 <ndash/> 2 <mdash/> no, <lq/>maybe<rq/> from<nbsp/>3<ellipsis /></p>
 
     <p name="textOnly"><text extend="$orig.text" name="t" /></p>
 
     <p name="insideText"><text name="t2">Pick a <lsq/>number<rsq/> from 1 <ndash/> 2 <mdash/> no, <lq/>maybe<rq/> from<nbsp/>3<ellipsis /></text></p>
     `,
-        });
+            });
 
-        const theText = "Pick a ‘number’ from 1 – 2 — no, “maybe” from\u00a03…";
+            const theText =
+                "Pick a ‘number’ from 1 – 2 — no, “maybe” from\u00a03…";
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("orig")].stateValues.text,
-        ).eq(theText);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("textOnly")].stateValues
-                .text,
-        ).eq(theText);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("insideText")].stateValues
-                .text,
-        ).eq(theText);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("orig")].stateValues
+                    .text,
+            ).eq(theText);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("textOnly")]
+                    .stateValues.text,
+            ).eq(theText);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("insideText")]
+                    .stateValues.text,
+            ).eq(theText);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t")].stateValues.value,
-        ).eq(theText);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2")].stateValues.value,
-        ).eq(theText);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t")].stateValues
+                    .value,
+            ).eq(theText);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2")].stateValues
+                    .value,
+            ).eq(theText);
+        },
+    );
 
-    it("text does not force composite replacement, even in boolean", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "text does not force composite replacement, even in boolean",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <textList name="blank">dog</textList><number name="five">5</number>
     <text>a</text>
     <boolean name="b">
       <text>$blank[$five]</text> = <text></text>
     </boolean>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // A reference past the end of a list is a blank (`$nothing`, which
-        // names nothing whatever the document does, is the error in its
-        // place, D75) in the text (D37), which is not `""`
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.value,
-        ).to.be.false;
-    });
+            // A reference past the end of a list is a blank (`$nothing`, which
+            // names nothing whatever the document does, is the error in its
+            // place, D75) in the text (D37), which is not `""`
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value,
+            ).to.be.false;
+        },
+    );
 
     it("text in graph", async () => {
         const doenetMLsnippet = `
@@ -243,9 +262,12 @@ describe("Text tag tests @group2", async () => {
         await test_in_graph(doenetMLsnippet, moveText);
     });
 
-    it("text in graph, handle bad anchor coordinates", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "text in graph, handle bad anchor coordinates",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph >
       <text anchor="$anchorCoords1" name="text1">Hello</text>
     </graph>
@@ -256,67 +278,71 @@ describe("Text tag tests @group2", async () => {
     
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("text1anchor")]
-                    .stateValues.latex,
-            ),
-        ).eq("x");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("text1anchor")]
+                        .stateValues.latex,
+                ),
+            ).eq("x");
 
-        // give good anchor coords
-        await updateMathInputValue({
-            latex: "(6,7)",
-            componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
-            core,
-        });
+            // give good anchor coords
+            await updateMathInputValue({
+                latex: "(6,7)",
+                componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("text1anchor")]
-                    .stateValues.latex,
-            ),
-        ).eq("(6,7)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("text1anchor")]
+                        .stateValues.latex,
+                ),
+            ).eq("(6,7)");
 
-        // give good anchor coords
-        await updateMathInputValue({
-            latex: "(6,7)",
-            componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
-            core,
-        });
+            // give good anchor coords
+            await updateMathInputValue({
+                latex: "(6,7)",
+                componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("text1anchor")]
-                    .stateValues.latex,
-            ),
-        ).eq("(6,7)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("text1anchor")]
+                        .stateValues.latex,
+                ),
+            ).eq("(6,7)");
 
-        // give bad anchor coords again
-        await updateMathInputValue({
-            latex: "q",
-            componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
-            core,
-        });
+            // give bad anchor coords again
+            await updateMathInputValue({
+                latex: "q",
+                componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("text1anchor")]
-                    .stateValues.latex,
-            ),
-        ).eq("q");
-    });
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("text1anchor")]
+                        .stateValues.latex,
+                ),
+            ).eq("q");
+        },
+    );
 
-    it("color text via style", async () => {
+    it("color text via style", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
@@ -473,9 +499,12 @@ describe("Text tag tests @group2", async () => {
         ).eq("none");
     });
 
-    it("text copied by plain macro, but not value, reflects style and anchor position", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "text copied by plain macro, but not value, reflects style and anchor position",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
         <styleDefinition styleNumber="2" textColor="green" />
         <styleDefinition styleNumber="3" textColor="red" />
@@ -510,278 +539,292 @@ describe("Text tag tests @group2", async () => {
     <p name="p2"><text extend="$t1.value" name="t1d"/> <text extend="$t2.value" name="t2d"/></p>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1")].stateValues.value,
-        ).eq("One");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1a")].stateValues.value,
-        ).eq("One");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1b")].stateValues.value,
-        ).eq("One");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1c")].stateValues.value,
-        ).eq("One");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1d")].stateValues.value,
-        ).eq("One");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1")].stateValues
+                    .value,
+            ).eq("One");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1a")].stateValues
+                    .value,
+            ).eq("One");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1b")].stateValues
+                    .value,
+            ).eq("One");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1c")].stateValues
+                    .value,
+            ).eq("One");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1d")].stateValues
+                    .value,
+            ).eq("One");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2")].stateValues.value,
-        ).eq("Two");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2a")].stateValues.value,
-        ).eq("Two");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2b")].stateValues.value,
-        ).eq("Two");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2c")].stateValues.value,
-        ).eq("Two");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2d")].stateValues.value,
-        ).eq("Two");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2")].stateValues
+                    .value,
+            ).eq("Two");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2a")].stateValues
+                    .value,
+            ).eq("Two");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2b")].stateValues
+                    .value,
+            ).eq("Two");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2c")].stateValues
+                    .value,
+            ).eq("Two");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2d")].stateValues
+                    .value,
+            ).eq("Two");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1a")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1b")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1c")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t1d")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2a")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2b")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2c")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("t2d")].stateValues
-                .styleNumber,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1a")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1b")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1c")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t1d")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2a")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2b")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2c")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t2d")].stateValues
+                    .styleNumber,
+            ).eq(1);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("t1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("t2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(3,4)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tacoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tacoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(3,4)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tbcoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tbcoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("t1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("t2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tacoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tacoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tbcoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tbcoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move first texts
-        await moveText({
-            componentIdx: await resolvePathToNodeIdx("t1"),
-            x: -2,
-            y: 3,
-            core,
-        });
-        await moveText({
-            componentIdx: await resolvePathToNodeIdx("t2"),
-            x: 4,
-            y: -5,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move first texts
+            await moveText({
+                componentIdx: await resolvePathToNodeIdx("t1"),
+                x: -2,
+                y: 3,
+                core,
+            });
+            await moveText({
+                componentIdx: await resolvePathToNodeIdx("t2"),
+                x: 4,
+                y: -5,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("t1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-2,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("t2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(4,-5)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tacoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-2,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tacoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(4,-5)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tbcoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tbcoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("t1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-2,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("t2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(4,-5)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tacoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-2,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tacoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(4,-5)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tbcoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tbcoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move second texts
-        await moveText({
-            componentIdx: await resolvePathToNodeIdx("t1a"),
-            x: 7,
-            y: 1,
-            core,
-        });
-        await moveText({
-            componentIdx: await resolvePathToNodeIdx("t2a"),
-            x: -8,
-            y: 2,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move second texts
+            await moveText({
+                componentIdx: await resolvePathToNodeIdx("t1a"),
+                x: 7,
+                y: 1,
+                core,
+            });
+            await moveText({
+                componentIdx: await resolvePathToNodeIdx("t2a"),
+                x: -8,
+                y: 2,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("t1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("t2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tacoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tacoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tbcoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tbcoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("t1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("t2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tacoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tacoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tbcoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tbcoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move third texts
-        await moveText({
-            componentIdx: await resolvePathToNodeIdx("t1b"),
-            x: -6,
-            y: 3,
-            core,
-        });
-        await moveText({
-            componentIdx: await resolvePathToNodeIdx("t2b"),
-            x: -5,
-            y: -4,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move third texts
+            await moveText({
+                componentIdx: await resolvePathToNodeIdx("t1b"),
+                x: -6,
+                y: 3,
+                core,
+            });
+            await moveText({
+                componentIdx: await resolvePathToNodeIdx("t2b"),
+                x: -5,
+                y: -4,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("t1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("t2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tacoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tacoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tbcoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-6,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("tbcoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-5,-4)");
-    });
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("t1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("t2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tacoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tacoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tbcoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-6,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("tbcoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-5,-4)");
+        },
+    );
 
-    it("numCharacters and characters", async () => {
+    it("numCharacters and characters", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><text name="t">Hello there</text>!</p>
@@ -810,7 +853,7 @@ describe("Text tag tests @group2", async () => {
         ).eqls(["H", "e", "l", "l", "o", " ", "t", "h", "e", "r", "e"]);
     });
 
-    it("numWords and words", async () => {
+    it("numWords and words", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><text name="t">Hello there now</text>!</p>
@@ -838,7 +881,7 @@ describe("Text tag tests @group2", async () => {
         ).eqls(["Hello", "there", "now"]);
     });
 
-    it("numListItems and list", async () => {
+    it("numListItems and list", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><text name="t">Hello there, friend!</text>!</p>
@@ -874,12 +917,15 @@ describe("Text tag tests @group2", async () => {
         ).eqls(["Hello there", "friend!"]);
     });
 
-    it("a `$` written as a reference is a `$` in the value", async () => {
-        // The parser keeps a `$` written as a reference from starting a
-        // reference with a zero-width space after it; the value has none
-        // (#2637 item 3), in an attribute and in content.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a `$` written as a reference is a `$` in the value",
+        { tags: ["internal"] },
+        async () => {
+            // The parser keeps a `$` written as a reference from starting a
+            // reference with a zero-width space after it; the value has none
+            // (#2637 item 3), in an attribute and in content.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <textInput name="paren" prefill="&#36;(x)"/>
 <textInput name="letter" prefill="&dollar;x"/>
 <textInput name="reference" prefill="&#36;&#36;&#102;"/>
@@ -894,37 +940,46 @@ describe("Text tag tests @group2", async () => {
 <text name="ownSpace">$&#x200B;q</text>
 <textInput name="ownSpaceAttr" prefill="$&#x200B;q"/>
 `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const value = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value;
-        expect(await value("paren")).eq("$(x)");
-        expect(await value("letter")).eq("$x");
-        expect(await value("reference")).eq("$$f");
-        expect(await value("between")).eq("a $y b");
-        expect(await value("beforeDigit")).eq("$1");
-        expect(await value("t1")).eq("$x");
-        expect(await value("t2")).eq("$(x)");
-        expect(await value("t3")).eq("$x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("$p and $q");
-        // math reads it as written, where the space was blank
-        expect((await value("m")).tree).eqls(["unit", "$", "x"]);
-        expect((await value("mi")).tree).eqls(["unit", "$", "x"]);
-        // Incidental: a zero-width space the author writes right after a
-        // `$` is removed too, as the worker can't tell it from the parser's.
-        expect(await value("ownSpace")).eq("$q");
-        expect(await value("ownSpaceAttr")).eq("$q");
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const value = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .value;
+            expect(await value("paren")).eq("$(x)");
+            expect(await value("letter")).eq("$x");
+            expect(await value("reference")).eq("$$f");
+            expect(await value("between")).eq("a $y b");
+            expect(await value("beforeDigit")).eq("$1");
+            expect(await value("t1")).eq("$x");
+            expect(await value("t2")).eq("$(x)");
+            expect(await value("t3")).eq("$x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("$p and $q");
+            // math reads it as written, where the space was blank
+            expect((await value("m")).tree).eqls(["unit", "$", "x"]);
+            expect((await value("mi")).tree).eqls(["unit", "$", "x"]);
+            // Incidental: a zero-width space the author writes right after a
+            // `$` is removed too, as the worker can't tell it from the parser's.
+            expect(await value("ownSpace")).eq("$q");
+            expect(await value("ownSpaceAttr")).eq("$q");
+        },
+    );
 
-    it("a `$` written as a reference in an attribute read as text at load", async () => {
-        // The parser hands a `$` written as a reference over as a piece of
-        // text of its own, which the pieces beside it are joined to: no
-        // `doenet-e0090` (Doenet/DoenetML#2643 items 6 and 7). Through an
-        // extend too, which stopped the document from loading.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a `$` written as a reference in an attribute read as text at load",
+        { tags: ["internal"] },
+        async () => {
+            // The parser hands a `$` written as a reference over as a piece of
+            // text of its own, which the pieces beside it are joined to: no
+            // `doenet-e0090` (Doenet/DoenetML#2643 items 6 and 7). Through an
+            // extend too, which stopped the document from loading.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <codeEditor name="ce0" staticName="a&#36;1"/>
 <codeEditor name="ce1" staticName="a&dollar;b"/>
 <codeEditor name="ce2" staticName="&#36;"/>
@@ -932,53 +987,62 @@ describe("Text tag tests @group2", async () => {
 <codeEditor name="ce3" extend="$ce0" staticName="b&#36;2"/>
 <p name="p" permid="p&#36;1">hi</p>
 `,
-        });
-        const primitive = async (name: string, attribute: string) =>
-            (core as any).core._components[await resolvePathToNodeIdx(name)]
-                .attributes[attribute].primitive.value;
-        expect(await primitive("ce0", "staticName")).eq("a$1");
-        expect(await primitive("ce1", "staticName")).eq("a$b");
-        expect(await primitive("ce2", "staticName")).eq("$");
-        expect(await primitive("ce3", "staticName")).eq("b$2");
-        // the zero-width space keeping `$(x)` text is removed
-        expect(await primitive("ce4", "staticName")).eq("$(x)");
-        expect(await primitive("p", "permid")).eq("p$1");
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("hi");
-    });
-
-    it("a `$` written out that starts no reference, in an attribute read as text at load", async () => {
-        // handed over in pieces too, so joined: text, not `doenet-e0090`
-        const written = ["a$1", "x$", "$ x", "a$$", "$1", "a$(1"];
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: written
-                .map(
-                    (value, i) =>
-                        `<codeEditor name="ce${i}" staticName="${value}"/>`,
-                )
-                .join("\n"),
-        });
-        for (const [i, value] of written.entries()) {
-            expect(
-                (core as any).core._components[
-                    await resolvePathToNodeIdx(`ce${i}`)
-                ].attributes.staticName.primitive.value,
-            ).eq(value);
-        }
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-
-        // a reference there is still an error
-        for (const value of ["a$t", "&#36;$t"]) {
-            const { core } = await createTestCore({
-                doenetML: `<text name="t">q</text><codeEditor staticName="${value}"/>`,
             });
+            const primitive = async (name: string, attribute: string) =>
+                (core as any).core._components[await resolvePathToNodeIdx(name)]
+                    .attributes[attribute].primitive.value;
+            expect(await primitive("ce0", "staticName")).eq("a$1");
+            expect(await primitive("ce1", "staticName")).eq("a$b");
+            expect(await primitive("ce2", "staticName")).eq("$");
+            expect(await primitive("ce3", "staticName")).eq("b$2");
+            // the zero-width space keeping `$(x)` text is removed
+            expect(await primitive("ce4", "staticName")).eq("$(x)");
+            expect(await primitive("p", "permid")).eq("p$1");
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
             expect(
-                getDiagnosticsByType(core).errors.map((e) => e.code),
-                value,
-            ).eqls(["doenet-e0090"]);
-        }
-    });
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("hi");
+        },
+    );
+
+    it(
+        "a `$` written out that starts no reference, in an attribute read as text at load",
+        { tags: ["internal"] },
+        async () => {
+            // handed over in pieces too, so joined: text, not `doenet-e0090`
+            const written = ["a$1", "x$", "$ x", "a$$", "$1", "a$(1"];
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: written
+                    .map(
+                        (value, i) =>
+                            `<codeEditor name="ce${i}" staticName="${value}"/>`,
+                    )
+                    .join("\n"),
+            });
+            for (const [i, value] of written.entries()) {
+                expect(
+                    (core as any).core._components[
+                        await resolvePathToNodeIdx(`ce${i}`)
+                    ].attributes.staticName.primitive.value,
+                ).eq(value);
+            }
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+
+            // a reference there is still an error
+            for (const value of ["a$t", "&#36;$t"]) {
+                const { core } = await createTestCore({
+                    doenetML: `<text name="t">q</text><codeEditor staticName="${value}"/>`,
+                });
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => e.code),
+                    value,
+                ).eqls(["doenet-e0090"]);
+            }
+        },
+    );
 });

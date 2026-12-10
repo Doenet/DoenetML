@@ -4,6 +4,7 @@ import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
 import { takeErrorsReportedAfterLoad } from "../utils/errorsAfterLoad";
 import type { ErrorsAfterLoad } from "../../core/DiagnosticsManager";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -54,36 +55,44 @@ describe("An error after load in production @group4", () => {
         return { core, show, shown };
     }
 
-    it("is a warning, with the component missing", async () => {
-        const { core, show, shown } = await setup("warn");
-        expect(getDiagnosticsByType(core).errors).eqls([]);
+    it(
+        "is a warning, with the component missing",
+        { tags: [...principle("DIAG-7"), "internal"] },
+        async () => {
+            const { core, show, shown } = await setup("warn");
+            expect(getDiagnosticsByType(core).errors).eqls([]);
 
-        await show(true);
-        expect(await shown()).eqls({ types: ["_missing"], text: "＿" });
-        const d = getDiagnosticsByType(core);
-        expect(d.errors).eqls([]);
-        expect(d.warnings.map((w) => w.code)).eqls(["doenet-e0064"]);
+            await show(true);
+            expect(await shown()).eqls({ types: ["_missing"], text: "＿" });
+            const d = getDiagnosticsByType(core);
+            expect(d.errors).eqls([]);
+            expect(d.warnings.map((w) => w.code)).eqls(["doenet-e0064"]);
 
-        // made again, it is still missing, with the one warning
-        await show(false);
-        await show(true);
-        expect(await shown()).eqls({ types: ["_missing"], text: "＿" });
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-        expect(getDiagnosticsByType(core).warnings.map((w) => w.code)).eqls([
-            "doenet-e0064",
-        ]);
-        expect(takeErrorsReportedAfterLoad()).eqls([]);
-    });
+            // made again, it is still missing, with the one warning
+            await show(false);
+            await show(true);
+            expect(await shown()).eqls({ types: ["_missing"], text: "＿" });
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+            expect(getDiagnosticsByType(core).warnings.map((w) => w.code)).eqls(
+                ["doenet-e0064"],
+            );
+            expect(takeErrorsReportedAfterLoad()).eqls([]);
+        },
+    );
 
-    it("control: in development and tests, it is an error, recorded", async () => {
-        const { core, show, shown } = await setup("assert");
-        await show(true);
-        expect((await shown()).types).eqls(["_error"]);
-        expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
-            "doenet-e0064",
-        ]);
-        expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
-            "doenet-e0064",
-        ]);
-    });
+    it(
+        "control: in development and tests, it is an error, recorded",
+        { tags: ["internal"] },
+        async () => {
+            const { core, show, shown } = await setup("assert");
+            await show(true);
+            expect((await shown()).types).eqls(["_error"]);
+            expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+                "doenet-e0064",
+            ]);
+            expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
+                "doenet-e0064",
+            ]);
+        },
+    );
 });

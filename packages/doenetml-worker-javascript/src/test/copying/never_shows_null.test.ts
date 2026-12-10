@@ -36,73 +36,79 @@ function javascriptShown(value: any, path: string, seen = new Set<any>()) {
 }
 
 describe("Never shows null (D40) @group3", () => {
-    it("shows no null, undefined or [object in a property of any component type, or what is drawn", async () => {
-        const { core: firstCore } = await createTestCore({ doenetML: "<p/>" });
-        const componentInfoObjects = firstCore.core!.componentInfoObjects;
-        const types = Object.keys(componentInfoObjects.allComponentClasses)
-            .filter((type) => !type.startsWith("_"))
-            .sort();
+    it(
+        "shows no null, undefined or [object in a property of any component type, or what is drawn",
+        { tags: [...principle("VAL-5"), "internal"], timeout: 1800000 },
+        async () => {
+            const { core: firstCore } = await createTestCore({
+                doenetML: "<p/>",
+            });
+            const componentInfoObjects = firstCore.core!.componentInfoObjects;
+            const types = Object.keys(componentInfoObjects.allComponentClasses)
+                .filter((type) => !type.startsWith("_"))
+                .sort();
 
-        const found: string[] = [];
-        let checked = 0;
-        for (const type of types) {
-            let shown: string[];
-            try {
-                shown = await javascriptShownByType(type);
-            } catch {
-                // a type that does not load bare, or whose properties cannot
-                // all be read bare
-                continue;
+            const found: string[] = [];
+            let checked = 0;
+            for (const type of types) {
+                let shown: string[];
+                try {
+                    shown = await javascriptShownByType(type);
+                } catch {
+                    // a type that does not load bare, or whose properties cannot
+                    // all be read bare
+                    continue;
+                }
+                checked++;
+                found.push(...shown);
             }
-            checked++;
-            found.push(...shown);
-        }
 
-        async function javascriptShownByType(type: string) {
-            const properties = Object.keys(
-                componentInfoObjects.publicStateVariableInfo[type]
-                    .stateVariableDescriptions,
-            );
-            const references = properties
-                .map((property) => `[${property}=$x.${property}]`)
-                .join(" ");
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<${type} name="x"/>
+            async function javascriptShownByType(type: string) {
+                const properties = Object.keys(
+                    componentInfoObjects.publicStateVariableInfo[type]
+                        .stateVariableDescriptions,
+                );
+                const references = properties
+                    .map((property) => `[${property}=$x.${property}]`)
+                    .join(" ");
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<${type} name="x"/>
 <p name="p">${references}</p>
 <p name="pt"><text>${references}</text></p>`,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const shown: string[] = [];
-            for (const name of ["p", "pt"]) {
-                shown.push(
-                    ...javascriptShown(
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues.text,
-                        `<${type}> ${name}`,
-                    ),
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
+                const shown: string[] = [];
+                for (const name of ["p", "pt"]) {
+                    shown.push(
+                        ...javascriptShown(
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.text,
+                            `<${type}> ${name}`,
+                        ),
+                    );
+                }
+                const rendererState = (core.core as any)
+                    .rendererInstructionBuilder.rendererState;
+                for (const [idx, state] of Object.entries<any>(rendererState)) {
+                    shown.push(
+                        ...javascriptShown(
+                            state?.stateValues,
+                            `<${type}> renderer ${idx}`,
+                        ),
+                    );
+                }
+                // free the core: several hundred in one file run out of memory
+                await core.terminate();
+                return shown;
             }
-            const rendererState = (core.core as any).rendererInstructionBuilder
-                .rendererState;
-            for (const [idx, state] of Object.entries<any>(rendererState)) {
-                shown.push(
-                    ...javascriptShown(
-                        state?.stateValues,
-                        `<${type}> renderer ${idx}`,
-                    ),
-                );
-            }
-            // free the core: several hundred in one file run out of memory
-            await core.terminate();
-            return shown;
-        }
-        // most types load bare
-        expect(checked).greaterThan(types.length * 0.8);
-        expect(found).eqls([]);
-    }, 1_800_000);
+            // most types load bare
+            expect(checked).greaterThan(types.length * 0.8);
+            expect(found).eqls([]);
+        },
+    );
 
     it(
         "shows the sizes of a subsetOfRealsInput, and no property declared a number that holds another value (DIAG-1)",

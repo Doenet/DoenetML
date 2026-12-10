@@ -23,7 +23,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Math operator tests @group2", async () => {
-    it("sum", async () => {
+    it("sum", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <sum name="numbers"><number>3</number><number>17</number><number>5-4</number></sum>
@@ -249,7 +249,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("sum with sugar", async () => {
+    it("sum with sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="a">3</number>
@@ -845,7 +845,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("sum with lists", async () => {
+    it("sum with lists", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <sum name="numbers"><numberList>3 17 5-4</numberList></sum>
@@ -1071,7 +1071,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("product", async () => {
+    it("product", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <product name="numbers"><number>3</number><number>17</number><number>5-4</number></product>
@@ -1304,7 +1304,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("product with sugar", async () => {
+    it("product with sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="a">3</number>
@@ -1891,7 +1891,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("product with lists", async () => {
+    it("product with lists", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <product name="numbers"><numberList>3 17 5-4</numberList></product>
@@ -2124,7 +2124,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("clamp number", async () => {
+    it("clamp number", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <clampNumber name="clampNumber1">55.3</clampNumber>
@@ -2390,7 +2390,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("wrap number periodic", async () => {
+    it("wrap number periodic", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <wrapNumberPeriodic name="wrapNumberPeriodic1">55.3</wrapNumberPeriodic>
@@ -2642,7 +2642,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("clamp and wrap number updatable", async () => {
+    it("clamp and wrap number updatable", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <graph name="graph1">
@@ -3336,9 +3336,12 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("convert set to list, initially unresolved", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "convert set to list, initially unresolved",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <p><math name="m">7</math>
       <selectFromSequence name='p' hide='true' exclude="$m $n" from="-10" to="10" />
       </p>
@@ -3353,34 +3356,38 @@ describe("Math operator tests @group2", async () => {
       <number extend="$num3" name="n3" />
       <number name="num3">1</number></p>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let p = await (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "p[1]",
-            )
-        ).stateValues.value;
-        expect(
-            stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
-                .stateValues.value.tree,
-        ).eqls(["list", 7, 3, p]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("csl2")].stateValues.value
-                .tree,
-        ).eqls(["list", 7, 3, p]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
-                .stateValues.unordered,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("csl2")].stateValues
-                .unordered,
-        ).eq(true);
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let p = await (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "p[1]",
+                )
+            ).stateValues.value;
+            expect(
+                stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
+                    .stateValues.value.tree,
+            ).eqls(["list", 7, 3, p]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("csl2")].stateValues
+                    .value.tree,
+            ).eqls(["list", 7, 3, p]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
+                    .stateValues.unordered,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("csl2")].stateValues
+                    .unordered,
+            ).eq(true);
+        },
+    );
 
     it("floor and ceil", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3681,9 +3688,12 @@ describe("Math operator tests @group2", async () => {
         ).eqls(["apply", "abs", "y"]);
     });
 
-    it("floor, ceil, round and abs updatable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "floor, ceil, round and abs updatable",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <graph name="graph1">
         <point layer="1" name="point1">(6.1,7.6)</point>
         <point name="point2">
@@ -3701,180 +3711,186 @@ describe("Math operator tests @group2", async () => {
 
       <graph extend="$graph1" name="g2" />
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let g2ChildrenIndices = stateVariables[
-            await resolvePathToNodeIdx("g2")
-        ].activeChildren.map((x) => x.componentIdx);
-
-        let checkPoints = async function (x, y) {
             let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
+            let g2ChildrenIndices = stateVariables[
+                await resolvePathToNodeIdx("g2")
+            ].activeChildren.map((x) => x.componentIdx);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("point1")].stateValues
-                    .xs[0].tree,
-            ).eq(x);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("point1")].stateValues
-                    .xs[1].tree,
-            ).eq(y);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("point2")].stateValues
-                    .xs[0].tree,
-            ).eq(Math.floor(x));
-            expect(
-                stateVariables[await resolvePathToNodeIdx("point2")].stateValues
-                    .xs[1].tree,
-            ).eq(Math.ceil(y));
-            expect(
-                stateVariables[await resolvePathToNodeIdx("point3")].stateValues
-                    .xs[0].tree,
-            ).eq(Math.abs(Math.ceil(y)));
-            expect(
-                stateVariables[await resolvePathToNodeIdx("point3")].stateValues
-                    .xs[1].tree,
-            ).eq(Math.round(x));
+            let checkPoints = async function (x, y) {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            let g2Children = g2ChildrenIndices.map((x) => stateVariables[x]);
-            expect((await g2Children[0].stateValues.xs)[0].tree).eq(x);
-            expect((await g2Children[0].stateValues.xs)[1].tree).eq(y);
-            expect((await g2Children[1].stateValues.xs)[0].tree).eq(
-                Math.floor(x),
-            );
-            expect((await g2Children[1].stateValues.xs)[1].tree).eq(
-                Math.ceil(y),
-            );
-            expect((await g2Children[2].stateValues.xs)[0].tree).eq(
-                Math.abs(Math.ceil(y)),
-            );
-            expect((await g2Children[2].stateValues.xs)[1].tree).eq(
-                Math.round(x),
-            );
-        };
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("point1")]
+                        .stateValues.xs[0].tree,
+                ).eq(x);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("point1")]
+                        .stateValues.xs[1].tree,
+                ).eq(y);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("point2")]
+                        .stateValues.xs[0].tree,
+                ).eq(Math.floor(x));
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("point2")]
+                        .stateValues.xs[1].tree,
+                ).eq(Math.ceil(y));
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("point3")]
+                        .stateValues.xs[0].tree,
+                ).eq(Math.abs(Math.ceil(y)));
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("point3")]
+                        .stateValues.xs[1].tree,
+                ).eq(Math.round(x));
 
-        await checkPoints(6.1, 7.6);
+                let g2Children = g2ChildrenIndices.map(
+                    (x) => stateVariables[x],
+                );
+                expect((await g2Children[0].stateValues.xs)[0].tree).eq(x);
+                expect((await g2Children[0].stateValues.xs)[1].tree).eq(y);
+                expect((await g2Children[1].stateValues.xs)[0].tree).eq(
+                    Math.floor(x),
+                );
+                expect((await g2Children[1].stateValues.xs)[1].tree).eq(
+                    Math.ceil(y),
+                );
+                expect((await g2Children[2].stateValues.xs)[0].tree).eq(
+                    Math.abs(Math.ceil(y)),
+                );
+                expect((await g2Children[2].stateValues.xs)[1].tree).eq(
+                    Math.round(x),
+                );
+            };
 
-        // move point 1, positive y
+            await checkPoints(6.1, 7.6);
 
-        let x = -5.1;
-        let y = 0.3;
+            // move point 1, positive y
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point1"),
-            x,
-            y,
-            core,
-        });
-        await checkPoints(x, y);
+            let x = -5.1;
+            let y = 0.3;
 
-        // move point 1, negative y
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point1"),
+                x,
+                y,
+                core,
+            });
+            await checkPoints(x, y);
 
-        x = -7.9;
-        y = -5.8;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point1"),
-            x,
-            y,
-            core,
-        });
-        await checkPoints(x, y);
+            // move point 1, negative y
 
-        // move point 2, positive y
+            x = -7.9;
+            y = -5.8;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point1"),
+                x,
+                y,
+                core,
+            });
+            await checkPoints(x, y);
 
-        x = 3.4;
-        y = 8.6;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point2"),
-            x,
-            y,
-            core,
-        });
-        await checkPoints(x, y);
+            // move point 2, positive y
 
-        // move point 2, negative y
+            x = 3.4;
+            y = 8.6;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point2"),
+                x,
+                y,
+                core,
+            });
+            await checkPoints(x, y);
 
-        x = 7.7;
-        y = -4.4;
+            // move point 2, negative y
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point2"),
-            x,
-            y,
-            core,
-        });
-        await checkPoints(x, y);
+            x = 7.7;
+            y = -4.4;
 
-        // move point 3, positive x
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point2"),
+                x,
+                y,
+                core,
+            });
+            await checkPoints(x, y);
 
-        x = 9.4;
-        y = -1.3;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point3"),
-            x,
-            y,
-            core,
-        });
-        await checkPoints(y, x);
+            // move point 3, positive x
 
-        // move point 3, negative x
+            x = 9.4;
+            y = -1.3;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point3"),
+                x,
+                y,
+                core,
+            });
+            await checkPoints(y, x);
 
-        x = -8.9;
-        y = -4.6;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point3"),
-            x,
-            y,
-            core,
-        });
-        await checkPoints(y, 0);
+            // move point 3, negative x
 
-        // move point 4, positive y
+            x = -8.9;
+            y = -4.6;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point3"),
+                x,
+                y,
+                core,
+            });
+            await checkPoints(y, 0);
 
-        x = 6.8;
-        y = 3.7;
+            // move point 4, positive y
 
-        await movePoint({ componentIdx: g2ChildrenIndices[0], x, y, core });
-        await checkPoints(x, y);
+            x = 6.8;
+            y = 3.7;
 
-        // move point 4, negative y
+            await movePoint({ componentIdx: g2ChildrenIndices[0], x, y, core });
+            await checkPoints(x, y);
 
-        x = 1.2;
-        y = -1.4;
-        await movePoint({ componentIdx: g2ChildrenIndices[0], x, y, core });
-        await checkPoints(x, y);
+            // move point 4, negative y
 
-        // move point 5, positive y
+            x = 1.2;
+            y = -1.4;
+            await movePoint({ componentIdx: g2ChildrenIndices[0], x, y, core });
+            await checkPoints(x, y);
 
-        x = -6.6;
-        y = 3.2;
-        await movePoint({ componentIdx: g2ChildrenIndices[1], x, y, core });
-        await checkPoints(x, y);
+            // move point 5, positive y
 
-        // move point 5, negative y
+            x = -6.6;
+            y = 3.2;
+            await movePoint({ componentIdx: g2ChildrenIndices[1], x, y, core });
+            await checkPoints(x, y);
 
-        x = -4.3;
-        y = -8.9;
-        await movePoint({ componentIdx: g2ChildrenIndices[1], x, y, core });
-        await checkPoints(x, y);
+            // move point 5, negative y
 
-        // move point 6, positive x
+            x = -4.3;
+            y = -8.9;
+            await movePoint({ componentIdx: g2ChildrenIndices[1], x, y, core });
+            await checkPoints(x, y);
 
-        x = 6.4;
-        y = 2.3;
-        await movePoint({ componentIdx: g2ChildrenIndices[2], x, y, core });
-        await checkPoints(y, x);
+            // move point 6, positive x
 
-        // move point 6, negative x
+            x = 6.4;
+            y = 2.3;
+            await movePoint({ componentIdx: g2ChildrenIndices[2], x, y, core });
+            await checkPoints(y, x);
 
-        x = -5.6;
-        y = 7.8;
-        await movePoint({ componentIdx: g2ChildrenIndices[2], x, y, core });
-        await checkPoints(y, 0);
-    });
+            // move point 6, negative x
+
+            x = -5.6;
+            y = 7.8;
+            await movePoint({ componentIdx: g2ChildrenIndices[2], x, y, core });
+            await checkPoints(y, 0);
+        },
+    );
 
     it("sign", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3900,7 +3916,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(0);
     });
 
-    it("mean", async () => {
+    it("mean", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <mean name="numbers"><number>3</number><number>17</number><number>5-4</number></mean>
@@ -4126,7 +4142,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("mean with sugar", async () => {
+    it("mean with sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="a">3</number>
@@ -4706,7 +4722,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("mean additional cases", async () => {
+    it("mean additional cases", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pPrime">Mean of first primes: <mean name="meanPrime">2 3 5 7</mean></p>
@@ -4753,7 +4769,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(50.5);
     });
 
-    it("median", async () => {
+    it("median", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <median name="numbers"><number>3</number><number>17</number><number>5-4</number></median>
@@ -4805,7 +4821,7 @@ describe("Math operator tests @group2", async () => {
     });
 
     // TODO: skipping most checks of ugly expressions for now
-    it("variance", async () => {
+    it("variance", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <variance name="numbers"><number>3</number><number>17</number><number>5-4</number></variance>
@@ -5015,7 +5031,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("variance with sugar", async () => {
+    it("variance with sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="a">3</number>
@@ -5580,7 +5596,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("variance additional cases", async () => {
+    it("variance additional cases", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pPrime">Variance of first primes: <variance displayDigits="10" name="variancePrime">2 3 5 7</variance></p>
@@ -5632,7 +5648,7 @@ describe("Math operator tests @group2", async () => {
     });
 
     // TODO: skipping most checks of ugly expressions for now
-    it("population variance", async () => {
+    it("population variance", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <variance population displayDigits="10" name="numbers"><number>4</number><number>16</number><number>5-4</number></variance>
@@ -5841,9 +5857,12 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("population variance additional cases", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "population variance additional cases",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="pPrime">Variance of first primes: <variance population displayDigits="10" name="variancePrime">2 3 5 7</variance></p>
     <p>Copying that variance: <variance extend="$variancePrime" name="variancePrimeb" /></p>
     <p extend="$pPrime" name="pPrimeb" />
@@ -5852,49 +5871,53 @@ describe("Math operator tests @group2", async () => {
     <p>Copying that variance: <variance extend="$variance100" name="variance100b" /></p>
     <p extend="$p100" name="p100b" />
     `,
-        });
+            });
 
-        let variancePrimes = variance([2, 3, 5, 7], "uncorrected");
-        let variance100 = variance(
-            Array.from({ length: 100 }, (_, i) => i + 1),
-            "uncorrected",
-        );
+            let variancePrimes = variance([2, 3, 5, 7], "uncorrected");
+            let variance100 = variance(
+                Array.from({ length: 100 }, (_, i) => i + 1),
+                "uncorrected",
+            );
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("variancePrime")]
-                .stateValues.value.tree,
-        ).closeTo(variancePrimes, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("variancePrimeb")]
-                .stateValues.value.tree,
-        ).closeTo(variancePrimes, 1e-12);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("pPrimeb"),
-            )[1].stateValues.value.tree,
-        ).closeTo(variancePrimes, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("variance100")]
-                .stateValues.value.tree,
-        ).closeTo(variance100, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("variance100b")]
-                .stateValues.value.tree,
-        ).closeTo(variance100, 1e-12);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("p100b"),
-            )[1].stateValues.value.tree,
-        ).closeTo(variance100, 1e-12);
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("variancePrime")]
+                    .stateValues.value.tree,
+            ).closeTo(variancePrimes, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("variancePrimeb")]
+                    .stateValues.value.tree,
+            ).closeTo(variancePrimes, 1e-12);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("pPrimeb"),
+                )[1].stateValues.value.tree,
+            ).closeTo(variancePrimes, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("variance100")]
+                    .stateValues.value.tree,
+            ).closeTo(variance100, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("variance100b")]
+                    .stateValues.value.tree,
+            ).closeTo(variance100, 1e-12);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("p100b"),
+                )[1].stateValues.value.tree,
+            ).closeTo(variance100, 1e-12);
+        },
+    );
 
     // TODO: skipping most checks of ugly expressions for now
-    it("standard deviation", async () => {
+    it("standard deviation", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <standardDeviation displayDigits="10" name="numbers"><number>3</number><number>17</number><number>5-4</number></standardDeviation>
@@ -6287,9 +6310,12 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("standard deviation additional cases", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "standard deviation additional cases",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="pPrime">Standard deviation of first primes: <standardDeviation displayDigits="10" name="standardDeviationPrime">2 3 5 7</standardDeviation></p>
     <p>Copying that standard deviation: <standardDeviation extend="$standardDeviationPrime" name="standardDeviationPrimeb" /></p>
     <p extend="$pPrime" name="pPrimeb" />
@@ -6298,47 +6324,54 @@ describe("Math operator tests @group2", async () => {
     <p>Copying that standard deviation: <standardDeviation extend="$standardDeviation100" name="standardDeviation100b" /></p>
     <p extend="$p100" name="p100b" />
     `,
-        });
+            });
 
-        let stdPrimes = std(2, 3, 5, 7);
-        let std100 = std(Array.from({ length: 100 }, (_, i) => i + 1));
+            let stdPrimes = std(2, 3, 5, 7);
+            let std100 = std(Array.from({ length: 100 }, (_, i) => i + 1));
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("standardDeviationPrime")]
-                .stateValues.value.tree,
-        ).closeTo(stdPrimes, 1e-12);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("standardDeviationPrimeb")
-            ].stateValues.value.tree,
-        ).closeTo(stdPrimes, 1e-12);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("pPrimeb"),
-            )[1].stateValues.value.tree,
-        ).closeTo(stdPrimes, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("standardDeviation100")]
-                .stateValues.value.tree,
-        ).closeTo(std100, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("standardDeviation100b")]
-                .stateValues.value.tree,
-        ).closeTo(std100, 1e-12);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("p100b"),
-            )[1].stateValues.value.tree,
-        ).closeTo(std100, 1e-12);
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("standardDeviationPrime")
+                ].stateValues.value.tree,
+            ).closeTo(stdPrimes, 1e-12);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("standardDeviationPrimeb")
+                ].stateValues.value.tree,
+            ).closeTo(stdPrimes, 1e-12);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("pPrimeb"),
+                )[1].stateValues.value.tree,
+            ).closeTo(stdPrimes, 1e-12);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("standardDeviation100")
+                ].stateValues.value.tree,
+            ).closeTo(std100, 1e-12);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("standardDeviation100b")
+                ].stateValues.value.tree,
+            ).closeTo(std100, 1e-12);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("p100b"),
+                )[1].stateValues.value.tree,
+            ).closeTo(std100, 1e-12);
+        },
+    );
 
     // TODO: skipping most checks of ugly expressions for now
-    it("population standard deviation", async () => {
+    it("population standard deviation", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <standardDeviation displayDigits="10" population name="numbers"><number>4</number><number>16</number><number>5-4</number></standardDeviation>
@@ -6550,9 +6583,12 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("population standard deviation additional cases", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "population standard deviation additional cases",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="pPrime">Standard deviation of first primes: <standardDeviation displayDigits="10" population name="standardDeviationPrime">2 3 5 7</standardDeviation></p>
     <p>Copying that standard deviation: <standardDeviation extend="$standardDeviationPrime" name="standardDeviationPrimeb" /></p>
     <p extend="$pPrime" name="pPrimeb" />
@@ -6561,49 +6597,56 @@ describe("Math operator tests @group2", async () => {
     <p>Copying that standard deviation: <standardDeviation extend="$standardDeviation100" name="standardDeviation100b" /></p>
     <p extend="$p100" name="p100b" />
     `,
-        });
+            });
 
-        let stdPrimes = std([2, 3, 5, 7], "uncorrected");
-        let std100 = std(
-            Array.from({ length: 100 }, (_, i) => i + 1),
-            "uncorrected",
-        );
+            let stdPrimes = std([2, 3, 5, 7], "uncorrected");
+            let std100 = std(
+                Array.from({ length: 100 }, (_, i) => i + 1),
+                "uncorrected",
+            );
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("standardDeviationPrime")]
-                .stateValues.value.tree,
-        ).closeTo(stdPrimes, 1e-12);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("standardDeviationPrimeb")
-            ].stateValues.value.tree,
-        ).closeTo(stdPrimes, 1e-12);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("pPrimeb"),
-            )[1].stateValues.value.tree,
-        ).closeTo(stdPrimes, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("standardDeviation100")]
-                .stateValues.value.tree,
-        ).closeTo(std100, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("standardDeviation100b")]
-                .stateValues.value.tree,
-        ).closeTo(std100, 1e-12);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("p100b"),
-            )[1].stateValues.value.tree,
-        ).closeTo(std100, 1e-12);
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("standardDeviationPrime")
+                ].stateValues.value.tree,
+            ).closeTo(stdPrimes, 1e-12);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("standardDeviationPrimeb")
+                ].stateValues.value.tree,
+            ).closeTo(stdPrimes, 1e-12);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("pPrimeb"),
+                )[1].stateValues.value.tree,
+            ).closeTo(stdPrimes, 1e-12);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("standardDeviation100")
+                ].stateValues.value.tree,
+            ).closeTo(std100, 1e-12);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("standardDeviation100b")
+                ].stateValues.value.tree,
+            ).closeTo(std100, 1e-12);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("p100b"),
+                )[1].stateValues.value.tree,
+            ).closeTo(std100, 1e-12);
+        },
+    );
 
-    it("count", async () => {
+    it("count", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <count name="numbers"><number>3</number><number>17</number><number>5-4</number></count>
@@ -6829,7 +6872,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("count with sugar", async () => {
+    it("count with sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="a">3</number>
@@ -7429,7 +7472,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("count additional cases", async () => {
+    it("count additional cases", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pPrime">Count of first primes: <count name="countPrime">2 3 5 7</count></p>
@@ -7476,7 +7519,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(100);
     });
 
-    it("min", async () => {
+    it("min", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <min name="numbers"><number>3</number><number>17</number><number>5-4</number></min>
@@ -7714,7 +7757,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("min with sugar", async () => {
+    it("min with sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="a">3</number>
@@ -8306,7 +8349,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("max", async () => {
+    it("max", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <max name="numbers"><number>3</number><number>17</number><number>5-4</number></max>
@@ -8544,7 +8587,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(false);
     });
 
-    it("max with sugar", async () => {
+    it("max with sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="a">3</number>
@@ -9661,7 +9704,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(6);
     });
 
-    it("mod", async () => {
+    it("mod", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <mod name="numbers"><number>17</number><number>3</number></mod>
@@ -9835,7 +9878,7 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("mod with sugar", async () => {
+    it("mod with sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="a">17</number>

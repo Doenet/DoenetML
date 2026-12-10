@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -139,27 +140,31 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
         expect(codes(diagnostics.warnings)).eqls([]);
     });
 
-    it("not through a reference: e0076 suggests writing type on the empty <list>", async () => {
-        const { typeOf, diagnostics } = await load(`
+    it(
+        "not through a reference: e0076 suggests writing type on the empty <list>",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const { typeOf, diagnostics } = await load(`
     <text name="a">x</text><text name="b">y</text>
     <list name="l">$a $b $e</list>
     <list name="lt" type="text">$a $e</list>
     <list name="e"/>
     `);
-        expect(await typeOf("e")).eq("mathList");
-        expect(await typeOf("l")).eq("_error");
-        expect(await typeOf("lt")).eq("_error");
-        expect(codes(diagnostics.errors)).eqls([
-            "doenet-e0076",
-            "doenet-e0076",
-        ]);
-        expect(diagnostics.errors[0].message).eq(
-            '`<list>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<list>` of its own. `$e` is an empty `<list>` with no `type`, so a list of `<math>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<text>`s, write `type="text"` on it.',
-        );
-        expect(diagnostics.errors[1].message).eq(
-            '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own. `$e` is an empty `<list>` with no `type`, so a list of `<math>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<text>`s, write `type="text"` on it.',
-        );
-    });
+            expect(await typeOf("e")).eq("mathList");
+            expect(await typeOf("l")).eq("_error");
+            expect(await typeOf("lt")).eq("_error");
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0076",
+                "doenet-e0076",
+            ]);
+            expect(diagnostics.errors[0].message).eq(
+                '`<list>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<list>` of its own. `$e` is an empty `<list>` with no `type`, so a list of `<math>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<text>`s, write `type="text"` on it.',
+            );
+            expect(diagnostics.errors[1].message).eq(
+                '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own. `$e` is an empty `<list>` with no `type`, so a list of `<math>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<text>`s, write `type="text"` on it.',
+            );
+        },
+    );
 
     it("no suggestion for a reference to an empty <list> that took the type of the list it is in", async () => {
         const { typeOf, diagnostics } = await load(`

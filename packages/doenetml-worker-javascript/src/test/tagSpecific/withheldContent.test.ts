@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     callAction,
     submitAnswer,
@@ -104,89 +105,123 @@ describe("Withheld content acts as missing from outside @group2", () => {
     <p name="o">$cc.ans.creditAchieved</p>
     `;
 
-    it("a callAction on a withheld answer does nothing, with an info", async () => {
-        const h = await setup(answerInCase);
-        await h.submit("cc.ans");
-        expect((await h.sv("cc.ans")).stateValues.creditAchieved).eq(1);
+    it(
+        "a callAction on a withheld answer does nothing, with an info",
+        { tags: principle("SAVE-4") },
+        async () => {
+            const h = await setup(answerInCase);
+            await h.submit("cc.ans");
+            expect((await h.sv("cc.ans")).stateValues.creditAchieved).eq(1);
 
-        await h.setBoolean("b", false);
-        expect((await h.sv("o")).stateValues.text).eq("＿");
-        await callAction({ componentIdx: await h.idx("ca"), core: h.core() });
-        const infos = h
-            .diagnostics()
-            .infos.filter((d: any) => d.code === "doenet-i0060");
-        expect(infos.length).eq(1);
-        expect(infos[0].message).contain("$cc.ans");
-        expect(infos[0].message).contain("<callAction>");
+            await h.setBoolean("b", false);
+            expect((await h.sv("o")).stateValues.text).eq("＿");
+            await callAction({
+                componentIdx: await h.idx("ca"),
+                core: h.core(),
+            });
+            const infos = h
+                .diagnostics()
+                .infos.filter((d: any) => d.code === "doenet-i0060");
+            expect(infos.length).eq(1);
+            expect(infos[0].message).contain("$cc.ans");
+            expect(infos[0].message).contain("<callAction>");
 
-        await h.setBoolean("b", true);
-        const ans = (await h.sv("cc.ans")).stateValues;
-        expect(ans.creditAchieved).eq(1);
-        expect(ans.numSubmissions).eq(1);
-        expect(ans.justSubmitted).eq(true);
-        expect((await h.sv("o")).stateValues.text).eq("1");
+            await h.setBoolean("b", true);
+            const ans = (await h.sv("cc.ans")).stateValues;
+            expect(ans.creditAchieved).eq(1);
+            expect(ans.numSubmissions).eq(1);
+            expect(ans.justSubmitted).eq(true);
+            expect((await h.sv("o")).stateValues.text).eq("1");
 
-        // shown again, the action reaches it
-        await h.typeMath("cc.mj", "4");
-        await callAction({ componentIdx: await h.idx("ca"), core: h.core() });
-        expect((await h.sv("cc.ans")).stateValues.creditAchieved).eq(0);
-        expect((await h.sv("cc.ans")).stateValues.numSubmissions).eq(2);
-    });
+            // shown again, the action reaches it
+            await h.typeMath("cc.mj", "4");
+            await callAction({
+                componentIdx: await h.idx("ca"),
+                core: h.core(),
+            });
+            expect((await h.sv("cc.ans")).stateValues.creditAchieved).eq(0);
+            expect((await h.sv("cc.ans")).stateValues.numSubmissions).eq(2);
+        },
+    );
 
-    it("a callAction triggered as content is withheld does nothing", async () => {
-        const h = await setup(
-            answerInCase.replace(
-                'actionName="submitAnswer"',
-                'actionName="submitAnswer" triggerWhen="not $b"',
-            ),
-        );
-        await h.submit("cc.ans");
-        await h.setBoolean("b", false);
-        await h.setBoolean("b", true);
-        const ans = (await h.sv("cc.ans")).stateValues;
-        expect(ans.creditAchieved).eq(1);
-        expect(ans.numSubmissions).eq(1);
-        expect(ans.numIncorrectSubmissions).eq(0);
-    });
+    it(
+        "a callAction triggered as content is withheld does nothing",
+        { tags: principle("SAVE-4") },
+        async () => {
+            const h = await setup(
+                answerInCase.replace(
+                    'actionName="submitAnswer"',
+                    'actionName="submitAnswer" triggerWhen="not $b"',
+                ),
+            );
+            await h.submit("cc.ans");
+            await h.setBoolean("b", false);
+            await h.setBoolean("b", true);
+            const ans = (await h.sv("cc.ans")).stateValues;
+            expect(ans.creditAchieved).eq(1);
+            expect(ans.numSubmissions).eq(1);
+            expect(ans.numIncorrectSubmissions).eq(0);
+        },
+    );
 
-    it("an updateValue on a withheld input does nothing, with an info", async () => {
-        const h = await setup(`
+    it(
+        "an updateValue on a withheld input does nothing, with an info",
+        { tags: principle("SAVE-4") },
+        async () => {
+            const h = await setup(`
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
       <case condition="$b"><mathInput name="mi" prefill="1" /></case>
     </conditionalContent>
     <updateValue name="uv" target="$cc.mi" newValue="7" />
     `);
-        await h.setBoolean("b", false);
-        await updateValue({ componentIdx: await h.idx("uv"), core: h.core() });
-        expect(
-            h.diagnostics().infos.filter((d: any) => d.code === "doenet-i0060")
-                .length,
-        ).eq(1);
-        await h.setBoolean("b", true);
-        expect((await h.sv("cc.mi")).stateValues.value.tree).eq(1);
+            await h.setBoolean("b", false);
+            await updateValue({
+                componentIdx: await h.idx("uv"),
+                core: h.core(),
+            });
+            expect(
+                h
+                    .diagnostics()
+                    .infos.filter((d: any) => d.code === "doenet-i0060").length,
+            ).eq(1);
+            await h.setBoolean("b", true);
+            expect((await h.sv("cc.mi")).stateValues.value.tree).eq(1);
 
-        await updateValue({ componentIdx: await h.idx("uv"), core: h.core() });
-        expect((await h.sv("cc.mi")).stateValues.value.tree).eq(7);
-    });
+            await updateValue({
+                componentIdx: await h.idx("uv"),
+                core: h.core(),
+            });
+            expect((await h.sv("cc.mi")).stateValues.value.tree).eq(7);
+        },
+    );
 
-    it("an updateValue on a case behind a literal condition has no target, a warning", async () => {
-        // Content is withheld only once it has been shown, so only where
-        // whether it is shown can change, and `doenet-i0060` is an info
-        // (DIAG-2). A case behind a literal `condition` is never made, so
-        // the action has no target, which the DoenetML decides: a warning
-        // (#2554 item 5).
-        const h = await setup(`
+    it(
+        "an updateValue on a case behind a literal condition has no target, a warning",
+        { tags: principle("DIAG-2") },
+        async () => {
+            // Content is withheld only once it has been shown, so only where
+            // whether it is shown can change, and `doenet-i0060` is an info
+            // (DIAG-2). A case behind a literal `condition` is never made, so
+            // the action has no target, which the DoenetML decides: a warning
+            // (#2554 item 5).
+            const h = await setup(`
     <conditionalContent name="cc">
       <case condition="false"><section name="s"><mathInput name="mi" prefill="1" /></section></case>
     </conditionalContent>
     <updateValue name="uv" target="$cc.s.mi" newValue="7" />
     `);
-        await updateValue({ componentIdx: await h.idx("uv"), core: h.core() });
-        const { warnings, infos } = h.diagnostics();
-        expect(warnings.map((d: any) => d.code)).eqls(["doenet-w0043"]);
-        expect(infos.filter((d: any) => d.code === "doenet-i0060")).eqls([]);
-    });
+            await updateValue({
+                componentIdx: await h.idx("uv"),
+                core: h.core(),
+            });
+            const { warnings, infos } = h.diagnostics();
+            expect(warnings.map((d: any) => d.code)).eqls(["doenet-w0043"]);
+            expect(infos.filter((d: any) => d.code === "doenet-i0060")).eqls(
+                [],
+            );
+        },
+    );
 
     it("an updateValue on a withheld input triggers no chained action", async () => {
         const h = await setup(`
@@ -208,8 +243,11 @@ describe("Withheld content acts as missing from outside @group2", () => {
         expect((await h.sv("n")).stateValues.value).eq(1);
     });
 
-    it("an action on an iteration a repeat no longer has does nothing", async () => {
-        const h = await setup(`
+    it(
+        "an action on an iteration a repeat no longer has does nothing",
+        { tags: principle("SAVE-4") },
+        async () => {
+            const h = await setup(`
     <mathInput name="k" prefill="3" />
     <repeatForSequence name="r" from="1" to="$k" valueName="v">
       <answer name="ans">
@@ -219,22 +257,28 @@ describe("Withheld content acts as missing from outside @group2", () => {
     </repeatForSequence>
     <callAction name="ca" target="$r[3].ans" actionName="submitAnswer"><label>go</label></callAction>
     `);
-        await h.submit("r[3].ans");
-        await h.typeMath("k", "2");
-        await callAction({ componentIdx: await h.idx("ca"), core: h.core() });
-        await h.typeMath("k", "3");
-        const ans = (await h.sv("r[3].ans")).stateValues;
-        expect(ans.creditAchieved).eq(1);
-        expect(ans.numSubmissions).eq(1);
-        expect((await h.sv("_document1")).stateValues.creditAchieved).closeTo(
-            1 / 3,
-            1e-12,
-        );
-    });
+            await h.submit("r[3].ans");
+            await h.typeMath("k", "2");
+            await callAction({
+                componentIdx: await h.idx("ca"),
+                core: h.core(),
+            });
+            await h.typeMath("k", "3");
+            const ans = (await h.sv("r[3].ans")).stateValues;
+            expect(ans.creditAchieved).eq(1);
+            expect(ans.numSubmissions).eq(1);
+            expect(
+                (await h.sv("_document1")).stateValues.creditAchieved,
+            ).closeTo(1 / 3, 1e-12);
+        },
+    );
 
     for (const withReader of [false, true]) {
-        it(`a property read from outside does not change it${withReader ? ", with a paragraph reading it" : ""}`, async () => {
-            const h = await setup(`
+        it(
+            `a property read from outside does not change it${withReader ? ", with a paragraph reading it" : ""}`,
+            { tags: principle("SAVE-4") },
+            async () => {
+                const h = await setup(`
     <booleanInput name="b" prefill="true" />
     <section name="sec" sectionWideCheckWork>
       <conditionalContent name="cc">
@@ -249,19 +293,22 @@ describe("Withheld content acts as missing from outside @group2", () => {
     </section>
     ${withReader ? '<p name="o">$cc.ans.justSubmitted</p>' : ""}
     `);
-            await h.checkWork("sec");
-            await h.setBoolean("b", false);
-            await h.setBoolean("b", true);
-            expect((await h.sv("cc.ans")).stateValues.justSubmitted).eq(true);
+                await h.checkWork("sec");
+                await h.setBoolean("b", false);
+                await h.setBoolean("b", true);
+                expect((await h.sv("cc.ans")).stateValues.justSubmitted).eq(
+                    true,
+                );
 
-            // nothing changed, so nothing to submit
-            await h.checkWork("sec");
-            await h.typeMath("cc.mj", "3");
-            await h.checkWork("sec");
-            const ans = (await h.sv("cc.ans")).stateValues;
-            expect(ans.creditAchieved).eq(0.5);
-            expect(ans.numIncorrectSubmissions).eq(1);
-        });
+                // nothing changed, so nothing to submit
+                await h.checkWork("sec");
+                await h.typeMath("cc.mj", "3");
+                await h.checkWork("sec");
+                const ans = (await h.sv("cc.ans")).stateValues;
+                expect(ans.creditAchieved).eq(0.5);
+                expect(ans.numIncorrectSubmissions).eq(1);
+            },
+        );
     }
 });
 
@@ -443,62 +490,66 @@ describe("Restored state in withheld content follows changes outside it @group2"
             }
         });
 
-        it(`a matrix input's edit its value replaced with the edit itself while shown is not brought back when the value returns while withheld${withElse ? ", with an else" : ""}`, async () => {
-            // As for a math input (#2554 item 1), through the matrix
-            // input's own record of the edit, and what its cell shows.
-            const doenetML = `
+        it(
+            `a matrix input's edit its value replaced with the edit itself while shown is not brought back when the value returns while withheld${withElse ? ", with an else" : ""}`,
+            { tags: ["internal"] },
+            async () => {
+                // As for a math input (#2554 item 1), through the matrix
+                // input's own record of the edit, and what its cell shows.
+                const doenetML = `
     <booleanInput name="b" prefill="true"/>
     <matrixInput name="x" numRows="1" numColumns="1" prefill="1"/>
     <conditionalContent name="cc">
       <case condition="$b"><matrixInput bindValueTo="$x" name="w"/></case>
       ${withElse ? "<else>no</else>" : ""}
     </conditionalContent>`;
-            const entry = (matrix: any) => matrix.tree[2][1][1];
-            for (const reload of [false, true]) {
-                const h = await setup(doenetML);
-                const cell = { rowInd: 0, colInd: 0 };
-                await updateMatrixInputValue({
-                    latex: "4",
-                    componentIdx: await h.idx("cc.w"),
-                    core: h.core(),
-                    ...cell,
-                });
-                await updateMatrixInputImmediateValue({
-                    latex: "6",
-                    componentIdx: await h.idx("cc.w"),
-                    core: h.core(),
-                    ...cell,
-                });
-                await updateMatrixInputValue({
-                    latex: "6",
-                    componentIdx: await h.idx("x"),
-                    core: h.core(),
-                    ...cell,
-                });
-                expect(
-                    entry((await h.sv("cc.w")).stateValues.immediateValue),
-                ).eq(6);
+                const entry = (matrix: any) => matrix.tree[2][1][1];
+                for (const reload of [false, true]) {
+                    const h = await setup(doenetML);
+                    const cell = { rowInd: 0, colInd: 0 };
+                    await updateMatrixInputValue({
+                        latex: "4",
+                        componentIdx: await h.idx("cc.w"),
+                        core: h.core(),
+                        ...cell,
+                    });
+                    await updateMatrixInputImmediateValue({
+                        latex: "6",
+                        componentIdx: await h.idx("cc.w"),
+                        core: h.core(),
+                        ...cell,
+                    });
+                    await updateMatrixInputValue({
+                        latex: "6",
+                        componentIdx: await h.idx("x"),
+                        core: h.core(),
+                        ...cell,
+                    });
+                    expect(
+                        entry((await h.sv("cc.w")).stateValues.immediateValue),
+                    ).eq(6);
 
-                await h.setBoolean("b", false);
-                await updateMatrixInputValue({
-                    latex: "4",
-                    componentIdx: await h.idx("x"),
-                    core: h.core(),
-                    ...cell,
-                });
-                if (reload) {
-                    await h.reload();
+                    await h.setBoolean("b", false);
+                    await updateMatrixInputValue({
+                        latex: "4",
+                        componentIdx: await h.idx("x"),
+                        core: h.core(),
+                        ...cell,
+                    });
+                    if (reload) {
+                        await h.reload();
+                    }
+                    await h.setBoolean("b", true);
+                    const w = await h.sv("cc.w");
+                    expect(entry(w.stateValues.value)).eq(4);
+                    expect(entry(w.stateValues.immediateValue)).eq(4);
+                    const shown = (
+                        await h.core().returnAllStateVariables(false, true)
+                    )[w.activeChildren[0].componentIdx].stateValues;
+                    expect(shown.rawRendererValue).eq("4");
                 }
-                await h.setBoolean("b", true);
-                const w = await h.sv("cc.w");
-                expect(entry(w.stateValues.value)).eq(4);
-                expect(entry(w.stateValues.immediateValue)).eq(4);
-                const shown = (
-                    await h.core().returnAllStateVariables(false, true)
-                )[w.activeChildren[0].componentIdx].stateValues;
-                expect(shown.rawRendererValue).eq("4");
-            }
-        });
+            },
+        );
     }
 
     it("a text input's edit not yet entered is entered when shown again through another case and back", async () => {

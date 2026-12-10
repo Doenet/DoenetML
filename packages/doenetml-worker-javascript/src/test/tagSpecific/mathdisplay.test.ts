@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import {
     createTestCore as createTestCoreWithoutListEntries,
     ResolvePathToNodeIdx,
@@ -29,7 +30,7 @@ async function createTestCore(
 }
 
 describe("Displayed math tag tests @group1", async () => {
-    it("inline and display", async () => {
+    it("inline and display", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <m name="m">\\sin(x)</m>
@@ -60,7 +61,7 @@ describe("Displayed math tag tests @group1", async () => {
         ).eq("cos(x)");
     });
 
-    it("numbered equations", async () => {
+    it("numbered equations", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <lorem generateParagraphs="2" />
@@ -155,7 +156,7 @@ describe("Displayed math tag tests @group1", async () => {
         ).eq("3");
     });
 
-    it("dynamic numbered equations", async () => {
+    it("dynamic numbered equations", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Number of equations 1: <mathInput prefill="2" name="m" /></p>
@@ -409,7 +410,7 @@ describe("Displayed math tag tests @group1", async () => {
         await checkEquationNumbering(m, n);
     });
 
-    it("math inside", async () => {
+    it("math inside", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <m name="m"><math simplify>x+x</math></m>
@@ -443,7 +444,7 @@ describe("Displayed math tag tests @group1", async () => {
         ).eq("1");
     });
 
-    it("number inside", async () => {
+    it("number inside", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <m name="m1"><number>1</number></m>
@@ -504,7 +505,7 @@ describe("Displayed math tag tests @group1", async () => {
         ).eq("2");
     });
 
-    it("align equations", async () => {
+    it("align equations", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <md name="md1">
@@ -556,11 +557,14 @@ describe("Displayed math tag tests @group1", async () => {
         ).eq("q = sin(x)\\\\\ncos(x) = z");
     });
 
-    it("align equations with a literal ampersand", async () => {
-        // The rows are aligned with `&` rather than `\amp`. Both are ways of
-        // writing the same display, so both must give the same text.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "align equations with a literal ampersand",
+        { tags: ["internal"] },
+        async () => {
+            // The rows are aligned with `&` rather than `\amp`. Both are ways of
+            // writing the same display, so both must give the same text.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <md name="md1">
       <mrow>q &amp;= \\sin(x)</mrow>
       <mrow>\\cos(x) &amp;= z</mrow>
@@ -570,23 +574,33 @@ describe("Displayed math tag tests @group1", async () => {
       <mrow>\\cos(x) &amp;= z</mrow>
     </mdn>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md1")].stateValues.latex,
-        ).eq("\\notag q & = \\sin(x)\\\\\\notag \\cos(x) & = z");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md1")].stateValues.text,
-        ).eq("q = sin(x)\\\\\ncos(x) = z");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mdn1")].stateValues.text,
-        ).eq("q = sin(x) (1)\\\\\ncos(x) = z (2)");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md1")].stateValues
+                    .latex,
+            ).eq("\\notag q & = \\sin(x)\\\\\\notag \\cos(x) & = z");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md1")].stateValues
+                    .text,
+            ).eq("q = sin(x)\\\\\ncos(x) = z");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mdn1")].stateValues
+                    .text,
+            ).eq("q = sin(x) (1)\\\\\ncos(x) = z (2)");
+        },
+    );
 
-    it("dynamic numbered aligned equations", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "dynamic numbered aligned equations",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>Number of equations 1: <mathInput prefill="2" name="m" /></p>
     <p>Number of equations 2: <mathInput prefill="1" name="n" /></p>
     
@@ -626,224 +640,234 @@ describe("Displayed math tag tests @group1", async () => {
     <p name="pz">z: <text extend="$z.equationTag" name="etz" />, equation <ref to="$z" name="rz" /></p>
     <lorem generateParagraphs="8" />
     `,
-        });
+            });
 
-        async function checkEquationNumbering(m: number, n: number) {
-            let counter = 1;
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-
-            expect(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ).eq("x");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .equationTag,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("px")].stateValues
-                    .text,
-            ).eq(`x: ${counter}, equation (${counter})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("etx")].stateValues
-                    .text,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("rx")].stateValues
-                    .linkText,
-            ).eq(`(${counter})`);
-
-            for (let i = 1; i <= m; i++) {
-                counter++;
+            async function checkEquationNumbering(m: number, n: number) {
+                let counter = 1;
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
                 expect(
-                    stateVariables[await resolvePathToNodeIdx(`rm[${i}].eq`)]
-                        .stateValues.latex,
-                ).eq(`${i} m & = ${i + 10}`);
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ).eq("x");
                 expect(
-                    stateVariables[await resolvePathToNodeIdx(`rm[${i}].eq`)]
-                        .stateValues.equationTag,
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .equationTag,
                 ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("px")].stateValues
+                        .text,
+                ).eq(`x: ${counter}, equation (${counter})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("etx")]
+                        .stateValues.text,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("rx")].stateValues
+                        .linkText,
+                ).eq(`(${counter})`);
 
-                if (i <= 6) {
+                for (let i = 1; i <= m; i++) {
+                    counter++;
+
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`rm[${i}].eq`)
+                        ].stateValues.latex,
+                    ).eq(`${i} m & = ${i + 10}`);
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`rm[${i}].eq`)
+                        ].stateValues.equationTag,
+                    ).eq(`${counter}`);
+
+                    if (i <= 6) {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(`pm${i}`)]
+                                .stateValues.text,
+                        ).eq(`m${i}: ${counter}, equation (${counter})`);
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx(`etm${i}`)
+                            ].stateValues.text,
+                        ).eq(`${counter}`);
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(`rm${i}`)]
+                                .stateValues.linkText,
+                        ).eq(`(${counter})`);
+                    }
+                }
+                for (let i = m + 1; i <= 6; i++) {
                     expect(
                         stateVariables[await resolvePathToNodeIdx(`pm${i}`)]
                             .stateValues.text,
-                    ).eq(`m${i}: ${counter}, equation (${counter})`);
+                    ).eq(`m${i}: ＿, equation ???`);
                     expect(
                         stateVariables[await resolvePathToNodeIdx(`etm${i}`)]
                             .stateValues.text,
-                    ).eq(`${counter}`);
+                    ).eq(``);
                     expect(
                         stateVariables[await resolvePathToNodeIdx(`rm${i}`)]
                             .stateValues.linkText,
-                    ).eq(`(${counter})`);
+                    ).eq(`???`);
                 }
-            }
-            for (let i = m + 1; i <= 6; i++) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`pm${i}`)]
-                        .stateValues.text,
-                ).eq(`m${i}: ＿, equation ???`);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`etm${i}`)]
-                        .stateValues.text,
-                ).eq(``);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`rm${i}`)]
-                        .stateValues.linkText,
-                ).eq(`???`);
-            }
 
-            counter++;
-
-            expect(
-                stateVariables[await resolvePathToNodeIdx("y")].stateValues
-                    .latex,
-            ).eq("y");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("y")].stateValues
-                    .equationTag,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("py")].stateValues
-                    .text,
-            ).eq(`y: ${counter}, equation (${counter})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ety")].stateValues
-                    .text,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ry")].stateValues
-                    .linkText,
-            ).eq(`(${counter})`);
-
-            for (let i = 1; i <= n; i++) {
                 counter++;
 
                 expect(
-                    stateVariables[await resolvePathToNodeIdx(`rn[${i}].eq`)]
-                        .stateValues.latex,
-                ).eq(`${i} n & = ${i + 10}`);
+                    stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                        .latex,
+                ).eq("y");
                 expect(
-                    stateVariables[await resolvePathToNodeIdx(`rn[${i}].eq`)]
-                        .stateValues.equationTag,
+                    stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                        .equationTag,
                 ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("py")].stateValues
+                        .text,
+                ).eq(`y: ${counter}, equation (${counter})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ety")]
+                        .stateValues.text,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ry")].stateValues
+                        .linkText,
+                ).eq(`(${counter})`);
 
-                if (i <= 6) {
+                for (let i = 1; i <= n; i++) {
+                    counter++;
+
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`rn[${i}].eq`)
+                        ].stateValues.latex,
+                    ).eq(`${i} n & = ${i + 10}`);
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`rn[${i}].eq`)
+                        ].stateValues.equationTag,
+                    ).eq(`${counter}`);
+
+                    if (i <= 6) {
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(`pn${i}`)]
+                                .stateValues.text,
+                        ).eq(`n${i}: ${counter}, equation (${counter})`);
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx(`etn${i}`)
+                            ].stateValues.text,
+                        ).eq(`${counter}`);
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(`rn${i}`)]
+                                .stateValues.linkText,
+                        ).eq(`(${counter})`);
+                    }
+                }
+
+                for (let i = n + 1; i <= 6; i++) {
                     expect(
                         stateVariables[await resolvePathToNodeIdx(`pn${i}`)]
                             .stateValues.text,
-                    ).eq(`n${i}: ${counter}, equation (${counter})`);
+                    ).eq(`n${i}: ＿, equation ???`);
                     expect(
                         stateVariables[await resolvePathToNodeIdx(`etn${i}`)]
                             .stateValues.text,
-                    ).eq(`${counter}`);
+                    ).eq(``);
                     expect(
                         stateVariables[await resolvePathToNodeIdx(`rn${i}`)]
                             .stateValues.linkText,
-                    ).eq(`(${counter})`);
+                    ).eq(`???`);
                 }
+
+                counter++;
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("z")].stateValues
+                        .latex,
+                ).eq("z");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("z")].stateValues
+                        .equationTag,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pz")].stateValues
+                        .text,
+                ).eq(`z: ${counter}, equation (${counter})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("etz")]
+                        .stateValues.text,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("rz")].stateValues
+                        .linkText,
+                ).eq(`(${counter})`);
             }
 
-            for (let i = n + 1; i <= 6; i++) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`pn${i}`)]
-                        .stateValues.text,
-                ).eq(`n${i}: ＿, equation ???`);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`etn${i}`)]
-                        .stateValues.text,
-                ).eq(``);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`rn${i}`)]
-                        .stateValues.linkText,
-                ).eq(`???`);
-            }
+            let m = 2,
+                n = 1;
+            await checkEquationNumbering(m, n);
 
-            counter++;
+            m = 4;
+            await updateMathInputValue({
+                latex: m.toString(),
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("z")].stateValues
-                    .latex,
-            ).eq("z");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("z")].stateValues
-                    .equationTag,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pz")].stateValues
-                    .text,
-            ).eq(`z: ${counter}, equation (${counter})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("etz")].stateValues
-                    .text,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("rz")].stateValues
-                    .linkText,
-            ).eq(`(${counter})`);
-        }
+            n = 2;
+            await updateMathInputValue({
+                latex: n.toString(),
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
 
-        let m = 2,
+            m = 0;
+            await updateMathInputValue({
+                latex: m.toString(),
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
+
+            n = 6;
+            await updateMathInputValue({
+                latex: n.toString(),
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
+
+            m = 3;
+            await updateMathInputValue({
+                latex: m.toString(),
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
+
             n = 1;
-        await checkEquationNumbering(m, n);
+            await updateMathInputValue({
+                latex: n.toString(),
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
+        },
+    );
 
-        m = 4;
-        await updateMathInputValue({
-            latex: m.toString(),
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        n = 2;
-        await updateMathInputValue({
-            latex: n.toString(),
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        m = 0;
-        await updateMathInputValue({
-            latex: m.toString(),
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        n = 6;
-        await updateMathInputValue({
-            latex: n.toString(),
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        m = 3;
-        await updateMathInputValue({
-            latex: m.toString(),
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        n = 1;
-        await updateMathInputValue({
-            latex: n.toString(),
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-    });
-
-    it("dynamic numbered aligned equations, numbering swapped", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "dynamic numbered aligned equations, numbering swapped",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>Number of equations 1: <mathInput prefill="2" name="m" /></p>
     <p>Number of equations 2: <mathInput prefill="1" name="n" /></p>
     
@@ -883,278 +907,290 @@ describe("Displayed math tag tests @group1", async () => {
     <p name="pz">z: <text extend="$z.equationTag" name="etz" />, equation <ref to="$z" name="rz" /></p>
     <lorem generateParagraphs="8" />
     `,
-        });
+            });
 
-        async function checkEquationNumbering(m: number, n: number) {
-            let counter = 1;
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function checkEquationNumbering(m: number, n: number) {
+                let counter = 1;
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ).eq("x");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .equationTag,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("px")].stateValues
-                    .text,
-            ).eq(`x: ${counter}, equation (${counter})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("etx")].stateValues
-                    .text,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("rx")].stateValues
-                    .linkText,
-            ).eq(`(${counter})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ).eq("x");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .equationTag,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("px")].stateValues
+                        .text,
+                ).eq(`x: ${counter}, equation (${counter})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("etx")]
+                        .stateValues.text,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("rx")].stateValues
+                        .linkText,
+                ).eq(`(${counter})`);
 
-            for (let i = 1; i <= m; i++) {
-                if (i % 2 === 1) {
-                    counter++;
+                for (let i = 1; i <= m; i++) {
+                    if (i % 2 === 1) {
+                        counter++;
 
-                    expect(
-                        stateVariables[
-                            await resolvePathToNodeIdx(`rm[${i}].eq`)
-                        ].stateValues.latex,
-                    ).eq(`${i} m & = ${i + 10}`);
-                    expect(
-                        stateVariables[
-                            await resolvePathToNodeIdx(`rm[${i}].eq`)
-                        ].stateValues.equationTag,
-                    ).eq(`${counter}`);
-
-                    if (i <= 6) {
-                        expect(
-                            stateVariables[await resolvePathToNodeIdx(`pm${i}`)]
-                                .stateValues.text,
-                        ).eq(`m${i}: ${counter}, equation (${counter})`);
                         expect(
                             stateVariables[
-                                await resolvePathToNodeIdx(`etm${i}`)
-                            ].stateValues.text,
+                                await resolvePathToNodeIdx(`rm[${i}].eq`)
+                            ].stateValues.latex,
+                        ).eq(`${i} m & = ${i + 10}`);
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx(`rm[${i}].eq`)
+                            ].stateValues.equationTag,
                         ).eq(`${counter}`);
-                        expect(
-                            stateVariables[await resolvePathToNodeIdx(`rm${i}`)]
-                                .stateValues.linkText,
-                        ).eq(`(${counter})`);
-                    }
-                } else {
-                    expect(
-                        stateVariables[
-                            await resolvePathToNodeIdx(`rm[${i}].eq`)
-                        ].stateValues.latex,
-                    ).eq(`${i} m & = ${i + 10}`);
 
-                    if (i <= 6) {
-                        expect(
-                            stateVariables[await resolvePathToNodeIdx(`pm${i}`)]
-                                .stateValues.text,
-                        ).eq(`m${i}: ＿, equation ???`); // an unnumbered row has no tag (`null`), so a tag of it is missing (D40)
+                        if (i <= 6) {
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`pm${i}`)
+                                ].stateValues.text,
+                            ).eq(`m${i}: ${counter}, equation (${counter})`);
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`etm${i}`)
+                                ].stateValues.text,
+                            ).eq(`${counter}`);
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`rm${i}`)
+                                ].stateValues.linkText,
+                            ).eq(`(${counter})`);
+                        }
+                    } else {
                         expect(
                             stateVariables[
-                                await resolvePathToNodeIdx(`etm${i}`)
-                            ].stateValues.text,
-                        ).eq(``);
-                        expect(
-                            stateVariables[await resolvePathToNodeIdx(`rm${i}`)]
-                                .stateValues.linkText,
-                        ).eq(`???`);
+                                await resolvePathToNodeIdx(`rm[${i}].eq`)
+                            ].stateValues.latex,
+                        ).eq(`${i} m & = ${i + 10}`);
+
+                        if (i <= 6) {
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`pm${i}`)
+                                ].stateValues.text,
+                            ).eq(`m${i}: ＿, equation ???`); // an unnumbered row has no tag (`null`), so a tag of it is missing (D40)
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`etm${i}`)
+                                ].stateValues.text,
+                            ).eq(``);
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`rm${i}`)
+                                ].stateValues.linkText,
+                            ).eq(`???`);
+                        }
                     }
                 }
-            }
-            for (let i = m + 1; i <= 6; i++) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`pm${i}`)]
-                        .stateValues.text,
-                ).eq(`m${i}: ＿, equation ???`);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`etm${i}`)]
-                        .stateValues.text,
-                ).eq(``);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`rm${i}`)]
-                        .stateValues.linkText,
-                ).eq(`???`);
-            }
-
-            counter++;
-
-            expect(
-                stateVariables[await resolvePathToNodeIdx("y")].stateValues
-                    .latex,
-            ).eq("y");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("y")].stateValues
-                    .equationTag,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("py")].stateValues
-                    .text,
-            ).eq(`y: ${counter}, equation (${counter})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ety")].stateValues
-                    .text,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ry")].stateValues
-                    .linkText,
-            ).eq(`(${counter})`);
-
-            for (let i = 1; i <= n; i++) {
-                if (i % 2 === 0) {
-                    counter++;
-
+                for (let i = m + 1; i <= 6; i++) {
                     expect(
-                        stateVariables[
-                            await resolvePathToNodeIdx(`rn[${i}].eq`)
-                        ].stateValues.latex,
-                    ).eq(`${i} n & = ${i + 10}`);
+                        stateVariables[await resolvePathToNodeIdx(`pm${i}`)]
+                            .stateValues.text,
+                    ).eq(`m${i}: ＿, equation ???`);
                     expect(
-                        stateVariables[
-                            await resolvePathToNodeIdx(`rn[${i}].eq`)
-                        ].stateValues.equationTag,
-                    ).eq(`${counter}`);
+                        stateVariables[await resolvePathToNodeIdx(`etm${i}`)]
+                            .stateValues.text,
+                    ).eq(``);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`rm${i}`)]
+                            .stateValues.linkText,
+                    ).eq(`???`);
+                }
 
-                    if (i <= 6) {
-                        expect(
-                            stateVariables[await resolvePathToNodeIdx(`pn${i}`)]
-                                .stateValues.text,
-                        ).eq(`n${i}: ${counter}, equation (${counter})`);
+                counter++;
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                        .latex,
+                ).eq("y");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                        .equationTag,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("py")].stateValues
+                        .text,
+                ).eq(`y: ${counter}, equation (${counter})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ety")]
+                        .stateValues.text,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ry")].stateValues
+                        .linkText,
+                ).eq(`(${counter})`);
+
+                for (let i = 1; i <= n; i++) {
+                    if (i % 2 === 0) {
+                        counter++;
+
                         expect(
                             stateVariables[
-                                await resolvePathToNodeIdx(`etn${i}`)
-                            ].stateValues.text,
+                                await resolvePathToNodeIdx(`rn[${i}].eq`)
+                            ].stateValues.latex,
+                        ).eq(`${i} n & = ${i + 10}`);
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx(`rn[${i}].eq`)
+                            ].stateValues.equationTag,
                         ).eq(`${counter}`);
-                        expect(
-                            stateVariables[await resolvePathToNodeIdx(`rn${i}`)]
-                                .stateValues.linkText,
-                        ).eq(`(${counter})`);
-                    }
-                } else {
-                    expect(
-                        stateVariables[
-                            await resolvePathToNodeIdx(`rn[${i}].eq`)
-                        ].stateValues.latex,
-                    ).eq(`${i} n & = ${i + 10}`);
 
-                    if (i <= 6) {
-                        expect(
-                            stateVariables[await resolvePathToNodeIdx(`pn${i}`)]
-                                .stateValues.text,
-                        ).eq(`n${i}: ＿, equation ???`); // no tag, so missing (D40)
+                        if (i <= 6) {
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`pn${i}`)
+                                ].stateValues.text,
+                            ).eq(`n${i}: ${counter}, equation (${counter})`);
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`etn${i}`)
+                                ].stateValues.text,
+                            ).eq(`${counter}`);
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`rn${i}`)
+                                ].stateValues.linkText,
+                            ).eq(`(${counter})`);
+                        }
+                    } else {
                         expect(
                             stateVariables[
-                                await resolvePathToNodeIdx(`etn${i}`)
-                            ].stateValues.text,
-                        ).eq(``);
-                        expect(
-                            stateVariables[await resolvePathToNodeIdx(`rn${i}`)]
-                                .stateValues.linkText,
-                        ).eq(`???`);
+                                await resolvePathToNodeIdx(`rn[${i}].eq`)
+                            ].stateValues.latex,
+                        ).eq(`${i} n & = ${i + 10}`);
+
+                        if (i <= 6) {
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`pn${i}`)
+                                ].stateValues.text,
+                            ).eq(`n${i}: ＿, equation ???`); // no tag, so missing (D40)
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`etn${i}`)
+                                ].stateValues.text,
+                            ).eq(``);
+                            expect(
+                                stateVariables[
+                                    await resolvePathToNodeIdx(`rn${i}`)
+                                ].stateValues.linkText,
+                            ).eq(`???`);
+                        }
                     }
                 }
+
+                for (let i = n + 1; i <= 6; i++) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`pn${i}`)]
+                            .stateValues.text,
+                    ).eq(`n${i}: ＿, equation ???`);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`etn${i}`)]
+                            .stateValues.text,
+                    ).eq(``);
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(`rn${i}`)]
+                            .stateValues.linkText,
+                    ).eq(`???`);
+                }
+
+                counter++;
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("z")].stateValues
+                        .latex,
+                ).eq("z");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("z")].stateValues
+                        .equationTag,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pz")].stateValues
+                        .text,
+                ).eq(`z: ${counter}, equation (${counter})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("etz")]
+                        .stateValues.text,
+                ).eq(`${counter}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("rz")].stateValues
+                        .linkText,
+                ).eq(`(${counter})`);
             }
 
-            for (let i = n + 1; i <= 6; i++) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`pn${i}`)]
-                        .stateValues.text,
-                ).eq(`n${i}: ＿, equation ???`);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`etn${i}`)]
-                        .stateValues.text,
-                ).eq(``);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`rn${i}`)]
-                        .stateValues.linkText,
-                ).eq(`???`);
-            }
+            let m = 2,
+                n = 1;
+            await checkEquationNumbering(m, n);
 
-            counter++;
+            m = 4;
+            await updateMathInputValue({
+                latex: m.toString(),
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("z")].stateValues
-                    .latex,
-            ).eq("z");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("z")].stateValues
-                    .equationTag,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pz")].stateValues
-                    .text,
-            ).eq(`z: ${counter}, equation (${counter})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("etz")].stateValues
-                    .text,
-            ).eq(`${counter}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("rz")].stateValues
-                    .linkText,
-            ).eq(`(${counter})`);
-        }
+            n = 2;
+            await updateMathInputValue({
+                latex: n.toString(),
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
 
-        let m = 2,
+            m = 0;
+            await updateMathInputValue({
+                latex: m.toString(),
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
+
+            n = 6;
+            await updateMathInputValue({
+                latex: n.toString(),
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
+
+            m = 3;
+            await updateMathInputValue({
+                latex: m.toString(),
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
+
             n = 1;
-        await checkEquationNumbering(m, n);
+            await updateMathInputValue({
+                latex: n.toString(),
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await checkEquationNumbering(m, n);
+        },
+    );
 
-        m = 4;
-        await updateMathInputValue({
-            latex: m.toString(),
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        n = 2;
-        await updateMathInputValue({
-            latex: n.toString(),
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        m = 0;
-        await updateMathInputValue({
-            latex: m.toString(),
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        n = 6;
-        await updateMathInputValue({
-            latex: n.toString(),
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        m = 3;
-        await updateMathInputValue({
-            latex: m.toString(),
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-
-        n = 1;
-        await updateMathInputValue({
-            latex: n.toString(),
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await checkEquationNumbering(m, n);
-    });
-
-    it("separate with spaces when concatenate children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "separate with spaces when concatenate children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <math name="b">beta</math>
     <math name="s">s</math>
     <m name="m">$b$s</m>
@@ -1163,30 +1199,40 @@ describe("Displayed math tag tests @group1", async () => {
       <mrow>$b$s</mrow>
     </md>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].stateValues.latex,
-        ).eq("\\beta s");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].stateValues.text,
-        ).eq("β s");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("me")].stateValues.latex,
-        ).eq("\\beta s");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("me")].stateValues.text,
-        ).eq("β s");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md")].stateValues.latex,
-        ).eq("\\notag \\beta s");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md")].stateValues.text,
-        ).eq("β s");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                    .latex,
+            ).eq("\\beta s");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                    .text,
+            ).eq("β s");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("me")].stateValues
+                    .latex,
+            ).eq("\\beta s");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("me")].stateValues
+                    .text,
+            ).eq("β s");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md")].stateValues
+                    .latex,
+            ).eq("\\notag \\beta s");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md")].stateValues
+                    .text,
+            ).eq("β s");
+        },
+    );
 
-    it("add commas to large integers", async () => {
+    it("add commas to large integers", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><intComma>25236501.35</intComma></p>
@@ -1224,7 +1270,7 @@ describe("Displayed math tag tests @group1", async () => {
         ).eq("25, 236, 501.35");
     });
 
-    it("lists inside displayed math", async () => {
+    it("lists inside displayed math", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <m name="m1">s = <asList name="al"><number>1</number><number>2</number><number>3</number></asList></m>
@@ -1315,89 +1361,96 @@ describe("Displayed math tag tests @group1", async () => {
     // `$l + 1` is `1, 2, 3 + 1` with no diagnostic, where in a `<math>` it is
     // a mismatch (D81). `asList="false"` applies (items with spaces), and an
     // empty list shows nothing.
-    it("a list in displayed math is display: commas, asList applies, no type check", async () => {
-        // name, definition, the items as shown
-        const lists: [string, string, string][] = [
-            ["ml", `<mathList name="ml">1 2 3</mathList>`, "1, 2, 3"],
-            ["nl", `<numberList name="nl">1 2 3</numberList>`, "1, 2, 3"],
-            ["tl", `<textList name="tl">1 2 3</textList>`, "1, 2, 3"],
-            ["sq", `<sequence name="sq" from="1" to="3" />`, "1, 2, 3"],
-            ["li", `<list name="li">1 2 3</list>`, "1, 2, 3"],
-            [
-                "mlf",
-                `<mathList name="mlf" asList="false">1 2 3</mathList>`,
-                "1 2 3",
-            ],
-            [
-                "nlf",
-                `<numberList name="nlf" asList="false">1 2 3</numberList>`,
-                "1 2 3",
-            ],
-            [
-                "sqf",
-                `<sequence name="sqf" asList="false" from="1" to="3" />`,
-                "1 2 3",
-            ],
-            ["eml", `<mathList name="eml" />`, ""],
-            ["enl", `<numberList name="enl" />`, ""],
-            ["esq", `<sequence name="esq" length="0" />`, ""],
-        ];
-        // form, as written, as shown
-        const forms: [
-            string,
-            (l: string) => string,
-            (items: string) => string,
-        ][] = [
-            ["bare", (l) => `$${l}`, (items) => items],
-            [
-                "parens",
-                (l) => `($${l})`,
-                (items) => (items === "" ? "( )" : `( ${items} )`),
-            ],
-            [
-                "sum",
-                (l) => `$${l} + 1`,
-                (items) => (items === "" ? "+ 1" : `${items} + 1`),
-            ],
-        ];
+    it(
+        "a list in displayed math is display: commas, asList applies, no type check",
+        { tags: [...principle("COMP-2"), "internal"] },
+        async () => {
+            // name, definition, the items as shown
+            const lists: [string, string, string][] = [
+                ["ml", `<mathList name="ml">1 2 3</mathList>`, "1, 2, 3"],
+                ["nl", `<numberList name="nl">1 2 3</numberList>`, "1, 2, 3"],
+                ["tl", `<textList name="tl">1 2 3</textList>`, "1, 2, 3"],
+                ["sq", `<sequence name="sq" from="1" to="3" />`, "1, 2, 3"],
+                ["li", `<list name="li">1 2 3</list>`, "1, 2, 3"],
+                [
+                    "mlf",
+                    `<mathList name="mlf" asList="false">1 2 3</mathList>`,
+                    "1 2 3",
+                ],
+                [
+                    "nlf",
+                    `<numberList name="nlf" asList="false">1 2 3</numberList>`,
+                    "1 2 3",
+                ],
+                [
+                    "sqf",
+                    `<sequence name="sqf" asList="false" from="1" to="3" />`,
+                    "1 2 3",
+                ],
+                ["eml", `<mathList name="eml" />`, ""],
+                ["enl", `<numberList name="enl" />`, ""],
+                ["esq", `<sequence name="esq" length="0" />`, ""],
+            ];
+            // form, as written, as shown
+            const forms: [
+                string,
+                (l: string) => string,
+                (items: string) => string,
+            ][] = [
+                ["bare", (l) => `$${l}`, (items) => items],
+                [
+                    "parens",
+                    (l) => `($${l})`,
+                    (items) => (items === "" ? "( )" : `( ${items} )`),
+                ],
+                [
+                    "sum",
+                    (l) => `$${l} + 1`,
+                    (items) => (items === "" ? "+ 1" : `${items} + 1`),
+                ],
+            ];
 
-        for (const tag of ["m", "me", "md"]) {
-            let doenetML = lists.map(([, definition]) => definition).join("\n");
-            for (const [l] of lists) {
-                for (const [form, writtenOf] of forms) {
-                    const name = `${tag}_${form}_${l}`;
-                    doenetML +=
-                        tag === "md"
-                            ? `\n<md name="${name}"><mrow>${writtenOf(l)}</mrow></md>`
-                            : `\n<${tag} name="${name}">${writtenOf(l)}</${tag}>`;
+            for (const tag of ["m", "me", "md"]) {
+                let doenetML = lists
+                    .map(([, definition]) => definition)
+                    .join("\n");
+                for (const [l] of lists) {
+                    for (const [form, writtenOf] of forms) {
+                        const name = `${tag}_${form}_${l}`;
+                        doenetML +=
+                            tag === "md"
+                                ? `\n<md name="${name}"><mrow>${writtenOf(l)}</mrow></md>`
+                                : `\n<${tag} name="${name}">${writtenOf(l)}</${tag}>`;
+                    }
                 }
-            }
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            for (const [l, , items] of lists) {
-                for (const [form, , shownOf] of forms) {
-                    const name = `${tag}_${form}_${l}`;
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues.latex,
-                        name,
-                    ).eq((tag === "md" ? "\\notag " : "") + shownOf(items));
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const [l, , items] of lists) {
+                    for (const [form, , shownOf] of forms) {
+                        const name = `${tag}_${form}_${l}`;
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.latex,
+                            name,
+                        ).eq((tag === "md" ? "\\notag " : "") + shownOf(items));
+                    }
                 }
+                expect(
+                    (core as any).core.diagnostics.filter(
+                        (diagnostic: any) =>
+                            diagnostic.type !== "accessibility",
+                    ),
+                ).eqls([]);
             }
-            expect(
-                (core as any).core.diagnostics.filter(
-                    (diagnostic: any) => diagnostic.type !== "accessibility",
-                ),
-            ).eqls([]);
-        }
-    });
+        },
+    );
 
-    it("change essential latex", async () => {
+    it("change essential latex", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <m name="m" />
@@ -1421,9 +1474,12 @@ describe("Displayed math tag tests @group1", async () => {
         ).eq("\\frac{1}{2}");
     });
 
-    it("subscripts and superscripts numbers to unicode text", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "subscripts and superscripts numbers to unicode text",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p name="p1"><m name="m1">2x_1y_{23}+z_{456}-a_{7+8-90}</m></p>
   <p name="p2"><m name="m2">2x^1y^{23}+z^{456}-a^{7+8-90}</m></p>
   <p name="p3">$m1.text</p>
@@ -1439,28 +1495,38 @@ describe("Displayed math tag tests @group1", async () => {
 
 
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).eq("2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p4")].stateValues.text,
-        ).eq("2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p5")].stateValues.text,
-        ).eq("2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀\\\\\n2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p6")].stateValues.text,
-        ).eq("2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀\\\\\n2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰");
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
+                    .text,
+            ).eq("2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p4")].stateValues
+                    .text,
+            ).eq("2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p5")].stateValues
+                    .text,
+            ).eq("2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀\\\\\n2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p6")].stateValues
+                    .text,
+            ).eq("2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀\\\\\n2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰");
+        },
+    );
 
     it("m in graph", async () => {
         const doenetMLsnippet = `
@@ -1473,9 +1539,12 @@ describe("Displayed math tag tests @group1", async () => {
         await test_in_graph(doenetMLsnippet, moveMath);
     });
 
-    it("m in graph, handle bad anchor coordinates", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "m in graph, handle bad anchor coordinates",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
             <graph >
               <m anchor="$anchorCoords1" name="math1">x^2</m>
             </graph>
@@ -1486,49 +1555,53 @@ describe("Displayed math tag tests @group1", async () => {
             
         
             `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("math1anchor")]
-                    .stateValues.latex,
-            ),
-        ).eq("x");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("math1anchor")]
+                        .stateValues.latex,
+                ),
+            ).eq("x");
 
-        // give good anchor coords
-        await updateMathInputValue({
-            latex: "(6,7)",
-            componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
-            core,
-        });
+            // give good anchor coords
+            await updateMathInputValue({
+                latex: "(6,7)",
+                componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("math1anchor")]
-                    .stateValues.latex,
-            ),
-        ).eq("(6,7)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("math1anchor")]
+                        .stateValues.latex,
+                ),
+            ).eq("(6,7)");
 
-        // give bad anchor coords again
-        await updateMathInputValue({
-            latex: "q",
-            componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
-            core,
-        });
+            // give bad anchor coords again
+            await updateMathInputValue({
+                latex: "q",
+                componentIdx: await resolvePathToNodeIdx("anchorCoords1"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("math1anchor")]
-                    .stateValues.latex,
-            ),
-        ).eq("q");
-    });
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("math1anchor")]
+                        .stateValues.latex,
+                ),
+            ).eq("q");
+        },
+    );
 
     it("me in graph", async () => {
         const doenetMLsnippet = `
@@ -1695,7 +1768,7 @@ describe("Displayed math tag tests @group1", async () => {
                 .stateValues.text,
         ).eq("none");
     }
-    it("color m via style", async () => {
+    it("color m via style", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
             <setup>
@@ -1721,7 +1794,7 @@ describe("Displayed math tag tests @group1", async () => {
         await test_color_via_style(core, resolvePathToNodeIdx);
     });
 
-    it("color me via style", async () => {
+    it("color me via style", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
             <setup>
@@ -1747,7 +1820,7 @@ describe("Displayed math tag tests @group1", async () => {
         await test_color_via_style(core, resolvePathToNodeIdx);
     });
 
-    it("color md via style", async () => {
+    it("color md via style", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
             <setup>
@@ -1773,9 +1846,12 @@ describe("Displayed math tag tests @group1", async () => {
         await test_color_via_style(core, resolvePathToNodeIdx);
     });
 
-    it("math copied by plain macro, but not value, reflects style and anchor position", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math copied by plain macro, but not value, reflects style and anchor position",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
             <setup>
                 <styleDefinition styleNumber="2" textColor="green" />
                 <styleDefinition styleNumber="3" textColor="red" />
@@ -1811,277 +1887,291 @@ describe("Displayed math tag tests @group1", async () => {
             <p name="p2"><text extend="$m1.latex" name="m1d" /> <text extend="$m2.latex" name="m2d" /></p>
         
             `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.latex,
-        ).eqls("x^2");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1a")].stateValues.latex,
-        ).eqls("x^2");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1b")].stateValues.value,
-        ).eqls("x^2");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1c")].stateValues.latex,
-        ).eqls("x^2");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1d")].stateValues.value,
-        ).eqls("x^2");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.latex,
-        ).eqls("x^3");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2a")].stateValues.latex,
-        ).eqls("x^3");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2b")].stateValues.value,
-        ).eqls("x^3");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2c")].stateValues.latex,
-        ).eqls("x^3");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2d")].stateValues.value,
-        ).eqls("x^3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .latex,
+            ).eqls("x^2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1a")].stateValues
+                    .latex,
+            ).eqls("x^2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1b")].stateValues
+                    .value,
+            ).eqls("x^2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1c")].stateValues
+                    .latex,
+            ).eqls("x^2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1d")].stateValues
+                    .value,
+            ).eqls("x^2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .latex,
+            ).eqls("x^3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2a")].stateValues
+                    .latex,
+            ).eqls("x^3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2b")].stateValues
+                    .value,
+            ).eqls("x^3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2c")].stateValues
+                    .latex,
+            ).eqls("x^3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2d")].stateValues
+                    .value,
+            ).eqls("x^3");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1a")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1b")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1c")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1d")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2a")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2b")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2c")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2d")].stateValues
-                .styleNumber,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1a")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1b")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1c")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1d")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2a")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2b")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2c")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2d")].stateValues
+                    .styleNumber,
+            ).eq(1);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(3,4)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("macoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("macoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(3,4)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("mbcoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("mbcoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("macoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("macoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mbcoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mbcoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move first ms
-        await moveMath({
-            componentIdx: await resolvePathToNodeIdx("m1"),
-            x: -2,
-            y: 3,
-            core,
-        });
-        await moveMath({
-            componentIdx: await resolvePathToNodeIdx("m2"),
-            x: 4,
-            y: -5,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move first ms
+            await moveMath({
+                componentIdx: await resolvePathToNodeIdx("m1"),
+                x: -2,
+                y: 3,
+                core,
+            });
+            await moveMath({
+                componentIdx: await resolvePathToNodeIdx("m2"),
+                x: 4,
+                y: -5,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-2,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(4,-5)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("macoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-2,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("macoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(4,-5)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("mbcoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("mbcoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-2,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(4,-5)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("macoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-2,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("macoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(4,-5)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mbcoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mbcoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move second ms
-        await moveMath({
-            componentIdx: await resolvePathToNodeIdx("m1a"),
-            x: 7,
-            y: 1,
-            core,
-        });
-        await moveMath({
-            componentIdx: await resolvePathToNodeIdx("m2a"),
-            x: -8,
-            y: 2,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move second ms
+            await moveMath({
+                componentIdx: await resolvePathToNodeIdx("m1a"),
+                x: 7,
+                y: 1,
+                core,
+            });
+            await moveMath({
+                componentIdx: await resolvePathToNodeIdx("m2a"),
+                x: -8,
+                y: 2,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("macoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("macoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("mbcoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("mbcoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("macoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("macoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mbcoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mbcoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move third ms
-        await moveText({
-            componentIdx: await resolvePathToNodeIdx("m1b"),
-            x: -6,
-            y: 3,
-            core,
-        });
-        await moveText({
-            componentIdx: await resolvePathToNodeIdx("m2b"),
-            x: -5,
-            y: -4,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move third ms
+            await moveText({
+                componentIdx: await resolvePathToNodeIdx("m1b"),
+                x: -6,
+                y: 3,
+                core,
+            });
+            await moveText({
+                componentIdx: await resolvePathToNodeIdx("m2b"),
+                x: -5,
+                y: -4,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("macoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("macoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("mbcoords[1]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-6,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("mbcoords[2]")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-5,-4)");
-    });
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("macoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("macoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mbcoords[1]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-6,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mbcoords[2]")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-5,-4)");
+        },
+    );
 
-    it("m adapts into math, text", async () => {
+    it("m adapts into math, text", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <m name="m">x^2+y</m>
@@ -2112,7 +2202,7 @@ describe("Displayed math tag tests @group1", async () => {
         ).eqls(text);
     });
 
-    it("can invert adapted math", async () => {
+    it("can invert adapted math", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <m name="m">x^2+y</m>

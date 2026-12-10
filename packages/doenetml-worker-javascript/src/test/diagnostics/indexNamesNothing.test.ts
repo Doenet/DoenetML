@@ -56,7 +56,7 @@ function inParagraph(body: string) {
 describe("An index that names nothing @group4", async () => {
     it(
         "is an error in its place when written as a number below 1, and otherwise shows a blank with one coded warning, or info for an index that can change, quoting the whole reference (DIAG-1, DIAG-2, DIAG-7)",
-        { tags: changed },
+        { tags: [...principle("DIAG-1", "DIAG-2", "DIAG-7"), "changed:D75"] },
         async () => {
             const cases: {
                 body: string;
@@ -277,24 +277,27 @@ describe("An index that names nothing @group4", async () => {
         expect([...warnings, ...errors, ...infos]).eqls([]);
     });
 
-    it("leaves a property the type has, with no value now, silent", async () => {
-        // VAL-5: the referent's type has the property, which is missing now.
-        for (const body of [`[$P.z]`, `[$P.xs[3]]`]) {
-            const { text, warnings, errors, infos } = await shownAndReported(
-                inParagraph(body),
-            );
-            expect(text, body).eq("[＿]");
-            expect([...warnings, ...errors, ...infos], body).eqls([]);
-        }
+    it(
+        "leaves a property the type has, with no value now, silent",
+        { tags: principle("VAL-5") },
+        async () => {
+            // VAL-5: the referent's type has the property, which is missing now.
+            for (const body of [`[$P.z]`, `[$P.xs[3]]`]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(inParagraph(body));
+                expect(text, body).eq("[＿]");
+                expect([...warnings, ...errors, ...infos], body).eqls([]);
+            }
 
-        // A list with no limit has the property `maxNumber`. (A
-        // `<collect>`'s `maxNumber` is an attribute, not a property, D41
-        // decision 2.)
-        const { warnings, errors, infos } = await shownAndReported(
-            `<mathList name="c">1 2</mathList><p name="p">[$c.maxNumber]</p>`,
-        );
-        expect([...warnings, ...errors, ...infos]).eqls([]);
-    });
+            // A list with no limit has the property `maxNumber`. (A
+            // `<collect>`'s `maxNumber` is an attribute, not a property, D41
+            // decision 2.)
+            const { warnings, errors, infos } = await shownAndReported(
+                `<mathList name="c">1 2</mathList><p name="p">[$c.maxNumber]</p>`,
+            );
+            expect([...warnings, ...errors, ...infos]).eqls([]);
+        },
+    );
 
     it(
         "is an error for a property a function does not have, in an evaluation (DIAG-1)",
@@ -312,99 +315,109 @@ describe("An index that names nothing @group4", async () => {
         },
     );
 
-    it("past the end and back, in a group shown by a reference, live and after a reload", async () => {
-        // The reference kept replacing its blank with a new one, so it and
-        // the group's copy queued each other until the loop check made the
-        // copy `doenet-e0005`, which stayed once the index came back
-        // (Doenet/DoenetML#2643 item 2; DIAG-5, DIAG-6, DIAG-7).
-        const doenetML = `<mathInput name="mi" prefill="1"/><mathList name="ls">1 2</mathList>
+    it(
+        "past the end and back, in a group shown by a reference, live and after a reload",
+        { tags: principle("DIAG-6", "DIAG-7") },
+        async () => {
+            // The reference kept replacing its blank with a new one, so it and
+            // the group's copy queued each other until the loop check made the
+            // copy `doenet-e0005`, which stayed once the index came back
+            // (Doenet/DoenetML#2643 item 2; DIAG-5, DIAG-6, DIAG-7).
+            const doenetML = `<mathInput name="mi" prefill="1"/><mathList name="ls">1 2</mathList>
 <number name="i">$mi</number><group name="s">$ls[$i]</group><p name="p">$s</p>`;
-        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
-            { doenetML },
-        );
+            const { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({ doenetML });
 
-        async function shown(c: any, resolve: typeof resolvePathToNodeIdx) {
-            const stateVariables = await c.returnAllStateVariables(false, true);
-            const { errors, warnings } = getDiagnosticsByType(c);
-            return {
-                text: stateVariables[await resolve("p")].stateValues.text,
-                errors: errors.map((d) => d.code),
-                warnings: warnings.map((d) => d.code),
-            };
-        }
+            async function shown(c: any, resolve: typeof resolvePathToNodeIdx) {
+                const stateVariables = await c.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const { errors, warnings } = getDiagnosticsByType(c);
+                return {
+                    text: stateVariables[await resolve("p")].stateValues.text,
+                    errors: errors.map((d) => d.code),
+                    warnings: warnings.map((d) => d.code),
+                };
+            }
 
-        for (const [value, text] of [
-            ["2", "2"],
-            ["5", "＿"],
-            ["1", "1"],
-            ["3", "＿"],
-            ["2", "2"],
-        ]) {
+            for (const [value, text] of [
+                ["2", "2"],
+                ["5", "＿"],
+                ["1", "1"],
+                ["3", "＿"],
+                ["2", "2"],
+            ]) {
+                await updateMathInputValue({
+                    latex: value,
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
+                const expected = { text, errors: [], warnings: [] };
+                expect(await shown(core, resolvePathToNodeIdx), value).eqls(
+                    expected,
+                );
+                await core.saveImmediately();
+                const reloaded = await createTestCore({
+                    doenetML,
+                    initialState: scoreState.state,
+                });
+                expect(
+                    await shown(reloaded.core, reloaded.resolvePathToNodeIdx),
+                    `${value}, after a reload`,
+                ).eqls(expected);
+            }
+        },
+    );
+
+    it(
+        "gives an info while a dynamic index is 0, and none once it names an entry",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const doenetML = `${preamble}<mathInput name="i" prefill="2" /><p name="p">[$l[$i]]</p>`;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+
+            async function text() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx("p")]
+                    .stateValues.text;
+            }
+
+            expect(await text()).eq("[2]");
+            expect(getDiagnosticsByType(core).warnings).eqls([]);
+
             await updateMathInputValue({
-                latex: value,
-                componentIdx: await resolvePathToNodeIdx("mi"),
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("i"),
                 core,
             });
-            const expected = { text, errors: [], warnings: [] };
-            expect(await shown(core, resolvePathToNodeIdx), value).eqls(
-                expected,
-            );
-            await core.saveImmediately();
-            const reloaded = await createTestCore({
-                doenetML,
-                initialState: scoreState.state,
+            expect(await text()).eq("[＿]");
+            // an info, as the index comes from a value that can change (DIAG-2)
+            const { warnings, infos } = getDiagnosticsByType(core);
+            expect(warnings).eqls([]);
+            const indexInfos = infos.filter((d) => d.code === "doenet-w0104");
+            expect(indexInfos.length).eq(1);
+            expect(indexInfos[0].args).eqls({ reference: "$l[$i]" });
+
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
             });
+            expect(await text()).eq("[3]");
+            // and goes away once the index names an entry
             expect(
-                await shown(reloaded.core, reloaded.resolvePathToNodeIdx),
-                `${value}, after a reload`,
-            ).eqls(expected);
-        }
-    });
-
-    it("gives an info while a dynamic index is 0, and none once it names an entry", async () => {
-        const doenetML = `${preamble}<mathInput name="i" prefill="2" /><p name="p">[$l[$i]]</p>`;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-
-        async function text() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .text;
-        }
-
-        expect(await text()).eq("[2]");
-        expect(getDiagnosticsByType(core).warnings).eqls([]);
-
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(await text()).eq("[＿]");
-        // an info, as the index comes from a value that can change (DIAG-2)
-        const { warnings, infos } = getDiagnosticsByType(core);
-        expect(warnings).eqls([]);
-        const indexInfos = infos.filter((d) => d.code === "doenet-w0104");
-        expect(indexInfos.length).eq(1);
-        expect(indexInfos[0].args).eqls({ reference: "$l[$i]" });
-
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(await text()).eq("[3]");
-        // and goes away once the index names an entry
-        expect(
-            getDiagnosticsByType(core).infos.filter(
-                (d) => d.code === "doenet-w0104",
-            ),
-        ).eqls([]);
-    });
+                getDiagnosticsByType(core).infos.filter(
+                    (d) => d.code === "doenet-w0104",
+                ),
+            ).eqls([]);
+        },
+    );
 
     it("shows a blank for an index on a property that is not an array", async () => {
         // It used to show `5` while warning that the index cannot be used.

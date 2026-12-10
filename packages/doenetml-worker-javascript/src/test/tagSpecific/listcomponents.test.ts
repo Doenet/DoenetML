@@ -6,6 +6,7 @@ import {
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { renderedText } from "../utils/rendered-commas";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -268,9 +269,12 @@ describe("List operator results as children @group4", async () => {
         });
     });
 
-    it("a reference to a hidden operator is hidden with it, and its entries collected on their own are shown", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference to a hidden operator is hidden with it, and its entries collected on their own are shown",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="show" />
     <section name="sec">
       <cumulativeSum name="cum" hide="not $show">1 2</cumulativeSum>
@@ -286,46 +290,50 @@ describe("List operator results as children @group4", async () => {
     <p name="pRefOfRef">$pRef</p>
     <p name="pGroupOfRef">$gRef</p>
     `,
-        });
-
-        // A reference to the operator, or to what holds such a reference,
-        // is hidden with it (D9, D66 decision 1). Its entries collected one
-        // by one take their own `hide`, not the operator's (D29 rule 4).
-        for (const [show, shown] of [
-            [false, ""],
-            [true, "1, 3"],
-        ] as const) {
-            if (show) {
-                await updateBooleanInputValue({
-                    boolean: true,
-                    componentIdx: await resolvePathToNodeIdx("show"),
-                    core,
-                });
-            }
-            await expectTexts(core, resolvePathToNodeIdx, {
-                pRef: shown,
-                pCollect: "1, 3",
-                pCollectList: shown,
-                pExtend: shown,
-                pGroup: "",
-                pHidden: "",
-                pGroupOfRef: shown,
             });
-            // The `text` of a copy of a `<p>` is blank on `main` too, so
-            // read what its renderers show.
-            expect(
-                renderedText(
-                    core,
-                    await core.returnAllStateVariables(false, true),
-                    await resolvePathToNodeIdx("pRefOfRef"),
-                ),
-            ).eq(shown);
-        }
-    });
 
-    it("each result is drawn by the renderer of its type", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // A reference to the operator, or to what holds such a reference,
+            // is hidden with it (D9, D66 decision 1). Its entries collected one
+            // by one take their own `hide`, not the operator's (D29 rule 4).
+            for (const [show, shown] of [
+                [false, ""],
+                [true, "1, 3"],
+            ] as const) {
+                if (show) {
+                    await updateBooleanInputValue({
+                        boolean: true,
+                        componentIdx: await resolvePathToNodeIdx("show"),
+                        core,
+                    });
+                }
+                await expectTexts(core, resolvePathToNodeIdx, {
+                    pRef: shown,
+                    pCollect: "1, 3",
+                    pCollectList: shown,
+                    pExtend: shown,
+                    pGroup: "",
+                    pHidden: "",
+                    pGroupOfRef: shown,
+                });
+                // The `text` of a copy of a `<p>` is blank on `main` too, so
+                // read what its renderers show.
+                expect(
+                    renderedText(
+                        core,
+                        await core.returnAllStateVariables(false, true),
+                        await resolvePathToNodeIdx("pRefOfRef"),
+                    ),
+                ).eq(shown);
+            }
+        },
+    );
+
+    it(
+        "each result is drawn by the renderer of its type",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="3" />
     <numberList name="nl">
       <repeatForSequence from="1" to="$n" valueName="v"><number>$v</number></repeatForSequence>
@@ -338,121 +346,133 @@ describe("List operator results as children @group4", async () => {
     <mathInput name="m" prefill="5" />
     <p name="pValue"><cumulativeSum name="cumV">$m 1</cumulativeSum></p>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        async function drawnChildren(name: string) {
-            return rendererState[
-                await resolvePathToNodeIdx(name)
-            ].childrenInstructions.filter(
-                (child: any) => typeof child === "object" && child !== null,
-            );
-        }
-        async function expectDrawn(
-            name: string,
-            rendererType: string,
-            ids: string[],
-            values: string[],
-        ) {
-            const children = await drawnChildren(name);
-            expect(
-                children.map((child: any) => child.rendererType),
-                name,
-            ).eqls(ids.map(() => rendererType));
-            expect(
-                children.map((child: any) => child.id),
-                name,
-            ).eqls(ids);
-            expect(
-                children.map((child: any) => {
-                    const stateValues =
-                        rendererState[child.componentIdx].stateValues;
-                    return rendererType === "math"
-                        ? stateValues.latex
-                        : stateValues.text;
-                }),
-                name,
-            ).eqls(values);
-        }
-        async function expectRenderedText() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            for (const name of ["p", "pCopy", "pNoList", "pIndices"]) {
-                const idx = await resolvePathToNodeIdx(name);
-                expect(renderedText(core, stateVariables, idx), name).eq(
-                    stateVariables[idx].stateValues.text,
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            async function drawnChildren(name: string) {
+                return rendererState[
+                    await resolvePathToNodeIdx(name)
+                ].childrenInstructions.filter(
+                    (child: any) => typeof child === "object" && child !== null,
                 );
             }
-        }
+            async function expectDrawn(
+                name: string,
+                rendererType: string,
+                ids: string[],
+                values: string[],
+            ) {
+                const children = await drawnChildren(name);
+                expect(
+                    children.map((child: any) => child.rendererType),
+                    name,
+                ).eqls(ids.map(() => rendererType));
+                expect(
+                    children.map((child: any) => child.id),
+                    name,
+                ).eqls(ids);
+                expect(
+                    children.map((child: any) => {
+                        const stateValues =
+                            rendererState[child.componentIdx].stateValues;
+                        return rendererType === "math"
+                            ? stateValues.latex
+                            : stateValues.text;
+                    }),
+                    name,
+                ).eqls(values);
+            }
+            async function expectRenderedText() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const name of ["p", "pCopy", "pNoList", "pIndices"]) {
+                    const idx = await resolvePathToNodeIdx(name);
+                    expect(renderedText(core, stateVariables, idx), name).eq(
+                        stateVariables[idx].stateValues.text,
+                    );
+                }
+            }
 
-        await expectDrawn(
-            "p",
-            "math",
-            ["cum:1", "cum:2", "cum:3"],
-            ["1", "3", "6"],
-        );
-        await expectDrawn(
-            "pIndices",
-            "number",
-            ["indices:1", "indices:2", "indices:3"],
-            ["2", "3", "1"],
-        );
-        // drawn in the graph, at the anchor a math has
-        await expectDrawn("g", "math", ["cumG:1", "cumG:2"], ["1", "3"]);
-        for (const child of await drawnChildren("g")) {
-            expect(rendererState[child.componentIdx].stateValues.anchor).eqls([
-                "vector",
-                0,
-                0,
-            ]);
-        }
-        await expectRenderedText();
+            await expectDrawn(
+                "p",
+                "math",
+                ["cum:1", "cum:2", "cum:3"],
+                ["1", "3", "6"],
+            );
+            await expectDrawn(
+                "pIndices",
+                "number",
+                ["indices:1", "indices:2", "indices:3"],
+                ["2", "3", "1"],
+            );
+            // drawn in the graph, at the anchor a math has
+            await expectDrawn("g", "math", ["cumG:1", "cumG:2"], ["1", "3"]);
+            for (const child of await drawnChildren("g")) {
+                expect(
+                    rendererState[child.componentIdx].stateValues.anchor,
+                ).eqls(["vector", 0, 0]);
+            }
+            await expectRenderedText();
 
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await expectDrawn(
-            "p",
-            "math",
-            ["cum:1", "cum:2", "cum:3", "cum:4"],
-            ["1", "3", "6", "10"],
-        );
-        await expectRenderedText();
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await expectDrawn(
+                "p",
+                "math",
+                ["cum:1", "cum:2", "cum:3", "cum:4"],
+                ["1", "3", "6", "10"],
+            );
+            await expectRenderedText();
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await expectDrawn("p", "math", ["cum:1"], ["1"]);
-        await expectRenderedText();
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await expectDrawn("p", "math", ["cum:1"], ["1"]);
+            await expectRenderedText();
 
-        // a change of values alone redraws the same entries
-        await expectDrawn("pValue", "math", ["cumV:1", "cumV:2"], ["5", "6"]);
-        const before = (await drawnChildren("pValue")).map(
-            (child: any) => child.componentIdx,
-        );
-        await updateMathInputValue({
-            latex: "7",
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-        await expectDrawn("pValue", "math", ["cumV:1", "cumV:2"], ["7", "8"]);
-        expect(
-            (await drawnChildren("pValue")).map(
+            // a change of values alone redraws the same entries
+            await expectDrawn(
+                "pValue",
+                "math",
+                ["cumV:1", "cumV:2"],
+                ["5", "6"],
+            );
+            const before = (await drawnChildren("pValue")).map(
                 (child: any) => child.componentIdx,
-            ),
-        ).eqls(before);
-    });
+            );
+            await updateMathInputValue({
+                latex: "7",
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+            await expectDrawn(
+                "pValue",
+                "math",
+                ["cumV:1", "cumV:2"],
+                ["7", "8"],
+            );
+            expect(
+                (await drawnChildren("pValue")).map(
+                    (child: any) => child.componentIdx,
+                ),
+            ).eqls(before);
+        },
+    );
 
-    it("the children after the results are drawn, however many results there are", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "the children after the results are drawn, however many results there are",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="2" />
     <numberList name="nl">
       <repeatForSequence from="1" to="$n" valueName="v"><number>$v</number></repeatForSequence>
@@ -461,47 +481,49 @@ describe("List operator results as children @group4", async () => {
     <graph name="g"><cumulativeSum>$nl</cumulativeSum><point>(1,2)</point><description>D</description></graph>
     <section name="secR"><sortIndices>$nl</sortIndices><repeat for="1 2"><mathInput /></repeat></section>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        async function drawnTypes(name: string) {
-            return rendererState[
-                await resolvePathToNodeIdx(name)
-            ].childrenInstructions
-                .filter(
-                    (child: any) => typeof child === "object" && child !== null,
-                )
-                .map((child: any) => child.componentType);
-        }
-
-        for (const n of [2, 0, 1, 3]) {
-            if (n !== 2) {
-                await updateMathInputValue({
-                    latex: `${n}`,
-                    componentIdx: await resolvePathToNodeIdx("n"),
-                    core,
-                });
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            async function drawnTypes(name: string) {
+                return rendererState[
+                    await resolvePathToNodeIdx(name)
+                ].childrenInstructions
+                    .filter(
+                        (child: any) =>
+                            typeof child === "object" && child !== null,
+                    )
+                    .map((child: any) => child.componentType);
             }
-            const maths = Array(n).fill("math");
-            const numbers = Array(n).fill("number");
-            expect(await drawnTypes("sec"), `n=${n}`).eqls([
-                ...maths,
-                "p",
-                "p",
-            ]);
-            expect(await drawnTypes("g"), `n=${n}`).eqls([
-                ...maths,
-                "point",
-                "description",
-            ]);
-            expect(await drawnTypes("secR"), `n=${n}`).eqls([
-                ...numbers,
-                "mathInput",
-                "mathInput",
-            ]);
-        }
-    });
+
+            for (const n of [2, 0, 1, 3]) {
+                if (n !== 2) {
+                    await updateMathInputValue({
+                        latex: `${n}`,
+                        componentIdx: await resolvePathToNodeIdx("n"),
+                        core,
+                    });
+                }
+                const maths = Array(n).fill("math");
+                const numbers = Array(n).fill("number");
+                expect(await drawnTypes("sec"), `n=${n}`).eqls([
+                    ...maths,
+                    "p",
+                    "p",
+                ]);
+                expect(await drawnTypes("g"), `n=${n}`).eqls([
+                    ...maths,
+                    "point",
+                    "description",
+                ]);
+                expect(await drawnTypes("secR"), `n=${n}`).eqls([
+                    ...numbers,
+                    "mathInput",
+                    "mathInput",
+                ]);
+            }
+        },
+    );
 
     it("a sort of the results keeps their display settings and sorts by a property", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -567,9 +589,12 @@ describe("List operator results as children @group4", async () => {
         ).eq(3);
     });
 
-    it("a property of a result, or of every result, reads as that of a math or a number", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a property of a result, or of every result, reads as that of a math or a number",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="3" />
     <mathInput name="mi" prefill="2" />
     <mathInput name="ddi" prefill="3" />
@@ -602,90 +627,91 @@ describe("List operator results as children @group4", async () => {
     <p name="pNumbers">$s[2].math $s[2].text $s</p>
     <text name="tNumbers">$s[$i].text</text>
     `,
-        });
+            });
 
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pValue: "3.7",
-            pText: "3.7",
-            pLatex: "3.7",
-            pNumber: "3.7",
-            pIndexBy: "3.7",
-            pPast: "＿",
-            pSettings: "3 true false true 1 (0, 0)",
-            mValue: "3.7",
-            nValue: "3.7",
-            mExpr: "3.7 + 1",
-            tText: "3.7",
-            nDigits: "3",
-            pAllValue: "1.23, 3.7, 7.41",
-            pAllText: "1.23, 3.7, 7.41",
-            // a list's value and text are not properties of its own (D59);
-            // they were each entry's read together
-            pOld: "＿ ＿",
-            // a collection's own setting (COLL-2); each result is fixed
-            pAllFixed: "false",
-            pEachFixed: "true true",
-            pAllDigits: "3, 3, 3",
-            pAllStyle: "1",
-            // each result's `number`, read by a repeat: `$c.number` was each
-            // entry's (D41); a property after a list is its own (D59)
-            pSum: "12.35",
-            // `$s` for the indices: `$s.text` names nothing (D59)
-            pNumbers: "2 2 1, 2, 3",
-            tNumbers: "2",
-        });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pValue: "3.7",
+                pText: "3.7",
+                pLatex: "3.7",
+                pNumber: "3.7",
+                pIndexBy: "3.7",
+                pPast: "＿",
+                pSettings: "3 true false true 1 (0, 0)",
+                mValue: "3.7",
+                nValue: "3.7",
+                mExpr: "3.7 + 1",
+                tText: "3.7",
+                nDigits: "3",
+                pAllValue: "1.23, 3.7, 7.41",
+                pAllText: "1.23, 3.7, 7.41",
+                // a list's value and text are not properties of its own (D59);
+                // they were each entry's read together
+                pOld: "＿ ＿",
+                // a collection's own setting (COLL-2); each result is fixed
+                pAllFixed: "false",
+                pEachFixed: "true true",
+                pAllDigits: "3, 3, 3",
+                pAllStyle: "1",
+                // each result's `number`, read by a repeat: `$c.number` was each
+                // entry's (D41); a property after a list is its own (D59)
+                pSum: "12.35",
+                // `$s` for the indices: `$s.text` names nothing (D59)
+                pNumbers: "2 2 1, 2, 3",
+                tNumbers: "2",
+            });
 
-        await updateMathInputValue({
-            latex: "4",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("ddi"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("ddi"),
+                core,
+            });
 
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pValue: "4",
-            pText: "4",
-            pNumber: "4",
-            pIndexBy: "7",
-            pSettings: "1 true false true 1 (0, 0)",
-            mValue: "4",
-            mExpr: "3.7 + 1",
-            tText: "4",
-            nDigits: "1",
-            pAllValue: "1, 4, 7, 10",
-            pAllText: "1, 4, 7, 10",
-            pAllFixed: "false",
-            pEachFixed: "true true",
-            pAllDigits: "1, 1, 1, 1",
-            pNumbers: "2 2 1, 2, 3, 4",
-            tNumbers: "3",
-        });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pValue: "4",
+                pText: "4",
+                pNumber: "4",
+                pIndexBy: "7",
+                pSettings: "1 true false true 1 (0, 0)",
+                mValue: "4",
+                mExpr: "3.7 + 1",
+                tText: "4",
+                nDigits: "1",
+                pAllValue: "1, 4, 7, 10",
+                pAllText: "1, 4, 7, 10",
+                pAllFixed: "false",
+                pEachFixed: "true true",
+                pAllDigits: "1, 1, 1, 1",
+                pNumbers: "2 2 1, 2, 3, 4",
+                tNumbers: "3",
+            });
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pValue: "＿",
-            pText: "＿",
-            pIndexBy: "＿",
-            pAllValue: "1",
-            pAllFixed: "false",
-            pEachFixed: "true ＿",
-            pNumbers: "＿ ＿ 1",
-        });
-    });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pValue: "＿",
+                pText: "＿",
+                pIndexBy: "＿",
+                pAllValue: "1",
+                pAllFixed: "false",
+                pEachFixed: "true ＿",
+                pNumbers: "＿ ＿ 1",
+            });
+        },
+    );
 
     it("a property a math computes from its value reads as that of a math", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

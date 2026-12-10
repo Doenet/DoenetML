@@ -699,32 +699,36 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "z",
     ];
 
-    it("every all-lowercase name is one word, not a compound", async () => {
-        const componentInfoObjects = createComponentInfoObjects();
-        const found = new Set<string>();
-        function add(name: string) {
-            if (name === name.toLowerCase() && !name.startsWith("_")) {
-                found.add(name);
+    it(
+        "every all-lowercase name is one word, not a compound",
+        { tags: ["internal"] },
+        async () => {
+            const componentInfoObjects = createComponentInfoObjects();
+            const found = new Set<string>();
+            function add(name: string) {
+                if (name === name.toLowerCase() && !name.startsWith("_")) {
+                    found.add(name);
+                }
             }
-        }
-        for (const componentType in componentInfoObjects.allComponentClasses) {
-            const componentClass =
-                componentInfoObjects.allComponentClasses[componentType];
-            for (const name in componentClass.createAttributesObject()) {
-                add(name);
+            for (const componentType in componentInfoObjects.allComponentClasses) {
+                const componentClass =
+                    componentInfoObjects.allComponentClasses[componentType];
+                for (const name in componentClass.createAttributesObject()) {
+                    add(name);
+                }
+                const info: any =
+                    componentInfoObjects.publicStateVariableInfo[componentType];
+                for (const name in info.stateVariableDescriptions) {
+                    add(name);
+                }
+                for (const name in info.arrayEntryPrefixes) {
+                    add(name);
+                }
+                for (const name in info.aliases) {
+                    add(name);
+                }
             }
-            const info: any =
-                componentInfoObjects.publicStateVariableInfo[componentType];
-            for (const name in info.stateVariableDescriptions) {
-                add(name);
-            }
-            for (const name in info.arrayEntryPrefixes) {
-                add(name);
-            }
-            for (const name in info.aliases) {
-                add(name);
-            }
-        }
-        expect([...found].sort()).toEqual([...LOWERCASE_NAMES].sort());
-    });
+            expect([...found].sort()).toEqual([...LOWERCASE_NAMES].sort());
+        },
+    );
 });

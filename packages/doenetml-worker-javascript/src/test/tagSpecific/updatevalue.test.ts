@@ -15,6 +15,7 @@ import {
 import me from "math-expressions";
 import { test_in_graph } from "../utils/in-graph";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -1129,9 +1130,12 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eq("2z");
     });
 
-    it("chained updates, copies don't copy triggers", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "chained updates, copies don't copy triggers",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>n: <number name="n">1</number></p>
     <p>m1: <number name="m1">1</number></p>
     <p>m2: <number name="m2">1</number></p>
@@ -1144,86 +1148,105 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue triggerWith="$uv2" target="$m2" newValue="$m2+1" />
                     
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(1);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(1);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("uv"),
-            core,
-        });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("uv"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(1);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(1);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("uv2"),
-            core,
-        });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("uv2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(2);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(2);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("uv3"),
-            core,
-        });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("uv3"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(4);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(2);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(4);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(2);
 
-        // Note: we expect the macro to trigger the updateValue with triggerWith="$uv"
-        // because it doesn't have a name.
-        let macroIdx =
-            stateVariables[await resolvePathToNodeIdx("pmacro")]
-                .activeChildren[0].componentIdx;
+            // Note: we expect the macro to trigger the updateValue with triggerWith="$uv"
+            // because it doesn't have a name.
+            let macroIdx =
+                stateVariables[await resolvePathToNodeIdx("pmacro")]
+                    .activeChildren[0].componentIdx;
 
-        await updateValue({ componentIdx: macroIdx, core });
+            await updateValue({ componentIdx: macroIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq(2);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq(2);
+        },
+    );
 
     it("update based on trigger", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1695,9 +1718,12 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eq("9x");
     });
 
-    it("update triggered when objects clicked, trigger with unnamed copies", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "update triggered when objects clicked, trigger with unnamed copies",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
       <point name="P">(-1,2)</point>
     </setup>
@@ -1716,75 +1742,79 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="trip" target="$x" newValue="3$x" simplify triggerWhenObjectsClicked="$P" />
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let PcopyIdx =
-            stateVariables[await resolvePathToNodeIdx("graph1")]
-                .activeChildren[0].componentIdx;
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let PcopyIdx =
+                stateVariables[await resolvePathToNodeIdx("graph1")]
+                    .activeChildren[0].componentIdx;
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("trip")].stateValues
-                .hidden,
-        ).eq(true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("trip")].stateValues
+                    .hidden,
+            ).eq(true);
 
-        // clicking unnamed copy triggers update
+            // clicking unnamed copy triggers update
 
-        await clickPoint({ componentIdx: PcopyIdx, core });
+            await clickPoint({ componentIdx: PcopyIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        // clicking extended point does not trigger update
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("P2"),
-            core,
-        });
+            // clicking extended point does not trigger update
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("P2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        // clicking point with copySource does not trigger update
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("point2"),
-            core,
-        });
+            // clicking point with copySource does not trigger update
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("point2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        // clicking unnamed copy triggers update again
-        await clickPoint({ componentIdx: PcopyIdx, core });
+            // clicking unnamed copy triggers update again
+            await clickPoint({ componentIdx: PcopyIdx, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("9x");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("9x");
+        },
+    );
 
     it("chained updates based on trigger", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3527,7 +3557,7 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eqls(["doenet-w0200", "doenet-w0200", "doenet-w0200"]);
     });
 
-    it("set a math list to blank entries", async () => {
+    it("set a math list to blank entries", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathList name="ml">() 3 () x+1</mathList>
@@ -3763,9 +3793,12 @@ describe("UpdateValue tag tests @group1", async () => {
         await test_in_graph(doenetMLsnippet, moveButton);
     });
 
-    it("handle removed updateValue when shadowing", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "handle removed updateValue when shadowing",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="sec">
     <group extend="$grp" name="grp2" />
 
@@ -3784,37 +3817,41 @@ describe("UpdateValue tag tests @group1", async () => {
     </section>
                     
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("grp2.p")].stateValues
-                .text,
-        ).eq("true");
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("sec")
-            ].activeChildren.filter((x) => x.componentIdx).length,
-        ).eq(3);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("grp2.p")].stateValues
+                    .text,
+            ).eq("true");
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("sec")
+                ].activeChildren.filter((x) => x.componentIdx).length,
+            ).eq(3);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("grp2.cc.uv"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("grp2.cc.uv"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("grp2.p")].stateValues
-                .text,
-        ).eq("false");
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("sec")
-            ].activeChildren.filter((x) => x.componentIdx).length,
-        ).eq(2);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("grp2.p")].stateValues
+                    .text,
+            ).eq("false");
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("sec")
+                ].activeChildren.filter((x) => x.componentIdx).length,
+            ).eq(2);
+        },
+    );
 
-    it("buttons can be styled", async () => {
+    it("buttons can be styled", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
@@ -3914,77 +3951,84 @@ describe("UpdateValue tag tests @group1", async () => {
         await check([1, 1, 1, 1, 2, 1]);
     });
 
-    describe("a target that is a container of several things is a warning at load (#2554 item 2)", () => {
-        // A `<group>` of several components, or a `<repeat>`, which makes an
-        // item for each iteration, has no one value (COLL-3), so the
-        // `<updateValue>` does nothing, and says so when the document loads
-        // (DIAG-1), once, not again when it acts.
-        const cases = [
-            {
-                name: "a group of two inputs",
-                target: "$g",
-                content: `<group name="g"><mathInput name="a" prefill="1"/><mathInput name="b" prefill="2"/></group>`,
-                container: "group",
-                count: 2,
-            },
-            {
-                name: "a group of two numbers",
-                target: "$g",
-                content: `<group name="g"><number name="a">1</number><number name="b">2</number></group>`,
-                container: "group",
-                count: 2,
-            },
-            {
-                name: "a repeat of inputs",
-                target: "$r",
-                content: `<repeat name="r" for="1 2" valueName="v"><mathInput name="a" prefill="1"/></repeat>`,
-                container: "repeat",
-                count: 0,
-            },
-            {
-                name: "a repeatForSequence of numbers",
-                target: "$r",
-                content: `<repeatForSequence name="r" from="1" to="2" valueName="v"><number name="a">1</number></repeatForSequence>`,
-                container: "repeat",
-                count: 0,
-            },
-        ];
-        for (const { name, target, content, container, count } of cases) {
-            it(name, async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `${content}
+    describe(
+        "a target that is a container of several things is a warning at load (#2554 item 2)",
+        { tags: principle("COLL-3") },
+        () => {
+            // A `<group>` of several components, or a `<repeat>`, which makes an
+            // item for each iteration, has no one value (COLL-3), so the
+            // `<updateValue>` does nothing, and says so when the document loads
+            // (DIAG-1), once, not again when it acts.
+            const cases = [
+                {
+                    name: "a group of two inputs",
+                    target: "$g",
+                    content: `<group name="g"><mathInput name="a" prefill="1"/><mathInput name="b" prefill="2"/></group>`,
+                    container: "group",
+                    count: 2,
+                },
+                {
+                    name: "a group of two numbers",
+                    target: "$g",
+                    content: `<group name="g"><number name="a">1</number><number name="b">2</number></group>`,
+                    container: "group",
+                    count: 2,
+                },
+                {
+                    name: "a repeat of inputs",
+                    target: "$r",
+                    content: `<repeat name="r" for="1 2" valueName="v"><mathInput name="a" prefill="1"/></repeat>`,
+                    container: "repeat",
+                    count: 0,
+                },
+                {
+                    name: "a repeatForSequence of numbers",
+                    target: "$r",
+                    content: `<repeatForSequence name="r" from="1" to="2" valueName="v"><number name="a">1</number></repeatForSequence>`,
+                    container: "repeat",
+                    count: 0,
+                },
+            ];
+            for (const { name, target, content, container, count } of cases) {
+                it(name, async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `${content}
     <updateValue name="uv" target="${target}" newValue="7" />`,
-                });
-                function warnings() {
-                    return getDiagnosticsByType(core).warnings.filter(
-                        (w: any) =>
-                            w.code === "doenet-w0195" ||
-                            w.code === "doenet-w0044",
+                        },
                     );
-                }
-                const atLoad = warnings();
-                expect(atLoad.map((w: any) => w.code)).eqls(["doenet-w0195"]);
-                expect(atLoad[0].args).toMatchObject({
-                    componentType: "updateValue",
-                    reference: target,
-                    container,
-                    count,
-                });
-                expect(atLoad[0].position.start.line).eq(2);
+                    function warnings() {
+                        return getDiagnosticsByType(core).warnings.filter(
+                            (w: any) =>
+                                w.code === "doenet-w0195" ||
+                                w.code === "doenet-w0044",
+                        );
+                    }
+                    const atLoad = warnings();
+                    expect(atLoad.map((w: any) => w.code)).eqls([
+                        "doenet-w0195",
+                    ]);
+                    expect(atLoad[0].args).toMatchObject({
+                        componentType: "updateValue",
+                        reference: target,
+                        container,
+                        count,
+                    });
+                    expect(atLoad[0].position.start.line).eq(2);
 
-                await updateValue({
-                    componentIdx: await resolvePathToNodeIdx("uv"),
-                    core,
+                    await updateValue({
+                        componentIdx: await resolvePathToNodeIdx("uv"),
+                        core,
+                    });
+                    expect(warnings().map((w: any) => w.code)).eqls([
+                        "doenet-w0195",
+                    ]);
                 });
-                expect(warnings().map((w: any) => w.code)).eqls([
-                    "doenet-w0195",
-                ]);
-            });
-        }
+            }
 
-        it("a target that names what it changes is not", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+            it("a target that names what it changes is not", async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <group name="g"><number name="a">1</number><number name="b">2</number></group>
     <group name="g1"><number name="c">1</number></group>
     <repeat name="r" for="1 2" valueName="v"><number name="x">3</number></repeat>
@@ -3993,90 +4037,98 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="uv3" target="$g1" newValue="9" />
     <updateValue name="uv4" target="$g.value" newValue="9" />
     `,
-            });
-            expect(
-                getDiagnosticsByType(core).warnings.filter(
-                    (w: any) => w.code === "doenet-w0195",
-                ),
-            ).eqls([]);
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx("uv1"),
-                core,
-            });
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx("uv2"),
-                core,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("g.a")].stateValues
-                    .value,
-            ).eq(7);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("r[1].x")].stateValues
-                    .value,
-            ).eq(8);
-        });
-    });
-
-    describe("newValue is read as the target's type (D54, ACT-2a, #2607)", () => {
-        /** Act on each `<updateValue>` in `acts`, in order, and read `names`. */
-        async function run(doenetML: string, acts: string[], names: string[]) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            for (const name of acts) {
+                });
+                expect(
+                    getDiagnosticsByType(core).warnings.filter(
+                        (w: any) => w.code === "doenet-w0195",
+                    ),
+                ).eqls([]);
                 await updateValue({
-                    componentIdx: await resolvePathToNodeIdx(name),
+                    componentIdx: await resolvePathToNodeIdx("uv1"),
                     core,
                 });
-            }
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const values: any[] = [];
-            for (const name of names) {
-                const value =
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .value;
-                values.push(value?.tree ?? value);
-            }
-            const diagnostics = getDiagnosticsByType(core);
-            return {
-                values,
-                stateVariables,
-                resolvePathToNodeIdx,
-                errors: diagnostics.errors.map((d: any) => d.code),
-                warnings: diagnostics.warnings.map((d: any) => d.code),
-                warningMessages: diagnostics.warnings.map(
-                    (d: any) => d.message,
-                ),
-            };
-        }
+                await updateValue({
+                    componentIdx: await resolvePathToNodeIdx("uv2"),
+                    core,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("g.a")]
+                        .stateValues.value,
+                ).eq(7);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("r[1].x")]
+                        .stateValues.value,
+                ).eq(8);
+            });
+        },
+    );
 
-        it("a boolean, without type", async () => {
-            const r = await run(
-                `
+    describe(
+        "newValue is read as the target's type (D54, ACT-2a, #2607)",
+        { tags: principle("ACT-2a") },
+        () => {
+            /** Act on each `<updateValue>` in `acts`, in order, and read `names`. */
+            async function run(
+                doenetML: string,
+                acts: string[],
+                names: string[],
+            ) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                for (const name of acts) {
+                    await updateValue({
+                        componentIdx: await resolvePathToNodeIdx(name),
+                        core,
+                    });
+                }
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const values: any[] = [];
+                for (const name of names) {
+                    const value =
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.value;
+                    values.push(value?.tree ?? value);
+                }
+                const diagnostics = getDiagnosticsByType(core);
+                return {
+                    values,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    errors: diagnostics.errors.map((d: any) => d.code),
+                    warnings: diagnostics.warnings.map((d: any) => d.code),
+                    warningMessages: diagnostics.warnings.map(
+                        (d: any) => d.message,
+                    ),
+                };
+            }
+
+            it("a boolean, without type", async () => {
+                const r = await run(
+                    `
     <boolean name="b">false</boolean>
     <boolean name="c">true</boolean>
     <updateValue name="u1" target="$b" newValue="true"/>
     <updateValue name="u2" target="$c" newValue="false"/>
     `,
-                ["u1", "u2"],
-                ["b", "c"],
-            );
-            expect(r.values).eqls([true, false]);
-            expect(r.errors).eqls([]);
-            expect(r.warnings).eqls([]);
-        });
+                    ["u1", "u2"],
+                    ["b", "c"],
+                );
+                expect(r.values).eqls([true, false]);
+                expect(r.errors).eqls([]);
+                expect(r.warnings).eqls([]);
+            });
 
-        it("a boolean input, as itself, its value, and through a boolean", async () => {
-            const r = await run(
-                `
+            it("a boolean input, as itself, its value, and through a boolean", async () => {
+                const r = await run(
+                    `
     <booleanInput name="bi1" prefill="true"/>
     <booleanInput name="bi2" prefill="true"/>
     <booleanInput name="bi3" prefill="true"/>
@@ -4085,53 +4137,53 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="u2" target="$bi2.value" newValue="false"/>
     <updateValue name="u3" target="$b" newValue="false"/>
     `,
-                ["u1", "u2", "u3"],
-                ["bi1", "bi2", "bi3", "b"],
-            );
-            expect(r.values).eqls([false, false, false, false]);
-            expect(r.errors).eqls([]);
-        });
+                    ["u1", "u2", "u3"],
+                    ["bi1", "bi2", "bi3", "b"],
+                );
+                expect(r.values).eqls([false, false, false, false]);
+                expect(r.errors).eqls([]);
+            });
 
-        it("a text, a text input and a code editor", async () => {
-            for (const target of [
-                "$t",
-                "$ti",
-                "$ti.value",
-                "$ti.immediateValue",
-                "$ce",
-            ]) {
-                const r = await run(
-                    `
+            it("a text, a text input and a code editor", async () => {
+                for (const target of [
+                    "$t",
+                    "$ti",
+                    "$ti.value",
+                    "$ti.immediateValue",
+                    "$ce",
+                ]) {
+                    const r = await run(
+                        `
     <text name="t">hi</text>
     <textInput name="ti" prefill="hi"/>
     <codeEditor name="ce" prefill="hi"/>
     <updateValue name="uv" target="${target}" newValue="bye now"/>
     `,
-                    ["uv"],
-                    ["t", "ti", "ce"],
-                );
-                const name = target.slice(1).split(".")[0];
-                // an input's `immediateValue` is what is typed, not yet
-                // entered as its `value`
-                const entered = target !== "$ti.immediateValue";
-                const expected = ["t", "ti", "ce"].map((n) =>
-                    n === name && entered ? "bye now" : "hi",
-                );
-                expect(r.values, target).eqls(expected);
-                expect(r.errors, target).eqls([]);
-                if (name === "ti") {
-                    const ti =
-                        r.stateVariables[await r.resolvePathToNodeIdx("ti")]
-                            .stateValues;
-                    expect(ti.immediateValue, target).eq("bye now");
-                    expect(ti.numWords, target).eq(entered ? 2 : 1);
+                        ["uv"],
+                        ["t", "ti", "ce"],
+                    );
+                    const name = target.slice(1).split(".")[0];
+                    // an input's `immediateValue` is what is typed, not yet
+                    // entered as its `value`
+                    const entered = target !== "$ti.immediateValue";
+                    const expected = ["t", "ti", "ce"].map((n) =>
+                        n === name && entered ? "bye now" : "hi",
+                    );
+                    expect(r.values, target).eqls(expected);
+                    expect(r.errors, target).eqls([]);
+                    if (name === "ti") {
+                        const ti =
+                            r.stateVariables[await r.resolvePathToNodeIdx("ti")]
+                                .stateValues;
+                        expect(ti.immediateValue, target).eq("bye now");
+                        expect(ti.numWords, target).eq(entered ? 2 : 1);
+                    }
                 }
-            }
-        });
+            });
 
-        it("a number, a math and a property keep working", async () => {
-            const r = await run(
-                `
+            it("a number, a math and a property keep working", async () => {
+                const r = await run(
+                    `
     <number name="n">1</number>
     <math name="m">x</math>
     <point name="P">(1,2)</point>
@@ -4139,88 +4191,90 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="u2" target="$m" newValue="$m+y"/>
     <updateValue name="u3" target="$P.x" newValue="5"/>
     `,
-                ["u1", "u2", "u3"],
-                ["n", "m"],
-            );
-            expect(r.values).eqls([2, ["+", "x", "y"]]);
-            const P =
-                r.stateVariables[await r.resolvePathToNodeIdx("P")].stateValues;
-            expect(P.xs.map((x: any) => x.tree)).eqls([5, 2]);
-            expect(r.errors).eqls([]);
-        });
+                    ["u1", "u2", "u3"],
+                    ["n", "m"],
+                );
+                expect(r.values).eqls([2, ["+", "x", "y"]]);
+                const P =
+                    r.stateVariables[await r.resolvePathToNodeIdx("P")]
+                        .stateValues;
+                expect(P.xs.map((x: any) => x.tree)).eqls([5, 2]);
+                expect(r.errors).eqls([]);
+            });
 
-        it("a label, its own and a point's", async () => {
-            const r = await run(
-                `
+            it("a label, its own and a point's", async () => {
+                const r = await run(
+                    `
     <label name="l">Hello</label>
     <point name="P"><label>A</label></point>
     <updateValue name="u1" target="$l" newValue="Bye now"/>
     <updateValue name="u2" target="$P.label" newValue="B c"/>
     `,
-                ["u1", "u2"],
-                ["l"],
-            );
-            expect(r.values).eqls(["Bye now"]);
-            expect(
-                r.stateVariables[await r.resolvePathToNodeIdx("P")].stateValues
-                    .label,
-            ).eq("B c");
-            expect(r.errors).eqls([]);
-        });
+                    ["u1", "u2"],
+                    ["l"],
+                );
+                expect(r.values).eqls(["Bye now"]);
+                expect(
+                    r.stateVariables[await r.resolvePathToNodeIdx("P")]
+                        .stateValues.label,
+                ).eq("B c");
+                expect(r.errors).eqls([]);
+            });
 
-        it("a math read into a text target is its text", async () => {
-            const r = await run(
-                `
+            it("a math read into a text target is its text", async () => {
+                const r = await run(
+                    `
     <math name="m">x^2</math>
     <text name="t">hi</text>
     <updateValue name="uv" target="$t" newValue="$m"/>
     `,
-                ["uv"],
-                ["t"],
-            );
-            expect(r.values).eqls(["x²"]);
-            expect(r.errors).eqls([]);
-        });
+                    ["uv"],
+                    ["t"],
+                );
+                expect(r.values).eqls(["x²"]);
+                expect(r.errors).eqls([]);
+            });
 
-        it("true on a number target is a type mix, a blank", async () => {
-            const r = await run(
-                `
+            it("true on a number target is a type mix, a blank", async () => {
+                const r = await run(
+                    `
     <number name="n">1</number>
     <number name="n2">1</number>
     <boolean name="b">true</boolean>
     <updateValue name="u1" target="$n" newValue="true"/>
     <updateValue name="u2" target="$n2" newValue="$b"/>
     `,
-                ["u1", "u2"],
-                ["n", "n2"],
-            );
-            expect(r.values).eqls([NaN, NaN]);
-            expect(r.warnings).eqls(["doenet-w0203", "doenet-w0203"]);
-        });
+                    ["u1", "u2"],
+                    ["n", "n2"],
+                );
+                expect(r.values).eqls([NaN, NaN]);
+                expect(r.warnings).eqls(["doenet-w0203", "doenet-w0203"]);
+            });
 
-        it("true on a math target is a blank too, not the product of its letters", async () => {
-            const r = await run(
-                `
+            it("true on a math target is a blank too, not the product of its letters", async () => {
+                const r = await run(
+                    `
     <math name="m">1</math>
     <point name="P">(1,2)</point>
     <updateValue name="u1" target="$m" newValue=" TRUE "/>
     <updateValue name="u2" target="$P.x" newValue="false"/>
     `,
-                ["u1", "u2"],
-                ["m"],
-            );
-            expect(r.values).eqls(["＿"]);
-            const P =
-                r.stateVariables[await r.resolvePathToNodeIdx("P")].stateValues;
-            expect(P.xs.map((x: any) => x.tree)).eqls(["＿", 2]);
-            expect(r.warnings).eqls(["doenet-w0203", "doenet-w0203"]);
-            // quoted as written
-            expect(r.warningMessages[0]).contains("`TRUE`");
-        });
+                    ["u1", "u2"],
+                    ["m"],
+                );
+                expect(r.values).eqls(["＿"]);
+                const P =
+                    r.stateVariables[await r.resolvePathToNodeIdx("P")]
+                        .stateValues;
+                expect(P.xs.map((x: any) => x.tree)).eqls(["＿", 2]);
+                expect(r.warnings).eqls(["doenet-w0203", "doenet-w0203"]);
+                // quoted as written
+                expect(r.warningMessages[0]).contains("`TRUE`");
+            });
 
-        it("a written type that agrees is allowed; one that disagrees is an error and ignored", async () => {
-            const r = await run(
-                `
+            it("a written type that agrees is allowed; one that disagrees is an error and ignored", async () => {
+                const r = await run(
+                    `
     <boolean name="b">false</boolean>
     <number name="n">1</number>
     <math name="m">1</math>
@@ -4232,27 +4286,27 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="u5" target="$t" newValue="d e" type="math"/>
     <updateValue name="u6" target="$t" newValue="f g" type="banana"/>
     `,
-                ["u1", "u2", "u3", "u4"],
-                ["b", "n", "m", "t"],
-            );
-            // a number and a math agree, and the target's type is used
-            expect(r.values).eqls([true, 2, ["+", "x", "y"], "b c"]);
-            expect(r.errors).eqls(["doenet-e0096", "doenet-e0096"]);
+                    ["u1", "u2", "u3", "u4"],
+                    ["b", "n", "m", "t"],
+                );
+                // a number and a math agree, and the target's type is used
+                expect(r.values).eqls([true, 2, ["+", "x", "y"], "b c"]);
+                expect(r.errors).eqls(["doenet-e0096", "doenet-e0096"]);
 
-            const r2 = await run(
-                `
+                const r2 = await run(
+                    `
     <text name="t">a</text>
     <updateValue name="u5" target="$t" newValue="d e" type="math"/>
     `,
-                ["u5"],
-                ["t"],
-            );
-            expect(r2.values).eqls(["d e"]);
-        });
+                    ["u5"],
+                    ["t"],
+                );
+                expect(r2.values).eqls(["d e"]);
+            });
 
-        it("targets of two types are an error at load, and change nothing", async () => {
-            const r = await run(
-                `
+            it("targets of two types are an error at load, and change nothing", async () => {
+                const r = await run(
+                    `
     <booleanInput name="bi"/>
     <conditionalContent name="cc">
       <case condition="$bi"><number name="n">1</number></case>
@@ -4260,15 +4314,15 @@ describe("UpdateValue tag tests @group1", async () => {
     </conditionalContent>
     <updateValue name="uv" target="$cc" newValue="true"/>
     `,
-                ["uv"],
-                ["cc.b"],
-            );
-            expect(r.values).eqls([false]);
-            expect(r.errors).eqls(["doenet-e0097"]);
+                    ["uv"],
+                    ["cc.b"],
+                );
+                expect(r.values).eqls([false]);
+                expect(r.errors).eqls(["doenet-e0097"]);
 
-            // with the number shown, a value it would take is not set either
-            const r2 = await run(
-                `
+                // with the number shown, a value it would take is not set either
+                const r2 = await run(
+                    `
     <booleanInput name="bi" prefill="true"/>
     <conditionalContent name="cc">
       <case condition="$bi"><number name="n">1</number></case>
@@ -4276,16 +4330,16 @@ describe("UpdateValue tag tests @group1", async () => {
     </conditionalContent>
     <updateValue name="uv" target="$cc" newValue="5"/>
     `,
-                ["uv"],
-                ["cc.n"],
-            );
-            expect(r2.values).eqls([1]);
-            expect(r2.errors).eqls(["doenet-e0097"]);
-        });
+                    ["uv"],
+                    ["cc.n"],
+                );
+                expect(r2.values).eqls([1]);
+                expect(r2.errors).eqls(["doenet-e0097"]);
+            });
 
-        it("cases and options of one type decide it", async () => {
-            const r = await run(
-                `
+            it("cases and options of one type decide it", async () => {
+                const r = await run(
+                    `
     <booleanInput name="bi" prefill="true"/>
     <conditionalContent name="cc">
       <case condition="$bi"><boolean name="b">false</boolean></case>
@@ -4295,16 +4349,16 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="u1" target="$cc" newValue="true"/>
     <updateValue name="u2" target="$s" newValue="b c"/>
     `,
-                ["u1", "u2"],
-                ["cc.b", "s.t"],
-            );
-            expect(r.values).eqls([true, "b c"]);
-            expect(r.errors).eqls([]);
-        });
+                    ["u1", "u2"],
+                    ["cc.b", "s.t"],
+                );
+                expect(r.values).eqls([true, "b c"]);
+                expect(r.errors).eqls([]);
+            });
 
-        it("through a wrapper, an iteration and a list", async () => {
-            const r = await run(
-                `
+            it("through a wrapper, an iteration and a list", async () => {
+                const r = await run(
+                    `
     <group name="g"><boolean name="b1">false</boolean></group>
     <repeat name="r" for="1 2" valueName="v"><boolean name="b">false</boolean></repeat>
     <booleanList name="bl">false false</booleanList>
@@ -4318,41 +4372,44 @@ describe("UpdateValue tag tests @group1", async () => {
     <repeat name="r2" for="1 2" valueName="v"><p><boolean name="b">false</boolean></p></repeat>
     <updateValue name="u6" target="$r2[$i].b" newValue="true"/>
     `,
-                ["u1", "u2", "u3", "u4", "u5", "u6"],
-                ["b1", "r[1].b", "r[2].b", "r2[1].b", "r2[2].b"],
-            );
-            // an index that is not a literal, and a name held deeper in
-            // the iteration
-            expect(r.values).eqls([true, true, true, false, true]);
-            const lists = (name: string) =>
-                r
-                    .resolvePathToNodeIdx(name)
-                    .then((idx: number) => r.stateVariables[idx].stateValues);
-            // a list is set as a whole (D85): `true` is one entry
-            expect((await lists("bl")).booleans).eqls([true]);
-            expect((await lists("tl")).texts).eqls(["a", "c d"]);
-            expect(r.errors).eqls([]);
-        });
+                    ["u1", "u2", "u3", "u4", "u5", "u6"],
+                    ["b1", "r[1].b", "r[2].b", "r2[1].b", "r2[2].b"],
+                );
+                // an index that is not a literal, and a name held deeper in
+                // the iteration
+                expect(r.values).eqls([true, true, true, false, true]);
+                const lists = (name: string) =>
+                    r
+                        .resolvePathToNodeIdx(name)
+                        .then(
+                            (idx: number) => r.stateVariables[idx].stateValues,
+                        );
+                // a list is set as a whole (D85): `true` is one entry
+                expect((await lists("bl")).booleans).eqls([true]);
+                expect((await lists("tl")).texts).eqls(["a", "c d"]);
+                expect(r.errors).eqls([]);
+            });
 
-        it("a target whose content is made as the document runs is read as the written type, or as a math", async () => {
-            // what a `<collect>` holds is not known when the document
-            // loads; an item of it is a target (the whole collect takes no
-            // value, D85: `updateValueList.test.ts`)
-            const r = await run(
-                `
+            it("a target whose content is made as the document runs is read as the written type, or as a math", async () => {
+                // what a `<collect>` holds is not known when the document
+                // loads; an item of it is a target (the whole collect takes no
+                // value, D85: `updateValueList.test.ts`)
+                const r = await run(
+                    `
     <p name="p"><math name="m">1</math><text name="t">a</text></p>
     <collect name="cm" from="$p" componentType="math"/>
     <collect name="ct" from="$p" componentType="text"/>
     <updateValue name="u1" target="$cm[1]" newValue="x+1"/>
     <updateValue name="u2" target="$ct[1]" newValue="b c" type="text"/>
     `,
-                ["u1", "u2"],
-                ["m", "t"],
-            );
-            expect(r.values).eqls([["+", "x", 1], "b c"]);
-            expect(r.errors).eqls([]);
-        });
-    });
+                    ["u1", "u2"],
+                    ["m", "t"],
+                );
+                expect(r.values).eqls([["+", "x", 1], "b c"]);
+                expect(r.errors).eqls([]);
+            });
+        },
+    );
 
     describe("a target reaches the component a wrapper stands for, and an item by index (#2598 items 1 and 2, D59)", () => {
         // A wrapper holding one component stands for it (COLL-3), and a name
@@ -4395,8 +4452,11 @@ describe("UpdateValue tag tests @group1", async () => {
             };
         }
 
-        it("a group holding one input, and its value", async () => {
-            const h = await setup(`
+        it(
+            "a group holding one input, and its value",
+            { tags: principle("COLL-3") },
+            async () => {
+                const h = await setup(`
     <group name="g"><mathInput name="a" prefill="1"/></group>
     <group name="g2">
       <number name="n">1</number>
@@ -4404,75 +4464,95 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="uv1" target="$g" newValue="7" />
     <updateValue name="uv2" target="$g2.value" newValue="8" />
     `);
-            await h.act("uv1");
-            await h.act("uv2");
-            expect(await h.values(["a", "n"])).eqls([7, 8]);
-            expect(h.warnings()).eqls([]);
-        });
+                await h.act("uv1");
+                await h.act("uv2");
+                expect(await h.values(["a", "n"])).eqls([7, 8]);
+                expect(h.warnings()).eqls([]);
+            },
+        );
 
-        it("a group of one holding a group of one", async () => {
-            const h = await setup(`
+        it(
+            "a group of one holding a group of one",
+            { tags: principle("COLL-3") },
+            async () => {
+                const h = await setup(`
     <group name="g"><group><number name="n">1</number></group></group>
     <updateValue name="uv" target="$g" newValue="7" />
     `);
-            await h.act("uv");
-            expect(await h.values(["n"])).eqls([7]);
-            expect(h.warnings()).eqls([]);
-        });
+                await h.act("uv");
+                expect(await h.values(["n"])).eqls([7]);
+                expect(h.warnings()).eqls([]);
+            },
+        );
 
-        it("an iteration holding one number", async () => {
-            const h = await setup(`
+        it(
+            "an iteration holding one number",
+            { tags: principle("COLL-3") },
+            async () => {
+                const h = await setup(`
     <repeat name="r" for="1 2" valueName="v"><number name="n">$v</number></repeat>
     <repeatForSequence name="s" from="1" to="2"><number name="m">0</number></repeatForSequence>
     <updateValue name="uv1" target="$r[1]" newValue="7" />
     <updateValue name="uv2" target="$s[2]" newValue="8" />
     `);
-            await h.act("uv1");
-            await h.act("uv2");
-            expect(
-                await h.values(["r[1].n", "r[2].n", "s[1].m", "s[2].m"]),
-            ).eqls([7, 2, 0, 8]);
-            expect(h.warnings()).eqls([]);
-        });
+                await h.act("uv1");
+                await h.act("uv2");
+                expect(
+                    await h.values(["r[1].n", "r[2].n", "s[1].m", "s[2].m"]),
+                ).eqls([7, 2, 0, 8]);
+                expect(h.warnings()).eqls([]);
+            },
+        );
 
-        it("a pick holding one number, and a shown case holding one", async () => {
-            const h = await setup(`
+        it(
+            "a pick holding one number, and a shown case holding one",
+            { tags: principle("COLL-3") },
+            async () => {
+                const h = await setup(`
     <select name="s"><option><number name="n">1</number></option></select>
     <booleanInput name="b" prefill="true"/>
     <conditionalContent name="cc"><case condition="$b"><number name="m">2</number></case></conditionalContent>
     <updateValue name="uv1" target="$s" newValue="7" />
     <updateValue name="uv2" target="$cc" newValue="8" />
     `);
-            await h.act("uv1");
-            await h.act("uv2");
-            expect(await h.values(["s.n", "cc.m"])).eqls([7, 8]);
-            expect(h.warnings()).eqls([]);
-        });
+                await h.act("uv1");
+                await h.act("uv2");
+                expect(await h.values(["s.n", "cc.m"])).eqls([7, 8]);
+                expect(h.warnings()).eqls([]);
+            },
+        );
 
-        it("a name after a repeat names nothing; an index reaches one iteration's component", async () => {
-            const h = await setup(`
+        it(
+            "a name after a repeat names nothing; an index reaches one iteration's component",
+            { tags: principle("COLL-2") },
+            async () => {
+                const h = await setup(`
     <repeat name="r" for="1 2 3" valueName="v"><mathInput name="mi" prefill="$v"/><text>x</text></repeat>
     <updateValue name="uv1" target="$r.mi" newValue="7" />
     <updateValue name="uv2" target="$r.mi.value" newValue="8" />
     <updateValue name="uv3" target="$r[2].mi" newValue="7" />
     <updateValue name="uv4" target="$r[3].mi.value" newValue="8" />
     `);
-            // `$r.mi` was every iteration's `mi` (#2611)
-            await h.act("uv1");
-            await h.act("uv2");
-            expect(await h.values(["r[1].mi", "r[2].mi", "r[3].mi"])).eqls([
-                1, 2, 3,
-            ]);
-            await h.act("uv3");
-            await h.act("uv4");
-            expect(await h.values(["r[1].mi", "r[2].mi", "r[3].mi"])).eqls([
-                1, 7, 8,
-            ]);
-            expect(h.warnings()).eqls(["doenet-w0200", "doenet-w0200"]);
-        });
+                // `$r.mi` was every iteration's `mi` (#2611)
+                await h.act("uv1");
+                await h.act("uv2");
+                expect(await h.values(["r[1].mi", "r[2].mi", "r[3].mi"])).eqls([
+                    1, 2, 3,
+                ]);
+                await h.act("uv3");
+                await h.act("uv4");
+                expect(await h.values(["r[1].mi", "r[2].mi", "r[3].mi"])).eqls([
+                    1, 7, 8,
+                ]);
+                expect(h.warnings()).eqls(["doenet-w0200", "doenet-w0200"]);
+            },
+        );
 
-        it("a name after a select of several names nothing; an index reaches one pick's component", async () => {
-            const h = await setup(`
+        it(
+            "a name after a select of several names nothing; an index reaches one pick's component",
+            { tags: principle("COLL-2") },
+            async () => {
+                const h = await setup(`
     <select name="s" numToSelect="2">
       <option><number name="n">1</number><text>a</text></option>
       <option><number name="n">2</number><text>b</text></option>
@@ -4480,41 +4560,56 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="uv1" target="$s.n" newValue="7" />
     <updateValue name="uv2" target="$s[2].n" newValue="7" />
     `);
-            const before = await h.values(["s[1].n", "s[2].n"]);
-            await h.act("uv1");
-            expect(await h.values(["s[1].n", "s[2].n"])).eqls(before);
-            await h.act("uv2");
-            expect(await h.values(["s[1].n", "s[2].n"])).eqls([before[0], 7]);
-            expect(h.warnings()).eqls(["doenet-w0200"]);
-        });
+                const before = await h.values(["s[1].n", "s[2].n"]);
+                await h.act("uv1");
+                expect(await h.values(["s[1].n", "s[2].n"])).eqls(before);
+                await h.act("uv2");
+                expect(await h.values(["s[1].n", "s[2].n"])).eqls([
+                    before[0],
+                    7,
+                ]);
+                expect(h.warnings()).eqls(["doenet-w0200"]);
+            },
+        );
 
-        it("a property after a repeat names nothing; after an index it is the iteration's one component's", async () => {
-            const h = await setup(`
+        it(
+            "a property after a repeat names nothing; after an index it is the iteration's one component's",
+            { tags: principle("COLL-2") },
+            async () => {
+                const h = await setup(`
     <repeat name="r" for="1 2" valueName="v"><number name="n">$v</number></repeat>
     <updateValue name="uv1" target="$r.value" newValue="7" />
     <updateValue name="uv2" target="$r[2].value" newValue="7" />
     `);
-            await h.act("uv1");
-            expect(await h.values(["r[1].n", "r[2].n"])).eqls([1, 2]);
-            await h.act("uv2");
-            expect(await h.values(["r[1].n", "r[2].n"])).eqls([1, 7]);
-            expect(h.warnings()).eqls(["doenet-w0200"]);
-        });
+                await h.act("uv1");
+                expect(await h.values(["r[1].n", "r[2].n"])).eqls([1, 2]);
+                await h.act("uv2");
+                expect(await h.values(["r[1].n", "r[2].n"])).eqls([1, 7]);
+                expect(h.warnings()).eqls(["doenet-w0200"]);
+            },
+        );
 
-        it("a name an iteration lacks changes nothing, with a warning", async () => {
-            const h = await setup(`
+        it(
+            "a name an iteration lacks changes nothing, with a warning",
+            { tags: principle("COLL-2") },
+            async () => {
+                const h = await setup(`
     <repeat name="r" for="1 2" valueName="v"><number name="n">$v</number></repeat>
     <updateValue name="uv" target="$r[1].n.nope" newValue="7" />
     `);
-            await h.act("uv");
-            expect(await h.values(["r[1].n", "r[2].n"])).eqls([1, 2]);
-            expect(h.warnings()).contains("doenet-w0044");
-        });
+                await h.act("uv");
+                expect(await h.values(["r[1].n", "r[2].n"])).eqls([1, 2]);
+                expect(h.warnings()).contains("doenet-w0044");
+            },
+        );
 
-        it("a wrapper of several is still only a container", async () => {
-            // `$g.value` and `$r[1].value` name nothing in a wrapper of
-            // several (COLL-3), and a bare `$r` is `w0195` at load
-            const h = await setup(`
+        it(
+            "a wrapper of several is still only a container",
+            { tags: principle("COLL-3") },
+            async () => {
+                // `$g.value` and `$r[1].value` name nothing in a wrapper of
+                // several (COLL-3), and a bare `$r` is `w0195` at load
+                const h = await setup(`
     <group name="g"><number name="a">1</number><number name="b">2</number></group>
     <repeat name="r" for="1 2" valueName="v"><number name="n">$v</number><number name="m">0</number></repeat>
     <repeat name="r1" for="1 2" valueName="v"><number name="k">$v</number></repeat>
@@ -4522,60 +4617,71 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="uv2" target="$r[1].value" newValue="7" />
     <updateValue name="uv3" target="$r1" newValue="7" />
     `);
-            expect(h.warnings()).eqls(["doenet-w0195"]);
-            await h.act("uv1");
-            await h.act("uv2");
-            await h.act("uv3");
-            expect(
-                await h.values([
-                    "g.a",
-                    "g.b",
-                    "r[1].n",
-                    "r[2].m",
-                    "r1[1].k",
-                    "r1[2].k",
-                ]),
-            ).eqls([1, 2, 1, 0, 1, 2]);
-            expect(h.warnings().filter((c) => c === "doenet-w0044").length).gt(
-                0,
-            );
-        });
+                expect(h.warnings()).eqls(["doenet-w0195"]);
+                await h.act("uv1");
+                await h.act("uv2");
+                await h.act("uv3");
+                expect(
+                    await h.values([
+                        "g.a",
+                        "g.b",
+                        "r[1].n",
+                        "r[2].m",
+                        "r1[1].k",
+                        "r1[2].k",
+                    ]),
+                ).eqls([1, 2, 1, 0, 1, 2]);
+                expect(
+                    h.warnings().filter((c) => c === "doenet-w0044").length,
+                ).gt(0);
+            },
+        );
 
-        it("an animateFromSequence follows the same rules", async () => {
-            const h = await setup(`
+        it(
+            "an animateFromSequence follows the same rules",
+            { tags: principle("COLL-2", "COLL-3") },
+            async () => {
+                const h = await setup(`
     <group name="g"><number name="n">1</number></group>
     <repeat name="r" for="1 2" valueName="v"><number name="m">0</number></repeat>
     <animateFromSequence name="a1" target="$g" from="1" to="5" animationOn />
     <animateFromSequence name="a2" target="$r.m" from="1" to="5" animationOn />
     <animateFromSequence name="a3" target="$r[2].m" from="1" to="5" animationOn />
     `);
-            for (const name of ["a1", "a2", "a3"]) {
-                await h.core.requestAction({
-                    componentIdx: await h.idx(name),
-                    actionName: "advanceAnimation",
-                    args: { previousAnimationId: "a frame" },
-                });
-            }
-            // `$r.m` names nothing (D59); it was every iteration's `m`
-            expect(await h.values(["n", "r[1].m", "r[2].m"])).eqls([2, 0, 2]);
-            expect(h.warnings()).eqls(["doenet-w0200"]);
-        });
+                for (const name of ["a1", "a2", "a3"]) {
+                    await h.core.requestAction({
+                        componentIdx: await h.idx(name),
+                        actionName: "advanceAnimation",
+                        args: { previousAnimationId: "a frame" },
+                    });
+                }
+                // `$r.m` names nothing (D59); it was every iteration's `m`
+                expect(await h.values(["n", "r[1].m", "r[2].m"])).eqls([
+                    2, 0, 2,
+                ]);
+                expect(h.warnings()).eqls(["doenet-w0200"]);
+            },
+        );
 
-        it("a setting of the wrapper's own is the wrapper's", async () => {
-            const h = await setup(`
+        it(
+            "a setting of the wrapper's own is the wrapper's",
+            { tags: principle("COLL-3") },
+            async () => {
+                const h = await setup(`
     <group name="g"><number name="n">1</number></group>
     <updateValue name="uv" target="$g.hide" newValue="true" type="boolean" />
     `);
-            await h.act("uv");
-            const stateVariables = await h.core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const g = Object.values(stateVariables).find(
-                (c: any) => c.componentType === "group",
-            ) as any;
-            expect(g.stateValues.hide).eq(true);
-            expect(h.warnings()).eqls([]);
-        });
+                await h.act("uv");
+                const stateVariables = await h.core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const g = Object.values(stateVariables).find(
+                    (c: any) => c.componentType === "group",
+                ) as any;
+                expect(g.stateValues.hide).eq(true);
+                expect(h.warnings()).eqls([]);
+            },
+        );
     });
 });

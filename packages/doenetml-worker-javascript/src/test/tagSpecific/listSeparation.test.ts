@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 
@@ -69,9 +70,13 @@ describe("Separating the entries of a list @group4", async () => {
         expect(texts.repeated).eq("a, ＿, b");
     });
 
-    it("number, text and boolean lists follow the same rule", async () => {
-        const { texts, stateVariables, resolvePathToNodeIdx } = await textsOf(
-            `
+    it(
+        "number, text and boolean lists follow the same rule",
+        { tags: ["internal"] },
+        async () => {
+            const { texts, stateVariables, resolvePathToNodeIdx } =
+                await textsOf(
+                    `
     <p name="numbers"><numberList name="nl">1 + 1, 3</numberList></p>
     <p name="numbersNoSpace"><numberList>1,2</numberList></p>
     <p name="numbersSpaces"><numberList>1 2 3</numberList></p>
@@ -80,29 +85,32 @@ describe("Separating the entries of a list @group4", async () => {
     <p name="textsBrackets"><textList name="tl2">f(a, b) g</textList></p>
     <p name="booleans"><booleanList>true, false</booleanList></p>
     `,
-            [
-                "numbers",
-                "numbersNoSpace",
-                "numbersSpaces",
-                "texts",
-                "textsSpaces",
-                "textsBrackets",
-                "booleans",
-            ],
-        );
-        expect(texts.numbers).eq("2, 3");
-        expect(texts.numbersNoSpace).eq("1, 2");
-        expect(texts.numbersSpaces).eq("1, 2, 3");
-        expect(texts.texts).eq("hello world, goodbye");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("tl")].stateValues.texts,
-        ).eqls(["hello world", "goodbye"]);
-        expect(texts.textsSpaces).eq("a, b, c");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("tl2")].stateValues.texts,
-        ).eqls(["f(a, b)", "g"]);
-        expect(texts.booleans).eq("true, false");
-    });
+                    [
+                        "numbers",
+                        "numbersNoSpace",
+                        "numbersSpaces",
+                        "texts",
+                        "textsSpaces",
+                        "textsBrackets",
+                        "booleans",
+                    ],
+                );
+            expect(texts.numbers).eq("2, 3");
+            expect(texts.numbersNoSpace).eq("1, 2");
+            expect(texts.numbersSpaces).eq("1, 2, 3");
+            expect(texts.texts).eq("hello world, goodbye");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("tl")].stateValues
+                    .texts,
+            ).eqls(["hello world", "goodbye"]);
+            expect(texts.textsSpaces).eq("a, b, c");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("tl2")].stateValues
+                    .texts,
+            ).eqls(["f(a, b)", "g"]);
+            expect(texts.booleans).eq("true, false");
+        },
+    );
 
     it("lists of points, vectors, intervals and tuples take either separator", async () => {
         const { texts } = await textsOf(
@@ -248,69 +256,80 @@ describe("Separating the entries of a list @group4", async () => {
         expect(texts.p6).eq("5, (1 + 2), 10, 3");
     });
 
-    it("sizes and grids take either separator", async () => {
-        const { stateVariables, resolvePathToNodeIdx } = await textsOf(
-            `
+    it(
+        "sizes and grids take either separator",
+        { tags: ["internal"] },
+        async () => {
+            const { stateVariables, resolvePathToNodeIdx } = await textsOf(
+                `
     <sideBySide name="sbs" widths="30%, 70%"><p>a</p><p>b</p></sideBySide>
     <graph name="g" grid="1, 2"><shortDescription>A grid</shortDescription></graph>
     `,
-            [],
-        );
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sbs")].stateValues
-                .widths,
-        ).eqls([30, 70]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
-        ).eqls([1, 2]);
-    });
+                [],
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sbs")].stateValues
+                    .widths,
+            ).eqls([30, 70]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .grid,
+            ).eqls([1, 2]);
+        },
+    );
 
-    it("brackets that don't balance are ignored, with an info for texts and a warning otherwise", async () => {
-        const { stateVariables, resolvePathToNodeIdx, core } = await textsOf(
-            `
+    it(
+        "brackets that don't balance are ignored, with an info for texts and a warning otherwise",
+        { tags: [...principle("DIAG-1"), "internal"] },
+        async () => {
+            const { stateVariables, resolvePathToNodeIdx, core } =
+                await textsOf(
+                    `
     <textList name="tl">a) apple, b) banana</textList>
     <mathList name="ml">f(a, b</mathList>
     <p><sum>1 2)</sum> <and>true (false</and></p>
     <graph><curve through="(0,0) (1,1) (2,0)"><bezierControls>(1, 1) (2, 2</bezierControls></curve></graph>
     <tupleList name="tpl">(1, 2) (3, 4</tupleList>
     `,
-            [],
-        );
-        expect(
-            stateVariables[await resolvePathToNodeIdx("tl")].stateValues.texts,
-        ).eqls(["a) apple", "b) banana"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ml")].stateValues
-                .numComponents,
-        ).eq(2);
+                    [],
+                );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("tl")].stateValues
+                    .texts,
+            ).eqls(["a) apple", "b) banana"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ml")].stateValues
+                    .numComponents,
+            ).eq(2);
 
-        // An info for the list of texts, where an unbalanced bracket is valid
-        // text and the list reads as written; a warning for the others,
-        // whose entries can't hold one (DIAG-1).
-        const diagnostics = getDiagnosticsByType(core);
-        const infos = diagnostics.infos.filter(
-            (d) => d.code === "doenet-i0058",
-        );
-        expect(infos.length).eq(1);
-        expect(infos[0].message).contains("<textList>");
-        const warnings = diagnostics.warnings.filter(
-            (w) => w.code === "doenet-i0058",
-        );
-        // each names the component whose text it is, not that component's
-        // parent
-        expect(warnings.length).eq(5);
-        expect(warnings[0].message).contains("<mathList>");
-        expect(warnings[1].message).contains("<sum>");
-        expect(warnings[2].message).contains("<and>");
-        expect(warnings[3].message).contains("<bezierControls>");
-        // a tuple list, whose own sugar needs balanced brackets, reads its
-        // text with them ignored and explains it too
-        expect(warnings[4].message).contains("<tupleList>");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("tpl")].stateValues
-                .numComponents,
-        ).eq(3);
-    });
+            // An info for the list of texts, where an unbalanced bracket is valid
+            // text and the list reads as written; a warning for the others,
+            // whose entries can't hold one (DIAG-1).
+            const diagnostics = getDiagnosticsByType(core);
+            const infos = diagnostics.infos.filter(
+                (d) => d.code === "doenet-i0058",
+            );
+            expect(infos.length).eq(1);
+            expect(infos[0].message).contains("<textList>");
+            const warnings = diagnostics.warnings.filter(
+                (w) => w.code === "doenet-i0058",
+            );
+            // each names the component whose text it is, not that component's
+            // parent
+            expect(warnings.length).eq(5);
+            expect(warnings[0].message).contains("<mathList>");
+            expect(warnings[1].message).contains("<sum>");
+            expect(warnings[2].message).contains("<and>");
+            expect(warnings[3].message).contains("<bezierControls>");
+            // a tuple list, whose own sugar needs balanced brackets, reads its
+            // text with them ignored and explains it too
+            expect(warnings[4].message).contains("<tupleList>");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("tpl")].stateValues
+                    .numComponents,
+            ).eq(3);
+        },
+    );
 
     it("brackets that don't balance are explained in lists whose result is invalid, and in token lists", async () => {
         // Each is split with its brackets ignored. A grid, the extrema of a
@@ -349,70 +368,84 @@ describe("Separating the entries of a list @group4", async () => {
         expect(warningCodes.filter((c) => c === "doenet-w0106").length).eq(3);
     });
 
-    it("brackets that don't balance in a select or a repeat are reported", async () => {
-        const { core, stateVariables, resolvePathToNodeIdx } = await textsOf(
-            `
+    it(
+        "brackets that don't balance in a select or a repeat are reported",
+        { tags: ["internal"] },
+        async () => {
+            const { core, stateVariables, resolvePathToNodeIdx } =
+                await textsOf(
+                    `
     <select name="s" numToSelect="2" type="text">a) b, c</select>
     <p name="r"><repeat for="(1, 2" valueName="v" type="text">[$v]</repeat></p>
     `,
-            ["r"],
-        );
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues
-                .nOptions,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("r")].stateValues.text,
-        ).eq("[(1], [2]");
-        const infos = getDiagnosticsByType(core).infos.filter(
-            (w) => w.code === "doenet-i0058",
-        );
-        expect(infos.length).eq(2);
-    });
+                    ["r"],
+                );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .nOptions,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("r")].stateValues
+                    .text,
+            ).eq("[(1], [2]");
+            const infos = getDiagnosticsByType(core).infos.filter(
+                (w) => w.code === "doenet-i0058",
+            );
+            expect(infos.length).eq(2);
+        },
+    );
 
-    it("brackets that don't balance in a select or a repeat of maths are a warning", async () => {
-        // The entries are maths (the default type), which can't hold an
-        // unbalanced bracket, so the author should change it (DIAG-1), as
-        // for a `<mathList>`; only a list of texts gives an info.
-        const { core } = await textsOf(
-            `
+    it(
+        "brackets that don't balance in a select or a repeat of maths are a warning",
+        { tags: principle("DIAG-1") },
+        async () => {
+            // The entries are maths (the default type), which can't hold an
+            // unbalanced bracket, so the author should change it (DIAG-1), as
+            // for a `<mathList>`; only a list of texts gives an info.
+            const { core } = await textsOf(
+                `
     <select numToSelect="2">(a b</select>
     <p name="r"><repeat for="(1, 2" valueName="v">[$v]</repeat></p>
     `,
-            [],
-        );
-        const diagnostics = getDiagnosticsByType(core);
-        const names = (level: { code?: string; message: string }[]) =>
-            level
-                .filter((d) => d.code === "doenet-i0058")
-                .map((d) => d.message.match(/<(\w+)>/)?.[1])
-                .sort();
-        expect(names(diagnostics.infos)).eqls([]);
-        expect(names(diagnostics.warnings)).eqls(["repeat", "select"]);
-    });
+                [],
+            );
+            const diagnostics = getDiagnosticsByType(core);
+            const names = (level: { code?: string; message: string }[]) =>
+                level
+                    .filter((d) => d.code === "doenet-i0058")
+                    .map((d) => d.message.match(/<(\w+)>/)?.[1])
+                    .sort();
+            expect(names(diagnostics.infos)).eqls([]);
+            expect(names(diagnostics.warnings)).eqls(["repeat", "select"]);
+        },
+    );
 
-    it("a copy of a list splits its text as the list does", async () => {
-        // With a comma, `hello world` is one entry, which the list keeps as
-        // text on its own beside the `<text>` child, so how it was split has
-        // to go with it into each copy.
-        const { stateVariables, resolvePathToNodeIdx } = await textsOf(
-            `
+    it(
+        "a copy of a list splits its text as the list does",
+        { tags: ["internal"] },
+        async () => {
+            // With a comma, `hello world` is one entry, which the list keeps as
+            // text on its own beside the `<text>` child, so how it was split has
+            // to go with it into each copy.
+            const { stateVariables, resolvePathToNodeIdx } = await textsOf(
+                `
     <p name="p1"><textList name="t"><text>x</text>, hello world</textList></p>
     <textList name="t2" copy="$t" />
     <textList name="t3" extend="$t" />
     <p name="p2" extend="$p1" />
     <p name="p3" copy="$p2" />
     `,
-            [],
-        );
-        for (const name of ["t", "t2", "t3", "p2.t", "p3.t"]) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .texts,
-                name,
-            ).eqls(["x", "hello world"]);
-        }
-    });
+                [],
+            );
+            for (const name of ["t", "t2", "t3", "p2.t", "p3.t"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .texts,
+                    name,
+                ).eqls(["x", "hello world"]);
+            }
+        },
+    );
 
     it("text a composite child gives is split by the rule on its own", async () => {
         // The list's own text is split as its sugar split it; text from a
@@ -443,16 +476,20 @@ describe("Separating the entries of a list @group4", async () => {
         ).eq(2);
     });
 
-    it("removeStrings separates by spaces alone, since a comma is often one", async () => {
-        const { stateVariables, resolvePathToNodeIdx } = await textsOf(
-            `
+    it(
+        "removeStrings separates by spaces alone, since a comma is often one",
+        { tags: ["internal"] },
+        async () => {
+            const { stateVariables, resolvePathToNodeIdx } = await textsOf(
+                `
     <mathInput name="mi" removeStrings=", $" />
     `,
-            [],
-        );
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues
-                .removeStrings,
-        ).eqls([",", "$"]);
-    });
+                [],
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .removeStrings,
+            ).eqls([",", "$"]);
+        },
+    );
 });

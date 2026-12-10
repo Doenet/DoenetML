@@ -755,7 +755,7 @@ describe("Curve Tag Bezier Tests @group3", async () => {
         });
     });
 
-    it("check use default bug is fixed", async () => {
+    it("check use default bug is fixed", { tags: ["internal"] }, async () => {
         const doenetML = `
         <controlVectors name="cvs">(-1,5)</controlVectors>
         <controlVectors extend="$cvs" name="cv1a" />

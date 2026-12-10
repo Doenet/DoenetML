@@ -89,7 +89,7 @@ describe("callAction tag tests @group4", async () => {
         await test_resample(core, resolvePathToNodeIdx);
     });
 
-    it("add and delete points", async () => {
+    it("add and delete points", { tags: ["internal"] }, async () => {
         const doenetML = `
     <section name="theGraphs">
       <title>The graphs</title>
@@ -293,8 +293,11 @@ describe("callAction tag tests @group4", async () => {
         await check_items(n, points);
     });
 
-    it("reloaded state does not remember deleted point coordinates", async () => {
-        const doenetML = `
+    it(
+        "reloaded state does not remember deleted point coordinates",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <graph name="g"></graph>
       
     <callAction name="addPoint" target="$g" actionName="addChildren">
@@ -306,74 +309,80 @@ describe("callAction tag tests @group4", async () => {
     </callAction>
     `;
 
-        async function check_items(point: number[]) {
-            const stateVariables = await core.returnAllStateVariables(
+            async function check_items(point: number[]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                const g = stateVariables[await resolvePathToNodeIdx("g")];
+
+                let pointNames = g.stateValues.graphicalDescendants.map(
+                    (x: any) => x.componentIdx,
+                );
+                expect(pointNames.length).eq(1);
+                expect(
+                    stateVariables[pointNames[0]].stateValues.xs.map(
+                        (x: any) => x.tree,
+                    ),
+                ).eqls(point);
+            }
+
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addPoint"),
+                core,
+            });
+
+            let point = [3, 4];
+            await check_items(point);
+
+            let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
+            let g = stateVariables[await resolvePathToNodeIdx("g")];
 
-            const g = stateVariables[await resolvePathToNodeIdx("g")];
+            await movePoint({
+                componentIdx:
+                    g.stateValues.graphicalDescendants[0].componentIdx,
+                x: -2,
+                y: 5,
+                core,
+            });
 
-            let pointNames = g.stateValues.graphicalDescendants.map(
-                (x: any) => x.componentIdx,
-            );
-            expect(pointNames.length).eq(1);
-            expect(
-                stateVariables[pointNames[0]].stateValues.xs.map(
-                    (x: any) => x.tree,
-                ),
-            ).eqls(point);
-        }
+            point = [-2, 5];
+            await check_items(point);
 
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("deletePoint"),
+                core,
+            });
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addPoint"),
-            core,
-        });
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("addPoint"),
+                core,
+            });
 
-        let point = [3, 4];
-        await check_items(point);
+            point = [3, 4];
+            await check_items(point);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let g = stateVariables[await resolvePathToNodeIdx("g")];
+            // save state and reload core to make sure state persists with point in its original position (3,4)
+            await core.saveImmediately();
+            const endingState = scoreState.state;
 
-        await movePoint({
-            componentIdx: g.stateValues.graphicalDescendants[0].componentIdx,
-            x: -2,
-            y: 5,
-            core,
-        });
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: endingState,
+            }));
 
-        point = [-2, 5];
-        await check_items(point);
-
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("deletePoint"),
-            core,
-        });
-
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("addPoint"),
-            core,
-        });
-
-        point = [3, 4];
-        await check_items(point);
-
-        // save state and reload core to make sure state persists with point in its original position (3,4)
-        await core.saveImmediately();
-        const endingState = scoreState.state;
-
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: endingState,
-        }));
-
-        await check_items(point);
-    });
+            await check_items(point);
+        },
+    );
 
     async function test_chained_actions(
         core: PublicDoenetMLCore,
@@ -476,7 +485,7 @@ describe("callAction tag tests @group4", async () => {
         expect(numbers2).not.eqls(numbers);
     }
 
-    it("chained actions", async () => {
+    it("chained actions", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="nums"><sampleRandomNumbers name="s" numSamples="7" type="discreteUniform" from="1" to="6" /></p>
@@ -501,7 +510,7 @@ describe("callAction tag tests @group4", async () => {
         await test_chained_actions(core, resolvePathToNodeIdx);
     });
 
-    it("chained actions, inside repeat", async () => {
+    it("chained actions, inside repeat", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <repeat name="sets" for="1 2">
@@ -635,9 +644,12 @@ describe("callAction tag tests @group4", async () => {
         }
     });
 
-    it("chained actions on multiple sources", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "chained actions on multiple sources",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="nums"><sampleRandomNumbers name="s" numSamples="7" type="discreteUniform" from="1" to="6" /></p>
     <p><callAction target="$s" actionName="resample" name="rs" >
       <label>roll dice and add point</label>
@@ -660,181 +672,198 @@ describe("callAction tag tests @group4", async () => {
     </callAction>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("addPoint")].stateValues
-                .hidden,
-        ).eq(true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("addPoint")]
+                    .stateValues.hidden,
+            ).eq(true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .graphicalDescendants.length,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .graphicalDescendants.length,
+            ).eq(1);
 
-        let numbers = stateVariables[
-            await resolvePathToNodeIdx("nums")
-        ].stateValues.text
-            .split(",")
-            .map(Number);
-        expect(numbers.length).eq(7);
-        for (let num of numbers) {
-            expect(Number.isInteger(num)).be.true;
-            expect(num).gte(1);
-            expect(num).lte(6);
-        }
+            let numbers = stateVariables[
+                await resolvePathToNodeIdx("nums")
+            ].stateValues.text
+                .split(",")
+                .map(Number);
+            expect(numbers.length).eq(7);
+            for (let num of numbers) {
+                expect(Number.isInteger(num)).be.true;
+                expect(num).gte(1);
+                expect(num).lte(6);
+            }
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(1);
 
-        await callAction({
-            componentIdx: await resolvePathToNodeIdx("rs"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await callAction({
+                componentIdx: await resolvePathToNodeIdx("rs"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "ps[2]",
-                    )
-                ).stateValues.latex,
-            ),
-        ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "ps[2]",
+                        )
+                    ).stateValues.latex,
+                ),
+            ).eq("(3,4)");
 
-        let pointIndices = stateVariables[
-            await resolvePathToNodeIdx("g")
-        ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
-        expect(pointIndices.length).eq(2);
-        expect(
-            stateVariables[pointIndices[0]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[pointIndices[1]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([3, 4]);
+            let pointIndices = stateVariables[
+                await resolvePathToNodeIdx("g")
+            ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
+            expect(pointIndices.length).eq(2);
+            expect(
+                stateVariables[pointIndices[0]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[pointIndices[1]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([3, 4]);
 
-        await movePoint({ componentIdx: pointIndices[1], x: -2, y: 5, core });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await movePoint({
+                componentIdx: pointIndices[1],
+                x: -2,
+                y: 5,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "ps[2]",
-                    )
-                ).stateValues.latex,
-            ),
-        ).eq("(-2,5)");
+            expect(
+                cleanLatex(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "ps[2]",
+                        )
+                    ).stateValues.latex,
+                ),
+            ).eq("(-2,5)");
 
-        pointIndices = stateVariables[
-            await resolvePathToNodeIdx("g")
-        ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
-        expect(
-            stateVariables[pointIndices[1]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([-2, 5]);
+            pointIndices = stateVariables[
+                await resolvePathToNodeIdx("g")
+            ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
+            expect(
+                stateVariables[pointIndices[1]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([-2, 5]);
 
-        let numbers2 = stateVariables[
-            await resolvePathToNodeIdx("nums")
-        ].stateValues.text
-            .split(",")
-            .map(Number);
+            let numbers2 = stateVariables[
+                await resolvePathToNodeIdx("nums")
+            ].stateValues.text
+                .split(",")
+                .map(Number);
 
-        expect(numbers2.length).eq(7);
-        for (let num of numbers2) {
-            expect(Number.isInteger(num)).be.true;
-            expect(num).gte(1);
-            expect(num).lte(6);
-        }
-        expect(numbers2).not.eqls(numbers);
+            expect(numbers2.length).eq(7);
+            for (let num of numbers2) {
+                expect(Number.isInteger(num)).be.true;
+                expect(num).gte(1);
+                expect(num).lte(6);
+            }
+            expect(numbers2).not.eqls(numbers);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(1);
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("in"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("in"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "ps[3]",
-                    )
-                ).stateValues.latex,
-            ),
-        ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "ps[3]",
+                        )
+                    ).stateValues.latex,
+                ),
+            ).eq("(3,4)");
 
-        pointIndices = stateVariables[
-            await resolvePathToNodeIdx("g")
-        ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
-        expect(pointIndices.length).eq(3);
-        expect(
-            stateVariables[pointIndices[0]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[pointIndices[1]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([-2, 5]);
-        expect(
-            stateVariables[pointIndices[2]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([3, 4]);
+            pointIndices = stateVariables[
+                await resolvePathToNodeIdx("g")
+            ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
+            expect(pointIndices.length).eq(3);
+            expect(
+                stateVariables[pointIndices[0]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[pointIndices[1]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([-2, 5]);
+            expect(
+                stateVariables[pointIndices[2]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([3, 4]);
 
-        await movePoint({ componentIdx: pointIndices[2], x: 7, y: -9, core });
+            await movePoint({
+                componentIdx: pointIndices[2],
+                x: 7,
+                y: -9,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "ps[3]",
-                    )
-                ).stateValues.latex,
-            ),
-        ).eq("(7,-9)");
+            expect(
+                cleanLatex(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "ps[3]",
+                        )
+                    ).stateValues.latex,
+                ),
+            ).eq("(7,-9)");
 
-        pointIndices = stateVariables[
-            await resolvePathToNodeIdx("g")
-        ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
-        expect(
-            stateVariables[pointIndices[2]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([7, -9]);
+            pointIndices = stateVariables[
+                await resolvePathToNodeIdx("g")
+            ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
+            expect(
+                stateVariables[pointIndices[2]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([7, -9]);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(2);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(2);
+        },
+    );
 
     it("action based on trigger", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1240,9 +1269,12 @@ describe("callAction tag tests @group4", async () => {
         expect(numbers2).eqls(numbers);
     });
 
-    it("action triggered when click, inside unnamed repeat", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "action triggered when click, inside unnamed repeat",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <repeat for="1 2">
       <graph>
         <point name="P">(-1,2)</point>
@@ -1254,115 +1286,135 @@ describe("callAction tag tests @group4", async () => {
       </callAction></p>
     </repeat>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        for (let ind = 0; ind < 2; ind++) {
-            let templateName =
-                stateVariables[await resolvePathToNodeIdx("_repeat1")]
-                    .replacements![ind].componentIdx;
+            for (let ind = 0; ind < 2; ind++) {
+                let templateName =
+                    stateVariables[await resolvePathToNodeIdx("_repeat1")]
+                        .replacements![ind].componentIdx;
 
-            let tReps = stateVariables[templateName].replacements;
-            let graphName = tReps![0].componentIdx;
-            let copyName = tReps![2].componentIdx;
-            let numsName = tReps![4].componentIdx;
+                let tReps = stateVariables[templateName].replacements;
+                let graphName = tReps![0].componentIdx;
+                let copyName = tReps![2].componentIdx;
+                let numsName = tReps![4].componentIdx;
 
-            let PName =
-                stateVariables[graphName].activeChildren[0].componentIdx;
-            let P2Name = stateVariables[copyName].replacements![0].componentIdx;
+                let PName =
+                    stateVariables[graphName].activeChildren[0].componentIdx;
+                let P2Name =
+                    stateVariables[copyName].replacements![0].componentIdx;
 
-            let numbers = stateVariables[numsName].stateValues.text
-                .split(",")
-                .map(Number);
-            expect(numbers.length).eq(7);
-            for (let num of numbers) {
-                expect(Number.isInteger(num)).be.true;
-                expect(num).gte(1);
-                expect(num).lte(6);
+                let numbers = stateVariables[numsName].stateValues.text
+                    .split(",")
+                    .map(Number);
+                expect(numbers.length).eq(7);
+                for (let num of numbers) {
+                    expect(Number.isInteger(num)).be.true;
+                    expect(num).gte(1);
+                    expect(num).lte(6);
+                }
+
+                expect(cleanLatex(stateVariables[P2Name].stateValues.latex)).eq(
+                    "(-1,2)",
+                );
+
+                await movePoint({ componentIdx: PName, x: 3, y: -4, core });
+
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                expect(cleanLatex(stateVariables[P2Name].stateValues.latex)).eq(
+                    "(3,-4)",
+                );
+
+                let numbers2 = stateVariables[numsName].stateValues.text
+                    .split(",")
+                    .map(Number);
+
+                expect(numbers2).eqls(numbers);
+
+                await clickPoint({ componentIdx: PName, core });
+
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                numbers2 = stateVariables[numsName].stateValues.text
+                    .split(",")
+                    .map(Number);
+
+                expect(numbers2.length).eq(7);
+                for (let num of numbers2) {
+                    expect(Number.isInteger(num)).be.true;
+                    expect(num).gte(1);
+                    expect(num).lte(6);
+                }
+                expect(numbers2).not.eqls(numbers);
+                numbers = numbers2;
+
+                await movePoint({ componentIdx: PName, x: 5, y: 9, core });
+
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                expect(cleanLatex(stateVariables[P2Name].stateValues.latex)).eq(
+                    "(5,9)",
+                );
+
+                numbers2 = stateVariables[numsName].stateValues.text
+                    .split(",")
+                    .map(Number);
+
+                expect(numbers2).eqls(numbers);
+
+                await clickPoint({ componentIdx: PName, core });
+
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                numbers2 = stateVariables[numsName].stateValues.text
+                    .split(",")
+                    .map(Number);
+
+                expect(numbers2.length).eq(7);
+                for (let num of numbers2) {
+                    expect(Number.isInteger(num)).be.true;
+                    expect(num).gte(1);
+                    expect(num).lte(6);
+                }
+                expect(numbers2).not.eqls(numbers);
+                numbers = numbers2;
+
+                await movePoint({ componentIdx: PName, x: 9, y: 7, core });
+
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+
+                expect(cleanLatex(stateVariables[P2Name].stateValues.latex)).eq(
+                    "(9,7)",
+                );
+
+                numbers2 = stateVariables[numsName].stateValues.text
+                    .split(",")
+                    .map(Number);
+
+                expect(numbers2).eqls(numbers);
             }
-
-            expect(cleanLatex(stateVariables[P2Name].stateValues.latex)).eq(
-                "(-1,2)",
-            );
-
-            await movePoint({ componentIdx: PName, x: 3, y: -4, core });
-
-            stateVariables = await core.returnAllStateVariables(false, true);
-
-            expect(cleanLatex(stateVariables[P2Name].stateValues.latex)).eq(
-                "(3,-4)",
-            );
-
-            let numbers2 = stateVariables[numsName].stateValues.text
-                .split(",")
-                .map(Number);
-
-            expect(numbers2).eqls(numbers);
-
-            await clickPoint({ componentIdx: PName, core });
-
-            stateVariables = await core.returnAllStateVariables(false, true);
-
-            numbers2 = stateVariables[numsName].stateValues.text
-                .split(",")
-                .map(Number);
-
-            expect(numbers2.length).eq(7);
-            for (let num of numbers2) {
-                expect(Number.isInteger(num)).be.true;
-                expect(num).gte(1);
-                expect(num).lte(6);
-            }
-            expect(numbers2).not.eqls(numbers);
-            numbers = numbers2;
-
-            await movePoint({ componentIdx: PName, x: 5, y: 9, core });
-
-            stateVariables = await core.returnAllStateVariables(false, true);
-
-            expect(cleanLatex(stateVariables[P2Name].stateValues.latex)).eq(
-                "(5,9)",
-            );
-
-            numbers2 = stateVariables[numsName].stateValues.text
-                .split(",")
-                .map(Number);
-
-            expect(numbers2).eqls(numbers);
-
-            await clickPoint({ componentIdx: PName, core });
-
-            stateVariables = await core.returnAllStateVariables(false, true);
-
-            numbers2 = stateVariables[numsName].stateValues.text
-                .split(",")
-                .map(Number);
-
-            expect(numbers2.length).eq(7);
-            for (let num of numbers2) {
-                expect(Number.isInteger(num)).be.true;
-                expect(num).gte(1);
-                expect(num).lte(6);
-            }
-            expect(numbers2).not.eqls(numbers);
-            numbers = numbers2;
-
-            await movePoint({ componentIdx: PName, x: 9, y: 7, core });
-
-            stateVariables = await core.returnAllStateVariables(false, true);
-
-            expect(cleanLatex(stateVariables[P2Name].stateValues.latex)).eq(
-                "(9,7)",
-            );
-
-            numbers2 = stateVariables[numsName].stateValues.text
-                .split(",")
-                .map(Number);
-
-            expect(numbers2).eqls(numbers);
-        }
-    });
+        },
+    );
 
     it("action triggered when object focused", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1521,7 +1573,7 @@ describe("callAction tag tests @group4", async () => {
         expect(numbers2).eqls(numbers);
     });
 
-    it("chained updates based on trigger", async () => {
+    it("chained updates based on trigger", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="g">
@@ -1812,7 +1864,7 @@ describe("callAction tag tests @group4", async () => {
         expect(numbers2).eqls(numbers);
     });
 
-    it("triggerWhen supersedes chaining", async () => {
+    it("triggerWhen supersedes chaining", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="g">
@@ -2104,7 +2156,7 @@ describe("callAction tag tests @group4", async () => {
         expect(numbers2).eqls(numbers);
     });
 
-    it("triggerSet", async () => {
+    it("triggerSet", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph name="g">
@@ -2230,9 +2282,12 @@ describe("callAction tag tests @group4", async () => {
         expect(numbers2).not.eqls(numbers);
     });
 
-    it("triggerSet and chain to callAction", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "triggerSet and chain to callAction",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <point name="P">(1,2)</point>
     </graph>
@@ -2257,140 +2312,145 @@ describe("callAction tag tests @group4", async () => {
     <callAction name="sub" target="$ans" actionName="submitAnswer" triggerWith="$tset" />
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("rs")].stateValues.hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("addPoint")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sub")].stateValues
-                .hidden,
-        ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("rs")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("addPoint")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sub")].stateValues
+                    .hidden,
+            ).eq(true);
 
-        let mathInputName =
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .inputChildren[0].componentIdx;
+            let mathInputName =
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .inputChildren[0].componentIdx;
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: mathInputName,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: mathInputName,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .justSubmitted,
-        ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .justSubmitted,
+            ).eq(false);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .graphicalDescendants.length,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .graphicalDescendants.length,
+            ).eq(1);
 
-        let numbers = stateVariables[
-            await resolvePathToNodeIdx("nums")
-        ].stateValues.text
-            .split(",")
-            .map(Number);
-        expect(numbers.length).eq(7);
-        for (let num of numbers) {
-            expect(Number.isInteger(num)).be.true;
-            expect(num).gte(1);
-            expect(num).lte(6);
-        }
+            let numbers = stateVariables[
+                await resolvePathToNodeIdx("nums")
+            ].stateValues.text
+                .split(",")
+                .map(Number);
+            expect(numbers.length).eq(7);
+            for (let num of numbers) {
+                expect(Number.isInteger(num)).be.true;
+                expect(num).gte(1);
+                expect(num).lte(6);
+            }
 
-        await triggerActions({
-            componentIdx: await resolvePathToNodeIdx("tset"),
-            core,
-        });
+            await triggerActions({
+                componentIdx: await resolvePathToNodeIdx("tset"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "ps[2]",
-                    )
-                ).stateValues.latex,
-            ),
-        ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "ps[2]",
+                        )
+                    ).stateValues.latex,
+                ),
+            ).eq("(3,4)");
 
-        let pointNames = stateVariables[
-            await resolvePathToNodeIdx("g")
-        ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
-        expect(pointNames.length).eq(2);
-        expect(
-            stateVariables[pointNames[0]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[pointNames[1]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([3, 4]);
+            let pointNames = stateVariables[
+                await resolvePathToNodeIdx("g")
+            ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
+            expect(pointNames.length).eq(2);
+            expect(
+                stateVariables[pointNames[0]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[pointNames[1]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([3, 4]);
 
-        await movePoint({ componentIdx: pointNames[1], x: -2, y: 5, core });
+            await movePoint({ componentIdx: pointNames[1], x: -2, y: 5, core });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "ps[2]",
-                    )
-                ).stateValues.latex,
-            ),
-        ).eq("(-2,5)");
+            expect(
+                cleanLatex(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "ps[2]",
+                        )
+                    ).stateValues.latex,
+                ),
+            ).eq("(-2,5)");
 
-        pointNames = stateVariables[
-            await resolvePathToNodeIdx("g")
-        ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
-        expect(
-            stateVariables[pointNames[1]].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([-2, 5]);
+            pointNames = stateVariables[
+                await resolvePathToNodeIdx("g")
+            ].stateValues.graphicalDescendants.map((x: any) => x.componentIdx);
+            expect(
+                stateVariables[pointNames[1]].stateValues.xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([-2, 5]);
 
-        let numbers2 = stateVariables[
-            await resolvePathToNodeIdx("nums")
-        ].stateValues.text
-            .split(",")
-            .map(Number);
-        expect(numbers2.length).eq(7);
-        for (let num of numbers2) {
-            expect(Number.isInteger(num)).be.true;
-            expect(num).gte(1);
-            expect(num).lte(6);
-        }
-        expect(numbers2).not.eqls(numbers);
+            let numbers2 = stateVariables[
+                await resolvePathToNodeIdx("nums")
+            ].stateValues.text
+                .split(",")
+                .map(Number);
+            expect(numbers2.length).eq(7);
+            for (let num of numbers2) {
+                expect(Number.isInteger(num)).be.true;
+                expect(num).gte(1);
+                expect(num).lte(6);
+            }
+            expect(numbers2).not.eqls(numbers);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .justSubmitted,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(1);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .justSubmitted,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+        },
+    );
 
-    it("chaining with updateValue", async () => {
+    it("chaining with updateValue", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="nums"><sampleRandomNumbers name="s" numSamples="7" type="discreteUniform" from="1" to="6" /></p>
@@ -2585,7 +2645,7 @@ describe("callAction tag tests @group4", async () => {
         await test_in_graph(doenetMLsnippet, moveButton);
     });
 
-    it("buttons can be styled", async () => {
+    it("buttons can be styled", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>

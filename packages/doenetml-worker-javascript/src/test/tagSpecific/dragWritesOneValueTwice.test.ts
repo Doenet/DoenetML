@@ -54,36 +54,39 @@ describe("A drag that writes one value twice @group3", async () => {
     ];
 
     for (const doenetML of documents) {
-        it(`the first coordinate's write wins: ${doenetML}`, async () => {
-            for (const asList of [true, false]) {
-                for (const transient of [true, false]) {
-                    setRepeatListsEnabled(asList);
-                    const { core, resolvePathToNodeIdx } = await createTestCore(
-                        { doenetML },
-                    );
-                    setRepeatListsEnabled(true);
-                    await core.requestAction({
-                        componentIdx: await firstPointDrawn(
-                            core,
-                            resolvePathToNodeIdx,
-                        ),
-                        actionName: "movePoint",
-                        args: { x: 3, y: 4, transient },
-                    });
-                    const stateValues = (
-                        await core.returnAllStateVariables(false, true)
-                    )[await resolvePathToNodeIdx("a")].stateValues;
-                    const value =
-                        stateValues.numbers?.[0] ??
-                        stateValues.value?.tree ??
-                        stateValues.value;
-                    expect(
-                        value,
-                        `repeat lists ${asList}, transient ${transient}`,
-                    ).eq(3);
+        it(
+            `the first coordinate's write wins: ${doenetML}`,
+            { tags: ["internal"] },
+            async () => {
+                for (const asList of [true, false]) {
+                    for (const transient of [true, false]) {
+                        setRepeatListsEnabled(asList);
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({ doenetML });
+                        setRepeatListsEnabled(true);
+                        await core.requestAction({
+                            componentIdx: await firstPointDrawn(
+                                core,
+                                resolvePathToNodeIdx,
+                            ),
+                            actionName: "movePoint",
+                            args: { x: 3, y: 4, transient },
+                        });
+                        const stateValues = (
+                            await core.returnAllStateVariables(false, true)
+                        )[await resolvePathToNodeIdx("a")].stateValues;
+                        const value =
+                            stateValues.numbers?.[0] ??
+                            stateValues.value?.tree ??
+                            stateValues.value;
+                        expect(
+                            value,
+                            `repeat lists ${asList}, transient ${transient}`,
+                        ).eq(3);
+                    }
                 }
-            }
-        });
+            },
+        );
     }
 
     it("a square's size follows its first coordinate while a corner is dragged and on release (#1510)", async () => {
