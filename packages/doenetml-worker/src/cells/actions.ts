@@ -614,6 +614,38 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             pairs: [[cellOf(t, c, "open"), 0]],
         }),
     },
+    // chemistry group
+    // An orbital diagram input's actions are the core's: a row's label
+    // passed as the string id of its text, a selection as its index.
+    orbitalDiagramInput: {
+        ...coreActs([
+            "addRow",
+            "removeRow",
+            "addBox",
+            "removeBox",
+            "addUpArrow",
+            "addDownArrow",
+            "removeArrow",
+        ]),
+        updateRowText: (t, c, { newValue }) => ({
+            kind: "act",
+            component: c,
+            action: "updateRowText",
+            args: [t.core.intern(String(newValue ?? ""))],
+        }),
+        selectRow: (_t, c, { index }) => ({
+            kind: "act",
+            component: c,
+            action: "selectRow",
+            args: [Number(index)],
+        }),
+        selectBox: (_t, c, { index }) => ({
+            kind: "act",
+            component: c,
+            action: "selectBox",
+            args: [Number(index)],
+        }),
+    },
 };
 
 // A container's button submitting every answer it holds (ADR 0097): the

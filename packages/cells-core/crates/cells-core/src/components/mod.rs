@@ -25,6 +25,8 @@ pub(crate) mod structure;
 pub(crate) mod test_only;
 pub mod types;
 pub(crate) mod values;
+// chemistry group
+pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
@@ -471,6 +473,13 @@ component_types! {
     PretzelProblem => inputs::pretzel::problem::DEFINITION,
     /// The box a `<pretzel>`'s problem owns.
     PretzelResponse => inputs::pretzel::response::DEFINITION,
+    // chemistry group
+    Atom => chemistry::atom::DEFINITION,
+    Ion => chemistry::ion::DEFINITION,
+    IonicCompound => chemistry::ionic_compound::DEFINITION,
+    ElectronConfiguration => chemistry::electron_configuration::DEFINITION,
+    OrbitalDiagram => chemistry::orbital_diagram::DEFINITION,
+    OrbitalDiagramInput => chemistry::orbital_diagram_input::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

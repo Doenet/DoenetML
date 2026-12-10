@@ -791,7 +791,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
         | SymKind::MathOperator
-        | SymKind::Lorem => {
+        | SymKind::Lorem
+        | SymKind::Chem { .. } => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -1116,6 +1117,11 @@ fn run_text(
                 (Some(text), Some(t)) => t.intern(&text),
                 (Some(_), None) => f64::NAN,
             };
+        }
+        // chemistry group
+        SymKind::Chem { f } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = crate::sym::chemistry::run(f, engine, texts, &vals);
         }
         _ => unreachable!("not a text operation"),
     }

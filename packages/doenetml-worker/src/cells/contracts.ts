@@ -1159,6 +1159,25 @@ function flaggedPoint(open: (r: Reads, c: number) => boolean): Contract {
     };
 }
 
+// chemistry group
+/** A chemistry component drawn as math: the LaTeX its `latex` prop holds,
+ * which the core makes (`\text{Fe}^{2+}`). */
+const CHEMISTRY_MATH: Contract = {
+    name: () => "math",
+    props: (r, c) => ({ latex: r.text(c, "latex"), renderMode: "inline" }),
+    noChildren: true,
+};
+
+/** An orbital diagram's rows, from the JSON the core holds them as; one
+ * empty row for none. */
+function diagramRows(json: string): unknown {
+    try {
+        return JSON.parse(json);
+    } catch {
+        return [{ orbitalText: "", boxes: [] }];
+    }
+}
+
 export const CONTRACTS: Record<string, Contract> = {
     document: {},
     p: {},
@@ -1998,6 +2017,27 @@ export const CONTRACTS: Record<string, Contract> = {
     // or a word (`unit` 2, 1 or 0; ADR 0114).
     lorem: {
         props: (r, c) => ({ paragraphs: r.num(c, "unit") === 2 }),
+    },
+    // chemistry group
+    // An atom, an ion, an ionic compound and an electron configuration are
+    // drawn as math, from the LaTeX the core makes of each.
+    atom: CHEMISTRY_MATH,
+    ion: CHEMISTRY_MATH,
+    ionicCompound: CHEMISTRY_MATH,
+    electronConfiguration: CHEMISTRY_MATH,
+    // A diagram is held as the JSON of its rows, as the current core's
+    // value is.
+    orbitalDiagram: {
+        props: (r, c) => ({ value: diagramRows(r.text(c, "value")) }),
+        noChildren: true,
+    },
+    orbitalDiagramInput: {
+        props: (r, c) => ({
+            ...inputPresentation(r, c),
+            rows: diagramRows(r.text(c, "rows")),
+            selectedRowIndex: r.num(c, "selectedRowIndex"),
+            selectedBoxIndex: r.num(c, "selectedBoxIndex"),
+        }),
     },
 };
 

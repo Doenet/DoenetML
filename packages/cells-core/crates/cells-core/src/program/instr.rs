@@ -480,6 +480,16 @@ pub enum SymKind {
     /// the same inputs make the same text. Missing for an item or a unit
     /// that is none of those.
     Lorem,
+    // chemistry group
+    /// A chemistry lookup or formula (`<atom>`, `<ion>`,
+    /// `<ionicCompound>`, `<electronConfiguration>`, the orbital
+    /// diagrams): what [`crate::sym::chemistry::Chem`] says, a number, a
+    /// string id it interns, or an expression handle. It reads the strings
+    /// and makes text, as a join does (ADR 0053).
+    Chem {
+        /// What it computes.
+        f: crate::sym::chemistry::Chem,
+    },
 }
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
@@ -862,7 +872,7 @@ impl SymKind {
                 | SymKind::TextChoice { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
-        )
+        ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
 
     /// Whether it is told what each input holds when it is bound
@@ -894,6 +904,7 @@ impl SymKind {
                 | SymKind::MathOperator
                 // It reads none, but runs where text is made.
                 | SymKind::Lorem
+                | SymKind::Chem { .. }
         )
     }
 
@@ -973,7 +984,7 @@ impl SymKind {
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
-        )
+        ) || matches!(self, SymKind::Chem { f } if f.makes_math())
     }
 }
 
@@ -1145,6 +1156,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
+            OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
             _ => unreachable!(),
         }
     }
@@ -1416,6 +1428,10 @@ mod arity {
             OpSpec::Sym(SymKind::MathOperator),
             OpSpec::Sym(SymKind::SimplifyAssuming { expand: false }),
             OpSpec::Sym(SymKind::MathOnBlank),
+            // chemistry group
+            OpSpec::Sym(SymKind::Chem {
+                f: crate::sym::chemistry::Chem::Ion(crate::sym::chemistry::IonPart::Text),
+            }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1555,12 +1571,14 @@ mod arity {
                     SymKind::MathOnBlank => 73,
                     SymKind::TextFind { .. } => 74,
                     SymKind::Lorem => 75,
+                    // chemistry group
+                    SymKind::Chem { .. } => 76,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 104;
+    const N_TAGS: usize = 105;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

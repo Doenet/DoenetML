@@ -18,6 +18,8 @@ pub(crate) mod subset;
 pub(crate) mod tape;
 pub(crate) mod tree;
 pub(crate) mod workarounds;
+// chemistry group
+pub(crate) mod chemistry;
 
 pub use compare::{CompareOpts, SetRel};
 pub use display::Display;
@@ -26,6 +28,8 @@ pub use extract::Extract;
 pub use parse_opts::ParseOpts;
 pub use subset::SubsetPart;
 pub use tree::{Leaf, Shape, Tree};
+// chemistry group
+pub use chemistry::{Chem, Column, CompoundPart, IonPart};
 
 crate::index::index_type! {
     /// An expression in the [`Engine`]: a position in its store. A math
