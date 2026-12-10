@@ -29,7 +29,7 @@ import type { DoenetMLFlags } from "../../../../doenetml/src/flags";
 import util from "util";
 import { createTestCoreRust } from "./test-core-rust";
 import { registerTestCore } from "./errorsAfterLoad";
-import { traceCore } from "./trace-internal-reads";
+import { traceCore, traceResolver } from "./trace-internal-reads";
 import type { ErrorsAfterLoad } from "../../core/DiagnosticsManager";
 
 const origLog = console.log;
@@ -376,7 +376,7 @@ async function createTestCoreJavascript({
         // Records the test's reads of private state when
         // `DOENET_TRACE_INTERNAL` is set; the core itself otherwise.
         core: traceCore(core),
-        rustCore,
+        rustCore: traceResolver(rustCore),
         resolvePathToNodeIdx,
         scoreState,
         pendingReports,

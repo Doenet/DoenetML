@@ -197,8 +197,8 @@ when it runs, as [`AGENTS.md`](../../AGENTS.md) ("Tagging tests by principle") s
   core wrapped (`T/utils/trace-internal-reads.ts`, off unless `DOENET_TRACE_INTERNAL` names a
   directory) and records, per test, each read of a `stateValues` name the schema doesn't list as
   a property; of an entry's `activeChildren`, `replacements` or `sharedParameters`; each read or
-  write of `core.core`, other than its `diagnostics` and `saveImmediately`; and each call of
-  `takeErrorsReportedAfterLoad`. Reads by the action helpers of `T/utils/actions.ts` don't count.
+  write of `core.core`, other than its `diagnostics` and `saveImmediately`; each call of
+  `takeErrorsReportedAfterLoad`; and each use of `rustCore`, the JavaScript core's resolver. Reads by the action helpers of `T/utils/actions.ts` don't count.
   `scripts/trace-internal-report.ts` compares the run with the tags.
 - What the run can't see is tagged by hand: a test that calls a module of the JavaScript core
   instead of loading a document (`T/utils/validCombinations.test.ts`,

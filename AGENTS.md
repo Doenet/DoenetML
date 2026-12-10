@@ -132,7 +132,8 @@ it("drags a polygon rigidly", { tags: principle("INTERACTION-1.4") }, async () =
   - read of a `stateValues` name that no component in `packages/static-assets/src/generated/doenet-schema.json` lists as a property;
   - read of an entry's `activeChildren`, `replacements` or `sharedParameters`;
   - read or write of `core.core.<anything>` (`componentInfoObjects` included), other than `core.core.diagnostics` and `core.core.saveImmediately`, which stand for a public diagnostics list and a save;
-  - call of `takeErrorsReportedAfterLoad`, which reads the core's `DiagnosticsManager`.
+  - call of `takeErrorsReportedAfterLoad`, which reads the core's `DiagnosticsManager`;
+  - use of `rustCore`, the JavaScript core's name resolver, which `createTestCore` returns beside the core.
 
   A read made by an action helper of `utils/actions.ts` doesn't count: those read `activeChildren` only to find an input's cell, the driver layer an alternative core supplies. A test with a recorded read is `internal`; one without is not, except for what the run can't see, which is tagged by hand:
   - a test that calls a module of the JavaScript core directly instead of loading a document (`utils/validCombinations.test.ts`; `diagnostics/errorsAfterLoad.test.ts`, which unit-tests `DiagnosticsManager`): another core won't have the module;

@@ -12,7 +12,9 @@
  * - `core.core.<anything>`, read or written, other than `core.core.diagnostics` and
  *   `core.core.saveImmediately`, which stand for a public diagnostics list
  *   and a save (`componentInfoObjects` is read as `core.core.componentInfoObjects`);
- * - the errors reported after load, taken with `takeErrorsReportedAfterLoad`.
+ * - the errors reported after load, taken with `takeErrorsReportedAfterLoad`;
+ * - `rustCore.<anything>`: the JavaScript core's name resolver, which
+ *   `createTestCore` hands back beside the core.
  *
  * A read made by an action helper of `utils/actions.ts` is not recorded: those
  * read `activeChildren` only to find an input's cell, the driver layer another
@@ -280,6 +282,25 @@ export function traceCore<T extends object>(core: T): T {
                         await (value as Function).apply(target, args),
                     );
             }
+            return typeof value === "function" ? value.bind(target) : value;
+        },
+    });
+}
+
+/**
+ * The name resolver a test is given beside the core when tracing: any use of
+ * it is recorded, since it is the JavaScript core's own.
+ */
+export function traceResolver<T extends object>(rustCore: T): T {
+    if (!TRACE_DIR) {
+        return rustCore;
+    }
+    return new Proxy(rustCore, {
+        get(target, key) {
+            if (typeof key === "string" && key !== "then") {
+                traceInternalRead(`rustCore.${key}`);
+            }
+            const value = Reflect.get(target, key, target);
             return typeof value === "function" ? value.bind(target) : value;
         },
     });
