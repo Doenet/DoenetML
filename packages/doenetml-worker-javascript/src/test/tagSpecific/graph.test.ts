@@ -1506,9 +1506,12 @@ describe("Graph tag tests @group2", async () => {
         );
     });
 
-    it("a graph's grid is kept by a copy of what holds it, and is not a property (D45)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a graph's grid is kept by a copy of what holds it, and is not a property, so `$g.grid` is an error (D45, DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="sec">
         <graph grid="1 2" name="g" />
     </section>
@@ -1516,28 +1519,35 @@ describe("Graph tag tests @group2", async () => {
     <section extend="$sec" name="sec2" />
     <p name="p">$g.grid</p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues.grid,
-        ).eqls([1, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("sec2.g")].stateValues
-                .grid,
-        ).eqls([1, 2]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .grid,
+            ).eqls([1, 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("sec2.g")].stateValues
+                    .grid,
+            ).eqls([1, 2]);
 
-        // Its type would follow its value (a text or a list of numbers), so
-        // it is not a property until someone asks for it (D45 decision 4).
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("＿");
-        expect(
-            (core as any).core.diagnostics
-                .filter((d: any) => d.type !== "accessibility")
-                .map((d: any) => d.code),
-        ).eqls(["doenet-w0104"]);
-    });
+            // Its type would follow its value (a text or a list of numbers), so
+            // it is not a property until someone asks for it (D45 decision 4):
+            // a property a `<graph>` doesn't have, the error at load (D75).
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("");
+            expect(
+                (core as any).core.diagnostics
+                    .filter((d: any) => d.type !== "accessibility")
+                    .map((d: any) => d.code),
+            ).eqls(["doenet-e0106"]);
+        },
+    );
 
     // check for bug in placeholder adapter
     it(

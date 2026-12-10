@@ -463,9 +463,12 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
             },
         );
 
-        // made from a reference that names nothing, which warns (w0104)
+        // made from a reference that names nothing now (an index past the
+        // end, from a value, D75 item 2), which warns (w0104)
         const doenetML = `
-<number name="m">$nothing</number>
+<numberList name="l">7</numberList>
+<number name="z">0</number>
+<number name="m">$l[$z]</number>
 <p name="i1"><indexOf target="$m">$m y</indexOf></p>
 <p name="o1"><sort>$m 2 1</sort></p>
 `;

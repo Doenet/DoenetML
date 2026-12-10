@@ -3544,7 +3544,7 @@ describe("Sectioning tag tests @group3", async () => {
     <conditionalContent condition="$bi"><section name="extra"/></conditionalContent>
     <div>
       <group><text name="t">$s.title</text></group>
-      $s.enumeration
+      $s.sectionNumber
       <section name="s"/>
     </div>
     <problems>

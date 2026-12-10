@@ -1,11 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTestCore } from "../utils/test-core";
+import { createTestCore as createTestCoreBase } from "../utils/test-core";
 import { principle } from "../principles/principle";
 import {
     submitAnswer,
     updateMathInputValue,
     updateTextInputValue,
 } from "../utils/actions";
+
+/**
+ * Lists to read past the end of, by an index from a value: a reference that
+ * names nothing now, and might as the document runs, so it is a blank with no
+ * error (D75 item 2). (`$nothing`, which names nothing whatever the document
+ * does, is the error in its place, D75 item 1.)
+ */
+const lists = `<number name="two" hide>2</number><mathList name="noMath" hide>1</mathList><numberList name="noNumber" hide>1</numberList><booleanList name="noBool" hide>true</booleanList><textList name="noText" hide>a</textList><pointList name="noPoint" hide>(1,2)</pointList>`;
+
+/** `createTestCore`, with `lists` before a DoenetML that reads them. */
+const createTestCore: typeof createTestCoreBase = (args) =>
+    createTestCoreBase({
+        ...args,
+        doenetML: /\$no(Math|Number|Bool|Text|Point)\[/.test(args.doenetML)
+            ? lists + args.doenetML
+            : args.doenetML,
+    });
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -81,14 +98,14 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <boolean name="ne1">$mi != 1</boolean>
     <boolean name="lt1">$mi < 2</boolean>
     <boolean name="sum1">$mi + 1 != 2</boolean>
-    <boolean name="eq2">$nothing = 1</boolean>
-    <boolean name="ne2">$nothing != 1</boolean>
+    <boolean name="eq2">$noMath[$two] = 1</boolean>
+    <boolean name="ne2">$noMath[$two] != 1</boolean>
     <boolean name="ne3">$bad != 1</boolean>
     <boolean name="ne4">$a != 1</boolean>
     <boolean name="ne5">$a.submittedResponse != 1</boolean>
-    <boolean name="eqb">$nothing = $mi</boolean>
+    <boolean name="eqb">$noMath[$two] = $mi</boolean>
     <boolean name="not1">not ($mi = 1)</boolean>
-    <boolean name="not2">not ($nothing != 1)</boolean>
+    <boolean name="not2">not ($noMath[$two] != 1)</boolean>
     <boolean name="ge1">$mi >= 2</boolean>
     <boolean name="nes">$mi != $mi</boolean>
     <boolean name="mb" matchBlanks>$mi = ＿</boolean>
@@ -162,19 +179,19 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
                 doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
     <booleanList name="bl">true false</booleanList>
-    <boolean name="n1">not $nothing</boolean>
-    <boolean name="a1">$nothing and true</boolean>
-    <boolean name="o1">$nothing or true</boolean>
-    <boolean name="o2">$nothing or false</boolean>
+    <boolean name="n1">not $noMath[$two]</boolean>
+    <boolean name="a1">$noMath[$two] and true</boolean>
+    <boolean name="o1">$noMath[$two] or true</boolean>
+    <boolean name="o2">$noMath[$two] or false</boolean>
     <boolean name="n2">not $bl[5]</boolean>
-    <not name="n3">$nothing</not>
-    <and name="a2">$nothing true</and>
-    <or name="o3">$nothing true</or>
-    <text name="t1" hide="not $nothing">t1</text>
-    <text name="t2" hide="$nothing != 1">t2</text>
+    <not name="n3">$noMath[$two]</not>
+    <and name="a2">$noMath[$two] true</and>
+    <or name="o3">$noMath[$two] true</or>
+    <text name="t1" hide="not $noMath[$two]">t1</text>
+    <text name="t2" hide="$noMath[$two] != 1">t2</text>
     <text name="t3" hide="not ($mi = 1)">t3</text>
     <conditionalContent>
-      <case condition="not ($nothing = 1)"><text name="ca">A</text></case>
+      <case condition="not ($noMath[$two] = 1)"><text name="ca">A</text></case>
       <else><text name="cb">B</text></else>
     </conditionalContent>
     <answer name="ans"><award><when>not ($mi = 1)</when></award></answer>
@@ -231,14 +248,14 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <mathInput name="mi"><label>mi</label></mathInput>
     <mathInput name="i" prefill="5"><label>i</label></mathInput>
     <booleanList name="bl">true false</booleanList>
-    <boolean name="b1">$nothing</boolean>
-    <boolean name="b2">$nothing = 1</boolean>
+    <boolean name="b1">$noMath[$two]</boolean>
+    <boolean name="b2">$noMath[$two] = 1</boolean>
     <boolean name="b3" extend="$bl[$i]"/>
     <isNumber name="i1">$mi</isNumber>
-    <isInteger name="i2">$nothing</isInteger>
-    <isBetween name="i3" limits="0 2">$nothing</isBetween>
+    <isInteger name="i2">$noMath[$two]</isInteger>
+    <isBetween name="i3" limits="0 2">$noMath[$two]</isBetween>
     <matchesPattern name="m1" pattern="()^2">$mi</matchesPattern>
-    <hasSameFactoring name="h1">$nothing (x+1)</hasSameFactoring>
+    <hasSameFactoring name="h1">$noMath[$two] (x+1)</hasSameFactoring>
     <p name="p">$b1 $b2 $b3 $i1 $i2 $i3 $m1 $h1</p>
     `,
             });
@@ -281,7 +298,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     <number name="n1">$mi</number>
     <number name="n2">$mi + 1</number>
     <math name="m1">$mi + 1</math>
-    <number name="n3" convertBoolean>$nothing + 1</number>
+    <number name="n3" convertBoolean>$noMath[$two] + 1</number>
     `,
             });
             expect(await shown(core, "n1")).eq("＿");
@@ -478,10 +495,10 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
             const core = await createTestCore({
                 doenetML: `
     <boolean name="b">true</boolean>
-    <number name="n1" convertBoolean>not $nothing</number>
-    <number name="n2" convertBoolean>($nothing = 1) + 1</number>
-    <number name="n3" convertBoolean>($nothing != 1) + $b</number>
-    <number name="n4" convertBoolean>$nothing + $b</number>
+    <number name="n1" convertBoolean>not $noMath[$two]</number>
+    <number name="n2" convertBoolean>($noMath[$two] = 1) + 1</number>
+    <number name="n3" convertBoolean>($noMath[$two] != 1) + $b</number>
+    <number name="n4" convertBoolean>$noMath[$two] + $b</number>
     `,
             });
             expect(await shown(core, "n1")).eq("1");
@@ -509,7 +526,7 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     <answer name="a"><mathInput name="ami"><label>a</label></mathInput>1</answer>
     <isBlank name="i1">$mi</isBlank>
     <isBlank name="i2">$ti</isBlank>
-    <isBlank name="i3">$nothing</isBlank>
+    <isBlank name="i3">$noMath[$two]</isBlank>
     <isBlank name="i4">$bad</isBlank>
     <isBlank name="i5">$n</isBlank>
     <isBlank name="i6">$a</isBlank>
@@ -519,7 +536,7 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     <isBlank name="i10">＿</isBlank>
     <isBlank name="i11">$mi + 1</isBlank>
     <boolean name="f1">isblank($mi)</boolean>
-    <boolean name="f2">isblank($ti) and isblank($nothing)</boolean>
+    <boolean name="f2">isblank($ti) and isblank($noMath[$two])</boolean>
     <boolean name="f3">not isblank($mi)</boolean>
     <boolean name="f4">isblank($nan) or isblank($b)</boolean>
     <isBlank name="ii">$i1</isBlank>
@@ -760,8 +777,8 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
         async () => {
             const core = await createTestCore({
                 doenetML: `
-    <text name="t">x $nothing y</text>
-    <text name="v" valueOnBlank="none">x $nothing y</text>
+    <text name="t">x $noMath[$two] y</text>
+    <text name="v" valueOnBlank="none">x $noMath[$two] y</text>
     <isBlank name="i">$t</isBlank>
     <boolean name="ne">$t != hello</boolean>
     <boolean name="eq">$t = hello</boolean>
@@ -795,8 +812,8 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
         async () => {
             const core = await createTestCore({
                 doenetML: `
-    <text name="t">$nothing</text>
-    <text name="v" valueOnBlank="none">$nothing</text>
+    <text name="t">$noMath[$two]</text>
+    <text name="v" valueOnBlank="none">$noMath[$two]</text>
     <isBlank name="i">$t</isBlank>
     <isBlank name="iv">$v</isBlank>
     `,
@@ -846,27 +863,27 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
 
     <math name="m1" valueOnBlank="z">$mi</math>
     <math name="m2" valueOnBlank="z">$a.submittedResponse</math>
-    <math name="m3" valueOnBlank="z">$nothing</math>
+    <math name="m3" valueOnBlank="z">$noMath[$two]</math>
     <math name="m4" valueOnBlank="z">@</math>
     <math name="m5" valueOnBlank="z"><math>$mi</math></math>
 
     <number name="n1" valueOnBlank="7">$mi</number>
     <number name="n2" valueOnBlank="7">$a.submittedResponse</number>
-    <number name="n3" valueOnBlank="7">$nothing</number>
+    <number name="n3" valueOnBlank="7">$noMath[$two]</number>
     <number name="n4" valueOnBlank="7">$word</number>
     <number name="n5" valueOnBlank="7">$mi + 1</number>
 
     <integer name="g1" valueOnBlank="2.4">$mi</integer>
     <integer name="g2" valueOnBlank="2.4">$a.submittedResponse</integer>
-    <integer name="g3" valueOnBlank="2.4">$nothing</integer>
+    <integer name="g3" valueOnBlank="2.4">$noMath[$two]</integer>
     <integer name="g4" valueOnBlank="2.4">$word</integer>
     <integer name="g5" valueOnBlank="2.4">$mi + 1</integer>
 
     <text name="t1" valueOnBlank="none">$ti</text>
     <text name="t2" valueOnBlank="none">$at.submittedResponse</text>
-    <text name="t3" valueOnBlank="none">$nothing</text>
+    <text name="t3" valueOnBlank="none">$noMath[$two]</text>
     <text name="t4" valueOnBlank="none"><math>@</math></text>
-    <text name="t5" valueOnBlank="none"><text>$nothing</text></text>
+    <text name="t5" valueOnBlank="none"><text>$noMath[$two]</text></text>
     `;
             const core = await createTestCore({
                 doenetML,
@@ -1016,7 +1033,7 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     <math name="m" valueOnBlank="0">$mi</math>
     <number name="n" valueOnBlank="0">$mi</number>
     <integer name="g" valueOnBlank="0">$mi</integer>
-    <text name="t" valueOnBlank="none">$nothing</text>
+    <text name="t" valueOnBlank="none">$noMath[$two]</text>
     <isBlank name="im">$m</isBlank>
     <isBlank name="in">$n</isBlank>
     <isBlank name="ig">$g</isBlank>
@@ -1503,8 +1520,8 @@ describe("An empty text is the empty string, and an answer with nothing entered 
     <textInput name="ti"><label>ti</label></textInput>
     <mathInput name="mi"><label>mi</label></mathInput>
     <text name="t0"/>
-    <text name="tn">$nothing</text>
-    <text name="tb">x $nothing y</text>
+    <text name="tn">$noMath[$two]</text>
+    <text name="tb">x $noMath[$two] y</text>
     <p name="pt">[$ti]</p>
     <p name="pm">[$mi]</p>
     <text name="cat">a$ti b</text>

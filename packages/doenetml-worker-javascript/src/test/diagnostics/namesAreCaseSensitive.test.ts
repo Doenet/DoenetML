@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -435,56 +436,88 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         }
     });
 
-    it("a property in another case names nothing, with the suggestion", async () => {
-        const cases = [
-            {
-                doenetML: `<point name="P">(1,2)</point><p name="p">$P.X</p>`,
-                reference: "$P.X",
-                suggestion: "$P.x",
-            },
-            {
-                doenetML: `<point name="P">(1,2)</point><math name="a" extend="$P.X"/><p name="p">$a</p>`,
-                reference: "$P.X",
-                suggestion: "$P.x",
-            },
-            // A collection's own property and an item's, after a
-            // collection (#2569 item 5)
-            {
-                doenetML: `<p name="p"><repeat name="r" for="1 2" valueName="v">$v</repeat> $r.numitems</p>`,
-                reference: "$r.numitems",
-                suggestion: "$r.numItems",
-                text: "1, 2 ＿",
-            },
-            {
-                doenetML: `<group name="g"><repeat for="1 2" valueName="v">$v</repeat></group><p name="p">$g.numitems</p>`,
-                // through a group of one holding the repeat
-                reference: "$g.numitems",
-                suggestion: undefined,
-            },
-            {
-                doenetML: `<group name="g"><repeat for="1 2" valueName="v"><math>$v</math></repeat></group><p name="p">$g.Fixed</p>`,
-                reference: "$g.Fixed",
-                suggestion: "$g.fixed",
-            },
-        ];
-        for (const c of cases) {
-            const { text, errors, warnings } = await load(c.doenetML);
-            expect(errors, c.doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                c.doenetML,
-            ).toEqual(["doenet-w0104"]);
-            expect(warnings[0].message, c.doenetML).toContain(
-                `No referent found for reference: \`${c.reference}\``,
-            );
-            if (c.suggestion) {
+    it(
+        "a property in another case names nothing, with the suggestion (DIAG-1, DIAG-3)",
+        { tags: [...principle("DIAG-1", "DIAG-3"), "changed:D75"] },
+        async () => {
+            // A property the tag's type doesn't have is decided by the DoenetML
+            // alone: the error `doenet-e0106`, in its place (D75). After a
+            // collection or a group, the property may be an item's, so it is
+            // the warning still.
+            const cases: {
+                doenetML: string;
+                reference: string;
+                suggestion: string | undefined;
+                text?: string;
+                property?: string;
+                componentType?: string;
+            }[] = [
+                {
+                    doenetML: `<point name="P">(1,2)</point><p name="p">$P.X</p>`,
+                    reference: "$P.X",
+                    suggestion: "$P.x",
+                    property: "X",
+                    componentType: "point",
+                    text: "",
+                },
+                {
+                    doenetML: `<point name="P">(1,2)</point><math name="a" extend="$P.X"/><p name="p">$a</p>`,
+                    reference: "$P.X",
+                    suggestion: "$P.x",
+                    property: "X",
+                    componentType: "point",
+                    text: "",
+                },
+                // A collection's own property and an item's, after a
+                // collection (#2569 item 5)
+                {
+                    doenetML: `<p name="p"><repeat name="r" for="1 2" valueName="v">$v</repeat> $r.numitems</p>`,
+                    reference: "$r.numitems",
+                    suggestion: "$r.numItems",
+                    text: "1, 2 ＿",
+                },
+                {
+                    doenetML: `<group name="g"><repeat for="1 2" valueName="v">$v</repeat></group><p name="p">$g.numitems</p>`,
+                    // through a group of one holding the repeat
+                    reference: "$g.numitems",
+                    suggestion: undefined,
+                },
+                {
+                    doenetML: `<group name="g"><repeat for="1 2" valueName="v"><math>$v</math></repeat></group><p name="p">$g.Fixed</p>`,
+                    reference: "$g.Fixed",
+                    suggestion: "$g.fixed",
+                },
+            ];
+            for (const c of cases) {
+                const { text, errors, warnings } = await load(c.doenetML);
+                if (c.property) {
+                    expect(warnings, c.doenetML).toHaveLength(0);
+                    expect(
+                        errors.map((e) => e.message),
+                        c.doenetML,
+                    ).toEqual([
+                        `\`${c.reference}\` names nothing: a \`<${c.componentType}>\` has no property \`${c.property}\`. Did you mean \`${c.suggestion}\`?`,
+                    ]);
+                    expect(await text("p"), c.doenetML).eq(c.text ?? "＿");
+                    continue;
+                }
+                expect(errors, c.doenetML).toHaveLength(0);
+                expect(
+                    warnings.map((w) => w.code),
+                    c.doenetML,
+                ).toEqual(["doenet-w0104"]);
                 expect(warnings[0].message, c.doenetML).toContain(
-                    `Did you mean \`${c.suggestion}\`?`,
+                    `No referent found for reference: \`${c.reference}\``,
                 );
+                if (c.suggestion) {
+                    expect(warnings[0].message, c.doenetML).toContain(
+                        `Did you mean \`${c.suggestion}\`?`,
+                    );
+                }
+                expect(await text("p"), c.doenetML).eq(c.text ?? "＿");
             }
-            expect(await text("p"), c.doenetML).eq(c.text ?? "＿");
-        }
-    });
+        },
+    );
 
     it("a property in its own case still works", async () => {
         const { text, errors, warnings } = await load(
@@ -548,51 +581,56 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         ]);
     });
 
-    it("an array entry or its alias in another case suggests the index form (NAME-2)", async () => {
-        const cases = [
-            {
-                doenetML: `<point name="P">(1,2)</point><p name="p">$P.X1</p>`,
-                reference: "$P.X1",
-                suggestion: "$P.xs[1]",
-            },
-            {
-                doenetML: `<polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><p name="p">$poly.Vertex2</p>`,
-                reference: "$poly.Vertex2",
-                suggestion: "$poly.vertices[2]",
-            },
-            {
-                doenetML: `<polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><p name="p">$poly.VertexX2_1</p>`,
-                reference: "$poly.VertexX2_1",
-                suggestion: "$poly.vertices[2][1]",
-            },
-            {
-                // as quickly for an entry far along
-                doenetML: `<polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><p name="p">$poly.VERTEX100000</p>`,
-                reference: "$poly.VERTEX100000",
-                suggestion: "$poly.vertices[100000]",
-            },
-        ];
-        for (const c of cases) {
-            const { text, errors, warnings } = await load(c.doenetML);
-            expect(errors, c.doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                c.doenetML,
-            ).toEqual(["doenet-w0104"]);
-            expect(warnings[0].message, c.doenetML).eq(
-                `No referent found for reference: \`${c.reference}\`. Did you mean \`${c.suggestion}\`?`,
-            );
-            expect(await text("p"), c.doenetML).eq("＿");
-        }
+    it(
+        "an array entry or its alias in another case suggests the index form (NAME-2) (DIAG-1, DIAG-3)",
+        { tags: [...principle("NAME-2", "DIAG-1", "DIAG-3"), "changed:D75"] },
+        async () => {
+            const cases = [
+                {
+                    doenetML: `<point name="P">(1,2)</point><p name="p">$P.X1</p>`,
+                    reference: "$P.X1",
+                    suggestion: "$P.xs[1]",
+                },
+                {
+                    doenetML: `<polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><p name="p">$poly.Vertex2</p>`,
+                    reference: "$poly.Vertex2",
+                    suggestion: "$poly.vertices[2]",
+                },
+                {
+                    doenetML: `<polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><p name="p">$poly.VertexX2_1</p>`,
+                    reference: "$poly.VertexX2_1",
+                    suggestion: "$poly.vertices[2][1]",
+                },
+                {
+                    // as quickly for an entry far along
+                    doenetML: `<polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><p name="p">$poly.VERTEX100000</p>`,
+                    reference: "$poly.VERTEX100000",
+                    suggestion: "$poly.vertices[100000]",
+                },
+            ];
+            for (const c of cases) {
+                // the error at load, in its place (D75)
+                const { text, errors, warnings } = await load(c.doenetML);
+                expect(warnings, c.doenetML).toHaveLength(0);
+                expect(
+                    errors.map((e) => e.code),
+                    c.doenetML,
+                ).toEqual(["doenet-e0106"]);
+                expect(errors[0].message, c.doenetML).eq(
+                    `\`${c.reference}\` names nothing: a \`<${c.reference.startsWith("$P") ? "point" : "polygon"}>\` has no property \`${c.reference.split(".")[1]}\`. Did you mean \`${c.suggestion}\`?`,
+                );
+                expect(await text("p"), c.doenetML).eq("");
+            }
 
-        // and each suggestion names what the entry did
-        const { text, errors, warnings } = await load(
-            `<point name="P">(1,2)</point><polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><p name="p">$P.xs[1], $P.x1; $poly.vertices[2], $poly.vertex2; $poly.vertices[2][1], $poly.vertexX2_1</p>`,
-        );
-        expect(errors).toHaveLength(0);
-        expect(warnings).toHaveLength(0);
-        expect(await text("p")).eq("1, 1; (3, 4), (3, 4); 3, 3");
-    });
+            // and each suggestion names what the entry did
+            const { text, errors, warnings } = await load(
+                `<point name="P">(1,2)</point><polygon name="poly" vertices="(1,2) (3,4) (5,6)"/><p name="p">$P.xs[1], $P.x1; $poly.vertices[2], $poly.vertex2; $poly.vertices[2][1], $poly.vertexX2_1</p>`,
+            );
+            expect(errors).toHaveLength(0);
+            expect(warnings).toHaveLength(0);
+            expect(await text("p")).eq("1, 1; (3, 4), (3, 4); 3, 3");
+        },
+    );
 
     it("an action's target property in another case suggests the property (w0044)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

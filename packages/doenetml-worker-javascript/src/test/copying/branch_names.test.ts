@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
 
@@ -106,14 +107,20 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         expect([...diagnostics.warnings, ...diagnostics.errors]).eqls([]);
     });
 
-    it("is ambiguous with the same name beside the conditionalContent", async () => {
-        const { text, diagnostics } = await setUp(
-            `<math name="x">9</math>${sameTypeCases}<p name="p">[$x][$cc.x]</p>`,
-        );
-        expect(await text()).eq("[＿][2]");
-        expect(codes(diagnostics.warnings)).eqls(["doenet-w0105"]);
-        expect(diagnostics.warnings[0].message).contain("`$x`");
-    });
+    it(
+        "is ambiguous with the same name beside the conditionalContent, an error (DIAG-1, DIAG-7)",
+        { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+        async () => {
+            const { text, diagnostics } = await setUp(
+                `<math name="x">9</math>${sameTypeCases}<p name="p">[$x][$cc.x]</p>`,
+            );
+            // ambiguous whatever is shown, so the error in its place (D75)
+            expect(await text()).eq("[][2]");
+            expect(codes(diagnostics.warnings)).eqls([]);
+            expect(codes(diagnostics.errors)).eqls(["doenet-e0105"]);
+            expect(diagnostics.errors[0].message).contain("`$x`");
+        },
+    );
 
     it("is an error for a name of different types, as on a tag", async () => {
         // A mix of types is an error whether the reference is bare or a tag
@@ -508,16 +515,22 @@ describe("Names in the branches of a conditionalContent or a one-pick select @gr
         ]);
     });
 
-    it("a multi-pick select keeps its names private", async () => {
-        const { text, diagnostics } = await setUp(`
+    it(
+        "a multi-pick select keeps its names private, so `$x` is an error (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            const { text, diagnostics } = await setUp(`
 <select name="s" numToSelect="2">
     <option><math name="x">1</math></option>
     <option><math name="x">1</math></option>
 </select>
 <p name="p">[$x][$s[1].x][$s[2].x]</p>`);
-        expect(await text()).eq("[＿][1][1]");
-        expect(codes(diagnostics.warnings)).eqls(["doenet-w0104"]);
-    });
+            // `$x` names nothing whatever is picked: the error in its place (D75)
+            expect(await text()).eq("[][1][1]");
+            expect(codes(diagnostics.warnings)).eqls([]);
+            expect(codes(diagnostics.errors)).eqls(["doenet-e0104"]);
+        },
+    );
 
     it("a name after a one-pick select, or an index into a select's picks, is an error when an option lacks it", async () => {
         // An index after a one-pick select reaches into what it picks

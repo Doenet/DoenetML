@@ -707,6 +707,9 @@ export type MessageKey =
     | "reference-name-item-type-unreadable"
     | "reference-name-type-changes-with-branch"
     | "reference-index-into-select-of-no-options"
+    | "reference-names-nothing"
+    | "reference-names-several"
+    | "reference-property-not-on-component"
     | "reference-index-into-branches"
     | "weight-ignored-without-aggregate-scores"
     | "parsons-no-solution-blocks"
@@ -1493,6 +1496,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "reference-name-item-type-unreadable",
     "reference-name-type-changes-with-branch",
     "reference-index-into-select-of-no-options",
+    "reference-names-nothing",
+    "reference-names-several",
+    "reference-property-not-on-component",
     "reference-index-into-branches",
     "weight-ignored-without-aggregate-scores",
     "parsons-no-solution-blocks",

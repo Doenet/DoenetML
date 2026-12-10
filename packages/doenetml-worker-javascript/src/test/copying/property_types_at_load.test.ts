@@ -347,7 +347,11 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <graph name="g" grid="1 2"/>
 <p name="p">$g.grid</p>
 `);
-        expect(d.warnings.map((w) => w.split(":")[0])).eqls(["doenet-w0104"]);
+        // a property its tag doesn't have: the error at load (D75)
+        expect(d.warnings).eqls([]);
+        expect(d.errors).eqls([
+            "doenet-e0106: `$g.grid` names nothing: a `<graph>` has no property `grid`.",
+        ]);
     });
 
     it("a select whose type its text can't be read as reports it, and reads the text as math (D45 decision 7)", async () => {

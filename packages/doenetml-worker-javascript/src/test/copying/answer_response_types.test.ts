@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { responseTypes } from "../utils/responseTypes";
+import { principle } from "../principles/principle";
 import {
     submitAnswer,
     updateMathInputValue,
@@ -395,18 +396,24 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
     it("a response that may be missing has its entry's type, decided at load, and is recorded as a missing value of it", async () => {
         // D52 decision 1 (VAL-5, D37: a missing T is still a T): a text is
         // the blank `＿`, a math a blank math, a number `NaN`, and a boolean,
-        // which has no blank, `false`, as `<boolean/>` is. A reference that
-        // names nothing has no type of its own, and is a blank math.
+        // which has no blank, `false`, as `<boolean/>` is. An index past the
+        // end of a list, from a value, names nothing now and may name
+        // something later, so it is the list's type, missing (D75 item 2): a
+        // reference that names nothing whatever the document does is an error
+        // at load instead.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
+<number name="five">5</number>
+<booleanList name="bl">true</booleanList>
+<mathList name="ml">x</mathList>
 <choiceInput name="ci"><choice>dog</choice><choice>cat</choice></choiceInput>
 <pointList name="pl">(1,2)</pointList>
 <textList name="tl">a</textList>
 <answer name="a1"><award><when>$ci = dog</when></award><considerAsResponses>$ci</considerAsResponses></answer>
 <answer name="a2"><mathInput name="mi"/><award><when><number isResponse>2$mi</number> = 6</when></award></answer>
-<answer name="a3"><award><when><boolean isResponse>$nothing</boolean></when></award></answer>
+<answer name="a3"><award><when><boolean isResponse>$bl[$five]</boolean></when></award></answer>
 <answer name="a4"><award><when>true</when></award><considerAsResponses><polygon vertices="(0,0) $pl[3] (1,1)"/></considerAsResponses></answer>
-<answer name="a5"><award><when>true</when></award><considerAsResponses>$tl[2] $pl[2] $nothing</considerAsResponses></answer>
+<answer name="a5"><award><when>true</when></award><considerAsResponses>$tl[2] $pl[2] $ml[$five]</considerAsResponses></answer>
 <answer name="a6"><award><when><number isResponse>5</number> = 5</when></award></answer>
 <p name="p1">$a1.submittedResponses</p>
 <p name="p2">$a2.submittedResponses</p>
@@ -656,27 +663,28 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         expect(errors(core)).eqls([e0091("$a.currentResponses")]);
     });
 
-    it("a response naming no property of a component is a blank math at load, so the answer beside a response of another type is decided", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a response naming no property of a component is the error at load (DIAG-1, D75)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            const { core } = await createTestCore({
+                doenetML: `
 <text name="t">hi</text>
 <point name="P">(1,2)</point>
 <answer name="a"><considerAsResponses>$t.foo $P.X $t</considerAsResponses><award><when>true</when></award></answer>
 <p name="p">$a.currentResponses.t</p>
 `,
-        });
-        // `$t.foo` and `$P.X` name nothing (`doenet-w0104`), recorded as a
-        // blank math, as at run time
-        expect(errors(core)).eqls([]);
-        expect(await submitted(core, resolvePathToNodeIdx, "a")).eqls({
-            values: ["＿", "＿", "hi"],
-            types: ["math", "math", "text"],
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("hi");
-    });
+            });
+            // `$t.foo` and `$P.X` name nothing whatever the document does: a
+            // `<text>` has no `foo` and a `<point>` no `X`. Each is the error at
+            // load, in its place, keeping its suggestion (DIAG-3); it was a
+            // response recorded as a blank math before D75.
+            expect(errors(core)).eqls([
+                "doenet-e0106: `$t.foo` names nothing: a `<text>` has no property `foo`.",
+                "doenet-e0106: `$P.X` names nothing: a `<point>` has no property `X`. Did you mean `$P.x`?",
+            ]);
+        },
+    );
 
     it("isResponse written with no value on a tag made with extend, or on a collect, is read as true", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

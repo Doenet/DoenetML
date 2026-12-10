@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 
 vi.mock("hyperformula");
 
@@ -257,28 +259,37 @@ describe("container words follow the document locale @group4", () => {
             });
         });
 
-        it("keeps the pre-localization value out of an author's reach", async () => {
-            // The attribute writes to `nextLabelPreLocalize` so the derived
-            // definition can tell an unspecified attribute from a specified
-            // one. That is plumbing: `$pc.nextLabel` is the label, and the raw
-            // value behind it is not a property an author can reference.
-            const doc = `
+        it(
+            "keeps the pre-localization value out of an author's reach, an error at load (DIAG-1)",
+            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            async () => {
+                // The attribute writes to `nextLabelPreLocalize` so the derived
+                // definition can tell an unspecified attribute from a specified
+                // one. That is plumbing: `$pc.nextLabel` is the label, and the raw
+                // value behind it is not a property an author can reference.
+                const doc = `
             <paginatorControls name="pc" paginator="$pgn" nextLabel="Onward" />
             <paginator name="pgn"><section name="s1"><p>one</p></section></paginator>
             <text name="label" extend="$pc.nextLabel" />
             <text name="raw" extend="$pc.nextLabelPreLocalize" />
             `;
-            // `label` is the control: a `raw` that is not reached says
-            // something about reachability only if a reference that should
-            // resolve does. A tag extending a property its source does not
-            // have is a missing tag of its type (D37), so `raw` is a missing
-            // text, whose value is that of `<text/>`.
-            expect(await values(doc, ["label", "raw"], "value")).toEqual({
-                label: "Onward",
-                raw: "",
-            });
-            expect((await values(doc, ["raw"], "valueMissing")).raw).eq(true);
-        });
+                // `label` is the control: a `raw` that is not reached says
+                // something about reachability only if a reference that should
+                // resolve does. A property its source's tag does not have is an
+                // error at load, in place of the tag (D75).
+                expect(await values(doc, ["label"], "value")).toEqual({
+                    label: "Onward",
+                });
+                const { core } = await createTestCore({ doenetML: doc });
+                expect(
+                    getDiagnosticsByType(core).errors.map(
+                        (e) => `${e.code}: ${e.message}`,
+                    ),
+                ).eqls([
+                    "doenet-e0106: `$pc.nextLabelPreLocalize` names nothing: a `<paginatorControls>` has no property `nextLabelPreLocalize`.",
+                ]);
+            },
+        );
     });
 
     describe("a `<document lang>` written by the author", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
+import { getDiagnosticsByType } from "../utils/diagnostics";
 import { componentOrListEntry } from "../utils/list-entries";
 import { movePoint, updateMathInputValue } from "../utils/actions";
 import me from "math-expressions";
@@ -4031,40 +4032,67 @@ describe("Function Operator tag tests @group1", async () => {
         ).eq(`(${max2x}, ${round(fp(max2x), 5)})`);
     });
 
-    it("handle no child", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "handle no child (DIAG-1, DIAG-5)",
+        {
+            tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"],
+        },
+        async () => {
+            // `$nothing` names nothing, decided by the DoenetML: the error
+            // (D75). The derivative, which can't show it, is made with a
+            // blank, as before, and the error is shown after it in the
+            // paragraph (DIAG-5).
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <p name="p1"><derivative name="d1" symbolic></derivative></p>
       <p name="p2"><derivative name="d2">$nothing</derivative></p>
 
       <p name="p3">$$d1(0)</p>
       <p name="p4">$$d2(0)</p>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("\uff3f");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,
-        ).eq("NaN");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p4")].stateValues.text,
-        ).eq("NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("\uff3f");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p3")].stateValues
+                    .text,
+            ).eq("NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p4")].stateValues
+                    .text,
+            ).eq("NaN");
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p2")
+                ].activeChildren.map(
+                    (c: any) => stateVariables[c.componentIdx].componentType,
+                ),
+            ).eqls(["derivative", "_error"]);
 
-        let d1 =
-            stateVariables[await resolvePathToNodeIdx("d1")].stateValues
-                .numericalfs[0];
-        let d2 =
-            stateVariables[await resolvePathToNodeIdx("d2")].stateValues
-                .numericalfs[0];
+            let d1 =
+                stateVariables[await resolvePathToNodeIdx("d1")].stateValues
+                    .numericalfs[0];
+            let d2 =
+                stateVariables[await resolvePathToNodeIdx("d2")].stateValues
+                    .numericalfs[0];
 
-        expect(d1(0)).eqls(NaN);
-        expect(d2(0)).eqls(NaN);
-    });
+            expect(d1(0)).eqls(NaN);
+            expect(d2(0)).eqls(NaN);
+            expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+                "doenet-e0104",
+            ]);
+        },
+    );
 });

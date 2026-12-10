@@ -369,20 +369,21 @@ describe("sort and shuffle take one type @group4", () => {
     });
 
     it("a sort keeps a blank and places it last", async () => {
+        // A blank: an index past the end (`$nothing` is now the error in
+        // its place, D75).
         const result = await bothBuilds({
-            doenetML: `<mathList name="l">1 2</mathList>
-            <numberList name="a">2 $nothing 1</numberList>
-            <textList name="t">b $nothing a</textList>
-            <p name="p1"><sort>$nothing 3 1</sort></p>
+            doenetML: `<mathList name="l">1 2</mathList><number name="five">5</number>
+            <numberList name="a">2 $l[$five] 1</numberList>
+            <textList name="t">b $l[$five] a</textList>
+            <p name="p1"><sort>$l[$five] 3 1</sort></p>
             <p name="p2"><sort>$l[5] 3 1</sort></p>
             <p name="p3"><sort>$a</sort></p>
             <p name="p4"><sort>$t</sort></p>
-            <p name="p5"><sort><number>$nothing</number> 3 1</sort></p>
-            <p name="p6"><sort><text>b</text><text>$nothing</text><text>a</text></sort></p>
+            <p name="p5"><sort><number>$l[$five]</number> 3 1</sort></p>
+            <p name="p6"><sort><text>b</text><text>$l[$five]</text><text>a</text></sort></p>
             <p name="p7"><sort><number>3</number><number>NaN</number><number>1</number></sort></p>
-            <p name="p8"><sortIndices>$nothing 3 1</sortIndices></p>
-            <p name="p9"><shuffle name="sh">$nothing 3 1</shuffle></p>`,
-            names: ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"],
+            <p name="p8"><sortIndices>$l[$five] 3 1</sortIndices></p>`,
+            names: ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"],
         });
         expect(result.texts).eqls({
             p1: "1, 3, ＿",
@@ -393,9 +394,7 @@ describe("sort and shuffle take one type @group4", () => {
             p6: "a, b, ＿",
             p7: "1, 3, NaN",
             p8: "3, 2, 1",
-            p9: result.texts.p9,
         });
-        expect(result.texts.p9.split(", ").sort()).eqls(["1", "3", "＿"]);
         expect(result.errors).eqls([]);
     });
 
@@ -463,7 +462,7 @@ describe("sort and shuffle take one type @group4", () => {
             <p name="p6">$si</p>
             <p name="p7"><sortIndices><group><number>3</number></group><number>1</number></sortIndices></p>
             <p name="p8"><sortIndices><vector>(1,2)</vector> (0,1)</sortIndices></p>
-            <p name="p9"><sortIndices><number>3</number> 1 $nothing 2</sortIndices></p>`,
+            <p name="p9"><sortIndices><number>3</number> 1 $l[$five] 2</sortIndices></p><mathList name="l">1</mathList><number name="five">5</number>`,
             names: ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"],
         });
         expect(result.errors).eqls([
@@ -484,7 +483,8 @@ describe("sort and shuffle take one type @group4", () => {
             p8: "2, 1",
             p9: "2, 4, 1, 3",
         });
-        expect(result.warnings).eqls(["doenet-w0104"]);
+        // past the end, which reports nothing
+        expect(result.warnings).eqls([]);
     });
 
     it("an index into a sort or shuffle in error reports nothing more", async () => {

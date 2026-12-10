@@ -30,7 +30,8 @@ vi.mock("hyperformula");
  * - A scalar has no entries: `$m[1]` of `<math>5</math>` names nothing and is
  *   reported (`doenet-w0100`), as `$n[1]` and `$t[1]` are. So does an index
  *   past the dimensions of any value: `$P[1][1]`, `$M[1][2][3]` (#2438).
- * - An index below 1 is `doenet-w0104`; past the end is silent (#1499).
+ * - An index below 1 written as a number is the error `doenet-e0104` at
+ *   load, in its place (D75); past the end is silent (#1499).
  * - Indices pass through the entries of a list (`$pl[2][1]`).
  * - A `<spreadsheet>` is selected through `cells` (`doenet-w0182`).
  */
@@ -452,46 +453,56 @@ describe("An index into a value with entries @group4", async () => {
         expect(warnings.map((w) => w.code)).eqls(["doenet-w0100"]);
     });
 
-    it("does not read the entries by a name of their own", async () => {
-        // The entries are reached only by an index, as for any property
-        // that is not public: a property the component does not have, which
-        // is a warning (#2450).
-        for (const reference of [
-            "$mt.__valueEntries",
-            "$mt.__valueEntry1",
-            "$mm.__valueEntry2_1",
-            "$mm.__valuePath_2_1_1",
-        ]) {
-            const { text, warnings, errors, infos } =
-                await shownAndReported(reference);
-            expect(text, reference).eq("[＿]");
-            expect([...errors, ...infos], reference).eqls([]);
-            expect(
-                warnings.map((w) => w.code),
-                reference,
-            ).eqls(["doenet-w0104"]);
-        }
-    });
+    it(
+        "does not read the entries by a name of their own (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            // The entries are reached only by an index, as for any property
+            // that is not public: a property the component does not have, which
+            // is the error at load, in its place (#2450, D75).
+            for (const reference of [
+                "$mt.__valueEntries",
+                "$mt.__valueEntry1",
+                "$mm.__valueEntry2_1",
+                "$mm.__valuePath_2_1_1",
+            ]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(reference);
+                expect(text, reference).eq("[]");
+                expect([...warnings, ...infos], reference).eqls([]);
+                expect(
+                    errors.map((w) => w.code),
+                    reference,
+                ).eqls(["doenet-e0106"]);
+            }
+        },
+    );
 
-    it("names nothing below 1, quoting the whole reference", async () => {
-        for (const reference of [
-            "$mt[0]",
-            "$n[0]",
-            "$t[0]",
-            "$M[0]",
-            "$M[1][0]",
-        ]) {
-            const { text, warnings, errors, infos } =
-                await shownAndReported(reference);
-            expect(text, reference).eq("[＿]");
-            expect([...errors, ...infos], reference).eqls([]);
-            expect(
-                warnings.map((w) => w.code),
-                reference,
-            ).eqls(["doenet-w0104"]);
-            expect(warnings[0].args, reference).eqls({ reference });
-        }
-    });
+    it(
+        "names nothing below 1, quoting the whole reference (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            for (const reference of ["$mt[0]", "$n[0]", "$t[0]", "$M[0]"]) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(reference);
+                expect(text, reference).eq("[]");
+                expect([...warnings, ...infos], reference).eqls([]);
+                expect(
+                    errors.map((w) => w.code),
+                    reference,
+                ).eqls(["doenet-e0104"]);
+                expect(errors[0].args.reference, reference).eq(reference);
+            }
+            // An index into the entries of a value is followed as the document
+            // runs, so one below 1 there is the warning still (#2674 lists it as
+            // remaining).
+            const entry = await shownAndReported("$M[1][0]");
+            expect(entry.text).eq("[＿]");
+            expect([...entry.errors, ...entry.infos]).eqls([]);
+            expect(entry.warnings.map((w) => w.code)).eqls(["doenet-w0104"]);
+            expect(entry.warnings[0].args).eqls({ reference: "$M[1][0]" });
+        },
+    );
 
     it("points an index on a spreadsheet to its cells", async () => {
         for (const [reference, suggestion] of [

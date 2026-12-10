@@ -369,6 +369,8 @@ describe("Legend tag tests @group3", async () => {
     </setup>
 
     <p>display closed swatches: <booleanInput name="closedSwatches" /></p>
+    <number name="five">5</number>
+    <group name="gp" hide><point>(0,0)</point></group>
 
     <graph>
       <lineSegment styleNumber="3" />
@@ -387,7 +389,7 @@ describe("Legend tag tests @group3", async () => {
         <label>second one <m>x^2</m></label>
         <label forObject="$B">targeted point <m>B</m></label>
         <label>third one</label>
-        <label forObject="$incorrect">This will be unused</label>
+        <label forObject="$gp[$five]">This will be unused</label>
         <label>fourth one</label>
       </legend>
     </graph>

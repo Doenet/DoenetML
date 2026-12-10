@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
 import { cleanLatex } from "../utils/math";
 import {
@@ -2196,14 +2197,17 @@ ${moduleDefinition}
         // `<group>`'s child would be. A bare `$xmin` there names both, in an
         // attribute on the copy as anywhere else in that scope. The copied
         // `xmin` takes no part: it is not written there (#2403).
-        it("attribute value is ambiguous when the module's definition is written beside the outer component, as anywhere in that scope", async () => {
-            for (const outer of [
-                `<number name="xmin">-3</number>`,
-                `<group name="xmin"><number>-3</number></group>`,
-                `<sequence name="xmin" from="-3" to="-3" />`,
-                `<mathList name="xmin">-3</mathList>`,
-            ]) {
-                const doenetML = `
+        it(
+            "attribute value is ambiguous when the module's definition is written beside the outer component, as anywhere in that scope, an error (DIAG-1)",
+            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            async () => {
+                for (const outer of [
+                    `<number name="xmin">-3</number>`,
+                    `<group name="xmin"><number>-3</number></group>`,
+                    `<sequence name="xmin" from="-3" to="-3" />`,
+                    `<mathList name="xmin">-3</mathList>`,
+                ]) {
+                    const doenetML = `
 <setup>${outer}</setup>
 <module name="g">
     <moduleAttributes><number name="xmin">-10</number></moduleAttributes>
@@ -2212,27 +2216,31 @@ ${moduleDefinition}
 <module copy="$g" name="m" xmin="$xmin"/>
 <p name="beside">$xmin</p>
 `;
-                const { core } = await createTestCore({ doenetML });
+                    const { core } = await createTestCore({ doenetML });
 
-                const warnings = getDiagnosticsByType(core).warnings;
-                expect(
-                    warnings.map((w) => [
-                        w.code,
-                        doenetML.substring(
-                            w.position!.start.offset!,
-                            w.position!.end.offset!,
-                        ),
-                        doenetML
-                            .substring(0, w.position!.start.offset!)
-                            .split("\n").length,
-                    ]),
-                    outer,
-                ).eqls([
-                    ["doenet-w0105", "$xmin", 7],
-                    ["doenet-w0105", "$xmin", 8],
-                ]);
-            }
-        });
+                    // ambiguous whatever the document does: the error at load
+                    // (D75), a warning before
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    expect(warnings, outer).eqls([]);
+                    expect(
+                        errors.map((w) => [
+                            w.code,
+                            doenetML.substring(
+                                w.position!.start.offset!,
+                                w.position!.end.offset!,
+                            ),
+                            doenetML
+                                .substring(0, w.position!.start.offset!)
+                                .split("\n").length,
+                        ]),
+                        outer,
+                    ).eqls([
+                        ["doenet-e0105", "$xmin", 7],
+                        ["doenet-e0105", "$xmin", 8],
+                    ]);
+                }
+            },
+        );
     });
 
     describe("point in a repeat over a module-attribute list of random values", async () => {

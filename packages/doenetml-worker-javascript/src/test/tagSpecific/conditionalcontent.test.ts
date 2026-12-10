@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -1487,9 +1488,12 @@ describe("Conditional content tag tests @group2", async () => {
         expect(getDiagnosticsByType(core).warnings).eqls([]);
     });
 
-    it("copy with invalid source gets expanded", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy with invalid source gets expanded (DIAG-5, DIAG-7)",
+        { tags: [...principle("DIAG-5", "DIAG-7"), "changed:D75"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <section name="s">
   <mathInput name="n" />
   before
@@ -1499,34 +1503,39 @@ describe("Conditional content tag tests @group2", async () => {
   after
 </section>
   `,
-        });
+            });
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-
-        const stateVariables = await core.returnAllStateVariables(false, true);
-
-        // `$nada` names nothing, so it is a blank (D37)
-        const activeChildren =
-            stateVariables[await resolvePathToNodeIdx("s")].activeChildren;
-        expect(activeChildren).eqls([
-            "\n  ",
-            {
+            await updateMathInputValue({
+                latex: "1",
                 componentIdx: await resolvePathToNodeIdx("n"),
-                componentType: "mathInput",
-            },
-            "\n  before\n  ",
-            "nothing: ",
-            {
-                componentIdx: activeChildren[4].componentIdx,
-                componentType: "_missing",
-            },
-            "\n  after\n",
-        ]);
-    });
+                core,
+            });
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            // `$nada` names nothing whatever the document does, so it is the
+            // error in its place, made with the case (D75)
+            const activeChildren =
+                stateVariables[await resolvePathToNodeIdx("s")].activeChildren;
+            expect(activeChildren).eqls([
+                "\n  ",
+                {
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    componentType: "mathInput",
+                },
+                "\n  before\n  ",
+                "nothing: ",
+                {
+                    componentIdx: activeChildren[4].componentIdx,
+                    componentType: "_error",
+                },
+                "\n  after\n",
+            ]);
+        },
+    );
 
     it("use original names if no assignNames", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
