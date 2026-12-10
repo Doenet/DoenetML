@@ -69,6 +69,9 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    // values viewer group
+    Chart,
+    OrbitalDiagramInput,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -373,6 +376,12 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     delete: passThroughWithRenamedTag("del"),
     insert: passThroughWithRenamedTag("ins"),
     lorem: { component: Lorem, passthroughChildren: true },
+
+    // values viewer group
+    chart: { component: Chart, passthroughChildren: true },
+    orbitalDiagramInput: { component: OrbitalDiagramInput },
+    // A substitute over math (one over text is sent as a text).
+    substitute: { component: M },
 
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },

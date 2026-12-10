@@ -2797,3 +2797,230 @@ describe("content and display (sweep 6)", () => {
         }
     });
 });
+
+// values viewer group
+describe("values, chemistry, markup and math operators", () => {
+    /** What `root` shows under element `id`, compactly: an element as
+     * `<name>` and what its props show, followed by its children, text
+     * as written (blank text left out). */
+    function shown(
+        root: ReturnType<CellsBridge["flatDast"]>,
+        id = 0,
+    ): unknown[] {
+        const e = root.elements[id] as any;
+        return (e.children ?? []).flatMap((c: any) => {
+            if (typeof c === "string") return c.trim() ? [c.trim()] : [];
+            const el = root.elements[c.id] as any;
+            if (el.type !== "element") return [`[${el.type}] ${el.message}`];
+            const p = el.data.props ?? {};
+            const value = p.text ?? p.value ?? p.latex;
+            const head = `<${el.name}>${
+                typeof value === "string"
+                    ? value
+                    : value === undefined
+                      ? ""
+                      : JSON.stringify(value)
+            }`;
+            const kids = shown(root, c.id);
+            return [kids.length ? [head, ...kids] : head];
+        });
+    }
+
+    it("draws an orbital diagram input and carries out its actions", async () => {
+        const bridge =
+            await load(`<orbitalDiagramInput name="o" prefill="(u,d) (u)" prefillLabel="1s 2s"><label>Diagram</label></orbitalDiagramInput>
+<orbitalDiagram name="od" extend="$o"/>`);
+        const element = () =>
+            byName(bridge.flatDast(), "orbitalDiagramInput")[0] as any;
+        const props = () => element().data.props;
+        // Its rows as drawn, the top one first.
+        expect(props()).toMatchObject({
+            label: "Diagram",
+            rows: [
+                { orbitalText: "2s", boxes: ["U"] },
+                { orbitalText: "1s", boxes: ["U", "D"] },
+            ],
+            selectedRowIndex: 0,
+            selectedBoxIndex: 0,
+        });
+        const act = (actionName: string, args: Record<string, unknown> = {}) =>
+            bridge.dispatch({
+                component: "orbitalDiagramInput",
+                actionName,
+                componentIdx: element().data.id,
+                args,
+            });
+        act("selectRow", { index: 1 });
+        act("selectBox", { index: 2 });
+        act("addUpArrow");
+        act("updateRowText", { newValue: "2p" });
+        expect(props()).toMatchObject({
+            rows: [
+                { orbitalText: "2s", boxes: ["U"] },
+                { orbitalText: "2p", boxes: ["U", "DU"] },
+            ],
+            selectedRowIndex: 1,
+            selectedBoxIndex: 2,
+        });
+        act("selectRow", { index: 0 });
+        act("addRow");
+        act("addBox");
+        act("removeArrow");
+        expect(props().rows).toEqual([
+            { orbitalText: "", boxes: [""] },
+            { orbitalText: "2s", boxes: ["U"] },
+            { orbitalText: "2p", boxes: ["U", "DU"] },
+        ]);
+        // The diagram it is, drawn read-only, the first row first.
+        expect(
+            (byName(bridge.flatDast(), "orbitalDiagram")[0] as any).data.props
+                .value,
+        ).toEqual([
+            { orbitalText: "2p", boxes: ["U", "DU"] },
+            { orbitalText: "2s", boxes: ["U"] },
+            { orbitalText: "", boxes: [""] },
+        ]);
+    });
+
+    it("draws an ODE system as display math; solvers, series and periodic sets draw nothing, their references do", async () => {
+        const bridge =
+            await load(`<odeSystem name="ode" variables="x y" initialConditions="1 2"><rightHandSide>y</rightHandSide><rightHandSide>-x</rightHandSide></odeSystem>
+<p><solveEquations name="s" variables="y" minVar="-5" maxVar="5">y^3 = y</solveEquations>$s.solutions; $s.numSolutions</p>
+<p><eigenDecomposition name="e"><matrix><row>2 0</row><row>0 3</row></matrix></eigenDecomposition>$e.eigenvalues; $e.eigenvectors</p>
+<p><series name="sr">41 63 18</series>$sr.median</p>
+<p><periodicSet name="ps" offsets="pi/4 3pi/4" period="pi"/>$ps</p>`);
+        const root = bridge.flatDast();
+        const [ode] = byName(root, "math") as any[];
+        expect(ode.data.props.renderMode).toBe("align");
+        expect(ode.data.props.latex).toMatch(
+            /^\\frac\{dx\}\{dt\} &= +y\\notag\\\\\\frac\{dy\}\{dt\} &= +-x\\notag\\\\x\(0\) &= 1\\notag\\\\y\(0\) &= 2\\notag$/,
+        );
+        // Its right-hand sides are what it is made of, not drawn.
+        expect(ode.children).toEqual([]);
+        expect(shown(root).slice(1)).toEqual([
+            ["<p>", "<math>-1, 0, 1", ";", "<number>3"],
+            [
+                "<p>",
+                "<math>2, 3",
+                ";",
+                "<math>\\left( 1, 0 \\right), \\left( 0, 1 \\right)",
+            ],
+            ["<p>", "<number>41"],
+            // As the current viewer, which has no renderer for it.
+            "<p>",
+        ]);
+    });
+
+    it("draws a chart of a type as its values; of none, nothing", async () => {
+        const bridge =
+            await load(`<chart type=" Bar " categories="A B C" shortDescription="Counts">4 9 2</chart>
+<chart>4 9</chart>`);
+        const root = bridge.flatDast();
+        expect(
+            (byName(root, "chart") as any[]).map((c) => c.data.props),
+        ).toEqual([
+            {
+                chartType: "bar",
+                categories: ["A", "B", "C"],
+                shortDescription: "Counts",
+            },
+            { chartType: null, categories: [], shortDescription: "" },
+        ]);
+        expect(shown(root)[0]).toEqual([
+            "<chart>",
+            "<number>4",
+            "<number>9",
+            "<number>2",
+        ]);
+    });
+
+    it("draws text markup, a given answer, placeholder text and DoenetML as the current viewer does", async () => {
+        const bridge =
+            await load(`<p>Old <delete>gone</delete> new <insert>added</insert>.</p>
+<givenAnswer><p>3</p></givenAnswer>
+<graph><shortDescription>a point</shortDescription><description><p>long</p></description><annotations><annotation ref="$P" text="a point"/></annotations><point name="P">(1,2)</point></graph>
+<spreadsheet><cellBlock><row><cell>a</cell><cell>b</cell></row></cellBlock></spreadsheet>
+<p><lorem generateWords="2"/></p>
+<lorem generateParagraphs="1"/>
+<p><displayDoenetML><math>x+1</math></displayDoenetML></p>`);
+        const root = bridge.flatDast();
+        const [p, answer, graph, tabular, words, paragraphs, source] = shown(
+            root,
+        ) as any[];
+        expect(p).toEqual([
+            "<p>",
+            "Old",
+            ["<delete>", "gone"],
+            "new",
+            ["<insert>", "added"],
+            ".",
+        ]);
+        expect(answer).toEqual(["<solution>", ["<p>", "3"]]);
+        expect((byName(root, "solution")[0] as any).data.props).toMatchObject({
+            sectionName: "Answer",
+            open: false,
+        });
+        // Neither the description nor the annotations are drawn.
+        expect(graph).toEqual(["<graph>", "<point>"]);
+        expect(tabular).toEqual([
+            "<tabular>",
+            ["<row>", ["<cell>", "a"], ["<cell>", "b"]],
+        ]);
+        expect(words[1][0]).toBe("<lorem>");
+        expect(words[1]).toHaveLength(3);
+        expect(paragraphs[0]).toBe("<lorem>");
+        expect(
+            (byName(root, "lorem") as any[]).map((e) => e.data.props),
+        ).toEqual([{ paragraphs: false }, { paragraphs: true }]);
+        expect(source).toEqual(["<p>", "<text><math>x+1</math>"]);
+    });
+
+    it("draws chemistry as math and orbital diagrams, an atom's props as the current core's copies", async () => {
+        const bridge = await load(`<atom name="o" atomicNumber="8"/>
+<p><atom symbol="H"/>, <ion name="i" symbol="Na"/>, <ion symbol="O" charge="-2"/>, $i.name, $o.atomicMass</p>
+<p><ionicCompound><ion symbol="Na"/><ion symbol="Cl"/></ionicCompound></p>
+<p><electronConfiguration>1s^2 2s^2 2p^4</electronConfiguration> $o.electronConfiguration</p>
+<p>$o.orbitalDiagram</p>
+<orbitalDiagram labels="a">(ud, u d, uuu, x) u</orbitalDiagram>`);
+        expect(shown(bridge.flatDast())).toEqual([
+            "<math>\\text{O}",
+            [
+                "<p>",
+                "<math>\\text{H}",
+                ",",
+                "<math>\\text{Na}^+",
+                ",",
+                "<math>\\text{O}^{2-}",
+                ",",
+                "<text>Sodium",
+                ",",
+                "<number>16",
+            ],
+            ["<p>", "<math>\\text{Na} \\text{Cl}"],
+            [
+                "<p>",
+                "<math>1 s^{2} ~ 2 s^{2} ~ 2 p^{4}",
+                "<math>1 s^{2} ~ 2 s^{2} ~ 2 p^{4}",
+            ],
+            [
+                "<p>",
+                '<orbitalDiagram>[{"orbitalText":"1s","boxes":["UD"]},{"orbitalText":"2s","boxes":["UD"]},{"orbitalText":"2p","boxes":["UD","U","U"]}]',
+            ],
+            '<orbitalDiagram>[{"orbitalText":"a","boxes":["UD","UD","UUU",""]},{"orbitalText":"","boxes":["U"]}]',
+        ]);
+    });
+
+    it("draws the math operators: a substitute over math or text, a set's list, two tests, a split", async () => {
+        const bridge =
+            await load(`<p><substitute match="x" replacement="y">x^2+x</substitute>; <substitute type="text" match="cat" replacement="dog">a cat</substitute></p>
+<p><convertSetToList>{1,2,2,3}</convertSetToList></p>
+<p><matchesPattern pattern="()^2">y^2</matchesPattern>, <hasSameFactoring>(x+1)(x+2) <math>(x+2)(x+1)</math></hasSameFactoring></p>
+<p><split name="sp" splitBy="word">one two</split>; $sp[2]</p>`);
+        expect(shown(bridge.flatDast())).toEqual([
+            ["<p>", "<substitute>y^{2} + y", ";", "<text>a dog"],
+            ["<p>", "<convertSetToList>1, 2, 3"],
+            ["<p>", "<matchesPattern>true", ",", "<hasSameFactoring>true"],
+            ["<p>", "<text>one", ",", "<text>two", ";", "<text>two"],
+        ]);
+    });
+});
