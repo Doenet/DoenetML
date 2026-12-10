@@ -282,7 +282,7 @@ describe("A value-driven diagnostic follows its condition (B33) @group4", () => 
 
     it(
         "an index into a math follows the value from a scalar to a tuple and back",
-        { tags: [...principle("DIAG-2"), "internal"] },
+        { tags: principle("DIAG-2") },
         async () => {
             const d = await setup(`
 <mathInput name="mi" prefill="5"/>
@@ -438,7 +438,7 @@ describe("A value-driven diagnostic follows its condition (B33) @group4", () => 
 describe("Infos that follow their value, after a reload too (#2506) @group4", () => {
     it(
         "a selectRandomNumbers whose selection a reload keeps reports its error again",
-        { tags: [...principle("DIAG-6"), "internal"] },
+        { tags: principle("DIAG-6") },
         async () => {
             // Its parameter is a reference, so a save holds its selection, and
             // a reload keeps it rather than selecting again (#2468). It can't
@@ -652,7 +652,7 @@ describe("An index that names nothing in what a value shows follows it (#2506) @
 
     it(
         "an index after a group of one in one case and a group of several in another is e0094 (D74, COLL-3)",
-        { tags: [...principle("COLL-3"), "internal"] },
+        { tags: principle("COLL-3") },
         async () => {
             // A `<group>` of one math stands for the math (COLL-3), and a group
             // of two is a container, so `x` has different types in the two

@@ -625,31 +625,35 @@ describe("A reference written as a different tag is allowed only between related
         }
     });
 
-    it("a point made from a math is kept, not made again, while its value stays a tuple", async () => {
-        const { core, resolvePathToNodeIdx } = await setup(`
+    it(
+        "a point made from a math is kept, not made again, while its value stays a tuple",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await setup(`
 <mathInput name="mi" prefill="(1,2)"/>
 <math name="m">$mi</math>
 <graph><point extend="$m" name="P"/></graph>
 `);
-        /** The point the extend shows. */
-        async function pointShown() {
-            return (core as any).core._components[
-                await resolvePathToNodeIdx("P")
-            ];
-        }
-        const before = await pointShown();
-        expect(before.componentType).eq("point");
-        expect((await before.stateValues.coords).toString()).eq("(1, 2)");
+            /** The point the extend shows. */
+            async function pointShown() {
+                return (core as any).core._components[
+                    await resolvePathToNodeIdx("P")
+                ];
+            }
+            const before = await pointShown();
+            expect(before.componentType).eq("point");
+            expect((await before.stateValues.coords).toString()).eq("(1, 2)");
 
-        await updateMathInputValue({
-            latex: "(3,4)",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        const after = await pointShown();
-        expect(after === before).eq(true);
-        expect((await after.stateValues.coords).toString()).eq("(3, 4)");
-    });
+            await updateMathInputValue({
+                latex: "(3,4)",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            const after = await pointShown();
+            expect(after === before).eq(true);
+            expect((await after.stateValues.coords).toString()).eq("(3, 4)");
+        },
+    );
 
     it("a copy of the content holding a point made from a math is missing while it is", async () => {
         // The copy of the content (`<p extend>`, `$h`, an extend of `h`) is
@@ -930,9 +934,12 @@ describe("A reference written as a different tag is allowed only between related
         },
     );
 
-    it("the value of the one entry of a list whose entries are written is checked as a math's, and followed", async () => {
-        const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
-            await setup(`
+    it(
+        "the value of the one entry of a list whose entries are written is checked as a math's, and followed",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
+                await setup(`
 <mathInput name="mi" prefill="x"/>
 <mathInput name="n" prefill="1"/>
 <mathList name="ml">$mi</mathList>
@@ -940,94 +947,95 @@ describe("A reference written as a different tag is allowed only between related
 <p name="p1"><point name="P" extend="$ml"/></p>
 <p name="p3"><coords extend="$ml2"/></p>
 `);
-        const names = ["p1", "p3"];
-        let reported = new Set<string>();
-        /**
-         * The type change diagnostics reported now that were not when this
-         * was last called, errors first. One that ended is no longer
-         * reported (B33).
-         */
-        function newDiagnostics() {
-            const added = [];
-            const now = new Set<string>();
-            for (const type of ["error", "info"]) {
-                for (const d of typeChangeDiagnostics().filter(
-                    (d) => d.type === type,
-                )) {
-                    const key = JSON.stringify([d.line, d.message]);
-                    now.add(key);
-                    if (!reported.has(key)) {
-                        added.push(d);
+            const names = ["p1", "p3"];
+            let reported = new Set<string>();
+            /**
+             * The type change diagnostics reported now that were not when this
+             * was last called, errors first. One that ended is no longer
+             * reported (B33).
+             */
+            function newDiagnostics() {
+                const added = [];
+                const now = new Set<string>();
+                for (const type of ["error", "info"]) {
+                    for (const d of typeChangeDiagnostics().filter(
+                        (d) => d.type === type,
+                    )) {
+                        const key = JSON.stringify([d.line, d.message]);
+                        now.add(key);
+                        if (!reported.has(key)) {
+                            added.push(d);
+                        }
                     }
                 }
+                reported = now;
+                return added.map((d) => [d.code, d.type, d.line]);
             }
-            reported = now;
-            return added.map((d) => [d.code, d.type, d.line]);
-        }
-        async function setMath(name: string, latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
+            async function setMath(name: string, latex: string) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            /** The point the extend shows. */
+            async function pointShown() {
+                return (core as any).core._components[
+                    await resolvePathToNodeIdx("P")
+                ];
+            }
+
+            expect(await texts(names)).eqls({
+                p1: "＿",
+                p3: "＿",
             });
-        }
-        /** The point the extend shows. */
-        async function pointShown() {
-            return (core as any).core._components[
-                await resolvePathToNodeIdx("P")
-            ];
-        }
+            expect(typeChangeDiagnostics()[0].message).eq(
+                "A `<point>` can't be made from `$ml` while its value, x, isn't a tuple of coordinates, so it is missing until it is.",
+            );
+            expect(newDiagnostics()).eqls([
+                ["doenet-i0053", "info", 6],
+                ["doenet-i0053", "info", 7],
+            ]);
 
-        expect(await texts(names)).eqls({
-            p1: "＿",
-            p3: "＿",
-        });
-        expect(typeChangeDiagnostics()[0].message).eq(
-            "A `<point>` can't be made from `$ml` while its value, x, isn't a tuple of coordinates, so it is missing until it is.",
-        );
-        expect(newDiagnostics()).eqls([
-            ["doenet-i0053", "info", 6],
-            ["doenet-i0053", "info", 7],
-        ]);
+            await setMath("mi", "(1,2)");
+            expect(await texts(names)).eqls({
+                p1: "(1, 2)",
+                p3: "(1, 2)",
+            });
+            expect(newDiagnostics()).eqls([]);
+            const before = await pointShown();
+            expect(before.componentType).eq("point");
 
-        await setMath("mi", "(1,2)");
-        expect(await texts(names)).eqls({
-            p1: "(1, 2)",
-            p3: "(1, 2)",
-        });
-        expect(newDiagnostics()).eqls([]);
-        const before = await pointShown();
-        expect(before.componentType).eq("point");
+            // a value that still passes leaves the point as it was made
+            await setMath("mi", "(3,4)");
+            expect(await texts(names)).eqls({
+                p1: "(3, 4)",
+                p3: "(3, 4)",
+            });
+            expect((await pointShown()) === before).eq(true);
+            expect(newDiagnostics()).eqls([]);
 
-        // a value that still passes leaves the point as it was made
-        await setMath("mi", "(3,4)");
-        expect(await texts(names)).eqls({
-            p1: "(3, 4)",
-            p3: "(3, 4)",
-        });
-        expect((await pointShown()) === before).eq(true);
-        expect(newDiagnostics()).eqls([]);
+            await setMath("n", "2");
+            expect(await texts(names)).eqls({ p1: "(3, 4)", p3: "＿" });
+            expect(newDiagnostics()).eqls([["doenet-e0064", "info", 7]]);
 
-        await setMath("n", "2");
-        expect(await texts(names)).eqls({ p1: "(3, 4)", p3: "＿" });
-        expect(newDiagnostics()).eqls([["doenet-e0064", "info", 7]]);
+            await setMath("n", "1");
+            expect(await texts(names)).eqls({
+                p1: "(3, 4)",
+                p3: "(3, 4)",
+            });
 
-        await setMath("n", "1");
-        expect(await texts(names)).eqls({
-            p1: "(3, 4)",
-            p3: "(3, 4)",
-        });
+            await setMath("mi", "1");
+            expect(await texts(names)).eqls({ p1: "＿", p3: "＿" });
+            newDiagnostics();
 
-        await setMath("mi", "1");
-        expect(await texts(names)).eqls({ p1: "＿", p3: "＿" });
-        newDiagnostics();
-
-        // decided once the count has caught up with the values, not from
-        // the blank entry the list holds until then
-        await setMath("n", "0");
-        expect(await texts(names)).eqls({ p1: "＿", p3: "＿" });
-        expect(newDiagnostics()).eqls([["doenet-e0064", "info", 7]]);
-    });
+            // decided once the count has caught up with the values, not from
+            // the blank entry the list holds until then
+            await setMath("n", "0");
+            expect(await texts(names)).eqls({ p1: "＿", p3: "＿" });
+            expect(newDiagnostics()).eqls([["doenet-e0064", "info", 7]]);
+        },
+    );
 
     it("a boolean is not made from an interval, or a list of them, which are maths", async () => {
         // D47 decision 4: a math is not true or false

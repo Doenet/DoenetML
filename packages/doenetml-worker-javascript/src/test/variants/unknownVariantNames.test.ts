@@ -31,7 +31,7 @@ const select = `<selectFromSequence name="n" length="100000" />`;
 describe("Unknown variant names @group1", async () => {
     it(
         "variantsToInclude: an unknown name among names from variantNames",
-        { tags: principle("DIAG-5", "DIAG-7", "DIAG-4") },
+        { tags: [...principle("DIAG-5", "DIAG-7", "DIAG-4"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantNames="apple banana cherry" variantsToInclude="apple grape cherry" />
@@ -51,7 +51,7 @@ ${select}
 
     it(
         "variantsToInclude: an unknown name among letter names",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToInclude="a d c" />
@@ -68,7 +68,7 @@ ${select}
 
     it(
         "variantsToInclude: several unknown names, named in one error",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantNames="apple banana cherry" variantsToInclude="grape banana kiwi" />
@@ -84,7 +84,7 @@ ${select}
 
     it(
         "variantsToInclude: only an unknown name, from variantNames, includes every variant",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantNames="apple banana cherry" variantsToInclude="grape" />
@@ -101,7 +101,7 @@ ${select}
 
     it(
         "variantsToInclude: only an unknown name, among letter names, includes every variant",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToInclude="d" />
@@ -117,7 +117,7 @@ ${select}
 
     it(
         "variantsToInclude: a name with a space, from a list separated by commas",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToInclude="a b,c" />
@@ -133,7 +133,7 @@ ${select}
 
     it(
         "variantsToExclude: an unknown name among names from variantNames",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantNames="apple banana cherry" variantsToExclude="banana grape" />
@@ -152,7 +152,7 @@ ${select}
 
     it(
         "variantsToExclude: an unknown name among letter names",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToExclude="b d" />
@@ -168,7 +168,7 @@ ${select}
 
     it(
         "variantsToExclude: only an unknown name, from variantNames, excludes nothing",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantNames="apple banana cherry" variantsToExclude="grape" />
@@ -184,7 +184,7 @@ ${select}
 
     it(
         "variantsToExclude: only an unknown name, among letter names, excludes nothing",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToExclude="d" />
@@ -200,7 +200,7 @@ ${select}
 
     it(
         "both attributes with unknown names give an error each",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="4" variantsToInclude="a b c x" variantsToExclude="b y" />
@@ -218,27 +218,35 @@ ${select}
         },
     );
 
-    it("a name that differs only by case is the variant", async () => {
-        const { variants, errors } = await load(`
+    it(
+        "a name that differs only by case is the variant",
+        { tags: ["internal"] },
+        async () => {
+            const { variants, errors } = await load(`
 <variantControl numVariants="3" variantNames="Apple banana cherry" variantsToInclude="APPLE Cherry" variantsToExclude="BANANA" />
 ${select}
 `);
-        expect(variants).eqls(["apple", "cherry"]);
-        expect(errors.length).eq(0);
-    });
+            expect(variants).eqls(["apple", "cherry"]);
+            expect(errors.length).eq(0);
+        },
+    );
 
-    it("space around a name is not part of it", async () => {
-        const { variants, errors } = await load(`
+    it(
+        "space around a name is not part of it",
+        { tags: ["internal"] },
+        async () => {
+            const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToInclude=" a ,  c " variantsToExclude="  b  " />
 ${select}
 `);
-        expect(variants).eqls(["a", "c"]);
-        expect(errors.length).eq(0);
-    });
+            expect(variants).eqls(["a", "c"]);
+            expect(errors.length).eq(0);
+        },
+    );
 
     it(
         "an unknown name keeps the case it was written in, and variant names theirs",
-        { tags: principle("DIAG-7") },
+        { tags: [...principle("DIAG-7"), "internal"] },
         async () => {
             const { errors } = await load(`
 <variantControl numVariants="2" variantNames="Apple Banana" variantsToInclude="Grape apple" />
@@ -253,7 +261,7 @@ ${select}
 
     it(
         "an unknown name written more than once, in any case, is named once",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToInclude="a Grape grape GRAPE c a" />
@@ -269,7 +277,7 @@ ${select}
 
     it(
         "without numVariants, the hundred letter names are listed by their first and last",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             const { variants, errors } = await load(`
 <variantControl variantsToInclude="b zzz" />
@@ -285,7 +293,7 @@ ${select}
 
     it(
         "one variant, and the list of nine shortened to its first six and last",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             let { variants, errors } = await load(`
 <variantControl numVariants="1" variantsToInclude="z" />
@@ -311,7 +319,7 @@ ${select}
 
     it(
         "a name past the unique variants is not a variant",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             // two unique variants, though three are named
             const { variants, errors } = await load(`
@@ -328,7 +336,7 @@ ${select}
 
     it(
         "a name past the unique variants is not a variant in variantsToExclude",
-        { tags: principle("DIAG-5", "DIAG-7") },
+        { tags: [...principle("DIAG-5", "DIAG-7"), "internal"] },
         async () => {
             // two unique variants, though three are named; excluding `c` did
             // nothing, silently, before
@@ -346,7 +354,7 @@ ${select}
 
     it(
         "in a problem that is the only child",
-        { tags: principle("DIAG-5", "DIAG-7", "DIAG-4") },
+        { tags: [...principle("DIAG-5", "DIAG-7", "DIAG-4"), "internal"] },
         async () => {
             const doenetML = (attributes: string) => `
 <problem name="problem1">
@@ -385,7 +393,7 @@ ${select}
 
     it(
         "in a problem beside other content",
-        { tags: principle("DIAG-5", "DIAG-7", "DIAG-4") },
+        { tags: [...principle("DIAG-5", "DIAG-7", "DIAG-4"), "internal"] },
         async () => {
             const { variants, errors } = await load(
                 `
@@ -408,7 +416,7 @@ ${select}
 
     it(
         "in a section beside other content",
-        { tags: principle("DIAG-5", "DIAG-7", "DIAG-4") },
+        { tags: [...principle("DIAG-5", "DIAG-7", "DIAG-4"), "internal"] },
         async () => {
             const { variants, errors } = await load(
                 `

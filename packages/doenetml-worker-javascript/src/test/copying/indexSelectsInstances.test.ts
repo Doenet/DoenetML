@@ -1118,23 +1118,33 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
         }
     });
 
-    it("keeps the root names an unnamed component gets from its place", async () => {
-        // An index edge into a group still names the components in it,
-        // though a reference with that index names nothing: these become
-        // renderer ids, and events record them
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "keeps the root names an unnamed component gets from its place",
+        { tags: ["internal"] },
+        async () => {
+            // An index edge into a group still names the components in it,
+            // though a reference with that index names nothing: these become
+            // renderer ids, and events record them
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <repeat name="r" for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat>
     <group name="g"><text>a</text><text>b</text></group>
     `,
-        });
-        const rootNames = Object.values((core as any).core.rootNames);
-        expect(rootNames).toEqual(
-            expect.arrayContaining(["r:1:1", "r:1:2", "r:2:2", "g:1", "g:2"]),
-        );
-        expect(await resolvePathToNodeIdx("r[1][2]")).eq(-1);
-        expect(await resolvePathToNodeIdx("g[2]")).eq(-1);
-    });
+            });
+            const rootNames = Object.values((core as any).core.rootNames);
+            expect(rootNames).toEqual(
+                expect.arrayContaining([
+                    "r:1:1",
+                    "r:1:2",
+                    "r:2:2",
+                    "g:1",
+                    "g:2",
+                ]),
+            );
+            expect(await resolvePathToNodeIdx("r[1][2]")).eq(-1);
+            expect(await resolvePathToNodeIdx("g[2]")).eq(-1);
+        },
+    );
 
     it("shows a blank for an index after a setup", async () => {
         // A `<setup>` shows nothing, but an index after it names nothing,
@@ -1447,21 +1457,25 @@ describe(
             ]);
         });
 
-        it("names the iterations of a repeat that is a group's whole content from an extend of the group", async () => {
-            // `$e[1]` names the first iteration, and its name is the shortest
-            // path to it (`e:1`, not `e.r:1`). The renderer ids are these names.
-            const { core } = await createTestCore({
-                doenetML: `
+        it(
+            "names the iterations of a repeat that is a group's whole content from an extend of the group",
+            { tags: ["internal"] },
+            async () => {
+                // `$e[1]` names the first iteration, and its name is the shortest
+                // path to it (`e:1`, not `e.r:1`). The renderer ids are these names.
+                const { core } = await createTestCore({
+                    doenetML: `
     <group name="g"><repeat name="r" for="1 2" valueName="v"><math name="m">$v</math></repeat></group>
     <group name="e" extend="$g"/>
     `,
-            });
-            const rootNames = Object.values((core as any).core.rootNames);
-            expect(rootNames).toEqual(
-                expect.arrayContaining(["e:1", "e:1.m", "e:2", "e:2.m"]),
-            );
-            expect(rootNames).not.toContain("e.r:1");
-        });
+                });
+                const rootNames = Object.values((core as any).core.rootNames);
+                expect(rootNames).toEqual(
+                    expect.arrayContaining(["e:1", "e:1.m", "e:2", "e:2.m"]),
+                );
+                expect(rootNames).not.toContain("e.r:1");
+            },
+        );
 
         it("names nothing after a group holding text beside its component, and says how many it holds", async () => {
             const { text, warnings, errors, infos } = await shownAndReported(

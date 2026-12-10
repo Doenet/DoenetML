@@ -636,39 +636,43 @@ describe("Samplers and sequences as list components @group4", async () => {
         },
     );
 
-    it("letters and primes are drawn by the renderers of their types", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "letters and primes are drawn by the renderers of their types",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="pl"><sequence name="l" type="letters" from="a" to="c" /></p>
     <p name="pp"><selectPrimeNumbers name="pr" numToSelect="2" minValue="2" maxValue="3" sort /></p>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        async function drawn(name: string) {
-            return rendererState[
-                await resolvePathToNodeIdx(name)
-            ].childrenInstructions
-                .filter((child: any) => typeof child === "object" && child)
-                .map((child: any) => [
-                    child.componentType,
-                    child.rendererType,
-                    child.id,
-                    rendererState[child.componentIdx].stateValues.text,
-                ]);
-        }
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            async function drawn(name: string) {
+                return rendererState[
+                    await resolvePathToNodeIdx(name)
+                ].childrenInstructions
+                    .filter((child: any) => typeof child === "object" && child)
+                    .map((child: any) => [
+                        child.componentType,
+                        child.rendererType,
+                        child.id,
+                        rendererState[child.componentIdx].stateValues.text,
+                    ]);
+            }
 
-        expect(await drawn("pl")).eqls([
-            ["text", "text", "l:1", "a"],
-            ["text", "text", "l:2", "b"],
-            ["text", "text", "l:3", "c"],
-        ]);
-        expect(await drawn("pp")).eqls([
-            ["integer", "number", "pr:1", "2"],
-            ["integer", "number", "pr:2", "3"],
-        ]);
-    });
+            expect(await drawn("pl")).eqls([
+                ["text", "text", "l:1", "a"],
+                ["text", "text", "l:2", "b"],
+                ["text", "text", "l:3", "c"],
+            ]);
+            expect(await drawn("pp")).eqls([
+                ["integer", "number", "pr:1", "2"],
+                ["integer", "number", "pr:2", "3"],
+            ]);
+        },
+    );
 
     it("a selection that cannot be made shows its error after it", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

@@ -839,44 +839,51 @@ describe("Fixed and fixLocation of references @group4", () => {
         ).eq(false);
     });
 
-    it("a reference drawn in a fixed paragraph is fixed, so a click on it does not fire", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference drawn in a fixed paragraph is fixed, so a click on it does not fire",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup><text name="t">hello</text></setup>
     <p name="p1" fixed>$t</p>
     <p name="p2">$t</p>
     <number name="n">0</number>
     <updateValue name="uv" target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t" />
     `,
-        });
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        const nIdx = await resolvePathToNodeIdx("n");
-
-        for (const [p, fires] of [
-            ["p1", false],
-            ["p2", true],
-        ] as const) {
-            const drawn = rendererState[
-                await resolvePathToNodeIdx(p)
-            ].childrenInstructions.find((child: any) => child?.componentType);
-            expect(rendererState[drawn.componentIdx].stateValues.fixed, p).eq(
-                !fires,
-            );
-            const before = (await core.returnAllStateVariables(false, true))[
-                nIdx
-            ].stateValues.value;
-            await clickComponent({
-                componentIdx: drawn.actions.textClicked.componentIdx,
-                actionName: "textClicked",
-                core,
             });
-            const after = (await core.returnAllStateVariables(false, true))[
-                nIdx
-            ].stateValues.value;
-            expect(after - before, p).eq(fires ? 1 : 0);
-        }
-    });
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const nIdx = await resolvePathToNodeIdx("n");
+
+            for (const [p, fires] of [
+                ["p1", false],
+                ["p2", true],
+            ] as const) {
+                const drawn = rendererState[
+                    await resolvePathToNodeIdx(p)
+                ].childrenInstructions.find(
+                    (child: any) => child?.componentType,
+                );
+                expect(
+                    rendererState[drawn.componentIdx].stateValues.fixed,
+                    p,
+                ).eq(!fires);
+                const before = (
+                    await core.returnAllStateVariables(false, true)
+                )[nIdx].stateValues.value;
+                await clickComponent({
+                    componentIdx: drawn.actions.textClicked.componentIdx,
+                    actionName: "textClicked",
+                    core,
+                });
+                const after = (await core.returnAllStateVariables(false, true))[
+                    nIdx
+                ].stateValues.value;
+                expect(after - before, p).eq(fires ? 1 : 0);
+            }
+        },
+    );
 
     it("an unlinked copy is its source pasted: it keeps the source's attributes, not where the source sits", async () => {
         const doenetML = `
@@ -1494,9 +1501,13 @@ describe("Fixed and fixLocation of references @group4", () => {
                 },
             );
 
-            it("a property, an entry of a sequence and an entry of a fixed list", async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                "a property, an entry of a sequence and an entry of a fixed list",
+                { tags: ["internal"] },
+                async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <point name="P" fixed>(1,2)</point>
     <point name="Q" fixLocation>(3,4)</point>
     <sequence name="seq" from="1" to="3"/>
@@ -1506,32 +1517,36 @@ describe("Fixed and fixLocation of references @group4", () => {
     <sort name="s">$nl</sort>
     <mathList name="m">x $ml</mathList>
     `,
-                });
-                const components = (core as any).core._components;
-                const expected: Record<string, [boolean[], boolean[]]> = {
-                    l: [
-                        [true, false, true, true, true],
-                        [false, true, false, false, false],
-                    ],
-                    s: [
-                        [true, true],
-                        [false, false],
-                    ],
-                    m: [
-                        [false, true, true],
-                        [false, false, false],
-                    ],
-                };
-                for (const [name, [fixed, fixLocation]] of Object.entries(
-                    expected,
-                )) {
-                    const sv =
-                        components[await resolvePathToNodeIdx(name)]
-                            .stateValues;
-                    expect(await sv.entryFixed, name).eqls(fixed);
-                    expect(await sv.entryFixLocation, name).eqls(fixLocation);
-                }
-            });
+                        },
+                    );
+                    const components = (core as any).core._components;
+                    const expected: Record<string, [boolean[], boolean[]]> = {
+                        l: [
+                            [true, false, true, true, true],
+                            [false, true, false, false, false],
+                        ],
+                        s: [
+                            [true, true],
+                            [false, false],
+                        ],
+                        m: [
+                            [false, true, true],
+                            [false, false, false],
+                        ],
+                    };
+                    for (const [name, [fixed, fixLocation]] of Object.entries(
+                        expected,
+                    )) {
+                        const sv =
+                            components[await resolvePathToNodeIdx(name)]
+                                .stateValues;
+                        expect(await sv.entryFixed, name).eqls(fixed);
+                        expect(await sv.entryFixLocation, name).eqls(
+                            fixLocation,
+                        );
+                    }
+                },
+            );
         },
     );
 });

@@ -479,9 +479,12 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         },
     );
 
-    it("a collected text in a graph is drawn at its source's anchor", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a collected text in a graph is drawn at its source's anchor",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g1">
       <text name="t" anchor="(3,4)">A</text>
     </graph>
@@ -489,20 +492,21 @@ describe("Collect, sort and shuffle of values @group4", async () => {
       <collect componentType="text" from="$g1" name="c" />
     </graph>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        const children = rendererState[
-            await resolvePathToNodeIdx("g2")
-        ].childrenInstructions.filter(
-            (child: any) => typeof child === "object" && child,
-        );
-        expect(children.length).eq(1);
-        expect(rendererState[children[0].componentIdx].stateValues.anchor).eqls(
-            ["vector", 3, 4],
-        );
-    });
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const children = rendererState[
+                await resolvePathToNodeIdx("g2")
+            ].childrenInstructions.filter(
+                (child: any) => typeof child === "object" && child,
+            );
+            expect(children.length).eq(1);
+            expect(
+                rendererState[children[0].componentIdx].stateValues.anchor,
+            ).eqls(["vector", 3, 4]);
+        },
+    );
 
     it("sort values of each type", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1358,35 +1362,45 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
     });
 
-    it("a sort shown in a graph through an extend is drawn at its sources' anchors", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a sort shown in a graph through an extend is drawn at its sources' anchors",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <sort name="s"><math anchor="(3,4)">x</math><math anchor="(1,1)">y</math></sort>
     <sort extend="$s" name="e" />
     <graph name="g">$e</graph>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        function anchorsDrawnIn(idx: number): any[] {
-            return (rendererState[idx]?.childrenInstructions ?? [])
-                .filter((child: any) => child && typeof child === "object")
-                .flatMap((child: any) =>
-                    child.rendererType === "math"
-                        ? [rendererState[child.componentIdx].stateValues.anchor]
-                        : anchorsDrawnIn(child.componentIdx),
-                );
-        }
-        expect(anchorsDrawnIn(await resolvePathToNodeIdx("g"))).eqls([
-            ["vector", 3, 4],
-            ["vector", 1, 1],
-        ]);
-    });
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            function anchorsDrawnIn(idx: number): any[] {
+                return (rendererState[idx]?.childrenInstructions ?? [])
+                    .filter((child: any) => child && typeof child === "object")
+                    .flatMap((child: any) =>
+                        child.rendererType === "math"
+                            ? [
+                                  rendererState[child.componentIdx].stateValues
+                                      .anchor,
+                              ]
+                            : anchorsDrawnIn(child.componentIdx),
+                    );
+            }
+            expect(anchorsDrawnIn(await resolvePathToNodeIdx("g"))).eqls([
+                ["vector", 3, 4],
+                ["vector", 1, 1],
+            ]);
+        },
+    );
 
-    it("a collect has no maximum number unless given, and takes every display setting", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a collect has no maximum number unless given, and takes every display setting",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="sec">
       <number>123456789012345678901234</number>
       <number>0.00000000000001234</number>
@@ -1396,20 +1410,21 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="p">[$c.numItems] [$c2.numItems]</p>
     <p name="p1"><collect name="c3" componentType="number" from="$sec" avoidScientificNotation /></p>
     `,
-        });
+            });
 
-        // no limit unless given (a collect's `maxNumber` is an attribute, not
-        // a property, D41 decision 2)
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p: "[2] [1]",
-            p1: "123456789012345690000000, 0.0000000000000123",
-        });
-        // held as a list, not copied
-        expect(
-            (core as any).core._components[await resolvePathToNodeIdx("c3")]
-                .constructor.listEntryComponentType,
-        ).eq("number");
-    });
+            // no limit unless given (a collect's `maxNumber` is an attribute, not
+            // a property, D41 decision 2)
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p: "[2] [1]",
+                p1: "123456789012345690000000, 0.0000000000000123",
+            });
+            // held as a list, not copied
+            expect(
+                (core as any).core._components[await resolvePathToNodeIdx("c3")]
+                    .constructor.listEntryComponentType,
+            ).eq("number");
+        },
+    );
 
     /**
      * What the viewer draws in graph `name` for points and vectors: the

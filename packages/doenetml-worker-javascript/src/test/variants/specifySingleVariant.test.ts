@@ -2219,43 +2219,50 @@ describe("Specifying single variant tests @group1", async () => {
         }
     }
 
-    it("variantsToInclude and variantsToExclude", async () => {
-        function createDoenetML({
-            include = [],
-            exclude = [],
-        }: { include?: string[]; exclude?: string[] } = {}) {
-            let attributes = "";
-            if (include.length > 0) {
-                attributes += `variantsToInclude="${include.join(" ")}"`;
-            }
-            if (exclude.length > 0) {
-                attributes += `variantsToExclude="${exclude.join(" ")}"`;
-            }
+    it(
+        "variantsToInclude and variantsToExclude",
+        { tags: ["internal"] },
+        async () => {
+            function createDoenetML({
+                include = [],
+                exclude = [],
+            }: { include?: string[]; exclude?: string[] } = {}) {
+                let attributes = "";
+                if (include.length > 0) {
+                    attributes += `variantsToInclude="${include.join(" ")}"`;
+                }
+                if (exclude.length > 0) {
+                    attributes += `variantsToExclude="${exclude.join(" ")}"`;
+                }
 
-            return `
+                return `
             <variantControl numVariants="10" ${attributes} />
             Selected number: 
             <selectFromSequence name="n" length="100000" />
             `;
-        }
-
-        await test_variants_include_exclude({ createDoenetML });
-    });
-
-    it("variantsToInclude and variantsToExclude in problem as only child", async () => {
-        function createDoenetML({
-            include = [],
-            exclude = [],
-        }: { include?: string[]; exclude?: string[] } = {}) {
-            let attributes = "";
-            if (include.length > 0) {
-                attributes += `variantsToInclude="${include.join(" ")}"`;
-            }
-            if (exclude.length > 0) {
-                attributes += `variantsToExclude="${exclude.join(" ")}"`;
             }
 
-            return `
+            await test_variants_include_exclude({ createDoenetML });
+        },
+    );
+
+    it(
+        "variantsToInclude and variantsToExclude in problem as only child",
+        { tags: ["internal"] },
+        async () => {
+            function createDoenetML({
+                include = [],
+                exclude = [],
+            }: { include?: string[]; exclude?: string[] } = {}) {
+                let attributes = "";
+                if (include.length > 0) {
+                    attributes += `variantsToInclude="${include.join(" ")}"`;
+                }
+                if (exclude.length > 0) {
+                    attributes += `variantsToExclude="${exclude.join(" ")}"`;
+                }
+
+                return `
     <problem name="problem1">
         <text>Hello!</text>
         <variantControl numVariants="10" ${attributes} />
@@ -2263,32 +2270,36 @@ describe("Specifying single variant tests @group1", async () => {
         <selectFromSequence name="n" length="100000" />
     </problem>
             `;
-        }
+            }
 
-        await test_variants_include_exclude({
-            createDoenetML,
-            variantsFromProblem: true,
-            documentAndProblemVariantsDiffer: false,
-        });
-    });
+            await test_variants_include_exclude({
+                createDoenetML,
+                variantsFromProblem: true,
+                documentAndProblemVariantsDiffer: false,
+            });
+        },
+    );
 
     // Now that we are shuffling the order of unique variants,
     // the variants of the document and the problem no longer coincide with an extra child.
     // I think we can delete this test, as I'm not sure if there is anything left to test. (DQN, 2/10/2025)
-    it.skip("variantsToInclude and variantsToExclude in problem, extra child", async () => {
-        function createDoenetML({
-            include = [],
-            exclude = [],
-        }: { include?: string[]; exclude?: string[] } = {}) {
-            let attributes = "";
-            if (include.length > 0) {
-                attributes += `variantsToInclude="${include.join(" ")}"`;
-            }
-            if (exclude.length > 0) {
-                attributes += `variantsToExclude="${exclude.join(" ")}"`;
-            }
+    it.skip(
+        "variantsToInclude and variantsToExclude in problem, extra child",
+        { tags: ["internal"] },
+        async () => {
+            function createDoenetML({
+                include = [],
+                exclude = [],
+            }: { include?: string[]; exclude?: string[] } = {}) {
+                let attributes = "";
+                if (include.length > 0) {
+                    attributes += `variantsToInclude="${include.join(" ")}"`;
+                }
+                if (exclude.length > 0) {
+                    attributes += `variantsToExclude="${exclude.join(" ")}"`;
+                }
 
-            return `
+                return `
     <text>Hello!</text>
     <problem name="problem1">
         <variantControl numVariants="10" ${attributes} />
@@ -2296,14 +2307,15 @@ describe("Specifying single variant tests @group1", async () => {
         <selectFromSequence name="n" length="100000" />
     </problem>
             `;
-        }
+            }
 
-        await test_variants_include_exclude({
-            createDoenetML,
-            variantsFromProblem: true,
-            documentAndProblemVariantsDiffer: true,
-        });
-    });
+            await test_variants_include_exclude({
+                createDoenetML,
+                variantsFromProblem: true,
+                documentAndProblemVariantsDiffer: true,
+            });
+        },
+    );
 
     it(
         "a repeat inside an item of a shuffle keeps its values when loaded again with the variant it generated",

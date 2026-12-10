@@ -709,7 +709,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a tag of another type made from an answer whose responses aren't typed is an error, as the bare reference is, and a copy of it is not",
-        { tags: principle("TYPE-3") },
+        { tags: [...principle("TYPE-3"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -862,7 +862,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a copyWithState of an answer may write children of its own, and is an answer of its own (D52 decision 3)",
-        { tags: principle("CPY-2") },
+        { tags: [...principle("CPY-2"), "internal"] },
         async () => {
             // As for `copy`, and unlike `extend`, an award or input written
             // inside it is allowed: it is an answer of its own that starts from

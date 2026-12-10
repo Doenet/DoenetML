@@ -663,9 +663,12 @@ describe("Solution tag tests @group4", async () => {
         ).eq("This is the text of the solution.");
     });
 
-    it("a hidden solution is not sent to the renderer", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a hidden solution is not sent to the renderer",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <booleanInput name="hideSol" />
   <div name="container">
     <solution name="sol" hide="$hideSol">
@@ -676,33 +679,37 @@ describe("Solution tag tests @group4", async () => {
     </givenAnswer>
   </div>
   `,
-        });
+            });
 
-        const container = await resolvePathToNodeIdx("container");
-        const sol = await resolvePathToNodeIdx("sol");
-        const ans = await resolvePathToNodeIdx("ans");
-        const hideSol = await resolvePathToNodeIdx("hideSol");
+            const container = await resolvePathToNodeIdx("container");
+            const sol = await resolvePathToNodeIdx("sol");
+            const ans = await resolvePathToNodeIdx("ans");
+            const hideSol = await resolvePathToNodeIdx("hideSol");
 
-        expect(renderedChildIndices(core, container)).eqls([sol, ans]);
+            expect(renderedChildIndices(core, container)).eqls([sol, ans]);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: hideSol,
-            core,
-        });
-        expect(renderedChildIndices(core, container)).eqls([]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: hideSol,
+                core,
+            });
+            expect(renderedChildIndices(core, container)).eqls([]);
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: hideSol,
-            core,
-        });
-        expect(renderedChildIndices(core, container)).eqls([sol, ans]);
-    });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: hideSol,
+                core,
+            });
+            expect(renderedChildIndices(core, container)).eqls([sol, ans]);
+        },
+    );
 
-    it("solution display mode none: solution is not sent to the renderer", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "solution display mode none: solution is not sent to the renderer",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <div name="container">
     <p name="p">Before</p>
     <solution name="sol">
@@ -710,11 +717,15 @@ describe("Solution tag tests @group4", async () => {
     </solution>
   </div>
   `,
-            flags: { solutionDisplayMode: "none" },
-        });
+                flags: { solutionDisplayMode: "none" },
+            });
 
-        expect(
-            renderedChildIndices(core, await resolvePathToNodeIdx("container")),
-        ).eqls([await resolvePathToNodeIdx("p")]);
-    });
+            expect(
+                renderedChildIndices(
+                    core,
+                    await resolvePathToNodeIdx("container"),
+                ),
+            ).eqls([await resolvePathToNodeIdx("p")]);
+        },
+    );
 });

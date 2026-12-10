@@ -943,12 +943,15 @@ describe("Pretzel tag tests @group1", async () => {
         },
     );
 
-    it("pretzel does not count the variants of a <problem extend>'s own children", async () => {
-        // The `<selectFromSequence>` inside the ignored `<problem extend>` is
-        // never shown, so it does not multiply the variants: 3 values of `n`
-        // times 2! orders give 6 variants, not 30.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "pretzel does not count the variants of a <problem extend>'s own children",
+        { tags: ["internal"] },
+        async () => {
+            // The `<selectFromSequence>` inside the ignored `<problem extend>` is
+            // never shown, so it does not multiply the variants: 3 values of `n`
+            // times 2! orders give 6 variants, not 30.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
         <problem name="q3"><statement><p>P3</p></statement><answer>A3</answer></problem>
     </setup>
@@ -958,21 +961,25 @@ describe("Pretzel tag tests @group1", async () => {
         <problem><statement><p>P2</p></statement><answer>A2</answer></problem>
     </pretzel>
     `,
-        });
+            });
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.warnings.length).eq(1);
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.warnings.length).eq(1);
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                .numProblems,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")]
-                .sharedParameters.allPossibleVariants.length,
-        ).eq(6);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .numProblems,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .sharedParameters.allPossibleVariants.length,
+            ).eq(6);
+        },
+    );
 
     async function getProblemOrderAndValues({
         doenetML,

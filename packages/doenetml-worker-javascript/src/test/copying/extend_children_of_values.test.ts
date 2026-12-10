@@ -200,7 +200,7 @@ describe("Children inside an extend of a value or an object are an error at load
     ]) {
         it(
             `made from ${what}`,
-            { tags: principle("REF-7", "DIAG-5") },
+            { tags: [...principle("REF-7", "DIAG-5"), "internal"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([message]);
@@ -215,7 +215,7 @@ describe("Children inside an extend of a value or an object are an error at load
 
     it(
         "made from a property, in a case made true later",
-        { tags: principle("REF-7") },
+        { tags: [...principle("REF-7"), "internal"] },
         async () => {
             const d = await load(`
 <booleanInput name="b"/>
@@ -232,20 +232,24 @@ describe("Children inside an extend of a value or an object are an error at load
         },
     );
 
-    it("not a mathList, which adds entries after its source's (D71 item 8)", async () => {
-        const d = await load(
-            `<mathList name="s">1 2</mathList><mathList name="x" extend="$s">3</mathList>`,
-        );
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.stateValue("x", "numItems")).eq(3);
-        await d.reload();
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.stateValue("x", "numItems")).eq(3);
-    });
+    it(
+        "not a mathList, which adds entries after its source's (D71 item 8)",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(
+                `<mathList name="s">1 2</mathList><mathList name="x" extend="$s">3</mathList>`,
+            );
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.stateValue("x", "numItems")).eq(3);
+            await d.reload();
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.stateValue("x", "numItems")).eq(3);
+        },
+    );
 
     it(
         "in a case not yet true, at load",
-        { tags: principle("REF-7") },
+        { tags: [...principle("REF-7"), "internal"] },
         async () => {
             const d = await load(`
 <booleanInput name="b"/>
@@ -258,7 +262,7 @@ describe("Children inside an extend of a value or an object are an error at load
         },
     );
 
-    it("each suggested form works", async () => {
+    it("each suggested form works", { tags: ["internal"] }, async () => {
         const d = await load(`
 <math name="m">x</math>
 <text name="t">hi</text>
@@ -285,7 +289,7 @@ describe("Children inside an extend of a value or an object are an error at load
     });
     it(
         "a label, a shortDescription or a description on a tag that takes none (user decision on D71 decision 5)",
-        { tags: principle("REF-7") },
+        { tags: [...principle("REF-7"), "internal"] },
         async () => {
             const d = await load(`
 <number name="n">2</number>
@@ -325,7 +329,7 @@ describe("Children inside an extend of a value or an object are an error at load
 
     it(
         "beside other children, the form suggested leaves out what the tag doesn't take",
-        { tags: principle("REF-7") },
+        { tags: [...principle("REF-7"), "internal"] },
         async () => {
             const d = await load(`
 <point name="P">(1,2)</point>
@@ -345,7 +349,7 @@ describe("Children inside an extend of a value or an object are an error at load
 
     it(
         "a label on a tag that takes none, in a case that isn't true, at load",
-        { tags: principle("REF-7") },
+        { tags: [...principle("REF-7"), "internal"] },
         async () => {
             const d = await load(`
 <booleanInput name="bi"/>
@@ -364,8 +368,11 @@ describe("Children inside an extend of a value or an object are an error at load
 });
 
 describe("What an extend of a value or an object may be given (D71, #2668) @group4", () => {
-    it("a label, a shortDescription or a description, where the tag takes one", async () => {
-        const d = await load(`
+    it(
+        "a label, a shortDescription or a description, where the tag takes one",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <point name="P">(1,2)</point>
 <point name="P2" extend="$P"><label>Q</label></point>
 <mathInput name="mi"/>
@@ -377,25 +384,30 @@ describe("What an extend of a value or an object may be given (D71, #2668) @grou
 <graph name="g"/>
 <graph name="g2" extend="$g"><shortDescription>S</shortDescription></graph>
 `);
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.stateValue("P2", "label")).eq("Q");
-        expect(await d.stateValue("mi2", "label")).eq("L");
-    });
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.stateValue("P2", "label")).eq("Q");
+            expect(await d.stateValue("mi2", "label")).eq("L");
+        },
+    );
 
-    it("a bare, named or appearance-only extend", async () => {
-        const d = await load(`
+    it(
+        "a bare, named or appearance-only extend",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <math name="m">x</math>
 <math name="m2" extend="$m" displayDigits="2"/>
 <point name="P">(1,2)</point>
 <point name="P2" extend="$P" styleNumber="2"/>
 `);
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.text("m2")).eq("x");
-    });
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.text("m2")).eq("x");
+        },
+    );
 });
 
 describe("A copy with children stays allowed (D71, #2668), and they replace its content (D78 decision 2) @group4", () => {
-    it("of a value and of an object", async () => {
+    it("of a value and of an object", { tags: ["internal"] }, async () => {
         const d = await load(`
 <math name="m">x</math>
 <math name="m2" copy="$m">y+1</math>
@@ -419,18 +431,22 @@ describe("A copy with children stays allowed (D71, #2668), and they replace its 
 });
 
 describe("A container's extend may present more (D71, #2668) @group4", () => {
-    it("a section, given a title and a paragraph", async () => {
-        const d = await load(`
+    it(
+        "a section, given a title and a paragraph",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <section name="s"><title>Old</title><p>a</p></section>
 <section name="s2" extend="$s"><title>New</title><p name="added">b</p></section>
 `);
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.stateValue("s2", "title")).eq("New");
-        expect(await d.stateValue("s", "title")).eq("Old");
-        expect(await d.text("s2.added")).eq("b");
-    });
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.stateValue("s2", "title")).eq("New");
+            expect(await d.stateValue("s", "title")).eq("Old");
+            expect(await d.text("s2.added")).eq("b");
+        },
+    );
 
-    it("a paragraph, a graph and a group", async () => {
+    it("a paragraph, a graph and a group", { tags: ["internal"] }, async () => {
         const d = await load(`
 <p name="p">a</p>
 <p name="p2" extend="$p">b</p>
@@ -446,23 +462,27 @@ describe("A container's extend may present more (D71, #2668) @group4", () => {
         expect(await d.typeOf("g2.Q")).eq("point");
     });
 
-    it("its children are judged as a type mix, as the container's own are", async () => {
-        // An extend of a value is `e0057` and its children are not also a
-        // type mix; a container's extend is no error, so they are.
-        const warning =
-            "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.";
-        const d = await load(`
+    it(
+        "its children are judged as a type mix, as the container's own are",
+        { tags: ["internal"] },
+        async () => {
+            // An extend of a value is `e0057` and its children are not also a
+            // type mix; a container's extend is no error, so they are.
+            const warning =
+                "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.";
+            const d = await load(`
 <boolean name="b">true</boolean>
 <chart name="c" type="line"><series>1 2</series></chart>
 <chart name="c2" extend="$c">$b</chart>
 `);
-        expect(d.diagnostics().filter((m) => m.includes("w0203"))).eqls([
-            warning,
-        ]);
-        expect(d.diagnostics().filter((m) => m.includes("w0107"))).eqls([]);
-        await d.reload();
-        expect(d.diagnostics().filter((m) => m.includes("w0203"))).eqls([
-            warning,
-        ]);
-    });
+            expect(d.diagnostics().filter((m) => m.includes("w0203"))).eqls([
+                warning,
+            ]);
+            expect(d.diagnostics().filter((m) => m.includes("w0107"))).eqls([]);
+            await d.reload();
+            expect(d.diagnostics().filter((m) => m.includes("w0203"))).eqls([
+                warning,
+            ]);
+        },
+    );
 });

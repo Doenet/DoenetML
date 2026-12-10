@@ -99,7 +99,7 @@ describe("one description of a collection at load @group4", () => {
 
     it(
         "an index into a sort is one of its items in a sort too (COLL-4)",
-        { tags: [...principle("COLL-4"), "internal"] },
+        { tags: principle("COLL-4") },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `
@@ -121,7 +121,7 @@ describe("one description of a collection at load @group4", () => {
 
     it(
         "an index in a repeat's for is one of the items (COLL-5)",
-        { tags: [...principle("COLL-5"), "internal"] },
+        { tags: principle("COLL-5") },
         async () => {
             // the value is a boolean, as for the whole `$sh`, not a blank math
             const typed = await load(`
@@ -146,7 +146,7 @@ ${repeat}`);
 
     it(
         "a name in every branch is a collection only when it is one, in a list made from it as in a list holding it (D74 amendment, COLL-1, COLL-3)",
-        { tags: [...principle("COLL-1", "COLL-3"), "internal"] },
+        { tags: principle("COLL-1", "COLL-3") },
         async () => {
             // a `<group>`, a `<conditionalContent>` and a one-pick `<select>`
             // are not collections (COLL-3, D72): they stand for what they hold.
@@ -227,7 +227,7 @@ ${list}
 
     it(
         "a wrapper of one in a branch is compared as what it stands for, by the every-branch rule (COLL-3, D72, D74 amendment)",
-        { tags: [...principle("COLL-3"), "internal"] },
+        { tags: principle("COLL-3") },
         async () => {
             // a `<group>` of one component (not counting blank text, a comment
             // or a `<setup>`) stands for that component, and a one-shown-thing
@@ -511,7 +511,7 @@ ${uses}`;
 
     it(
         "a tag made from a chooser follows the one definition of a one-shown-thing (D72 item 5, COLL-1)",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: principle("COLL-1") },
         async () => {
             // `numToSelect` written as anything but a literal `1` (`01`) is a
             // collection, so a `<math>` made from it is `doenet-e0064`, as a

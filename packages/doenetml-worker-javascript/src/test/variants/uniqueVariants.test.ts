@@ -91,7 +91,7 @@ describe("Unique variant tests @group1", async () => {
         expect(sampledValues.slice(12, 18)).eqls(sampledValues.slice(0, 6));
     });
 
-    it("single selectFromSequence", async () => {
+    it("single selectFromSequence", { tags: ["internal"] }, async () => {
         let doenetML = `
         <selectFromSequence name="x" length="5" />
       `;
@@ -897,7 +897,7 @@ describe("Unique variant tests @group1", async () => {
         }
     });
 
-    it("selects of selectFromSequence", async () => {
+    it("selects of selectFromSequence", { tags: ["internal"] }, async () => {
         let valuesFound: number[] = [];
         let values = [1, 2, 101, 102, 103, 201, 202, 203, 204];
         let numVariants = values.length;
@@ -2693,17 +2693,24 @@ describe("Unique variant tests @group1", async () => {
         },
     );
 
-    it("no variant control, 1 unique variant", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: "hello",
-        });
+    it(
+        "no variant control, 1 unique variant",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: "hello",
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")]
-                .sharedParameters.allPossibleVariants,
-        ).eqls(["a"]);
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .sharedParameters.allPossibleVariants,
+            ).eqls(["a"]);
+        },
+    );
 
     it(
         "no variant control, single select",
@@ -2917,32 +2924,36 @@ describe("Unique variant tests @group1", async () => {
         },
     );
 
-    it("selectPrimeNumbers without replacement counts ordered selections", async () => {
-        // Two of the four primes 2, 3, 5, 7 in order: 4 * 3 = 12 variants
-        const doenetML = `<selectPrimeNumbers name="z" numToSelect="2" minValue="2" maxValue="7" />`;
+    it(
+        "selectPrimeNumbers without replacement counts ordered selections",
+        { tags: ["internal"] },
+        async () => {
+            // Two of the four primes 2, 3, 5, 7 in order: 4 * 3 = 12 variants
+            const doenetML = `<selectPrimeNumbers name="z" numToSelect="2" minValue="2" maxValue="7" />`;
 
-        const selections: string[] = [];
-        for (let ind = 1; ind <= 12; ind++) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants.length,
-            ).eq(12);
-            selections.push(
-                stateVariables[
-                    await resolvePathToNodeIdx("z")
-                ].stateValues.selectedValues.join(","),
-            );
-        }
-        expect(new Set(selections).size).eq(12);
-    });
+            const selections: string[] = [];
+            for (let ind = 1; ind <= 12; ind++) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants.length,
+                ).eq(12);
+                selections.push(
+                    stateVariables[
+                        await resolvePathToNodeIdx("z")
+                    ].stateValues.selectedValues.join(","),
+                );
+            }
+            expect(new Set(selections).size).eq(12);
+        },
+    );
 
     it(
         "no variant control, select and selectFromSequence",
@@ -3004,242 +3015,221 @@ describe("Unique variant tests @group1", async () => {
         },
     );
 
-    it("no variant control, 100 is still unique variants", async () => {
-        let doenetML = `
+    it(
+        "no variant control, 100 is still unique variants",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
         <selectFromSequence name="n" length="100" />
       `;
-        // first 100 values are not repeated, then order repeats
-        const sampledValues: number[] = [];
-        for (let ind = 1; ind <= 102; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
+            // first 100 values are not repeated, then order repeats
+            const sampledValues: number[] = [];
+            for (let ind = 1; ind <= 102; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
 
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const n = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "n[1]",
-                )
-            ).stateValues.value;
-            expect(n).gte(1).lte(100);
-            if (ind <= 100) {
-                expect(sampledValues.includes(n)).eq(false);
-            } else {
-                expect(n).eq(sampledValues[ind - 101]);
-            }
-            sampledValues.push(n);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants.length,
-            ).eq(100);
-        }
-    });
-
-    it("no variant control, 101 is still unique, though random selection", async () => {
-        let doenetML = `
-        <selectFromSequence name="n" length="101" />
-      `;
-
-        // first 100 values are not repeated, then order repeats
-        const sampledValues: number[] = [];
-        for (let ind = 1; ind <= 102; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
-
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const n = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "n[1]",
-                )
-            ).stateValues.value;
-            expect(n).gte(1).lte(101);
-            if (ind <= 100) {
-                expect(sampledValues.includes(n)).eq(false);
-            } else {
-                expect(n).eq(sampledValues[ind - 101]);
-            }
-            sampledValues.push(n);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants.length,
-            ).eq(100);
-        }
-    });
-
-    it("no variant control, 1000 is still unique, values spread out", async () => {
-        let doenetML = `
-        <selectFromSequence name="n" length="1000" />
-      `;
-
-        // first 100 values are not repeated, then order repeats
-        const sampledValues: number[] = [];
-        for (let ind = 1; ind <= 102; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
-
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const n = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "n[1]",
-                )
-            ).stateValues.value;
-            expect(n).gte(1).lte(1000);
-            if (ind <= 100) {
-                expect(sampledValues.includes(n)).eq(false);
-            } else {
-                expect(n).eq(sampledValues[ind - 101]);
-            }
-            sampledValues.push(n);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants.length,
-            ).eq(100);
-        }
-
-        // find values in each group of 50
-        for (let i = 0; i <= 950; i += 50) {
-            expect(sampledValues.findIndex((v) => v > i && v <= i + 50)).not.eq(
-                -1,
-            );
-        }
-    });
-
-    it("limit variants from 100, still unique, values spread out", async () => {
-        let doenetML = `
-        <variantControl numVariants="10" />
-        <selectFromSequence name="n" length="100" />
-      `;
-
-        // first 10 values are not repeated, then order repeats
-        const sampledValues: number[] = [];
-        for (let ind = 1; ind <= 20; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
-
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const n = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "n[1]",
-                )
-            ).stateValues.value;
-            expect(n).gte(1).lte(100);
-            if (ind <= 10) {
-                expect(sampledValues.includes(n)).eq(false);
-            } else {
-                expect(n).eq(sampledValues[ind - 11]);
-            }
-            sampledValues.push(n);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants.length,
-            ).eq(10);
-        }
-
-        // find values in each group of 20
-        for (let i = 0; i <= 80; i += 20) {
-            expect(sampledValues.findIndex((v) => v > i && v <= i + 20)).not.eq(
-                -1,
-            );
-        }
-    });
-
-    it("increasing variant limit preserves the identity of original variants", async () => {
-        let doenetML4 = `
-        <variantControl numVariants="4" />
-        <selectFromSequence name="n" length="100" />
-      `;
-
-        let doenetML6 = `
-      <variantControl numVariants="6" />
-      <selectFromSequence name="n" length="100" />
-    `;
-
-        let doenetML100 = `
-  <selectFromSequence name="n" length="100" />
-`;
-
-        const sampledValues: number[] = [];
-        for (let ind = 1; ind <= 4; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: doenetML4,
-                requestedVariantIndex: ind,
-            });
-
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            sampledValues.push(
-                (
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const n = (
                     await componentOrListEntry(
                         core,
                         stateVariables,
                         resolvePathToNodeIdx,
                         "n[1]",
                     )
-                ).stateValues.value,
-            );
-
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants.length,
-            ).eq(4);
-        }
-
-        // first four variants match numVariants=4 case
-        for (let ind = 1; ind <= 6; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: doenetML6,
-                requestedVariantIndex: ind,
-            });
-
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            if (ind <= 4) {
+                ).stateValues.value;
+                expect(n).gte(1).lte(100);
+                if (ind <= 100) {
+                    expect(sampledValues.includes(n)).eq(false);
+                } else {
+                    expect(n).eq(sampledValues[ind - 101]);
+                }
+                sampledValues.push(n);
                 expect(
-                    (
-                        await componentOrListEntry(
-                            core,
-                            stateVariables,
-                            resolvePathToNodeIdx,
-                            "n[1]",
-                        )
-                    ).stateValues.value,
-                ).eq(sampledValues[ind - 1]);
-            } else {
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants.length,
+                ).eq(100);
+            }
+        },
+    );
+
+    it(
+        "no variant control, 101 is still unique, though random selection",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
+        <selectFromSequence name="n" length="101" />
+      `;
+
+            // first 100 values are not repeated, then order repeats
+            const sampledValues: number[] = [];
+            for (let ind = 1; ind <= 102; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
+
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const n = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value;
+                expect(n).gte(1).lte(101);
+                if (ind <= 100) {
+                    expect(sampledValues.includes(n)).eq(false);
+                } else {
+                    expect(n).eq(sampledValues[ind - 101]);
+                }
+                sampledValues.push(n);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants.length,
+                ).eq(100);
+            }
+        },
+    );
+
+    it(
+        "no variant control, 1000 is still unique, values spread out",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
+        <selectFromSequence name="n" length="1000" />
+      `;
+
+            // first 100 values are not repeated, then order repeats
+            const sampledValues: number[] = [];
+            for (let ind = 1; ind <= 102; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
+
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const n = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value;
+                expect(n).gte(1).lte(1000);
+                if (ind <= 100) {
+                    expect(sampledValues.includes(n)).eq(false);
+                } else {
+                    expect(n).eq(sampledValues[ind - 101]);
+                }
+                sampledValues.push(n);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants.length,
+                ).eq(100);
+            }
+
+            // find values in each group of 50
+            for (let i = 0; i <= 950; i += 50) {
+                expect(
+                    sampledValues.findIndex((v) => v > i && v <= i + 50),
+                ).not.eq(-1);
+            }
+        },
+    );
+
+    it(
+        "limit variants from 100, still unique, values spread out",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
+        <variantControl numVariants="10" />
+        <selectFromSequence name="n" length="100" />
+      `;
+
+            // first 10 values are not repeated, then order repeats
+            const sampledValues: number[] = [];
+            for (let ind = 1; ind <= 20; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
+
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const n = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value;
+                expect(n).gte(1).lte(100);
+                if (ind <= 10) {
+                    expect(sampledValues.includes(n)).eq(false);
+                } else {
+                    expect(n).eq(sampledValues[ind - 11]);
+                }
+                sampledValues.push(n);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants.length,
+                ).eq(10);
+            }
+
+            // find values in each group of 20
+            for (let i = 0; i <= 80; i += 20) {
+                expect(
+                    sampledValues.findIndex((v) => v > i && v <= i + 20),
+                ).not.eq(-1);
+            }
+        },
+    );
+
+    it(
+        "increasing variant limit preserves the identity of original variants",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML4 = `
+        <variantControl numVariants="4" />
+        <selectFromSequence name="n" length="100" />
+      `;
+
+            let doenetML6 = `
+      <variantControl numVariants="6" />
+      <selectFromSequence name="n" length="100" />
+    `;
+
+            let doenetML100 = `
+  <selectFromSequence name="n" length="100" />
+`;
+
+            const sampledValues: number[] = [];
+            for (let ind = 1; ind <= 4; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: doenetML4,
+                    requestedVariantIndex: ind,
+                });
+
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
                 sampledValues.push(
                     (
                         await componentOrListEntry(
@@ -3250,41 +3240,82 @@ describe("Unique variant tests @group1", async () => {
                         )
                     ).stateValues.value,
                 );
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants.length,
+                ).eq(4);
             }
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants.length,
-            ).eq(6);
-        }
 
-        // first six variants match numVariants=6 case
-        for (let ind = 1; ind <= 6; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: doenetML100,
-                requestedVariantIndex: ind,
-            });
+            // first four variants match numVariants=4 case
+            for (let ind = 1; ind <= 6; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: doenetML6,
+                    requestedVariantIndex: ind,
+                });
 
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "n[1]",
-                    )
-                ).stateValues.value,
-            ).eq(sampledValues[ind - 1]);
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                if (ind <= 4) {
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "n[1]",
+                            )
+                        ).stateValues.value,
+                    ).eq(sampledValues[ind - 1]);
+                } else {
+                    sampledValues.push(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "n[1]",
+                            )
+                        ).stateValues.value,
+                    );
+                }
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants.length,
+                ).eq(6);
+            }
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.allPossibleVariants.length,
-            ).eq(100);
-        }
-    });
+            // first six variants match numVariants=6 case
+            for (let ind = 1; ind <= 6; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: doenetML100,
+                    requestedVariantIndex: ind,
+                });
+
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "n[1]",
+                        )
+                    ).stateValues.value,
+                ).eq(sampledValues[ind - 1]);
+
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.allPossibleVariants.length,
+                ).eq(100);
+            }
+        },
+    );
 
     it(
         "no variant control, problem with 3 selects",
@@ -3340,103 +3371,110 @@ describe("Unique variant tests @group1", async () => {
         },
     );
 
-    it("unless variant determines seed, sample random/prime numbers does not add variants", async () => {
-        // no other variants so get 1 variant
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "unless variant determines seed, sample random/prime numbers does not add variants",
+        { tags: ["internal"] },
+        async () => {
+            // no other variants so get 1 variant
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <sampleRandomNumbers type="uniform" from="1" to="10" name="n" />
         `,
-        });
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "n[1]",
-                )
-            ).stateValues.value,
-        )
-            .gte(1)
-            .lte(10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")]
-                .sharedParameters.allPossibleVariants,
-        ).eqls(["a"]);
+            });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value,
+            )
+                .gte(1)
+                .lte(10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .sharedParameters.allPossibleVariants,
+            ).eqls(["a"]);
 
-        // just get 10 variants from select
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // just get 10 variants from select
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <samplePrimeNumbers from="1" to="10000" name="n" />
         <selectFromSequence from="1" to="10" />
         `,
-        }));
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "n[1]",
-                )
-            ).stateValues.value,
-        )
-            .gte(1)
-            .lte(10000);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")]
-                .sharedParameters.allPossibleVariants.length,
-        ).eq(10);
+            }));
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value,
+            )
+                .gte(1)
+                .lte(10000);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .sharedParameters.allPossibleVariants.length,
+            ).eq(10);
 
-        // when variant determines seed, get 100 different variants
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // when variant determines seed, get 100 different variants
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
                 <sampleRandomNumbers type="uniform" from="1" to="10" variantDeterminesSeed name="n" />
                 `,
-        }));
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "n[1]",
-                )
-            ).stateValues.value,
-        )
-            .gte(1)
-            .lte(10);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")]
-                .sharedParameters.allPossibleVariants.length,
-        ).eq(100);
+            }));
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value,
+            )
+                .gte(1)
+                .lte(10);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .sharedParameters.allPossibleVariants.length,
+            ).eq(100);
 
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
                 <samplePrimeNumbers from="1" to="10000" variantDeterminesSeed name="n" />
                 `,
-        }));
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "n[1]",
-                )
-            ).stateValues.value,
-        )
-            .gte(1)
-            .lte(10000);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_document1")]
-                .sharedParameters.allPossibleVariants.length,
-        ).eq(100);
-    });
+            }));
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value,
+            )
+                .gte(1)
+                .lte(10000);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_document1")]
+                    .sharedParameters.allPossibleVariants.length,
+            ).eq(100);
+        },
+    );
 
     it("a variant far into millions of unique variants loads (#2598 item 3)", async () => {
         // 9 × 970,200 unique variants: under the ten million there can be

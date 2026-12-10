@@ -492,51 +492,55 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("the entries are drawn by the renderers of their types, with no component for a piece of text", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "the entries are drawn by the renderers of their types, with no component for a piece of text",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="pn"><numberList name="nl">1 <number displayDigits="1">2.6</number></numberList></p>
     <p name="pb"><booleanList name="bl">true false</booleanList></p>
     <p name="pt"><textList name="tl">a b</textList></p>
     `,
-        });
+            });
 
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        async function drawn(name: string) {
-            return rendererState[
-                await resolvePathToNodeIdx(name)
-            ].childrenInstructions
-                .filter((child: any) => typeof child === "object" && child)
-                .map((child: any) => [
-                    child.componentType,
-                    child.rendererType,
-                    child.id,
-                    rendererState[child.componentIdx].stateValues.text,
-                ]);
-        }
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            async function drawn(name: string) {
+                return rendererState[
+                    await resolvePathToNodeIdx(name)
+                ].childrenInstructions
+                    .filter((child: any) => typeof child === "object" && child)
+                    .map((child: any) => [
+                        child.componentType,
+                        child.rendererType,
+                        child.id,
+                        rendererState[child.componentIdx].stateValues.text,
+                    ]);
+            }
 
-        expect(await drawn("pn")).eqls([
-            ["number", "number", "nl:1", "1"],
-            ["number", "number", "nl:2", "3"],
-        ]);
-        expect(await drawn("pb")).eqls([
-            ["boolean", "boolean", "bl:1", "true"],
-            ["boolean", "boolean", "bl:2", "false"],
-        ]);
-        expect(await drawn("pt")).eqls([
-            ["text", "text", "tl:1", "a"],
-            ["text", "text", "tl:2", "b"],
-        ]);
+            expect(await drawn("pn")).eqls([
+                ["number", "number", "nl:1", "1"],
+                ["number", "number", "nl:2", "3"],
+            ]);
+            expect(await drawn("pb")).eqls([
+                ["boolean", "boolean", "bl:1", "true"],
+                ["boolean", "boolean", "bl:2", "false"],
+            ]);
+            expect(await drawn("pt")).eqls([
+                ["text", "text", "tl:1", "a"],
+                ["text", "text", "tl:2", "b"],
+            ]);
 
-        // the text pieces make no component; the authored child is one
-        const types = Object.values(
-            await core.returnAllStateVariables(false, true),
-        ).map((c: any) => c.componentType);
-        expect(types.filter((t) => t === "number")).toHaveLength(1);
-        expect(types.filter((t) => t === "text")).toHaveLength(0);
-        expect(types.filter((t) => t === "boolean")).toHaveLength(0);
-    });
+            // the text pieces make no component; the authored child is one
+            const types = Object.values(
+                await core.returnAllStateVariables(false, true),
+            ).map((c: any) => c.componentType);
+            expect(types.filter((t) => t === "number")).toHaveLength(1);
+            expect(types.filter((t) => t === "text")).toHaveLength(0);
+            expect(types.filter((t) => t === "boolean")).toHaveLength(0);
+        },
+    );
 
     it(
         "a reference to an array of values is one list, which takes writes",
