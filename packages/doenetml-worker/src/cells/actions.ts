@@ -646,6 +646,24 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             args: [Number(index)],
         }),
     },
+    // parsons viewer group
+    // A student's arrangement of the solution column, as the current
+    // core's `updateArrangement` takes it: the core's action of that name,
+    // its rows then as many indents. Rows and indents of different lengths
+    // are no arrangement, and change nothing, as there.
+    parsons: {
+        updateArrangement: (_t, c, { order, indents }) =>
+            Array.isArray(order) &&
+            Array.isArray(indents) &&
+            order.length === indents.length
+                ? {
+                      kind: "act",
+                      component: c,
+                      action: "updateArrangement",
+                      args: [...order, ...indents].map(Number),
+                  }
+                : { kind: "none" },
+    },
 };
 
 // A container's button submitting every answer it holds (ADR 0097): the

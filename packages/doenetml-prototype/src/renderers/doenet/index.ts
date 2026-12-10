@@ -64,3 +64,5 @@ export * from "./ul";
 export * from "./xref";
 // markup-text group
 export * from "./lorem";
+// parsons viewer group
+export * from "./parsons";

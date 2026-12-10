@@ -151,6 +151,13 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     ),
     // markup-text group
     givenAnswer: { revealSolution: [{}], closeSolution: [{}] },
+    // parsons viewer group
+    parsons: {
+        updateArrangement: [
+            { order: [2, 0, 1], indents: [0, 0, 1] },
+            { order: [], indents: [] },
+        ],
+    },
 };
 
 /** A document with an element of every interactive kind (the removed cells
@@ -229,6 +236,7 @@ const DOC = `
 <fractionInput name="fi" prefillNumerator="1"/>
 <matrixInput name="mxi" prefill="(1,2)"/>
 <givenAnswer name="ga"><p>given</p></givenAnswer>
+<parsons name="pz"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
 `;
 
 /** What the bridge must have requested, as `type.prop`: one per kind of
@@ -339,6 +347,11 @@ const EXPECTED_READS = [
     "_matrixComponentInput.expr",
     // markup-text group
     "givenAnswer.open",
+    // parsons viewer group
+    "parsons.maxIndent",
+    "parsons.layout",
+    "block.solutionRow",
+    "block.solutionIndent",
 ];
 
 beforeAll(async () => {

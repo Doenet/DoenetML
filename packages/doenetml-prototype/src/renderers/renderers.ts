@@ -69,6 +69,8 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    // parsons viewer group
+    Parsons,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -373,6 +375,12 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     delete: passThroughWithRenamedTag("del"),
     insert: passThroughWithRenamedTag("ins"),
     lorem: { component: Lorem, passthroughChildren: true },
+
+    // parsons viewer group
+    parsons: { component: Parsons },
+    // A block is drawn by its problem, in the column it sits in.
+    block: PassThroughWithoutTagConverter,
+    anyOrder: PassThroughWithoutTagConverter,
 
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },

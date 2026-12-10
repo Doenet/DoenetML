@@ -327,3 +327,7 @@
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
 </graph>
+
+<!-- parsons viewer group -->
+<parsons name="pz"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
+<answer><award><when>$pz.correct</when></award></answer>

@@ -2797,3 +2797,59 @@ describe("content and display (sweep 6)", () => {
         }
     });
 });
+
+// parsons viewer group
+describe("a Parsons problem", () => {
+    it("sends its blocks and columns, and takes an arrangement", async () => {
+        const bridge =
+            await load(`<parsons name="pz" shuffle="false" horizontalAlign="center">
+<block>a</block>
+<anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder>
+<block distractor>d</block>
+</parsons>
+<answer name="ans"><award><when>$pz.correct</when></award></answer>`);
+        const root = bridge.flatDast();
+        const [pz] = byName(root, "parsons") as any[];
+        const blocks = byName(root, "block") as any[];
+        expect(blocks).toHaveLength(4);
+        expect(pz.data.props).toMatchObject({
+            blocks: blocks.map((b) => b.data.id),
+            initialOrder: [1, 2, 3, 4],
+            allSolutionOrder: [],
+            allSolutionIndents: [],
+            indentationGraded: true,
+            maxIndent: 2,
+            layout: "vertical",
+            horizontalAlign: "center",
+            disabled: false,
+        });
+        expect(pz.children).toEqual([]);
+        const arrange = (order: number[], indents: number[]) =>
+            bridge.dispatch({
+                component: "parsons",
+                actionName: "updateArrangement",
+                componentIdx: pz.data.id,
+                args: { order, indents },
+            });
+        const props = () =>
+            (bridge.flatDast().elements[pz.data.id] as any).data.props;
+        const correct = () =>
+            bridge.table.value(
+                bridge.table.cell(bridge.core.resolve_path("pz"), "correct")!,
+            );
+        // An empty row is kept between blocks; an indent past `maxIndent`
+        // is held to it.
+        arrange([1, 0, 3, 2], [0, 0, 5, 1]);
+        expect(props().allSolutionOrder).toEqual([1, 0, 3, 2]);
+        expect(props().allSolutionIndents).toEqual([0, 0, 2, 1]);
+        arrange([1, 3, 2], [0, 1, 1]);
+        expect(props().allSolutionOrder).toEqual([1, 3, 2]);
+        expect(props().allSolutionIndents).toEqual([0, 1, 1]);
+        expect(correct()).toBe(1);
+        // Rows and indents of different lengths change nothing.
+        arrange([1], []);
+        expect(props().allSolutionOrder).toEqual([1, 3, 2]);
+        arrange([], []);
+        expect(props().allSolutionOrder).toEqual([]);
+    });
+});
