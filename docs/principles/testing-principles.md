@@ -206,7 +206,8 @@ when it runs, as [`AGENTS.md`](../../AGENTS.md) ("Tagging tests by principle") s
   spies on a core's internals, the matrix, whose `beforeAll` reads its cells through
   `core.core.components`, and the `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks.
 - Applied on December 10, 2026, counting the tests the suite runs: 6,750 were `internal`, 6,917
-  are. 277 tests that read private state gained the tag (the 276 the textual rule was known to
+  are (before #3067 added `T/tagSpecific/matching.test.ts`, traced on its own: 19 of its 25 tests
+  are `internal`). 277 tests that read private state gained the tag (the 276 the textual rule was known to
   miss, and one that reads the resolver), and 230 gained it by hand: unit tests of JavaScript modules and tests that spy on the
   core's internals. 340 lost it: they call a
   helper whose text reads private state in a branch they never reach, or use a JavaScript helper

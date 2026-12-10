@@ -9,6 +9,16 @@
  * script, which writes `out/trace-internal/report.json` and prints a summary.
  * Pass `--list` to print every test to change.
  *
+ * To check a few files, from this package:
+ *
+ *     rm -rf out/trace-internal
+ *     DOENET_TRACE_INTERNAL=out/trace-internal npx vitest run <files> --includeTaskLocation
+ *     npx vite-node scripts/trace-internal-report.ts --list
+ *
+ * Empty the directory first: the run appends to it, and this script reads
+ * every `.jsonl` file in it. It reads `DOENET_TRACE_INTERNAL` too, relative
+ * to this package, for a directory other than `out/trace-internal`.
+ *
  * Not every difference is a tag to change. Tagged `internal` without a traced
  * read is right for a test the trace cannot see: one that imports a module of
  * the JavaScript core and calls it directly, spies on a core's methods, runs
