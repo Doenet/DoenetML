@@ -39,6 +39,8 @@ pub(crate) mod field;
 // regions-geometry group
 pub(crate) mod pegboard;
 pub(crate) mod region_half_plane;
+pub(crate) mod region_between_curves;
+pub(crate) mod region_between_curve_x_axis;
 
 /// The most vertices of a polygon, and of a rigid one.
 pub use crate::limits::{MAX_RIGID_VERTICES, MAX_VERTICES};

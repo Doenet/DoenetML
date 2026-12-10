@@ -442,6 +442,11 @@ component_types! {
     Pegboard => geometry::pegboard::DEFINITION,
     /// `<regionHalfPlane>`: a half-plane a point may be constrained to.
     RegionHalfPlane => geometry::region_half_plane::DEFINITION,
+    /// `<regionBetweenCurves>`: the region between two functions' graphs.
+    RegionBetweenCurves => geometry::region_between_curves::DEFINITION,
+    /// `<regionBetweenCurveXAxis>`: the region between a function's graph
+    /// and the x-axis.
+    RegionBetweenCurveXAxis => geometry::region_between_curve_x_axis::DEFINITION,
     /// `<attractToConstraint>` among a point's constraints (ADR 0080).
     AttractToConstraint => geometry::attract_to_constraint::DEFINITION,
     /// `<constraintUnion>` among a point's constraints (ADR 0080).

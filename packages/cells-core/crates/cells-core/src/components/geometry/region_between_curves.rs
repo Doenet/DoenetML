@@ -1,0 +1,294 @@
+//! `<regionBetweenCurves>`: the region between the graphs of two functions
+//! over an interval, as the current core's `RegionBetweenCurves.js`, and
+//! what it shares with `<regionBetweenCurveXAxis>`: its interval, its
+//! functions as props a renderer and a point constrained to it read
+//! ([`REGION_FUNCTION_PROPS`]), and how such a point is held in it
+//! ([`ride_region`]).
+//!
+//! A point constrained to a region is held in it by its own wiring, as a
+//! point riding a function's graph is (ADR 0080 decision 5): what holds
+//! it evaluates the functions where the point is, which no constraint
+//! program can. Its coordinate along the interval is clamped into it,
+//! the other between the functions' values there; a point with a
+//! coordinate that is no number is left where it is. A drag writes what
+//! was asked, held in the region when read.
+
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::components::{ComponentType, ConstrainTarget, FUNCTION_PROPS};
+use crate::error::{Error, Result};
+use crate::program::{SymKind, VecOp};
+
+component! {
+    /// `<regionBetweenCurves boundaryValues="a b" flipFunctions>$f1
+    /// $f2</regionBetweenCurves>`: the points between the graphs of its two
+    /// functions over `[a, b]` (`[0, 1]` by default), drawn `x = f(y)`
+    /// with `flipFunctions`.
+    tags: ["regionBetweenCurves"],
+    renders: InGraph,
+    props {
+        boundaryValue1: by_planner { rendered },
+        boundaryValue2: by_planner { rendered },
+        flipFunctions: by_planner { boolean, rendered },
+        // Whether both are functions of one input with one output.
+        haveFunctions: by_planner { boolean, rendered },
+        function1: by_planner { rendered },
+        variable1: by_planner { rendered },
+        domainMin1: by_planner { rendered },
+        domainMax1: by_planner { rendered },
+        domainMinClosed1: by_planner { rendered },
+        domainMaxClosed1: by_planner { rendered },
+        function2: by_planner { rendered },
+        variable2: by_planner { rendered },
+        domainMin2: by_planner { rendered },
+        domainMax2: by_planner { rendered },
+        domainMinClosed2: by_planner { rendered },
+        domainMaxClosed2: by_planner { rendered },
+    }
+    combined_props {
+        boundaryValues: [boundaryValue1, boundaryValue2],
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { fillOpacity, fillPatternOpacity, fillStyle }
+    constrain_target { by_element: constrain_target }
+    attributes {
+        boundaryValues: Scalars,
+        flipFunctions: Bool(false),
+    }
+    children: Math,
+    planner: Plan(plan),
+}
+
+/// The names of the props of a region's function `k` (1 or 2), as
+/// [`FUNCTION_PROPS`] has them after its expression.
+pub(crate) const REGION_FUNCTION_PROPS: [[&str; 6]; 2] = [
+    [
+        "function1",
+        "variable1",
+        "domainMin1",
+        "domainMax1",
+        "domainMinClosed1",
+        "domainMaxClosed1",
+    ],
+    [
+        "function2",
+        "variable2",
+        "domainMin2",
+        "domainMax2",
+        "domainMinClosed2",
+        "domainMaxClosed2",
+    ],
+];
+
+/// What a point constrained to a region of record `record` is held in:
+/// the region, flipped as its literal `flipFunctions` says.
+pub(crate) fn constrain_target(
+    _ctx: &mut PlanCtx<'_, '_>,
+    record: &Record,
+) -> Result<ConstrainTarget> {
+    Ok(ConstrainTarget::Region {
+        x_axis: false,
+        flipped: Attrs::of(record).flipFunctions,
+    })
+}
+
+/// Its interval and its two functions, the references its children name.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ComponentType::RegionBetweenCurves);
+    let [b1, b2] = boundary_values(attrs.boundaryValues, attr::boundaryValues)?;
+    let nodes = attrs.children.clone().unwrap_or_default();
+    let (toks, _) = ctx.math_tokens(&nodes)?;
+    let refs: Vec<RefId> = toks
+        .iter()
+        .filter_map(|t| match t {
+            Token::Cell(p) => Some(*p),
+            _ => None,
+        })
+        .collect();
+    let [p1, p2] = refs[..] else {
+        return Err(Error::Unsupported(
+            "<regionBetweenCurves> whose children are not two functions".into(),
+        ));
+    };
+    if refs.len() != toks.len() {
+        return Err(Error::Unsupported(
+            "<regionBetweenCurves> whose children are not two functions".into(),
+        ));
+    }
+    let (f1, have1) = function_props(ctx, &mut wiring, p1)?;
+    let (f2, have2) = function_props(ctx, &mut wiring, p2)?;
+    let have1 = wiring.hidden_wire(have1);
+    let have2 = wiring.hidden_wire(have2);
+    let [g1, v1, lo1, hi1, loc1, hic1] = f1;
+    let [g2, v2, lo2, hi2, loc2, hic2] = f2;
+    wiring.set_planned(Planned {
+        boundaryValue1: b1,
+        boundaryValue2: b2,
+        flipFunctions: Wire::constant(f64::from(attrs.flipFunctions)),
+        haveFunctions: Wire::computed(OpSpec::Mul, vec![have1, have2]),
+        function1: g1,
+        variable1: v1,
+        domainMin1: lo1,
+        domainMax1: hi1,
+        domainMinClosed1: loc1,
+        domainMaxClosed1: hic1,
+        function2: g2,
+        variable2: v2,
+        domainMin2: lo2,
+        domainMax2: hi2,
+        domainMinClosed2: loc2,
+        domainMaxClosed2: hic2,
+    });
+    Ok(wiring)
+}
+
+/// A region's interval from its `boundaryValues`, `[0, 1]` when not given.
+pub(crate) fn boundary_values(given: Vec<Source>, at: Attr) -> Result<[Wire; 2]> {
+    match <[Source; 2]>::try_from(given) {
+        Ok([a, b]) => Ok([
+            Wire::scalar(a, GivenId::Attr(at, 0)),
+            Wire::scalar(b, GivenId::Attr(at, 1)),
+        ]),
+        Err(v) if v.is_empty() => Ok([Wire::constant(0.0), Wire::constant(1.0)]),
+        Err(v) => Err(Error::Unsupported(format!(
+            "a region's boundaryValues of {} values: it takes two",
+            v.len()
+        ))),
+    }
+}
+
+/// The props of the function reference `p` names, as a region holds them
+/// ([`REGION_FUNCTION_PROPS`]): what an evaluation of it reads, then
+/// [`FUNCTION_PROPS`]; and whether it is a function of one input with one
+/// output, as the current core asks of a region's.
+pub(crate) fn function_props(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Result<([Wire; 6], Wire)> {
+    let ty = ctx.reference_type(p)?;
+    let has = |name: &str| ty.is_some_and(|t| t.prop_index(name).is_some());
+    if !FUNCTION_PROPS.iter().all(|name| has(name)) {
+        return Err(Error::Unsupported(format!(
+            "a region bounded by a <{}>: only a function's graph",
+            ty.map_or("reference", |t| t.tag())
+        )));
+    }
+    // What an evaluation reads: an interpolated function's pieces, or its
+    // formula (ADR 0095), as a point riding a function's graph reads it.
+    let evaluated = if has("evalExpr") {
+        "evalExpr"
+    } else if has("expr") {
+        "expr"
+    } else {
+        "functionExpr"
+    };
+    let mut prop = |name: &'static str| -> Result<Wire> {
+        Ok(Source::reference(ctx.with_prop(p, name)?).into())
+    };
+    let props = [
+        prop(evaluated)?,
+        prop(FUNCTION_PROPS[0])?,
+        prop(FUNCTION_PROPS[1])?,
+        prop(FUNCTION_PROPS[2])?,
+        prop(FUNCTION_PROPS[3])?,
+        prop(FUNCTION_PROPS[4])?,
+    ];
+    let mut one = |name: &'static str| -> Result<Option<Port>> {
+        if !has(name) {
+            return Ok(None);
+        }
+        let at = wiring.hidden(Source::reference(ctx.with_prop(p, name)?));
+        let one = wiring.hidden_wire(Wire::constant(1.0));
+        Ok(Some(
+            wiring.hidden(Source::computed(OpSpec::Eq, vec![at, one])),
+        ))
+    };
+    let have = match (one("numInputs")?, one("numOutputs")?) {
+        (Some(a), Some(b)) => Wire::computed(OpSpec::Mul, vec![a, b]),
+        (Some(a), None) | (None, Some(a)) => Wire::own(a),
+        (None, None) => Wire::constant(1.0),
+    };
+    Ok((props, have))
+}
+
+/// A point held in the region `p` names (`ConstrainTarget::Region`): its
+/// coordinate along the interval clamped into it, the other between the
+/// functions' values there (between the function's and 0 over the
+/// x-axis), the two swapped when `flipped`; left where it is when either
+/// is no number, as the current core's `nearestPoint` leaves it. A drag
+/// writes the raw coordinates what was asked (`Attract` with no
+/// threshold), held when read. Returns the point's `x`, `y` and
+/// `constraintUsed`.
+pub(crate) fn ride_region(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    [raw_x, raw_y]: [Port; 2],
+    p: RefId,
+    x_axis: bool,
+    flipped: bool,
+) -> Result<[Wire; 3]> {
+    let mut reference = |wiring: &mut ElemWiring, name: &'static str| -> Result<Port> {
+        Ok(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)))
+    };
+    let b1 = reference(wiring, "boundaryValue1")?;
+    let b2 = reference(wiring, "boundaryValue2")?;
+    let mut functions = Vec::new();
+    for names in &REGION_FUNCTION_PROPS[..if x_axis { 1 } else { 2 }] {
+        let mut f = Vec::new();
+        for &name in names {
+            f.push(reference(wiring, name)?);
+        }
+        functions.push(f);
+    }
+    let (along_raw, across_raw) = if flipped {
+        (raw_y, raw_x)
+    } else {
+        (raw_x, raw_y)
+    };
+    let min = |wiring: &mut ElemWiring, a: Port, b: Port| {
+        wiring.hidden(Source::computed(OpSpec::Min, vec![a, b]))
+    };
+    let max = |wiring: &mut ElemWiring, a: Port, b: Port| {
+        wiring.hidden(Source::computed(OpSpec::Max, vec![a, b]))
+    };
+    let lo = min(wiring, b1, b2);
+    let hi = max(wiring, b1, b2);
+    let along = wiring.hidden(Source::vector(VecOp::Clamp, vec![along_raw, lo, hi]));
+    let mut values = Vec::new();
+    for f in functions {
+        let domain = [f[2], f[3], f[4], f[5]];
+        let mut eval = vec![along];
+        eval.extend(crate::components::values::curve::one_piece(
+            wiring, f[0], f[1], domain,
+        ));
+        values.push(wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::EvalFunction),
+            eval,
+        )));
+    }
+    if x_axis {
+        values.push(wiring.hidden_wire(Wire::constant(0.0)));
+    }
+    let vlo = min(wiring, values[0], values[1]);
+    let vhi = max(wiring, values[0], values[1]);
+    let across = wiring.hidden(Source::vector(VecOp::Clamp, vec![across_raw, vlo, vhi]));
+    let (qx, qy) = if flipped {
+        (across, along)
+    } else {
+        (along, across)
+    };
+    // The held point when both are numbers, else the point as asked; a
+    // request written to the raw point as asked.
+    let always = wiring.hidden_wire(Wire::constant(f64::INFINITY));
+    let out = wiring.hidden_vector(VecOp::Attract, vec![raw_x, raw_y, qx, qy, always]);
+    let finite_x = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![qx]));
+    let finite_y = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![qy]));
+    let used = Wire::computed(OpSpec::Mul, vec![finite_x, finite_y]);
+    Ok([Wire::own(out[0]), Wire::own(out[1]), used])
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "region_between_curves.spec.rs"]
+mod spec;

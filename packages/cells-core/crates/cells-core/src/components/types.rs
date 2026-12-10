@@ -572,6 +572,7 @@ impl ComponentType {
 
             // regions-geometry group
             Pegboard | AttractToConstraint | ConstraintUnion | RegionHalfPlane => object(),
+            RegionBetweenCurves | RegionBetweenCurveXAxis => object(),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),

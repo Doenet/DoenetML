@@ -437,6 +437,12 @@ impl Program {
                         "a point constrained to a graph among other constraints or targets".into(),
                     ));
                 }
+                ConstrainTarget::Region { .. } => {
+                    return Err(Error::Unsupported(
+                        "a point constrained to a region among other constraints or targets"
+                            .into(),
+                    ));
+                }
                 ConstrainTarget::ByElement(_) => {
                     unreachable!("`constrain_target` decides an element's target")
                 }
@@ -503,13 +509,28 @@ fn ride_graph(
         }
         _ => return Ok(None),
     };
-    let ConstrainTarget::Graph {
-        expr,
-        function,
-        flipped,
-    } = ctx.constrain_target(p)?
-    else {
-        return Ok(None);
+    let (expr, function, flipped) = match ctx.constrain_target(p)? {
+        ConstrainTarget::Graph {
+            expr,
+            function,
+            flipped,
+        } => (expr, function, flipped),
+        // Held in a region by its own wiring, as a graph is ridden.
+        ConstrainTarget::Region { x_axis, flipped } => {
+            if attract {
+                return Err(Error::Unsupported("<attractTo> a region".into()));
+            }
+            return super::region_between_curves::ride_region(
+                ctx,
+                wiring,
+                [raw_x, raw_y],
+                p,
+                x_axis,
+                flipped,
+            )
+            .map(Some);
+        }
+        _ => return Ok(None),
     };
     if attract {
         return Err(Error::Unsupported("<attractTo> a function's graph".into()));
