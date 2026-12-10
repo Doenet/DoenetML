@@ -52,6 +52,31 @@ export type MessageKey =
     | "orbital-remove-arrow"
     | "orbital-row-label"
     | "pretzel-answer"
+    | "matching-default-name"
+    | "matching-match-select-label"
+    | "matching-match-group-label"
+    | "matching-not-matched"
+    | "matching-matched-to"
+    | "matching-choose-matches"
+    | "matching-remove"
+    | "matching-reset"
+    | "matching-instructions"
+    | "matching-instructions-multiple"
+    | "matching-announce-matched"
+    | "matching-announce-matched-letter"
+    | "matching-announce-unmatched"
+    | "matching-announce-reset"
+    | "matching-announce-returned"
+    | "matching-move-select-label"
+    | "matching-apply-match"
+    | "matching-apply-match-label"
+    | "matching-apply-move"
+    | "matching-apply-move-label"
+    | "matching-all-placed"
+    | "matching-pending-match"
+    | "matching-pending-move"
+    | "matching-pending-check-blocked"
+    | "matching-placed-list-label"
     | "summary-statistics-caption"
     | "math-input-preview-region"
     | "math-input-preview"
@@ -149,6 +174,8 @@ export type MessageKey =
     | "boolean-false"
     | "answer-submit-label"
     | "answer-submit-label-no-correctness"
+    | "matching-premises-label"
+    | "matching-responses-label"
     | "section-name.activity"
     | "section-name.aside"
     | "section-name.cascade"
@@ -461,6 +488,13 @@ export type MessageKey =
     | "pretzel-problem-copy-not-supported"
     | "pretzel-extend-changes-ignored"
     | "pretzel-circuit-first-problem-distractor"
+    | "matching-no-premises"
+    | "matching-no-responses"
+    | "matching-reference-not-response"
+    | "matching-premise-multiple-matches"
+    | "matching-group-multiple-responses"
+    | "matching-nested-match"
+    | "matching-all-premises-hidden"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
     | "math-input-invalid-function-names"
@@ -842,6 +876,31 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "orbital-remove-arrow",
     "orbital-row-label",
     "pretzel-answer",
+    "matching-default-name",
+    "matching-match-select-label",
+    "matching-match-group-label",
+    "matching-not-matched",
+    "matching-matched-to",
+    "matching-choose-matches",
+    "matching-remove",
+    "matching-reset",
+    "matching-instructions",
+    "matching-instructions-multiple",
+    "matching-announce-matched",
+    "matching-announce-matched-letter",
+    "matching-announce-unmatched",
+    "matching-announce-reset",
+    "matching-announce-returned",
+    "matching-move-select-label",
+    "matching-apply-match",
+    "matching-apply-match-label",
+    "matching-apply-move",
+    "matching-apply-move-label",
+    "matching-all-placed",
+    "matching-pending-match",
+    "matching-pending-move",
+    "matching-pending-check-blocked",
+    "matching-placed-list-label",
     "summary-statistics-caption",
     "math-input-preview-region",
     "math-input-preview",
@@ -939,6 +998,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "boolean-false",
     "answer-submit-label",
     "answer-submit-label-no-correctness",
+    "matching-premises-label",
+    "matching-responses-label",
     "section-name.activity",
     "section-name.aside",
     "section-name.cascade",
@@ -1251,6 +1312,13 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "pretzel-problem-copy-not-supported",
     "pretzel-extend-changes-ignored",
     "pretzel-circuit-first-problem-distractor",
+    "matching-no-premises",
+    "matching-no-responses",
+    "matching-reference-not-response",
+    "matching-premise-multiple-matches",
+    "matching-group-multiple-responses",
+    "matching-nested-match",
+    "matching-all-premises-hidden",
     "attribute-invalid-values",
     "attribute-must-be-references",
     "math-input-invalid-function-names",

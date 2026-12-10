@@ -1,0 +1,312 @@
+.doenet-viewer {
+    .matching-root {
+        margin-bottom: 4px;
+    }
+
+    .matching-label,
+    .matching-column-label {
+        font-weight: bold;
+        margin-bottom: 6px;
+    }
+
+    .matching-instructions {
+        margin: 0 0 8px;
+    }
+
+    /* One column on narrow containers (reflow at 320 CSS px), two side by
+       side when there is room. */
+    .matching-columns {
+        display: grid;
+        grid-template-columns: 100%;
+        gap: 12px;
+        margin-bottom: 8px;
+    }
+
+    @container (width >= 600px) {
+        .matching-columns {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+
+    .matching-column {
+        border: 1px solid var(--canvasText);
+        border-radius: var(--mainBorderRadius);
+        padding: 8px;
+        background-color: var(--canvas);
+        min-width: 0;
+    }
+
+    .matching-list,
+    .matching-placed {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    /* Placed items sit indented under the response text. The indent is in
+       em, so it stays small at 320 CSS px and scales with zoom. */
+    .matching-placed {
+        margin-top: 6px;
+        margin-inline-start: 1em;
+        gap: 4px;
+    }
+
+    .matching-card {
+        position: relative;
+        border: 1px solid var(--canvasText);
+        border-radius: var(--mainBorderRadius);
+        padding: 4px 6px;
+        background-color: var(--canvas);
+        color: var(--canvasText);
+    }
+
+    .matching-card-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .matching-card-footer {
+        margin-top: 4px;
+        justify-content: space-between;
+    }
+
+    .matching-card-interactive {
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .matching-card-dragging {
+        cursor: grabbing;
+        z-index: 10;
+        outline: 2px solid var(--canvasText);
+    }
+
+    /* The drop target changes border style and thickness, not only color.
+       Outlines and focus rings use the text color, as hint.css and
+       section.css do: --mainBlue is under 3:1 on the dark-mode canvas. */
+    .matching-drop-target {
+        border-style: dashed;
+        outline: 3px solid var(--canvasText);
+        outline-offset: 1px;
+    }
+
+    /* The one place a touch may start a drag; elsewhere a touch scrolls.
+       At least 24 x 24 CSS px (WCAG 2.5.8). */
+    .matching-handle {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        min-height: 24px;
+        touch-action: none;
+    }
+
+    .matching-badge {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.6em;
+        height: 1.6em;
+        padding: 0 4px;
+        border: 1px solid var(--canvasText);
+        border-radius: 0.8em;
+        font-weight: bold;
+        font-size: 0.9em;
+    }
+
+    .matching-letter {
+        border-radius: var(--mainBorderRadius);
+    }
+
+    .matching-card-content {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .matching-card-content .para {
+        margin-block: 0;
+    }
+
+    .matching-matched-to {
+        font-size: 0.9em;
+    }
+
+    .matching-control {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+
+    /* Native controls, sized to at least 24 x 24 CSS px (WCAG 2.5.8). */
+    .matching-select,
+    .matching-button {
+        min-height: 28px;
+        max-width: 100%;
+        font: inherit;
+        border: 1px solid var(--canvasText);
+        border-radius: var(--mainBorderRadius);
+        background-color: var(--canvas);
+        color: var(--canvasText);
+        padding: 2px 6px;
+    }
+
+    .matching-button {
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .matching-icon-button {
+        min-width: 28px;
+        justify-content: center;
+        padding: 0;
+    }
+
+    .matching-button:hover:not(:disabled):not([aria-disabled="true"]) {
+        background-color: var(--lightBlue);
+    }
+
+    .matching-select:focus-visible,
+    .matching-button:focus-visible,
+    .matching-menu input:focus-visible {
+        outline: 2px solid var(--canvasText);
+        outline-offset: 2px;
+    }
+
+    .matching-select:disabled,
+    .matching-button:disabled,
+    .matching-button[aria-disabled="true"] {
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+
+    .matching-menu {
+        margin: 4px 0 0;
+        padding: 4px 6px;
+        border: 1px solid var(--canvasText);
+        border-radius: var(--mainBorderRadius);
+    }
+
+    .matching-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 28px;
+    }
+
+    .matching-menu-item input {
+        width: 20px;
+        height: 20px;
+        margin: 0;
+    }
+
+    .matching-chip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        border: 1px dashed var(--canvasText);
+        border-radius: var(--mainBorderRadius);
+        padding: 2px 4px;
+    }
+
+    .matching-chip-text {
+        flex: 1 1 8em;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .matching-chip-controls {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        margin-inline-start: auto;
+    }
+
+    /* A select and the button that applies its choice; they wrap onto two
+       lines when the column is narrow. */
+    .matching-choice {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .matching-choice .matching-select {
+        min-width: 0;
+        flex: 0 1 auto;
+    }
+
+    /* A choice not applied yet: the button gets a thicker border and the
+       hover fill, and a note on its own line says so in text. */
+    .matching-button.matching-button-pending {
+        border-width: 2px;
+        font-weight: bold;
+        background-color: var(--lightBlue);
+    }
+
+    .matching-pending-note {
+        flex: 1 0 100%;
+        font-size: 0.9em;
+        font-style: italic;
+    }
+
+    .matching-check-blocked {
+        margin: 0 0 8px;
+        padding: 4px 6px;
+        border: 2px solid var(--canvasText);
+        border-radius: var(--mainBorderRadius);
+    }
+
+    .matching-all-placed {
+        margin: 0;
+        padding: 4px 6px;
+        font-style: italic;
+    }
+
+    .matching-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    /* The verdict recolors and thickens the column borders; the check-work
+       button states it in text too, so color is never the only cue. */
+    .matching-correct .matching-column {
+        border-color: var(--mainGreen);
+        box-shadow: 0 0 0 1px var(--mainGreen);
+    }
+
+    .matching-incorrect .matching-column {
+        border-color: var(--mainRed);
+        box-shadow: 0 0 0 1px var(--mainRed);
+    }
+
+    .matching-partialcorrect .matching-column {
+        border-color: var(--mainOrange);
+        box-shadow: 0 0 0 1px var(--mainOrange);
+    }
+
+    @media (forced-colors: active) {
+        .matching-drop-target,
+        .matching-card-dragging {
+            outline-color: Highlight;
+        }
+    }
+}

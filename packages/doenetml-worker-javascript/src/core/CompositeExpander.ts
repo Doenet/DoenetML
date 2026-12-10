@@ -1171,9 +1171,7 @@ export async function replaceCompositeChildren({
             if (child.isExpanded) {
                 parent.compositeReplacementActiveRange.push({
                     compositeIdx: child.componentIdx,
-                    compositeName:
-                        core.rootNames?.[child.componentIdx] ??
-                        "_id_" + child.componentIdx.toString(),
+                    compositeName: core.getRendererId(child),
                     extendIdx: await child.stateValues.extendIdx,
                     unresolvedPath: await child.stateValues.unresolvedPath,
                     firstInd: childInd,

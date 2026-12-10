@@ -1175,6 +1175,29 @@ describe("Basic accessibility tests", { tags: ["@group5"] }, function () {
         });
     });
 
+    it("matching", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <matching name="m">
+        <label>Match each event with its year</label>
+        <match><premise>Louisiana Purchase</premise><response>1803</response></match>
+        <match><response>1776</response></match>
+    </matching>
+  `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#m").should("be.visible");
+
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+    });
+
     it("feedback, solution, hint", () => {
         cy.window().then(async (win) => {
             win.postMessage(
