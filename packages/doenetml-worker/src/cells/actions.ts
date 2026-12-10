@@ -646,6 +646,25 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             args: [Number(index)],
         }),
     },
+    // pretzel viewer group
+    // A pretzel's button: the core's `submitAnswer`, which takes the
+    // credit its problems' responses earn.
+    pretzel: {
+        submitAnswer: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "submitAnswer",
+        }),
+    },
+    // A pretzel problem's box, typed into as a text input: every
+    // keystroke is the value.
+    _pretzelResponse: {
+        updateImmediateValue: (t, c, { text }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "value"), t.core.intern(String(text))]],
+        }),
+        updateValue: () => ({ kind: "none" }),
+    },
 };
 
 // A container's button submitting every answer it holds (ADR 0097): the

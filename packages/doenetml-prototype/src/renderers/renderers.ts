@@ -69,6 +69,9 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    // pretzel viewer group
+    Pretzel,
+    PretzelResponse,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -373,6 +376,10 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     delete: passThroughWithRenamedTag("del"),
     insert: passThroughWithRenamedTag("ins"),
     lorem: { component: Lorem, passthroughChildren: true },
+
+    // pretzel viewer group
+    pretzel: { component: Pretzel },
+    _pretzelResponse: { component: PretzelResponse },
 
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },
