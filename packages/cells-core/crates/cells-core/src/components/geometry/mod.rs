@@ -36,6 +36,10 @@ pub(crate) mod parabola;
 // A slope field and a vector field (ADR 0092).
 pub(crate) mod field;
 
+// regions-geometry group
+pub(crate) mod pegboard;
+pub(crate) mod region_half_plane;
+
 /// The most vertices of a polygon, and of a rigid one.
 pub use crate::limits::{MAX_RIGID_VERTICES, MAX_VERTICES};
 
@@ -159,6 +163,66 @@ pub(crate) mod constrain_to_interior {
             relativeToGraphScales: Bool(false),
         }
         children: Value,
+        owner: Point,
+    }
+}
+
+// regions-geometry group
+
+pub(crate) mod attract_to_constraint {
+    use super::*;
+
+    component! {
+        /// `<attractToConstraint threshold="0.5">` around one constraint
+        /// among a point's constraints: that constraint's result when it
+        /// applied within `threshold` of the point, else the point as it
+        /// was, as the current core's `AttractToConstraint.js`. Only ever a
+        /// member of a point's `constraints` group, or of another
+        /// constraint's (ADR 0080).
+        tags: ["attractToConstraint"],
+        flags: [owned],
+        attributes {
+            threshold: Scalar,
+        }
+        children: None {
+            constraints: [
+                ConstrainTo,
+                ConstrainToGrid,
+                AttractTo,
+                AttractToGrid,
+                ConstrainToGraph,
+                ConstrainToInterior,
+                AttractToConstraint,
+                ConstraintUnion,
+            ],
+        },
+        owner: Point,
+    }
+}
+
+pub(crate) mod constraint_union {
+    use super::*;
+
+    component! {
+        /// `<constraintUnion>` of constraints among a point's constraints:
+        /// the result nearest the point among those of its constraints that
+        /// applied, as the current core's `ConstraintUnion.js`. Only ever a
+        /// member of a point's `constraints` group, or of another
+        /// constraint's (ADR 0080).
+        tags: ["constraintUnion"],
+        flags: [owned],
+        children: None {
+            constraints: [
+                ConstrainTo,
+                ConstrainToGrid,
+                AttractTo,
+                AttractToGrid,
+                ConstrainToGraph,
+                ConstrainToInterior,
+                AttractToConstraint,
+                ConstraintUnion,
+            ],
+        },
         owner: Point,
     }
 }

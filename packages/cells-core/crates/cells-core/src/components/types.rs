@@ -570,6 +570,9 @@ impl ComponentType {
             | Image
             | Video => TypeDecl::Named(Typing::of(Content)),
 
+            // regions-geometry group
+            Pegboard | AttractToConstraint | ConstraintUnion | RegionHalfPlane => object(),
+
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),
         }

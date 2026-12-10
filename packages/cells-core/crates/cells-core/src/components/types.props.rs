@@ -791,6 +791,20 @@ impl ComponentType {
                 ("probability", Is(Number)),
             ],
 
+            // regions-geometry group
+            AttractToConstraint | ConstraintUnion => &[],
+            RegionHalfPlane => &[
+                ("horizontal", Is(Boolean)),
+                ("boundaryValue", Is(Number)),
+                ("greaterThan", Is(Boolean)),
+            ],
+            Pegboard => &[
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("xOffset", Is(Number)),
+                ("yOffset", Is(Number)),
+            ],
+
             #[cfg(test)]
             TestValue => &[("value", Is(Number)), ("double", Is(Number))],
             #[cfg(test)]

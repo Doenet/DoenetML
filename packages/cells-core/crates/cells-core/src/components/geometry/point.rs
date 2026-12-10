@@ -63,6 +63,9 @@ component! {
             AttractToGrid,
             ConstrainToGraph,
             ConstrainToInterior,
+            // regions-geometry group
+            AttractToConstraint,
+            ConstraintUnion,
         ],
     },
     planner: Plan(plan),
@@ -316,6 +319,28 @@ impl Program {
                 self.scalar(wiring, a.threshold, default);
                 self.targets(ctx, wiring, &targets)?;
             }
+            ComponentType::AttractToConstraint => {
+                let a = super::attract_to_constraint::Attrs::of(&c.record);
+                // It wraps one constraint, as the current core reads its
+                // first; another would do nothing, so it is refused.
+                let [inner] = &a.constraints[..] else {
+                    return Err(Error::Unsupported(format!(
+                        "<attractToConstraint> around {} constraints: it takes one",
+                        a.constraints.len()
+                    )));
+                };
+                self.code(code::ATTRACT_CONSTRAINT);
+                self.scalar(wiring, a.threshold, 0.5);
+                self.nested(ctx, wiring, std::slice::from_ref(inner))?;
+            }
+            ComponentType::ConstraintUnion => {
+                let u = super::constraint_union::Attrs::of(&c.record);
+                self.code(code::UNION);
+                self.code(u.constraints.len() as f64);
+                for m in &u.constraints {
+                    self.nested(ctx, wiring, std::slice::from_ref(m))?;
+                }
+            }
             other => {
                 return Err(Error::Unsupported(format!(
                     "<{}> among a point's constraints",
@@ -323,6 +348,23 @@ impl Program {
                 )));
             }
         }
+        Ok(())
+    }
+
+    /// The program of `members`, each applied in order, as one operand of
+    /// a constraint that holds them: its length, then its values.
+    fn nested(
+        &mut self,
+        ctx: &mut PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        members: &[Member],
+    ) -> Result<()> {
+        let mut inner = Program { args: Vec::new() };
+        for m in members {
+            inner.push(ctx, wiring, m)?;
+        }
+        self.code(inner.args.len() as f64);
+        self.args.extend(inner.args);
         Ok(())
     }
 

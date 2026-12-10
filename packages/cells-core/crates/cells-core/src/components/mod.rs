@@ -437,6 +437,15 @@ component_types! {
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
     NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
+    // regions-geometry group
+    /// `<pegboard>`: a lattice of pegs over its graph.
+    Pegboard => geometry::pegboard::DEFINITION,
+    /// `<regionHalfPlane>`: a half-plane a point may be constrained to.
+    RegionHalfPlane => geometry::region_half_plane::DEFINITION,
+    /// `<attractToConstraint>` among a point's constraints (ADR 0080).
+    AttractToConstraint => geometry::attract_to_constraint::DEFINITION,
+    /// `<constraintUnion>` among a point's constraints (ADR 0080).
+    ConstraintUnion => geometry::constraint_union::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
