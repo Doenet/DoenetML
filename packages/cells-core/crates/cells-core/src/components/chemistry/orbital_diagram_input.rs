@@ -13,6 +13,7 @@
 //! boxes a row, 3 arrows a box.
 
 use super::chem;
+use crate::ActionView;
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -24,7 +25,6 @@ use crate::sym::chemistry::{
     empty_diagram, pack, sugar_pieces, unpack,
 };
 use crate::tick::Request;
-use crate::ActionView;
 
 component! {
     /// `<orbitalDiagramInput prefill="(u,d) (u)" prefillLabel="1s 2s"/>`:

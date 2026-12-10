@@ -67,8 +67,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     } else {
         // No compound: what the compound of nothing is, invalid.
-        ctx.warn(NOT_TWO.0, NOT_TWO.1);
-        let none = wiring.hidden(Source::constant(f64::NAN));
+        let warned = ctx.warn(NOT_TWO.0, NOT_TWO.1);
+        let none = wiring.hidden(Source::undefined(warned));
         inputs.extend([none; 4]);
     }
     let part = |p: CompoundPart| Wire::computed(chem(Chem::Compound(p)), inputs.clone());

@@ -327,10 +327,9 @@ pub(crate) fn run(f: Chem, engine: &mut Engine, texts: Option<&mut Texts>, v: &[
             let h = (!v[0].is_nan()).then(|| Handle::from_value(v[0]));
             let text = match h {
                 None => crate::document::table::BLANK.to_string(),
-                Some(h) if f == Chem::ConfigLatex => engine
-                    .latex(h)
-                    .replace("\\,", "")
-                    .replace("\\cdot", "~"),
+                Some(h) if f == Chem::ConfigLatex => {
+                    engine.latex(h).replace("\\,", "").replace("\\cdot", "~")
+                }
                 Some(h) => super::display::super_subscripts_to_unicode(&engine.text(h))
                     .replace(' ', "")
                     .replace('*', " "),
@@ -417,8 +416,12 @@ fn datum(c: Column, e: Option<&Element>) -> Made {
         Column::AtomicRadius => num(|e| e.atomic_radius),
         Column::Density => num(|e| e.density),
         Column::Electronegativity => num(|e| e.electronegativity),
-        Column::ElectronConfiguration => Made::Math(e.map(|e| config_expr(&e.electron_configuration))),
-        Column::OrbitalDiagram => Made::Text(e.and_then(|e| orbital_diagram(&e.electron_configuration))),
+        Column::ElectronConfiguration => {
+            Made::Math(e.map(|e| config_expr(&e.electron_configuration)))
+        }
+        Column::OrbitalDiagram => {
+            Made::Text(e.and_then(|e| orbital_diagram(&e.electron_configuration)))
+        }
         Column::Math => Made::Math(Some(match e {
             Some(e) => Expr::Sym(me::Sym::new(&e.symbol)),
             None => Expr::Blank,
@@ -450,7 +453,9 @@ pub(crate) fn orbital_diagram(config: &str) -> Option<String> {
     for piece in config.split_whitespace() {
         let (level_shell, n) = piece.split_once('^')?;
         let shell = level_shell.chars().last()?;
-        let level: u32 = level_shell[..level_shell.len() - shell.len_utf8()].parse().ok()?;
+        let level: u32 = level_shell[..level_shell.len() - shell.len_utf8()]
+            .parse()
+            .ok()?;
         let n: usize = n.parse().ok()?;
         let n_boxes = match shell {
             's' => 1,
@@ -599,7 +604,11 @@ pub(crate) fn box_code(arrows: &str) -> f64 {
 pub(crate) fn pack(codes: &[f64]) -> Vec<f64> {
     let mut packs = vec![0.0; MAX_BOXES.div_ceil(BOXES_PER_PACK)];
     for (b, &code) in codes.iter().take(MAX_BOXES).enumerate() {
-        let code = if code.is_finite() && code > 0.0 { code.floor().min(26.0) } else { 0.0 };
+        let code = if code.is_finite() && code > 0.0 {
+            code.floor().min(26.0)
+        } else {
+            0.0
+        };
         packs[b / BOXES_PER_PACK] += code * 27f64.powi((b % BOXES_PER_PACK) as i32);
     }
     packs
@@ -611,7 +620,11 @@ pub(crate) fn unpack(packs: &[f64]) -> Vec<f64> {
     let mut codes = Vec::with_capacity(MAX_BOXES);
     for b in 0..MAX_BOXES {
         let x = packs.get(b / BOXES_PER_PACK).copied().unwrap_or(0.0);
-        let x = if x.is_finite() && x > 0.0 { x as u64 } else { 0 };
+        let x = if x.is_finite() && x > 0.0 {
+            x as u64
+        } else {
+            0
+        };
         codes.push(((x / 27u64.pow((b % BOXES_PER_PACK) as u32)) % 27) as f64);
     }
     codes
