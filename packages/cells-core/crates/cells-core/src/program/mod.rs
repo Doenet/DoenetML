@@ -7,6 +7,8 @@ use crate::index::CellIdx;
 pub mod constrain;
 pub(crate) mod dists;
 mod instr;
+// markup-text group
+pub mod lorem;
 mod ops;
 mod range;
 pub(crate) mod refuse;
@@ -788,7 +790,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
-        | SymKind::MathOperator => {
+        | SymKind::MathOperator
+        | SymKind::Lorem => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -1095,6 +1098,23 @@ fn run_text(
                 0.0
             } else {
                 1.0
+            };
+        }
+        // Placeholder text, interned as a join's (ADR 0114).
+        SymKind::Lorem => {
+            let made = lorem::text(
+                v(0),
+                v(1),
+                v(2),
+                lorem::Bounds {
+                    sentences: (v(3), v(4)),
+                    words: (v(5), v(6)),
+                },
+            );
+            out[0] = match (made, texts) {
+                (None, _) => MISSING,
+                (Some(text), Some(t)) => t.intern(&text),
+                (Some(_), None) => f64::NAN,
             };
         }
         _ => unreachable!("not a text operation"),

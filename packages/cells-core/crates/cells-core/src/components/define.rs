@@ -366,6 +366,7 @@ pub(super) const fn definition(
             derived_items: false,
             warns_when_dropped: false,
             joins_elements: false,
+            shows_source: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -650,6 +651,11 @@ impl ComponentDef {
     /// ([`super::Flags::joins_elements`]).
     pub(super) const fn joins_elements(mut self) -> Self {
         self.flags.joins_elements = true;
+        self
+    }
+    /// Its children are source it shows ([`super::Flags::shows_source`]).
+    pub(super) const fn shows_source(mut self) -> Self {
+        self.flags.shows_source = true;
         self
     }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).

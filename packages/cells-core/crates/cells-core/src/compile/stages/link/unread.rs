@@ -127,6 +127,13 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
                 ));
             }
         }
+        // Source shown as text is never made: nothing reads its
+        // attributes (ADR 0114).
+        if dast.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(dast.str(n)).is_some_and(|t| t.def().flags.shows_source)
+        {
+            continue;
+        }
         stack.extend(dast.children(n).iter().rev().copied());
     }
     out

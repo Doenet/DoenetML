@@ -379,3 +379,44 @@ mod hint_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "legend.spec.rs"]
 mod legend_spec;
+
+// markup-text group
+
+/// `<annotation>`: a node of a graph's annotations (ADR 0114).
+pub(crate) mod annotation;
+
+containers! {
+    /// `<description>`: a longer description of what holds it (a graph,
+    /// an input, an image), shown to every reader on demand, as the
+    /// current core's renders it in a disclosure. An input or an answer
+    /// takes it as presentation, as its `<label>`, never as its content.
+    description: ["description"] {
+        list_item: Wrapper,
+    };
+
+    /// `<annotations>`: a graph's annotations for screen readers, each an
+    /// `<annotation>`; nothing is drawn (ADR 0114).
+    annotations: ["annotations"] {
+        renders: Never,
+    };
+
+    /// `<cellBlock>` of a spreadsheet: its cells, rows and blocks, placed
+    /// from its `rowNum` and `colNum`, presentation as written; looked
+    /// through, so its rows are the spreadsheet's.
+    cell_block: ["cellBlock"] {
+        structure: Transparent,
+        presentation { rowNum, colNum }
+    };
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "description.spec.rs"]
+mod description_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "annotations.spec.rs"]
+mod annotations_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "cell_block.spec.rs"]
+mod cell_block_spec;

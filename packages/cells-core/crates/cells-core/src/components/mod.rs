@@ -437,6 +437,25 @@ component_types! {
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
     NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
+    // markup-text group
+    /// `<delete>`: text marked deleted.
+    Delete => containers::markup::inline::TAGS["delete"],
+    /// `<insert>`: text marked inserted.
+    Insert => containers::markup::inline::TAGS["insert"],
+    /// `<givenAnswer>`: a solution named an answer.
+    GivenAnswer => containers::blocks::given_answer::DEFINITION,
+    /// `<description>`: a longer description of what holds it.
+    Description => containers::description::DEFINITION,
+    /// `<annotations>`: a graph's annotations for screen readers (ADR 0114).
+    Annotations => containers::annotations::DEFINITION,
+    /// `<annotation>`: one of them (ADR 0114).
+    Annotation => containers::annotation::DEFINITION,
+    /// `<cellBlock>`: a block of a spreadsheet's cells.
+    CellBlock => containers::cell_block::DEFINITION,
+    /// `<lorem>`: placeholder text (ADR 0114).
+    Lorem => structure::lorem::LOREM,
+    /// `<displayDoenetML>`: DoenetML shown as text (ADR 0114).
+    DisplayDoenetML => values::display_doenetml::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1690,7 +1709,9 @@ mod tests {
         // mix (D68).
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
-        const PLAN_CTX_METHODS: usize = 65;
+        // The markup-text group (ADR 0114) added `children_doenetml`, a
+        // `<displayDoenetML>`'s children as DoenetML.
+        const PLAN_CTX_METHODS: usize = 66;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

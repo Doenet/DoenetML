@@ -568,7 +568,20 @@ impl ComponentType {
             | Cascade
             | CascadeMessage
             | Image
-            | Video => TypeDecl::Named(Typing::of(Content)),
+            | Video
+            // markup-text group
+            | Delete
+            | Insert
+            | GivenAnswer
+            | Description
+            | Annotations
+            | Annotation
+            | CellBlock
+            // Placeholder text, content: its items are `<text>`s, but
+            // like a repeat's they are no list's entries (ADR 0114).
+            | Lorem => TypeDecl::Named(Typing::of(Content)),
+            // markup-text group: a value of text (ADR 0114).
+            DisplayDoenetML => value(&[Text]),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),

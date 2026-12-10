@@ -20,6 +20,8 @@
 //! [`record`](super::ir::record), beside the type it makes.
 
 mod answer;
+// markup-text group
+mod doenetml;
 mod maths;
 mod points;
 mod reader;

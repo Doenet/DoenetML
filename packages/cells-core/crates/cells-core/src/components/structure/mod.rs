@@ -25,6 +25,10 @@ pub(crate) mod sample_multivariate_random_number;
 /// A `<repeatForSequence>` of letters or math (ADR 0074).
 pub(crate) mod repeat_for_typed_sequence;
 
+// markup-text group
+/// `<lorem>`: placeholder text (ADR 0114).
+pub(crate) mod lorem;
+
 /// The spec of `repeat_for_sequence`, an inline module below, so its spec
 /// file sits beside this one.
 #[cfg(all(test, feature = "testing"))]

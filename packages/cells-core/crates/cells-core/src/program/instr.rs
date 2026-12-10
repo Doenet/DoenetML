@@ -470,6 +470,16 @@ pub enum SymKind {
         /// Expanded before it is simplified.
         expand: bool,
     },
+    // markup-text group
+    /// Placeholder text (`<lorem>`, ADR 0114): item input 1 (a whole
+    /// number from 1) of what input 2 says to make (0 a word, 1 a
+    /// sentence, 2 a paragraph), drawn from the seed input 0 (a number in
+    /// `[0, 1)`), with inputs 3 and 4 the least and most sentences of a
+    /// paragraph and 5 and 6 the least and most words of a sentence
+    /// ([`crate::program::lorem`]). A string id, interned as a join's is:
+    /// the same inputs make the same text. Missing for an item or a unit
+    /// that is none of those.
+    Lorem,
 }
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
@@ -851,6 +861,7 @@ impl SymKind {
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
                 | SymKind::TextOnBlank
+                | SymKind::Lorem
         )
     }
 
@@ -881,6 +892,8 @@ impl SymKind {
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
                 | SymKind::MathOperator
+                // It reads none, but runs where text is made.
+                | SymKind::Lorem
         )
     }
 
@@ -1123,6 +1136,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
+            OpSpec::Sym(SymKind::Lorem) => 7,
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
             OpSpec::Sym(SymKind::MathOperator) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
@@ -1388,6 +1402,7 @@ mod arity {
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Sym(SymKind::LettersLowercase),
+            OpSpec::Sym(SymKind::Lorem),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
@@ -1539,12 +1554,13 @@ mod arity {
                     SymKind::TextOnBlank => 72,
                     SymKind::MathOnBlank => 73,
                     SymKind::TextFind { .. } => 74,
+                    SymKind::Lorem => 75,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 103;
+    const N_TAGS: usize = 104;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

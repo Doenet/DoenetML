@@ -1299,6 +1299,10 @@ pub struct Flags {
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).
     pub joins_elements: bool,
+    /// Its children are DoenetML it shows as text, never made (ADR 0114):
+    /// no lint rule and no unread-attribute check reads inside it (a
+    /// `<displayDoenetML>`).
+    pub shows_source: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
