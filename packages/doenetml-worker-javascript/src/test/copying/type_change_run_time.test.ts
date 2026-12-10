@@ -504,7 +504,7 @@ describe("A reference written as a tag of a composite is decided when the docume
     // LISTS-1.3), so a tag made from the case or pick is made from that.
     it(
         "a pick holding a conditionalContent is held to the same rules",
-        { tags: [...principle("LISTS-1.3"), "internal"] },
+        { tags: principle("LISTS-1.3") },
         async () => {
             const d = await setup(`
 <booleanInput name="b"/>
@@ -522,11 +522,8 @@ describe("A reference written as a tag of a composite is decided when the docume
         },
     );
 
-    it(
-        "a case holding a conditionalContent, and a pick holding a one-pick select, are held to the same rules",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a case holding a conditionalContent, and a pick holding a one-pick select, are held to the same rules", async () => {
+        const d = await setup(`
 <booleanInput name="b"/>
 <conditionalContent name="n">
   <case condition="true"><conditionalContent><case condition="$b"><math>1</math></case><else><math>3</math></else></conditionalContent></case>
@@ -537,38 +534,28 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p1"><math name="m1" extend="$n"/></p>
 <p name="p2"><math name="m2" extend="$s"/></p>
 `);
-            expect(await d.texts(["m1", "m2"])).eqls({ m1: "3", m2: "5" });
-            await d.setBoolean("b", true);
-            expect(await d.texts(["m1", "m2"])).eqls({ m1: "1", m2: "5" });
-            expect(d.newDiagnostics()).eqls([]);
-        },
-    );
+        expect(await d.texts(["m1", "m2"])).eqls({ m1: "3", m2: "5" });
+        await d.setBoolean("b", true);
+        expect(await d.texts(["m1", "m2"])).eqls({ m1: "1", m2: "5" });
+        expect(d.newDiagnostics()).eqls([]);
+    });
 
-    it(
-        "a pick holding a conditionalContent with no case shown holds nothing",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a pick holding a conditionalContent with no case shown holds nothing", async () => {
+        const d = await setup(`
 <booleanInput name="b"/>
 <select name="s">
   <option><conditionalContent><case condition="$b"><math>1</math></case></conditionalContent></option>
 </select>
 <p name="p1"><math name="m1" extend="$s"/></p>
 `);
-            expect(await d.texts(["m1"])).eqls({ m1: "＿" });
-            expect(d.newDiagnostics().map((x) => x.code)).eqls([
-                "doenet-i0055",
-            ]);
-            await d.setBoolean("b", true);
-            expect(await d.texts(["m1"])).eqls({ m1: "1" });
-        },
-    );
+        expect(await d.texts(["m1"])).eqls({ m1: "＿" });
+        expect(d.newDiagnostics().map((x) => x.code)).eqls(["doenet-i0055"]);
+        await d.setBoolean("b", true);
+        expect(await d.texts(["m1"])).eqls({ m1: "1" });
+    });
 
-    it(
-        "a name in what a copy copies is found there",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a name in what a copy copies is found there", async () => {
+        const d = await setup(`
 <booleanInput name="b"/>
 <module name="mod">
   <conditionalContent name="one"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent>
@@ -580,20 +567,16 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p1"><math name="m1" extend="$c1"/></p>
 <p name="p2"><math extend="$c2"/></p>
 `);
-            // A case holding what can hold nothing is allowed (D37).
-            expect(await d.texts(["m1", "p2"])).eqls({ m1: "3", p2: "3" });
-            expect(d.newDiagnostics()).eqls([]);
-            await d.setBoolean("b", true);
-            expect(await d.texts(["m1", "p2"])).eqls({ m1: "1", p2: "1" });
-            expect(d.newDiagnostics()).eqls([]);
-        },
-    );
+        // A case holding what can hold nothing is allowed (D37).
+        expect(await d.texts(["m1", "p2"])).eqls({ m1: "3", p2: "3" });
+        expect(d.newDiagnostics()).eqls([]);
+        await d.setBoolean("b", true);
+        expect(await d.texts(["m1", "p2"])).eqls({ m1: "1", p2: "1" });
+        expect(d.newDiagnostics()).eqls([]);
+    });
 
-    it(
-        "a name written on a tag made with extend is found in what a copy copies",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a name written on a tag made with extend is found in what a copy copies", async () => {
+        const d = await setup(`
 <booleanInput name="b"/>
 <math name="n">5</math>
 <module name="mod"><math name="go" extend="$n"/></module>
@@ -601,11 +584,10 @@ describe("A reference written as a tag of a composite is decided when the docume
 <conditionalContent name="c"><case condition="$b">$m2.go</case><else><math>3</math></else></conditionalContent>
 <p name="p1"><math name="m1" extend="$c"/></p>
 `);
-            expect(await d.texts(["m1"])).eqls({ m1: "3" });
-            expect(d.newDiagnostics()).eqls([]);
-            expect(d.errors()).eqls([]);
-        },
-    );
+        expect(await d.texts(["m1"])).eqls({ m1: "3" });
+        expect(d.newDiagnostics()).eqls([]);
+        expect(d.errors()).eqls([]);
+    });
 
     it(
         "a copy of a group holds what it copies and what is written in it",
@@ -679,11 +661,8 @@ describe("A reference written as a tag of a composite is decided when the docume
         },
     );
 
-    it(
-        "a list tag takes any number of components, including none, all of one type",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a list tag takes any number of components, including none, all of one type", async () => {
+        const d = await setup(`
 <booleanInput name="b"/>
 <selectFromSequence name="n" from="2" to="2"/>
 <conditionalContent name="cc"><case condition="$b"><math>x</math></case></conditionalContent>
@@ -699,34 +678,30 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p5"><mathList extend="$mixed"/></p>
 <p name="p6"><mathList>$mixed</mathList></p>
 `);
-            expect(await d.texts(["p1", "p2", "p3", "p4"])).eqls({
-                p1: "",
-                p2: "1, 2",
-                p3: "a, b",
-                p4: "p, p",
-            });
-            expect(d.newDiagnostics()).eqls([
-                {
-                    code: "doenet-e0066",
-                    type: "error",
-                    line: 14,
-                    message:
-                        "A `<mathList>` can be made from `$mixed` only when what it holds is all of one type, and it holds `<math>`, `<text>`. To read them all as one list, write `<mathList>$mixed</mathList>`.",
-                },
-            ]);
-            expect(await d.texts(["p6"])).eqls({ p6: "1, t" });
+        expect(await d.texts(["p1", "p2", "p3", "p4"])).eqls({
+            p1: "",
+            p2: "1, 2",
+            p3: "a, b",
+            p4: "p, p",
+        });
+        expect(d.newDiagnostics()).eqls([
+            {
+                code: "doenet-e0066",
+                type: "error",
+                line: 14,
+                message:
+                    "A `<mathList>` can be made from `$mixed` only when what it holds is all of one type, and it holds `<math>`, `<text>`. To read them all as one list, write `<mathList>$mixed</mathList>`.",
+            },
+        ]);
+        expect(await d.texts(["p6"])).eqls({ p6: "1, t" });
 
-            await d.setBoolean("b", true);
-            expect(await d.texts(["p1"])).eqls({ p1: "x" });
-            expect(d.newDiagnostics()).eqls([]);
-        },
-    );
+        await d.setBoolean("b", true);
+        expect(await d.texts(["p1"])).eqls({ p1: "x" });
+        expect(d.newDiagnostics()).eqls([]);
+    });
 
-    it(
-        "a type that already is the tag written counts as that tag",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a type that already is the tag written counts as that tag", async () => {
+        const d = await setup(`
 <booleanInput name="b"/>
 <conditionalContent name="cc"><case condition="$b"><integer>3</integer></case><else><number>0.5</number></else></conditionalContent>
 <group name="g"><integer>3</integer><number>0.5</number></group>
@@ -734,61 +709,50 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><numberList extend="$g"/></p>
 <p name="p3"><integer extend="$cc"/></p>
 `);
-            // An `<integer>` is a `<number>`, so both hold numbers only.
-            // Integer, number and math are one type (D44 decision 3, #2781
-            // decision 2), so an `<integer>` is made from either, as from one
-            // `<number>`: rounded.
-            expect(await d.texts(["p1", "p2", "p3"])).eqls({
-                p1: "0.5",
-                p2: "3, 0.5",
-                p3: "1",
-            });
-            expect(d.newDiagnostics()).eqls([]);
+        // An `<integer>` is a `<number>`, so both hold numbers only.
+        // Integer, number and math are one type (D44 decision 3, #2781
+        // decision 2), so an `<integer>` is made from either, as from one
+        // `<number>`: rounded.
+        expect(await d.texts(["p1", "p2", "p3"])).eqls({
+            p1: "0.5",
+            p2: "3, 0.5",
+            p3: "1",
+        });
+        expect(d.newDiagnostics()).eqls([]);
 
-            await d.setBoolean("b", true);
-            expect(await d.texts(["p1", "p3"])).eqls({ p1: "3", p3: "3" });
-        },
-    );
+        await d.setBoolean("b", true);
+        expect(await d.texts(["p1", "p3"])).eqls({ p1: "3", p3: "3" });
+    });
 
-    it(
-        "a tag made from a name in the cases follows the case when one type already is the tag written",
-        { tags: ["internal"] },
-        async () => {
-            // When the case changes, the `<number>` made from the `x` of the
-            // branch left is deleted with it, and the one made from an
-            // `<integer>` is a `<number>` holding it, not a blank `<number>`
-            // (`NaN`, `verifyReplacementsMatchSpecifiedType`).
-            for (const [caseX, elseX] of [
-                [
-                    '<integer name="x">3</integer>',
-                    '<number name="x">0.5</number>',
-                ],
-                [
-                    '<number name="x">0.5</number>',
-                    '<integer name="x">3</integer>',
-                ],
-            ]) {
-                const d = await setup(`
+    it("a tag made from a name in the cases follows the case when one type already is the tag written", async () => {
+        // When the case changes, the `<number>` made from the `x` of the
+        // branch left is deleted with it, and the one made from an
+        // `<integer>` is a `<number>` holding it, not a blank `<number>`
+        // (`NaN`, `verifyReplacementsMatchSpecifiedType`).
+        for (const [caseX, elseX] of [
+            ['<integer name="x">3</integer>', '<number name="x">0.5</number>'],
+            ['<number name="x">0.5</number>', '<integer name="x">3</integer>'],
+        ]) {
+            const d = await setup(`
 <booleanInput name="b"/>
 <conditionalContent name="cc"><case condition="$b">${caseX}</case><else>${elseX}</else></conditionalContent>
 <p name="p1"><number extend="$cc.x"/></p>
 <p name="p2"><number extend="$x"/></p>
 `);
-                const inCase = caseX.includes("integer") ? "3" : "0.5";
-                const inElse = inCase === "3" ? "0.5" : "3";
-                const both = (value: string) => ({ p1: value, p2: value });
-                expect(await d.texts(["p1", "p2"])).eqls(both(inElse));
-                await d.setBoolean("b", true);
-                expect(await d.texts(["p1", "p2"])).eqls(both(inCase));
-                await d.setBoolean("b", false);
-                expect(await d.texts(["p1", "p2"])).eqls(both(inElse));
-                await d.setBoolean("b", true);
-                expect(await d.texts(["p1", "p2"])).eqls(both(inCase));
-                expect(d.errors()).eqls([]);
-                expect(d.newDiagnostics()).eqls([]);
-            }
-        },
-    );
+            const inCase = caseX.includes("integer") ? "3" : "0.5";
+            const inElse = inCase === "3" ? "0.5" : "3";
+            const both = (value: string) => ({ p1: value, p2: value });
+            expect(await d.texts(["p1", "p2"])).eqls(both(inElse));
+            await d.setBoolean("b", true);
+            expect(await d.texts(["p1", "p2"])).eqls(both(inCase));
+            await d.setBoolean("b", false);
+            expect(await d.texts(["p1", "p2"])).eqls(both(inElse));
+            await d.setBoolean("b", true);
+            expect(await d.texts(["p1", "p2"])).eqls(both(inCase));
+            expect(d.errors()).eqls([]);
+            expect(d.newDiagnostics()).eqls([]);
+        }
+    });
 
     it(
         "a tag whose reference names nothing, more than one thing, or a property its source does not have is the error in its place, as a bare one is (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
@@ -796,7 +760,6 @@ describe("A reference written as a tag of a composite is decided when the docume
             tags: [
                 ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
                 "changed",
-                "internal",
             ],
         },
         async () => {
@@ -924,7 +887,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 
     it(
         "a composite named by several parts is read once, so composites nested by reference load in time",
-        { tags: ["internal"], timeout: 15000 },
+        { timeout: 15000 },
         async () => {
             // Each case and else names the next composite, so following every
             // path would read the innermost group 2^24 times.
@@ -941,63 +904,51 @@ describe("A reference written as a tag of a composite is decided when the docume
         },
     );
 
-    it(
-        "what a composite read once holds is read again from inside a cycle through it",
-        { tags: ["internal"] },
-        async () => {
-            // `$X` is read first for `$W`, where it holds `<math>` (`c2`) or
-            // `<text>`. For `c2`, X's case holds `c2` itself, so what Y holds
-            // is not decided, whether or not `$W` is written. `$c2`, `$X` and
-            // `c2` are a cycle through the cases, an error at each when the
-            // document loads (`referenceCycles.ts`), in place of `c2`.
-            const cycle = `
+    it("what a composite read once holds is read again from inside a cycle through it", async () => {
+        // `$X` is read first for `$W`, where it holds `<math>` (`c2`) or
+        // `<text>`. For `c2`, X's case holds `c2` itself, so what Y holds
+        // is not decided, whether or not `$W` is written. `$c2`, `$X` and
+        // `c2` are a cycle through the cases, an error at each when the
+        // document loads (`referenceCycles.ts`), in place of `c2`.
+        const cycle = `
 <booleanInput name="b"/>
 <conditionalContent name="X"><case condition="$b">$c2</case><else><text>t</text></else></conditionalContent>
 <conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent>
 <p name="p2"><math name="c2" extend="$Y"/></p>`;
-            const cycleErrors = [
-                "doenet-e0005",
-                "doenet-e0005",
-                "doenet-e0005",
-            ];
-            const d1 = await setup(cycle);
-            expect(await d1.texts(["p2"])).eqls({ p2: "" });
-            expect(d1.newDiagnostics()).eqls([]);
-            expect(d1.errors()).eqls(cycleErrors);
+        const cycleErrors = ["doenet-e0005", "doenet-e0005", "doenet-e0005"];
+        const d1 = await setup(cycle);
+        expect(await d1.texts(["p2"])).eqls({ p2: "" });
+        expect(d1.newDiagnostics()).eqls([]);
+        expect(d1.errors()).eqls(cycleErrors);
 
-            const d2 = await setup(
-                `<conditionalContent name="W"><case condition="$b">$X</case><else><math>3</math></else></conditionalContent><p name="p1"><text extend="$W"/></p>` +
-                    cycle,
-            );
-            expect(await d2.texts(["p2"])).eqls({ p2: "" });
-            expect(d2.errors()).eqls([...cycleErrors, "doenet-e0066"]);
-            expect(d2.newDiagnostics()).eqls([
-                {
-                    code: "doenet-e0066",
-                    type: "error",
-                    line: 1,
-                    message:
-                        "A `<text>` can be made from `$W` only when what it holds is always of one type, and it can hold `<math>`, `<text>`. To read what it holds as one value, write `<text>$W</text>`.",
-                },
-            ]);
-        },
-    );
-    it(
-        "an iteration holding an index into its own repeat holds itself, and is not decided",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+        const d2 = await setup(
+            `<conditionalContent name="W"><case condition="$b">$X</case><else><math>3</math></else></conditionalContent><p name="p1"><text extend="$W"/></p>` +
+                cycle,
+        );
+        expect(await d2.texts(["p2"])).eqls({ p2: "" });
+        expect(d2.errors()).eqls([...cycleErrors, "doenet-e0066"]);
+        expect(d2.newDiagnostics()).eqls([
+            {
+                code: "doenet-e0066",
+                type: "error",
+                line: 1,
+                message:
+                    "A `<text>` can be made from `$W` only when what it holds is always of one type, and it can hold `<math>`, `<text>`. To read what it holds as one value, write `<text>$W</text>`.",
+            },
+        ]);
+    });
+    it("an iteration holding an index into its own repeat holds itself, and is not decided", async () => {
+        const d = await setup(`
 <repeat name="r" for="1 2" valueName="v">$r[1]</repeat>
 <p name="p"><math extend="$r[1]"/></p>
 `);
-            expect(d.newDiagnostics()).eqls([]);
-            expect(d.errors()).eqls(["doenet-e0005"]);
-        },
-    );
+        expect(d.newDiagnostics()).eqls([]);
+        expect(d.errors()).eqls(["doenet-e0005"]);
+    });
 
     it(
         "a selector named by several parts is read once",
-        { tags: ["internal"], timeout: 15000 },
+        { timeout: 15000 },
         async () => {
             // Each option names the pick of the next select, so following every
             // path would read the innermost select 2^30 times.
@@ -1044,26 +995,19 @@ describe("A reference written as a tag of a composite is decided when the docume
         },
     );
 
-    it(
-        "a name, then an index, in what a copy copies",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a name, then an index, in what a copy copies", async () => {
+        const d = await setup(`
 <module name="m"><mathList name="l">1 2</mathList></module>
 <module name="m2" extend="$m"/>
 <conditionalContent name="cc"><case condition="false"><math>3</math></case><else>$m2.l[1]</else></conditionalContent>
 <p name="p"><math extend="$cc"/></p>
 `);
-            expect(await d.texts(["p"])).eqls({ p: "1" });
-            expect(d.newDiagnostics()).eqls([]);
-        },
-    );
+        expect(await d.texts(["p"])).eqls({ p: "1" });
+        expect(d.newDiagnostics()).eqls([]);
+    });
 
-    it(
-        "a name of components in different options names any of them",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a name of components in different options names any of them", async () => {
+        const d = await setup(`
 <select name="s1"><option><group name="go"><math>1</math></group></option><option><group name="go"><math>1</math><math>2</math></group></option></select>
 <select name="s2"><option><group name="gt"><math>1</math></group></option><option><group name="gt"><text>a</text></group></option></select>
 <conditionalContent name="cc"><case condition="false"><math>3</math></case><else>$s1.go</else></conditionalContent>
@@ -1071,27 +1015,23 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><math extend="$s2.gt"/></p>
 <p name="p3"><math extend="$cc"/></p>
 `);
-            // A group of one math in one option and of two in another, or of a
-            // math and of a text, declare `go` with different types: the bare
-            // form's error, `doenet-e0094` (#2781 decision 1), not among the
-            // codes this file reads, at each tag and at the bare `$s1.go`
-            expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-                ["doenet-e0064", 7],
-            ]);
-            expect(d.errors()).eqls([
-                "doenet-e0094",
-                "doenet-e0094",
-                "doenet-e0094",
-                "doenet-e0064",
-            ]);
-        },
-    );
+        // A group of one math in one option and of two in another, or of a
+        // math and of a text, declare `go` with different types: the bare
+        // form's error, `doenet-e0094` (#2781 decision 1), not among the
+        // codes this file reads, at each tag and at the bare `$s1.go`
+        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
+            ["doenet-e0064", 7],
+        ]);
+        expect(d.errors()).eqls([
+            "doenet-e0094",
+            "doenet-e0094",
+            "doenet-e0094",
+            "doenet-e0064",
+        ]);
+    });
 
-    it(
-        "types that are known and differ are an error, whatever an unknown one would be",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("types that are known and differ are an error, whatever an unknown one would be", async () => {
+        const d = await setup(`
 <point name="P">(1,2)</point>
 <group name="g"><math>1</math><text>a</text>$P.x</group>
 <conditionalContent name="cc"><case condition="true"><math>1</math></case><case condition="false"><text>a</text></case><else>$P.x</else></conditionalContent>
@@ -1100,20 +1040,16 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><math extend="$cc"/></p>
 <p name="p3"><mathList extend="$h"/></p>
 `);
-            expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-                ["doenet-e0066", 6],
-                ["doenet-e0066", 7],
-            ]);
-            // An unknown type beside one known type is not decided for a list.
-            expect(await d.texts(["p3"])).eqls({ p3: "1, 1" });
-        },
-    );
+        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
+            ["doenet-e0066", 6],
+            ["doenet-e0066", 7],
+        ]);
+        // An unknown type beside one known type is not decided for a list.
+        expect(await d.texts(["p3"])).eqls({ p3: "1, 1" });
+    });
 
-    it(
-        "a case, an else or an option written with copy is the one it copies",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a case, an else or an option written with copy is the one it copies", async () => {
+        const d = await setup(`
 <conditionalContent name="c0"><case name="c" condition="true"><text>a</text></case><else name="e"><math>2</math></else></conditionalContent>
 <conditionalContent name="cc1"><case condition="false"><math>1</math></case><else copy="$e"/></conditionalContent>
 <conditionalContent name="cc2"><case copy="$c"/><else><math>2</math></else></conditionalContent>
@@ -1124,23 +1060,19 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><math extend="$s"/></p>
 <p name="p4"><math extend="$s[1]"/></p>
 `);
-            // A copied else is an else; a copied case or option holding a text
-            // is one of the types the composite can hold, and one of the types
-            // an index after a one-pick select reaches into (D72, D74).
-            expect(await d.texts(["p1"])).eqls({ p1: "2" });
-            expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-                ["doenet-e0066", 8],
-                ["doenet-e0066", 9],
-                ["doenet-e0095", 10],
-            ]);
-        },
-    );
+        // A copied else is an else; a copied case or option holding a text
+        // is one of the types the composite can hold, and one of the types
+        // an index after a one-pick select reaches into (D72, D74).
+        expect(await d.texts(["p1"])).eqls({ p1: "2" });
+        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
+            ["doenet-e0066", 8],
+            ["doenet-e0066", 9],
+            ["doenet-e0095", 10],
+        ]);
+    });
 
-    it(
-        "names, then an index, in what a copy copies, decided as for the composite named",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("names, then an index, in what a copy copies, decided as for the composite named", async () => {
+        const d = await setup(`
 <module name="m">
   <select name="s"><option><math>1</math><math>2</math></option></select>
   <repeat name="r" for="1 2" valueName="v"><math>$v</math><math>2</math></repeat>
@@ -1150,75 +1082,59 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><math extend="$m2.r[1]"/></p>
 <p name="p3"><math extend="$m2.s[2]"/></p>
 `);
-            // `$m2.s[1]` and `$m2.s[2]` reach into the pick of a one-pick
-            // select, whose option holds several: an error at load (D74), as
-            // `$m.s[1]` would be; `$m2.r[1]` is an iteration of two
-            expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-                ["doenet-e0095", 7],
-                ["doenet-e0064", 8],
-                ["doenet-e0095", 9],
-            ]);
-        },
-    );
+        // `$m2.s[1]` and `$m2.s[2]` reach into the pick of a one-pick
+        // select, whose option holds several: an error at load (D74), as
+        // `$m.s[1]` would be; `$m2.r[1]` is an iteration of two
+        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
+            ["doenet-e0095", 7],
+            ["doenet-e0064", 8],
+            ["doenet-e0095", 9],
+        ]);
+    });
 
-    it(
-        "components of one name that are not composites, of different types, are an error",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("components of one name that are not composites, of different types, are an error", async () => {
+        const d = await setup(`
 <select name="s"><option><math name="go">1</math></option><option><number name="go">2</number></option></select>
 <select name="t"><option><math name="go">1</math></option><option><math name="go">2</math></option></select>
 <p name="p1"><math extend="$s.go"/></p>
 <p name="p2"><mathList extend="$s.go"/></p>
 <p name="p3"><math extend="$t.go"/></p>
 `);
-            // A `<math>` and a `<number>` of one name are one type, as
-            // collections of them are (D44 decision 3, #2781 decision 2)
-            expect(d.newDiagnostics()).eqls([]);
-            expect(d.errors()).eqls([]);
-            expect(await d.texts(["p1", "p2", "p3"])).eqls({
-                p1: "1",
-                p2: "1",
-                p3: "2",
-            });
-        },
-    );
+        // A `<math>` and a `<number>` of one name are one type, as
+        // collections of them are (D44 decision 3, #2781 decision 2)
+        expect(d.newDiagnostics()).eqls([]);
+        expect(d.errors()).eqls([]);
+        expect(await d.texts(["p1", "p2", "p3"])).eqls({
+            p1: "1",
+            p2: "1",
+            p3: "2",
+        });
+    });
 
-    it(
-        "a list tag made from an index into a repeat holds what an iteration holds",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a list tag made from an index into a repeat holds what an iteration holds", async () => {
+        const d = await setup(`
 <repeat name="r" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat>
 <repeat name="r2" for="1 2" valueName="v"><math>$v</math><math>2</math></repeat>
 <p name="p1"><mathList extend="$r[1]"/></p>
 <p name="p2"><mathList extend="$r2[2]"/></p>
 `);
-            expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-                ["doenet-e0066", 4],
-            ]);
-            expect(await d.texts(["p2"])).eqls({ p2: "2, 2" });
-        },
-    );
+        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
+            ["doenet-e0066", 4],
+        ]);
+        expect(await d.texts(["p2"])).eqls({ p2: "2, 2" });
+    });
 
-    it(
-        "a reference to a list is not decided, as a list written there is not",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a reference to a list is not decided, as a list written there is not", async () => {
+        const d = await setup(`
 <mathList name="l">7</mathList>
 <group name="g">$l</group>
 <p name="p1"><math extend="$g"/></p>
 `);
-            expect(d.newDiagnostics()).eqls([]);
-        },
-    );
+        expect(d.newDiagnostics()).eqls([]);
+    });
 
-    it(
-        "an index into a collect holds one component of the type it collects",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("an index into a collect holds one component of the type it collects", async () => {
+        const d = await setup(`
 <group name="src"><math>1</math><group><math>2</math><math>3</math></group></group>
 <collect name="c" componentType="math" from="$src"/>
 <collect name="cg" componentType="group" from="$src"/>
@@ -1228,46 +1144,37 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p2"><math extend="$hg"/></p>
 <p name="p3"><text extend="$h"/></p>
 `);
-            expect(await d.texts(["p1"])).eqls({ p1: "1" });
-            // A math becomes a text; a group collected is not decided.
-            expect(d.newDiagnostics()).eqls([]);
-        },
-    );
+        expect(await d.texts(["p1"])).eqls({ p1: "1" });
+        // A math becomes a text; a group collected is not decided.
+        expect(d.newDiagnostics()).eqls([]);
+    });
 
-    it(
-        "a tag written in an index is decided too, and is missing while no case is true",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a tag written in an index is decided too, and is missing while no case is true", async () => {
+        const d = await setup(`
 <booleanInput name="b"/>
 <mathList name="l">1 2</mathList>
 <conditionalContent name="cc"><case condition="$b"><integer>1</integer></case></conditionalContent>
 <p name="p">$l[<integer extend="$cc"/>]</p>
 `);
-            expect(
-                d
-                    .newDiagnostics()
-                    .filter((x) => x.type === "error")
-                    .map((x) => [x.code, x.line]),
-            ).eqls([]);
-        },
-    );
+        expect(
+            d
+                .newDiagnostics()
+                .filter((x) => x.type === "error")
+                .map((x) => [x.code, x.line]),
+        ).eqls([]);
+    });
 
-    it(
-        "a name in what a copied part copies is one the reference can name",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a name in what a copied part copies is one the reference can name", async () => {
+        const d = await setup(`
 <select name="s0"><option name="o"><group name="go"><math>1</math><math>2</math></group></option></select>
 <select name="s"><option><group name="go"><math>1</math></group></option><option copy="$o"/></select>
 <p name="p1"><math extend="$s.go"/></p>
 `);
-            // a group of one math and a group of two declare `go` with
-            // different types: the bare form's error (#2781 decision 1)
-            expect(d.newDiagnostics()).eqls([]);
-            expect(d.errors()).eqls(["doenet-e0094"]);
-        },
-    );
+        // a group of one math and a group of two declare `go` with
+        // different types: the bare form's error (#2781 decision 1)
+        expect(d.newDiagnostics()).eqls([]);
+        expect(d.errors()).eqls(["doenet-e0094"]);
+    });
 });
 
 describe("What still changes at run time, without changing what the component is (D36) @group4", () => {
@@ -1468,30 +1375,26 @@ describe("What still changes at run time, without changing what the component is
         },
     );
 
-    it(
-        "an unlinked copy made while its index names nothing is made so again after a reload",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("an unlinked copy made while its index names nothing is made so again after a reload", async () => {
+        const d = await setup(`
 <mathInput name="n"/>
 <repeat name="r" for="a b" valueName="v"><text>$v</text></repeat>
 <p name="p1"><text copy="$r[$n]">!</text></p>
 `);
-            expect(await d.texts(["p1"])).eqls({ p1: "＿" });
-            expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-                ["doenet-i0054", 4],
-            ]);
-            // A copy stays as it was made.
-            await d.setMath("n", "1");
-            expect(await d.texts(["p1"])).eqls({ p1: "＿" });
+        expect(await d.texts(["p1"])).eqls({ p1: "＿" });
+        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
+            ["doenet-i0054", 4],
+        ]);
+        // A copy stays as it was made.
+        await d.setMath("n", "1");
+        expect(await d.texts(["p1"])).eqls({ p1: "＿" });
 
-            await d.reload();
-            expect(await d.texts(["p1"])).eqls({ p1: "＿" });
-            expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-                ["doenet-i0054", 4],
-            ]);
-        },
-    );
+        await d.reload();
+        expect(await d.texts(["p1"])).eqls({ p1: "＿" });
+        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
+            ["doenet-i0054", 4],
+        ]);
+    });
 
     it(
         "an input reached by an index is a missing input while the index names nothing, and the link wins when the iteration returns",
@@ -1620,7 +1523,7 @@ describe("What still changes at run time, without changing what the component is
 
     it(
         "an extend in what it is of, or extends of each other",
-        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             const d = await setup(`
 <booleanInput name="b"/>
@@ -2076,26 +1979,22 @@ describe("A related type made from a value follows it, and writes back (#2440, #
     // A number or a math is not made from a boolean input (D47 decision 3),
     // nor a boolean from a text input (D68): errors at load
     // (`copying/type_change.test.ts`). A number from a text input follows it.
-    it(
-        "a number from a text input follows it, missing while it isn't a number",
-        { tags: ["internal"] },
-        async () => {
-            const d = await setup(`
+    it("a number from a text input follows it, missing while it isn't a number", async () => {
+        const d = await setup(`
 <textInput name="ti" prefill="2"/>
 <p name="p1"><number extend="$ti" name="N"/></p>
 `);
-            expect(await shown(d, ["p1"])).eqls({ p1: "2" });
+        expect(await shown(d, ["p1"])).eqls({ p1: "2" });
 
-            await d.setText("ti", "maybe");
-            expect(await shown(d, ["p1"])).eqls({ p1: "＿" });
-            expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
-                ["doenet-i0053", 3],
-            ]);
-            await d.setText("ti", "5");
-            expect(await shown(d, ["p1"])).eqls({ p1: "5" });
-            expect(d.newDiagnostics()).eqls([]);
-        },
-    );
+        await d.setText("ti", "maybe");
+        expect(await shown(d, ["p1"])).eqls({ p1: "＿" });
+        expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
+            ["doenet-i0053", 3],
+        ]);
+        await d.setText("ti", "5");
+        expect(await shown(d, ["p1"])).eqls({ p1: "5" });
+        expect(d.newDiagnostics()).eqls([]);
+    });
 
     it(
         "the one component a composite stands for through references follows it as it changes",
@@ -2190,9 +2089,12 @@ describe("A related type made from a value follows it, and writes back (#2440, #
 });
 
 describe("A tag of a list entry follows the entry's value (#2521) @group4", () => {
-    it("a point made from an entry of a list is made again when the entry becomes a tuple", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a point made from an entry of a list is made again when the entry becomes a tuple",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="1"/>
     <math name="m">$mi</math>
     <mathList name="l">$mi</mathList>
@@ -2201,61 +2103,58 @@ describe("A tag of a list entry follows the entry's value (#2521) @group4", () =
     <point name="Q2" extend="$l2[1]"/>
     <point name="Q3" extend="$m"/>
     `,
-        });
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const result: string[] = [];
-            for (const name of ["Q", "Q2", "Q3"]) {
-                const sv =
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .stateValues;
-                result.push(sv.valueMissing ? "＿" : sv.latex);
+            });
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result: string[] = [];
+                for (const name of ["Q", "Q2", "Q3"]) {
+                    const sv =
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues;
+                    result.push(sv.valueMissing ? "＿" : sv.latex);
+                }
+                return result;
             }
-            return result;
-        }
-        // a point can't be made from a number: missing, as of a math
-        expect(await shown()).eqls(["＿", "＿", "＿"]);
-        await updateMathInputValue({
-            latex: "(3,4)",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await shown()).eqls(Array(3).fill("\\left( 3, 4 \\right)"));
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await shown()).eqls(["＿", "＿", "＿"]);
-    });
+            // a point can't be made from a number: missing, as of a math
+            expect(await shown()).eqls(["＿", "＿", "＿"]);
+            await updateMathInputValue({
+                latex: "(3,4)",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await shown()).eqls(Array(3).fill("\\left( 3, 4 \\right)"));
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await shown()).eqls(["＿", "＿", "＿"]);
+        },
+    );
 });
 
 describe("A component in error is missing beside others, also when it comes later (#2546) @group4", () => {
-    it(
-        "a point made from a group is made from its math when a case showing a repeat in error becomes true",
-        { tags: ["internal"] },
-        async () => {
-            // #2546 item 5: the error was dropped only when the copy was first
-            // made, and when the case became true the point was `(0, 0)`.
-            const d = await setup(`
+    it("a point made from a group is made from its math when a case showing a repeat in error becomes true", async () => {
+        // #2546 item 5: the error was dropped only when the copy was first
+        // made, and when the case became true the point was `(0, 0)`.
+        const d = await setup(`
 <booleanInput name="b"><label>b</label></booleanInput>
 <group name="g"><math>(1,2)</math><conditionalContent condition="$b"><repeat for=""/></conditionalContent></group>
 <p name="p"><point extend="$g"/></p>
 `);
-            expect(d.errors()).eqls(["doenet-e0072"]);
-            expect(await d.texts(["p"])).eqls({ p: "(1, 2)" });
-            await d.setBoolean("b", true);
-            expect(await d.texts(["p"])).eqls({ p: "(1, 2)" });
-            expect(d.errors()).eqls(["doenet-e0072"]);
-            await d.setBoolean("b", false);
-            expect(await d.texts(["p"])).eqls({ p: "(1, 2)" });
-            await d.setBoolean("b", true);
-            await d.reload();
-            expect(await d.texts(["p"])).eqls({ p: "(1, 2)" });
-            expect(d.errors()).eqls(["doenet-e0072"]);
-        },
-    );
+        expect(d.errors()).eqls(["doenet-e0072"]);
+        expect(await d.texts(["p"])).eqls({ p: "(1, 2)" });
+        await d.setBoolean("b", true);
+        expect(await d.texts(["p"])).eqls({ p: "(1, 2)" });
+        expect(d.errors()).eqls(["doenet-e0072"]);
+        await d.setBoolean("b", false);
+        expect(await d.texts(["p"])).eqls({ p: "(1, 2)" });
+        await d.setBoolean("b", true);
+        await d.reload();
+        expect(await d.texts(["p"])).eqls({ p: "(1, 2)" });
+        expect(d.errors()).eqls(["doenet-e0072"]);
+    });
 });

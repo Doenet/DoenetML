@@ -496,7 +496,7 @@ describe("What is not a literal is decided when the content is made, as before @
 
 describe(
     "How many entries a value makes a list hold (DIAGNOSTICS-2.2, DIAGNOSTICS-1.1) @group4",
-    { tags: [...principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-1.1"), "internal"] },
+    { tags: principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-1.1") },
     () => {
         async function setup(doenetML: string) {
             const { core, resolvePathToNodeIdx } = await createTestCore({

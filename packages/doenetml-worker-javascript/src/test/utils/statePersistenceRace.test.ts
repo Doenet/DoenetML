@@ -153,197 +153,230 @@ function makePersistence() {
 }
 
 describe("overlapping saves (#1726) @group4", () => {
-    it("keeps the newest work when an older save reaches the store last", async () => {
-        const { persistence, reports, scoreReads, saveWork, storedWork } =
-            makePersistence();
+    it(
+        "keeps the newest work when an older save reaches the store last",
+        { tags: ["internal"] },
+        async () => {
+            const { persistence, reports, scoreReads, saveWork, storedWork } =
+                makePersistence();
 
-        // Both saves build their payload, then suspend resolving the score.
-        const older = saveWork("first");
-        const newer = saveWork("second");
-        expect(scoreReads).toHaveLength(2);
+            // Both saves build their payload, then suspend resolving the score.
+            const older = saveWork("first");
+            const newer = saveWork("second");
+            expect(scoreReads).toHaveLength(2);
 
-        // The newer save stores its pair and reports...
-        scoreReads[1].resolve(1);
-        await newer;
+            // The newer save stores its pair and reports...
+            scoreReads[1].resolve(1);
+            await newer;
 
-        // ...and then the older one resumes, holding work from a step back.
-        scoreReads[0].resolve(0);
-        await older;
+            // ...and then the older one resumes, holding work from a step back.
+            scoreReads[0].resolve(0);
+            await older;
 
-        expect(
-            storedWork(),
-            "an older save put the reader's work back",
-        ).toContain("second");
-        expect(storedWork()).not.toContain("first");
-        expect(persistence.scoreToBeSavedToDatabase).toBe(1);
-
-        // One report, carrying the newer save's own pair. The older save is
-        // the one that would otherwise have reported the newer work under the
-        // credit it read a step earlier — the mismatch a page hide would then
-        // hand to the host as the reader's record.
-        expect(reports).toHaveLength(1);
-        expect(reports[0].state.coreState).toContain("second");
-        expect(
-            reports[0].score,
-            "the newer work was reported under an older credit",
-        ).toBe(1);
-    });
-
-    it("never pairs a payload with a score from the other side of a save", async () => {
-        const { persistence, reports, scoreReads, saveWork } =
-            makePersistence();
-
-        // The credit each payload was built against. A save that read the
-        // score before an answer was graded must not end up reporting the
-        // work from after it.
-        const creditFor: Record<string, number> = { first: 0.2, second: 1 };
-
-        const older = saveWork("first");
-        const newer = saveWork("second", true);
-
-        // The older save's score resolves first this time, so it stores and
-        // reports before the newer one has settled anything.
-        scoreReads[0].resolve(creditFor.first);
-        await older;
-        scoreReads[1].resolve(creditFor.second);
-        await newer;
-
-        expect(reports.length).toBeGreaterThan(0);
-        for (const report of reports) {
-            const work = report.state.coreState.includes("second")
-                ? "second"
-                : "first";
             expect(
-                report.score,
-                `reported "${work}" under the credit for the other`,
-            ).toBe(creditFor[work]);
-        }
-        // The reader's latest work, under its own credit, is what is left
-        // standing for a page hide to hand over.
-        expect(persistence.scoreToBeSavedToDatabase).toBe(creditFor.second);
-    });
+                storedWork(),
+                "an older save put the reader's work back",
+            ).toContain("second");
+            expect(storedWork()).not.toContain("first");
+            expect(persistence.scoreToBeSavedToDatabase).toBe(1);
 
-    it("keeps an older save out of local storage as well as out of the pair", async () => {
-        // The local write is an await of its own, so a check on its far side
-        // would let an older save land in IndexedDB and only then discover it
-        // should not have — leaving the reader's work a step back on the next
-        // visit, where nothing corrects it.
-        const { core, scoreReads, saveWork, localWrites } = makePersistence();
-        (core.flags as any).allowLocalState = true;
+            // One report, carrying the newer save's own pair. The older save is
+            // the one that would otherwise have reported the newer work under the
+            // credit it read a step earlier — the mismatch a page hide would then
+            // hand to the host as the reader's record.
+            expect(reports).toHaveLength(1);
+            expect(reports[0].state.coreState).toContain("second");
+            expect(
+                reports[0].score,
+                "the newer work was reported under an older credit",
+            ).toBe(1);
+        },
+    );
 
-        const older = saveWork("first");
-        const newer = saveWork("second");
+    it(
+        "never pairs a payload with a score from the other side of a save",
+        { tags: ["internal"] },
+        async () => {
+            const { persistence, reports, scoreReads, saveWork } =
+                makePersistence();
 
-        scoreReads[1].resolve(1);
-        await newer;
-        scoreReads[0].resolve(0);
-        await older;
+            // The credit each payload was built against. A save that read the
+            // score before an answer was graded must not end up reporting the
+            // work from after it.
+            const creditFor: Record<string, number> = { first: 0.2, second: 1 };
 
-        expect(
-            localWrites.map((w) => w.coreState),
-            "an older save wrote over newer local state",
-        ).toEqual([expect.stringContaining("second")]);
-    });
+            const older = saveWork("first");
+            const newer = saveWork("second", true);
 
-    it("still reports a submission that an ordinary save overtook", async () => {
-        // A submission's save is fire-and-forget, so an ordinary debounced
-        // save can store first. What it cannot do is speak for the
-        // submission: it neither marks the report as one nor overrides the
-        // throttle, so a graded answer would sit behind the throttle as an
-        // unreported mirror.
-        const {
-            persistence,
-            reports,
-            scoreReads,
-            saveWork,
-            submitWork,
-            armThrottle,
-        } = makePersistence();
-        armThrottle();
+            // The older save's score resolves first this time, so it stores and
+            // reports before the newer one has settled anything.
+            scoreReads[0].resolve(creditFor.first);
+            await older;
+            scoreReads[1].resolve(creditFor.second);
+            await newer;
 
-        const submission = submitWork("answered");
-        const ordinary = saveWork("kept typing");
+            expect(reports.length).toBeGreaterThan(0);
+            for (const report of reports) {
+                const work = report.state.coreState.includes("second")
+                    ? "second"
+                    : "first";
+                expect(
+                    report.score,
+                    `reported "${work}" under the credit for the other`,
+                ).toBe(creditFor[work]);
+            }
+            // The reader's latest work, under its own credit, is what is left
+            // standing for a page hide to hand over.
+            expect(persistence.scoreToBeSavedToDatabase).toBe(creditFor.second);
+        },
+    );
 
-        scoreReads[1].resolve(1);
-        await ordinary;
+    it(
+        "keeps an older save out of local storage as well as out of the pair",
+        { tags: ["internal"] },
+        async () => {
+            // The local write is an await of its own, so a check on its far side
+            // would let an older save land in IndexedDB and only then discover it
+            // should not have — leaving the reader's work a step back on the next
+            // visit, where nothing corrects it.
+            const { core, scoreReads, saveWork, localWrites } =
+                makePersistence();
+            (core.flags as any).allowLocalState = true;
 
-        // Throttled, so all the ordinary save could do was mirror.
-        expect(reports.map((r) => r.pending === true)).toEqual([true]);
+            const older = saveWork("first");
+            const newer = saveWork("second");
 
-        scoreReads[0].resolve(1);
-        await submission;
+            scoreReads[1].resolve(1);
+            await newer;
+            scoreReads[0].resolve(0);
+            await older;
 
-        const real = reports.filter((r) => r.pending !== true);
-        expect(real, "the submission never reached the host").toHaveLength(1);
-        expect(
-            real[0].state.onSubmission,
-            "the report did not say a submission had happened",
-        ).toBe(true);
-        expect(real[0].state.coreState).toContain("kept typing");
-        expect(persistence.docStateToBeSavedToDatabase.onSubmission).toBe(true);
-    });
+            expect(
+                localWrites.map((w) => w.coreState),
+                "an older save wrote over newer local state",
+            ).toEqual([expect.stringContaining("second")]);
+        },
+    );
 
-    it("hands over a submission overtaken while it was writing local state", async () => {
-        // A claim is only good until the next await, and the local write is
-        // one. A submission can claim, store its pair, and still be inside
-        // `idb_set` when an ordinary save claims and stores over it — so by
-        // the time the submission reports, the pair it is reporting is the
-        // other save's, and says no submission happened.
-        const {
-            persistence,
-            reports,
-            scoreReads,
-            saveWork,
-            submitWork,
-            armThrottle,
-            holdLocalState,
-            releaseLocalWrites,
-            settle,
-        } = makePersistence();
-        holdLocalState();
-        armThrottle();
+    it(
+        "still reports a submission that an ordinary save overtook",
+        { tags: ["internal"] },
+        async () => {
+            // A submission's save is fire-and-forget, so an ordinary debounced
+            // save can store first. What it cannot do is speak for the
+            // submission: it neither marks the report as one nor overrides the
+            // throttle, so a graded answer would sit behind the throttle as an
+            // unreported mirror.
+            const {
+                persistence,
+                reports,
+                scoreReads,
+                saveWork,
+                submitWork,
+                armThrottle,
+            } = makePersistence();
+            armThrottle();
 
-        const submission = submitWork("answered");
-        const ordinary = saveWork("kept typing");
+            const submission = submitWork("answered");
+            const ordinary = saveWork("kept typing");
 
-        // The submission claims and stores its pair, then hangs in the write.
-        scoreReads[0].resolve(1);
-        await settle();
-        expect(persistence.docStateToBeSavedToDatabase.onSubmission).toBe(true);
+            scoreReads[1].resolve(1);
+            await ordinary;
 
-        // The ordinary save now claims and stores over it, unmarked.
-        scoreReads[1].resolve(1);
-        await settle();
-        expect(persistence.docStateToBeSavedToDatabase.onSubmission).toBe(
-            false,
-        );
+            // Throttled, so all the ordinary save could do was mirror.
+            expect(reports.map((r) => r.pending === true)).toEqual([true]);
 
-        await releaseLocalWrites();
-        await submission;
-        await ordinary;
+            scoreReads[0].resolve(1);
+            await submission;
 
-        const real = reports.filter((r) => r.pending !== true);
-        expect(real, "the submission never reached the host").toHaveLength(1);
-        expect(
-            real[0].state.onSubmission,
-            "the report did not say a submission had happened",
-        ).toBe(true);
-        expect(real[0].state.coreState).toContain("kept typing");
-    });
+            const real = reports.filter((r) => r.pending !== true);
+            expect(real, "the submission never reached the host").toHaveLength(
+                1,
+            );
+            expect(
+                real[0].state.onSubmission,
+                "the report did not say a submission had happened",
+            ).toBe(true);
+            expect(real[0].state.coreState).toContain("kept typing");
+            expect(persistence.docStateToBeSavedToDatabase.onSubmission).toBe(
+                true,
+            );
+        },
+    );
 
-    it("stores nothing for a document that has been replaced", async () => {
-        const { persistence, reports, scoreReads, saveWork, storedWork } =
-            makePersistence();
+    it(
+        "hands over a submission overtaken while it was writing local state",
+        { tags: ["internal"] },
+        async () => {
+            // A claim is only good until the next await, and the local write is
+            // one. A submission can claim, store its pair, and still be inside
+            // `idb_set` when an ordinary save claims and stores over it — so by
+            // the time the submission reports, the pair it is reporting is the
+            // other save's, and says no submission happened.
+            const {
+                persistence,
+                reports,
+                scoreReads,
+                saveWork,
+                submitWork,
+                armThrottle,
+                holdLocalState,
+                releaseLocalWrites,
+                settle,
+            } = makePersistence();
+            holdLocalState();
+            armThrottle();
 
-        const save = saveWork("typed");
+            const submission = submitWork("answered");
+            const ordinary = saveWork("kept typing");
 
-        // `Core.generateDast` resets between documents. The work this save is
-        // carrying belongs to the one being replaced.
-        persistence.reset();
-        scoreReads[0].resolve(0);
-        await save;
+            // The submission claims and stores its pair, then hangs in the write.
+            scoreReads[0].resolve(1);
+            await settle();
+            expect(persistence.docStateToBeSavedToDatabase.onSubmission).toBe(
+                true,
+            );
 
-        expect(storedWork()).toBe("");
-        expect(reports).toHaveLength(0);
-    });
+            // The ordinary save now claims and stores over it, unmarked.
+            scoreReads[1].resolve(1);
+            await settle();
+            expect(persistence.docStateToBeSavedToDatabase.onSubmission).toBe(
+                false,
+            );
+
+            await releaseLocalWrites();
+            await submission;
+            await ordinary;
+
+            const real = reports.filter((r) => r.pending !== true);
+            expect(real, "the submission never reached the host").toHaveLength(
+                1,
+            );
+            expect(
+                real[0].state.onSubmission,
+                "the report did not say a submission had happened",
+            ).toBe(true);
+            expect(real[0].state.coreState).toContain("kept typing");
+        },
+    );
+
+    it(
+        "stores nothing for a document that has been replaced",
+        { tags: ["internal"] },
+        async () => {
+            const { persistence, reports, scoreReads, saveWork, storedWork } =
+                makePersistence();
+
+            const save = saveWork("typed");
+
+            // `Core.generateDast` resets between documents. The work this save is
+            // carrying belongs to the one being replaced.
+            persistence.reset();
+            scoreReads[0].resolve(0);
+            await save;
+
+            expect(storedWork()).toBe("");
+            expect(reports).toHaveLength(0);
+        },
+    );
 });

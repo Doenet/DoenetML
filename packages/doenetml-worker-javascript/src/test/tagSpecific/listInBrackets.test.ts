@@ -853,10 +853,13 @@ describe("A list in brackets @group3", async () => {
         expect(await xs("Q")).eqls([["list", 1, 2], 9, 7]);
     });
 
-    it("a written {} is the empty set, as {$l} of an empty list is", async () => {
-        // D82: `{$l}` does what the set written out does, so `{}` written,
-        // or typed, is the empty set, not a set holding a blank
-        const { core, resolvePathToNodeIdx } = await load(`
+    it(
+        "a written {} is the empty set, as {$l} of an empty list is",
+        { tags: ["internal"] },
+        async () => {
+            // D82: `{$l}` does what the set written out does, so `{}` written,
+            // or typed, is the empty set, not a set holding a blank
+            const { core, resolvePathToNodeIdx } = await load(`
     <mathList name="l" />
     <math name="s">{$l}</math>
     <math name="written">{}</math>
@@ -871,44 +874,54 @@ describe("A list in brackets @group3", async () => {
     <boolean name="equal">$s = {}</boolean>
     <answer name="ans">$s</answer>
     `);
-        async function stateValues(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        }
-        for (const name of ["s", "written", "spaced", "latex", "leftRight"]) {
-            expect((await stateValues(name)).value.tree, name).eqls(["set"]);
-        }
-        expect((await stateValues("nested")).value.tree).eqls([
-            "set",
-            "x",
-            ["set"],
-        ]);
-        expect((await stateValues("equal")).value).eq(true);
-        // also an endpoint of an interval and a term of a chain of
-        // relations, which have no component paths
-        expect((await stateValues("endpoint")).text).eq("[{}, 2)");
-        expect((await stateValues("chain")).text).eq("{} < x ≤ 2");
-        // the rest of the math keeps its decimals as written
-        for (const name of ["decimal", "decimalLatex"]) {
-            expect((await stateValues(name)).text, name).eq(
-                "{35203423.02352343201, {}}",
-            );
-        }
+            async function stateValues(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues;
+            }
+            for (const name of [
+                "s",
+                "written",
+                "spaced",
+                "latex",
+                "leftRight",
+            ]) {
+                expect((await stateValues(name)).value.tree, name).eqls([
+                    "set",
+                ]);
+            }
+            expect((await stateValues("nested")).value.tree).eqls([
+                "set",
+                "x",
+                ["set"],
+            ]);
+            expect((await stateValues("equal")).value).eq(true);
+            // also an endpoint of an interval and a term of a chain of
+            // relations, which have no component paths
+            expect((await stateValues("endpoint")).text).eq("[{}, 2)");
+            expect((await stateValues("chain")).text).eq("{} < x ≤ 2");
+            // the rest of the math keeps its decimals as written
+            for (const name of ["decimal", "decimalLatex"]) {
+                expect((await stateValues(name)).text, name).eq(
+                    "{35203423.02352343201, {}}",
+                );
+            }
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        const inputIdx = (await stateValues("ans")).inputChildren[0]
-            .componentIdx;
-        await updateMathInputValue({
-            latex: "\\{\\}",
-            componentIdx: inputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: ansIdx, core });
-        expect((await stateValues("ans")).creditAchieved).eq(1);
-    });
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const inputIdx = (await stateValues("ans")).inputChildren[0]
+                .componentIdx;
+            await updateMathInputValue({
+                latex: "\\{\\}",
+                componentIdx: inputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: ansIdx, core });
+            expect((await stateValues("ans")).creditAchieved).eq(1);
+        },
+    );
 
     it("brackets written with \\left and \\right hold a list's items as the brackets alone do", async () => {
         const doenetML = `

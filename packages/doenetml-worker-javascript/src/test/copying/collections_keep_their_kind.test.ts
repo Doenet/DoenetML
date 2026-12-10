@@ -256,19 +256,15 @@ describe("A <group> made from a collection is an error at load (D64, #2649) @gro
         );
     }
 
-    it(
-        "a group holding a list, and its name through it, still work",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(
-                `<pointList name="pl"><point name="P">(1,2)</point><point>(3,4)</point></pointList><group name="g">$pl</group><point name="Q" extend="$g.P"/>`,
-            );
-            expect(d.errorCodes()).eqls([]);
-            expect(
-                (await d.stateValue("Q", "xs")).map((x: any) => x.tree),
-            ).eqls([1, 2]);
-        },
-    );
+    it("a group holding a list, and its name through it, still work", async () => {
+        const d = await load(
+            `<pointList name="pl"><point name="P">(1,2)</point><point>(3,4)</point></pointList><group name="g">$pl</group><point name="Q" extend="$g.P"/>`,
+        );
+        expect(d.errorCodes()).eqls([]);
+        expect((await d.stateValue("Q", "xs")).map((x: any) => x.tree)).eqls([
+            1, 2,
+        ]);
+    });
 });
 
 describe("A <group> made from one component that isn't a composite is an error at load (decided on #2670) @group4", () => {
@@ -657,39 +653,31 @@ describe("A <group> made from a property or an entry of a list is an error at lo
     }
 
     for (const how of ["copy", "copyWithState"]) {
-        it(
-            `with ${how}, the message names ${how}`,
-            { tags: ["internal"] },
-            async () => {
-                const d = await load(
-                    `<math name="m">x+1</math><group name="g" ${how}="$m.value"/><mathList name="ml">a b</mathList><group name="h" ${how}="$ml[1]"/>`,
-                );
-                expect(d.diagnostics()).eqls([
-                    message("$m.value", "one", "math", how),
-                    message("$ml[1]", "one", "math", how),
-                ]);
-            },
-        );
+        it(`with ${how}, the message names ${how}`, async () => {
+            const d = await load(
+                `<math name="m">x+1</math><group name="g" ${how}="$m.value"/><mathList name="ml">a b</mathList><group name="h" ${how}="$ml[1]"/>`,
+            );
+            expect(d.diagnostics()).eqls([
+                message("$m.value", "one", "math", how),
+                message("$ml[1]", "one", "math", how),
+            ]);
+        });
     }
 
-    it(
-        "the forms the message suggests work",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(
-                `${P}<math name="m">x+1</math><mathList name="ml">a b</mathList>
+    it("the forms the message suggests work", async () => {
+        const d = await load(
+            `${P}<math name="m">x+1</math><mathList name="ml">a b</mathList>
             <p name="p1"><group>$m.value</group> <math extend="$m.value"/></p>
             <p name="p2"><group>$ml[1]</group> <math copyWithState="$ml[1]"/></p>
             <p name="p3"><group>$P.xs</group> <mathList extend="$P.xs"/></p>
             <p name="p4"><pointList copy="$poly.vertices"/></p>`,
-            );
-            expect(d.errorCodes()).eqls([]);
-            expect(await d.text("p1")).eq("x + 1 x + 1");
-            expect(await d.text("p2")).eq("a a");
-            expect(await d.text("p3")).eq("1, 2 1, 2");
-            expect(await d.text("p4")).eq("(0, 0), (1, 0), (0, 1)");
-        },
-    );
+        );
+        expect(d.errorCodes()).eqls([]);
+        expect(await d.text("p1")).eq("x + 1 x + 1");
+        expect(await d.text("p2")).eq("a a");
+        expect(await d.text("p3")).eq("1, 2 1, 2");
+        expect(await d.text("p4")).eq("(0, 0), (1, 0), (0, 1)");
+    });
 
     it(
         "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",
@@ -794,7 +782,7 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
         });
     }
 
-    it("a property is a value, as before", { tags: ["internal"] }, async () => {
+    it("a property is a value, as before", async () => {
         const d = await load(
             `<number name="n">2</number><repeat name="e" extend="$n.value"/>`,
         );
@@ -805,7 +793,7 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
 
     it(
         "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",
-        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             const d = await load(
                 `<booleanInput name="b"/><number name="n">2</number><conditionalContent><case condition="$b"><repeat name="e" extend="$n"/></case></conditionalContent>`,
@@ -930,19 +918,15 @@ describe("An index into what a conditionalContent shows is type-checked at load 
         },
     );
 
-    it(
-        "a math from an entry of the math a case holds",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(
-                `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<math name="e" extend="$cc[2]"/>`,
-            );
-            expect(d.diagnostics()).eqls([]);
-            expect(await d.text("e")).eq("4");
-            await d.setBoolean("b", true);
-            expect(await d.text("e")).eq("2");
-        },
-    );
+    it("a math from an entry of the math a case holds", async () => {
+        const d = await load(
+            `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<math name="e" extend="$cc[2]"/>`,
+        );
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.text("e")).eq("4");
+        await d.setBoolean("b", true);
+        expect(await d.text("e")).eq("2");
+    });
 
     it(
         "an index into the text a case holds names nothing",
@@ -1013,116 +997,96 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
         },
     );
 
-    it(
-        "a math from an iteration holding $cc.x, a mathList in each case",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(
-                `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><mathList name="x">1 2 3</mathList></case><else><mathList name="x">4 5</mathList></else></conditionalContent><repeat name="r" for="1" valueName="v">$cc.x</repeat><math name="e" extend="$r[1]"/>`,
-            );
-            expect(d.errorCodes()).eqls(["doenet-e0064"]);
-            await d.setBoolean("b", true);
-            expect(d.errorCodes()).eqls(["doenet-e0064"]);
-        },
-    );
+    it("a math from an iteration holding $cc.x, a mathList in each case", async () => {
+        const d = await load(
+            `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><mathList name="x">1 2 3</mathList></case><else><mathList name="x">4 5</mathList></else></conditionalContent><repeat name="r" for="1" valueName="v">$cc.x</repeat><math name="e" extend="$r[1]"/>`,
+        );
+        expect(d.errorCodes()).eqls(["doenet-e0064"]);
+        await d.setBoolean("b", true);
+        expect(d.errorCodes()).eqls(["doenet-e0064"]);
+    });
 
-    it(
-        "a math from a group holding a mathList",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(
-                `${list}<group name="h">$x</group><math name="e" extend="$h"/>`,
-            );
-            expect(d.errorCodes()).eqls(["doenet-e0064"]);
-        },
-    );
+    it("a math from a group holding a mathList", async () => {
+        const d = await load(
+            `${list}<group name="h">$x</group><math name="e" extend="$h"/>`,
+        );
+        expect(d.errorCodes()).eqls(["doenet-e0064"]);
+    });
 
-    it(
-        "the message's index names an entry, or says to name the list",
-        { tags: ["internal"] },
-        async () => {
-            // An entry has no name of its own: the message gives an index that
-            // names one, and the form it gives works.
-            const h = await load(
-                `${list}<group name="h">$x</group><math name="e" extend="$h"/><math name="f" extend="$h[1]"/>`,
-            );
-            expect(h.diagnostics()).eqls([
-                'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$h` holds 3. To use one of them, write `$h[1]`. To keep them all, write `<list extend="$h"/>`.',
-            ]);
-            expect(await h.text("f")).eq("1");
-            const r = await load(
-                `<repeat name="r" for="1"><mathList>1 2</mathList></repeat><math name="e" extend="$r[1]"/><math name="f" extend="$r[1][2]"/>`,
-            );
-            expect(r.diagnostics()).eqls([
-                'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 2. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
-            ]);
-            expect(await r.text("f")).eq("2");
-            // an index after `$cc` reaches into the list its case holds (D72)
-            const c = await load(
-                `<conditionalContent name="cc"><case condition="true"><mathList name="l">1 2</mathList></case></conditionalContent><math name="e" extend="$cc"/><math name="f" extend="$cc[1]"/>`,
-            );
-            expect(c.diagnostics()).eqls([
-                'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$cc` holds 2. To use one of them, write `$cc[1]`. To keep them all, write `<list extend="$cc"/>`.',
-            ]);
-            expect(await c.text("f")).eq("1");
-        },
-    );
+    it("the message's index names an entry, or says to name the list", async () => {
+        // An entry has no name of its own: the message gives an index that
+        // names one, and the form it gives works.
+        const h = await load(
+            `${list}<group name="h">$x</group><math name="e" extend="$h"/><math name="f" extend="$h[1]"/>`,
+        );
+        expect(h.diagnostics()).eqls([
+            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$h` holds 3. To use one of them, write `$h[1]`. To keep them all, write `<list extend="$h"/>`.',
+        ]);
+        expect(await h.text("f")).eq("1");
+        const r = await load(
+            `<repeat name="r" for="1"><mathList>1 2</mathList></repeat><math name="e" extend="$r[1]"/><math name="f" extend="$r[1][2]"/>`,
+        );
+        expect(r.diagnostics()).eqls([
+            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 2. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
+        ]);
+        expect(await r.text("f")).eq("2");
+        // an index after `$cc` reaches into the list its case holds (D72)
+        const c = await load(
+            `<conditionalContent name="cc"><case condition="true"><mathList name="l">1 2</mathList></case></conditionalContent><math name="e" extend="$cc"/><math name="f" extend="$cc[1]"/>`,
+        );
+        expect(c.diagnostics()).eqls([
+            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$cc` holds 2. To use one of them, write `$cc[1]`. To keep them all, write `<list extend="$cc"/>`.',
+        ]);
+        expect(await c.text("f")).eq("1");
+    });
 
-    it(
-        "a list beside another component counts its entries",
-        { tags: ["internal"] },
-        async () => {
-            // the message counts all the group or iteration holds, not the list
-            const g = await load(
-                `<group name="g">${list}<math>4</math></group><math name="e" extend="$g"/>`,
-            );
-            expect(g.diagnostics()).eqls([
-                "doenet-e0064: A `<math>` can be made from a `<group>` only when it holds one component, and `$g` holds 4. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<math>$g</math>`.",
-            ]);
-            const r = await load(
-                `<repeat name="r" for="1" valueName="v"><mathList>1 2</mathList><math>3</math></repeat><math name="e" extend="$r[1]"/>`,
-            );
-            expect(r.diagnostics()).eqls([
-                "doenet-e0064: A `<math>` can be made from `$r[1]` only when it always holds one component, and an iteration of the `<repeat>` holds 3. To read what it holds as one value, write `<math>$r[1]</math>`.",
-            ]);
-            const one = await load(
-                `<group name="g"><mathList>1</mathList><math>2</math></group><math name="e" extend="$g"/>`,
-            );
-            expect(one.errorCodes()).eqls(["doenet-e0064"]);
-        },
-    );
+    it("a list beside another component counts its entries", async () => {
+        // the message counts all the group or iteration holds, not the list
+        const g = await load(
+            `<group name="g">${list}<math>4</math></group><math name="e" extend="$g"/>`,
+        );
+        expect(g.diagnostics()).eqls([
+            "doenet-e0064: A `<math>` can be made from a `<group>` only when it holds one component, and `$g` holds 4. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<math>$g</math>`.",
+        ]);
+        const r = await load(
+            `<repeat name="r" for="1" valueName="v"><mathList>1 2</mathList><math>3</math></repeat><math name="e" extend="$r[1]"/>`,
+        );
+        expect(r.diagnostics()).eqls([
+            "doenet-e0064: A `<math>` can be made from `$r[1]` only when it always holds one component, and an iteration of the `<repeat>` holds 3. To read what it holds as one value, write `<math>$r[1]</math>`.",
+        ]);
+        const one = await load(
+            `<group name="g"><mathList>1</mathList><math>2</math></group><math name="e" extend="$g"/>`,
+        );
+        expect(one.errorCodes()).eqls(["doenet-e0064"]);
+    });
 
-    it(
-        "a list in one case only is what a case holds",
-        { tags: ["internal"] },
-        async () => {
-            // the other case shows one math, so `$cc` does not always hold 3
-            const c = await load(
-                `${list}<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">$x</case><else><math>5</math></else></conditionalContent><math name="e" extend="$cc"/>`,
-            );
-            expect(c.diagnostics()).eqls([
-                "doenet-e0064: A `<math>` can be made from `$cc` only when it always holds one component, and a case of the `<conditionalContent>` holds 3. To read what it holds as one value, write `<math>$cc</math>`.",
-            ]);
-            const s = await load(
-                `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s"/>`,
-            );
-            expect(s.diagnostics()).eqls([
-                "doenet-e0064: A `<math>` can be made from `$s` only when it always holds one component, and an option of the `<select>` holds 3. To read what it holds as one value, write `<math>$s</math>`.",
-            ]);
-            // An index after the select reaches into its pick (D72): a
-            // `<mathList>` in one option and a `<math>` in another (D74).
-            const si = await load(
-                `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s[1]"/>`,
-            );
-            expect(si.diagnostics()).eqls([
-                "doenet-e0095: `$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<mathList>` and another a `<math>`. Hold one type in each.",
-            ]);
-        },
-    );
+    it("a list in one case only is what a case holds", async () => {
+        // the other case shows one math, so `$cc` does not always hold 3
+        const c = await load(
+            `${list}<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">$x</case><else><math>5</math></else></conditionalContent><math name="e" extend="$cc"/>`,
+        );
+        expect(c.diagnostics()).eqls([
+            "doenet-e0064: A `<math>` can be made from `$cc` only when it always holds one component, and a case of the `<conditionalContent>` holds 3. To read what it holds as one value, write `<math>$cc</math>`.",
+        ]);
+        const s = await load(
+            `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s"/>`,
+        );
+        expect(s.diagnostics()).eqls([
+            "doenet-e0064: A `<math>` can be made from `$s` only when it always holds one component, and an option of the `<select>` holds 3. To read what it holds as one value, write `<math>$s</math>`.",
+        ]);
+        // An index after the select reaches into its pick (D72): a
+        // `<mathList>` in one option and a `<math>` in another (D74).
+        const si = await load(
+            `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s[1]"/>`,
+        );
+        expect(si.diagnostics()).eqls([
+            "doenet-e0095: `$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<mathList>` and another a `<math>`. Hold one type in each.",
+        ]);
+    });
 
     it(
         "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",
-        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             const d = await load(
                 `<booleanInput name="b"/>${list}<conditionalContent><case condition="$b"><repeat name="r" for="1" valueName="v">$x</repeat><math name="e" extend="$r[1]"/></case></conditionalContent>`,
@@ -1179,7 +1143,7 @@ describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, D46 part
 
     it(
         "the forms its message suggests work (DIAGNOSTICS-2.3)",
-        { tags: [...principle("LISTS-2.3"), "internal"] },
+        { tags: principle("LISTS-2.3") },
         async () => {
             // `<math>$P.xs</math>`, a list in a math, would be `doenet-w0203`
             const d = await load(
@@ -1210,7 +1174,7 @@ describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, D46 part
 
     it(
         "a point's `y` and `z` add to the coordinates `xs` writes, and its `coords` replace them",
-        { tags: [...principle("LISTS-1.3"), "internal"] },
+        { tags: principle("LISTS-1.3") },
         async () => {
             const d = await load(
                 `<point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/><point name="P3" xs="5" coords="(1,2)"/><point name="P4" xs="5 6" x="7"/><point name="P5" xs="1 2" coords="(1,2,3)"/><point name="P6" xs="1 2 3" coords="(1,2)" z="4"/><math name="a" extend="$P1.xs"/><math name="b" extend="$P2.xs"/><math name="c" extend="$P3.xs"/><math name="e" extend="$P4.xs"/><math name="f" extend="$P5.xs"/><math name="g" extend="$P6.xs"/><p name="n3">$P3.xs.numItems</p><p name="n5">$P5.xs.numItems</p><p name="n6">$P6.xs.numItems</p>`,
@@ -1248,7 +1212,7 @@ describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, D46 part
 
     it(
         "its own property numItems counts its items",
-        { tags: [...principle("LISTS-2.3"), "internal"] },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const d = await load(
                 `${P}<p name="a">$P.xs.numItems</p><p name="b">$poly.vertices.numItems</p><math name="c">$P.xs.numItems + 1</math><integer name="d" extend="$P.xs.numItems"/><p name="e">$Q.xs.numItems</p>`,
@@ -1264,7 +1228,7 @@ describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, D46 part
 
     it(
         "a property a list doesn't have names nothing, and one its items lack names nothing",
-        { tags: [...principle("LISTS-2.3"), "internal"] },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const d = await load(
                 `${P}<p name="a">$P.xs.text</p><p name="b">$poly.vertices.x</p><p name="c">$P.xs.numComponents</p><p name="d">$P.xs[2].numItems</p><p name="e">$poly.vertices[2].numItems</p><p name="f">$poly.vertices[2].x</p>`,

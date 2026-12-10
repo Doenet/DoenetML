@@ -649,7 +649,12 @@ describe("A copy of a container made by what a copy copies, in the label of a po
     ] as [string, string, string[]][]) {
         it(
             `is a cycle at load through ${how} (NAMES-1.7, DIAGNOSTICS-1.1)`,
-            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
+            {
+                tags: [
+                    ...principle("NAMES-1.7", "DIAGNOSTICS-1.1"),
+                    "internal",
+                ],
+            },
             async () => {
                 // found by the load check: the copies run away when the
                 // document runs
@@ -902,7 +907,12 @@ describe("A copy of a container made by a collect or an index, in the label of a
     ] as [string, string, string[]][]) {
         it(
             `is a cycle at load through ${how} (NAMES-1.7, DIAGNOSTICS-1.1)`,
-            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
+            {
+                tags: [
+                    ...principle("NAMES-1.7", "DIAGNOSTICS-1.1"),
+                    "internal",
+                ],
+            },
             async () => {
                 const { errors, rest } = await cyclesAtLoadAndRest(
                     doenetML,
@@ -1010,7 +1020,7 @@ describe("What a sort, a shuffle, a collect or a module makes, in the label of a
     ] as [string, string, Parameters<typeof principle>][]) {
         it(
             `is no cycle: ${what} (${principles.join(", ")})`,
-            { tags: principle(...principles) },
+            { tags: [...principle(...principles), "internal"] },
             async () => {
                 const { errors, rest } = await cyclesAtLoadAndRest(
                     doenetML,
@@ -1049,7 +1059,12 @@ describe("What a sort, a shuffle, a collect or a module makes, in the label of a
     ] as [string, string, string[]][]) {
         it(
             `is a cycle at load through ${how} (NAMES-1.7, DIAGNOSTICS-1.1)`,
-            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
+            {
+                tags: [
+                    ...principle("NAMES-1.7", "DIAGNOSTICS-1.1"),
+                    "internal",
+                ],
+            },
             async () => {
                 const { errors, rest } = await cyclesAtLoadAndRest(
                     doenetML,

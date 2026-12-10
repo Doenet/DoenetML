@@ -274,7 +274,7 @@ describe("An array property after an index into a list @group4", async () => {
 
     it(
         "an attribute made from the items of an entry",
-        { tags: principle("LISTS-2.3") },
+        { tags: [...principle("LISTS-2.3"), "internal"] },
         async () => {
             // as `numInCategories` of the sampler in the activity #2684 was found in
             const { core, resolvePathToNodeIdx, errors } = await textsOf(

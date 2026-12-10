@@ -2338,7 +2338,7 @@ describe("Extend and references tests @group2", async () => {
         await check_items({ x1, y1, x2, y2, propIndex, sourceIndex });
     }
 
-    it("copy propIndex and index", { tags: ["internal"] }, async () => {
+    it("copy propIndex and index", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>m: <mathInput name="m" /></p>
@@ -8008,13 +8008,16 @@ describe("Extend and references tests @group2", async () => {
             ).eq("original");
         });
 
-        it("a child added inside a copy of a container reaches the container's children only through the copy's name", async () => {
-            // A copy of a list was the example here; the entries written on
-            // one replace its source's now (D78 decision 2), so it has no
-            // `h` of its source to reach, and a `<p>`, whose children a
-            // copy adds to, is (REFERENCES-1.6).
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a child added inside a copy of a container reaches the container's children only through the copy's name",
+            { tags: ["internal"] },
+            async () => {
+                // A copy of a list was the example here; the entries written on
+                // one replace its source's now (D78 decision 2), so it has no
+                // `h` of its source to reach, and a `<p>`, whose children a
+                // copy adds to, is (REFERENCES-1.6).
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <p name="L"><math name="h">1</math><math>2</math></p>
 <mathList name="ML"><math name="h">1</math><math>2</math></mathList>
 <section name="T">
@@ -8023,32 +8026,33 @@ describe("Extend and references tests @group2", async () => {
     <mathList copy="$ML" name="ML2"><math name="q">$h</math></mathList>
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            for (const container of ["L2", "ML2"]) {
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                for (const container of ["L2", "ML2"]) {
+                    expect(
+                        (
+                            await stateOf(
+                                core,
+                                resolvePathToNodeIdx,
+                                `T.${container}.q`,
+                            )
+                        ).value.tree,
+                        container,
+                    ).eq(5);
+                }
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.L2.q2")).value
+                        .tree,
+                ).eq(1);
                 expect(
                     (
-                        await stateOf(
-                            core,
-                            resolvePathToNodeIdx,
-                            `T.${container}.q`,
-                        )
-                    ).value.tree,
-                    container,
-                ).eq(5);
-            }
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.L2.q2")).value
-                    .tree,
-            ).eq(1);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.ML2")).maths.map(
-                    (m: any) => m.tree,
-                ),
-                // a list copy adds its entries after its source's (D71 item 8)
-            ).eqls([1, 2, 5]);
-        });
+                        await stateOf(core, resolvePathToNodeIdx, "T.ML2")
+                    ).maths.map((m: any) => m.tree),
+                    // a list copy adds its entries after its source's (D71 item 8)
+                ).eqls([1, 2, 5]);
+            },
+        );
 
         it(
             "an attribute searches the component's written descendants, then the component, ahead of a same-named sibling",

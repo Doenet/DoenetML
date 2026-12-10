@@ -15,7 +15,7 @@ vi.mock("hyperformula");
 describe("Boolean tag tests @group1", async () => {
     it(
         "basic boolean evaluation (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

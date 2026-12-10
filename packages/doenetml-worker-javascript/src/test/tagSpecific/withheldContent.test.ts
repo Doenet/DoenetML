@@ -146,7 +146,7 @@ describe("Withheld content acts as missing from outside @group2", () => {
 
     it(
         "a callAction triggered as content is withheld does nothing",
-        { tags: principle("SAVING-1.1") },
+        { tags: [...principle("SAVING-1.1"), "internal"] },
         async () => {
             const h = await setup(
                 answerInCase.replace(
@@ -276,7 +276,7 @@ describe("Withheld content acts as missing from outside @group2", () => {
     for (const withReader of [false, true]) {
         it(
             `a property read from outside does not change it${withReader ? ", with a paragraph reading it" : ""}`,
-            { tags: principle("SAVING-1.1") },
+            { tags: [...principle("SAVING-1.1"), "internal"] },
             async () => {
                 const h = await setup(`
     <booleanInput name="b" prefill="true" />

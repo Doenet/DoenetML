@@ -4356,9 +4356,12 @@ describe("UpdateValue tag tests @group1", async () => {
                 expect(r.errors).eqls([]);
             });
 
-            it("through a wrapper, an iteration and a list", async () => {
-                const r = await run(
-                    `
+            it(
+                "through a wrapper, an iteration and a list",
+                { tags: ["internal"] },
+                async () => {
+                    const r = await run(
+                        `
     <group name="g"><boolean name="b1">false</boolean></group>
     <repeat name="r" for="1 2" valueName="v"><boolean name="b">false</boolean></repeat>
     <booleanList name="bl">false false</booleanList>
@@ -4372,23 +4375,25 @@ describe("UpdateValue tag tests @group1", async () => {
     <repeat name="r2" for="1 2" valueName="v"><p><boolean name="b">false</boolean></p></repeat>
     <updateValue name="u6" target="$r2[$i].b" newValue="true"/>
     `,
-                    ["u1", "u2", "u3", "u4", "u5", "u6"],
-                    ["b1", "r[1].b", "r[2].b", "r2[1].b", "r2[2].b"],
-                );
-                // an index that is not a literal, and a name held deeper in
-                // the iteration
-                expect(r.values).eqls([true, true, true, false, true]);
-                const lists = (name: string) =>
-                    r
-                        .resolvePathToNodeIdx(name)
-                        .then(
-                            (idx: number) => r.stateVariables[idx].stateValues,
-                        );
-                // a list is set as a whole (D85): `true` is one entry
-                expect((await lists("bl")).booleans).eqls([true]);
-                expect((await lists("tl")).texts).eqls(["a", "c d"]);
-                expect(r.errors).eqls([]);
-            });
+                        ["u1", "u2", "u3", "u4", "u5", "u6"],
+                        ["b1", "r[1].b", "r[2].b", "r2[1].b", "r2[2].b"],
+                    );
+                    // an index that is not a literal, and a name held deeper in
+                    // the iteration
+                    expect(r.values).eqls([true, true, true, false, true]);
+                    const lists = (name: string) =>
+                        r
+                            .resolvePathToNodeIdx(name)
+                            .then(
+                                (idx: number) =>
+                                    r.stateVariables[idx].stateValues,
+                            );
+                    // a list is set as a whole (D85): `true` is one entry
+                    expect((await lists("bl")).booleans).eqls([true]);
+                    expect((await lists("tl")).texts).eqls(["a", "c d"]);
+                    expect(r.errors).eqls([]);
+                },
+            );
 
             it("a target whose content is made as the document runs is read as the written type, or as a math", async () => {
                 // what a `<collect>` holds is not known when the document

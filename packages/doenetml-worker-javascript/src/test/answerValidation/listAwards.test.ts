@@ -653,25 +653,18 @@ describe("List awards @group2", async () => {
         },
     );
 
-    it(
-        "a list of another type than math gets doenet-w0205, not w0221",
-        { tags: ["internal"] },
-        async () => {
-            const { codes } = await load(`
+    it("a list of another type than math gets doenet-w0205, not w0221", async () => {
+        const { codes } = await load(`
     <answer><mathInput/><award><textList>a b</textList></award></answer>
     <answer><mathInput/><award><numberList>1 2</numberList></award></answer>
     `);
-            // a `<textList>`: w0205 (it can never earn credit); a `<numberList>`:
-            // w0221
-            expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0221"]);
-        },
-    );
+        // a `<textList>`: w0205 (it can never earn credit); a `<numberList>`:
+        // w0221
+        expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0221"]);
+    });
 
-    it(
-        "no doenet-w0221 for a list written to hold texts or booleans",
-        { tags: ["internal"] },
-        async () => {
-            const { codes } = await load(`
+    it("no doenet-w0221 for a list written to hold texts or booleans", async () => {
+        const { codes } = await load(`
     <group name="g"><text>a</text><text>b</text></group>
     <collect name="c" from="$g" componentType="text"/>
     <select name="s" numToSelect="2"><option><text>p</text></option><option><text>q</text></option></select>
@@ -690,34 +683,29 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award><group><textList>a b</textList></group></award></answer>
     <answer><mathInput/><award><group><group><collect from="$g" componentType="text"/></group></group></award></answer>
     `);
-            // the `<textList>` gets w0205, as one written in place does
-            expect(codes()).eqls(["doenet-w0205"]);
-        },
-    );
+        // the `<textList>` gets w0205, as one written in place does
+        expect(codes()).eqls(["doenet-w0205"]);
+    });
 
-    it(
-        "no doenet-w0221 for a select of one whose options hold texts, also in a group (D72 item 5)",
-        { tags: ["internal"] },
-        async () => {
-            // a `<select>` of one is a one-shown-thing, read by its options; one
-            // whose `numToSelect` is written as anything but `1` is a
-            // collection, read by its options too
-            const { codes } = await load(`
+    it("no doenet-w0221 for a select of one whose options hold texts, also in a group (D72 item 5)", async () => {
+        // a `<select>` of one is a one-shown-thing, read by its options; one
+        // whose `numToSelect` is written as anything but `1` is a
+        // collection, read by its options too
+        const { codes } = await load(`
     <select name="s"><option><textList>a b</textList></option></select>
     <answer><mathInput/><award><select><option><textList>a b</textList></option></select></award></answer>
     <answer><mathInput/><award><group><select><option><textList>a b</textList></option></select></group></award></answer>
     <answer><mathInput/><award>$s</award></answer>
     <answer><mathInput/><award><select numToSelect="01"><option><text>a</text></option><option><text>b</text></option></select></award></answer>
     `);
-            // each `<textList>` written in an award gets w0205, as one written
-            // in place does
-            expect(codes()).eqls(["doenet-w0205", "doenet-w0205"]);
-        },
-    );
+        // each `<textList>` written in an award gets w0205, as one written
+        // in place does
+        expect(codes()).eqls(["doenet-w0205", "doenet-w0205"]);
+    });
 
     it(
         "doenet-w0221 for a list written to hold maths, or whose entries aren't known (DIAGNOSTICS-2.4)",
-        { ...DIAG4, tags: [...DIAG4.tags, "internal"] },
+        { ...DIAG4, tags: DIAG4.tags },
         async () => {
             const { codes } = await load(`
     <group name="g"><math>1</math><math>2</math></group>

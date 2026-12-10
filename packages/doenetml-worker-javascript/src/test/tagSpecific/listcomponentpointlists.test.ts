@@ -1876,9 +1876,12 @@ describe("Point and vector lists as list components @group4", async () => {
         },
     );
 
-    it("an authored point or vector, or a nested list, is drawn and given a control once, as its entry", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an authored point or vector, or a nested list, is drawn and given a control once, as its entry",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="gp" renderer="prefigure">
       <point name="A">(0,0)</point>
       <pointList><point><label>B</label>(1,2)</point> (3,4) $A <pointList>(5,6) (7,8)</pointList></pointList>
@@ -1888,30 +1891,34 @@ describe("Point and vector lists as list components @group4", async () => {
       <pointList><point>(1,2)</point> (3,4) <pointList>(5,6) (7,8)</pointList></pointList>
     </graph>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        // A, and the five entries of the list
-        const xml: string = (await sv("gp")).prefigureXML;
-        expect(
-            xml
-                .match(/<point\b[^>]*p="[^"]*"/g)
-                ?.map((p) => p.match(/p="([^"]*)"/)![1]),
-        ).eqls(["(0,0)", "(1,2)", "(3,4)", "(0,0)", "(5,6)", "(7,8)"]);
-        expect(xml.match(/<vector\b/g)).toHaveLength(2);
-        expect(
-            (await sv("gc")).graphicalDescendantsForControls.map(
-                (control: any) => [control.x, control.y],
-            ),
-        ).eqls([
-            [1, 2],
-            [3, 4],
-            [5, 6],
-            [7, 8],
-        ]);
-    });
+            // A, and the five entries of the list
+            const xml: string = (await sv("gp")).prefigureXML;
+            expect(
+                xml
+                    .match(/<point\b[^>]*p="[^"]*"/g)
+                    ?.map((p) => p.match(/p="([^"]*)"/)![1]),
+            ).eqls(["(0,0)", "(1,2)", "(3,4)", "(0,0)", "(5,6)", "(7,8)"]);
+            expect(xml.match(/<vector\b/g)).toHaveLength(2);
+            expect(
+                (await sv("gc")).graphicalDescendantsForControls.map(
+                    (control: any) => [control.x, control.y],
+                ),
+            ).eqls([
+                [1, 2],
+                [3, 4],
+                [5, 6],
+                [7, 8],
+            ]);
+        },
+    );
 
     it(
         "an answer's responses from a point or vector list are points and vectors",

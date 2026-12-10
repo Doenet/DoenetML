@@ -5495,7 +5495,7 @@ describe("Point tag tests @group4", async () => {
         ).eqls([7]);
     });
 
-    it("display digits propagates", { tags: ["internal"] }, async () => {
+    it("display digits propagates", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pP"><point displayDigits="2" name="P">(32.252609, 0.0672854, 5)</point></p>

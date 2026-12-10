@@ -117,20 +117,24 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
         ],
     ];
     for (const [what, source, reference] of throughComposites) {
-        it(`<number> of a line through ${what} is a blank with w0203, naming the slope`, async () => {
-            const d = await load(
-                `${source}<number name="n">${reference}</number><number name="s">${reference}.slope</number>`,
-            );
-            const expected = [
-                `doenet-w0203: \`${reference}\` is a \`<line>\`, which is read only as a \`<math>\`, which a \`<number>\` doesn't take, so it is a blank here. To use its slope, write \`${reference}.slope\`.`,
-            ];
-            expect(d.diagnostics()).eqls(expected);
-            expect(await d.stateValue("n", "valueMissing")).eq(true);
-            // the form suggested gives what is meant
-            expect(await d.stateValue("s", "value")).eq(2);
-            await d.reload();
-            expect(d.diagnostics()).eqls(expected);
-        });
+        it(
+            `<number> of a line through ${what} is a blank with w0203, naming the slope`,
+            { tags: ["internal"] },
+            async () => {
+                const d = await load(
+                    `${source}<number name="n">${reference}</number><number name="s">${reference}.slope</number>`,
+                );
+                const expected = [
+                    `doenet-w0203: \`${reference}\` is a \`<line>\`, which is read only as a \`<math>\`, which a \`<number>\` doesn't take, so it is a blank here. To use its slope, write \`${reference}.slope\`.`,
+                ];
+                expect(d.diagnostics()).eqls(expected);
+                expect(await d.stateValue("n", "valueMissing")).eq(true);
+                // the form suggested gives what is meant
+                expect(await d.stateValue("s", "value")).eq(2);
+                await d.reload();
+                expect(d.diagnostics()).eqls(expected);
+            },
+        );
     }
 
     it(
@@ -191,7 +195,7 @@ describe(
 
         it(
             "<number>$t</number> of a text that isn't a number is missing with an info, and follows the text (#2677 item 3)",
-            { tags: principle("VALUES-1.2") },
+            { tags: [...principle("VALUES-1.2"), "internal"] },
             async () => {
                 const d = await load(`
 <textInput name="ti" prefill="hello"/>
@@ -223,20 +227,24 @@ describe(
             },
         );
 
-        it("a number written as a number, or not, is unchanged", async () => {
-            const d = await load(`
+        it(
+            "a number written as a number, or not, is unchanged",
+            { tags: ["internal"] },
+            async () => {
+                const d = await load(`
 <text name="t">5</text>
 <number name="n">$t</number>
 <number name="x">x</number>
 <number name="c" convertBoolean>$t = 5</number>
 `);
-            expect(d.diagnostics()).eqls([]);
-            expect(await d.stateValue("n", "value")).eq(5);
-            // a NaN from what is written stays NaN, not missing (D40)
-            expect(await d.stateValue("x", "value")).eqls(NaN);
-            expect(await d.stateValue("x", "valueMissing")).eq(false);
-            expect(await d.stateValue("c", "value")).eq(1);
-        });
+                expect(d.diagnostics()).eqls([]);
+                expect(await d.stateValue("n", "value")).eq(5);
+                // a NaN from what is written stays NaN, not missing (D40)
+                expect(await d.stateValue("x", "value")).eqls(NaN);
+                expect(await d.stateValue("x", "valueMissing")).eq(false);
+                expect(await d.stateValue("c", "value")).eq(1);
+            },
+        );
     },
 );
 
@@ -450,20 +458,24 @@ describe("The diagnostics of an extend given children (D71, DIAGNOSTICS-2.1) @gr
         },
     );
 
-    it("a list's extend given a reference keeps what is written an entry of its own, as the list holding both does (D71 item 8)", async () => {
-        const d = await load(`
+    it(
+        "a list's extend given a reference keeps what is written an entry of its own, as the list holding both does (D71 item 8)",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <math name="c">3</math>
 <mathList name="ml">1 2</mathList>
 <mathList name="e" extend="$ml">$c</mathList>
 <mathList name="written">$ml $c</mathList>
 `);
-        expect(d.diagnostics()).eqls([]);
-        for (const name of ["e", "written"]) {
-            expect(
-                (await d.stateValue(name, "maths")).map((m: any) => m.tree),
-            ).eqls([1, 2, 3]);
-        }
-    });
+            expect(d.diagnostics()).eqls([]);
+            for (const name of ["e", "written"]) {
+                expect(
+                    (await d.stateValue(name, "maths")).map((m: any) => m.tree),
+                ).eqls([1, 2, 3]);
+            }
+        },
+    );
 
     it(
         "a <booleanInput> made from a point is e0065, suggesting no input (#2677 item 10)",
@@ -483,23 +495,27 @@ describe("The diagnostics of an extend given children (D71, DIAGNOSTICS-2.1) @gr
 });
 
 describe("An unlinked copy of a text as a number follows what the text holds (COPIES-1.5, #2677 item 11) @group4", () => {
-    it("from a text that isn't a number at first", async () => {
-        const d = await load(`
+    it(
+        "from a text that isn't a number at first",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <textInput name="ti" prefill="hello"/>
 <text name="t">$ti</text>
 <number name="n" copy="$t"/>
 `);
-        expect(d.diagnostics()).eqls([
-            "doenet-i0053: This `<number>` reads the text “hello”, which isn't a number, so it is missing until it is.",
-        ]);
-        expect(await d.stateValue("n", "valueMissing")).eq(true);
-        await d.setText("ti", "5");
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.stateValue("n", "value")).eq(5);
-        await d.setText("ti", "bye");
-        expect(d.codes()).eqls(["doenet-i0053"]);
-        expect(await d.stateValue("n", "valueMissing")).eq(true);
-    });
+            expect(d.diagnostics()).eqls([
+                "doenet-i0053: This `<number>` reads the text “hello”, which isn't a number, so it is missing until it is.",
+            ]);
+            expect(await d.stateValue("n", "valueMissing")).eq(true);
+            await d.setText("ti", "5");
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.stateValue("n", "value")).eq(5);
+            await d.setText("ti", "bye");
+            expect(d.codes()).eqls(["doenet-i0053"]);
+            expect(await d.stateValue("n", "valueMissing")).eq(true);
+        },
+    );
 
     it(
         "a copy of a property still holds its value",
@@ -517,7 +533,7 @@ describe("An unlinked copy of a text as a number follows what the text holds (CO
 });
 
 describe("Children written on a copy of a value or an object replace its content (D78 decision 2, #2677 item 12) @group4", () => {
-    it("of values", async () => {
+    it("of values", { tags: ["internal"] }, async () => {
         const d = await load(`
 <number name="n">2</number>
 <number name="nc" copy="$n">5</number>

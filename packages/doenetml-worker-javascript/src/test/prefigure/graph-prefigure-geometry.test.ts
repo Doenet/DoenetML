@@ -1487,23 +1487,28 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         expect(prefigureXML).not.toContain(`<spline `);
     });
 
-    it("renderer=prefigure excludes bezier control vectors from graph descendants", async () => {
-        const { graphState, prefigureXML } = await getGraphRendererState(
-            prefigureGraph(
-                '<curve through="(0,0) (1,2) (2,1)"><bezierControls alwaysVisible>(1,1) (-1,1) (1,-1) (-1,-1)</bezierControls></curve>',
-            ),
-        );
+    it(
+        "renderer=prefigure excludes bezier control vectors from graph descendants",
+        { tags: ["internal"] },
+        async () => {
+            const { graphState, prefigureXML } = await getGraphRendererState(
+                prefigureGraph(
+                    '<curve through="(0,0) (1,2) (2,1)"><bezierControls alwaysVisible>(1,1) (-1,1) (1,-1) (-1,-1)</bezierControls></curve>',
+                ),
+            );
 
-        const descendants = (graphState.graphicalDescendants ?? []) as Array<{
-            componentType?: string;
-        }>;
-        const vectorDescendants = descendants.filter(
-            (x) => x.componentType === "vector",
-        );
+            const descendants = (graphState.graphicalDescendants ??
+                []) as Array<{
+                componentType?: string;
+            }>;
+            const vectorDescendants = descendants.filter(
+                (x) => x.componentType === "vector",
+            );
 
-        expect(vectorDescendants.length).toBeGreaterThan(0);
-        expect(prefigureXML).not.toContain(`<vector `);
-    });
+            expect(vectorDescendants.length).toBeGreaterThan(0);
+            expect(prefigureXML).not.toContain(`<vector `);
+        },
+    );
 
     it("renderer=prefigure warns and omits curve labels", async () => {
         const doenetML = prefigureGraph(
@@ -1657,47 +1662,53 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         ).eq(false);
     });
 
-    it("renderer=prefigure emits parse-failure warning (not unsupported-type warning) for supported child that fails to build pieces", () => {
-        const diagnostics: import("@doenet/utils").DiagnosticRecord[] = [];
-        // Interpolated child whose xs contain Infinity — parsedInterpolatedDefinitionPieces
-        // returns null (parse failure), not because the type is unsupported.
-        const interpolatedChildWithBadXs = {
-            functionType: "interpolated",
-            xs: [Infinity, 1],
-            coeffs: [[1, 1, 1, 1]],
-            variables: [["variable", "x"]],
-        };
-        const piecewiseDefinition = {
-            functionType: "piecewise",
-            fDefinitionsOfChildren: [interpolatedChildWithBadXs],
-            numericalDomainsOfChildren: [null],
-        };
-        convertCurveToPrefigure({
-            sv: {
-                curveType: "function",
-                fDefinitions: piecewiseDefinition,
-                parMin: -1,
-                parMax: 1,
-            },
-            handle: "curve_0",
-            styleAttrs: [],
-            diagnostics,
-            warningPrefix: "curve_0",
-        });
+    it(
+        "renderer=prefigure emits parse-failure warning (not unsupported-type warning) for supported child that fails to build pieces",
+        { tags: ["internal"] },
+        () => {
+            const diagnostics: import("@doenet/utils").DiagnosticRecord[] = [];
+            // Interpolated child whose xs contain Infinity — parsedInterpolatedDefinitionPieces
+            // returns null (parse failure), not because the type is unsupported.
+            const interpolatedChildWithBadXs = {
+                functionType: "interpolated",
+                xs: [Infinity, 1],
+                coeffs: [[1, 1, 1, 1]],
+                variables: [["variable", "x"]],
+            };
+            const piecewiseDefinition = {
+                functionType: "piecewise",
+                fDefinitionsOfChildren: [interpolatedChildWithBadXs],
+                numericalDomainsOfChildren: [null],
+            };
+            convertCurveToPrefigure({
+                sv: {
+                    curveType: "function",
+                    fDefinitions: piecewiseDefinition,
+                    parMin: -1,
+                    parMax: 1,
+                },
+                handle: "curve_0",
+                styleAttrs: [],
+                diagnostics,
+                warningPrefix: "curve_0",
+            });
 
-        const messages = diagnostics.map((d) => d.message);
-        // Should say "failed to build" not "unsupported function definition type"
-        expect(
-            messages.some((m) => m.includes("failed to build curve pieces")),
-        ).eq(true);
-        expect(
-            messages.some((m) =>
-                m.includes(
-                    "unsupported function definition type 'interpolated'",
+            const messages = diagnostics.map((d) => d.message);
+            // Should say "failed to build" not "unsupported function definition type"
+            expect(
+                messages.some((m) =>
+                    m.includes("failed to build curve pieces"),
                 ),
-            ),
-        ).eq(false);
-    });
+            ).eq(true);
+            expect(
+                messages.some((m) =>
+                    m.includes(
+                        "unsupported function definition type 'interpolated'",
+                    ),
+                ),
+            ).eq(false);
+        },
+    );
 
     it("renderer=prefigure expands piecewise curve into graph pieces", async () => {
         const prefigureXML = await getPrefigureXML(
@@ -2013,21 +2024,25 @@ describe("point label alignment overflow @group4", () => {
         expect(prefigureXML).not.toContain(`alignment="n"`);
     });
 
-    it("no graphBounds — falls back to direct lookup", () => {
-        // When graphBounds is absent from stateValues, the direct alignment
-        // (prefigurePointAlignmentByLabelPosition lookup) is used without
-        // overflow evaluation. A top-right corner point still gets "ne".
-        const result = pointLabelAttributes({
-            stateValues: {
-                label: "X",
-                labelHasLatex: false,
-                labelPosition: "upperright",
-                numericalXs: [9.5, 9.5],
-                // graphBounds intentionally omitted
-            },
-            diagnostics: [],
-            warningPrefix: "test",
-        });
-        expect(result?.attrs).toContain(`alignment="ne"`);
-    });
+    it(
+        "no graphBounds — falls back to direct lookup",
+        { tags: ["internal"] },
+        () => {
+            // When graphBounds is absent from stateValues, the direct alignment
+            // (prefigurePointAlignmentByLabelPosition lookup) is used without
+            // overflow evaluation. A top-right corner point still gets "ne".
+            const result = pointLabelAttributes({
+                stateValues: {
+                    label: "X",
+                    labelHasLatex: false,
+                    labelPosition: "upperright",
+                    numericalXs: [9.5, 9.5],
+                    // graphBounds intentionally omitted
+                },
+                diagnostics: [],
+                warningPrefix: "test",
+            });
+            expect(result?.attrs).toContain(`alignment="ne"`);
+        },
+    );
 });

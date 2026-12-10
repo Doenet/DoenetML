@@ -1129,22 +1129,26 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(codes()).eqls([]);
     });
 
-    it("an answer comparing a list adds a mathInput list", async () => {
-        const { core, resolvePathToNodeIdx, sv } = await load(`
+    it(
+        "an answer comparing a list adds a mathInput list",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, sv } = await load(`
     <answer name="a"><mathList>1 2</mathList></answer>
     `);
-        const input = (await sv("a")).inputChildren[0];
-        expect(input.componentType).eq("_mathListInput");
-        const inputIdx = input.componentIdx;
-        await updateMathInputValue({
-            latex: "1, 2",
-            componentIdx: inputIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("a"),
-            core,
-        });
-        expect((await sv("a")).creditAchieved).eq(1);
-    });
+            const input = (await sv("a")).inputChildren[0];
+            expect(input.componentType).eq("_mathListInput");
+            const inputIdx = input.componentIdx;
+            await updateMathInputValue({
+                latex: "1, 2",
+                componentIdx: inputIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            expect((await sv("a")).creditAchieved).eq(1);
+        },
+    );
 });

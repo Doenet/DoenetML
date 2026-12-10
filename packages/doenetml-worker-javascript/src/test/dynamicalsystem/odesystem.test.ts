@@ -443,7 +443,7 @@ describe("odeSystem Tag Tests @group4", async () => {
         await check_items();
     });
 
-    it("display digits", { tags: ["internal"] }, async () => {
+    it("display digits", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <p>display digits = <mathInput name="digits" prefill="10"/></p>
@@ -489,12 +489,9 @@ describe("odeSystem Tag Tests @group4", async () => {
         await check_items({ a, ic });
     });
 
-    it(
-        "initial independent variable value",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("initial independent variable value", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>initial t = <mathInput name="t0" prefill="0"/></p>
   <p>final t = <mathInput name="tf" prefill="10"/></p>
   
@@ -508,74 +505,73 @@ describe("odeSystem Tag Tests @group4", async () => {
   <p>We end with
   <m name="m2">x($tf) = $$(ode.numericalSolution)($tf)</m></p>
 `,
-            });
+        });
 
-            let t0 = 0;
-            let tf = 10;
+        let t0 = 0;
+        let tf = 10;
 
-            async function check_items() {
-                let stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("ode")]
-                        .stateValues.latex,
-                ).eqls(`\\frac{dx}{dt} &=  x\\notag\\\\x(${t0}) &= 1\\notag`);
+        async function check_items() {
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ode")].stateValues
+                    .latex,
+            ).eqls(`\\frac{dx}{dt} &=  x\\notag\\\\x(${t0}) &= 1\\notag`);
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("ode")]
-                        .stateValues.initialIndependentVariableValue.tree,
-                ).eqls(t0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ode")].stateValues
+                    .initialIndependentVariableValue.tree,
+            ).eqls(t0);
 
-                let startPieces = stateVariables[
-                    await resolvePathToNodeIdx("m1")
-                ].stateValues.latex
-                    .split("=")
-                    .map((v) => v.trim());
-                expect(startPieces.length).eqls(2);
-                expect(startPieces[0]).eqls(`x( ${t0} )`);
+            let startPieces = stateVariables[
+                await resolvePathToNodeIdx("m1")
+            ].stateValues.latex
+                .split("=")
+                .map((v) => v.trim());
+            expect(startPieces.length).eqls(2);
+            expect(startPieces[0]).eqls(`x( ${t0} )`);
 
-                let finalPieces = stateVariables[
-                    await resolvePathToNodeIdx("m2")
-                ].stateValues.latex
-                    .split("=")
-                    .map((v) => v.trim());
-                expect(finalPieces.length).eqls(2);
-                expect(finalPieces[0]).eqls(`x( ${tf} )`);
-                expect(Number(finalPieces[1])).closeTo(
-                    Math.exp(tf - t0),
-                    1e-6 * Math.exp(tf - t0),
-                );
-            }
+            let finalPieces = stateVariables[
+                await resolvePathToNodeIdx("m2")
+            ].stateValues.latex
+                .split("=")
+                .map((v) => v.trim());
+            expect(finalPieces.length).eqls(2);
+            expect(finalPieces[0]).eqls(`x( ${tf} )`);
+            expect(Number(finalPieces[1])).closeTo(
+                Math.exp(tf - t0),
+                1e-6 * Math.exp(tf - t0),
+            );
+        }
 
-            await check_items();
+        await check_items();
 
-            // Change initial time
-            t0 = -5;
-            await updateMathInputValue({
-                componentIdx: await resolvePathToNodeIdx("t0"),
-                latex: `${t0}`,
-                core,
-            });
-            await check_items();
+        // Change initial time
+        t0 = -5;
+        await updateMathInputValue({
+            componentIdx: await resolvePathToNodeIdx("t0"),
+            latex: `${t0}`,
+            core,
+        });
+        await check_items();
 
-            // Change initial and final time
-            t0 = 11;
-            tf = 12;
-            await updateMathInputValue({
-                componentIdx: await resolvePathToNodeIdx("t0"),
-                latex: `${t0}`,
-                core,
-            });
-            await updateMathInputValue({
-                componentIdx: await resolvePathToNodeIdx("tf"),
-                latex: `${tf}`,
-                core,
-            });
-            await check_items();
-        },
-    );
+        // Change initial and final time
+        t0 = 11;
+        tf = 12;
+        await updateMathInputValue({
+            componentIdx: await resolvePathToNodeIdx("t0"),
+            latex: `${t0}`,
+            core,
+        });
+        await updateMathInputValue({
+            componentIdx: await resolvePathToNodeIdx("tf"),
+            latex: `${tf}`,
+            core,
+        });
+        await check_items();
+    });
 
     it("display initial conditions", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

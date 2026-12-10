@@ -1135,35 +1135,28 @@ describe("MatchesPattern tag tests @group3", async () => {
         },
     );
 
-    it(
-        "an empty parameter list leaves the pattern with no placeholders",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("an empty parameter list leaves the pattern with no placeholders", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>Expression: <mathInput name="expr" /></p>
   <p><matchesPattern name="m" pattern="3x+()" parameters="" matchExpressionWithBlanks>$expr</matchesPattern></p>
   <p>Matches: <mathList extend="$m.patternMatches" name="mm" /></p>
   `,
-            });
+        });
 
-            await checkMatches({
-                core,
-                resolvePathToNodeIdx,
-                numMatches: 0,
-                expected: { "3x+5": false, "3x+": [] },
-            });
+        await checkMatches({
+            core,
+            resolvePathToNodeIdx,
+            numMatches: 0,
+            expected: { "3x+5": false, "3x+": [] },
+        });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("m")].stateValues
-                    .numMatches,
-            ).eq(0);
-        },
-    );
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                .numMatches,
+        ).eq(0);
+    });
 
     it(
         "distinct subscripted parameters are separate placeholders",
@@ -1233,36 +1226,32 @@ describe("MatchesPattern tag tests @group3", async () => {
         },
     );
 
-    it(
-        "a primed symbol is not a variable, so it is not a parameter",
-        { tags: ["internal"] },
-        async () => {
-            // `parameters` is a `<_variableNameList>`, which takes a bare symbol
-            // or a subscripted one. A prime is neither, here as everywhere else
-            // a list of variable names is accepted.
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("a primed symbol is not a variable, so it is not a parameter", async () => {
+        // `parameters` is a `<_variableNameList>`, which takes a bare symbol
+        // or a subscripted one. A prime is neither, here as everywhere else
+        // a list of variable names is accepted.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>Expression: <mathInput name="expr" /></p>
   <p><matchesPattern name="m" pattern="f'(x)+f'(y)" parameters="f'">$expr</matchesPattern></p>
   <p>Matches: <mathList extend="$m.patternMatches" name="mm" /></p>
   `,
-            });
+        });
 
-            // With the one parameter refused, the pattern has no placeholders and
-            // is matched exactly.
-            await checkMatches({
-                core,
-                resolvePathToNodeIdx,
-                numMatches: 0,
-                expected: { "g(x)+g(y)": false, "f'(x)+f'(y)": [] },
-            });
+        // With the one parameter refused, the pattern has no placeholders and
+        // is matched exactly.
+        await checkMatches({
+            core,
+            resolvePathToNodeIdx,
+            numMatches: 0,
+            expected: { "g(x)+g(y)": false, "f'(x)+f'(y)": [] },
+        });
 
-            const { warnings } = getDiagnosticsByType(core);
-            expect(warnings.length).eq(1);
-            expect(warnings[0].code).eq("doenet-w0017");
-            expect(warnings[0].args).eqls({ value: "f'" });
-        },
-    );
+        const { warnings } = getDiagnosticsByType(core);
+        expect(warnings.length).eq(1);
+        expect(warnings[0].code).eq("doenet-w0017");
+        expect(warnings[0].args).eqls({ value: "f'" });
+    });
 
     it(
         "parameters honor requireNumericMatches and requireVariableMatches",

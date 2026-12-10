@@ -2983,18 +2983,21 @@ describe("State-variable cycle check driven directly @group2", async () => {
     // `Dependency` leaves behind over a real load. Each edge it skips must
     // leave its target marked, or a memoized variable would sit above an
     // unmemoized one and a later reset would stop short of it.
-    it("leaves no memoized variable above an unmemoized one after a load", async () => {
-        const found: { passed: number; unmarkedBelow: string[] }[] = [];
-        const clear = DependencyHandler.prototype.clearCircularCheckMemos;
-        const spy = vi
-            .spyOn(DependencyHandler.prototype, "clearCircularCheckMemos")
-            .mockImplementation(function (this: DependencyHandler) {
-                found.push(memoizedAboveUnmemoized(this));
-                return clear.call(this);
-            });
-        try {
-            await createTestCore({
-                doenetML: `<mathinput name="n" prefill="3"/>
+    it(
+        "leaves no memoized variable above an unmemoized one after a load",
+        { tags: ["internal"] },
+        async () => {
+            const found: { passed: number; unmarkedBelow: string[] }[] = [];
+            const clear = DependencyHandler.prototype.clearCircularCheckMemos;
+            const spy = vi
+                .spyOn(DependencyHandler.prototype, "clearCircularCheckMemos")
+                .mockImplementation(function (this: DependencyHandler) {
+                    found.push(memoizedAboveUnmemoized(this));
+                    return clear.call(this);
+                });
+            try {
+                await createTestCore({
+                    doenetML: `<mathinput name="n" prefill="3"/>
 <graph>
   <point name="P">(1,2)</point>
   <line through="$P (3,4)"/>
@@ -3003,14 +3006,15 @@ describe("State-variable cycle check driven directly @group2", async () => {
 <repeatForSequence from="1" to="$n" valueName="v">
   <math simplify>$v^2+$n</math><point>($v, $v^2)</point>
 </repeatForSequence>`,
-            });
-        } finally {
-            spy.mockRestore();
-        }
-        expect(found).toHaveLength(1);
-        expect(found[0].passed).toBeGreaterThan(0);
-        expect(found[0].unmarkedBelow).toEqual([]);
-    });
+                });
+            } finally {
+                spy.mockRestore();
+            }
+            expect(found).toHaveLength(1);
+            expect(found[0].passed).toBeGreaterThan(0);
+            expect(found[0].unmarkedBelow).toEqual([]);
+        },
+    );
 
     it(
         "reports the path that closes a cycle, once",

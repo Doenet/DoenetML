@@ -1948,7 +1948,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from mathList", { tags: ["internal"] }, async () => {
+    it("answer from mathList", async () => {
         const doenetML = `
     <mathInput name="mi1" /> <mathInput name="mi2" />
     <answer matchPartial name="answer1"><award><when>
@@ -1978,11 +1978,8 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it(
-        "answer from mathList, no response indicated",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("answer from mathList, no response indicated", async () => {
+        const doenetML = `
     <mathInput name="mi1" /> <mathInput name="mi2" />
     <answer matchPartial name="answer1"><award><when>
       <mathList>$mi1 $mi2</mathList> = <mathList>x+y z</mathList>
@@ -1990,26 +1987,25 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-            await test_answer_multiple_inputs({
-                doenetML,
-                answers: [
-                    { values: ["x+y", "z"], credit: 1 },
-                    { values: ["x", "z"], credit: 0.5 },
-                    { values: ["x", ""], credit: 0 },
-                    { values: ["z", ""], credit: 0.5 },
-                    { values: ["", "z"], credit: 0.5 },
-                    { values: ["", "x"], credit: 0 },
-                    { values: ["", "x+y"], credit: 0.5 },
-                    { values: ["x+y", ""], credit: 0.5 },
-                    { values: ["z", "x+y"], credit: 0.5 },
-                ],
-                inputs: [
-                    { type: "math", name: "mi1" },
-                    { type: "math", name: "mi2" },
-                ],
-            });
-        },
-    );
+        await test_answer_multiple_inputs({
+            doenetML,
+            answers: [
+                { values: ["x+y", "z"], credit: 1 },
+                { values: ["x", "z"], credit: 0.5 },
+                { values: ["x", ""], credit: 0 },
+                { values: ["z", ""], credit: 0.5 },
+                { values: ["", "z"], credit: 0.5 },
+                { values: ["", "x"], credit: 0 },
+                { values: ["", "x+y"], credit: 0.5 },
+                { values: ["x+y", ""], credit: 0.5 },
+                { values: ["z", "x+y"], credit: 0.5 },
+            ],
+            inputs: [
+                { type: "math", name: "mi1" },
+                { type: "math", name: "mi2" },
+            ],
+        });
+    });
 
     it("answer sugar from numberList", { tags: ["internal"] }, async () => {
         const doenetML = `
@@ -2047,7 +2043,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from numberList", { tags: ["internal"] }, async () => {
+    it("answer from numberList", async () => {
         const doenetML = `
     <mathInput name="mi1" /> <mathInput name="mi2" />
     <answer matchPartial name="answer1"><award><when>
@@ -2077,11 +2073,8 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it(
-        "answer from numberList, no response indicated",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("answer from numberList, no response indicated", async () => {
+        const doenetML = `
     <mathInput name="mi1" /> <mathInput name="mi2" />
     <answer matchPartial name="answer1"><award><when>
       <numberList>$mi1 $mi2</numberList> = <numberList>1 2</numberList>
@@ -2089,26 +2082,25 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-            await test_answer_multiple_inputs({
-                doenetML,
-                answers: [
-                    { values: ["1", "2"], credit: 1 },
-                    { values: ["3", "2"], credit: 0.5 },
-                    { values: ["3", ""], credit: 0 },
-                    { values: ["2", ""], credit: 0.5 },
-                    { values: ["", "2"], credit: 0.5 },
-                    { values: ["", "3"], credit: 0 },
-                    { values: ["", "1"], credit: 0.5 },
-                    { values: ["1", ""], credit: 0.5 },
-                    { values: ["2", "1"], credit: 0.5 },
-                ],
-                inputs: [
-                    { type: "math", name: "mi1" },
-                    { type: "math", name: "mi2" },
-                ],
-            });
-        },
-    );
+        await test_answer_multiple_inputs({
+            doenetML,
+            answers: [
+                { values: ["1", "2"], credit: 1 },
+                { values: ["3", "2"], credit: 0.5 },
+                { values: ["3", ""], credit: 0 },
+                { values: ["2", ""], credit: 0.5 },
+                { values: ["", "2"], credit: 0.5 },
+                { values: ["", "3"], credit: 0 },
+                { values: ["", "1"], credit: 0.5 },
+                { values: ["1", ""], credit: 0.5 },
+                { values: ["2", "1"], credit: 0.5 },
+            ],
+            inputs: [
+                { type: "math", name: "mi1" },
+                { type: "math", name: "mi2" },
+            ],
+        });
+    });
 
     it("answer award with text", { tags: ["internal"] }, async () => {
         const doenetML = `
@@ -2290,7 +2282,7 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it("answer from textList", { tags: ["internal"] }, async () => {
+    it("answer from textList", async () => {
         const doenetML = `
     <textInput name="ti1" /> <textInput name="ti2" />
     <answer name="answer1"><award matchPartial><when>
@@ -2315,11 +2307,8 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it(
-        "answer from textList, no response indicated",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("answer from textList, no response indicated", async () => {
+        const doenetML = `
     <textInput name="ti1" /> <textInput name="ti2" />
     <answer name="answer1"><award matchPartial><when>
       <textList>$ti1 $ti2</textList>=<textList>  hello there </textList>
@@ -2327,21 +2316,20 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-            await test_answer_multiple_inputs({
-                doenetML,
-                answers: [
-                    { values: [" hello  ", " there "], credit: 1 },
-                    { values: ["hello", "then"], credit: 0.5 },
-                    { values: ["hello,there", ""], credit: 0 },
-                    { values: ["there", ""], credit: 0.5 },
-                ],
-                inputs: [
-                    { type: "text", name: "ti1" },
-                    { type: "text", name: "ti2" },
-                ],
-            });
-        },
-    );
+        await test_answer_multiple_inputs({
+            doenetML,
+            answers: [
+                { values: [" hello  ", " there "], credit: 1 },
+                { values: ["hello", "then"], credit: 0.5 },
+                { values: ["hello,there", ""], credit: 0 },
+                { values: ["there", ""], credit: 0.5 },
+            ],
+            inputs: [
+                { type: "text", name: "ti1" },
+                { type: "text", name: "ti2" },
+            ],
+        });
+    });
 
     it("answer award with boolean", { tags: ["internal"] }, async () => {
         const doenetML = `
@@ -2431,7 +2419,7 @@ describe("Answer tag tests @group4", async () => {
         },
     );
 
-    it("answer from booleanList", { tags: ["internal"] }, async () => {
+    it("answer from booleanList", async () => {
         const doenetML = `
     <booleanInput name="bi1" /> <booleanInput name="bi2" />
     <answer name="answer1"><award matchPartial matchByExactPositions><when>
@@ -2456,11 +2444,8 @@ describe("Answer tag tests @group4", async () => {
         });
     });
 
-    it(
-        "answer from booleanList, no response indicated",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("answer from booleanList, no response indicated", async () => {
+        const doenetML = `
     <booleanInput name="bi1" /> <booleanInput name="bi2" />
     <answer name="answer1"><award matchPartial matchByExactPositions><when>
       <booleanList>$bi1 $bi2</booleanList>=<booleanList>  false true </booleanList>
@@ -2468,23 +2453,22 @@ describe("Answer tag tests @group4", async () => {
 
   `;
 
-            await test_answer_multiple_inputs({
-                doenetML,
-                answers: [
-                    { values: ["false", "true"], credit: 1 },
-                    { values: ["false", "false"], credit: 0.5 },
-                    { values: ["true", "false"], credit: 0 },
-                    { values: ["true", "true"], credit: 0.5 },
-                ],
-                inputs: [
-                    { type: "boolean", name: "bi1" },
-                    { type: "boolean", name: "bi2" },
-                ],
-            });
-        },
-    );
+        await test_answer_multiple_inputs({
+            doenetML,
+            answers: [
+                { values: ["false", "true"], credit: 1 },
+                { values: ["false", "false"], credit: 0.5 },
+                { values: ["true", "false"], credit: 0 },
+                { values: ["true", "true"], credit: 0.5 },
+            ],
+            inputs: [
+                { type: "boolean", name: "bi1" },
+                { type: "boolean", name: "bi2" },
+            ],
+        });
+    });
 
-    it("answer with multiple booleans", { tags: ["internal"] }, async () => {
+    it("answer with multiple booleans", async () => {
         const doenetML = `
 
     <booleanInput name="bi1" /> <booleanInput name="bi2" />
@@ -2608,7 +2592,7 @@ describe("Answer tag tests @group4", async () => {
         },
     );
 
-    it("full answer tag", { tags: ["internal"] }, async () => {
+    it("full answer tag", async () => {
         const doenetML = `
   Enter values that sum to <m>3x</m>: <mathInput name="mi1"/> <mathInput name="mi2"/>
   <answer name="answer1">
@@ -2656,11 +2640,8 @@ describe("Answer tag tests @group4", async () => {
         },
     );
 
-    it(
-        "full answer tag, copied in awards, shorter form",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("full answer tag, copied in awards, shorter form", async () => {
+        const doenetML = `
 <setup>
     <award name="aw1" referencesAreResponses="$mi1 $mi2"><when>$mi1+$mi2 = 3x</when></award>
     <award name="aw2" credit="0.5"><when>$mi1+$mi2 = 3</when></award>
@@ -2673,22 +2654,21 @@ Enter values that sum to <m>3x</m>:
 </answer>
   `;
 
-            await test_answer_multiple_inputs({
-                doenetML,
-                answers: [
-                    { values: ["x+y", "2x-y"], credit: 1 },
-                    { values: ["x", "3-x"], credit: 0.5 },
-                    { values: ["y", "3-x"], credit: 0 },
-                ],
-                inputs: [
-                    { type: "math", name: "mi1" },
-                    { type: "math", name: "mi2" },
-                ],
-            });
-        },
-    );
+        await test_answer_multiple_inputs({
+            doenetML,
+            answers: [
+                { values: ["x+y", "2x-y"], credit: 1 },
+                { values: ["x", "3-x"], credit: 0.5 },
+                { values: ["y", "3-x"], credit: 0 },
+            ],
+            inputs: [
+                { type: "math", name: "mi1" },
+                { type: "math", name: "mi2" },
+            ],
+        });
+    });
 
-    it("full answer tag, text inputs", { tags: ["internal"] }, async () => {
+    it("full answer tag, text inputs", async () => {
         const doenetML = `
   >Enter rain and snow in either order: <textInput name="ti1"/> <textInput name="ti2"/>
   <answer name="answer1">
@@ -2803,7 +2783,7 @@ Enter enter number larger than 5 or less than 2:
         });
     });
 
-    it("compound logic", { tags: ["internal"] }, async () => {
+    it("compound logic", async () => {
         const doenetML = `
 Enter enter number larger than 5 or less than 2: 
   <mathInput name="mi1"/> <mathInput name="mi2"/> <mathInput name="mi3"/>
@@ -3796,7 +3776,7 @@ Enter any letter:
         },
     );
 
-    it("answer based on math and text", { tags: ["internal"] }, async () => {
+    it("answer based on math and text", async () => {
         const doenetML = `
 <p>Enter a number larger than one <mathInput name="mi"/></p>
 <p>Say hello: <textInput name="ti"/></p>
@@ -3827,11 +3807,8 @@ Enter any letter:
         });
     });
 
-    it(
-        "answer based on math and text, match partial in answer",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("answer based on math and text, match partial in answer", async () => {
+        const doenetML = `
 <p>Enter a number larger than one <mathInput name="mi"/></p>
 <p>Say hello: <textInput name="ti"/></p>
 
@@ -3845,22 +3822,21 @@ Enter any letter:
 
   `;
 
-            await test_answer_multiple_inputs({
-                doenetML,
-                answerName: "a",
-                answers: [
-                    { values: ["2", ""], credit: 0.5 },
-                    { values: ["2", "hello"], credit: 1 },
-                    { values: ["0", "hello"], credit: 0.5 },
-                    { values: ["0", "bye"], credit: 0 },
-                ],
-                inputs: [
-                    { type: "math", name: "mi" },
-                    { type: "text", name: "ti" },
-                ],
-            });
-        },
-    );
+        await test_answer_multiple_inputs({
+            doenetML,
+            answerName: "a",
+            answers: [
+                { values: ["2", ""], credit: 0.5 },
+                { values: ["2", "hello"], credit: 1 },
+                { values: ["0", "hello"], credit: 0.5 },
+                { values: ["0", "bye"], credit: 0 },
+            ],
+            inputs: [
+                { type: "math", name: "mi" },
+                { type: "text", name: "ti" },
+            ],
+        });
+    });
 
     it.skip("answer based on point, nonstandard case for isResponse", async () => {
         const doenetML = `
@@ -3927,7 +3903,7 @@ Enter any letter:
         });
     });
 
-    it("mark references as responses", { tags: ["internal"] }, async () => {
+    it("mark references as responses", async () => {
         const doenetML = `
         <p>Enter minimum: <mathInput name="min" /></p>
         <p>Enter value larger than $min: <mathInput name="val" /></p>
@@ -3965,7 +3941,7 @@ Enter any letter:
         });
     });
 
-    it("consider as responses", { tags: ["internal"] }, async () => {
+    it("consider as responses", async () => {
         const doenetML = `
         <p>Enter two 2D points, where second to upward and to the right of the first:
          <mathInput name="P" /> <mathInput name="Q" /></p>
@@ -3991,7 +3967,7 @@ Enter any letter:
         });
     });
 
-    it("isResponse is not copied", { tags: ["internal"] }, async () => {
+    it("isResponse is not copied", async () => {
         const doenetML = `
         <mathInput name="mi" />
         <answer name="ans">
@@ -4018,11 +3994,8 @@ Enter any letter:
         });
     });
 
-    it(
-        "isResponse from referencesAreResponses is not copied",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("isResponse from referencesAreResponses is not copied", async () => {
+        const doenetML = `
         <mathInput name="mi" />
         <answer name="ans">
           <award referencesAreResponses="$mi">
@@ -4037,18 +4010,17 @@ Enter any letter:
         </answer>
         `;
 
-            await test_math_answer({
-                doenetML,
-                mathInputName: "mi",
-                answerName: "ans",
-                answers: [
-                    { latex: "x", credit: 1 },
-                    { latex: "y", credit: 0.9 },
-                    { latex: "z", credit: 0.8 },
-                ],
-            });
-        },
-    );
+        await test_math_answer({
+            doenetML,
+            mathInputName: "mi",
+            answerName: "ans",
+            answers: [
+                { latex: "x", credit: 1 },
+                { latex: "y", credit: 0.9 },
+                { latex: "z", credit: 0.8 },
+            ],
+        });
+    });
 
     // An index that is itself a reference — `$mis[$k]` rather than `$mis[1]` —
     // is two separate components where the author wrote the same thing twice,
@@ -4267,11 +4239,8 @@ Enter any letter:
         }
     });
 
-    it(
-        "isResponse from referencesAreResponses is not recursively copied",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("isResponse from referencesAreResponses is not recursively copied", async () => {
+        const doenetML = `
         <mathInput name="mi" />
         <answer name="ans">
           <award referencesAreResponses="$mi">
@@ -4286,18 +4255,17 @@ Enter any letter:
         </answer>
         `;
 
-            await test_math_answer({
-                doenetML,
-                mathInputName: "mi",
-                answerName: "ans",
-                answers: [
-                    { latex: "x", credit: 1 },
-                    { latex: "y", credit: 0.9 },
-                    { latex: "z", credit: 0.8 },
-                ],
-            });
-        },
-    );
+        await test_math_answer({
+            doenetML,
+            mathInputName: "mi",
+            answerName: "ans",
+            answers: [
+                { latex: "x", credit: 1 },
+                { latex: "y", credit: 0.9 },
+                { latex: "z", credit: 0.8 },
+            ],
+        });
+    });
 
     // An award made by `copy`, or reached through an `extend` of the answer
     // or section holding it, records the references its
@@ -4655,11 +4623,8 @@ Enter any letter:
         );
     });
 
-    it(
-        "all composites are responses if no responses indicated",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("all composites are responses if no responses indicated", async () => {
+        const doenetML = `
         <p>Enter minimum: <mathInput name="min" /></p>
         <p>Enter value larger than $min: <mathInput name="val" /></p>
         
@@ -4668,20 +4633,19 @@ Enter any letter:
         </answer>
         `;
 
-            await test_answer_multiple_inputs({
-                doenetML,
-                answerName: "a",
-                answers: [
-                    { values: ["", "2"], credit: 0 },
-                    { values: ["3", "2"], credit: 1 },
-                ],
-                inputs: [
-                    { type: "math", name: "val" },
-                    { type: "math", name: "min" },
-                ],
-            });
-        },
-    );
+        await test_answer_multiple_inputs({
+            doenetML,
+            answerName: "a",
+            answers: [
+                { values: ["", "2"], credit: 0 },
+                { values: ["3", "2"], credit: 1 },
+            ],
+            inputs: [
+                { type: "math", name: "val" },
+                { type: "math", name: "min" },
+            ],
+        });
+    });
 
     it("choiceInput credit from boolean", async () => {
         let options = ["meow", "woof", "squeak", "blub"];
@@ -5428,11 +5392,8 @@ Enter any letter:
         },
     );
 
-    it(
-        "answer with choiceInput inside invalid child logic",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("answer with choiceInput inside invalid child logic", async () => {
+        const doenetML = `
   <problem>
     <sideBySide>
     
@@ -5453,24 +5414,23 @@ Enter any letter:
   </problem>
   `;
 
-            await test_choice_answer({
-                doenetML,
-                answers: [
-                    { choices: ["4"], credit: 1 },
-                    { choices: ["3"], credit: 0 },
-                ],
-                indexByName: {
-                    1: 1,
-                    2: 2,
-                    3: 3,
-                    4: 4,
-                    5: 5,
-                },
-                choiceInputName: "choice1",
-                skipInitialCheck: true, // avoid dealing with case where start with math expressions for current responses
-            });
-        },
-    );
+        await test_choice_answer({
+            doenetML,
+            answers: [
+                { choices: ["4"], credit: 1 },
+                { choices: ["3"], credit: 0 },
+            ],
+            indexByName: {
+                1: 1,
+                2: 2,
+                3: 3,
+                4: 4,
+                5: 5,
+            },
+            choiceInputName: "choice1",
+            skipInitialCheck: true, // avoid dealing with case where start with math expressions for current responses
+        });
+    });
 
     it("maximum number of attempts", { tags: ["internal"] }, async () => {
         const doenetML = `<answer name="answer1" maxNumAttempts="2">x</answer>`;
@@ -5946,7 +5906,7 @@ Enter any letter:
         });
     });
 
-    it("award based on choice text", { tags: ["internal"] }, async () => {
+    it("award based on choice text", async () => {
         const doenetML = `
   <answer name="answer1">
     <choiceInput name="ci">
@@ -8124,11 +8084,8 @@ What is the derivative of <function name="f">x^2</function>?
         },
     );
 
-    it(
-        "a function defined by formula uses formula for a response",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("a function defined by formula uses formula for a response", async () => {
+        const doenetML = `
 <p>Type the function <m>f(x) = <function name="correctFunction">x^2</function></m></p>
 <p><m>f(x) = </m><mathInput name="userFormula"/>
 <function hide name="userFunction">$userFormula</function>
@@ -8141,16 +8098,15 @@ What is the derivative of <function name="f">x^2</function>?
     </award>
 </answer>`;
 
-            await test_math_answer({
-                doenetML,
-                answers: [
-                    { latex: "x^2", credit: 1 },
-                    { latex: "3x^2", credit: 0 },
-                ],
-                mathInputName: "userFormula",
-            });
-        },
-    );
+        await test_math_answer({
+            doenetML,
+            answers: [
+                { latex: "x^2", credit: 1 },
+                { latex: "3x^2", credit: 0 },
+            ],
+            mathInputName: "userFormula",
+        });
+    });
 
     it("hand-graded answers", { tags: ["internal"] }, async () => {
         await test_math_answer({
@@ -11738,11 +11694,8 @@ describe("An answer's submitted responses through a reload @group4", async () =>
         return { before, after, resolvePathToNodeIdx, typesOf };
     }
 
-    it(
-        "a math response is read as a math by expressions outside the answer",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("a math response is read as a math by expressions outside the answer", async () => {
+        const doenetML = `
     <answer name="ans">
         <mathInput name="mi" />
         <award><when>$mi = x</when></award>
@@ -11752,30 +11705,28 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     <math name="m">$ans.submittedResponse + 1</math>
     `;
 
-            const { before, after, resolvePathToNodeIdx } =
-                await submitAndReload({
-                    doenetML,
-                    async inputs(core, resolvePathToNodeIdx) {
-                        await updateMathInputValue({
-                            latex: "z",
-                            componentIdx: await resolvePathToNodeIdx("mi"),
-                            core,
-                        });
-                    },
+        const { before, after, resolvePathToNodeIdx } = await submitAndReload({
+            doenetML,
+            async inputs(core, resolvePathToNodeIdx) {
+                await updateMathInputValue({
+                    latex: "z",
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
                 });
+            },
+        });
 
-            for (const sv of [before, after]) {
-                const stateValues = async (name: string) =>
-                    sv[await resolvePathToNodeIdx(name)].stateValues;
-                expect((await stateValues("fb")).hide).eq(false);
-                expect((await stateValues("b")).value).eq(true);
-                expect((await stateValues("m")).value.tree).eqls(["+", "z", 1]);
-                expect(
-                    (await stateValues("ans")).submittedResponses[0].tree,
-                ).eq("z");
-            }
-        },
-    );
+        for (const sv of [before, after]) {
+            const stateValues = async (name: string) =>
+                sv[await resolvePathToNodeIdx(name)].stateValues;
+            expect((await stateValues("fb")).hide).eq(false);
+            expect((await stateValues("b")).value).eq(true);
+            expect((await stateValues("m")).value.tree).eqls(["+", "z", 1]);
+            expect((await stateValues("ans")).submittedResponses[0].tree).eq(
+                "z",
+            );
+        }
+    });
 
     it(
         "responses of each type come back as they were submitted",
@@ -11951,11 +11902,8 @@ describe("An answer's submitted responses through a reload @group4", async () =>
         },
     );
 
-    it(
-        "a submitted angle response is read as that angle through a reference",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("a submitted angle response is read as that angle through a reference", async () => {
+        const doenetML = `
     <angle name="A">pi/3</angle>
     <answer name="ans">
         <considerAsResponses>$A</considerAsResponses>
@@ -11968,41 +11916,24 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     <feedback name="fb" condition="$ans.submittedResponse = pi/3">matched</feedback>
     `;
 
-            const { before, after, resolvePathToNodeIdx } =
-                await submitAndReload({
-                    doenetML,
-                    async inputs() {},
-                });
+        const { before, after, resolvePathToNodeIdx } = await submitAndReload({
+            doenetML,
+            async inputs() {},
+        });
 
-            for (const sv of [before, after]) {
-                const stateValues = async (name: string) =>
-                    sv[await resolvePathToNodeIdx(name)].stateValues;
-                expect((await stateValues("m")).value.tree).eqls([
-                    "/",
-                    "pi",
-                    3,
-                ]);
-                expect((await stateValues("m2")).value.tree).eqls([
-                    "/",
-                    "pi",
-                    3,
-                ]);
-                expect((await stateValues("A2")).radians.tree).eqls([
-                    "/",
-                    "pi",
-                    3,
-                ]);
-                expect((await stateValues("b")).value).eq(true);
-                expect((await stateValues("fb")).hide).eq(false);
-            }
-        },
-    );
+        for (const sv of [before, after]) {
+            const stateValues = async (name: string) =>
+                sv[await resolvePathToNodeIdx(name)].stateValues;
+            expect((await stateValues("m")).value.tree).eqls(["/", "pi", 3]);
+            expect((await stateValues("m2")).value.tree).eqls(["/", "pi", 3]);
+            expect((await stateValues("A2")).radians.tree).eqls(["/", "pi", 3]);
+            expect((await stateValues("b")).value).eq(true);
+            expect((await stateValues("fb")).hide).eq(false);
+        }
+    });
 
-    it(
-        "an angle extending a submitted angle response draws it unless its attributes, points or lines give the angle",
-        { tags: ["internal"] },
-        async () => {
-            const doenetML = `
+    it("an angle extending a submitted angle response draws it unless its attributes, points or lines give the angle", async () => {
+        const doenetML = `
     <mathInput name="mi" />
     <angle name="A" radians="$mi" />
     <answer name="ans">
@@ -12021,81 +11952,70 @@ describe("An answer's submitted responses through a reload @group4", async () =>
     </graph>
     `;
 
-            // A2's third point for each response. A3's first point is (1,1),
-            // and A7's first arm lies along l2, so their third points are A2's
-            // rotated by π/4. A blank or symbolic response gives no third point.
-            for (const { latex, radians, third } of [
-                {
-                    latex: "\\pi/3",
-                    radians: ["/", "pi", 3],
-                    third: [Math.cos(Math.PI / 3), Math.sin(Math.PI / 3)],
-                },
-                { latex: "", radians: "\uff3f", third: null },
-                { latex: "x", radians: "x", third: null },
-            ]) {
-                const { before, after, resolvePathToNodeIdx } =
-                    await submitAndReload({
-                        doenetML,
-                        async inputs(core, resolvePathToNodeIdx) {
-                            await updateMathInputValue({
-                                latex,
-                                componentIdx: await resolvePathToNodeIdx("mi"),
-                                core,
-                            });
-                        },
-                    });
+        // A2's third point for each response. A3's first point is (1,1),
+        // and A7's first arm lies along l2, so their third points are A2's
+        // rotated by π/4. A blank or symbolic response gives no third point.
+        for (const { latex, radians, third } of [
+            {
+                latex: "\\pi/3",
+                radians: ["/", "pi", 3],
+                third: [Math.cos(Math.PI / 3), Math.sin(Math.PI / 3)],
+            },
+            { latex: "", radians: "\uff3f", third: null },
+            { latex: "x", radians: "x", third: null },
+        ]) {
+            const { before, after, resolvePathToNodeIdx } =
+                await submitAndReload({
+                    doenetML,
+                    async inputs(core, resolvePathToNodeIdx) {
+                        await updateMathInputValue({
+                            latex,
+                            componentIdx: await resolvePathToNodeIdx("mi"),
+                            core,
+                        });
+                    },
+                });
 
-                for (const sv of [before, after]) {
-                    const stateValues = async (name: string) =>
-                        sv[await resolvePathToNodeIdx(name)].stateValues;
+            for (const sv of [before, after]) {
+                const stateValues = async (name: string) =>
+                    sv[await resolvePathToNodeIdx(name)].stateValues;
 
-                    for (const [name, offset] of [
-                        ["A2", 0],
-                        ["A3", Math.PI / 4],
-                        ["A7", Math.PI / 4],
-                    ] as const) {
-                        const { radians: r, points } = await stateValues(name);
-                        expect(r.tree).eqls(radians);
-                        if (third) {
-                            const [x, y] = points[2].map((c: any) =>
-                                c.evaluate_to_constant(),
-                            );
-                            const [c, s] = [Math.cos(offset), Math.sin(offset)];
-                            expect(x).closeTo(
-                                c * third[0] - s * third[1],
-                                1e-12,
-                            );
-                            expect(y).closeTo(
-                                s * third[0] + c * third[1],
-                                1e-12,
-                            );
-                        } else {
-                            expect(points[2].map((c: any) => c.tree)).eqls([
-                                "\uff3f",
-                                "\uff3f",
-                            ]);
-                        }
+                for (const [name, offset] of [
+                    ["A2", 0],
+                    ["A3", Math.PI / 4],
+                    ["A7", Math.PI / 4],
+                ] as const) {
+                    const { radians: r, points } = await stateValues(name);
+                    expect(r.tree).eqls(radians);
+                    if (third) {
+                        const [x, y] = points[2].map((c: any) =>
+                            c.evaluate_to_constant(),
+                        );
+                        const [c, s] = [Math.cos(offset), Math.sin(offset)];
+                        expect(x).closeTo(c * third[0] - s * third[1], 1e-12);
+                        expect(y).closeTo(s * third[0] + c * third[1], 1e-12);
+                    } else {
+                        expect(points[2].map((c: any) => c.tree)).eqls([
+                            "\uff3f",
+                            "\uff3f",
+                        ]);
                     }
-
-                    expect((await stateValues("A4")).radians.tree).eqls([
-                        "/",
-                        "pi",
-                        6,
-                    ]);
-                    expect(
-                        (
-                            await stateValues("A5")
-                        ).radians.evaluate_to_constant(),
-                    ).closeTo((3 * Math.PI) / 4, 1e-12);
-                    expect(
-                        (
-                            await stateValues("A6")
-                        ).radians.evaluate_to_constant(),
-                    ).closeTo(Math.PI / 4, 1e-12);
                 }
+
+                expect((await stateValues("A4")).radians.tree).eqls([
+                    "/",
+                    "pi",
+                    6,
+                ]);
+                expect(
+                    (await stateValues("A5")).radians.evaluate_to_constant(),
+                ).closeTo((3 * Math.PI) / 4, 1e-12);
+                expect(
+                    (await stateValues("A6")).radians.evaluate_to_constant(),
+                ).closeTo(Math.PI / 4, 1e-12);
             }
-        },
-    );
+        }
+    });
 
     it("a copy of an angle extending a submitted angle response keeps the response for when its points drop below three", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

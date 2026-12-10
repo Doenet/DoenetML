@@ -226,54 +226,50 @@ describe("Missing values and missing tags (D37) @group2", () => {
         ]);
     });
 
-    it(
-        "makes a tag of a conditionalContent with no else missing, with an info, while no case is active",
-        { tags: ["internal"] },
-        async () => {
-            const { text, errors, infos, core, resolvePathToNodeIdx } =
-                await shownAndReported(`
+    it("makes a tag of a conditionalContent with no else missing, with an info, while no case is active", async () => {
+        const { text, errors, infos, core, resolvePathToNodeIdx } =
+            await shownAndReported(`
     <booleanInput name="b" />
     <conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case></conditionalContent>
     <p name="p">[<math extend="$cc"/>][$cc.x][<math extend="$cc.x"/>]</p>
     `);
-            expect(errors).eqls([]);
-            expect(text).eq("[＿][＿][＿]");
-            expect(infos.map((i) => i.code)).eqls(["doenet-i0055"]);
-            expect(infos[0].args).eqls({
-                componentType: "math",
-                source: "$cc",
-            });
+        expect(errors).eqls([]);
+        expect(text).eq("[＿][＿][＿]");
+        expect(infos.map((i) => i.code)).eqls(["doenet-i0055"]);
+        expect(infos[0].args).eqls({
+            componentType: "math",
+            source: "$cc",
+        });
 
-            async function current() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return {
-                    text: stateVariables[await resolvePathToNodeIdx("p")]
-                        .stateValues.text,
-                    infos: getDiagnosticsByType(core).infos.map((i) => i.code),
-                };
-            }
+        async function current() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return {
+                text: stateVariables[await resolvePathToNodeIdx("p")]
+                    .stateValues.text,
+                infos: getDiagnosticsByType(core).infos.map((i) => i.code),
+            };
+        }
 
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("b"),
-                core,
-            });
-            expect(await current()).eqls({ text: "[1][1][1]", infos: [] });
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        expect(await current()).eqls({ text: "[1][1][1]", infos: [] });
 
-            await updateBooleanInputValue({
-                boolean: false,
-                componentIdx: await resolvePathToNodeIdx("b"),
-                core,
-            });
-            expect(await current()).eqls({
-                text: "[＿][＿][＿]",
-                infos: ["doenet-i0055"],
-            });
-        },
-    );
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        expect(await current()).eqls({
+            text: "[＿][＿][＿]",
+            infos: ["doenet-i0055"],
+        });
+    });
 
     it(
         "makes a tag whose index names nothing missing, and remakes it with its children",
@@ -2237,57 +2233,53 @@ describe("A value computed from a missing input (D40) @group2", () => {
         },
     );
 
-    it(
-        "writes through an input bound to a property that holds null, which then has a value",
-        { tags: ["internal"] },
-        async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("writes through an input bound to a property that holds null, which then has a value", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph><image source="./a.png" name="im"/></graph>
     <mathInput name="mi" bindValueTo="$im.aspectRatio"/>
     <p name="p">[$im.aspectRatio][<number extend="$im.aspectRatio"/>][<number copy="$im.aspectRatio"/>]</p>
     `,
-            });
-            async function shown() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return {
-                    aspectRatio:
-                        stateVariables[await resolvePathToNodeIdx("im")]
-                            .stateValues.aspectRatio,
-                    text: stateVariables[await resolvePathToNodeIdx("p")]
-                        .stateValues.text,
-                };
-            }
-            expect(await shown()).eqls({
-                aspectRatio: null,
-                text: "[＿][＿][＿]",
-            });
+        });
+        async function shown() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return {
+                aspectRatio:
+                    stateVariables[await resolvePathToNodeIdx("im")].stateValues
+                        .aspectRatio,
+                text: stateVariables[await resolvePathToNodeIdx("p")]
+                    .stateValues.text,
+            };
+        }
+        expect(await shown()).eqls({
+            aspectRatio: null,
+            text: "[＿][＿][＿]",
+        });
 
-            await updateMathInputValue({
-                latex: "1/2",
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            // the unlinked copy, made while it held null, stays missing
-            expect(await shown()).eqls({
-                aspectRatio: 0.5,
-                text: "[0.5][0.5][＿]",
-            });
+        await updateMathInputValue({
+            latex: "1/2",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        // the unlinked copy, made while it held null, stays missing
+        expect(await shown()).eqls({
+            aspectRatio: 0.5,
+            text: "[0.5][0.5][＿]",
+        });
 
-            await updateMathInputValue({
-                latex: "",
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            expect(await shown()).eqls({
-                aspectRatio: null,
-                text: "[＿][＿][＿]",
-            });
-        },
-    );
+        await updateMathInputValue({
+            latex: "",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await shown()).eqls({
+            aspectRatio: null,
+            text: "[＿][＿][＿]",
+        });
+    });
 
     it("keeps an unlinked copy made while a property held null missing through a reload", async () => {
         const doenetML = `
@@ -2473,56 +2465,52 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
         },
     );
 
-    it(
-        "reads the blank entries of a property of every entry, by a repeat, while they are blank",
-        { tags: ["internal"] },
-        async () => {
-            // `$pl.y` read the y of every entry, as a list whose blank entries
-            // were marked (D41, #2525); a property after a list is the list's
-            // own (D59), so it names nothing, and every entry's is read by a
-            // repeat over the list
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("reads the blank entries of a property of every entry, by a repeat, while they are blank", async () => {
+        // `$pl.y` read the y of every entry, as a list whose blank entries
+        // were marked (D41, #2525); a property after a list is the list's
+        // own (D59), so it names nothing, and every entry's is read by a
+        // repeat over the list
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <pointList name="pts">(3,4)</pointList>
     <mathInput name="i" prefill="5"/>
     <pointList name="pl">(1,2) $pts[$i]</pointList>
     <p name="p"><repeat for="$pl" valueName="ev">$ev.y</repeat></p>
     <p name="old">$pl.y</p>
     `,
+        });
+        async function shown() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return [
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+                stateVariables[await resolvePathToNodeIdx("old")].stateValues
+                    .text,
+            ];
+        }
+        expect(await shown()).eqls(["2, ＿", "＿"]);
+        expect(
+            core
+                .core!.diagnostics.filter(
+                    (d: any) => !d.code?.startsWith("doenet-a"),
+                )
+                .map((d: any) => d.code),
+        ).eqls(["doenet-w0200"]);
+        for (const [latex, expected] of [
+            ["1", "2, 4"],
+            ["7", "2, ＿"],
+        ] as const) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
             });
-            async function shown() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return [
-                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                        .text,
-                    stateVariables[await resolvePathToNodeIdx("old")]
-                        .stateValues.text,
-                ];
-            }
-            expect(await shown()).eqls(["2, ＿", "＿"]);
-            expect(
-                core
-                    .core!.diagnostics.filter(
-                        (d: any) => !d.code?.startsWith("doenet-a"),
-                    )
-                    .map((d: any) => d.code),
-            ).eqls(["doenet-w0200"]);
-            for (const [latex, expected] of [
-                ["1", "2, 4"],
-                ["7", "2, ＿"],
-            ] as const) {
-                await updateMathInputValue({
-                    latex,
-                    componentIdx: await resolvePathToNodeIdx("i"),
-                    core,
-                });
-                expect(await shown()).eqls([expected, "＿"]);
-            }
-        },
-    );
+            expect(await shown()).eqls([expected, "＿"]);
+        }
+    });
 
     it("reads a point with a label in a point list through an index", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3627,16 +3615,13 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         },
     );
 
-    it(
-        "replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)",
-        { tags: ["internal"] },
-        async () => {
-            // A copy's written content replaces its source's (D78 decision 2),
-            // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
-            // which come before the content (D49, D67), with it. Those written
-            // on the copy still come first.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)", async () => {
+        // A copy's written content replaces its source's (D78 decision 2),
+        // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
+        // which come before the content (D49, D67), with it. Those written
+        // on the copy still come first.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <point name="S" x="1" y="2"/>
       <point name="Q" xs="1 2"/>
@@ -3655,28 +3640,22 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$E][$F][$G][$H][$I]</p>
     `,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq(
-                "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(9, 4)][(3, 9)]",
-            );
-            expect(
-                getDiagnosticsByType(core).warnings.map((d: any) => d.code),
-            ).eqls([]);
-        },
-    );
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(9, 4)][(3, 9)]",
+        );
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
+    });
 
-    it(
-        "keeps the attribute a copy given content writes itself, when its source's sugar made one of that name",
-        { tags: ["internal"] },
-        async () => {
-            // The source's `xs`, `coords` or `displacement` that its sugar made
-            // of its content is dropped with that content, but the same
-            // attribute written on the copy is the copy's own, and comes before
-            // the copy's content (D49, D67), with a warning.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("keeps the attribute a copy given content writes itself, when its source's sugar made one of that name", async () => {
+        // The source's `xs`, `coords` or `displacement` that its sugar made
+        // of its content is dropped with that content, but the same
+        // attribute written on the copy is the copy's own, and comes before
+        // the copy's content (D49, D67), with a warning.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <point name="S">(1,2)</point>
       <point name="T"><math>(1,2)</math></point>
@@ -3689,28 +3668,24 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$D]</p>
     `,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq("[(7, 8)][(7, 8)][(7, 8)][(7, 8)]");
-            expect(
-                getDiagnosticsByType(core)
-                    .warnings.filter((d: any) => d.code === "doenet-w0202")
-                    .map((d: any) => d.position?.start.line),
-            ).eqls([7, 8, 9, 10]);
-        },
-    );
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(7, 8)][(7, 8)][(7, 8)][(7, 8)]",
+        );
+        expect(
+            getDiagnosticsByType(core)
+                .warnings.filter((d: any) => d.code === "doenet-w0202")
+                .map((d: any) => d.position?.start.line),
+        ).eqls([7, 8, 9, 10]);
+    });
 
-    it(
-        "replaces the value of a copy of a property with content written on the copy (D78)",
-        { tags: ["internal"] },
-        async () => {
-            // A point or vector made from a property's value holds it in its
-            // `xs` or `displacement`, which the written content replaces, as it
-            // replaces a whole source's. Those written on the copy still come
-            // first.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("replaces the value of a copy of a property with content written on the copy (D78)", async () => {
+        // A point or vector made from a property's value holds it in its
+        // `xs` or `displacement`, which the written content replaces, as it
+        // replaces a whole source's. Those written on the copy still come
+        // first.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <vector name="V">(1,2)</vector>
       <polygon name="pg" vertices="(1,2) (3,4) (5,1)"/>
@@ -3723,24 +3698,20 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$D][$E][$F]</p>
     `,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq("[(7, 8)][(7, 8)][(7, 8)][(9, 8)][(7, 8)][(1, 2)]");
-            expect(
-                getDiagnosticsByType(core).warnings.map((d: any) => d.code),
-            ).eqls([]);
-        },
-    );
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(7, 8)][(7, 8)][(7, 8)][(9, 8)][(7, 8)][(1, 2)]",
+        );
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
+    });
 
-    it(
-        "writes a drag of a point or vector whose x is written to the rest of a vector inside it",
-        { tags: ["internal"] },
-        async () => {
-            // `x` takes the first coordinate, so the vector inside is written
-            // only its second, and keeps its first
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("writes a drag of a point or vector whose x is written to the rest of a vector inside it", async () => {
+        // `x` takes the first coordinate, so the vector inside is written
+        // only its second, and keeps its first
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <vector name="U">(1,2)</vector>
       <vector name="V">(1,2)</vector>
@@ -3749,26 +3720,25 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$U][$V][$A][$B]</p>
     `,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq("[(1, 2)][(1, 2)][(3, 2)][(3, 2)]");
-            await moveVector({
-                componentIdx: await resolvePathToNodeIdx("A"),
-                headcoords: [5, 7],
-                core,
-            });
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx("B"),
-                x: 5,
-                y: 7,
-                core,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq("[(1, 7)][(1, 7)][(5, 7)][(5, 7)]");
-        },
-    );
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(1, 2)][(1, 2)][(3, 2)][(3, 2)]",
+        );
+        await moveVector({
+            componentIdx: await resolvePathToNodeIdx("A"),
+            headcoords: [5, 7],
+            core,
+        });
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("B"),
+            x: 5,
+            y: 7,
+            core,
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(1, 7)][(1, 7)][(5, 7)][(5, 7)]",
+        );
+    });
 
     it("shows a missing child of a latex as a blank, in a repeat or not", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

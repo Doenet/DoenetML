@@ -1289,7 +1289,7 @@ describe("TextInput tag tests @group1", async () => {
         ).eq(3);
     });
 
-    it("valueChanged", { tags: ["internal"] }, async () => {
+    it("valueChanged", async () => {
         let doenetML = `
     <p><textInput name="ti1" /> <text extend="$ti1" name="ti1a" /> <boolean extend="$ti1.valueChanged" name="ti1changed" /> <text extend="$ti1.immediateValue" name="ti1iva" /> <boolean extend="$ti1.immediateValueChanged" name="ti1ivchanged" /></p>
     <p><textInput name="ti2" prefill="apple" /> <text extend="$ti2" name="ti2a" /> <boolean extend="$ti2.valueChanged" name="ti2changed" /> <text extend="$ti2.immediateValue" name="ti2iva" /> <boolean extend="$ti2.immediateValueChanged" name="ti2ivchanged" /></p>

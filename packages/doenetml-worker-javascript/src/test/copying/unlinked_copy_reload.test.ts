@@ -316,16 +316,13 @@ describe("An unlinked copy through a reload @group4", () => {
         await check(1, 5);
     });
 
-    it(
-        "is made again from the case of a conditionalContent it was made from, with the reader's edits",
-        { tags: ["internal"] },
-        async () => {
-            // A copy of a `<conditionalContent>` is made from whichever case is
-            // active. Made from the first case and edited, it is made again on
-            // load from that case, with the edit, whichever case is active then
-            // (#2441). Its components take nothing of the other case's: no
-            // textInput is made.
-            const doenetML = `
+    it("is made again from the case of a conditionalContent it was made from, with the reader's edits", async () => {
+        // A copy of a `<conditionalContent>` is made from whichever case is
+        // active. Made from the first case and edited, it is made again on
+        // load from that case, with the edit, whichever case is active then
+        // (#2441). Its components take nothing of the other case's: no
+        // textInput is made.
+        const doenetML = `
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
         <case condition="$b"><mathInput name="a" prefill="1" /></case>
@@ -333,37 +330,36 @@ describe("An unlinked copy through a reload @group4", () => {
     </conditionalContent>
     <group copyWithState="$cc" name="c" />
     `;
-            const { sv, reload, setBoolean, core, resolve } =
-                await reloader(doenetML);
+        const { sv, reload, setBoolean, core, resolve } =
+            await reloader(doenetML);
 
-            await updateMathInputValue({
-                latex: "7",
-                componentIdx: await resolve("c.a"),
-                core: core(),
-            });
-            await updateMathInputValue({
-                latex: "5",
-                componentIdx: await resolve("cc.a"),
-                core: core(),
-            });
-            await setBoolean("b", false);
-            expect((await sv("c.a")).stateValues.value.tree).eq(7);
+        await updateMathInputValue({
+            latex: "7",
+            componentIdx: await resolve("c.a"),
+            core: core(),
+        });
+        await updateMathInputValue({
+            latex: "5",
+            componentIdx: await resolve("cc.a"),
+            core: core(),
+        });
+        await setBoolean("b", false);
+        expect((await sv("c.a")).stateValues.value.tree).eq(7);
 
-            const saved = await reload();
-            expect(Object.values(saved.__copySnapshots)).toMatchObject([
-                { caseIndex: 0 },
-            ]);
-            expect((await sv("cc.t")).stateValues.value).eq("hi");
-            expect((await sv("c.a")).stateValues.value.tree).eq(7);
-            expect(await sv("c.t")).eq(undefined);
+        const saved = await reload();
+        expect(Object.values(saved.__copySnapshots)).toMatchObject([
+            { caseIndex: 0 },
+        ]);
+        expect((await sv("cc.t")).stateValues.value).eq("hi");
+        expect((await sv("c.a")).stateValues.value.tree).eq(7);
+        expect(await sv("c.t")).eq(undefined);
 
-            // the case active again, and a reload then, keep what the copy made
-            await setBoolean("b", true);
-            await reload();
-            expect((await sv("cc.a")).stateValues.value.tree).eq(5);
-            expect((await sv("c.a")).stateValues.value.tree).eq(7);
-        },
-    );
+        // the case active again, and a reload then, keep what the copy made
+        await setBoolean("b", true);
+        await reload();
+        expect((await sv("cc.a")).stateValues.value.tree).eq(5);
+        expect((await sv("c.a")).stateValues.value.tree).eq(7);
+    });
 
     it(
         "made while no case was active, is made again with nothing",
@@ -410,17 +406,14 @@ describe("An unlinked copy through a reload @group4", () => {
         },
     );
 
-    it(
-        "a save made before what decided a copy was held makes it from its source as restored",
-        { tags: ["internal"] },
-        async () => {
-            // A save that holds a snapshot alone, as those made before #2441
-            // do, makes a copy of a `<conditionalContent>` again from the case
-            // active on load: its components take nothing held of the other
-            // case's, whose ids name that case (`case0|`, not `case1|`): the
-            // textInput does not take the mathInput's value, and the div's
-            // mathInput not the p's.
-            const doenetML = `
+    it("a save made before what decided a copy was held makes it from its source as restored", async () => {
+        // A save that holds a snapshot alone, as those made before #2441
+        // do, makes a copy of a `<conditionalContent>` again from the case
+        // active on load: its components take nothing held of the other
+        // case's, whose ids name that case (`case0|`, not `case1|`): the
+        // textInput does not take the mathInput's value, and the div's
+        // mathInput not the p's.
+        const doenetML = `
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
         <case condition="$b"><mathInput name="a" prefill="1" /></case>
@@ -433,27 +426,26 @@ describe("An unlinked copy through a reload @group4", () => {
     </conditionalContent>
     <group copyWithState="$cc2" name="c2" />
     `;
-            const { sv, reload, setBoolean, core, resolve } =
-                await reloader(doenetML);
+        const { sv, reload, setBoolean, core, resolve } =
+            await reloader(doenetML);
 
-            for (const name of ["c.a", "c2.a"]) {
-                await updateMathInputValue({
-                    latex: "5",
-                    componentIdx: await resolve(name),
-                    core: core(),
-                });
-            }
-            await setBoolean("b", false);
+        for (const name of ["c.a", "c2.a"]) {
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolve(name),
+                core: core(),
+            });
+        }
+        await setBoolean("b", false);
 
-            const saved = await reload({ legacy: true });
-            expect(Object.keys(saved.__copySnapshots)).toHaveLength(2);
-            const t = await sv("c.t");
-            expect(t.componentType).eq("textInput");
-            expect(t.stateValues.value).eq("hi");
-            expect((await sv("c2.t")).stateValues.value.tree).eq(2);
-            expect(await sv("c.a")).eq(undefined);
-        },
-    );
+        const saved = await reload({ legacy: true });
+        expect(Object.keys(saved.__copySnapshots)).toHaveLength(2);
+        const t = await sv("c.t");
+        expect(t.componentType).eq("textInput");
+        expect(t.stateValues.value).eq("hi");
+        expect((await sv("c2.t")).stateValues.value.tree).eq(2);
+        expect(await sv("c.a")).eq(undefined);
+    });
 
     it(
         "written as a different tag, is made as it was when made",
@@ -537,47 +529,35 @@ describe("An unlinked copy through a reload @group4", () => {
         },
     );
 
-    it(
-        "of a mathInput, written as a point, keeps what it was made from",
-        { tags: ["internal"] },
-        async () => {
-            // The point is made from mi's value (D26), and keeps the value it
-            // had, though mi's is not a tuple when it loads again
-            const doenetML = `
+    it("of a mathInput, written as a point, keeps what it was made from", async () => {
+        // The point is made from mi's value (D26), and keeps the value it
+        // had, though mi's is not a tuple when it loads again
+        const doenetML = `
     <mathInput name="mi" prefill="x" />
     <booleanInput name="b" />
     <conditionalContent>
         <case condition="$b"><point copyWithState="$mi" name="P" /></case>
     </conditionalContent>
     `;
-            const { reload, setBoolean, core, resolve, sv } =
-                await reloader(doenetML);
-            await updateMathInputValue({
-                latex: "(1,2)",
-                componentIdx: await resolve("mi"),
-                core: core(),
-            });
-            await setBoolean("b", true);
-            await updateMathInputValue({
-                latex: "y",
-                componentIdx: await resolve("mi"),
-                core: core(),
-            });
+        const { reload, setBoolean, core, resolve, sv } =
+            await reloader(doenetML);
+        await updateMathInputValue({
+            latex: "(1,2)",
+            componentIdx: await resolve("mi"),
+            core: core(),
+        });
+        await setBoolean("b", true);
+        await updateMathInputValue({
+            latex: "y",
+            componentIdx: await resolve("mi"),
+            core: core(),
+        });
 
-            expect((await sv("P")).stateValues.coords.tree).eqls([
-                "vector",
-                1,
-                2,
-            ]);
-            await reload();
-            expect((await sv("P")).stateValues.coords.tree).eqls([
-                "vector",
-                1,
-                2,
-            ]);
-            expect((await sv("mi")).stateValues.value.tree).eqls("y");
-        },
-    );
+        expect((await sv("P")).stateValues.coords.tree).eqls(["vector", 1, 2]);
+        await reload();
+        expect((await sv("P")).stateValues.coords.tree).eqls(["vector", 1, 2]);
+        expect((await sv("mi")).stateValues.value.tree).eqls("y");
+    });
 
     it(
         "deleted and made again without a reload, is made as it was",
@@ -828,137 +808,116 @@ describe("A copy of a name in a case through a reload @group4", () => {
     }
 
     for (const form of ["copy", "copyWithState"]) {
-        it(
-            `${form}: made from the first case, then the case changed`,
-            { tags: ["internal"] },
-            async () => {
-                const r = await reloader(doenetMLFor(form));
-                await r.setBoolean("b", true);
-                expect((await r.sv("pc")).stateValues.text).eq("one: ＿");
-                await updateMathInputValue({
-                    latex: "5",
-                    componentIdx: await r.resolve("pc.a"),
-                    core: r.core(),
-                });
-                await setN(r, "2");
-                expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+        it(`${form}: made from the first case, then the case changed`, async () => {
+            const r = await reloader(doenetMLFor(form));
+            await r.setBoolean("b", true);
+            expect((await r.sv("pc")).stateValues.text).eq("one: ＿");
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await r.resolve("pc.a"),
+                core: r.core(),
+            });
+            await setN(r, "2");
+            expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
 
-                const saved = await r.reload();
-                expect(Object.values(saved.__copySnapshots)).toMatchObject([
-                    {
-                        sourceCase: {
-                            cases: [{ stateId: "/~cc", caseIndex: 0 }],
-                        },
+            const saved = await r.reload();
+            expect(Object.values(saved.__copySnapshots)).toMatchObject([
+                {
+                    sourceCase: {
+                        cases: [{ stateId: "/~cc", caseIndex: 0 }],
                     },
-                ]);
-                expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+                },
+            ]);
+            expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
 
-                // the first case active again, and a reload then, keep it
-                await setN(r, "1");
-                await r.reload();
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+            // the first case active again, and a reload then, keep it
+            await setN(r, "1");
+            await r.reload();
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
 
-                // and the case changed again, with a reload
-                await setN(r, "3");
-                await r.reload();
-                expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
-            },
-        );
+            // and the case changed again, with a reload
+            await setN(r, "3");
+            await r.reload();
+            expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+        });
 
-        it(
-            `${form}: made from the else, then the first case active`,
-            { tags: ["internal"] },
-            async () => {
-                const r = await reloader(doenetMLFor(form));
-                await setN(r, "2");
-                await r.setBoolean("b", true);
-                await updateMathInputValue({
-                    latex: "6",
-                    componentIdx: await r.resolve("pc.a"),
-                    core: r.core(),
-                });
-                await setN(r, "1");
-                expect((await r.sv("pc")).stateValues.text).eq("other: 6");
+        it(`${form}: made from the else, then the first case active`, async () => {
+            const r = await reloader(doenetMLFor(form));
+            await setN(r, "2");
+            await r.setBoolean("b", true);
+            await updateMathInputValue({
+                latex: "6",
+                componentIdx: await r.resolve("pc.a"),
+                core: r.core(),
+            });
+            await setN(r, "1");
+            expect((await r.sv("pc")).stateValues.text).eq("other: 6");
 
-                await r.reload();
-                expect((await r.sv("cc.p")).stateValues.text).eq("one: ＿");
-                expect((await r.sv("pc")).stateValues.text).eq("other: 6");
-            },
-        );
+            await r.reload();
+            expect((await r.sv("cc.p")).stateValues.text).eq("one: ＿");
+            expect((await r.sv("pc")).stateValues.text).eq("other: 6");
+        });
 
-        it(
-            `${form}: of a deeper path, keeps the case`,
-            { tags: ["internal"] },
-            async () => {
-                const r = await reloader(
-                    doenetMLFor(form, "$cc.p.a", "mathInput"),
-                );
-                await setN(r, "2");
-                await r.setBoolean("b", true);
-                await updateMathInputValue({
-                    latex: "6",
-                    componentIdx: await r.resolve("pc"),
-                    core: r.core(),
-                });
-                await setN(r, "1");
-                expect((await r.sv("pc")).stateValues.value.tree).eq(6);
-                const saved = await r.reload();
-                expect(Object.values(saved.__copySnapshots)).toMatchObject([
-                    {
-                        sourceCase: {
-                            cases: [{ stateId: "/~cc", caseIndex: 1 }],
-                        },
+        it(`${form}: of a deeper path, keeps the case`, async () => {
+            const r = await reloader(doenetMLFor(form, "$cc.p.a", "mathInput"));
+            await setN(r, "2");
+            await r.setBoolean("b", true);
+            await updateMathInputValue({
+                latex: "6",
+                componentIdx: await r.resolve("pc"),
+                core: r.core(),
+            });
+            await setN(r, "1");
+            expect((await r.sv("pc")).stateValues.value.tree).eq(6);
+            const saved = await r.reload();
+            expect(Object.values(saved.__copySnapshots)).toMatchObject([
+                {
+                    sourceCase: {
+                        cases: [{ stateId: "/~cc", caseIndex: 1 }],
                     },
-                ]);
-                expect((await r.sv("pc")).stateValues.value.tree).eq(6);
-            },
-        );
+                },
+            ]);
+            expect((await r.sv("pc")).stateValues.value.tree).eq(6);
+        });
     }
 
     for (const form of ["copy", "copyWithState"]) {
-        it(
-            `${form}: made from the one case, kept while no case is active`,
-            { tags: ["internal"] },
-            async () => {
-                // `$cc.p` names nothing while `b` is false, and the copy is made
-                // again from the case it was made from, with the reader's value.
-                const r = await reloader(`
+        it(`${form}: made from the one case, kept while no case is active`, async () => {
+            // `$cc.p` names nothing while `b` is false, and the copy is made
+            // again from the case it was made from, with the reader's value.
+            const r = await reloader(`
     <booleanInput name="b" prefill="true"/>
     <conditionalContent name="cc">
       <case condition="$b"><p name="p">one: <mathInput name="a"/></p></case>
     </conditionalContent>
     <p ${form}="$cc.p" name="pc"/>
     `);
-                await updateMathInputValue({
-                    latex: "5",
-                    componentIdx: await r.resolve("pc.a"),
-                    core: r.core(),
-                });
-                await r.setBoolean("b", false);
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await r.resolve("pc.a"),
+                core: r.core(),
+            });
+            await r.setBoolean("b", false);
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
 
-                await r.reload();
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+            await r.reload();
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
 
-                await r.setBoolean("b", true);
-                await r.reload();
-                expect((await r.sv("cc.p")).stateValues.text).eq("one: ＿");
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
-            },
-        );
+            await r.setBoolean("b", true);
+            await r.reload();
+            expect((await r.sv("cc.p")).stateValues.text).eq("one: ＿");
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+        });
     }
 
     for (const form of ["copy", "copyWithState"]) {
-        it(
-            `${form}: of what the case shows, keeps the case`,
-            { tags: ["internal"] },
-            async () => {
-                // `$cc` is the content of the case active when the copy is
-                // made; a reload makes it again from that case.
-                const r = await reloader(`
+        it(`${form}: of what the case shows, keeps the case`, async () => {
+            // `$cc` is the content of the case active when the copy is
+            // made; a reload makes it again from that case.
+            const r = await reloader(`
     <mathInput name="n" prefill="1"/>
     <conditionalContent name="cc">
       <case condition="$n = 1"><p name="p">one: <mathInput name="a"/></p></case>
@@ -966,31 +925,27 @@ describe("A copy of a name in a case through a reload @group4", () => {
     </conditionalContent>
     <group ${form}="$cc" name="gc"/>
     `);
-                await updateMathInputValue({
-                    latex: "5",
-                    componentIdx: await r.resolve("gc.a"),
-                    core: r.core(),
-                });
-                await setN(r, "2");
-                expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
-                expect((await r.sv("gc.p")).stateValues.text).eq("one: 5");
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await r.resolve("gc.a"),
+                core: r.core(),
+            });
+            await setN(r, "2");
+            expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
+            expect((await r.sv("gc.p")).stateValues.text).eq("one: 5");
 
-                await r.reload();
-                expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
-                expect((await r.sv("gc.p")).stateValues.text).eq("one: 5");
-            },
-        );
+            await r.reload();
+            expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
+            expect((await r.sv("gc.p")).stateValues.text).eq("one: 5");
+        });
     }
 
     for (const form of ["copy", "copyWithState"]) {
-        it(
-            `${form}: in a case shown again, keeps the case it was made from`,
-            { tags: ["internal"] },
-            async () => {
-                // The copy is in a case of `outer`, which deletes it when its
-                // else is shown and makes it again when the case is shown
-                // again, after `cc` has another case.
-                const r = await reloader(`
+        it(`${form}: in a case shown again, keeps the case it was made from`, async () => {
+            // The copy is in a case of `outer`, which deletes it when its
+            // else is shown and makes it again when the case is shown
+            // again, after `cc` has another case.
+            const r = await reloader(`
     <mathInput name="n" prefill="1"/>
     <conditionalContent name="cc">
       <case condition="$n = 1"><p name="p">one: <mathInput name="a"/></p></case>
@@ -1002,77 +957,69 @@ describe("A copy of a name in a case through a reload @group4", () => {
       <else><p name="none">none</p></else>
     </conditionalContent>
     `);
-                await updateMathInputValue({
-                    latex: "5",
-                    componentIdx: await r.resolve("pc.a"),
-                    core: r.core(),
-                });
-                await setN(r, "2");
-                await r.setBoolean("b", false);
-                expect(await r.sv("pc")).eq(undefined);
-                await r.setBoolean("b", true);
-                expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await r.resolve("pc.a"),
+                core: r.core(),
+            });
+            await setN(r, "2");
+            await r.setBoolean("b", false);
+            expect(await r.sv("pc")).eq(undefined);
+            await r.setBoolean("b", true);
+            expect((await r.sv("cc.p")).stateValues.text).eq("other: ＿");
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
 
-                await r.reload();
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
-            },
-        );
+            await r.reload();
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+        });
     }
 
     for (const form of ["copy", "copyWithState"]) {
-        it(
-            `${form}: through a conditionalContent that extends another, keeps the case`,
-            { tags: ["internal"] },
-            async () => {
-                // The extend's components shadow those of what it extends,
-                // which shows the same case, so the copy is held to that case
-                // as one of `$cc.p` is (#2485 item 2).
-                const r = await reloader(
-                    doenetMLFor(form, "$e.p").replace(
-                        "<booleanInput",
-                        '<conditionalContent extend="$cc" name="e"/>\n    <booleanInput',
-                    ),
-                );
-                await r.setBoolean("b", true);
-                expect((await r.sv("pc")).stateValues.text).eq("one: ＿");
-                await updateMathInputValue({
-                    latex: "5",
-                    componentIdx: await r.resolve("pc.a"),
-                    core: r.core(),
-                });
-                await setN(r, "2");
-                expect((await r.sv("e.p")).stateValues.text).eq("other: ＿");
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+        it(`${form}: through a conditionalContent that extends another, keeps the case`, async () => {
+            // The extend's components shadow those of what it extends,
+            // which shows the same case, so the copy is held to that case
+            // as one of `$cc.p` is (#2485 item 2).
+            const r = await reloader(
+                doenetMLFor(form, "$e.p").replace(
+                    "<booleanInput",
+                    '<conditionalContent extend="$cc" name="e"/>\n    <booleanInput',
+                ),
+            );
+            await r.setBoolean("b", true);
+            expect((await r.sv("pc")).stateValues.text).eq("one: ＿");
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await r.resolve("pc.a"),
+                core: r.core(),
+            });
+            await setN(r, "2");
+            expect((await r.sv("e.p")).stateValues.text).eq("other: ＿");
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
 
-                const saved = await r.reload();
-                expect(Object.values(saved.__copySnapshots)).toMatchObject([
-                    {
-                        sourceCase: {
-                            stateId: "/~cc/~p",
-                            cases: [{ stateId: "/~cc", caseIndex: 0 }],
-                        },
+            const saved = await r.reload();
+            expect(Object.values(saved.__copySnapshots)).toMatchObject([
+                {
+                    sourceCase: {
+                        stateId: "/~cc/~p",
+                        cases: [{ stateId: "/~cc", caseIndex: 0 }],
                     },
-                ]);
-                expect((await r.sv("e.p")).stateValues.text).eq("other: ＿");
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+                },
+            ]);
+            expect((await r.sv("e.p")).stateValues.text).eq("other: ＿");
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
 
-                // the first case active again, and a reload then, keep it
-                await setN(r, "1");
-                await r.reload();
-                expect((await r.sv("pc")).stateValues.text).eq("one: 5");
-            },
-        );
+            // the first case active again, and a reload then, keep it
+            await setN(r, "1");
+            await r.reload();
+            expect((await r.sv("pc")).stateValues.text).eq("one: 5");
+        });
     }
 
-    it(
-        "of a name inside a group in a case, keeps the case",
-        { tags: ["internal"] },
-        async () => {
-            // A name in only some cases is an error at load, in the copy's
-            // place (`$cc.y` of a `y` only in the first case, D74), so is not
-            // made from one.
-            const doenetML = `
+    it("of a name inside a group in a case, keeps the case", async () => {
+        // A name in only some cases is an error at load, in the copy's
+        // place (`$cc.y` of a `y` only in the first case, D74), so is not
+        // made from one.
+        const doenetML = `
     <mathInput name="n" prefill="1"/>
     <conditionalContent name="cc">
       <case condition="$n = 1"><group name="g"><text name="x">one</text><text name="y">only one</text></group></case>
@@ -1082,29 +1029,25 @@ describe("A copy of a name in a case through a reload @group4", () => {
     <text copy="$cc.x" name="cx"/>
     <text copy="$cc.y" name="cy"/>
     `;
-            const r = await reloader(doenetML);
-            await setN(r, "2");
-            expect((await r.sv("cc.x")).stateValues.value).eq("other");
-            expect((await r.sv("cgx")).stateValues.value).eq("one");
-            expect((await r.sv("cx")).stateValues.value).eq("one");
-            expect((await r.sv("cy")).componentType).eq("_error");
+        const r = await reloader(doenetML);
+        await setN(r, "2");
+        expect((await r.sv("cc.x")).stateValues.value).eq("other");
+        expect((await r.sv("cgx")).stateValues.value).eq("one");
+        expect((await r.sv("cx")).stateValues.value).eq("one");
+        expect((await r.sv("cy")).componentType).eq("_error");
 
-            await r.reload();
-            expect((await r.sv("cc.x")).stateValues.value).eq("other");
-            expect((await r.sv("cgx")).stateValues.value).eq("one");
-            expect((await r.sv("cx")).stateValues.value).eq("one");
-            expect((await r.sv("cy")).componentType).eq("_error");
-        },
-    );
+        await r.reload();
+        expect((await r.sv("cc.x")).stateValues.value).eq("other");
+        expect((await r.sv("cgx")).stateValues.value).eq("one");
+        expect((await r.sv("cx")).stateValues.value).eq("one");
+        expect((await r.sv("cy")).componentType).eq("_error");
+    });
 
-    it(
-        "of a name in a nested conditionalContent, keeps both cases",
-        { tags: ["internal"] },
-        async () => {
-            // `ct` is made from the first case of each, and `ct2` from the
-            // second case of the inner one, which the inner one need not have
-            // when the outer one has its first case again.
-            const doenetML = `
+    it("of a name in a nested conditionalContent, keeps both cases", async () => {
+        // `ct` is made from the first case of each, and `ct2` from the
+        // second case of the inner one, which the inner one need not have
+        // when the outer one has its first case again.
+        const doenetML = `
     <mathInput name="n" prefill="1"/>
     <mathInput name="m" prefill="1"/>
     <conditionalContent name="outer">
@@ -1118,53 +1061,49 @@ describe("A copy of a name in a case through a reload @group4", () => {
     <booleanInput name="b"/>
     <conditionalContent><case condition="$b"><text copy="$outer.t" name="ct2"/></case></conditionalContent>
     `;
-            const r = await reloader(doenetML);
-            async function setM(latex: string) {
-                await updateMathInputValue({
-                    latex,
-                    componentIdx: await r.resolve("m"),
-                    core: r.core(),
-                });
-            }
-            await setM("2");
-            expect((await r.sv("ct")).stateValues.value).eq("one one");
-            const saved = await r.reload();
-            expect(Object.values(saved.__copySnapshots)).toMatchObject([
-                {
-                    sourceCase: {
-                        cases: [
-                            { stateId: "/~outer", caseIndex: 0 },
-                            { stateId: "/~outer/~inner", caseIndex: 0 },
-                        ],
-                    },
+        const r = await reloader(doenetML);
+        async function setM(latex: string) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await r.resolve("m"),
+                core: r.core(),
+            });
+        }
+        await setM("2");
+        expect((await r.sv("ct")).stateValues.value).eq("one one");
+        const saved = await r.reload();
+        expect(Object.values(saved.__copySnapshots)).toMatchObject([
+            {
+                sourceCase: {
+                    cases: [
+                        { stateId: "/~outer", caseIndex: 0 },
+                        { stateId: "/~outer/~inner", caseIndex: 0 },
+                    ],
                 },
-            ]);
-            expect((await r.sv("outer.t")).stateValues.value).eq("one other");
-            expect((await r.sv("ct")).stateValues.value).eq("one one");
+            },
+        ]);
+        expect((await r.sv("outer.t")).stateValues.value).eq("one other");
+        expect((await r.sv("ct")).stateValues.value).eq("one one");
 
-            await r.setBoolean("b", true);
-            expect((await r.sv("ct2")).stateValues.value).eq("one other");
-            await setM("1");
-            await setN(r, "2");
-            expect((await r.sv("outer.t")).stateValues.value).eq("other");
-            await r.reload();
-            expect((await r.sv("outer.t")).stateValues.value).eq("other");
-            expect((await r.sv("ct")).stateValues.value).eq("one one");
-            expect((await r.sv("ct2")).stateValues.value).eq("one other");
-        },
-    );
+        await r.setBoolean("b", true);
+        expect((await r.sv("ct2")).stateValues.value).eq("one other");
+        await setM("1");
+        await setN(r, "2");
+        expect((await r.sv("outer.t")).stateValues.value).eq("other");
+        await r.reload();
+        expect((await r.sv("outer.t")).stateValues.value).eq("other");
+        expect((await r.sv("ct")).stateValues.value).eq("one one");
+        expect((await r.sv("ct2")).stateValues.value).eq("one other");
+    });
 
     for (const form of ["copy", "copyWithState"]) {
-        it(
-            `${form}: a conditionalContent made from one named in a case is an error, also after a reload`,
-            { tags: ["internal"] },
-            async () => {
-                // A tag that makes its own content is made only from a
-                // reference that always names the same written tag (D78.1):
-                // `$outer.inner` names the `inner` of whichever case of `outer`
-                // is shown. Keeping the case a copy was made from through a
-                // reload is tested above with `<text copy="$outer.t">`.
-                const doenetML = `
+        it(`${form}: a conditionalContent made from one named in a case is an error, also after a reload`, async () => {
+            // A tag that makes its own content is made only from a
+            // reference that always names the same written tag (D78.1):
+            // `$outer.inner` names the `inner` of whichever case of `outer`
+            // is shown. Keeping the case a copy was made from through a
+            // reload is tested above with `<text copy="$outer.t">`.
+            const doenetML = `
     <booleanInput name="a" prefill="true"/>
     <booleanInput name="b" prefill="true"/>
     <conditionalContent name="outer">
@@ -1179,18 +1118,15 @@ describe("A copy of a name in a case through a reload @group4", () => {
     </conditionalContent>
     <conditionalContent ${form}="$outer.inner" name="c"/>
     `;
-                const r = await reloader(doenetML);
-                const codes = () =>
-                    getDiagnosticsByType(r.core()).errors.map(
-                        (d: any) => d.code,
-                    );
-                expect(codes()).eqls(["doenet-e0071"]);
-                await r.setBoolean("a", false);
-                await r.reload();
-                expect(codes()).eqls(["doenet-e0071"]);
-                expect((await r.sv("outer.p")).stateValues.text).eq("e1");
-            },
-        );
+            const r = await reloader(doenetML);
+            const codes = () =>
+                getDiagnosticsByType(r.core()).errors.map((d: any) => d.code);
+            expect(codes()).eqls(["doenet-e0071"]);
+            await r.setBoolean("a", false);
+            await r.reload();
+            expect(codes()).eqls(["doenet-e0071"]);
+            expect((await r.sv("outer.p")).stateValues.text).eq("e1");
+        });
     }
 });
 
@@ -1275,67 +1211,52 @@ describe("A saved value restored to a component of another type @group4", () => 
         );
     }
 
-    it(
-        "does not happen for a collect, or a linked copy of one",
-        { tags: ["internal"] },
-        async () => {
-            // their components shadow what they collect, whose values are saved
-            // under its own `stateId`
-            const r = await reloader(
-                doenetMLFor(`<collect extend="$col" name="ge"/>`),
-            );
-            await updateMathInputValue({
-                latex: "x+1",
-                componentIdx: await r.resolve("ge[1]"),
-                core: r.core(),
-            });
-            await r.setBoolean("b", true);
-            const saved = await r.reload();
-            expect(Object.keys(saved.__componentTypes).sort()).eqls([
-                "/~b",
-                "/~s/~cc/1/0/0",
-            ]);
-            expect((await r.sv("ge[1]")).stateValues.value).eq("");
-            expect((await r.sv("col[1]")).stateValues.value).eq("");
-        },
-    );
+    it("does not happen for a collect, or a linked copy of one", async () => {
+        // their components shadow what they collect, whose values are saved
+        // under its own `stateId`
+        const r = await reloader(
+            doenetMLFor(`<collect extend="$col" name="ge"/>`),
+        );
+        await updateMathInputValue({
+            latex: "x+1",
+            componentIdx: await r.resolve("ge[1]"),
+            core: r.core(),
+        });
+        await r.setBoolean("b", true);
+        const saved = await r.reload();
+        expect(Object.keys(saved.__componentTypes).sort()).eqls([
+            "/~b",
+            "/~s/~cc/1/0/0",
+        ]);
+        expect((await r.sv("ge[1]")).stateValues.value).eq("");
+        expect((await r.sv("col[1]")).stateValues.value).eq("");
+    });
 
-    it(
-        "a saved value whose recorded type differs is dropped (the guard itself)",
-        { tags: ["internal"] },
-        async () => {
-            const r = await reloader(`<mathInput name="m"/>`);
-            await updateMathInputValue({
-                latex: "x+1",
-                componentIdx: await r.resolve("m"),
-                core: r.core(),
-            });
-            const saved = await r.reload();
-            // a control: saved under its own type, it is restored
-            expect(saved.__componentTypes).eqls({ "/~m": "mathInput" });
-            expect((await r.sv("m")).stateValues.value.tree).eqls([
-                "+",
-                "x",
-                1,
-            ]);
+    it("a saved value whose recorded type differs is dropped (the guard itself)", async () => {
+        const r = await reloader(`<mathInput name="m"/>`);
+        await updateMathInputValue({
+            latex: "x+1",
+            componentIdx: await r.resolve("m"),
+            core: r.core(),
+        });
+        const saved = await r.reload();
+        // a control: saved under its own type, it is restored
+        expect(saved.__componentTypes).eqls({ "/~m": "mathInput" });
+        expect((await r.sv("m")).stateValues.value.tree).eqls(["+", "x", 1]);
 
-            const { core } = await createTestCore({
-                doenetML: `<mathInput name="m"/>`,
-                initialState: JSON.stringify({
-                    ...saved,
-                    __componentTypes: { "/~m": "textInput" },
-                }),
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const m = Object.values(stateVariables).find(
-                (sv: any) => sv.componentType === "mathInput",
-            ) as any;
-            expect(m.stateValues.value.tree).eq("\uff3f");
-        },
-    );
+        const { core } = await createTestCore({
+            doenetML: `<mathInput name="m"/>`,
+            initialState: JSON.stringify({
+                ...saved,
+                __componentTypes: { "/~m": "textInput" },
+            }),
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const m = Object.values(stateVariables).find(
+            (sv: any) => sv.componentType === "mathInput",
+        ) as any;
+        expect(m.stateValues.value.tree).eq("\uff3f");
+    });
 
     for (const [label, tail] of [
         [
@@ -1401,17 +1322,13 @@ describe("A saved value restored to a component of another type @group4", () => 
         );
     }
 
-    it(
-        "saves the type only of what it saves",
-        { tags: ["internal"] },
-        async () => {
-            const r = await reloader(`
+    it("saves the type only of what it saves", async () => {
+        const r = await reloader(`
     <mathInput name="m" prefill="1"/>
     <booleanInput name="b"/>
     `);
-            await r.setBoolean("b", true);
-            const saved = await r.reload();
-            expect(saved.__componentTypes).eqls({ "/~b": "booleanInput" });
-        },
-    );
+        await r.setBoolean("b", true);
+        const saved = await r.reload();
+        expect(saved.__componentTypes).eqls({ "/~b": "booleanInput" });
+    });
 });

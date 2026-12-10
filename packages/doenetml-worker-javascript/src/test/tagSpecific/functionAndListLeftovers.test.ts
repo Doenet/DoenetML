@@ -757,7 +757,7 @@ describe("Functions, lists and their leftovers @group4", async () => {
 
         it(
             "`$v.xs` is a list of maths: `$$f($v.xs)` gives a function its entries, a mathList extends it, and `$v.xs[2]` is one (PROPERTIES-1.1, LISTS-2.3)",
-            { tags: principle("PROPERTIES-1.1", "LISTS-2.3") },
+            { tags: [...principle("PROPERTIES-1.1", "LISTS-2.3"), "internal"] },
             async () => {
                 const { core, text, sv, codes } = await load(`
     ${F2}

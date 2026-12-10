@@ -80,7 +80,7 @@ function literalAsBoolean(source: string) {
 describe("Booleans and numbers kept apart @group2", () => {
     it(
         "a boolean where a number or a math is wanted is a blank, with a warning that suggests convertBoolean",
-        { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.2") },
+        { tags: [...principle("VALUES-1.2", "DIAGNOSTICS-2.2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

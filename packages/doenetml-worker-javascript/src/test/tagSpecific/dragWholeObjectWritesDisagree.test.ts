@@ -107,63 +107,78 @@ describe(
         ];
 
         for (const [name, object, drag] of disagree) {
-            it(`${name} deforms as the writes land, with no follow-up shift`, async () => {
-                for (const transient of [true, false]) {
-                    const { x, points } = await dragged(
-                        `<math name="x">1</math><graph>${object}</graph>`,
-                        drag,
-                        transient,
-                    );
-                    // the first point's write wins: x = 3, so the second point
-                    // is at (6, 3), not where it was dragged
-                    expect(x).eq(3);
-                    expect(points.slice(0, 2)).eqls([
-                        [3, 1],
-                        [6, 3],
-                    ]);
-                    if (points.length > 2) {
-                        expect(points[2]).eqls([7, 5]);
+            it(
+                `${name} deforms as the writes land, with no follow-up shift`,
+                // A vector's displacement is read through a property; the
+                // other shapes' points through `numericalVertices` or
+                // `numericalEndpoints`, which are not properties.
+                { tags: name === "a vector" ? [] : ["internal"] },
+                async () => {
+                    for (const transient of [true, false]) {
+                        const { x, points } = await dragged(
+                            `<math name="x">1</math><graph>${object}</graph>`,
+                            drag,
+                            transient,
+                        );
+                        // the first point's write wins: x = 3, so the second point
+                        // is at (6, 3), not where it was dragged
+                        expect(x).eq(3);
+                        expect(points.slice(0, 2)).eqls([
+                            [3, 1],
+                            [6, 3],
+                        ]);
+                        if (points.length > 2) {
+                            expect(points[2]).eqls([7, 5]);
+                        }
                     }
-                }
-            });
+                },
+            );
         }
 
         for (const tag of ["polyline", "polygon", "triangle"]) {
             const actionName =
                 tag === "polyline" ? "movePolyline" : "movePolygon";
 
-            it(`a rigid ${tag} whose writes disagree doesn't move`, async () => {
-                for (const transient of [true, false]) {
-                    const { x, points } = await dragged(
-                        `<math name="x">1</math><graph><${tag} name="o" vertices="($x, 1) (2$x, 3) (5, 5)" rigid/></graph>`,
-                        shape(actionName),
-                        transient,
-                    );
-                    expect(x).eq(1);
-                    expect(points).eqls([
-                        [1, 1],
-                        [2, 3],
-                        [5, 5],
-                    ]);
-                }
-            });
-
-            for (const rigid of ["", " rigid"]) {
-                it(`a${rigid} ${tag} whose points agree moves rigidly`, async () => {
+            it(
+                `a rigid ${tag} whose writes disagree doesn't move`,
+                { tags: ["internal"] },
+                async () => {
                     for (const transient of [true, false]) {
                         const { x, points } = await dragged(
-                            `<math name="x">1</math><graph><${tag} name="o" vertices="($x, 1) ($x+1, 3) (5, 5)"${rigid}/></graph>`,
+                            `<math name="x">1</math><graph><${tag} name="o" vertices="($x, 1) (2$x, 3) (5, 5)" rigid/></graph>`,
                             shape(actionName),
                             transient,
                         );
-                        expect(x).eq(3);
+                        expect(x).eq(1);
                         expect(points).eqls([
-                            [3, 1],
-                            [4, 3],
-                            [7, 5],
+                            [1, 1],
+                            [2, 3],
+                            [5, 5],
                         ]);
                     }
-                });
+                },
+            );
+
+            for (const rigid of ["", " rigid"]) {
+                it(
+                    `a${rigid} ${tag} whose points agree moves rigidly`,
+                    { tags: ["internal"] },
+                    async () => {
+                        for (const transient of [true, false]) {
+                            const { x, points } = await dragged(
+                                `<math name="x">1</math><graph><${tag} name="o" vertices="($x, 1) ($x+1, 3) (5, 5)"${rigid}/></graph>`,
+                                shape(actionName),
+                                transient,
+                            );
+                            expect(x).eq(3);
+                            expect(points).eqls([
+                                [3, 1],
+                                [4, 3],
+                                [7, 5],
+                            ]);
+                        }
+                    },
+                );
 
                 it(
                     `a${rigid} ${tag} whose writes disagree moves rigidly when it can`,
@@ -772,33 +787,41 @@ describe(
             );
         }
 
-        it("a line segment whose points agree moves rigidly", async () => {
-            for (const transient of [true, false]) {
-                const { x, points } = await dragged(
-                    `<math name="x">1</math><graph><lineSegment name="o" endpoints="($x, 1) ($x+1, 3)"/></graph>`,
-                    segment,
-                    transient,
-                );
-                expect(x).eq(3);
-                expect(points).eqls([
-                    [3, 1],
-                    [4, 3],
-                ]);
-            }
-        });
+        it(
+            "a line segment whose points agree moves rigidly",
+            { tags: ["internal"] },
+            async () => {
+                for (const transient of [true, false]) {
+                    const { x, points } = await dragged(
+                        `<math name="x">1</math><graph><lineSegment name="o" endpoints="($x, 1) ($x+1, 3)"/></graph>`,
+                        segment,
+                        transient,
+                    );
+                    expect(x).eq(3);
+                    expect(points).eqls([
+                        [3, 1],
+                        [4, 3],
+                    ]);
+                }
+            },
+        );
 
-        it("a line segment through a fixed point doesn't move (INTERACTION-1.4)", async () => {
-            const { x, points } = await dragged(
-                `<math name="x">1</math><point name="B" fixed>(2, 3)</point><graph><lineSegment name="o" endpoints="($x, 1) $B"/></graph>`,
-                segment,
-                false,
-            );
-            expect(x).eq(1);
-            expect(points).eqls([
-                [1, 1],
-                [2, 3],
-            ]);
-        });
+        it(
+            "a line segment through a fixed point doesn't move (INTERACTION-1.4)",
+            { tags: ["internal"] },
+            async () => {
+                const { x, points } = await dragged(
+                    `<math name="x">1</math><point name="B" fixed>(2, 3)</point><graph><lineSegment name="o" endpoints="($x, 1) $B"/></graph>`,
+                    segment,
+                    false,
+                );
+                expect(x).eq(1);
+                expect(points).eqls([
+                    [1, 1],
+                    [2, 3],
+                ]);
+            },
+        );
 
         /**
          * A shape whose vertices are another polygon's, one of them a point on a
