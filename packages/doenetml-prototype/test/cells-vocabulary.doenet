@@ -333,3 +333,7 @@
     <problem><statement>2+1</statement><answer>3</answer></problem>
     <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
+
+<!-- parsons viewer group -->
+<parsons name="pz"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
+<answer><award><when>$pz.correct</when></award></answer>

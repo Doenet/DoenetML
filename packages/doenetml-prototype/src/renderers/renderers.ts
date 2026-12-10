@@ -75,6 +75,8 @@ import {
     // pretzel viewer group
     Pretzel,
     PretzelResponse,
+    // parsons viewer group
+    Parsons,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -386,6 +388,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     // pretzel viewer group
     pretzel: { component: Pretzel },
     _pretzelResponse: { component: PretzelResponse },
+    // parsons viewer group
+    parsons: { component: Parsons },
+    // A block is drawn by its problem, in the column it sits in.
+    block: PassThroughWithoutTagConverter,
+    anyOrder: PassThroughWithoutTagConverter,
 
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },

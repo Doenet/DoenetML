@@ -171,6 +171,13 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         updateImmediateValue: [{ text: "2" }],
         updateValue: [{}],
     },
+    // parsons viewer group
+    parsons: {
+        updateArrangement: [
+            { order: [2, 0, 1], indents: [0, 0, 1] },
+            { order: [], indents: [] },
+        ],
+    },
 };
 
 /** A document with an element of every interactive kind (the removed cells
@@ -256,6 +263,7 @@ const DOC = `
   <problem><statement>2+1</statement><answer>3</answer></problem>
   <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
+<parsons name="prs"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
 `;
 
 /** What the bridge must have requested, as `type.prop`: one per kind of
@@ -383,6 +391,11 @@ const EXPECTED_READS = [
     "pretzel.list[0]",
     "_pretzelResponse.value",
     "_pretzelResponse.disabled",
+    // parsons viewer group
+    "parsons.maxIndent",
+    "parsons.layout",
+    "block.solutionRow",
+    "block.solutionIndent",
 ];
 
 beforeAll(async () => {

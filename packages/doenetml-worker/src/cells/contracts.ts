@@ -2227,6 +2227,62 @@ export const CONTRACTS: Record<string, Contract> = {
         }),
         noChildren: true,
     },
+    // parsons viewer group
+    // A Parsons problem: its blocks, named by element id in the order the
+    // author wrote them (an `<anyOrder>`'s in place), the order the source
+    // column shows them in, and the solution column, each row a block's
+    // place from 1 or 0 for a row left empty, read off the blocks' own
+    // `solutionRow` and `solutionIndent`, as the current core's
+    // `allSolutionOrder` and `allSolutionIndents`.
+    parsons: {
+        props: (r, c) => {
+            const blocks = parsonsBlocks(r.table, c);
+            const n = blocks.length;
+            const cells = r.table.listCells(c);
+            const initialOrder =
+                n > 0 && cells.length === 3 * n
+                    ? cells.slice(0, n).map((cell) => r.cell(cell))
+                    : Array.from({ length: n }, (_, i) => i + 1);
+            const rows = blocks.map((b) => r.num(b, "solutionRow"));
+            const numRows = Math.max(
+                0,
+                ...rows.filter((row) => Number.isInteger(row)),
+            );
+            const allSolutionOrder: number[] = new Array(numRows).fill(0);
+            const allSolutionIndents: number[] = new Array(numRows).fill(0);
+            blocks.forEach((b, k) => {
+                const row = rows[k];
+                if (!Number.isInteger(row) || row < 1) return;
+                allSolutionOrder[row - 1] = k + 1;
+                const indent = r.num(b, "solutionIndent");
+                allSolutionIndents[row - 1] = Number.isFinite(indent)
+                    ? indent
+                    : 0;
+            });
+            const maxIndent = r.num(c, "maxIndent");
+            return {
+                ...inputPresentation(r, c),
+                blocks: blocks.map((b) => r.idOf(b)),
+                initialOrder,
+                allSolutionOrder,
+                allSolutionIndents,
+                indentationGraded: r.bool(c, "indentationGraded"),
+                maxIndent: Number.isFinite(maxIndent) ? maxIndent : 1,
+                layout:
+                    r.text(c, "layout") === "horizontal"
+                        ? "horizontal"
+                        : "vertical",
+                horizontalAlign: r.text(c, "horizontalAlign") || "left",
+                disabled: r.bool(c, "disabled"),
+            };
+        },
+        // Its blocks are named in `blocks`; the renderer draws each in
+        // the column it sits in.
+        noChildren: true,
+    },
+    // A block shows what it holds; its problem places it.
+    block: {},
+    anyOrder: {},
 };
 
 // pretzel viewer group
@@ -2304,6 +2360,18 @@ function underCheckWork(r: Reads, c: number): boolean {
         props: (r, c, inGraph) =>
             inPretzel(r.table, c) ? {} : givenAnswer.props!(r, c, inGraph),
     };
+}
+
+/** The `<block>`s of a `<parsons>`, in the order the author wrote them: its
+ * children's and its `<anyOrder>`s', as the core's `blocks_of`. */
+export function parsonsBlocks(table: CellsTable, c: number): number[] {
+    return table.children(c).flatMap((child) => {
+        if (!("component" in child)) return [];
+        const type = table.componentType(child.component);
+        if (type === "block") return [child.component];
+        if (type === "anyOrder") return parsonsBlocks(table, child.component);
+        return [];
+    });
 }
 
 // A container's section-wide check work (ADR 0097), when it is under one
