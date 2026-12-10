@@ -274,12 +274,20 @@ impl<'a> Planning<'a> {
         let el = self.rd.own_row(t, e).node;
         // Own attributes other than name and extend, or children, override
         // the referent's; with none, the copy aliases every public prop.
-        let own_attrs: Vec<String> = d
-            .attrs(el)
-            .map(|a| d.attr_name(a).to_string())
-            .filter(|n| n != "name" && !crate::dast::is_extend_attr(n))
-            .collect();
-        let has_children = !d.children(el).iter().all(|&n| self.rd.is_not_content(n));
+        // A clone (one a module's attribute gives content, ADR 0117) writes
+        // nothing in the source.
+        let written = el != NodeId::NONE;
+        let own_attrs: Vec<String> = if written {
+            d.attrs(el)
+                .map(|a| d.attr_name(a).to_string())
+                .filter(|n| n != "name" && !crate::dast::is_extend_attr(n))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        // A module's attribute naming it is content of its own (ADR 0117).
+        let has_children = (written && !d.children(el).iter().all(|&n| self.rd.is_not_content(n)))
+            || self.rd.module_attr(&self.ar, t, e).is_some();
         // A copy is planned from its record always, and shares nothing
         // (ADR 0056).
         let copy = self.rd.own_row(t, e).copy;
@@ -412,8 +420,11 @@ impl<'a> Planning<'a> {
     ) -> Result<(record::Record, Inherited)> {
         let boxed = |s: &Self| Error::BoxedReferent(s.ar.ref_display(s.rd.dast, p));
         let ty = self.rd.own_row(t, e).planned_as;
-        let wants_math =
-            self.parsed.math(t, e).is_some() && !self.writes_content(self.rd.own_row(t, e).node);
+        // A module's attribute is its own math text (ADR 0117).
+        let wants_math = self.parsed.math(t, e).is_some()
+            && self.rd.own_row(t, e).node != NodeId::NONE
+            && self.rd.module_attr(&self.ar, t, e).is_none()
+            && !self.writes_content(self.rd.own_row(t, e).node);
         let copy = self.rd.own_row(t, e).copy;
         let mut out = Inherited::default();
         // The paths from `t` to the current link's template, outermost first.
@@ -532,6 +543,9 @@ pub(super) fn site_attr(d: &Dast, sites: &[AttrSite], name: &str) -> Option<(usi
     sites
         .iter()
         .enumerate()
+        // A clone a module's attribute gives content (ADR 0117) writes no
+        // attribute.
+        .filter(|(_, s)| s.node != NodeId::NONE)
         .find_map(|(i, s)| d.attr(s.node, name).map(|a| (i, a)))
 }
 

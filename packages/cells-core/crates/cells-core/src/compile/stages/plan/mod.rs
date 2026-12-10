@@ -228,8 +228,11 @@ impl<'a> Planning<'a> {
         let _s = crate::trace::tally(planned_as.tag());
         // A clone of a copy is planned as its original (ADR 0056).
         let row = self.rd.own_row(t, e);
+        // One a module's attribute gives the content of is planned from
+        // that content (ADR 0117).
         if row.cloned
             && row.copy.unlinked()
+            && self.rd.module_attr(&self.ar, t, e).is_none()
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
@@ -262,7 +265,29 @@ impl<'a> Planning<'a> {
         if component_type.def().machinery == Some(Machinery::OverIterations) {
             return self.plan_over_iterations(t, e);
         }
+        // A module's attribute is the content of the component of its name
+        // (ADR 0117), read as the record a type's planner plans from.
+        let module_given = self.rd.module_attr(&self.ar, t, e).is_some();
         match self.elem_shape(t, e)? {
+            // A clone a module's attribute gives the content of: a copy of
+            // its original with that content (ADR 0117).
+            ElemShape::Cloned if module_given => {
+                // A clone of a clone stands on the element written in the
+                // source that both are clones of.
+                let mut original = self.rd.own_row(t, e).extend;
+                while let Some(p) = original
+                    && let Some(r) = self.rd.plan_elem_target(&self.ar, t, p)
+                    && self.rd.referent_row(t, r).node == NodeId::NONE
+                    && self.rd.referent_row(t, r).cloned
+                    && r != e
+                {
+                    original = self.rd.referent_row(t, r).extend;
+                }
+                match Self::planner(component_type) {
+                    Planner::Plan(plan) => self.plan_with_extend(t, e, original, plan),
+                    _ => self.plan_attrs(t, e, original),
+                }
+            }
             // Every public prop aliases the original's; nothing else to
             // plan.
             ElemShape::Cloned => {

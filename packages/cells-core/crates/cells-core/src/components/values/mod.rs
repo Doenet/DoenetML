@@ -39,6 +39,8 @@ pub mod when;
 // markup-text group
 /// `<displayDoenetML>`: DoenetML shown as text (ADR 0114).
 pub(crate) mod display_doenetml;
+// structure-pages group
+pub(crate) mod feedback_definition;
 
 // The specs of the value lists, defined below by `value_list!`, sit
 // beside this file.

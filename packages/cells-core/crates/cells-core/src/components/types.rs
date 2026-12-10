@@ -444,6 +444,8 @@ impl ComponentType {
             | ConstrainToGraph | ConstrainToInterior | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
             | SummaryStatistics => object(),
+            // structure-pages group: a button the host presses on its clock.
+            AnimateFromSequence => object(),
             // A field drawn from its function (ADR 0092).
             SlopeField | VectorField => object(),
             // What an answer records beside its inputs (ADR 0098).
@@ -635,6 +637,13 @@ impl ComponentType {
             // A diagram is held as the text of its rows.
             OrbitalDiagram => value(&[Text]),
             OrbitalDiagramInput => input("value", OrbitalDiagram),
+
+            // structure-pages group
+            Paginator
+            | PaginatorControls
+            | FeedbackDefinition
+            | Module
+            | ModuleAttributes => TypeDecl::Named(Typing::of(Content)),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),

@@ -522,6 +522,16 @@ pub enum Role {
     /// One problem of a `<pretzel>`, whose place among its siblings says
     /// whether a circuit starts at it.
     PretzelProblem,
+    // structure-pages group
+    /// What a feedback code means in its section, which an award's
+    /// `feedbackCodes` read when compiled (a `<feedbackDefinition>`).
+    FeedbackDefinition,
+    /// A group whose attributes give the content of the components its
+    /// `<moduleAttributes>` holds (a `<module>`, ADR 0117).
+    Module,
+    /// The components that are a module's attributes (a
+    /// `<moduleAttributes>`, ADR 0117).
+    ModuleAttributes,
 }
 
 impl Role {
@@ -552,6 +562,10 @@ impl Role {
         Role::ConsiderAsResponses,
         // parsons group
         Role::PretzelProblem,
+        // structure-pages group
+        Role::FeedbackDefinition,
+        Role::Module,
+        Role::ModuleAttributes,
     ];
 }
 

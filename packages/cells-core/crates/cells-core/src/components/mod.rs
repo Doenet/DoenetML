@@ -497,6 +497,22 @@ component_types! {
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
     Series => operators::series::DEFINITION,
+    // structure-pages group
+    /// `<paginator>`: a block showing one of its children at a time.
+    Paginator => containers::paginator::DEFINITION,
+    /// `<paginatorControls>`: the buttons that turn a paginator's pages.
+    PaginatorControls => containers::paginator::CONTROLS,
+    /// `<animateFromSequence>`: a value stepped through a sequence, a step
+    /// an action the host calls on its clock (ADR 0116).
+    AnimateFromSequence => inputs::animate_from_sequence::DEFINITION,
+    /// `<feedbackDefinition>`: what a feedback code means in its section,
+    /// read when compiled.
+    FeedbackDefinition => values::feedback_definition::DEFINITION,
+    /// `<module>`: a group whose `<moduleAttributes>` declare the
+    /// attributes it, and a copy of it, may write (ADR 0117).
+    Module => containers::module::DEFINITION,
+    /// `<moduleAttributes>`: a module's attributes, each its default.
+    ModuleAttributes => containers::module::ATTRIBUTES,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1754,8 +1770,9 @@ mod tests {
         // `<displayDoenetML>`'s children as DoenetML; the parsons group
         // added `children_through`, a parsons's blocks read through its
         // `<anyOrder>`s, and `has_content`, a block warning when it is
-        // empty.
-        const PLAN_CTX_METHODS: usize = 68;
+        // empty; the structure-pages group added `child_count`, how
+        // many components the children are (a paginator's pages).
+        const PLAN_CTX_METHODS: usize = 69;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

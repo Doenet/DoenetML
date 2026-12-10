@@ -1,0 +1,11 @@
+steps its target through the sequence while on, and loops: cells 22 · essential 4 · constant 12 · instrs 6 · components 4
+starts from the value nearest its target's: cells 22 · essential 4 · constant 13 · instrs 5 · components 3
+a mode that runs once stops at the end, and starts over from it: cells 22 · essential 4 · constant 13 · instrs 5 · components 3
+decreasing, and oscillating turns at each end: cells 35 · essential 8 · constant 17 · instrs 10 · components 5
+steps a point's coordinate: cells 31 · essential 9 · constant 17 · instrs 5 · components 4
+with allowAdjustmentsWhileRunning, steps from its target's value: cells 33 · essential 7 · constant 16 · instrs 10 · components 5
+letters step a text: cells 23 · essential 4 · constant 12 · instrs 7 · components 4
+excludes values: cells 23 · essential 4 · constant 14 · instrs 5 · components 3
+with no target it steps its own value: cells 21 · essential 3 · constant 13 · instrs 5 · components 2
+steps a math: cells 21 · essential 4 · constant 12 · instrs 5 · components 3
+refused: math: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

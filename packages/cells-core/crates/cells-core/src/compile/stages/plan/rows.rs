@@ -55,6 +55,19 @@ impl<'a> Rows<'a> {
         Rows { whole }
     }
 
+    // structure-pages group
+    /// The `<module>` attribute that is element `e`'s content (ADR 0117):
+    /// the module is an ancestor of `e`, or the copy that cloned it, so a
+    /// box of it is a box of `e`.
+    pub(super) fn module_attr(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(ElemId, AttrId)> {
+        self.whole.module_attr(ar, t, e)
+    }
+
     /// The row of element `e` of template `t`, the element being planned.
     pub(super) fn own_row(&self, t: TemplateId, e: ElemId) -> &'a Elem {
         self.whole.elem(t, e)

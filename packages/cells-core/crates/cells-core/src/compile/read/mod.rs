@@ -23,6 +23,8 @@ mod answer;
 // markup-text group
 mod doenetml;
 mod maths;
+// structure-pages group
+mod module_attrs;
 mod points;
 mod reader;
 mod rebase;

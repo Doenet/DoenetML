@@ -214,6 +214,27 @@ impl ActionView<'_> {
             .unwrap_or_default()
     }
 
+    /// The id of `text` in the document's strings, as a text cell's value
+    /// (the letters an animation steps to); None when the document has no
+    /// such string: an action makes no string.
+    pub fn text_id(&self, text: &str) -> Option<f64> {
+        let built = &self.doc.built;
+        if let Some(ids) = &built.interned {
+            return ids.get(text).map(|id| id.to_value());
+        }
+        crate::dast::StrId::below(built.strings.len())
+            .find(|&i| built.strings.get(i) == text)
+            .map(|i| i.to_value())
+    }
+
+    /// The requests `comp`'s action `name` makes with `args` (a
+    /// paginator's page): none when its type lists no such action.
+    pub fn act_with(&self, comp: CompIdx, name: &str, args: &[f64]) -> Vec<Request> {
+        self.doc
+            .run_action(comp, name, args, self.depth + 1, self.fired)
+            .unwrap_or_default()
+    }
+
     /// The literal text of an attribute of the component's element (an
     /// `actionName`); none for a copy, or one holding a reference.
     pub fn attr_text(&self, name: &str) -> Option<String> {
